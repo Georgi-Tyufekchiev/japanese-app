@@ -195,6 +195,17 @@ const isAffix = (word: Word) => word.senses.some((s) => s.pos.includes('pref') |
 
 const isKanaWord = (word: Word) => word.word === word.reading;
 
+/** Occurrences a word needs before its kana share counts in full (`kanaShare`): a few uses say little. */
+const KANA_SHARE_PRIOR = 5;
+
+/**
+ * Of the word's uses in the corpus, the share written without kanji (`kanaUsage`), shrunk towards none for rarely used
+ * words. 0 for a kana word.
+ */
+export function kanaShare(word: Pick<Word, 'usage' | 'kanaUsage'>): number {
+  return Math.min(1, (word.kanaUsage ?? 0) / (word.usage + KANA_SHARE_PRIOR));
+}
+
 /** Score of a dictionary match (higher is better). */
 function wordScore(length: number, match: WordMatch, by: MatchedBy): number {
   const { word } = match;
@@ -204,11 +215,15 @@ function wordScore(length: number, match: WordMatch, by: MatchedBy): number {
   if (by === 'other' && isKanaWord(word)) weight *= UNCOMMON_WEIGHT;
   // Kana text matched to a word normally written in kanji (はいる -> 入る) is a weak match.
   // Rare ones (萌芽 for ほうが) even less so. An い-adjective in kana as it stands (よい, うまい) keeps its weight; conjugated
-  // it meets verbs (あつかった is 扱った as often as 暑かった).
+  // it meets verbs (あつかった is 扱った as often as 暑かった). How often the corpus writes the word in kana lifts its own
+  // reading back towards a full match (止む as やんだら, 構う as かまいません, 綺麗 as きれい; はいる stays weak): JMdict's
+  // "usually kana" note is missing on many of them.
   const plainAdjective = word.conjugation === 'adj-i' && by === 'reading' && match.steps.length === 0;
   const kanaAsUsual = isKanaWord(word) || usuallyKana(word.senses) || FORMAL_NOUNS.has(word.word) || plainAdjective;
-  if (!bySpelling && !kanaAsUsual)
-    weight *= word.usage > 0 ? 0.3 : 0.15;
+  if (!bySpelling && !kanaAsUsual) {
+    const weak = word.usage > 0 ? 0.3 : 0.15;
+    weight *= by === 'reading' ? weak + (1 - weak) * kanaShare(word) : weak;
+  }
   // A single kana as a word (な, ね as nouns) is rarely right outside the grammar table.
   if (length === 1 && !hasKanji(word.word)) weight *= 0.3;
   // The old negative on a one-kana verb (いる + ぬ, きる + ぬ) is almost always a word ending in ぬ (いぬ 犬, きぬ 絹).

@@ -8,7 +8,7 @@ import { USER_MIGRATIONS, USER_SCHEMA_VERSION } from './userSchema';
  */
 
 /** The dictionary schema this code reads (`PRAGMA user_version` of dict.db). Bump it with the ETL's. */
-export const SUPPORTED_DICTIONARY_SCHEMA = 9;
+export const SUPPORTED_DICTIONARY_SCHEMA = 10;
 
 /** Brings user.db (the `main` schema) up to USER_SCHEMA_VERSION, one migration per transaction. */
 export async function migrateUserDatabaseAsync(db: Database): Promise<void> {

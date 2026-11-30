@@ -1,7 +1,8 @@
 import type { Word, WordKnowledge } from '@/types/kanji';
 
+import { usuallyKana } from './grammarNotes';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from './grammarPatterns';
-import type { Piece } from './sentence';
+import { kanaShare, type Piece } from './sentence';
 import { dayIndex } from './today';
 
 /**
@@ -10,9 +11,9 @@ import { dayIndex } from './today';
  * `services/db/examples.ts`.
  *
  * Saved lines come first on every page (they have their own row or their own query); this ranks the corpus lines:
- * those in the length band, then the fewest hurdles (words the learner can't read yet plus grammar beyond their lesson),
- * then the fewest unstarted kanji, then the higher `quality`, then the length closest to the target, then the lower id.
- * Near-duplicates are dropped.
+ * those in the length band, then (for a word) those that write it in kanji as its card shows it, then the fewest hurdles
+ * (words the learner can't read yet plus grammar beyond their lesson), then the fewest unstarted kanji, then the higher
+ * `quality`, then the length closest to the target, then the lower id. Near-duplicates are dropped.
  */
 
 /** The length band the ETL keeps and the pages prefer, in characters (`BAND` in `scripts/etl/sentenceScore.js`). */
@@ -222,6 +223,25 @@ export function hasWord(pieces: readonly Piece[], wordId: number): boolean {
   return pieces.some((p) => p.kind === 'word' && (p.match.word.id === wordId || p.alternatives.some((a) => a.word.id === wordId)));
 }
 
+/** The corpus's share of kana writing (`kanaShare`) from which a word counts as written in kana as often as not. */
+const MOSTLY_KANA = 0.5;
+
+/**
+ * Whether a line writes the word `wordId` in kanji, as its card and page show it: a piece the breakdown matched to the
+ * word (or has it among its alternatives: お願いします as お願い + ます) is written with kanji in the word's own spelling
+ * (昨日, not きのう; 猫, not ネコ; 鍵, not its entry's 鉤, which the breakdown marks less common, services/db/breakdown.ts).
+ * A word usually written in kana (`uk`: うるさい), or that the corpus writes in kana at least as often as not (`kanaShare`:
+ * ところ, あげる, たぶん), is as natural either way, so for it every line counts as written its way. A less common word's own
+ * spelling can't be told from its entry's others here, so for it no line does: the key leaves its order as it was.
+ */
+export function writtenAsShown(pieces: readonly Piece[], wordId: number): boolean {
+  const own = pieces.flatMap((p) =>
+    p.kind === 'word' ? [p.match, ...p.alternatives].filter((m) => m.word.id === wordId).map((m) => ({ text: p.text, word: m.word })) : [],
+  );
+  if (own.some(({ word }) => usuallyKana(word.senses) || kanaShare(word) >= MOSTLY_KANA)) return true;
+  return own.some(({ text, word }) => KANJI.test(text) && word.common !== false);
+}
+
 export interface RankOptions {
   /** The word the lines are for: not counted among the unknown ones, and lines the breakdown doesn't find it in go last. */
   exceptWordId?: number;
@@ -236,10 +256,10 @@ export interface RankOptions {
  * and the same learner give the same order. Returns all of them; the caller takes the first few.
  *
  * The order: in the band, then (with `exceptWordId`) the lines the breakdown finds the word in (`hasWord`; a corpus
- * link can be wrong, and such a line has no hurdle of its own word), then the fewest hurdles, then the fewest
- * unstarted kanji, then `quality`, then the length closest to the target, then the id. Hurdles are the words the
- * learner can't read yet (`unknownWords`) plus the grammar beyond their lesson (`unseenGrammar`), counted together:
- * a pattern they haven't met (〜となると, 〜として) stops them as surely as an unknown word, and a line full of it is
+ * link can be wrong, and such a line has no hurdle of its own word), then those that write the word in kanji as the
+ * card shows it (`writtenAsShown`: 猫, not ネコ), then the fewest hurdles, then the fewest unstarted kanji, then
+ * `quality`, then the length closest to the target, then the id. Hurdles are the words the learner can't read yet
+ * (`unknownWords`) plus the grammar beyond their lesson (`unseenGrammar`), counted together: a pattern they haven't met (〜となると, 〜として) stops them as surely as an unknown word, and a line full of it is
  * as hard to learn a word from.
  */
 export function rankExamples<T extends ExampleCandidate>(candidates: readonly T[], view: LearnerView, options: RankOptions = {}): T[] {
@@ -248,6 +268,7 @@ export function rankExamples<T extends ExampleCandidate>(candidates: readonly T[
     candidate,
     band: inExampleBand(candidate.japanese, bandMax) ? 0 : 1,
     absent: options.exceptWordId === undefined || hasWord(candidate.pieces, options.exceptWordId) ? 0 : 1,
+    spelling: options.exceptWordId === undefined || writtenAsShown(candidate.pieces, options.exceptWordId) ? 0 : 1,
     hurdles: hurdles(candidate.pieces, view, options.exceptWordId),
     unstarted: unstartedKanji(candidate.japanese, view.startedKanji),
     quality: candidate.quality ?? 0,
@@ -257,6 +278,7 @@ export function rankExamples<T extends ExampleCandidate>(candidates: readonly T[
     (a, b) =>
       a.band - b.band ||
       a.absent - b.absent ||
+      a.spelling - b.spelling ||
       a.hurdles - b.hurdles ||
       a.unstarted - b.unstarted ||
       b.quality - a.quality ||

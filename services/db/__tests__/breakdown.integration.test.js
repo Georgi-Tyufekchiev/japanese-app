@@ -87,7 +87,8 @@ describeIfBuilt('sentence breakdown', () => {
     ['彼はいつも遅れて来る。', '彼=彼 は いつも=何時も 遅れて=遅れる 来る=来る'],
     // A compound verb: 読む's stem + 終わる (context from the corpus' word pairs).
     ['昨日買った本はもう読み終わった。', '昨日=昨日 買った=買う 本=本 は もう=もう 読み=読む 終わった=終わる'],
-    ['早く寝たほうがいいですよ。', '早く=早く 寝た=寝る ほう=方 が いいです=いい よ'],
+    // ほうがいい in kana is the set phrase, as the corpus indexes it (the pattern 〜ほうがいい finds both).
+    ['早く寝たほうがいいですよ。', '早く=早く 寝た=寝る ほうがいいです=方がいい よ'],
     ['猫が好きじゃない。', '猫=猫 が 好きじゃない=好き'],
     ['一緒に映画を見に行きませんか。', '一緒に=一緒に 映画=映画 を 見=見る に 行きません=行く か'],
     // Ten minutes (十 + 分), not 十分 "enough".
@@ -171,8 +172,13 @@ describeIfBuilt('sentence breakdown', () => {
     ['消えてゆく。', '消えてゆく=消える'],
     ['ゆこう。', 'ゆこう=行く'],
     ['いぬがはしる。', 'いぬ=いぬ が はしる=走る'],
-    ['きぬのふく。', 'きぬ=絹 の ふく=ふぐ'],
+    ['きぬのふく。', 'きぬ=絹 の ふく=拭く'],
     ['諦めるのはまだ早いぞ。', '諦める=諦める の は まだ=未だ 早い=早い ぞ'],
+    // Words the corpus mostly writes in kana (`kana_usage`) though JMdict has no "usually kana" note on them: not や + んだ
+    // + ら, か + ま + いません, 切る + いる. 綺麗's uses are counted for its entry (the index writes it 奇麗).
+    ['雨がやんだら外出するかもしれない', '雨=雨 が やんだら=止む 外出する=外出 かもしれない=かも知れない'],
+    ['ラジオをつけてもかまいませんか', 'ラジオ=ラジオ を つけても=付ける かまいません=構う か'],
+    ['この花、すごくきれいだよ', 'この=この 花=花 すごく=凄い きれいだ=綺麗 よ'],
   ])('%s', async (sentence, expected) => {
     expect(summary(await breakdown.breakDownText(sentence))).toBe(expected);
   });

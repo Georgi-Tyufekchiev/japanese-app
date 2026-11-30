@@ -153,6 +153,8 @@ export interface WordRow {
   rank: number;
   conjugation: string | null;
   usage: number;
+  /** Of `usage`, the occurrences written without kanji (dictionary schema 10). */
+  kana_usage?: number;
   pitch: string | null;
   /** 1 = common word, 0 = less common (dictionary schema 7). */
   common?: number;
@@ -258,6 +260,11 @@ export interface Word {
   conjugation: string | null;
   /** Occurrences in the example-sentence corpus: how common the word is in everyday sentences. */
   usage: number;
+  /**
+   * Of `usage`, the occurrences written without kanji (止む as やんだ): how readily kana text is this word. Absent when
+   * none (and for kana words).
+   */
+  kanaUsage?: number;
   /** Pitch accent downstep positions (0 = flat), most common first; empty when unknown. */
   pitch: number[];
   /**

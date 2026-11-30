@@ -166,10 +166,16 @@ For every place that shows example sentences for a word, a pattern or a probe:
    1. in the band;
    2. for a word's lines, those the breakdown finds the word in (`hasWord`: the piece or one of its alternatives); a
       corpus link can be wrong, and such a line would otherwise win, having no hurdle of its own word;
-   3. **fewest hurdles** (`hurdles` / `hurdleList`): each word the learner can't read yet and each grammar pattern
+   3. for a word's lines, those that write the word in kanji as its card shows it (`writtenAsShown`: 猫, not ネコ; 昨日,
+      not きのう): a piece matched to the word, or holding it among its alternatives, written with kanji in its own
+      spelling (another spelling of the entry, 鉤 for 鍵, is marked less common by the breakdown and doesn't count). A
+      word usually written in kana (`uk`), or that the corpus writes in kana at least half the time (`kanaShare` ≥ 0.5,
+      from `words.kana_usage`: ところ, あげる, たぶん, ただいま), counts every line as written its way; so, for want of
+      its own spelling, does no line of a less common word;
+   4. **fewest hurdles** (`hurdles` / `hurdleList`): each word the learner can't read yet and each grammar pattern
       beyond their lesson is one. Grammar they haven't met (〜となると, 〜として) stops them as surely as an unknown word,
       so the two are counted together;
-   4. fewest unstarted kanji, then `quality`, then closest to 16 characters, then id.
+   5. fewest unstarted kanji, then `quality`, then closest to 16 characters, then id.
 4. **Near-duplicates dropped** (`nearDuplicateKey`), then the first `limit`.
 
 **A word the learner can't read yet** (`unknownWords`): a word other than the one the lines are for, with knowledge
@@ -196,7 +202,10 @@ lessons 1-10 started, to `.etl-cache/examples-eval.txt` (`word<TAB>reading<TAB>e
 Its summary gives the mean hurdles and the lines the breakdown doesn't find the word in, and the same for the last
 run's file, counted now. `WORDS=猫,料理` prints those words' ranked candidates with their hurdles. First run
 (30 November 2026): 706 of 709 words have an example; the hurdle rule changed 344 of them, mean hurdles 2.02 → 1.16,
-lines without the word 31 → 12 (喫茶店: 喫茶店でコーヒーを一杯飲んだの → あそこに喫茶店があります).
+lines without the word 31 → 12 (喫茶店: 喫茶店でコーヒーを一杯飲んだの → あそこに喫茶店があります). The own-spelling key
+and the breakdown's kana rule (docs/breakdown.md 2) changed 45 more: words with a kanji spelling whose example writes it
+425 → 437 of 587 (猫: じゃあ、ネコの世話は誰がするの → 猫はテーブルの上で寝ています; 昨日: 私たちはきのう… → 私は、昨日サッカーを
+しました; 切る: この花、すごくきれいだよ → トランプをよく切ってください), mean hurdles 1.16 → 1.18.
 
 ### 5.2 Where it lives
 
@@ -266,7 +275,3 @@ ordering and flags, the regenerated Narabekae pools). The checks are in `docs/te
 - **Tatoeba** (3.6): built (docs/tatoeba.md 8); attribution in Settings → About, the word page and THIRD_PARTY_NOTICES.md.
   Open: the reader's Data page line, and per-sentence authors (docs/tatoeba.md 7: the id is the credit for now).
 - **Blunt commands** (〜てくれ, 〜ろ): −5 (`SENTENCE_SCORE.command`): kept, only a little lower, since they come up in videos.
-- **The word in its own spelling**: a line may write the card's word in kana or katakana (猫 → ネコ, 昨日 → きのう); the
-  ranking doesn't prefer the card's spelling. A key for it would sit after `hasWord`.
-- **きれい is broken down as 切る + いる** (きれ + い; 綺麗 has `usage` 0), so 切る's examples can be きれい lines and
-  every きれい line carries a wrong word. A breakdown fix, with `breakdown:eval` before and after.

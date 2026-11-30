@@ -215,6 +215,34 @@ describe('rankExamples', () => {
     expect(rankExamples([linked, found], view()).map((l) => l.id)).toEqual([1, 2]);
   });
 
+  it('puts lines that write the word in its own kanji spelling before kana or another spelling, before hurdles', () => {
+    /** 猫 (id 7) as the line writes it: `as` is the spelling the piece was matched by, `common` false for another one. */
+    const cat = (text: string, as: string, common = true, extra: Partial<{ usage: number; kanaUsage: number; misc: string[] }> = {}) => {
+      const piece = word(7, text) as Extract<Piece, { kind: 'word' }>;
+      Object.assign(piece.match.word, { word: as, reading: 'ねこ', common, usage: extra.usage ?? 300, kanaUsage: extra.kanaUsage });
+      if (extra.misc) piece.match.word.senses[0].misc.push(...extra.misc);
+      return piece;
+    };
+    const katakana = line(1, 16, [cat('ネコ', 'ネコ', false)], 90);
+    const hiragana = line(2, 16, [cat('ねこ', '猫')], 90);
+    const kanji = line(3, 16, [cat('猫', '猫'), word(8, '映画')], 50);
+    // The kanji line wins although 映画 is a hurdle and its quality is lower.
+    expect(rankExamples([katakana, hiragana, kanji], view(), { exceptWordId: 7 }).map((l) => l.id)).toEqual([3, 1, 2]);
+    // Another kanji spelling of the entry (鉤 for 鍵) is marked less common by the breakdown: it doesn't count.
+    const variant = line(4, 16, [cat('貓', '貓', false), word(8, '映画')], 50);
+    expect(rankExamples([katakana, variant], view(), { exceptWordId: 7 }).map((l) => l.id)).toEqual([1, 4]);
+    // As an alternative of the piece (お願いします read as お願い + ます) the word counts too.
+    const alternative = word(9, '猫') as Extract<Piece, { kind: 'word' }>;
+    alternative.alternatives.push(cat('猫', '猫').match);
+    expect(rankExamples([katakana, line(5, 16, [alternative, word(8, '映画')], 50)], view(), { exceptWordId: 7 }).map((l) => l.id)).toEqual([5, 1]);
+    // A word usually written in kana (uk), or that the corpus writes in kana at least as often as not: no preference.
+    for (const extra of [{ misc: ['uk'] }, { usage: 300, kanaUsage: 200 }]) {
+      const kana = line(1, 16, [cat('ねこ', '猫', true, extra)], 90);
+      const written = line(3, 16, [cat('猫', '猫', true, extra), word(8, '映画')], 50);
+      expect(rankExamples([kana, written], view(), { exceptWordId: 7 }).map((l) => l.id)).toEqual([1, 3]);
+    }
+  });
+
   it("does not count the card's own word as unknown, and narrows the band when asked", () => {
     const own = line(1, 20, [word(7, '食べる')], 70);
     const rival = line(2, 20, [word(8, '映画')], 70);

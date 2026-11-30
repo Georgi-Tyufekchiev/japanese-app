@@ -100,7 +100,8 @@ describeIfBuilt('example sentences for the learner', () => {
     const first = async (word) => (await examples.getWordExamples(word.id, 1))[0].sentence.japanese;
     await grammar.updateGrammarSettings({ lesson: 10 });
     const atTen = { cat: await first(cat), cooking: await first(cooking) };
-    expect(atTen).toEqual({ cat: 'じゃあ、ネコの世話は誰がするの。', cooking: 'おいしそうな料理ですね。' });
+    // A line that writes 猫 in kanji comes before one in katakana (じゃあ、ネコの世話は誰がするの。), whatever its hurdles.
+    expect(atTen).toEqual({ cat: 'これは、ある猫についての物語です。', cooking: 'おいしそうな料理ですね。' });
     // The lines the old ranking chose: 〜として, 〜たかった, なぁ; 〜となると and かなわない.
     expect(Object.values(atTen)).not.toContain('猫として生まれたかったなぁ。');
     expect(Object.values(atTen)).not.toContain('料理となると中国人にはかなわないね。');

@@ -117,6 +117,22 @@ in `word_bigrams` (72,447 pairs).
 - Raw counts made it worse (they reward splitting next to frequent particles); PMI helped.
 - Limits: the corpus is written, translated Japanese, and it indexes some phrases as one word (その間).
 
+**Kana written for kanji** (30 November 2026, dictionary schema 10): kana text read as a word normally written in kanji
+was always a weak match (× 0.3, × 0.15 unused), unless JMdict says "usually kana" (`uk`). Many words the corpus mostly
+writes in kana have no `uk`, so 雨がやんだら was や + んだ + ら, かまいませんか か + ま + いません, きれい 切る + いる.
+- The ETL counts `words.kana_usage` (`countCorpus`, `scripts/etl/sentences.js`): of a kanji word's uses in the index,
+  those written without kanji, over every sentence but the held-out ones. Its own reading (not another reading of the
+  entry: 内 as ない stays weak) is lifted towards a full match by that share: weight `w + (1 − w) × kanaShare`,
+  `kanaShare = kana_usage / (usage + 5)` (`KANA_SHARE_PRIOR`; 2–20 made no difference). 止む 0.57, 構う 0.68, 綺麗 0.88,
+  入る (はいる) 0.06.
+- `usage` is now counted per entry: a headword that is a spelling of the entry kept as no word of its own counts for the
+  entry's word. The index writes 綺麗 as 奇麗, so 綺麗 had `usage` 0 (now 234); 412 words changed, most by one or two.
+- breakdown:eval: recall 92.3 → 92.5%, precision 83.9 → 84.5%, complete sentences 57.1 → 58.3% (the kana share alone
+  gave most of it, per-entry usage +0.1 / +0.2). Half the lift (× 0.5, × 0.7) or the share squared did worse. Card
+  labels: 92 of 7,111 sentences changed, mostly helpers joined (すんでいた, ぬれていた, ズボンをはいた, きなさい, ご利益);
+  a few got worse (情熱はさめない → はさめない 挟む, both verbs mostly kana: the longer span wins).
+- ほうがいい in kana is now the set phrase 方がいい, as the corpus indexes it (the pattern 〜ほうがいい finds both).
+
 ## 4. The sentence card
 
 A breakdown is a list of pieces: each word with its dictionary form, meaning and conjugation steps. The sentence card

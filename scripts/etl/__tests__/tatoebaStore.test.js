@@ -203,6 +203,25 @@ describe('counting and storing apart', () => {
     expect(stored.sentenceWords).toEqual(whole.sentenceWords);
     expect(counted.lines[0]).toMatchObject({ id: 1, englishId: 1 });
   });
+
+  it("counts a spelling kept as no word of its own for the entry's word, and the uses written in kana", () => {
+    // The index writes 綺麗 as 奇麗; 止む is written やんだ as often as not.
+    const kirei = { id: 300, entSeq: 3, word: '綺麗', reading: 'きれい', rank: 1, forms: ['綺麗', '奇麗', 'きれい'] };
+    const yamu = { id: 400, entSeq: 4, word: '止む', reading: 'やむ', rank: 1, forms: ['止む', 'やむ'] };
+    // Sentence 0 of the index is held out (EVAL_EVERY): its kana use is not counted, its use is.
+    const sentence = (n, b) => [`A: 文${n}。\tLine ${n}.#ID=${n}_${n}`, `B: ${b}`];
+    const corpus = [
+      ...sentence(1, '止む{やんだ}'),
+      ...sentence(2, '止む{やんだ} 奇麗{きれい}'),
+      ...sentence(3, '止む{止んだ} 奇麗{綺麗}'),
+      ...sentence(4, '止む 奇麗[01]{きれいな}'),
+    ].join('\n');
+    const counted = countCorpus(corpus, [kirei, yamu]);
+    expect(Object.fromEntries(counted.usage)).toEqual({ 300: 3, 400: 4 });
+    expect(Object.fromEntries(counted.kanaUsage)).toEqual({ 300: 2, 400: 1 });
+    expect(counted.lines[1].tokens.map((t) => t.word?.id)).toEqual([400, 300]);
+    expect(countCorpus(corpus, [kirei, yamu], new Set(), { perEntry: false }).usage.get(300)).toBeUndefined();
+  });
 });
 
 const describeIfAvailable = available ? describe : describe.skip;
@@ -224,8 +243,15 @@ describeIfAvailable('against the old function on the pinned Tanaka file', () => 
     const options = { proverbs: proverbIndex(proverb, idiom), kanjiLiterals: kanji, maxLength: Infinity };
 
     const before = legacy.parseTanakaCorpus(corpus, words, grammarTexts, options);
-    const counted = countCorpus(corpus, words, grammarTexts);
+    // Counted per spelling, as the frozen copy does; per entry (the default since 30 November 2026) only adds uses.
+    const counted = countCorpus(corpus, words, grammarTexts, { perEntry: false });
     const stored = storeSentences(counted.lines, words, counted.usage, options);
+    const whole = countCorpus(corpus, words, grammarTexts);
+    const perEntry = whole.usage;
+    for (const [id, count] of counted.usage) expect(perEntry.get(id)).toBeGreaterThanOrEqual(count);
+    const kirei = words.find((w) => w.word === '綺麗');
+    expect(counted.usage.get(kirei.id) ?? 0).toBe(0);
+    expect(perEntry.get(kirei.id)).toBeGreaterThan(200);
 
     expect(counted.usage).toEqual(before.usage);
     expect(counted.bigrams).toEqual(before.bigrams);
@@ -233,7 +259,8 @@ describeIfAvailable('against the old function on the pinned Tanaka file', () => 
     expect(stored.sentenceWords).toEqual(before.sentenceWords);
     expect(stored.stats).toEqual({ ...before.stats, tooLong: 0 });
     expect(stored.lineScores).toEqual(before.lineScores);
-    expect(parseTanakaCorpus(corpus, words, grammarTexts, options).sentences).toEqual(before.sentences);
+    // parseTanakaCorpus counts per entry, then stores.
+    expect(parseTanakaCorpus(corpus, words, grammarTexts, options).sentences).toEqual(storeSentences(whole.lines, words, whole.usage, options).sentences);
     expect(before.sentences.length).toBeGreaterThan(50000);
   }, 600000);
 });

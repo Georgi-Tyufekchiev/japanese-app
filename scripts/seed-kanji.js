@@ -158,8 +158,11 @@ async function main() {
   const { proverb, idiom } = proverbSpellings(jmdictXml);
   const proverbs = proverbIndex(proverb, idiom);
   // Counting: the index (the pinned Tanaka file) alone gives `usage` and `word_bigrams`, whatever is stored (docs/tatoeba.md 4).
-  const { usage, bigrams, lines: indexLines } = countCorpus(corpusText, words, grammarTexts);
-  for (const w of words) w.usage = usage.get(w.id) ?? 0;
+  const { usage, kanaUsage, bigrams, lines: indexLines } = countCorpus(corpusText, words, grammarTexts);
+  for (const w of words) {
+    w.usage = usage.get(w.id) ?? 0;
+    w.kanaUsage = kanaUsage.get(w.id) ?? 0;
+  }
   // Word JLPT levels (Waller's lists; the homographs of a kana row are told apart by corpus usage): the sentence step keeps more sentences for N5-N4 words, then the learning order.
   const vocab = vocabLevels(
     Object.fromEntries([5, 4, 3, 2, 1].map((level) => [level, readSource(CACHE_DIR, `tanos-n${level}.html`)])),

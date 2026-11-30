@@ -4,6 +4,7 @@ const { BAND, EASY_LEVELS, MAX_STORED_LENGTH, SENTENCES_PER_WORD, glossStems, ne
 
 // B-line token: headword(reading or #entseq)[sense]{form in sentence}~   (~ = checked good example)
 const TOKEN_PATTERN = /^([^()[\]{}~]+)(?:\(([^)]*)\))?(?:\[(\d+)\])*(?:\{([^}]*)\})?(~)?$/;
+const HAN = /\p{Script=Han}/u;
 
 function parseIndexToken(token) {
   const match = TOKEN_PATTERN.exec(token);
@@ -108,17 +109,23 @@ function betterLine(a, b) {
 /**
  * Counts the Tanaka index (examples.utf, the B lines): the pinned file, read once, before anything is stored.
  * - `usage`: how often each word occurs in the whole corpus, which the sentence breakdown uses to choose between
- *   words with the same reading;
+ *   words with the same reading. Counted per entry: a headword that is a spelling of the entry kept as no word of its
+ *   own (the index writes 綺麗 as 奇麗) counts for the entry's word;
+ * - `kanaUsage`: of a word with a kanji spelling, how many of those occurrences are written without kanji (止む as
+ *   やんだ, 構う as かまわない), over every sentence but the held-out ones (EVAL_EVERY): the breakdown takes kana text for
+ *   such a word as readily as the corpus writes it so;
  * - `bigrams`: which word follows which, over every sentence but the held-out ones (EVAL_EVERY), keyed as the
  *   breakdown's pieces are: a word id, or "g:" + text for a grammar-table piece.
  * Both depend on nothing a store does (filtering, scoring, the per-word cap, which lines Tatoeba still has), so they
  * never change with it (docs/example-sentences.md 4.2, docs/tatoeba.md 4).
  *
+ * A token the per-entry rule links also gets its word in `lines` and its key in `bigrams`.
+ *
  * Also returns `lines`, the index's lines for `storeSentences`: { id, englishId, japanese, english, tokens: [{ word,
  * surface }], checked }. `id` is the Tatoeba id of the Japanese line, `englishId` the one of the English line the index
  * paired it with.
  */
-function countCorpus(text, words, grammarTexts = new Set()) {
+function countCorpus(text, words, grammarTexts = new Set(), { perEntry = true } = {}) {
   const byHeadword = new Map();
   for (const w of words) {
     // The corpus tags kana-only words by their kanji spelling (いる as 居る).
@@ -127,7 +134,18 @@ function countCorpus(text, words, grammarTexts = new Set()) {
       byHeadword.get(spelling).push(w);
     }
   }
+  // The entry's other kanji spellings (words carry every form of their entry), where no word has them as its own.
+  // `perEntry: false` counts as before 30 November 2026, for the check against the frozen copy (legacyTanakaCorpus.js).
+  const byEntrySpelling = new Map();
+  for (const w of perEntry ? words : []) {
+    for (const form of w.forms ?? []) {
+      if (!HAN.test(form) || byHeadword.has(form)) continue;
+      if (!byEntrySpelling.has(form)) byEntrySpelling.set(form, []);
+      if (!byEntrySpelling.get(form).includes(w)) byEntrySpelling.get(form).push(w);
+    }
+  }
   const usage = new Map();
+  const kanaUsage = new Map();
   const pairs = new Map();
   let indexed = 0;
 
@@ -151,11 +169,12 @@ function countCorpus(text, words, grammarTexts = new Set()) {
         previous = null;
         continue;
       }
-      let matches = byHeadword.get(parsed.headword) ?? [];
+      let matches = byHeadword.get(parsed.headword) ?? byEntrySpelling.get(parsed.headword) ?? [];
       if (parsed.entSeq !== null) matches = matches.filter((w) => w.entSeq === parsed.entSeq);
       else if (parsed.reading !== null) matches = matches.filter((w) => w.reading === parsed.reading);
       const word = matches.length > 0 ? matches.reduce((best, w) => (w.rank < best.rank ? w : best)) : null;
       if (word) usage.set(word.id, (usage.get(word.id) ?? 0) + 1);
+      if (word && !heldOut && HAN.test(word.word) && !HAN.test(parsed.surface)) kanaUsage.set(word.id, (kanaUsage.get(word.id) ?? 0) + 1);
       // The pair key as the breakdown will see the piece: grammar-table text first, else the word.
       const key = grammarTexts.has(parsed.surface) ? `g:${parsed.surface}` : word ? String(word.id) : null;
       if (key && previous && !heldOut) pairs.set(`${previous} ${key}`, (pairs.get(`${previous} ${key}`) ?? 0) + 1);
@@ -185,7 +204,7 @@ function countCorpus(text, words, grammarTexts = new Set()) {
     const pmi = Math.log2((count * total) / (asPrev.get(prev) * asNext.get(next)));
     if (pmi > 0) bigrams.push({ prev, next, count, pmi: Math.round(pmi * 100) / 100 });
   }
-  return { usage, bigrams, lines: records };
+  return { usage, kanaUsage, bigrams, lines: records };
 }
 
 /**

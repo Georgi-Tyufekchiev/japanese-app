@@ -10,7 +10,7 @@ const { katakanaToHiragana, KANGXI_RADICALS } = require('./text');
  * Dictionary schema version (PRAGMA user_version). The dictionary is read-only reference data;
  * learner data lives in a separate user database (see services/db/userSchema.ts).
  */
-const DICTIONARY_SCHEMA_VERSION = 9;
+const DICTIONARY_SCHEMA_VERSION = 10;
 
 const SCHEMA_SQL = `
 CREATE TABLE meta (
@@ -55,7 +55,8 @@ CREATE TABLE words (
   core_rank   INTEGER,                   -- 1..1500 for the core vocabulary (most used in the corpus), else NULL
   common      INTEGER NOT NULL,          -- 1 = common word; 0 = less common (search, lists and own flashcards only)
   learn_rank  INTEGER NOT NULL,          -- 1 = the most useful word to learn first (scripts/etl/wordScore.js), every word
-  vocab_jlpt  INTEGER                    -- the word's own level from Waller's lists (5 = N5), NULL when on no list
+  vocab_jlpt  INTEGER,                   -- the word's own level from Waller's lists (5 = N5), NULL when on no list
+  kana_usage  INTEGER NOT NULL           -- of usage, the occurrences written without kanji (held-out sentences left out)
 );
 CREATE INDEX idx_words_word ON words (word);
 CREATE INDEX idx_words_reading ON words (reading);
@@ -191,7 +192,7 @@ function writeDictionary(
     'INSERT INTO kanji_fts (rowid, literal, onyomi, kunyomi, meanings) VALUES (?, ?, ?, ?, ?)',
   );
   const insertWord = db.prepare(
-    'INSERT INTO words (id, word, reading, furigana, senses, jlpt, rank, conjugation, usage, pitch, core_rank, common, learn_rank, vocab_jlpt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO words (id, word, reading, furigana, senses, jlpt, rank, conjugation, usage, pitch, core_rank, common, learn_rank, vocab_jlpt, kana_usage) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
   );
   const insertWordForm = db.prepare('INSERT OR IGNORE INTO word_forms (form, word_id) VALUES (?, ?)');
   const insertWordFts = db.prepare('INSERT INTO words_fts (rowid, word, reading, meanings) VALUES (?, ?, ?, ?)');
@@ -234,7 +235,7 @@ function writeDictionary(
     insertKanjiFts.run(k.id, k.literal, ftsOnyomi(k.onyomi), ftsKunyomi(k.kunyomi), k.meanings.join(' '));
   }
   for (const w of words) {
-    insertWord.run(w.id, w.word, w.reading, JSON.stringify(w.furigana), JSON.stringify(w.senses), w.jlpt, w.rank, w.conjugation, w.usage ?? 0, w.pitch ? JSON.stringify(w.pitch) : null, w.coreRank ?? null, w.common === false ? 0 : 1, w.learnRank, w.vocabJlpt ?? null);
+    insertWord.run(w.id, w.word, w.reading, JSON.stringify(w.furigana), JSON.stringify(w.senses), w.jlpt, w.rank, w.conjugation, w.usage ?? 0, w.pitch ? JSON.stringify(w.pitch) : null, w.coreRank ?? null, w.common === false ? 0 : 1, w.learnRank, w.vocabJlpt ?? null, w.kanaUsage ?? 0);
     const hiragana = katakanaToHiragana(w.reading);
     const readings = hiragana === w.reading ? w.reading : `${w.reading} ${hiragana}`;
     insertWordFts.run(w.id, w.word, readings, w.senses.flatMap((s) => s.glosses).join(' '));

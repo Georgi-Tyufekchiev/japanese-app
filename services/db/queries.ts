@@ -187,6 +187,7 @@ export function toWord(row: WordRow): Word {
     rank: row.rank,
     conjugation: row.conjugation ?? null,
     usage: row.usage ?? 0,
+    ...(row.kana_usage ? { kanaUsage: row.kana_usage } : {}),
     pitch: row.pitch ? asNumberArray(parseJson(row.pitch)) : [],
     common: row.common !== 0,
     ...(row.knowledge === 'new' || row.knowledge === 'learning' || row.knowledge === 'known'

@@ -65,9 +65,12 @@ describeIfBuilt('daily crosswords', () => {
           start = existing.start;
           grids = existing.grids;
         } else if (todayIndex >= 0) {
-          // A new dictionary: keep what may already be played, make the rest from it.
+          // A new dictionary: keep what may already be played, make the rest from it. A kept grid names the dictionary
+          // it was made from (unmarked, it would count as made from the new one).
           start = existing.start;
-          grids = existing.grids.slice(0, Math.min(existing.grids.length, todayIndex + 1));
+          grids = existing.grids
+            .slice(0, Math.min(existing.grids.length, todayIndex + 1))
+            .map((g) => ({ day: g.day, dict: g.dict ?? existing.dictVersion, ...g }));
         }
       }
       const end = dayNumber(today) - dayNumber(start) + days;
