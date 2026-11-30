@@ -21,7 +21,7 @@ const SLOW = 0.7;
 
 export type DrillId = 'reading' | 'listening' | 'cloze';
 
-/** "静か" -> "静かな", "普通" -> "普通の": a な- or の-adjective is shown in the form to learn (CLAUDE.md, Words tab). */
+/** "静か" -> "静かな", "普通" -> "普通の": a な- or の-adjective is shown in the form to learn (docs/rules.md 11). */
 const withNa = (text: string, conjugation: string | null) => `${text}${adjectiveLinker(conjugation)}`;
 
 /**

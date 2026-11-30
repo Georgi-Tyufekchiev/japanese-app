@@ -8,7 +8,7 @@ import { forPattern, forProbe, ReferencePane, ReferenceRow } from './ReferencePa
 type Pick = `starter:${string}` | `clause:${string}`;
 
 /**
- * Connectors (KanjiApp's reference page, CLAUDE.md item 12): the words that open a sentence, grouped by what they do, and
+ * Connectors (KanjiApp's reference page, docs/rules.md 12): the words that open a sentence, grouped by what they do, and
  * the endings that join clauses; the chosen one beside the list with its note, an example, its grammar point (the
  * endings) and real sentences, the learner's saved lines first.
  */

@@ -196,7 +196,7 @@ One release, after the learner has installed 2.15.0. One step per subagent, in o
 | T3 | **Built (20 November 2026), see 8.3.** **The store.** Split `parseTanakaCorpus` into counting (the index only: `usage`, `word_bigrams`, unchanged; a test compares both outputs with the old function on the pinned file) and storing. The store takes the index lines with Tatoeba's current text and English (81 deleted ids skipped) plus the linked new lines. The English is the index's meaning id when still linked, else the `base` English sentence, else the lowest linked id. The signals of section 5 go in through `extra`. Same selection rule, filter, near-duplicates and cap. Bump the dictionary schema (`DICTIONARY_SCHEMA_VERSION`, `SUPPORTED_DICTIONARY_SCHEMA`) only if a column or table is added (the authors, 7). Rebuild `dict.db`; `breakdown:eval` must be identical. Print the section 5 figures. | Sonnet · high |
 | T4 | **Built (20 November 2026), see 8.4.** **Reading the new lines.** 150 stored new lines across the score range, plus the Tom and Mary lines and the changed Tanaka picks. Tune the points in `SENTENCE_SCORE` (and a light rule for names if needed). The fixture thresholds must hold. Report before and after to the learner. | Opus · medium |
 | T5 | **Built (20 November 2026), see 8.5.** **Evals and generated files.** Re-baseline `card-parse`, `grammar-flips` and `questions` with old and new `dict.db` in one step (`DICT_DB=`, `example-sentences.md` 4.2). Regenerate what E1 and E3 regenerated (the daily crosswords' stamps, the Narabekae pools, the "Try one of these" lines). Re-run `sentences.integration.test.js`, `breakdown.integration.test.js` and `grammar.integration.test.js`. | Sonnet · medium |
-| T6 | **Attribution and docs.** Everything in section 7 except the reader's Data page, which waits until no other agent is working on `reader/`. Update `example-sentences.md` (3.6, 4.1, 7), `breakdown.md` 3 (the index stays Tanaka's), CLAUDE.md constraint 4 (Tatoeba for stored sentences, Tanaka for the index) and `docs/README.md`. Bump `app.json` / `package.json`. | Sonnet · medium |
+| T6 | **Attribution and docs.** Everything in section 7 except the reader's Data page, which waits until no other agent is working on `reader/`. Update `example-sentences.md` (3.6, 4.1, 7), `breakdown.md` 3 (the index stays Tanaka's), docs/rules.md 4 (Tatoeba for stored sentences, Tanaka for the index) and `docs/README.md`. Bump `app.json` / `package.json`. | Sonnet · medium |
 
 ### 8.1 T1 as built
 
@@ -459,6 +459,6 @@ same line as Settings → About; done 20 November 2026, with Onigi Reader 0.12.0
   option (7, recommended); no authors table.
 - **`source_tatoeba`**: `db:build` now writes `meta.source_tatoeba` (the sentences export's date). The shipped
   `dict.db` has no such value until the next rebuild, so the row shows empty until then.
-- **Docs**: `example-sentences.md` 3.6, 4.1, 6, 7; `breakdown.md` 3 (the index stays Tanaka's); CLAUDE.md constraint 4;
+- **Docs**: `example-sentences.md` 3.6, 4.1, 6, 7; `breakdown.md` 3 (the index stays Tanaka's); docs/rules.md 4;
   `docs/README.md`.
 - **Version**: 2.16.0 in `app.json`, `package.json` and `package-lock.json`.

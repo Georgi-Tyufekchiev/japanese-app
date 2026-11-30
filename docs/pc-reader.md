@@ -1476,10 +1476,10 @@ Nothing else: no analytics, no telemetry, no crash reports, no accounts.
 
 ## 15. Rules for working on this later
 
-- Read this file and the relevant CLAUDE.md items before starting. When something is built, write how it was built
+- Read this file and the relevant docs/rules.md items before starting. When something is built, write how it was built
   into the section it belongs to (here, `docs/pc-sources.md`, `docs/breakdown.md` or `docs/pc-redesign.md`), take its
   design out of `docs/later.md`, mark it built in `docs/work-plan.md`, and put only architecture and rules into
-  CLAUDE.md item 18.
+  docs/rules.md 18.
 - **One branch** (`main`; the old `reader` branch's tip is the tag `reader-final`). Onigi Reader
   code lives in `reader/`. KanjiApp never imports from `reader/`. Shared code stays free of React
   Native and Expo (6.4, lint-enforced). If a shared file needs a platform API, inject it (like the database) or

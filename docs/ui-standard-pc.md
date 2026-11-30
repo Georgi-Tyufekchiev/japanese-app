@@ -5,7 +5,7 @@ Netflix and Apple Music, the local player, the any-page card and the Study pages
 
 **Precedence**, highest first:
 
-1. CLAUDE.md item 18
+1. docs/rules.md 18
 2. The brief, the scales and the page questions in pc-redesign.md 1, 2, 3 and 4
 3. This doc
 4. The skills

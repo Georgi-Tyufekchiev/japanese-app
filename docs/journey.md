@@ -30,7 +30,7 @@ outfits, bought themes). Do not bring them back. The garden was derived, so noth
 - **No coins, shop or grinding.** Souvenirs come with the journey, never bought.
 - **Never in the way**: on Today, Tama is one row at the bottom of the Today card; the journey is its own screen;
   sessions and drills don't change.
-- **Shared code first**: rules in pure `utils/` files under the lint rule (CLAUDE.md, 6.4 of pc-reader.md).
+- **Shared code first**: rules in pure `utils/` files under the lint rule (rules.md 2, 6.4 of pc-reader.md).
 - Tama is never given a pronoun, only the name.
 
 ## 3. Souvenirs (お土産)

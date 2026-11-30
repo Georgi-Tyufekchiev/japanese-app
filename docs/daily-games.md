@@ -102,7 +102,7 @@ every day has one. **Nothing repeats for weeks**: groups, centres and prompts co
   - "Same part" uses the part as drawn (刂, 氵, 忄), not the Kangxi radical, and four different kanji.
   - A group's words have different spellings, and in "with 研" no two share a second kanji.
   - "Similar meaning" needs four mutual WordNet synonyms of one part of speech, without ある, いる, おる, する, なる,
-    できる or やる. WordNet is experimental (CLAUDE.md item 4).
+    できる or やる. WordNet is experimental (docs/rules.md 4).
 - After solving, each group shows its label with a short note (the る-verb trap links to the grammar note).
 
 ### 3.2 和同開珎 Wadō (the kanji in the middle)

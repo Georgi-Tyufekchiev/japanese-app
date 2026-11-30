@@ -16,7 +16,7 @@ import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
 
 /**
  * A grammar point as a refresher (the learner has had it in class): the meaning, how it is built, the points to keep
- * in mind and one example; "Full page" opens the pattern's page once the sheet has gone (CLAUDE.md item 8).
+ * in mind and one example; "Full page" opens the pattern's page once the sheet has gone (docs/rules.md 8).
  */
 export function GrammarSheet({
   patternId,

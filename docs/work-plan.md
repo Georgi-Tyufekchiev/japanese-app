@@ -4,7 +4,7 @@ The one place for status: what is built, what is next, what still needs a look b
 decisions behind them.
 - Each feature's detail lives in its own doc (`docs/README.md`).
 - Designs not built yet are in `docs/later.md`.
-- The architecture and rules are in CLAUDE.md.
+- The architecture and rules are in docs/rules.md (essentials in CLAUDE.md).
 
 Consolidated on 18 November 2026.
 
@@ -47,7 +47,7 @@ Consolidated on 18 November 2026.
 
 **KanjiApp** (2.14.0 installed, 2.15.0 built):
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
-  the practice sheet (CLAUDE.md item 5).
+  the practice sheet (docs/rules.md 5).
 - **Flashcards**: FSRS-6, queues Writing / Kanji / Words, card styles, English → Japanese cards for My words with their own memory,
   workload limits, measured retention (item 7, `fsrs-optimization.md`).
 - **Practice**: one shuffled session of six formats (2.17.0, `practice.md`, item 6).
@@ -175,7 +175,7 @@ In order. Each line names its model and effort.
 3b. **Database performance** (`db-performance.md`): D0–D5 built 19 November 2026. Statements on the seed: Today 39 →
    16, Journey 42 → 17, the flashcard replay 10,952 → 9, the writing replay 3,605 → 7, an import 74,387 → 43; held by
    `dbBudget.integration.test.js`, timings from `npm run db:bench`. Left: D6, the optional spikes on the device
-   (Opus · medium, each needs a build installed by the learner, so it waits for the 2.15.0 install); then the doc's lasting rules move into CLAUDE.md
+   (Opus · medium, each needs a build installed by the learner, so it waits for the 2.15.0 install); then the doc's lasting rules move into docs/rules.md
    constraint 2 and the doc is deleted.
 4. **More sources for Onigi Reader** (`later.md` 5, one at a time):
    1. V12s's two checks in the learner's Chrome (Opus · medium, `v12s`; now also the first real try of the built
@@ -274,7 +274,7 @@ To release:
 - **The iPhone app stays React Native + Expo (TypeScript)**, developed on Windows and used as the installed, sideloaded
   app; Expo Go is not used. The unsigned IPA is built by GitHub Actions on a cloud Mac, so no Mac is needed. Swift would
   add PencilKit, Vision and widgets, but needs a Mac and would lock the core logic to Apple devices; the installed app
-  gets those through small native modules (CLAUDE.md constraint 1).
+  gets those through small native modules (docs/rules.md 1).
 - **The PC gets one Chrome extension, Onigi Reader**, holding the overlay and its own pages (Study, the player, the text
   reader); no website or PWA (pc-reader.md D1). The phone keeps the native app.
 - **No ML in the breakdown**: every split is scored against the dictionary and conjugations are undone by rules. Onigi

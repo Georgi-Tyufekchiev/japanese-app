@@ -11,7 +11,7 @@ Foundation Models). The speaking concept of 20–23 November 2026 is in git hist
 ## 1. Rules
 
 - **Offline, on the device, free.** Recognition runs on the device; no audio is kept or leaves it.
-- **Native code collects input; the logic stays in TypeScript** (CLAUDE.md constraint 1).
+- **Native code collects input; the logic stays in TypeScript** (docs/rules.md 1).
 - **A guide, never a grade.** Nothing heard changes a rating, the scheduling or the log; the learner still grades every
   card.
 

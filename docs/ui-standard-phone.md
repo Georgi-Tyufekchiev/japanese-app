@@ -1,7 +1,7 @@
 # KanjiApp's interface standard (phone and iPad)
 
 These are the rules every session follows when it builds or changes a screen in `app/` or `components/`.
-CLAUDE.md's "UI Design Standards" is the short form and wins where the two differ. This doc adds the detail,
+CLAUDE.md's "UI standards" is the short form and wins where the two differ. This doc adds the detail,
 the reasons, and the list of places where the code doesn't follow it yet (section 13). The PC has its own standard:
 [ui-standard-pc.md](ui-standard-pc.md).
 

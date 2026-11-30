@@ -8,7 +8,7 @@ through the same code.
   (7).
 - **The only AI** is optional, on the PC, and only translates (5).
 
-CLAUDE.md item 13 has the rules for changing it.
+docs/rules.md 13 has the rules for changing it.
 
 ## 1. Overview
 

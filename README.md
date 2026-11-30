@@ -122,7 +122,7 @@ There are two SQLite databases:
 - `user.db`: everything you have learned.
 
 The shared logic is plain TypeScript with no React Native imports, so the PC runs the same code over SQLite
-WebAssembly. [CLAUDE.md](CLAUDE.md) is the detailed reference for the architecture, data model and design rules, and
+WebAssembly. [docs/rules.md](docs/rules.md) is the detailed reference for the architecture, data model and design rules, and
 [docs/README.md](docs/README.md) says which doc is which.
 
 ## Status

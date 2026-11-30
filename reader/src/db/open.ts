@@ -4,7 +4,7 @@ import type { Database as WasmDb, Sqlite3Static } from '@sqlite.org/sqlite-wasm'
 import { engineDatabase, wasmEngine, type SqlEngine } from './engine';
 
 /**
- * Two databases, one connection, as on the phone (CLAUDE.md, item 2): `user` is user.db (in OPFS in the worker,
+ * Two databases, one connection, as on the phone (docs/rules.md 2): `user` is user.db (in OPFS in the worker,
  * in memory in the tests), migrated with the shared migrations; the dictionary's bytes are loaded into memory as
  * the attached schema `dict` (docs/pc-reader.md 6.2). Throws the phone's message on a dictionary schema mismatch.
  */

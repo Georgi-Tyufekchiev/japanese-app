@@ -39,9 +39,9 @@ Outside the tabs: `/session`, `/flashcards`, `/practice/[literal]`, `/sheet/[lit
 
 ## 3. The structure
 
-Grammar in this app is reminders for a learner taking lessons (CLAUDE.md 12), so it belongs with the lessons, not the
+Grammar in this app is reminders for a learner taking lessons (docs/rules.md 12), so it belongs with the lessons, not the
 dictionary. Words holds what is about words: the dictionary, the learner's words (My words, Lists) and the lines the
-words were met in (a saved line is where a word was met, CLAUDE.md 15; the breakdown that reads them is this tab's
+words were met in (a saved line is where a word was met, docs/rules.md 15; the breakdown that reads them is this tab's
 tool). Settings is a gear on Today's header (top right, the easier corner for a right hand).
 
 ### 3.1 Lessons tab (`app/(tabs)/lessons/`)

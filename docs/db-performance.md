@@ -1,7 +1,7 @@
 # Database performance: the plan
 
 Planned on 19 November 2026 from a measurement of the hot paths. Steps D0–D6 below; status is in
-`docs/work-plan.md` section 3. When the plan is finished, its lasting rules (end of this doc) move into CLAUDE.md
+`docs/work-plan.md` section 3. When the plan is finished, its lasting rules (end of this doc) move into docs/rules.md
 constraint 2 and this doc is deleted.
 
 ## 1. What was measured
@@ -379,7 +379,7 @@ The measurement above, kept in the repo so every step can show its before and af
 
 ## 4. When the plan is finished
 
-Move these rules into CLAUDE.md constraint 2, then delete this doc and its line in `docs/README.md`:
+Move these rules into docs/rules.md 2, then delete this doc and its line in `docs/README.md`:
 - Match a local day with `localDayBounds` ranges, never with `date(column, 'localtime') = ?`, on `review_log` and
   `srs_cards`.
 - A path that touches every card (replays, import) reads in bulk and writes in chunks, never one statement per card or

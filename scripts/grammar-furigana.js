@@ -1,5 +1,5 @@
 /**
- * `npm run grammar:furigana`: furigana for the grammar text (CLAUDE.md item 12; the learner's rule: every kanji of a
+ * `npm run grammar:furigana`: furigana for the grammar text (docs/rules.md 12; the learner's rule: every kanji of a
  * pattern's meaning / formation / note, a refresher's points and notes, and the reference pages' notes and meanings has
  * its reading, written in ruby bracket syntax, utils/ruby.ts).
  *

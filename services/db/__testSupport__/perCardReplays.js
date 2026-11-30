@@ -190,7 +190,7 @@ async function rebuildWritingMemory(db, { recompute = false } = {}) {
         continue;
       }
       // Since 23 Nov 2026 this path reads the log as `replayWriting` does: from the memory given by hand, with no review
-      // from before it nor from before the last Back to New (CLAUDE.md item 5).
+      // from before it nor from before the last Back to New (docs/rules.md 5).
       const reset = await txn.getFirstAsync(`SELECT ${writingResetAtSql('?')} AS at`, row.kanji_id);
       const manual = writing().manualMemoryOf(row.manual_memory);
       const start = manual && manual.lastReview >= (reset?.at ?? '') ? manual : null;

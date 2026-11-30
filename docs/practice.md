@@ -226,7 +226,7 @@ CREATE INDEX idx_practice_log_word ON practice_log (word_id, answered_at);
   `SELECT day FROM (SELECT date(reviewed_at, 'localtime') AS day FROM review_log UNION SELECT date(answered_at,
   'localtime') FROM practice_log) ORDER BY day DESC`. `getJourneyFacts` (`services/db/journey.ts`) and
   `computeStreak` take it unchanged. A study day becomes "a local day with a review or a practice answer"
-  (docs/journey.md, CLAUDE.md 17). Onigi Reader's `loadJourney` (`reader/src/study/journey/JourneyHome.tsx`) runs its
+  (docs/journey.md, docs/rules.md 17). Onigi Reader's `loadJourney` (`reader/src/study/journey/JourneyHome.tsx`) runs its
   own `review_log` query: it switches to `getStudyDays()` reversed.
 - **Today**: `TodayPlan.done.practice` = today's `review_log` rows with `practice = 1` + today's `practice_log` rows.
   `components/TodayCard.tsx` adds "· 14 practised" to its done line; it is not in the day's bar. (S7 trims Today's
@@ -249,7 +249,7 @@ also run the reader checks from PowerShell.
 | B3 Builder | Sonnet · high | `utils/practiceSession.ts`, `services/db/practice.ts` | `utils/__tests__/practiceSession.test.ts`: quotas and passing on, formats mixed (seeded), never the same subject in a row, at most twice and 3 apart, never a word's card and its E→J card, misses then weakest within a format, a short pool gives a short session |
 | B4 Session | Opus · high | `components/drills/*`, `app/practice-session.tsx`, `usePracticeAnswers`, the summary, `_layout.tsx` | Type and colour guards; UI standard checklist (largest text with the canvas items, Reduce Motion, VoiceOver order) |
 | B5 Tab and sheet | Sonnet · high | `PracticeSheet.tsx`, `FilterChip` export, the Review tab rows, `MixSheet.tsx` and the `mix` branch of `app/flashcards.tsx` removed, `/drills/{reading,listening,cloze,compounds}` redirects, `TodayCard.tsx`. Leaves `ReviewSettingsSheet.tsx` to S5b | `routes.test.ts`; checklist |
-| B6 Docs and release | Sonnet · medium | CLAUDE.md 6, 7 (mixed review is the reader's), 8, 14 (v16), 17; docs/journey.md (study day); docs/README.md; docs/work-plan.md; version bump | — |
+| B6 Docs and release | Sonnet · medium | docs/rules.md 6, 7 (mixed review is the reader's), 8, 14 (v16), 17; docs/journey.md (study day); docs/README.md; docs/work-plan.md; version bump | — |
 
 ## 7. Risks and open questions
 
@@ -259,7 +259,7 @@ reader.
 
 Decided by the learner (23 November 2026):
 1. **Your own words in the word formats:** yes. With My words or a list as the source, less common words come in too
-   (CLAUDE.md item 6 changes in B6).
+   (docs/rules.md 6 changes in B6).
 2. **Challenge per item from the kanji's box** (Starting / Familiar: a clue and different-looking choices; Strong /
    Mastered: no clue, lookalikes).
 3. **Compounds in `practice_log`** too: a Compounds-only session counts for the streak and its misses come first.

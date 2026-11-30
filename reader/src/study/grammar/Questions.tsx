@@ -14,7 +14,7 @@ import { forPattern, forProbe, ReferencePane, ReferenceRow } from './ReferencePa
 type Pick = `word:${string}` | `way:${string}` | 'pairs';
 
 /**
- * Making questions (KanjiApp's reference page, CLAUDE.md item 12): the question words and the ways to ask in a list, the
+ * Making questions (KanjiApp's reference page, docs/rules.md 12): the question words and the ways to ask in a list, the
  * chosen one beside it with its note, an example, its grammar point and real sentences (the corpus, then the lines the
  * learner saved), and a table of statements turned into questions.
  */

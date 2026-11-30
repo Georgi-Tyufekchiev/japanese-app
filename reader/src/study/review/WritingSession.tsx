@@ -72,7 +72,7 @@ function intervalText(days: number): string {
   return `in ${days} days`;
 }
 
-/** What happened to the kanji's box, and when it comes back; boxes by their names (CLAUDE.md, UI standards). */
+/** What happened to the kanji's box, and when it comes back; boxes by their names (docs/rules.md 5). */
 function describeGraded(graded: Graded, practice: boolean): [string, string] {
   const where =
     graded.from === graded.to

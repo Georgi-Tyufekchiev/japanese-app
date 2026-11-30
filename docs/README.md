@@ -1,6 +1,6 @@
 # Docs: what is what
 
-The architecture, data model and rules are in [CLAUDE.md](../CLAUDE.md); the project's overview is the
+The architecture, data model and rules are in [rules.md](rules.md) (the essentials in [CLAUDE.md](../CLAUDE.md)); the project's overview is the
 [README](../README.md). These docs hold each feature's detail as built, the status, and the designs not built yet.
 
 ## Status and plans
@@ -8,6 +8,7 @@ The architecture, data model and rules are in [CLAUDE.md](../CLAUDE.md); the pro
 | Doc | What it is |
 |---|---|
 | [work-plan.md](work-plan.md) | **Start here**: how we work, what is built, what is next, what needs a look by hand, releases, decisions |
+| [rules.md](rules.md) | The architecture and every feature's rules in detail (CLAUDE.md is the short form): read the item for the area you change |
 | [lesson-and-speaking.md](lesson-and-speaking.md) | The lesson page and lesson notes (2.15.0, built) |
 | [speaking.md](speaking.md) | Cards answered aloud, the one speaking feature (the rest removed in 2.19.0) |
 | [navigation-redesign.md](navigation-redesign.md) | As built: the five tabs (Today, Lessons, Kanji, Words, Review), Settings as a gear, the iPad column, the old routes as redirects |
@@ -56,7 +57,7 @@ The architecture, data model and rules are in [CLAUDE.md](../CLAUDE.md); the pro
 
 ## Rules for keeping this small
 
-- **One place per fact**: the architecture is in CLAUDE.md, status in work-plan.md, a feature's detail in its own doc,
+- **One place per fact**: the architecture and rules are in rules.md (CLAUDE.md keeps only the essentials), status in work-plan.md, a feature's detail in its own doc,
   and a design not built yet in later.md. Don't copy a table from one into another.
 - **Citations must work**: a section that moves keeps working citations. `npm test` runs
   `scripts/__tests__/docCitations.test.js`, which fails on any `<doc>.md <n.n>` that names no heading and on any

@@ -1,5 +1,5 @@
 /**
- * The review's rules where its queues meet (CLAUDE.md items 5-7): siblings held back in Practice more and the slipping
+ * The review's rules where its queues meet (docs/rules.md 5-7): siblings held back in Practice more and the slipping
  * cards, the slipping count matching what is served, a kanji put in a box by hand counted as a review (never new), a
  * card rated Again today counted once against the review limit, the limit choosing the weakest before the lists lead,
  * Practice more taking the lists first by itself, and the writing rebuild starting after a Back to New. Against the

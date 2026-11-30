@@ -99,7 +99,7 @@ The PC build keeps the door open:
   under `assets/`, loaded only by its screen, never read from `reader/public/`.
 - **Results already sync** (`daily_results`), so a puzzle solved on either device counts once. The teahouse stays on
   the PC.
-- **When the learner chooses a phone game**, the "no games on the phone" rule changes in CLAUDE.md (items 6 and 12)
+- **When the learner chooses a phone game**, the "no games on the phone" rule changes in docs/rules.md (6 and 12)
   and in daily-games.md 11. One step: the crossword on the phone, a KanjiApp minor release (Sonnet · high).
 
 ## 5. More sources for Onigi Reader
