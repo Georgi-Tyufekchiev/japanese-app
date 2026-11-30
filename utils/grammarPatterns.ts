@@ -1174,7 +1174,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'plain form + の + が / は / を',
     note: 'Lets a verb stand where a noun goes: 絵[え]を描[えが]くのが好[す]き (I like drawing), 鍵[かぎ]をかけるのを忘[わす]れた (I forgot to lock it).',
     example: { ja: '私[わたし]は絵[え]を描[か]くのが好[す]きです。', en: 'I like drawing.' },
-    detect: { sequence: ['%plain', 'の', 'が|は|を'] },
+    // A な-adjective before a noun counts too (大変[たいへん]なのは, 好[す]きなのは), and も (見[み]るのも好[す]き).
+    detect: { sequence: ['%plain|@な: before a noun', 'の', 'が|は|を|も'] },
     search: ['のが', 'のは', 'のを'],
   }),
   p({
@@ -1216,7 +1217,11 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'て-form + いただけませんか / いただけますか',
     note: 'For people you don’t know well and for superiors; more respectful than 〜てもらえませんか.',
     example: { ja: '少[すこ]し待[ま]っていただけませんか。', en: 'Could you please wait a little?' },
-    detect: { sequence: ['@て-form', '頂ける|いただける|戴ける&@Polite|@Polite negative', 'か|ですか|でしょうか'] },
+    // With the morphological analysis (Onigi Reader) いただけません is 頂く + Potential, not the verb 頂ける.
+    detect: {
+      sequence: ['@て-form', '頂ける|いただける|戴ける&@Polite|@Polite negative', 'か|ですか|でしょうか'],
+      orSequence: ['@て-form', '頂く|いただく|戴く&@Potential (can)|@Potential / passive&@Polite|@Polite negative', 'か|ですか|でしょうか'],
+    },
     search: ['いただけ', '頂け', '戴け'],
   }),
   p({

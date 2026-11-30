@@ -3,9 +3,25 @@ import type { WordGroup } from '@/types/words';
 /**
  * Conjugation of verbs and adjectives from their JMdict code (words.conjugation): godan v5*, ichidan v1,
  * 来る vk, する verbs vs-i / vs-s, ずる verbs vz, i-adjectives adj-i / adj-ix, na-adjectives adj-na,
- * の-adjectives adj-no (普通の: no forms, only their の) and nouns that take する (vs). Every form is built for the written word and its reading in parallel, so the
- * table can show kanji with the reading underneath and speak the reading.
+ * の-adjectives adj-no (普通の: no forms of their own, only their の) and nouns that take する (vs); and nouns with the
+ * copula (`NOUN_CODE`, not a JMdict class: 学生です, 学生じゃありませんでした; `formsCode` picks it for a word). Every
+ * form is built for the written word and its reading in parallel, so the table can show kanji with the reading
+ * underneath and speak the reading.
  */
+
+/** The code `conjugate()` takes for a noun's forms with the copula (no word has it as its class). */
+export const NOUN_CODE = 'n';
+
+/**
+ * The code to conjugate a word by: its class, or `NOUN_CODE` for a noun (its first sense a noun or pronoun, or an
+ * の-adjective, which is a noun with the copula: 普通です); null for anything else (adverbs, expressions…).
+ */
+export function formsCode(word: { conjugation: string | null; senses: readonly { pos: readonly string[] }[] }): string | null {
+  if (word.conjugation !== null && word.conjugation !== 'adj-no') return word.conjugation;
+  if (word.conjugation === 'adj-no') return NOUN_CODE;
+  const pos = word.senses[0]?.pos ?? [];
+  return pos.includes('n') || pos.includes('pn') ? NOUN_CODE : null;
+}
 
 /** Learner-facing group of a conjugation code; null for words that don't conjugate. */
 export function wordGroup(code: string | null): WordGroup | null {
@@ -291,6 +307,7 @@ function iAdjectiveForms(word: Spelled, code: string): ConjugatedForm[] | null {
     form('ku', 'Adverb', '…ly (e.g. 早く: quickly)', 'く'),
     form('kunaidesu', 'Polite negative', "isn't … (polite)", 'くないです'),
     form('kattadesu', 'Polite past', 'was … (polite)', 'かったです'),
+    form('kunakattadesu', 'Polite past negative', "wasn't … (polite)", 'くなかったです'),
     form('kunaru', 'Become', 'becomes …', 'くなる'),
     form('kereba', 'ば conditional', 'if it is …', 'ければ'),
     form('kattara', 'たら conditional', 'if / when it is …', 'かったら'),
@@ -319,11 +336,33 @@ function naAdjectiveForms(word: Spelled): ConjugatedForm[] {
     form('ni', 'Adverb', '…ly (e.g. 静かに: quietly)', 'に'),
     form('dewaarimasen', 'Polite negative', "isn't … (formal)", 'ではありません'),
     form('deshita', 'Polite past', 'was … (polite)', 'でした'),
+    form('dewaarimasendeshita', 'Polite past negative', "wasn't … (formal)", 'ではありませんでした'),
     form('ninaru', 'Become', 'becomes …', 'になる'),
     form('nara', 'なら conditional', 'if it is …', 'なら'),
     form('dattara', 'たら conditional', 'if / when it is …', 'だったら'),
     form('sou', 'Looks', 'looks …', 'そう'),
     form('sugiru', 'Too', 'too …', 'すぎる'),
+  ];
+}
+
+/** A noun with the copula: the forms a な-adjective takes at the end of a sentence (学生だ, 学生でした). */
+function nounForms(word: Spelled): ConjugatedForm[] {
+  const form = (key: string, label: string, meaning: string, suffix: string, basic = false): ConjugatedForm => ({
+    key,
+    label,
+    meaning,
+    basic,
+    ...add(word, suffix),
+  });
+  return [
+    form('da', 'Plain', 'is …', 'だ', true),
+    form('desu', 'Polite', 'is … (polite)', 'です', true),
+    form('janai', 'Negative', "isn't …", 'じゃない', true),
+    form('datta', 'Past', 'was …', 'だった', true),
+    form('janakatta', 'Past negative', "wasn't …", 'じゃなかった', true),
+    form('dewaarimasen', 'Polite negative', "isn't … (formal)", 'ではありません'),
+    form('deshita', 'Polite past', 'was … (polite)', 'でした'),
+    form('dewaarimasendeshita', 'Polite past negative', "wasn't … (formal)", 'ではありませんでした'),
   ];
 }
 
@@ -360,6 +399,7 @@ function regularForms(written: string, reading: string, code: string | null): Co
   const word = spelled(written, reading);
   if (code === 'adj-i' || code === 'adj-ix') return iAdjectiveForms(word, code) ?? [];
   if (code === 'adj-na') return naAdjectiveForms(word);
+  if (code === NOUN_CODE) return nounForms(word);
   const stems = verbStems(word, code);
   if (!stems) return [];
   const forms = verbForms(stems);

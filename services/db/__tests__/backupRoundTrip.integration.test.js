@@ -88,6 +88,7 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     await practiceLog.recordPracticeAnswer({ format: 'cloze', wordId: student.id, kanjiId: id('学'), correct: true }, at(5, 10));
     await practiceLog.recordPracticeAnswer({ format: 'compounds', wordId: student.id, kanjiId: id('学'), correct: true }, at(6, 9));
     await practiceLog.recordPracticeAnswer({ format: 'compounds', wordId: student.id, kanjiId: id('生'), correct: false }, new Date(2026, 9, 6, 9, 1));
+    await practiceLog.recordPracticeAnswer({ format: 'grammar', wordId: null, patternId: 'ga-subject', correct: false }, at(6, 10));
     // Known words.
     await wordStates.setWordKnown(student.id, true, at(6));
     await wordStates.setWordKnown(platform.id, false, at(6));
@@ -183,7 +184,7 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     const result = await backup.importUserDataFromJson(JSON.stringify(first));
     expect(result.unknownLiterals).toEqual([]);
     expect(result.unknownWords).toBe(0);
-    expect(result.practiceLog).toBe(4);
+    expect(result.practiceLog).toBe(5);
     const second = await backup.createUserDataSnapshot();
     expect(comparable(second)).toEqual(comparable(first));
 

@@ -19,7 +19,7 @@ const isTyping = (target: EventTarget | null) =>
 
 /**
  * A list's words reviewed on the keyboard (KanjiApp's app/drills/words.tsx): Meanings (what it means and how it is
- * read; verbs in the ます form until the dictionary form is met) or Forms (one basic form of a verb or adjective).
+ * read; verbs in the ます form until the dictionary form is met) or Forms (one basic form of a verb, adjective or noun).
  * Practice only and self-graded: Space shows the answer, 1 Again (it comes back at the end), 3 Got it.
  */
 export function ListReview({
@@ -155,7 +155,7 @@ export function ListReview({
         )}
         {total === 0 ? (
           <p className="muted">
-            {mode === 'forms' ? 'No verbs or adjectives in this list.' : 'No words in this list yet.'}
+            {mode === 'forms' ? 'No verbs, adjectives or nouns in this list.' : 'No words in this list yet.'}
           </p>
         ) : missed.length > 0 ? (
           <>

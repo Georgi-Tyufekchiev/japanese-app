@@ -57,7 +57,7 @@ const KEYED: readonly { table: Keyed; key: readonly string[]; first?: boolean }[
 const LOGGED: readonly { table: 'review_log' | 'custom_sentences' | 'practice_log'; key: readonly string[] }[] = [
   { table: 'review_log', key: ['mode', 'kanji_id', 'word_id', 'reviewed_at'] },
   { table: 'custom_sentences', key: ['kanji_id', 'created_at'] },
-  { table: 'practice_log', key: ['format', 'word_id', 'kanji_id', 'answered_at'] },
+  { table: 'practice_log', key: ['format', 'word_id', 'kanji_id', 'pattern_id', 'answered_at'] },
 ];
 
 /** Settings areas the replays read: a change to one replays every kanji or card, as the full import does. */

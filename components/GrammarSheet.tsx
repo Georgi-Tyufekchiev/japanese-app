@@ -23,6 +23,7 @@ export function GrammarSheet({
   onClose,
   stack,
   links = true,
+  onFullPage,
 }: {
   patternId: string | null;
   onClose: () => void;
@@ -30,6 +31,11 @@ export function GrammarSheet({
   stack?: 'lessons';
   /** false leaves out "Full page" and the reference page: in a review session, which they would leave. */
   links?: boolean;
+  /**
+   * Opens the pattern's page in place of the sheet's own push, once the sheet has gone: a full-screen session closes
+   * itself first (the grammar drill). The reference page's link is left out, since it would open over the session.
+   */
+  onFullPage?: (patternId: string) => void;
 }) {
   const router = useRouter();
   const routes = useStackRoutes(stack);
@@ -56,7 +62,8 @@ export function GrammarSheet({
         const route = openReference.current;
         openReference.current = null;
         // The pattern opens in the stack the sheet is in; a reference page is in the Lessons tab, on top of its hub.
-        if (id) router.push(routes.pattern(id), { withAnchor: true });
+        if (id && onFullPage) onFullPage(id);
+        else if (id) router.push(routes.pattern(id), { withAnchor: true });
         else if (route) router.push(route as ReferencePage['route'], { withAnchor: true });
       }}
     >
@@ -95,7 +102,7 @@ export function GrammarSheet({
             <ChevronRight color={colors.indigoText} size={IconSize.sm} />
           </Pressable>
           ) : null}
-          {links && reference ? (
+          {links && reference && !onFullPage ? (
             <Pressable
               onPress={() => {
                 openReference.current = reference.route;

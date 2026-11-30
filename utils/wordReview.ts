@@ -1,11 +1,12 @@
 import type { FuriganaSegment, Word } from '@/types/kanji';
-import { conjugate, isVerbGroup, wordGroup, type ConjugatedForm } from '@/utils/conjugation';
+import { conjugate, formsCode, isVerbGroup, wordGroup, type ConjugatedForm } from '@/utils/conjugation';
 import { shuffle } from '@/utils/drills';
 import { surfaceFurigana } from '@/utils/sentence';
 
 /**
  * The list review (practice only): "meaning" asks what a word means and how it is read; "produce" shows the
- * English and asks for the Japanese; "forms" asks for one basic form of a verb or adjective (食べる -> polite negative).
+ * English and asks for the Japanese; "forms" asks for one basic form of a verb, adjective or noun (食べる -> polite
+ * negative, 学生 -> past).
  */
 export type ReviewMode = 'meaning' | 'produce' | 'forms';
 
@@ -23,7 +24,7 @@ const SKIPPED = new Set(['dictionary', 'plain']);
 export function buildReviewCards(words: readonly Word[], mode: ReviewMode, random: () => number = Math.random): ReviewCard[] {
   if (mode !== 'forms') return shuffle(words, random).map((word) => ({ word }));
   return shuffle(words, random).flatMap((word) => {
-    const forms = conjugate(word.word, word.reading, word.conjugation).filter((f) => f.basic && !SKIPPED.has(f.key));
+    const forms = conjugate(word.word, word.reading, formsCode(word)).filter((f) => f.basic && !SKIPPED.has(f.key));
     if (forms.length === 0) return [];
     return [{ word, form: forms[Math.floor(random() * forms.length)] }];
   });

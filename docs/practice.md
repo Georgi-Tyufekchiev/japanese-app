@@ -148,6 +148,9 @@ its kanji hidden), so the count never over-promises.
 `practice_log` row in that format is a miss, newest first; a right answer later drops it. Passed as `prefer`.
 Flashcards need none: a practice Forgot is a real lapse, so the card is due again and belongs to its queue.
 
+Grammar answers (format `grammar`, the lesson grammar drill, grammar-drill.md) are left out: `getPracticeMisses` never
+returns them, and `getGrammarMisses` / `getGrammarLastPractised` give the drill its missed and longest-ago patterns.
+
 ## 4. The session
 
 Route `app/practice-session.tsx` (`/practice-session`, `fullScreenModal`, `gestureEnabled: false`, in
@@ -210,6 +213,13 @@ CREATE TABLE practice_log (
 CREATE INDEX idx_practice_log_time ON practice_log (answered_at);
 CREATE INDEX idx_practice_log_word ON practice_log (word_id, answered_at);
 ```
+
+Migration 23 → 24 (`USER_SCHEMA_VERSION` 24) rebuilds the table, ids and rows kept, for the lesson grammar drill: the
+format also allows `'grammar'`, a nullable `pattern_id TEXT` names the pattern drilled, a row needs a word, kanji or
+pattern, and `(format = 'grammar') = (pattern_id IS NOT NULL)`. A new index `(pattern_id, answered_at)`. Grammar rows
+count for the streak, the journey and Today's "practised" line like the others. Backup v17 adds an optional `patternId`
+(required on grammar rows, left out of every other entry, so their JSON is unchanged); the sync key appends it only when
+set, so existing keys are unchanged.
 
 - **Never moves FSRS**, boxes or Tricky kanji (those read `review_log` only). Stats and the optimizer ignore it.
   Flashcard and E→J answers stay in `review_log` (`practice = 1`), never here, so nothing counts twice.

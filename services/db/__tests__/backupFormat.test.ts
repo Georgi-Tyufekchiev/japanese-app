@@ -202,8 +202,26 @@ describe('parseBackupSnapshot', () => {
     }
   });
 
+  it('reads grammar answers (v17) with their pattern, and no patternId on other rows', () => {
+    const reading = { format: 'reading', literal: null, wordId: 100, correct: false, answeredAt: '2026-11-23T09:00:00.000Z' };
+    const grammar = { format: 'grammar', literal: null, wordId: null, patternId: 'ga-subject', correct: false, answeredAt: '2026-11-24T09:00:00.000Z' };
+    const parsed = parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 17, srsCards: [], practiceLog: [grammar, reading] }));
+    expect(parsed.practiceLog).toEqual([reading, grammar]);
+    expect('patternId' in parsed.practiceLog[0]).toBe(false);
+    // A v16 file still imports, its rows unchanged.
+    expect(parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 16, srsCards: [], practiceLog: [reading] })).practiceLog).toEqual([reading]);
+    for (const [row, bad] of [
+      [grammar, { patternId: null }],
+      [grammar, { patternId: 7 }],
+      [reading, { patternId: 'ga-subject' }],
+      [grammar, { format: 'grammer' }],
+    ] as const) {
+      expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 17, srsCards: [], practiceLog: [{ ...row, ...bad }] }))).toThrow(/practiceLog\[0\]/);
+    }
+  });
+
   it('rejects unknown versions', () => {
-    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 17 }))).toThrow(/Unsupported backup version 17/);
+    expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: 18 }))).toThrow(/Unsupported backup version 18/);
     expect(() => parseBackupSnapshot(JSON.stringify({ ...v1Backup, version: '4' }))).toThrow(/Unsupported/);
   });
 });

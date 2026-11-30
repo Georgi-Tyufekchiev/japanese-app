@@ -171,7 +171,7 @@ export async function readUserData(db: Database): Promise<{ snapshot: BackupSnap
     getDailyResults(),
     getAllLessonNotes(),
     db.getAllAsync<PracticeLogRow & { id: number }>(
-      `SELECT id, format, word_id, kanji_id, correct, answered_at FROM practice_log ${PRACTICE_LOG_ORDER}`,
+      `SELECT id, format, word_id, kanji_id, pattern_id, correct, answered_at FROM practice_log ${PRACTICE_LOG_ORDER}`,
     ),
   ]);
 

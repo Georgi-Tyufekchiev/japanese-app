@@ -6,7 +6,7 @@ import { getWordExamples, type WordExample } from '@/services/db/examples';
 import { deleteSavedLine, getSavedLines } from '@/services/db/savedLines';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import { leitnerName, type CustomList, type RelatedWord, type WordDetails, type WordKnowledge } from '@/types/kanji';
-import { conjugate } from '@/utils/conjugation';
+import { conjugate, formsCode } from '@/utils/conjugation';
 import { AI_EXAMPLE_LABEL, isAiExample, isProverb } from '@/utils/exampleRanking';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
@@ -99,7 +99,7 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
   const { word, mine, knowledge, lists, savedLines, met, examples } = loaded.value;
 
   const kana = usuallyKana(word.senses);
-  const forms = conjugate(word.word, word.reading, word.conjugation);
+  const forms = conjugate(word.word, word.reading, formsCode(word));
   const notes = grammarNotes(word);
   const partner = partnerOf(word);
   const badges = wordBadges(word);

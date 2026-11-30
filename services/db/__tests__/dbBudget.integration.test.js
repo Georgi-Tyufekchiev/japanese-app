@@ -68,6 +68,11 @@ const BUDGETS = {
   // Corpus breakdowns kept per database: 6 and 5 when every visit broke the sentences down again.
   'getWordExamples (seen before)': 3,
   'getPatternExamples (seen before)': 3,
+  // The lesson grammar drill of 30 Nov 2026 (docs/grammar-drill.md), cold: the course vocabulary in 5 statements, the
+  // misses and last answers, the notes lines, the picked sentences, one breakdown of all of them, the slot check of the
+  // notes lines and examples (about 150 ms on node). The lesson page's button needs the vocabulary alone (about 16 ms).
+  'buildGrammarDrill (lesson 12)': 14,
+  'getGrammarDrillReady (lesson 12)': 5,
 };
 
 const CAPTURE = path.join(__dirname, 'fixtures', 'dbBudgetCapture.json');

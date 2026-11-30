@@ -141,6 +141,8 @@ export {
   type PracticeAnswerGiven,
 } from './practice';
 export {
+  getGrammarLastPractised,
+  getGrammarMisses,
   getPracticeAnswersToday,
   getPracticeMisses,
   recordPracticeAnswer,

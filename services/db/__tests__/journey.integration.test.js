@@ -89,9 +89,26 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     expect(await writing.getWritingBox(id('水'))).toBe(1);
   });
 
+  it('counts a day with only grammar drill answers as a study day (docs/grammar-drill.md)', async () => {
+    await study();
+    // The 24th and the 25th: no review, no Practice answer, only the lesson grammar drill (a miss still counts).
+    await practiceLog.recordPracticeAnswer({ format: 'grammar', wordId: null, patternId: 'ga-subject', correct: false }, at(24, 8));
+    await practiceLog.recordPracticeAnswer({ format: 'grammar', wordId: null, patternId: 'wo-object', correct: true }, at(24, 9));
+    const data = await journey.getJourney(at(25));
+    expect(data.journey).toMatchObject({ studyDaysBefore: 5, studiedYesterday: true, studiedToday: false });
+    expect(data.plan.streak).toEqual({ days: 5, activeToday: false });
+
+    await practiceLog.recordPracticeAnswer({ format: 'grammar', wordId: null, patternId: 'ni-time', correct: true }, at(25, 7));
+    const later = await journey.getJourney(at(25, 8));
+    expect(later.journey.studiedToday).toBe(true);
+    expect(later.plan.streak).toEqual({ days: 6, activeToday: true });
+    expect(later.plan.done).toMatchObject({ writing: 0, flashcards: 0, practice: 1 });
+  });
+
   it('walks the same road after a restored backup', async () => {
     await study();
     await practiceLog.recordPracticeAnswer({ format: 'reading', wordId: 1, correct: true }, at(24, 8));
+    await practiceLog.recordPracticeAnswer({ format: 'grammar', wordId: null, patternId: 'ga-subject', correct: true }, at(25, 8));
     const before = await journey.getJourney(at(26));
     const snapshot = await backup.createUserDataSnapshot();
     mockDb = createNodeDatabase();

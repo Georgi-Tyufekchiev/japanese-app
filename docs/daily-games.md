@@ -205,7 +205,7 @@ As in the JLPT: a sentence with four blanks in a row, one marked ★, and four c
   - It needs the parser's local data (`parser:load -- 2.1.2`, `parser:train`).
   - Rerun it when `dict-version.json`, the breakdown or the parser's weights change.
   - The daily integration test re-derives a sample and fails when the files no longer match.
-  - Pool sizes: N5 241 (43 of 53 patterns), N4 357, N3 95 plus 920 without a pattern, N2 1,500, N1 1,500.
+  - Pool sizes (30 November 2026): N5 656 (49 of 61 patterns), N4 626 (60 of 64), N3 136 plus 1,052 without a pattern, N2 1,500, N1 1,500.
 - **The day** (`narabekaeForDay`):
   - At N5–N3, five patterns a day from a fixed cycle, a pattern getting at most 4 turns per cycle, never twice in a day.
   - N3 has few patterns, so it also gets sentences without one, every other slot. Since the quality ordering (example-sentences.md 5.5), N3's patterns fill the month on their own (150 entries), so the pool currently has no free sentences; the code still adds them when patterns fall short.

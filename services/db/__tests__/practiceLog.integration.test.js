@@ -64,6 +64,58 @@ jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
     await expect(answer('reading', null, true, at(10))).rejects.toThrow(/word or a kanji/);
   });
 
+  describe('grammar answers (docs/grammar-drill.md)', () => {
+    const grammar = (patternId, correct, now) => practiceLog.recordPracticeAnswer({ format: 'grammar', wordId: null, patternId, correct }, now);
+
+    it('brings the patterns whose latest answer was a miss, newest first, and stays out of Practice misses', async () => {
+      await grammar('ga-subject', false, at(10));
+      await grammar('wo-object', false, at(11));
+      await grammar('ni-time', false, at(12));
+      await grammar('ni-time', true, at(13)); // put right later: dropped
+      await grammar('de-place', true, at(12));
+      await grammar('to-with', false, new Date(2026, 9, 15)); // over 30 days before: forgotten
+      await answer('reading', 1, false, at(12));
+      expect(await practiceLog.getGrammarMisses(at(20))).toEqual(['wo-object', 'ga-subject']);
+      expect(await practiceLog.getPracticeMisses(at(20))).toEqual({ reading: [1], listening: [], cloze: [], compounds: [] });
+      expect(await practiceLog.getGrammarMisses(new Date(2026, 11, 25))).toEqual([]);
+    });
+
+    it("gives each pattern's latest answer, right or wrong, and none for a pattern never drilled", async () => {
+      await grammar('ga-subject', false, at(10));
+      await grammar('ga-subject', true, at(14));
+      await grammar('wo-object', false, at(12));
+      await answer('reading', 1, false, at(15));
+      const last = await practiceLog.getGrammarLastPractised();
+      expect([...last.entries()].sort()).toEqual([
+        ['ga-subject', at(14).toISOString()],
+        ['wo-object', at(12).toISOString()],
+      ]);
+    });
+
+    it("counts for today's answers and the study days, and carries its pattern only on grammar rows", async () => {
+      const today = require('../today');
+      await grammar('ga-subject', true, at(10, 15));
+      await answer('reading', 1, true, at(9));
+      expect(await practiceLog.getPracticeAnswersToday(at(10, 18))).toBe(1);
+      expect(await today.getStudyDays()).toEqual(['2026-11-10', '2026-11-09']);
+      expect(await practiceLog.getPracticeLog()).toEqual([
+        { format: 'reading', literal: null, wordId: 1, correct: true, answeredAt: at(9).toISOString() },
+        { format: 'grammar', literal: null, wordId: null, patternId: 'ga-subject', correct: true, answeredAt: at(10, 15).toISOString() },
+      ]);
+    });
+
+    it('needs a pattern on a grammar answer and none on the others, in the service and in the table', async () => {
+      await expect(grammar(null, true, at(10))).rejects.toThrow(/names a pattern/);
+      await expect(practiceLog.recordPracticeAnswer({ format: 'reading', wordId: 1, patternId: 'ga-subject', correct: true }, at(10))).rejects.toThrow(/names a pattern/);
+      const insert = (format, wordId, patternId) =>
+        mockDb.runAsync('INSERT INTO practice_log (format, word_id, pattern_id, correct, answered_at) VALUES (?, ?, ?, 1, ?)', format, wordId, patternId, 'x');
+      await expect(insert('grammar', null, null)).rejects.toThrow(/CHECK/);
+      await expect(insert('reading', 1, 'ga-subject')).rejects.toThrow(/CHECK/);
+      await expect(insert('verbs', null, 'ga-subject')).rejects.toThrow(/CHECK/);
+      await insert('grammar', null, 'ga-subject');
+    });
+  });
+
   describe('an answer as Practice and the PC drills save it (savePracticeAnswer)', () => {
     const practice = require('../practice');
     const writing = require('../writing');
@@ -114,5 +166,34 @@ jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
       await drills.updateDrillSettings({ source: { kind: 'mine' } });
       expect(await practice.getDrillRequest('reading', 5, at(12))).toEqual({ count: 5, source: { kind: 'mine' }, prefer: [] });
     });
+  });
+});
+
+describe('migration 23 -> 24: practice_log takes grammar answers', () => {
+  it('keeps every existing row, id and index, and adds the pattern column and index', () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const { USER_MIGRATIONS } = require('../userSchema');
+    const db = new DatabaseSync(':memory:');
+    for (const sql of USER_MIGRATIONS.slice(0, 23)) db.exec(sql);
+    const insert = db.prepare('INSERT INTO practice_log (id, format, word_id, kanji_id, correct, answered_at) VALUES (?, ?, ?, ?, ?, ?)');
+    const rows = [
+      [3, 'reading', 100, null, 0, '2026-11-20T09:00:00.000Z'],
+      [7, 'compounds', 200, 0x5b66, 1, '2026-11-21T09:00:00.000Z'],
+      [9, 'cloze', null, 0x6c34, 1, '2026-11-22T09:00:00.000Z'],
+    ];
+    for (const r of rows) insert.run(...r);
+    const read = () =>
+      db.prepare('SELECT id, format, word_id, kanji_id, correct, answered_at FROM practice_log ORDER BY id').all().map((r) => Object.values(r));
+
+    db.exec(USER_MIGRATIONS[23]);
+
+    expect(read()).toEqual(rows);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM practice_log WHERE pattern_id IS NOT NULL').get().n).toBe(0);
+    const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'practice_log' ORDER BY name").all();
+    expect(indexes.map((i) => i.name)).toEqual(['idx_practice_log_pattern', 'idx_practice_log_time', 'idx_practice_log_word']);
+    // New rows continue after the kept ids.
+    db.prepare("INSERT INTO practice_log (format, pattern_id, correct, answered_at) VALUES ('grammar', 'ga-subject', 1, 'x')").run();
+    expect(db.prepare("SELECT id FROM practice_log WHERE format = 'grammar'").get().id).toBe(10);
+    expect(() => db.prepare("INSERT INTO practice_log (format, correct, answered_at) VALUES ('grammar', 1, 'x')").run()).toThrow(/CHECK/);
   });
 });

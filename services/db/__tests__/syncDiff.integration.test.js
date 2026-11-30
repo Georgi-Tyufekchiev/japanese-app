@@ -132,6 +132,8 @@ describeIfBuilt('a sync stores only what changed, and ends where the full rewrit
         at(),
       ),
     (r, at) =>
+      practiceLog.recordPracticeAnswer({ format: 'grammar', wordId: null, patternId: pick(r, ['ga-subject', 'wo-object']), correct: r() < 0.6 }, at()),
+    (r, at) =>
       daily.saveDailyResult(
         { game: pick(r, ['hive', 'wado']), day: '2026-10-20', level: 4, solved: r() < 0.5, score: 3, result: `{"n":${Math.floor(r() * 9)}}`, finished: r() < 0.5 },
         at(),

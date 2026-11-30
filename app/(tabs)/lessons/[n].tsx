@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { BookOpenCheck, Languages, Pencil, ScanText, Shapes } from 'lucide-react-native';
+import { BookOpenCheck, Languages, Pencil, ScanText, Shapes, TextCursorInput } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
@@ -25,8 +25,10 @@ import {
 } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getLessonLines, getLessonPage, type LessonLine, type LessonPage } from '@/services/db';
+import { getGrammarDrillReady } from '@/services/db/grammarDrill';
 import { hasNativeInput } from '@/services/nativeInput';
 import type { Word } from '@/types/kanji';
+import { formsCode } from '@/utils/conjugation';
 import { COURSE_PRESETS } from '@/utils/coursePresets';
 import { MNN_LESSONS, getPattern, lessonPatterns, patternTitleParts } from '@/utils/grammarPatterns';
 import {
@@ -66,6 +68,8 @@ export default function LessonPageScreen() {
   const [lineSet, setLineSet] = useState<{ lesson: number; lines: LessonLine[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  // Whether the lesson has a grammar drill (Practise grammar), per lesson; unknown until checked.
+  const [drillReady, setDrillReady] = useState<{ lesson: number; ready: boolean } | null>(null);
   // The "Show all" of a line group the learner opened, keyed `lesson:what`, so ‹ › to another lesson starts from its
   // defaults; kept while the screen is open, not a setting.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
@@ -122,6 +126,23 @@ export default function LessonPageScreen() {
     };
   }, [valid, hasPage, lesson, lineSet?.lesson]);
   const linesLoaded = lineSet?.lesson === viewLesson;
+  // Once per lesson too: whether the drill has anything to ask.
+  useEffect(() => {
+    if (!valid || drillReady?.lesson === lesson) return;
+    let active = true;
+    getGrammarDrillReady(lesson, PRESET)
+      .then((ready) => {
+        if (active) setDrillReady({ lesson, ready });
+      })
+      .catch(() => {
+        if (active) setDrillReady({ lesson, ready: false });
+      });
+    return () => {
+      active = false;
+    };
+  }, [valid, lesson, drillReady?.lesson]);
+  const drillKnown = drillReady?.lesson === viewLesson;
+  const canDrill = drillKnown && drillReady.ready;
   const wordIds = useMemo(() => (view?.words ?? []).map((w) => w.word.id), [view]);
   // The words by kind, every group open. The word rows show "✓ known" from the word's own `knowledge`, and the
   // notes' example line under the word.
@@ -190,41 +211,55 @@ export default function LessonPageScreen() {
 
   const hasWords = view.words.length > 0;
   const hasKanji = view.kanji.length > 0;
-  const hasForms = view.words.some((w) => w.word.conjugation !== null);
+  const hasForms = view.words.some((w) => formsCode(w.word) !== null);
 
   const grammar =
     view.patterns.length === 0 ? (
       <Text style={[styles.empty, { color: colors.textSecondary }]}>This lesson has no grammar points in the app.</Text>
     ) : (
-      <View>
-        {view.patterns.map((pattern, i) => {
-          const { pattern: japanese, gloss } = patternTitleParts(stripRuby(pattern.title));
-          return (
-            <Pressable
-              key={pattern.id}
-              onPress={() => setOpen(pattern.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`${stripRuby(pattern.title)}: ${stripRuby(pattern.meaning)}`}
-              style={({ pressed }) => [
-                styles.pattern,
-                i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
-                { opacity: pressed ? PRESSED_OPACITY : 1 },
-              ]}
-            >
-              <View style={styles.patternHead}>
-                <Text style={[japanese ? styles.patternJapanese : styles.patternLatin, { color: colors.text }]}>
-                  {japanese ?? gloss}
-                </Text>
-                <Text style={[styles.patternMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
-                  {stripRuby(japanese && gloss ? `${gloss} · ${pattern.meaning}` : pattern.meaning)}
-                </Text>
-              </View>
-              {pattern.points.map((point) => (
-                <RubyNote key={point} text={`· ${point}`} style={[styles.point, { color: colors.textSecondary }]} />
-              ))}
-            </Pressable>
-          );
-        })}
+      <View style={styles.grammarPart}>
+        <View style={styles.actionStack}>
+          {drillKnown && !canDrill ? (
+            <Text style={[styles.empty, { color: colors.textSecondary }]}>Nothing to practise here yet.</Text>
+          ) : null}
+          <FilledButton
+            label="Practise grammar"
+            icon={TextCursorInput}
+            color={colors.amber}
+            disabled={!canDrill}
+            onPress={() => router.push({ pathname: '/grammar-drill', params: { lesson: String(viewLesson) } })}
+          />
+        </View>
+        <View>
+          {view.patterns.map((pattern, i) => {
+            const { pattern: japanese, gloss } = patternTitleParts(stripRuby(pattern.title));
+            return (
+              <Pressable
+                key={pattern.id}
+                onPress={() => setOpen(pattern.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`${stripRuby(pattern.title)}: ${stripRuby(pattern.meaning)}`}
+                style={({ pressed }) => [
+                  styles.pattern,
+                  i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+                  { opacity: pressed ? PRESSED_OPACITY : 1 },
+                ]}
+              >
+                <View style={styles.patternHead}>
+                  <Text style={[japanese ? styles.patternJapanese : styles.patternLatin, { color: colors.text }]}>
+                    {japanese ?? gloss}
+                  </Text>
+                  <Text style={[styles.patternMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
+                    {stripRuby(japanese && gloss ? `${gloss} · ${pattern.meaning}` : pattern.meaning)}
+                  </Text>
+                </View>
+                {pattern.points.map((point) => (
+                  <RubyNote key={point} text={`· ${point}`} style={[styles.point, { color: colors.textSecondary }]} />
+                ))}
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
     );
 
@@ -232,7 +267,12 @@ export default function LessonPageScreen() {
     <>
       {hasWords ? (
         <View style={styles.actionStack}>
-          <FilledButton label="Review these words" icon={BookOpenCheck} onPress={() => reviewWords('meaning')} />
+          <FilledButton
+            label="Review these words"
+            icon={BookOpenCheck}
+            color={colors.sage}
+            onPress={() => reviewWords('meaning')}
+          />
           {hasForms ? (
             <View style={styles.actions}>
               <FilledButton
@@ -240,6 +280,7 @@ export default function LessonPageScreen() {
                 icon={Languages}
                 variant="outline"
                 size="small"
+                color={colors.sage}
                 onPress={() => reviewWords('produce')}
                 style={styles.action}
               />
@@ -248,6 +289,7 @@ export default function LessonPageScreen() {
                 icon={Shapes}
                 variant="outline"
                 size="small"
+                color={colors.sage}
                 onPress={() => reviewWords('forms')}
                 style={styles.action}
               />
@@ -514,6 +556,9 @@ const styles = StyleSheet.create({
   },
   part: {
     gap: Spacing.xl,
+  },
+  grammarPart: {
+    gap: Spacing.md,
   },
   kanjiPart: {
     gap: Spacing.md,

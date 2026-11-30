@@ -12,13 +12,26 @@ export function isPracticeLogFormat(value: unknown): value is PracticeLogFormat 
   return typeof value === 'string' && (PRACTICE_LOG_FORMATS as readonly string[]).includes(value);
 }
 
+/**
+ * What a `practice_log` row records: a Practice format, or `'grammar'`, the lesson grammar drill (docs/grammar-drill.md),
+ * whose rows name a grammar pattern instead of a word or kanji. Grammar is not a Practice format: the Practice sheet and
+ * the reader's drills never see it.
+ */
+export type PracticeLogKind = PracticeLogFormat | 'grammar';
+
+export function isPracticeLogKind(value: unknown): value is PracticeLogKind {
+  return value === 'grammar' || isPracticeLogFormat(value);
+}
+
 /** One answer as backups and syncs carry it: the kanji by literal, like the review log. */
 export interface PracticeLogEntry {
-  format: PracticeLogFormat;
+  format: PracticeLogKind;
   /** Fill the gap: the hidden kanji; Compounds: the kanji written. */
   literal: string | null;
   /** The word asked. */
   wordId: number | null;
+  /** Grammar rows only (backup v17+): the pattern drilled (`utils/grammarPatterns.ts` id). Absent on every other row. */
+  patternId?: string;
   correct: boolean;
   /** ISO 8601 UTC, as `toISOString()` writes it. */
   answeredAt: string;

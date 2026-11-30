@@ -38,7 +38,7 @@ import {
 } from '@/services/db';
 import { getWordExamples, type WordExample } from '@/services/db/examples';
 import type { RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
-import { conjugate } from '@/utils/conjugation';
+import { conjugate, formsCode } from '@/utils/conjugation';
 import { AI_EXAMPLE_LABEL, isAiExample, isProverb } from '@/utils/exampleRanking';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { boundReading } from '@/utils/kanjiReadings';
@@ -59,7 +59,7 @@ interface WordPageProps {
 }
 
 /**
- * A word: furigana, senses, and for verbs and adjectives their forms, transitive / intransitive partner
+ * A word: furigana, senses, and for verbs, adjectives and nouns their forms, transitive / intransitive partner
  * and grammar notes; then similar & opposite words, the learner's note, its kanji and example sentences.
  * Beginner material comes first; advanced forms sit behind "More forms".
  */
@@ -183,7 +183,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   const exampleList = examples?.id === id ? examples.list : [];
   const shownExamples = moreExamples ? exampleList : exampleList.slice(0, EXAMPLES_SHOWN);
   const kana = usuallyKana(word.senses);
-  const forms = conjugate(word.word, word.reading, word.conjugation);
+  const forms = conjugate(word.word, word.reading, formsCode(word));
   const notes = grammarNotes(word);
   const partner = partnerOf(word);
   const badges = wordBadges(word);

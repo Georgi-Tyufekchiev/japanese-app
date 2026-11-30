@@ -11,6 +11,12 @@ type RubyTextProps = {
   hideReadings?: boolean;
   /** Characters to emphasise (e.g. the cloze target or the kanji being studied). */
   highlight?: string;
+  /** A span of the plain text to emphasise, in UTF-16 units (a grammar drill's blank, wherever its characters recur). */
+  highlightRange?: { start: number; end: number };
+  /** The base text's colour; `colors.text` when omitted (an emphasised unit stays `indigoText`). */
+  color?: string;
+  /** What VoiceOver reads instead of the text with its readings (a blank read as "blank"). */
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
   /** Caps Dynamic Type for the base text and the furigana alike (so the two keep their ratio); no cap when omitted. */
   maxFontSizeMultiplier?: number;
@@ -19,6 +25,8 @@ type RubyTextProps = {
 interface Unit {
   base: string;
   reading: string;
+  /** Where the unit starts in the plain text, in UTF-16 units. */
+  at: number;
 }
 
 /**
@@ -26,21 +34,38 @@ interface Unit {
  * segments or ruby bracket text (私[わたし]は…). Unannotated text is split per character so long
  * sentences wrap naturally, and every unit reserves the reading line so baselines stay aligned.
  */
-export function RubyText({ segments, text, fontSize = Type.lg, hideReadings = false, highlight, style, maxFontSizeMultiplier }: RubyTextProps) {
+export function RubyText({
+  segments,
+  text,
+  fontSize = Type.lg,
+  hideReadings = false,
+  highlight,
+  highlightRange,
+  color,
+  accessibilityLabel,
+  style,
+  maxFontSizeMultiplier,
+}: RubyTextProps) {
   const { colors } = useTheme();
   const parsed = segments ?? parseRubyText(text ?? '');
-  const units: Unit[] = parsed.flatMap((segment) =>
-    segment.reading !== undefined
-      ? [{ base: segment.text, reading: segment.reading }]
-      : Array.from(segment.text).map((ch) => ({ base: ch, reading: '' })),
-  );
+  const units: Unit[] = [];
+  let at = 0;
+  for (const segment of parsed) {
+    // An annotated base is one unit; plain text a unit per character, so long sentences wrap.
+    for (const base of segment.reading !== undefined ? [segment.text] : Array.from(segment.text)) {
+      units.push({ base, reading: segment.reading ?? '', at });
+      at += base.length;
+    }
+  }
   const readingSize = Math.max(9, Math.round(fontSize * 0.5));
   const spoken = parsed.map((s) => (s.reading ? `${s.text} (${s.reading})` : s.text)).join('');
 
   return (
-    <View style={[styles.row, style]} accessible accessibilityLabel={spoken || rubyPlainText(parsed)}>
+    <View style={[styles.row, style]} accessible accessibilityLabel={accessibilityLabel ?? (spoken || rubyPlainText(parsed))}>
       {units.map((unit, index) => {
-        const emphasised = highlight !== undefined && Array.from(unit.base).some((ch) => highlight.includes(ch));
+        const emphasised =
+          (highlight !== undefined && Array.from(unit.base).some((ch) => highlight.includes(ch))) ||
+          (highlightRange !== undefined && unit.at < highlightRange.end && unit.at + unit.base.length > highlightRange.start);
         return (
           <View key={index} style={styles.unit}>
             <Text
@@ -57,7 +82,7 @@ export function RubyText({ segments, text, fontSize = Type.lg, hideReadings = fa
               maxFontSizeMultiplier={maxFontSizeMultiplier}
               style={[
                 styles.base,
-                { fontSize, lineHeight: fontSize * 1.3, color: emphasised ? colors.indigoText : colors.text },
+                { fontSize, lineHeight: fontSize * 1.3, color: emphasised ? colors.indigoText : (color ?? colors.text) },
               ]}
             >
               {unit.base}

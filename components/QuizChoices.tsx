@@ -1,13 +1,20 @@
 import { Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { RubyText } from '@/components/RubyText';
+import { Fonts, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import type { FuriganaSegment } from '@/types/kanji';
 
 export interface QuizOption {
   key: string;
   label: string;
   /** Smaller line under the label, e.g. the meaning on easy. */
   detail?: string;
+  /**
+   * The label with its readings: drawn with furigana over its kanji (a grammar drill's forms) instead of the plain
+   * label, a size smaller so a long form fits on one line. Options without it keep the plain label.
+   */
+  furigana?: FuriganaSegment[];
 }
 
 interface QuizChoicesProps {
@@ -61,9 +68,19 @@ export function QuizChoices({ options, answerKey, chosenKey, onChoose, variant, 
               },
             ]}
           >
-            <Text style={[labelStyle, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit>
-              {option.label}
-            </Text>
+            {option.furigana ? (
+              <RubyText
+                segments={option.furigana}
+                fontSize={Type.lg}
+                color={textColor}
+                style={styles.ruby}
+                maxFontSizeMultiplier={MaxScale.label}
+              />
+            ) : (
+              <Text style={[labelStyle, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit>
+                {option.label}
+              </Text>
+            )}
             {option.detail ? (
               <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={2}>
                 {option.detail}
@@ -90,6 +107,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: Spacing.sm,
     gap: 2,
+  },
+  ruby: {
+    justifyContent: 'center',
   },
   kana: {
     fontFamily: Fonts.ui,

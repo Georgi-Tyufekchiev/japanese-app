@@ -1,4 +1,4 @@
-import { adjectiveLinker, conjugate, isVerbGroup, splitForm, WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
+import { adjectiveLinker, conjugate, formsCode, isVerbGroup, NOUN_CODE, splitForm, WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 
 /** key -> written form (reading in brackets when it differs). */
 function table(written: string, reading: string, code: string): Record<string, string> {
@@ -36,6 +36,34 @@ describe('の-adjectives', () => {
     expect(WORD_GROUP_LABELS['no-adjective']).toBe('の-adjective');
     expect(isVerbGroup('no-adjective')).toBe(false);
     expect(conjugate('普通', 'ふつう', 'adj-no')).toEqual([]);
+    // Their forms are a noun's: 普通です.
+    expect(formsCode({ conjugation: 'adj-no', senses: [{ pos: ['adj-no', 'n'] }] })).toBe(NOUN_CODE);
+  });
+});
+
+describe('nouns', () => {
+  it('take the copula: plain and polite, present and past, positive and negative', () => {
+    expect(table('学生', 'がくせい', NOUN_CODE)).toEqual({
+      da: '学生だ[がくせいだ]',
+      desu: '学生です[がくせいです]',
+      janai: '学生じゃない[がくせいじゃない]',
+      datta: '学生だった[がくせいだった]',
+      janakatta: '学生じゃなかった[がくせいじゃなかった]',
+      dewaarimasen: '学生ではありません[がくせいではありません]',
+      deshita: '学生でした[がくせいでした]',
+      dewaarimasendeshita: '学生ではありませんでした[がくせいではありませんでした]',
+    });
+    expect(conjugate('学生', 'がくせい', NOUN_CODE).filter((f) => f.basic).map((f) => f.key)).toEqual(['da', 'desu', 'janai', 'datta', 'janakatta']);
+  });
+
+  it('formsCode: the word’s class, else the noun code for a noun or pronoun, else nothing', () => {
+    const w = (conjugation: string | null, pos: string[]) => formsCode({ conjugation, senses: [{ pos }] });
+    expect(w('v1', ['v1', 'vt'])).toBe('v1');
+    expect(w('vs', ['n', 'vs'])).toBe('vs');
+    expect(w(null, ['n'])).toBe(NOUN_CODE);
+    expect(w(null, ['pn'])).toBe(NOUN_CODE);
+    expect(w(null, ['adv'])).toBeNull();
+    expect(formsCode({ conjugation: null, senses: [] })).toBeNull();
   });
 
   it('adjectiveLinker is な for adj-na, の for adj-no and nothing otherwise', () => {
@@ -164,6 +192,8 @@ describe('conjugate: adjectives', () => {
       kunai: '高くない[たかくない]',
       katta: '高かった[たかかった]',
       kunakatta: '高くなかった[たかくなかった]',
+      kattadesu: '高かったです[たかかったです]',
+      kunakattadesu: '高くなかったです[たかくなかったです]',
       kute: '高くて[たかくて]',
       ku: '高く[たかく]',
       kereba: '高ければ[たかければ]',
@@ -177,6 +207,7 @@ describe('conjugate: adjectives', () => {
       plain: 'いい',
       kunai: 'よくない',
       katta: 'よかった',
+      kunakattadesu: 'よくなかったです',
       sou: 'よさそう',
       sugiru: 'よすぎる',
     });
@@ -189,6 +220,8 @@ describe('conjugate: adjectives', () => {
       na: '静かな[しずかな]',
       janai: '静かじゃない[しずかじゃない]',
       datta: '静かだった[しずかだった]',
+      deshita: '静かでした[しずかでした]',
+      dewaarimasendeshita: '静かではありませんでした[しずかではありませんでした]',
       ni: '静かに[しずかに]',
     });
   });

@@ -340,6 +340,29 @@ export const USER_MIGRATIONS: readonly string[] = [
   ALTER TABLE custom_lists ADD COLUMN named_at TEXT;
   UPDATE sync_tombstones SET key = replace(key, char(0), char(31)) WHERE instr(key, char(0)) > 0;
   `,
+  // 23 -> 24: the lesson grammar drill's answers (docs/grammar-drill.md): format 'grammar' rows that name a grammar
+  // pattern (utils/grammarPatterns.ts id) instead of a word or kanji. They count for the streak, the journey and Today
+  // like the other rows. Rebuilt for the wider CHECKs, ids and rows kept as they are.
+  `
+  CREATE TABLE practice_log_v24 (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    format      TEXT    NOT NULL CHECK (format IN ('reading', 'listening', 'cloze', 'compounds', 'grammar')),
+    word_id     INTEGER,                  -- the word asked
+    kanji_id    INTEGER,                  -- cloze: the hidden kanji; compounds: the kanji written
+    pattern_id  TEXT,                     -- grammar: the pattern drilled
+    correct     INTEGER NOT NULL CHECK (correct IN (0, 1)),
+    answered_at TEXT    NOT NULL,         -- ISO 8601 UTC; the day is date(answered_at, 'localtime'), as review_log
+    CHECK (word_id IS NOT NULL OR kanji_id IS NOT NULL OR pattern_id IS NOT NULL),
+    CHECK ((format = 'grammar') = (pattern_id IS NOT NULL))
+  );
+  INSERT INTO practice_log_v24 (id, format, word_id, kanji_id, correct, answered_at)
+  SELECT id, format, word_id, kanji_id, correct, answered_at FROM practice_log;
+  DROP TABLE practice_log;
+  ALTER TABLE practice_log_v24 RENAME TO practice_log;
+  CREATE INDEX idx_practice_log_time ON practice_log (answered_at);
+  CREATE INDEX idx_practice_log_word ON practice_log (word_id, answered_at);
+  CREATE INDEX idx_practice_log_pattern ON practice_log (pattern_id, answered_at);
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

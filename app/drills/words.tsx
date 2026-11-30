@@ -143,7 +143,7 @@ export default function WordListReviewScreen() {
         total={total}
         emptyText={
           mode === 'forms'
-            ? 'No verbs or adjectives in this list.'
+            ? 'No verbs, adjectives or nouns in this list.'
             : 'No words in this list yet.'
         }
         missed={missed}

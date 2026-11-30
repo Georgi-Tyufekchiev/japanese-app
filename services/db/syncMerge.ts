@@ -89,9 +89,9 @@ function mergeDailyResults(a: readonly DailyResult[], b: readonly DailyResult[])
 export const reviewKey = (r: Snapshot['reviewLog'][number]): string => [r.mode, r.literal ?? '', r.wordId ?? '', r.reviewedAt].join('|');
 /** A card's identity: its kind and kanji or word. */
 export const cardKey = (c: Snapshot['srsCards'][number]): string => (c.kind === 'kanji' ? `kanji:${c.literal}` : `${c.kind}:${c.wordId}`);
-/** A practice answer's identity. */
+/** A practice answer's identity. A grammar answer's pattern is appended, only when set, so older keys never change. */
 export const practiceKey = (p: Snapshot['practiceLog'][number]): string =>
-  [p.format, p.literal ?? '', p.wordId ?? '', p.answeredAt].join('|');
+  [p.format, p.literal ?? '', p.wordId ?? '', p.answeredAt, ...(p.patternId === undefined ? [] : [p.patternId])].join('|');
 
 /** `items` sorted by `keys` (compared in turn), computed once per item; stable. */
 function sortedBy<T>(items: readonly T[], keys: (item: T) => readonly string[]): T[] {

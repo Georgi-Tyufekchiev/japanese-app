@@ -69,8 +69,11 @@ Chrome runs.
   route's `?part=` (`lessonPagePart`: `grammar` by default and for anything unknown), so ‹ › keeps it and a link can
   open one. Choosing a part while scrolled past the control brings the control to the top, the part from its start.
   Each part has at most one filled button.
-  - **Grammar**: each pattern with its refresher points, always shown; a tap opens `GrammarSheet`.
-  - **Words**: **Review these words** (filled), English to Japanese and Forms (small, when a word conjugates); then the
+  - **Grammar**: **Practise grammar** (filled, amber: the lesson grammar drill, grammar-drill.md; disabled with "Nothing to
+    practise here yet." when nothing is ready), then each pattern with its refresher points, always shown; a tap opens
+    `GrammarSheet`. A lesson with no patterns has no button.
+  - **Words**: **Review these words** (filled, sage: flashcards), English to Japanese and Forms (small, sage outline, when a
+    word conjugates; nouns, pronouns and の-adjectives count since 2.21.0); then the
     words (`WordListRow`, known state, adjectives in full form) in open groups by kind, `lessonWordGroups` in
     `utils/lessonPage.ts`: Nouns, Verbs, Adjectives, Adverbs, Expressions by `wordKind` (the preset's expressions stay
     Expressions), each title with its count and how many are still to learn. The notes words go into their kind like
@@ -85,6 +88,7 @@ Chrome runs.
 
   Each part with nothing in it says so in one sentence. A line group's "Show all" is kept per lesson while the screen is
   open, never stored.
+- **Practise grammar** opens `app/grammar-drill.tsx?lesson=N` (a full-screen modal, not a Practice format).
 - **Review these words** opens `app/drills/words.tsx?lesson=N` (Meanings / English to Japanese / Forms over the whole
   lesson, no count sheet).
 - **Practise writing** opens `/session?source=lesson:N`: `WritingSource` kind `'lesson'` (`types/review.ts`),
@@ -112,7 +116,8 @@ build per lesson. The learner's choices:
   words and its flashcards like every list word. The course-wide lists of earlier versions ("MNN · verbs",
   "· adjectives", "· expressions") are left for the learner to delete. A lesson's notes show only on its own page.
 - **Notes alone are never the learner's own words or lines:** not in word knowledge, `pickExampleWord`'s own words,
-  drills or Saved lines, until Add course lists has put their lesson's words in its list. The lesson's **Review these
+  drills or Saved lines (one exception since 2.21.0: the lesson grammar drill takes up to 8 of the lesson's notes lines
+  per session, seeded, for particle items), until Add course lists has put their lesson's words in its list. The lesson's **Review these
   words** (`drills/words?lesson=N`, which takes the page's words) includes them.
 
 How it is built:

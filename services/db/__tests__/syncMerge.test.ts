@@ -2,7 +2,7 @@ import type { DailyResult } from '@/types/daily';
 import type { PracticeLogEntry } from '@/types/practice';
 
 import { BREAKDOWN_HISTORY_LIMIT, parseBackupSnapshot } from '../backupFormat';
-import { inMergeOrder, mergeSnapshots } from '../syncMerge';
+import { inMergeOrder, mergeSnapshots, practiceKey } from '../syncMerge';
 import { tombstoneKey } from '../tombstones';
 
 const empty = parseBackupSnapshot(
@@ -107,6 +107,28 @@ describe('mergeSnapshots: the practice log', () => {
     const left = mergeSnapshots(mergeSnapshots(log([reading]), log([cloze])), log([compound1, compound2])).practiceLog;
     const right = mergeSnapshots(log([reading]), mergeSnapshots(log([cloze]), log([compound1, compound2]))).practiceLog;
     expect(left).toEqual(right);
+  });
+
+  describe('grammar answers (docs/grammar-drill.md)', () => {
+    const ga: PracticeLogEntry = { format: 'grammar', literal: null, wordId: null, patternId: 'ga-subject', correct: false, answeredAt: '2026-11-23T09:00:00.000Z' };
+    const wo: PracticeLogEntry = { ...ga, patternId: 'wo-object', correct: true };
+
+    it("keeps the older rows' keys as they were", () => {
+      expect(practiceKey(reading)).toBe('reading||100|2026-11-23T09:00:00.000Z');
+      expect(practiceKey(compound1)).toBe('compounds|学|300|2026-11-23T10:00:00.000Z');
+      expect(practiceKey(ga)).toBe('grammar|||2026-11-23T09:00:00.000Z|ga-subject');
+    });
+
+    it('keeps two patterns answered at one moment apart, commutative, idempotent and associative', () => {
+      const ab = merged([reading, ga], [wo, cloze]);
+      expect(ab).toEqual(merged([wo, cloze], [reading, ga]));
+      expect(ab).toEqual([cloze, ga, wo, reading]);
+      expect(merged(ab, ab)).toEqual(ab);
+      expect(merged(ab, [ga])).toEqual(ab);
+      const left = mergeSnapshots(mergeSnapshots(log([ga]), log([reading])), log([wo])).practiceLog;
+      const right = mergeSnapshots(log([ga]), mergeSnapshots(log([reading]), log([wo]))).practiceLog;
+      expect(left).toEqual(right);
+    });
   });
 });
 

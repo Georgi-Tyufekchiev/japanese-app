@@ -23,7 +23,7 @@ describe('checkCompat', () => {
   });
 
   it('refuses a reader built before the practice log (backup 15, schema 21), both ways (docs/practice.md 5)', () => {
-    expect(mine).toMatchObject({ backup: 16, schema: 23 });
+    expect(mine).toMatchObject({ backup: 17, schema: 24 });
     const olderReader = { ...mine, backup: 15, schema: 21 };
     expect(checkCompat(mine, olderReader, names)).toEqual({
       ok: false,
@@ -40,6 +40,16 @@ describe('checkCompat', () => {
       ok: false,
       message: "Update Onigi Reader: the two can't read each other's data yet.",
     });
+  });
+
+  it('refuses a reader built before grammar drill answers (backup 16, schema 23, docs/grammar-drill.md), both ways', () => {
+    const olderReader = { ...mine, backup: 16, schema: 23 };
+    expect(checkCompat(mine, olderReader, names)).toEqual({
+      ok: false,
+      message: "Update Onigi Reader: the two can't read each other's data yet.",
+    });
+    const fromReader = checkCompat(olderReader, mine, { mine: 'Onigi Reader', theirs: 'iPhone' });
+    expect(fromReader.ok === false && fromReader.message).toMatch(/^Update Onigi Reader/);
   });
 
   it('checks the shape of what came over the network', () => {

@@ -1,12 +1,12 @@
 import type { Word } from '@/types/kanji';
 import { buildReviewCards, politeVerb } from '@/utils/wordReview';
 
-const word = (id: number, text: string, reading: string, conjugation: string | null): Word => ({
+const word = (id: number, text: string, reading: string, conjugation: string | null, pos: string[] = []): Word => ({
   id,
   word: text,
   reading,
   furigana: [],
-  senses: [{ pos: [], glosses: ['x'], misc: [] }],
+  senses: [{ pos, glosses: ['x'], misc: [] }],
   meaning: 'x',
   jlpt: null,
   vocabJlpt: null,
@@ -16,7 +16,7 @@ const word = (id: number, text: string, reading: string, conjugation: string | n
   pitch: [],
 });
 
-const words = [word(1, '食べる', 'たべる', 'v1'), word(2, '静か', 'しずか', 'adj-na'), word(3, '本', 'ほん', null)];
+const words = [word(1, '食べる', 'たべる', 'v1'), word(2, '静か', 'しずか', 'adj-na'), word(3, 'もう', 'もう', null, ['adv'])];
 
 describe('buildReviewCards', () => {
   it('asks every word for its meaning, in random order', () => {
@@ -29,6 +29,13 @@ describe('buildReviewCards', () => {
     const cards = buildReviewCards(words, 'produce', () => 0.5);
     expect(cards.map((c) => c.word.id).sort()).toEqual([1, 2, 3]);
     expect(cards.every((c) => c.form === undefined)).toBe(true);
+  });
+
+  it('asks a noun for one basic form with the copula', () => {
+    const cards = buildReviewCards([word(4, '本', 'ほん', null, ['n'])], 'forms', () => 0.5);
+    expect(cards).toHaveLength(1);
+    expect(cards[0].form?.basic).toBe(true);
+    expect(cards[0].form?.written).toMatch(/^本(だ|です|じゃない|だった|じゃなかった)$/);
   });
 
   it('asks verbs and adjectives for one basic form other than the dictionary form', () => {

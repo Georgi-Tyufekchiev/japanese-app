@@ -1,6 +1,6 @@
 import { inLocalDay, localDateString } from '@/services/srs/dates';
 import { literalFromKanjiId } from '@/types/kanji';
-import { PRACTICE_LOG_FORMATS, type PracticeLogEntry, type PracticeLogFormat } from '@/types/practice';
+import { PRACTICE_LOG_FORMATS, type PracticeLogEntry, type PracticeLogFormat, type PracticeLogKind } from '@/types/practice';
 
 import { getDatabase } from './connection';
 
@@ -9,29 +9,39 @@ import { getDatabase } from './connection';
  * A row counts its local day as a study day (streak, Tama's journey) and brings a missed word back first. It never moves
  * FSRS, a box or Tricky kanji: those read review_log only, and a Compounds miss sets its kanji to Starting itself
  * (`setLeitnerStatus`). Rows are only ever added; a restore replaces them all.
+ *
+ * The lesson grammar drill (docs/grammar-drill.md) keeps its answers here too, as format `'grammar'` rows naming a
+ * pattern (`pattern_id`) instead of a word or kanji: they count for the streak, the journey and Today in the same way,
+ * and have their own misses (`getGrammarMisses`), never Practice's.
  */
 
 /** How far back a miss still comes first (`getPracticeMisses`). */
 export const PRACTICE_MISS_DAYS = 30;
 
 export interface PracticeAnswer {
-  format: PracticeLogFormat;
-  /** The word asked. */
+  /** A Practice format, or `'grammar'` (the lesson grammar drill, which needs `patternId`). */
+  format: PracticeLogKind;
+  /** The word asked (null for grammar). */
   wordId: number | null;
   /** Fill the gap: the hidden kanji; Compounds: the kanji written (one row per kanji). */
   kanjiId?: number | null;
+  /** Grammar only: the pattern drilled (`utils/grammarPatterns.ts` id). */
+  patternId?: string | null;
   correct: boolean;
 }
 
 /** Keeps one answer, as it is given. */
 export async function recordPracticeAnswer(answer: PracticeAnswer, now: Date = new Date()): Promise<void> {
   const kanjiId = answer.kanjiId ?? null;
-  if (answer.wordId === null && kanjiId === null) throw new Error('A practice answer needs a word or a kanji.');
+  const patternId = answer.patternId ?? null;
+  if ((answer.format === 'grammar') !== (patternId !== null)) throw new Error('A grammar answer, and only one, names a pattern.');
+  if (answer.wordId === null && kanjiId === null && patternId === null) throw new Error('A practice answer needs a word or a kanji.');
   await getDatabase().runAsync(
-    'INSERT INTO practice_log (format, word_id, kanji_id, correct, answered_at) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO practice_log (format, word_id, kanji_id, pattern_id, correct, answered_at) VALUES (?, ?, ?, ?, ?, ?)',
     answer.format,
     answer.wordId,
     kanjiId,
+    patternId,
     answer.correct ? 1 : 0,
     now.toISOString(),
   );
@@ -54,7 +64,7 @@ export async function getPracticeMisses(now: Date = new Date(), days = PRACTICE_
                 ORDER BY answered_at DESC, id DESC
               ) AS rn
          FROM practice_log
-        WHERE word_id IS NOT NULL AND answered_at >= ?
+        WHERE format <> 'grammar' AND word_id IS NOT NULL AND answered_at >= ?
      )
      SELECT format, word_id, MAX(answered_at) AS at FROM latest
       WHERE rn = 1 AND correct = 0
@@ -65,6 +75,36 @@ export async function getPracticeMisses(now: Date = new Date(), days = PRACTICE_
   const misses = Object.fromEntries(PRACTICE_LOG_FORMATS.map((f) => [f, [] as number[]])) as PracticeMisses;
   for (const r of rows) misses[r.format].push(r.word_id);
   return misses;
+}
+
+/**
+ * The grammar patterns whose latest grammar answer (within `days`) was a miss, newest miss first; a right answer later
+ * drops it, as in `getPracticeMisses`. The grammar drill blanks these first (docs/grammar-drill.md).
+ */
+export async function getGrammarMisses(now: Date = new Date(), days = PRACTICE_MISS_DAYS): Promise<string[]> {
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+  const rows = await getDatabase().getAllAsync<{ pattern_id: string }>(
+    `WITH latest AS (
+       SELECT pattern_id, correct, answered_at,
+              ROW_NUMBER() OVER (PARTITION BY pattern_id ORDER BY answered_at DESC, id DESC) AS rn
+         FROM practice_log
+        WHERE format = 'grammar' AND answered_at >= ?
+     )
+     SELECT pattern_id FROM latest WHERE rn = 1 AND correct = 0 ORDER BY answered_at DESC, pattern_id`,
+    since,
+  );
+  return rows.map((r) => r.pattern_id);
+}
+
+/**
+ * Each drilled pattern's latest grammar answer (ISO 8601 UTC), right or wrong, for the drill's "practised longest ago";
+ * a pattern never drilled is absent.
+ */
+export async function getGrammarLastPractised(): Promise<Map<string, string>> {
+  const rows = await getDatabase().getAllAsync<{ pattern_id: string; at: string }>(
+    `SELECT pattern_id, MAX(answered_at) AS at FROM practice_log WHERE format = 'grammar' GROUP BY pattern_id`,
+  );
+  return new Map(rows.map((r) => [r.pattern_id, r.at]));
 }
 
 /** The statement counting the practice answers of local day `today` (YYYY-MM-DD), for Today's own count (today.ts). */
@@ -80,17 +120,20 @@ export async function getPracticeAnswersToday(now: Date = new Date()): Promise<n
 
 /** A practice_log row as backups carry it (kanji by literal). */
 export interface PracticeLogRow {
-  format: PracticeLogFormat;
+  format: PracticeLogKind;
   word_id: number | null;
   kanji_id: number | null;
+  pattern_id: string | null;
   correct: number;
   answered_at: string;
 }
 
+/** `patternId` only on grammar rows, so older rows keep their shape (and their sync keys). */
 export const toPracticeLogEntry = (r: PracticeLogRow): PracticeLogEntry => ({
   format: r.format,
   literal: r.kanji_id === null ? null : literalFromKanjiId(r.kanji_id),
   wordId: r.word_id,
+  ...(r.pattern_id === null ? {} : { patternId: r.pattern_id }),
   correct: r.correct === 1,
   answeredAt: r.answered_at,
 });
@@ -101,7 +144,7 @@ export const PRACTICE_LOG_ORDER = 'ORDER BY answered_at, id';
 /** Every answer, oldest first, as backups carry them (kanji by literal). */
 export async function getPracticeLog(): Promise<PracticeLogEntry[]> {
   const rows = await getDatabase().getAllAsync<PracticeLogRow>(
-    `SELECT format, word_id, kanji_id, correct, answered_at FROM practice_log ${PRACTICE_LOG_ORDER}`,
+    `SELECT format, word_id, kanji_id, pattern_id, correct, answered_at FROM practice_log ${PRACTICE_LOG_ORDER}`,
   );
   return rows.map(toPracticeLogEntry);
 }

@@ -198,6 +198,8 @@ const STEP_LABELS: Record<string, string> = {
   ni: 'に: adverb',
   dewaarimasen: 'Polite negative',
   deshita: 'Polite past',
+  // ではありませんでした can't chain (ありません is no adjective): its own step, as the verbs' ませんでした.
+  dewaarimasendeshita: 'Polite past negative',
   ninaru: 'Becomes',
   nara: 'なら: if',
   dattara: 'たら: if / when',

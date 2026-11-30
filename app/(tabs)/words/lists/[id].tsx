@@ -26,6 +26,7 @@ import {
 } from '@/services/db';
 import { hasNativeInput } from '@/services/nativeInput';
 import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
+import { formsCode } from '@/utils/conjugation';
 import type { ReviewMode } from '@/utils/wordReview';
 import { encodeWritingSource } from '@/types/review';
 import { kanjiMatchesFilter, wordMatchesFilter } from '@/utils/listFilter';
@@ -344,7 +345,7 @@ export default function ListDetailScreen() {
                     onPress={() => setCountFor('produce')}
                     style={styles.action}
                   />
-                  {current.words.some((w) => w.conjugation !== null) ? (
+                  {current.words.some((w) => formsCode(w) !== null) ? (
                     <FilledButton
                       label="Forms"
                       icon={Shapes}

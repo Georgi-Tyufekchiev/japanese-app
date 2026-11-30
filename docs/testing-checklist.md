@@ -168,7 +168,7 @@ What has never been checked at all is listed in work-plan.md section 4.
       comes; **Known needs English to Japanese** lowers the known-word count until the cards are held.
 
 **Words tab**
-- [ ] A verb page: conjugation table, pitch accent, pair, notes; a list's **Meanings** / **Forms** review.
+- [ ] A verb page: conjugation table, pitch accent, pair, notes; a list's **Meanings** / **Forms** review (a noun page shows its copula forms too).
 - [ ] Sentence breakdown: paste a sentence → pieces with furigana, dictionary forms and grammar links;
       "N of M words known" under the sentence.
 - [ ] Sentence card (breakdown screen, under the sentence): 先生に言われたことを、まだ全然やっていません。 shows

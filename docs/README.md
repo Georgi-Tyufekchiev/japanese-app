@@ -16,7 +16,7 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 | [tatoeba.md](tatoeba.md) | The switch of the stored sentences from the Tanaka file to Tatoeba: sources, linking, the store, attribution, AI-written lines (T1-T6) |
 | [example-words.md](example-words.md) | As built: a word score for a kanji's example words and new word cards (`learn_rank`), the reading-match fixes, word JLPT levels from Waller's lists |
 | [db-performance.md](db-performance.md) | Planned: faster Today, Journey, sync and restore (local days as ranges, work done once, replays and imports in bulk), steps D0–D6 |
-| [grammar-drill.md](grammar-drill.md) | Planned: the lesson grammar drill (particles and forms from the lesson page, an offline sentence pool, `practice_log` v24, backup v17), steps 1–6 |
+| [grammar-drill.md](grammar-drill.md) | The lesson grammar drill as built (2.21.0): particles and forms from the lesson page, an offline sentence pool, `practice_log` v24, backup v17, noun and adjective forms |
 | [later.md](later.md) | Designs not built yet: the Dynamic Island, the Japanese house, more roads, daily games on the phone, more PC sources |
 | [testing-checklist.md](testing-checklist.md) | What to try by hand after installing a build, and what the reader's e2e can't reach |
 

@@ -67,6 +67,8 @@ function services() {
     reviewQueues: require('../reviewQueues'),
     practice: require('../practice'),
     examples: require('../examples'),
+    grammarDrill: require('../grammarDrill'),
+    breakdown: require('../breakdown'),
   };
 }
 
@@ -180,6 +182,14 @@ function budgetPaths(seed) {
       },
       run: async (ctx, pattern) => s().grammar.getPatternExamples(pattern),
     },
+    {
+      // The lesson grammar drill of the last lesson with words, cold: no breakdown kept from before.
+      name: 'buildGrammarDrill (lesson 12)',
+      prepare: async () => s().breakdown.clearCorpusBreakdowns(),
+      run: async () => s().grammarDrill.buildGrammarDrill(12, { seed: 1, now: NOW }),
+    },
+    // The lesson page's button: is there a drill (nothing broken down).
+    { name: 'getGrammarDrillReady (lesson 12)', run: async () => s().grammarDrill.getGrammarDrillReady(12) },
     {
       // Today's one count that is not the plan: the Tricky kanji row.
       name: "Today's quiet row (Tricky kanji)",

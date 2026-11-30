@@ -3,8 +3,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Stamp } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
+import { RubyText } from '@/components/RubyText';
 import { Fonts, PRESSED_OPACITY, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import type { FuriganaSegment } from '@/types/kanji';
 import { sessionStamp } from '@/utils/encouragement';
 
 /** A miss on the summary: plain text, or a kanji or word that opens its page. */
@@ -16,6 +18,8 @@ export type SummaryMiss =
       label: string;
       /** A word's reading, under it. */
       detail?: string;
+      /** The label with furigana over its kanji (a grammar pattern's title), drawn in its place. */
+      furigana?: FuriganaSegment[];
       onPress: () => void;
     };
 
@@ -92,7 +96,11 @@ export function DrillSummary({
                     },
                   ]}
                 >
-                  <Text style={[styles.chipLabel, { color: colors.text }]}>{miss.label}</Text>
+                  {miss.furigana ? (
+                    <RubyText segments={miss.furigana} fontSize={Type.xl} />
+                  ) : (
+                    <Text style={[styles.chipLabel, { color: colors.text }]}>{miss.label}</Text>
+                  )}
                   {miss.detail ? (
                     <Text style={[styles.chipDetail, { color: colors.textSecondary }]}>{miss.detail}</Text>
                   ) : null}

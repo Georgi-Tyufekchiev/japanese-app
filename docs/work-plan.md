@@ -153,8 +153,10 @@ In order. Each line names its model and effort.
      kanji of the grammar text (`RubyNote`, `stripRuby`; readings from the dictionary breakdown plus the sourced rules
      in `utils/grammarReadings.ts`; `npm run grammar:furigana`, `grammarFurigana.test.ts`). Left: the learner checks the
      context readings (`.private/grammar-furigana-check.md`); levels and four unsourced points wait for the learner's
-     notes. The grammar drill is designed (`grammar-drill.md`, the learner's decisions of 30 November 2026; not
-     built): it changes the "no grammar drills" choice below when built.
+     notes. The lesson grammar drill is built (KanjiApp 2.21.0, `grammar-drill.md`, the learner's decisions of 30
+     November 2026): particles and forms from a lesson page, an offline sentence pool, `practice_log` v24, backup v17.
+     Left: the learner's on-device checks (`grammar-drill.md` Verification), and anything they flag in the sample items
+     joins the ambiguity fixture.
 3a. **Example words and sentences** (reviews in the learner's `.private/`; the learner's decisions of 19 November 2026:
    words show their own level, card backs rotate, word pages show 5, proverbs tagged, casual commands kept at −5, the
    three close-reading grammar notes kept). Built: sentences keyed on their own Tanaka id; a kanji's words by
@@ -251,6 +253,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.17.0 | the streamlining (three queues, Words search + Yours, a lean Today, one Practice session, `practice_log`, backup v16) and speaking step 2 (Say it, cards aloud, Repeat after me; its new Swift must compile in the IPA build) | built, to install |
 | KanjiApp 2.19.0 | speaking reduced to cards answered aloud: the Speak section, Repeat after me, Say it and the speaking test removed, with their Swift (recording, rendering, Foundation Models) | built, to install |
 | KanjiApp 2.20.0 | a grammar line on word cards (よく / たくさん / 分かる, and every word a pattern names), the refresher a tap away | built, to install |
+| KanjiApp 2.21.0 | the lesson grammar drill (Practise grammar on the lesson page, `practice_log` v24, backup v17), noun and adjective forms everywhere (word page, list review Forms, flashcard voice), "Review these words" in sage | built, to install; rebuild Onigi Reader |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
@@ -289,7 +292,8 @@ To release:
 - **The learner's naming and content choices**:
   - box 1 is "Starting", and the UI never says "Box N";
   - "Tricky kanji" and "Keeps slipping" stay as they are;
-  - no grammar drills and no Numbers quiz in either app (grammar is reminders);
+  - no Numbers quiz in either app; grammar is reminders, drilled only from a lesson page (the lesson grammar drill,
+    30 November 2026);
   - daily games on the PC only for now;
   - Prime Video and Disney+ dropped as sources;
   - no coins, shops or plants (13 November 2026);

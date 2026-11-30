@@ -86,3 +86,12 @@ export async function getLessonNoteLines(preset: string, lesson: number): Promis
     lesson,
   );
 }
+
+/** The lines of lessons 1..`upTo`, by lesson in the notes' order, in one statement (the grammar drill's first sentences). */
+export async function getLessonNoteLinesUpTo(preset: string, upTo: number): Promise<{ key: string; lesson: number; text: string }[]> {
+  return getDatabase().getAllAsync<{ key: string; lesson: number; text: string }>(
+    `SELECT key, lesson, text FROM lesson_notes WHERE preset = ? AND lesson <= ? AND kind = 'line' ORDER BY lesson, position, key`,
+    preset,
+    upTo,
+  );
+}
