@@ -28,12 +28,12 @@ const f = (text: string, meaning: string): KosoadoForm => ({ text, meaning });
 export const KOSOADO: readonly KosoadoRow[] = [
   {
     label: 'Thing',
-    note: 'Stands alone: これは何ですか (what is this?).',
+    note: 'Stands alone: これは何[なん]ですか (what is this?). Side by side, こ is near you both, そ a bit far, あ far. それ and そこ can also point to what was just said.',
     forms: [f('これ', 'this one'), f('それ', 'that one'), f('あれ', 'that one over there'), f('どれ', 'which one')],
   },
   {
     label: '+ noun',
-    note: 'Always before a noun: この本 (this book), どの人 (which person).',
+    note: 'Always before a noun: この本[ほん] (this book), どの人[ひと] (which person).',
     forms: [f('この', 'this …'), f('その', 'that …'), f('あの', 'that … over there'), f('どの', 'which …')],
   },
   {
@@ -43,7 +43,7 @@ export const KOSOADO: readonly KosoadoRow[] = [
   },
   {
     label: 'Direction (polite)',
-    note: 'Also a polite way to say this place or this person: こちらは田中さんです (this is Mr Tanaka). どちら: which of two.',
+    note: 'Also a polite way to say this place or this person: こちらは田[た]中[なか]さんです (this is Mr Tanaka). どちら: which of two.',
     forms: [f('こちら', 'this way'), f('そちら', 'that way'), f('あちら', 'that way over there'), f('どちら', 'which way / which of two')],
   },
   {
@@ -53,12 +53,12 @@ export const KOSOADO: readonly KosoadoRow[] = [
   },
   {
     label: 'Kind',
-    note: 'Before a noun: こんな本 (this kind of book), どんな人 (what kind of person).',
+    note: 'Before a noun: こんな本[ほん] (this kind of book), どんな人[ひと] (what kind of person).',
     forms: [f('こんな', 'this kind of'), f('そんな', 'that kind of'), f('あんな', 'that kind of (over there)'), f('どんな', 'what kind of')],
   },
   {
     label: 'Manner',
-    note: 'With verbs: こう書く (write it like this), どうしますか (what will you do?).',
+    note: 'With verbs: こう書[か]く (write it like this), どうしますか (what will you do?).',
     forms: [f('こう', 'like this'), f('そう', 'like that'), f('ああ', 'like that (over there)'), f('どう', 'how')],
   },
 ];
@@ -80,8 +80,8 @@ export const PRONOUNS: readonly Pronoun[] = [
   { text: '君', reading: 'きみ', meaning: 'you (to a junior)', note: 'To someone younger or close; can sound condescending.' },
   { text: '彼', reading: 'かれ', meaning: 'he; boyfriend', note: 'Also "my boyfriend".' },
   { text: '彼女', reading: 'かのじょ', meaning: 'she; girlfriend', note: 'Also "my girlfriend".' },
-  { text: '私たち', reading: 'わたしたち', meaning: 'we', note: 'たち makes a plural of people: 子供たち (children).' },
+  { text: '私たち', reading: 'わたしたち', meaning: 'we', note: 'たち makes a plural of people: 子供[こども]たち (children).' },
   { text: '彼ら', reading: 'かれら', meaning: 'they', note: 'A group of people (mixed or men).' },
-  { text: '自分', reading: 'じぶん', meaning: 'oneself', note: '自分で: by oneself.' },
+  { text: '自分', reading: 'じぶん', meaning: 'oneself', note: '自分[じぶん]で: by oneself.' },
   { text: '誰', reading: 'だれ', meaning: 'who', note: 'Polite: どなた.' },
 ];

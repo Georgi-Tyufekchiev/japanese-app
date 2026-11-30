@@ -5,11 +5,12 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { AudioButton } from '@/components/AudioButton';
 import { ExampleBlock } from '@/components/ExampleBlock';
+import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { PatternExample } from '@/services/db';
-import { parseRubyText, rubyPlainText } from '@/utils/ruby';
+import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
 import { speakJapanese } from '@/utils/speech';
 
 /** Corpus sentences and the learner's saved lines for an item. */
@@ -23,7 +24,9 @@ interface ReferenceItemProps {
   head: string;
   /** A reading shown beside the head (なに for 何). */
   reading?: string;
+  /** In ruby bracket syntax (`何[なに]も`): drawn with furigana (components/RubyNote.tsx). */
   meaning: string;
+  /** Likewise. */
   note?: string;
   example?: { ja: string; en: string };
   /** A grammar pattern the item belongs to: opens its full page. */
@@ -74,18 +77,18 @@ export function ReferenceItem({ head, reading, meaning, note, example, patternId
         onPress={toggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${head}${reading ? `, ${reading}` : ''}: ${meaning}`}
+        accessibilityLabel={`${head}${reading ? `, ${reading}` : ''}: ${stripRuby(meaning)}`}
         style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
       >
         <View style={styles.headCell}>
           <Text style={[styles.head, { color: colors.text }]}>{head}</Text>
           {reading && reading !== head ? <Text style={[styles.reading, { color: colors.textSecondary }]}>{reading}</Text> : null}
         </View>
-        <Text style={[styles.meaning, { color: colors.text }]}>{meaning}</Text>
+        <RubyNote text={meaning} style={[styles.meaning, { color: colors.text }]} />
       </Pressable>
       {open ? (
         <View style={styles.body}>
-          {note ? <Text style={[styles.note, { color: colors.textSecondary }]}>{note}</Text> : null}
+          {note ? <RubyNote text={note} style={[styles.note, { color: colors.textSecondary }]} /> : null}
           {example ? (
             <View style={styles.exampleRow}>
               <View style={styles.exampleText}>

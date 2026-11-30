@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { getPattern } from '@/utils/grammarPatterns';
 import { QUESTION_WORDS, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '@/utils/questions';
+import { stripRuby } from '@/utils/ruby';
 
 import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
@@ -70,9 +71,9 @@ function Pairs() {
               <SpeakButton text={readingText(pair.question)} />
             </p>
             <p className="muted">
-              {pair.how}{' '}
+              <RubyText text={pair.how} />{' '}
               <button className="link" onClick={() => navigate({ section: 'grammar', patternId: pair.patternId })}>
-                {getPattern(pair.patternId)?.title ?? pair.patternId}
+                {stripRuby(getPattern(pair.patternId)?.title ?? pair.patternId)}
               </button>
             </p>
           </li>

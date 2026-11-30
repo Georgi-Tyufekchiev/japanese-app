@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AudioButton } from '@/components/AudioButton';
 import { forPattern, forProbe } from '@/components/referenceLoaders';
 import { ReferenceItem } from '@/components/ReferenceItem';
+import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
 import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
@@ -76,7 +77,7 @@ export default function QuestionsScreen() {
               <RubyText text={pair.question} fontSize={Type.xl} style={styles.question} />
               <AudioButton text={rubyPlainText(parseRubyText(pair.question))} size={IconSize.md} label="Read the question aloud" />
             </View>
-            <Text style={[styles.how, { color: colors.textSecondary }]}>{pair.how}</Text>
+            <RubyNote text={pair.how} style={[styles.how, { color: colors.textSecondary }]} />
           </View>
         ))}
       </Section>

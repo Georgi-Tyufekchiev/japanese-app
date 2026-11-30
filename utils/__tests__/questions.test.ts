@@ -2,7 +2,7 @@ import { getPattern } from '@/utils/grammarPatterns';
 import { findProbe } from '@/utils/referenceProbe';
 import { REFERENCE_PAGES, referencePageFor } from '@/utils/referencePages';
 import { QUESTION_WORDS, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '@/utils/questions';
-import { parseRubyText } from '@/utils/ruby';
+import { parseRubyText, stripRuby } from '@/utils/ruby';
 import type { Piece } from '@/utils/sentence';
 
 const unread = (ja: string) => parseRubyText(ja).filter((s) => !s.reading && /\p{Script=Han}/u.test(s.text)).map((s) => s.text);
@@ -22,7 +22,7 @@ describe('Making questions data', () => {
   });
 
   it('keeps the notes short and the question words and ways unique', () => {
-    for (const w of QUESTION_WORDS) expect([w.text, w.note.length <= 120]).toEqual([w.text, true]);
+    for (const w of QUESTION_WORDS) expect([w.text, stripRuby(w.note).length <= 120]).toEqual([w.text, true]);
     expect(new Set(QUESTION_WORDS.map((w) => w.text)).size).toBe(QUESTION_WORDS.length);
     expect(new Set(WAYS_TO_ASK.map((w) => w.head)).size).toBe(WAYS_TO_ASK.length);
   });

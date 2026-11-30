@@ -10,6 +10,7 @@ import {
 } from '@/utils/numbers';
 
 import { speakJapanese } from '../../speech';
+import { RubyText } from '../../ui/RubyText';
 
 /** A reading in a table: amber when it breaks the plain "number + counter" pattern (KanjiApp's Counters & numbers). */
 interface Cell {
@@ -35,7 +36,7 @@ const SECTIONS: { title: string; note: string; cells: Cell[] }[] = [
   },
   {
     title: "O'clock",
-    note: '4時 よじ, 7時 しちじ, 9時 くじ. Half past is 半 (はん): 3時半.',
+    note: '4時 よじ, 7時 しちじ, 9時 くじ. Half past is 半[はん] (はん): |3時[さんじ]半[はん].',
     cells: range(1, 12).map((h) => ({ label: `${h}時`, reading: hourReading(h), special: hourReading(h) !== `${numberReading(h)}じ` })),
   },
   {
@@ -138,7 +139,7 @@ export function NumbersTables() {
               <span lang="ja" className="counter-symbol-small">
                 {counter.symbol}
               </span>{' '}
-              {counter.rule}
+              <RubyText text={counter.rule} />
             </li>
           ))}
         </ul>
@@ -147,7 +148,9 @@ export function NumbersTables() {
         {SECTIONS.map((section) => (
           <section key={section.title} className="card numbers-section">
             <h2 className="section-title">{section.title}</h2>
-            <p className="muted">{section.note}</p>
+            <p className="muted">
+              <RubyText text={section.note} />
+            </p>
             <div className="number-cells">
               {section.cells.map((cell) => (
                 <ReadingCell key={cell.label} cell={cell} />

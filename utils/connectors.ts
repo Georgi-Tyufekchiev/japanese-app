@@ -52,7 +52,7 @@ export const STARTER_GROUPS: readonly StarterGroup[] = [
         ja: 'この店[みせ]は安[やす]いです。それに、おいしいです。',
         en: 'This shop is cheap. And besides, it is good.',
       }),
-      starter('また', 'also, again', 'Adds a point (また、…) or repeats: また明日[あした]. Written, a little formal.', {
+      starter('また', 'also, again', 'Adds a point (また、…) or repeats: また明日[あした].', {
         ja: '私[わたし]は英語[えいご]を勉強[べんきょう]しています。また、日本語[にほんご]も勉強[べんきょう]しています。',
         en: 'I am studying English. I am also studying Japanese.',
       }),
@@ -65,7 +65,7 @@ export const STARTER_GROUPS: readonly StarterGroup[] = [
         ja: '雨[あめ]でした。だから、行[い]きませんでした。',
         en: 'It rained. So I did not go.',
       }),
-      starter('ですから', 'so, that is why (polite)', 'だから made polite; also firm: ですから言[い]ったでしょう (that is why I told you).', {
+      starter('ですから', 'so, that is why (polite)', 'だから made polite.', {
         ja: '今日[きょう]は休[やす]みです。ですから、会社[かいしゃ]は開[あ]いていません。',
         en: 'Today is a holiday. So the office is not open.',
       }),
@@ -86,7 +86,7 @@ export const STARTER_GROUPS: readonly StarterGroup[] = [
         ja: '日本語[にほんご]は難[むずか]しいです。しかし、おもしろいです。',
         en: 'Japanese is difficult. However, it is interesting.',
       }),
-      starter('でも', 'but', 'The everyday, spoken “but”. Also “even” after a noun: お茶でも (tea or something).', {
+      starter('でも', 'but', 'The everyday, spoken “but”. Also after a noun, as another choice: 木曜日[もくようび]でもいいですか (would Thursday do?).', {
         ja: '疲[つか]れました。でも、楽[たの]しかったです。',
         en: 'I was tired. But it was fun.',
       }),
@@ -95,8 +95,8 @@ export const STARTER_GROUPS: readonly StarterGroup[] = [
         en: 'I want to go. But I have no time.',
       }, ['けれども', 'けれど']),
       starter('なのに', 'even so, and yet', 'The result is not what you would expect; often surprise or a complaint.', {
-        ja: '一生懸命[いっしょうけんめい]勉強[べんきょう]しました。なのに、試験[しけん]は悪[わる]かったです。',
-        en: 'I studied hard. And yet the exam went badly.',
+        ja: '一生懸命[いっしょうけんめい]勉強[べんきょう]しました。なのに、試験[しけん]に落[お]ちました。',
+        en: 'I studied hard. And yet I failed the exam.',
       }),
     ],
   },
@@ -148,14 +148,14 @@ export const CLAUSE_CONNECTORS: readonly ClauseConnector[] = [
   {
     head: 'し',
     meaning: 'and what is more',
-    note: 'Lists reasons, each one adding to the case: 安いし、おいしいし…',
+    note: 'Lists reasons, each one adding to the case: 安[やす]いし、おいしいし…',
     example: { ja: '安[やす]いし、おいしいし、よく行[い]きます。', en: 'It is cheap and good, so I go often.' },
     patternId: 'shi',
   },
   {
     head: 'から／ので',
     meaning: 'because, so',
-    note: 'The reason comes first. から is direct and can end a sentence; ので is softer, for a polite explanation.',
+    note: 'The reason comes first. から is direct and can end a sentence; ので is softer, for a polite explanation. A noun or な-adjective takes な before ので: 休[やす]みなので.',
     example: { ja: '疲[つか]れましたから、寝[ね]ます。', en: 'I am tired, so I will sleep.' },
     patternId: 'kara-node',
   },
@@ -169,14 +169,14 @@ export const CLAUSE_CONNECTORS: readonly ClauseConnector[] = [
   {
     head: 'のに',
     meaning: 'although, even though',
-    note: 'The second part is not what you would expect from the first; no commands or invitations after it.',
+    note: 'The second part is not what you would expect from the first; no commands or invitations after it. A noun or な-adjective takes な: 休[やす]みなのに.',
     example: { ja: '勉強[べんきょう]したのに、わかりませんでした。', en: 'Even though I studied, I did not understand.' },
     patternId: 'noni',
   },
   {
     head: 'ても',
     meaning: 'even if',
-    note: 'て-form + も: it does not change the result. With a question word: 何[なに]を言[い]っても (whatever I say).',
+    note: 'て-form + も: it does not change the result. い-adjective: 高[たか]くても; noun or な-adjective: 雨[あめ]でも, 静[しず]かでも. With a question word: 何[なに]を言[い]っても (whatever I say).',
     example: { ja: '雨[あめ]が降[ふ]っても、行[い]きます。', en: 'I will go even if it rains.' },
     patternId: 'temo',
   },
@@ -190,7 +190,7 @@ export const CLAUSE_CONNECTORS: readonly ClauseConnector[] = [
   {
     head: 'ば',
     meaning: 'if',
-    note: 'A condition for a general result: 安ければ買う. Often with いい (行けばいい).',
+    note: 'A condition for a general result: 安[やす]ければ買[か]う. Often with いい (行[い]けばいい).',
     example: { ja: '安[やす]ければ、買[か]います。', en: 'If it is cheap, I will buy it.' },
     patternId: 'ba',
   },

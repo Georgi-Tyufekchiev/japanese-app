@@ -5,13 +5,14 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { BottomSheet } from '@/components/BottomSheet';
+import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, IconSize, jlptTextColor, Spacing, Type } from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getPattern, patternPlace } from '@/utils/grammarPatterns';
 import { referencePageFor, type ReferencePage } from '@/utils/referencePages';
-import { parseRubyText, rubyPlainText } from '@/utils/ruby';
+import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
 
 /**
  * A grammar point as a refresher (the learner has had it in class): the meaning, how it is built, the points to keep
@@ -44,7 +45,7 @@ export function GrammarSheet({
   return (
     <BottomSheet
       visible={current !== undefined}
-      title={pattern?.title ?? ''}
+      title={stripRuby(pattern?.title ?? '')}
       onClose={onClose}
       onDismiss={() => {
         const id = openPage.current;
@@ -68,14 +69,12 @@ export function GrammarSheet({
             <Text style={[styles.english, { color: colors.textSecondary }]}>{pattern.example.en}</Text>
           </View>
           <View style={[styles.rule, { backgroundColor: colors.border }]} />
-          <Text style={[styles.meaning, { color: colors.text }]}>{pattern.meaning}</Text>
-          <Text style={[styles.formation, { color: colors.text }]}>{pattern.formation}</Text>
+          <RubyNote text={pattern.meaning} style={[styles.meaning, { color: colors.text }]} />
+          <RubyNote text={pattern.formation} style={[styles.formation, { color: colors.text }]} />
           {pattern.points.length > 0 ? (
             <View style={styles.points}>
               {pattern.points.map((point) => (
-                <Text key={point} style={[styles.point, { color: colors.textSecondary }]}>
-                  • {point}
-                </Text>
+                <RubyNote key={point} text={`• ${point}`} style={[styles.point, { color: colors.textSecondary }]} />
               ))}
             </View>
           ) : null}

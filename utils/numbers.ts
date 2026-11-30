@@ -78,7 +78,7 @@ export const COUNTERS: readonly Counter[] = [
     counts: 'long, thin things: pens, bottles, trees, umbrellas',
     readings: [r('いっぽん'), r('にほん'), r('さんぼん'), r('よんほん'), r('ごほん'), r('ろっぽん'), r('ななほん'), r('はっぽん', 'はちほん'), r('きゅうほん'), r('じゅっぽん', 'じっぽん')],
     howMany: 'なんぼん',
-    rule: 'ぽん after 1, 6, 8, 10 (いっぽん); ぼん after 3 and 何 (さんぼん); ほん otherwise.',
+    rule: 'ぽん after 1, 6, 8, 10 (いっぽん); ぼん after 3 and 何[なん] (さんぼん); ほん otherwise.',
   },
   {
     symbol: '枚',
@@ -102,7 +102,7 @@ export const COUNTERS: readonly Counter[] = [
     counts: 'small animals: cats, dogs, fish, insects',
     readings: [r('いっぴき'), r('にひき'), r('さんびき'), r('よんひき'), r('ごひき'), r('ろっぴき'), r('ななひき'), r('はっぴき', 'はちひき'), r('きゅうひき'), r('じゅっぴき', 'じっぴき')],
     howMany: 'なんびき',
-    rule: 'Like 本: ぴき after 1, 6, 8, 10; びき after 3 and 何; ひき otherwise.',
+    rule: 'Like 本[ほん]: ぴき after 1, 6, 8, 10; びき after 3 and 何[なん]; ひき otherwise.',
   },
   {
     symbol: '個',
@@ -126,7 +126,7 @@ export const COUNTERS: readonly Counter[] = [
     counts: 'floors of a building',
     readings: [r('いっかい'), r('にかい'), r('さんがい', 'さんかい'), r('よんかい'), r('ごかい'), r('ろっかい'), r('ななかい'), r('はっかい', 'はちかい'), r('きゅうかい'), r('じゅっかい', 'じっかい')],
     howMany: 'なんがい',
-    rule: 'Like 回, but 3rd floor and "which floor" take が: さんがい, なんがい.',
+    rule: 'Like 回[かい], but 3rd floor and "which floor" take が: さんがい, なんがい.',
   },
   {
     symbol: '杯',
@@ -134,7 +134,7 @@ export const COUNTERS: readonly Counter[] = [
     counts: 'cups and glasses of a drink, bowls of rice',
     readings: [r('いっぱい'), r('にはい'), r('さんばい'), r('よんはい'), r('ごはい'), r('ろっぱい'), r('ななはい'), r('はっぱい', 'はちはい'), r('きゅうはい'), r('じゅっぱい', 'じっぱい')],
     howMany: 'なんばい',
-    rule: 'Like 本: ぱい after 1, 6, 8, 10; ばい after 3 and 何; はい otherwise.',
+    rule: 'Like 本[ほん]: ぱい after 1, 6, 8, 10; ばい after 3 and 何[なん]; はい otherwise.',
   },
   {
     symbol: '台',
@@ -167,6 +167,7 @@ const MINUTE_UNITS = ['', 'いっぷん', 'にふん', 'さんぷん', 'よん�
 
 /** Minutes, 1-59: ぷん after 1, 3, 4, 6, 8 and the tens. */
 export function minuteReading(m: number): string {
+  if (!Number.isInteger(m) || m < 1 || m > 59) throw new Error(`Unsupported minute ${m}`);
   const tens = Math.floor(m / 10);
   const units = m % 10;
   const tensPart = tens === 0 ? '' : `${tens === 1 ? '' : DIGITS[tens]}じゅう`;
@@ -186,6 +187,7 @@ const SPECIAL_DAYS: Record<number, string> = {
 
 /** Day of the month, 1-31: 1-10, 14, 20 and 24 are their own words; the rest are number + にち. */
 export function dayReading(d: number): string {
+  if (!Number.isInteger(d) || d < 1 || d > 31) throw new Error(`Unsupported day ${d}`);
   if (SPECIAL_DAYS[d]) return SPECIAL_DAYS[d];
   const tens = Math.floor(d / 10);
   const units = d % 10;

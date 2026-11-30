@@ -63,6 +63,52 @@ describeIfBuilt('grammar patterns', () => {
     expect(wrong).toEqual([]);
   });
 
+  it('keeps the false positives of the 30 Nov 2026 corpus scan out, and the true ones in (precision safeguard)', async () => {
+    // [pattern, sentences it must not be found in, sentences it must be found in]: real corpus lines from the scan
+    // (.private/grammar-scan), one set per detection fix. A new false positive of a fixed pattern goes in the first list.
+    const cases = [
+      ['shi', ['わたしはうまく秘密を聞き出した。', 'ママがわたしにかわいい人形を買ってくれた。', 'その知らせは間違っていたらしい。'], ['歳だし病気持ちだ。', '時間もあるし、ちょっと僕の部屋によっていかないか？']],
+      ['noni', ['地下鉄から出るのに私はもがいた。', 'ここは、砂の城を作るのにちょうどいい。', '学ぶのに遅すぎることはない。'], ['夏服を着ればいいのに。', '雨がザアザア降りだしたのに、私たちはピクニックを続けることにしました。']],
+      ['to-conditional', ['あなたが成功すると確信している。', 'ガリレオは地球は動いていると主張した。', '彼は先月、スピーチコンテストで優勝したと発表した。'], ['２匹のうさぎを追いかけると両方ともとらえられない。', '例えを上げると話が分かり易くなる。']],
+      ['to-and', ['トムは探偵に尾行されていると思っている。', '先生は地球は丸いと言った。', '彼女は私が金を盗んだと言って告訴した。'], ['招待客の中には市長とその夫人がいた。']],
+      ['command', ['あれはとても複雑な機械だ。', '玄関の鍵、かけ忘れた。', '彼は部屋の片付けをした。'], ['三分間目を閉じなさい。', 'くたばれ、畜生野郎！', '私語をやめて話を聞け。']],
+      ['sou-desu-ka', ['お嬢さんは試験に合格なさったそうですね。', '一雨きそうですね。'], ['そうですね。一概には言えませんね。']],
+      ['sou-looks', ['彼は先月、スピーチコンテストで優勝したそうだ。', '私は彼女の電話番号を探し出そうとした。'], ['それって、すごくリスクが高そう。', '午後には雨が降りそうだ。']],
+      ['sou-hearsay', [], ['彼は先月、スピーチコンテストで優勝したそうだ。', '新しいレストランが出来たそうだ。']],
+      ['dake-wa', ['コートを探してます。背が低いので、丈は短めで、なるべくすっきりしたデザインのものを。'], ['とにかく義務だけは果たした。']],
+      ['nagara', ['しかしながら、彼の言葉は全然信用されなかった。', 'トムは生まれながらのアスリートだ。'], ['友達とボイスチャットをしながらゲームをした。']],
+      ['kara-made', ['今日はふざけてばかりいるんだから。', '順番が来るまで待ちなさい。', '妹はせっかちだから、よく忘れ物をする。'], ['ここからタクシーで間に合う。', '博物館までどのくらいありますか。']],
+      ['temo', ['僕は、何としても君の助けが必要なんだ。', 'ウインドウズ９５がまたしても壊れてくれたのです。', '卵は武器としても使える。'], ['いまさら嘆いても、それこそ、後の祭だよ。', 'たとえ条件付きの妥協策だとしても、何も決めないよりはましだ。']],
+      ['qword-mo', ['誰もがその実験は失敗に終わると予想していた。', '何もかもいつも通りだ。'], ['誰もそれについて話したがらなかった。']],
+      // Forms the breakdown splits: the pattern must still be found.
+      ['te-kudasai', [], ['部屋を出るときは電灯を消して下さい。']],
+      ['naide-kudasai', [], ['私のことは心配しないで下さい。']],
+      ['te-hoshii', [], ['この織物を染めて欲しいのです。', '返金して欲しい。']],
+      ['nakereba', [], ['総理は辞職しなければならなかった。', '私は賛同しなければならなかった。']],
+      ['you-da', [], ['歯石がたまっているようです。', '彼の顔は大福のようだった。']],
+      ['hazu', [], ['彼女がそんなことをしたはずがない。']],
+      ['kara-node', [], ['今日はふざけてばかりいるんだから。', 'あの人って大ざっぱな性格だからね。', '君は未成年だから入れません。']],
+      // The patterns added the same day (superlative, naide, tara-ba-ii, keigo, te-itadakemasenka, wa-ga-adj).
+      ['superlative', ['彼は一番の親友だ。', '私は一番下の部屋に泊まった。'], ['私は地中海が一番好きです。', 'どの季節が一番好きですか。']],
+      ['naide', ['展示品に手を触れないでください。', '心配しないで。'], ['彼はその手紙を開封しないで送り返した。', '彼女はろくに食べないで席を立った。']],
+      ['tara-ba-ii', ['夏服を着ればいいのに。', '席を確保するには列に並びさえすればいい。'], ['何をすればいいのか教えてください。', 'どこで乗り換えればいいでしょうか。']],
+      ['keigo-respectful', ['私はお金持ちになりたいです。', '彼は大きな市立病院に勤務しておられます。'], ['お客様は全員お帰りになりました。', 'お子さんはいらっしゃいますか？']],
+      ['keigo-humble', ['その飛行機は申し分のない着陸をした。'], ['お名前を伺ってもよろしいですか。', 'この荷物をお持ちします。']],
+      ['te-itadakemasenka', ['喜んでいただけてよかったです。'], ['地下鉄の駅までの道順を教えていただけませんか。', '搭乗券を見せていただけますか。']],
+      ['wa-ga-adj', ['私は犬が好きです。', 'サミはさつまいもが大好きです。', '彼は雨が降ると言った。'], ['彼女は口が軽い。', '私の父は口数が少ない。']],
+    ];
+    const lines = cases.flatMap(([, no, yes]) => [...no, ...yes]);
+    const results = await breakdown.breakDownTexts(lines);
+    const wrong = [];
+    let at = 0;
+    for (const [id, no, yes] of cases) {
+      const pattern = GRAMMAR_PATTERNS.find((p) => p.id === id);
+      for (const text of no) if (findPattern(pattern, results[at++].pieces).length > 0) wrong.push(`${id} found in ${text}`);
+      for (const text of yes) if (findPattern(pattern, results[at++].pieces).length === 0) wrong.push(`${id} missed in ${text}`);
+    }
+    expect(wrong).toEqual([]);
+  }, 60000);
+
   it('finds the pattern in the learner’s own sentences', async () => {
     await breakdown.addToBreakdownHistory('雨が降っています');
     await breakdown.addToBreakdownHistory('猫が好き');

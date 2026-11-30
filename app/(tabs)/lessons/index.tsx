@@ -33,6 +33,7 @@ import {
   type GrammarPattern,
 } from '@/utils/grammarPatterns';
 import { REFERENCE_PAGES } from '@/utils/referencePages';
+import { stripRuby } from '@/utils/ruby';
 
 /** The lesson grid: rows of seven, the last padded so every cell keeps its width. */
 const GRID_COLUMNS = 7;
@@ -301,12 +302,12 @@ function PatternRow({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const { pattern: japanese, gloss } = patternTitleParts(pattern.title);
+  const { pattern: japanese, gloss } = patternTitleParts(stripRuby(pattern.title));
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${pattern.title}: ${pattern.meaning}${later ? ', a later lesson' : ''}`}
+      accessibilityLabel={`${stripRuby(pattern.title)}: ${stripRuby(pattern.meaning)}${later ? ', a later lesson' : ''}`}
       style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       {!first ? <View style={[styles.separator, { backgroundColor: colors.border }]} /> : null}
@@ -316,7 +317,7 @@ function PatternRow({
       <View style={[styles.rowText, later && styles.later]}>
         {japanese && gloss ? <Text style={[styles.rowGloss, { color: colors.text }]}>{gloss}</Text> : null}
         <Text style={[styles.rowMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
-          {later ? `Not yet · ${pattern.meaning}` : pattern.meaning}
+          {stripRuby(later ? `Not yet · ${pattern.meaning}` : pattern.meaning)}
         </Text>
       </View>
     </Pressable>

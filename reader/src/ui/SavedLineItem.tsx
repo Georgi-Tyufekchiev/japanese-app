@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { breakDownTexts } from '@/services/db/breakdown';
 import { patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
+import { stripRuby } from '@/utils/ruby';
 import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 
 import { patternName } from '../overlay/GrammarCard';
@@ -80,7 +81,7 @@ export function SavedLineItem({
           ) : (
             <div className="saved-line-patterns">
               {patterns.map((p) => (
-                <button key={p.id} className="pattern-chip" title={p.meaning} onClick={() => onOpenPattern?.(p.id)} disabled={!onOpenPattern}>
+                <button key={p.id} className="pattern-chip" title={stripRuby(p.meaning)} onClick={() => onOpenPattern?.(p.id)} disabled={!onOpenPattern}>
                   <span lang="ja">{patternName(p)}</span>
                   <span className="pattern-chip-tag" style={{ color: `var(--jlpt-${p.level})` }}>
                     N{p.level}

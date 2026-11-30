@@ -4,6 +4,7 @@ import { addToBreakdownHistory, breakDownText, getBreakdownHistory, type History
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
+import { stripRuby } from '@/utils/ruby';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 
 import { gloss } from '../ui/gloss';
@@ -207,8 +208,10 @@ export function BreakdownView() {
                 <div className="grammar-links">
                   {patterns.map((p) => (
                     <button key={p.id} className="grammar-link" onClick={() => navigate({ section: 'grammar', patternId: p.id })}>
-                      <span lang="ja">{p.title}</span>
-                      <span className="muted">{p.meaning}</span>
+                      <span lang="ja">{stripRuby(p.title)}</span>
+                      <span className="muted">
+                        <RubyText text={p.meaning} />
+                      </span>
                     </button>
                   ))}
                 </div>

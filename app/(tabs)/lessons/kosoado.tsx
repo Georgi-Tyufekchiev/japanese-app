@@ -5,12 +5,14 @@ import { ChevronRight } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { RubyNote } from '@/components/RubyNote';
 import { Section } from '@/components/Section';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { findWordsFor } from '@/services/db';
 import type { Word } from '@/types/kanji';
 import { KOSOADO, KOSOADO_COLUMNS, PRONOUNS, type KosoadoForm } from '@/utils/kosoado';
+import { stripRuby } from '@/utils/ruby';
 import { speakJapanese } from '@/utils/speech';
 
 const ENTRIES = [
@@ -76,7 +78,7 @@ export default function KosoadoScreen() {
                   key={form.text}
                   onPress={() => choose(r, c, form)}
                   accessibilityRole="button"
-                  accessibilityLabel={`${form.text}: ${form.meaning}`}
+                  accessibilityLabel={`${form.text}: ${stripRuby(form.meaning)}`}
                   style={({ pressed }) => [
                     styles.cell,
                     styles.formCell,
@@ -102,9 +104,9 @@ export default function KosoadoScreen() {
           <View style={styles.selected}>
             <Text style={[styles.selectedForm, { color: colors.text }]}>{current.form.text}</Text>
             <AudioButton text={current.form.text} size={IconSize.lg} />
-            <Text style={[styles.selectedMeaning, { color: colors.text }]}>{current.form.meaning}</Text>
+            <RubyNote text={current.form.meaning} style={[styles.selectedMeaning, { color: colors.text }]} />
           </View>
-          <Text style={[styles.note, { color: colors.textSecondary }]}>{current.row.note}</Text>
+          <RubyNote text={current.row.note} style={[styles.note, { color: colors.textSecondary }]} />
           {words.get(current.form.text) ? (
             <Pressable onPress={() => openWord(words.get(current.form.text))} accessibilityRole="button" hitSlop={8} style={styles.linkRow}>
               <Text style={[styles.link, { color: colors.indigoText }]}>Open in the dictionary</Text>
@@ -129,7 +131,7 @@ export default function KosoadoScreen() {
               onPress={() => openWord(word)}
               disabled={!word}
               accessibilityRole={word ? 'button' : 'text'}
-              accessibilityLabel={`${pronoun.text}, ${pronoun.reading}: ${pronoun.meaning}. ${pronoun.note}`}
+              accessibilityLabel={`${pronoun.text}, ${pronoun.reading}: ${stripRuby(pronoun.meaning)}. ${stripRuby(pronoun.note)}`}
               style={({ pressed }) => [styles.pronounMain, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
             >
               <View style={styles.pronounWord}>
@@ -139,8 +141,8 @@ export default function KosoadoScreen() {
                 ) : null}
               </View>
               <View style={styles.pronounBody}>
-                <Text style={[styles.pronounMeaning, { color: colors.text }]}>{pronoun.meaning}</Text>
-                <Text style={[styles.note, { color: colors.textSecondary }]}>{pronoun.note}</Text>
+                <RubyNote text={pronoun.meaning} style={[styles.pronounMeaning, { color: colors.text }]} />
+                <RubyNote text={pronoun.note} style={[styles.note, { color: colors.textSecondary }]} />
               </View>
             </Pressable>
             <AudioButton text={pronoun.reading} size={IconSize.md} />

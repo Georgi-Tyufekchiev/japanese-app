@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 
 import { patternPlace, type GrammarPattern } from '@/utils/grammarPatterns';
+import { stripRuby } from '@/utils/ruby';
 
 import { RubyText } from '../ui/RubyText';
 import { recordGrammarOpen } from './grammarTally';
 
 /** A pattern's short name: 〜てから (the title before its English). */
-export const patternName = (pattern: GrammarPattern): string => pattern.title.split(' — ')[0];
+export const patternName = (pattern: GrammarPattern): string => stripRuby(pattern.title).split(' — ')[0];
 
 /**
  * A grammar point as a refresher (the learner has had it in class): where it sits (≈ N level, Minna no Nihongo
@@ -28,19 +29,23 @@ export function GrammarCard({ pattern, onBack, compact = false }: { pattern: Gra
           </button>
         )}
         <span className="grammar-card-title" lang="ja">
-          {pattern.title}
+          {stripRuby(pattern.title)}
         </span>
       </div>
       <p className="grammar-card-place">{patternPlace(pattern)}</p>
-      <p className="grammar-card-meaning">{pattern.meaning}</p>
+      <p className="grammar-card-meaning">
+        <RubyText text={pattern.meaning} />
+      </p>
       <p className="grammar-card-formation" lang="ja">
-        {pattern.formation}
+        <RubyText text={pattern.formation} />
       </p>
       {!compact && (
         <>
           <ul className="grammar-card-points">
             {pattern.points.map((point) => (
-              <li key={point}>{point}</li>
+              <li key={point}>
+                <RubyText text={point} />
+              </li>
             ))}
           </ul>
           <p className="grammar-card-example" lang="ja">
@@ -63,7 +68,7 @@ export function GrammarRow({ patterns, onOpen }: { patterns: readonly GrammarPat
     <p className="grammar-row" lang="en">
       <span className="grammar-row-label">Grammar</span>
       {patterns.map((p) => (
-        <button key={p.id} className="grammar-row-link" title={p.meaning} onClick={() => onOpen(p)} lang="ja">
+        <button key={p.id} className="grammar-row-link" title={stripRuby(p.meaning)} onClick={() => onOpen(p)} lang="ja">
           {patternName(p)}
         </button>
       ))}

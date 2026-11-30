@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { getPatternExamples, getPatternInHistory, type PatternExample } from '@/services/db/grammar';
 import { GRAMMAR_PATTERNS, getPattern, PATTERN_LEVELS, type GrammarPattern, type PatternLevel } from '@/utils/grammarPatterns';
+import { stripRuby } from '@/utils/ruby';
 
 import { readGrammarTally, rankGrammar, type GrammarRank, type GrammarTally } from '../../overlay/grammarTally';
 import { RubyText } from '../../ui/RubyText';
@@ -88,7 +89,7 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
     return GRAMMAR_PATTERNS.filter(
       (p) =>
         levels.includes(p.level) &&
-        (!q || [p.title, p.meaning, p.formation, p.group, ...p.search].some((text) => text.toLowerCase().includes(q))),
+        (!q || [p.title, p.meaning, p.formation, p.group, ...p.search].some((text) => stripRuby(text).toLowerCase().includes(q))),
     );
   }, [query, levels]);
   const groups = useMemo(() => {
@@ -174,13 +175,15 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
               >
                 <span className="grammar-row-top">
                   <span lang="ja" className="grammar-row-title">
-                    {p.title}
+                    {stripRuby(p.title)}
                   </span>
                   <span className="muted grammar-row-counts">
                     met {rank.met} · opened {rank.opened}
                   </span>
                 </span>
-                <span className="muted">{`N${p.level}${p.mnn !== null ? ` · MNN ${p.mnn}` : ''} · ${p.meaning}`}</span>
+                <span className="muted">
+                  <RubyText text={`N${p.level}${p.mnn !== null ? ` · MNN ${p.mnn}` : ''} · ${p.meaning}`} />
+                </span>
               </button>
             ))}
           {order === 'videos' && ranks && ranks.size === 0 && (
@@ -201,9 +204,11 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
                   onClick={() => onSelect(p.id)}
                 >
                   <span lang="ja" className="grammar-row-title">
-                    {p.title}
+                    {stripRuby(p.title)}
                   </span>
-                  <span className="muted">{p.meaning}</span>
+                  <span className="muted">
+                    <RubyText text={p.meaning} />
+                  </span>
                 </button>
               ))}
             </div>
@@ -241,21 +246,25 @@ function PatternPane({ pattern }: { pattern: GrammarPattern }) {
         <span className="muted">{pattern.group}</span>
       </header>
       <h2 className="grammar-title" lang="ja">
-        {pattern.title}
+        {stripRuby(pattern.title)}
       </h2>
-      <p className="grammar-meaning">{pattern.meaning}</p>
+      <p className="grammar-meaning">
+        <RubyText text={pattern.meaning} />
+      </p>
       <div className="grammar-facts">
         <div>
           <p className="section-title">How it's built</p>
           <p className="grammar-formation" lang="ja">
-            {pattern.formation}
+            <RubyText text={pattern.formation} />
           </p>
         </div>
         <div>
           <p className="section-title">Keep in mind</p>
           <ul className="grammar-points">
             {pattern.points.map((point) => (
-              <li key={point}>{point}</li>
+              <li key={point}>
+                <RubyText text={point} />
+              </li>
             ))}
           </ul>
           {pattern.notes.length > 0 && (
@@ -263,12 +272,16 @@ function PatternPane({ pattern }: { pattern: GrammarPattern }) {
               <p className="section-title">Good to know</p>
               <ul className="grammar-points">
                 {pattern.notes.map((note) => (
-                  <li key={note}>{note}</li>
+                  <li key={note}>
+                    <RubyText text={note} />
+                  </li>
                 ))}
               </ul>
             </>
           )}
-          <p className="muted">{pattern.note}</p>
+          <p className="muted">
+            <RubyText text={pattern.note} />
+          </p>
         </div>
       </div>
       <div className="grammar-example">

@@ -4,6 +4,7 @@ import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 import { patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
 import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names';
+import { stripRuby } from '@/utils/ruby';
 import type { Piece } from '@/utils/sentence';
 
 import { useFollowMusic } from '../lyrics/follow';
@@ -167,7 +168,7 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
         <>
           <p className="popup-head">{piece.text}</p>
           <p className="popup-meaning" lang="en">
-            {piece.grammar.meaning}
+            {stripRuby(piece.grammar.meaning)}
           </p>
         </>
       ) : piece.name ? (

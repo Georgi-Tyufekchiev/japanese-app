@@ -21,6 +21,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { InfoButton } from '@/components/InfoButton';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
+import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { withNa } from '@/components/RubyWord';
 import { Section } from '@/components/Section';
@@ -57,6 +58,7 @@ import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 import { displayForm, wordBadges } from '@/utils/grammarNotes';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { posLabels } from '@/utils/partOfSpeech';
+import { stripRuby } from '@/utils/ruby';
 import type { Piece, WordMatch } from '@/utils/sentence';
 import { sentenceCards } from '@/utils/sentenceCard';
 
@@ -390,10 +392,10 @@ function PatternLinks({ patterns, onOpenPattern }: PatternLinksProps) {
           key={pattern.id}
           onPress={() => onOpenPattern(pattern)}
           accessibilityRole="button"
-          accessibilityLabel={`Grammar: ${pattern.title}`}
+          accessibilityLabel={`Grammar: ${stripRuby(pattern.title)}`}
           style={({ pressed }) => [styles.patternChip, { backgroundColor: colors.amberSoft, opacity: pressed ? PRESSED_OPACITY : 1 }]}
         >
-          <Text style={[styles.patternLabel, { color: colors.amberText }]}>文法 {pattern.title}</Text>
+          <Text style={[styles.patternLabel, { color: colors.amberText }]}>文法 {stripRuby(pattern.title)}</Text>
         </Pressable>
       ))}
     </View>
@@ -537,8 +539,8 @@ function GrammarCard({ piece, patterns, onOpenPattern }: GrammarCardProps) {
         <View style={styles.spacer} />
         <Text style={[styles.kind, { color: textShade(accent, colors) }]}>{grammar.kind}</Text>
       </View>
-      <Text style={[styles.meaning, { color: colors.text }]}>{grammar.meaning}</Text>
-      <Text style={[styles.note, { color: colors.textSecondary }]}>{grammar.note}</Text>
+      <RubyNote text={grammar.meaning} style={[styles.meaning, { color: colors.text }]} />
+      <RubyNote text={grammar.note} style={[styles.note, { color: colors.textSecondary }]} />
       <PatternLinks patterns={patterns} onOpenPattern={onOpenPattern} />
     </View>
   );

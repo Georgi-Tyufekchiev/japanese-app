@@ -57,9 +57,13 @@ export function PieceDetail({
           {piece.text}
           {piece.grammar.reading && <span className="muted"> read {piece.grammar.reading}</span>}
         </p>
-        <p className="card-meaning">{piece.grammar.meaning}</p>
+        <p className="card-meaning">
+          <RubyText text={piece.grammar.meaning} />
+        </p>
         {piece.role && <p className="muted">{ROLE_LABELS[piece.role]}</p>}
-        <p>{piece.grammar.note}</p>
+        <p>
+          <RubyText text={piece.grammar.note} />
+        </p>
       </>
     );
   }

@@ -61,6 +61,14 @@ describe('times, dates and prices', () => {
     expect([MONTHS[3], MONTHS[6], MONTHS[8]]).toEqual(['しがつ', 'しちがつ', 'くがつ']);
   });
 
+  it('rejects a minute or a day out of range', () => {
+    expect(() => minuteReading(0)).toThrow();
+    expect(() => minuteReading(60)).toThrow();
+    expect(() => dayReading(0)).toThrow();
+    expect(() => dayReading(32)).toThrow();
+    expect(() => dayReading(1.5)).toThrow();
+  });
+
   it('reads prices, with よえん for a final 4', () => {
     expect(yenReading(4)).toBe('よえん');
     expect(yenReading(1500)).toBe('せんごひゃくえん');

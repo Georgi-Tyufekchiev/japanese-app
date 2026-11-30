@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { AudioButton } from '@/components/AudioButton';
 import { ExampleBlock } from '@/components/ExampleBlock';
+import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import {
   Fonts,
@@ -20,7 +21,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { getPatternExamples, getPatternInHistory, getPatternInSavedLines, type PatternExample } from '@/services/db';
 import { getPattern, patternNeighbours, patternTitleParts, type GrammarPattern } from '@/utils/grammarPatterns';
 import { referencePageFor } from '@/utils/referencePages';
-import { parseRubyText, rubyPlainText } from '@/utils/ruby';
+import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
 
 interface Loaded {
   id: string;
@@ -68,7 +69,7 @@ export default function GrammarPatternScreen() {
   const examples = loaded?.id === pattern.id ? loaded : null;
   const exampleText = rubyPlainText(parseRubyText(pattern.example.ja));
   const openSentence = (text: string) => router.push(routes.breakdown(text));
-  const { pattern: japanese, gloss } = patternTitleParts(pattern.title);
+  const { pattern: japanese, gloss } = patternTitleParts(stripRuby(pattern.title));
   const reference = referencePageFor(pattern.id);
   const { previous, next } = patternNeighbours(pattern.id);
   // Previous / Next replace this page, so stepping through a lesson doesn't pile up the stack.
@@ -100,20 +101,18 @@ export default function GrammarPatternScreen() {
             {japanese ?? gloss}
           </Text>
           {japanese && gloss ? <Text style={[styles.body, { color: colors.text }]}>{gloss}</Text> : null}
-          <Text style={[styles.secondary, { color: colors.textSecondary }]}>{pattern.meaning}</Text>
+          <RubyNote text={pattern.meaning} style={[styles.secondary, { color: colors.textSecondary }]} />
         </Section>
 
         <Section label="Build">
-          <Text style={[styles.formation, { color: colors.text }]}>{pattern.formation}</Text>
-          <Text style={[styles.secondary, { color: colors.textSecondary }]}>{pattern.note}</Text>
+          <RubyNote text={pattern.formation} style={[styles.formation, { color: colors.text }]} />
+          <RubyNote text={pattern.note} style={[styles.secondary, { color: colors.textSecondary }]} />
         </Section>
 
         {pattern.points.length > 0 ? (
           <Section label="Notes">
             {pattern.points.map((point) => (
-              <Text key={point} style={[styles.body, { color: colors.text }]}>
-                {point}
-              </Text>
+              <RubyNote key={point} text={point} style={[styles.body, { color: colors.text }]} />
             ))}
           </Section>
         ) : null}
@@ -121,9 +120,7 @@ export default function GrammarPatternScreen() {
         {pattern.notes.length > 0 ? (
           <Section label="Good to know">
             {pattern.notes.map((note) => (
-              <Text key={note} style={[styles.body, { color: colors.text }]}>
-                {note}
-              </Text>
+              <RubyNote key={note} text={note} style={[styles.body, { color: colors.text }]} />
             ))}
           </Section>
         ) : null}
@@ -206,13 +203,13 @@ function Neighbour({
 }) {
   const { colors } = useTheme();
   if (!pattern) return <View style={styles.neighbour} />;
-  const { pattern: japanese, gloss } = patternTitleParts(pattern.title);
+  const { pattern: japanese, gloss } = patternTitleParts(stripRuby(pattern.title));
   const newLesson = pattern.mnn !== null && pattern.mnn !== current.mnn ? ` · 第${pattern.mnn}課` : '';
   return (
     <Pressable
       onPress={() => onPress(pattern)}
       accessibilityRole="button"
-      accessibilityLabel={`${side === 'previous' ? 'Previous' : 'Next'}: ${pattern.title}`}
+      accessibilityLabel={`${side === 'previous' ? 'Previous' : 'Next'}: ${stripRuby(pattern.title)}`}
       style={({ pressed }) => [styles.neighbour, side === 'next' && styles.neighbourNext, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       <Text style={[styles.neighbourLabel, { color: colors.textSecondary }]}>

@@ -1,6 +1,7 @@
 import { KOSOADO, KOSOADO_COLUMNS, PRONOUNS } from '@/utils/kosoado';
 
 import { speakJapanese } from '../../speech';
+import { RubyText } from '../../ui/RubyText';
 
 /** The こ・そ・あ・ど table and the personal pronouns (KanjiApp's page), as one grid: a click says the word. */
 export function Kosoado() {
@@ -18,7 +19,9 @@ export function Kosoado() {
                   <span className="kosoado-head" lang="ja">
                     {column.head}
                   </span>
-                  <span className="muted">{column.meaning}</span>
+                  <span className="muted">
+                    <RubyText text={column.meaning} />
+                  </span>
                 </th>
               ))}
             </tr>
@@ -28,13 +31,17 @@ export function Kosoado() {
               <tr key={row.label}>
                 <th>
                   <span className="kosoado-label">{row.label}</span>
-                  <span className="muted kosoado-note">{row.note}</span>
+                  <span className="muted kosoado-note">
+                    <RubyText text={row.note} />
+                  </span>
                 </th>
                 {row.forms.map((form) => (
                   <td key={form.text}>
                     <button className="kosoado-cell" onClick={() => void speakJapanese(form.text)}>
                       <span lang="ja">{form.text}</span>
-                      <span className="muted">{form.meaning}</span>
+                      <span className="muted">
+                        <RubyText text={form.meaning} />
+                      </span>
                     </button>
                   </td>
                 ))}
@@ -58,8 +65,12 @@ export function Kosoado() {
                     </ruby>
                   </button>
                 </td>
-                <td className="pronoun-meaning">{p.meaning}</td>
-                <td className="muted">{p.note}</td>
+                <td className="pronoun-meaning">
+                  <RubyText text={p.meaning} />
+                </td>
+                <td className="muted">
+                  <RubyText text={p.note} />
+                </td>
               </tr>
             ))}
           </tbody>

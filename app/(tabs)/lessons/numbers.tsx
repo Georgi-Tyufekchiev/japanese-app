@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { RubyNote } from '@/components/RubyNote';
 import { Section } from '@/components/Section';
 import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -43,7 +44,7 @@ const SECTIONS: { title: string; note: string; cells: Cell[] }[] = [
   },
   {
     title: "O'clock",
-    note: '4時 よじ, 7時 しちじ, 9時 くじ. Half past is 半 (はん): 3時半.',
+    note: '4時 よじ, 7時 しちじ, 9時 くじ. Half past is 半[はん] (はん): |3時[さんじ]半[はん].',
     cells: range(1, 12).map((h) => ({
       label: `${h}時`,
       reading: hourReading(h),
@@ -78,6 +79,9 @@ const SECTIONS: { title: string; note: string; cells: Cell[] }[] = [
     })),
   },
 ];
+
+/** Under the weekday grid (ruby bracket syntax, utils/ruby.ts). */
+const WEEKDAY_NOTE = 'Each day is named after an element: 月[げつ] moon, 火[か] fire, 水[すい] water, 木[もく] tree, 金[きん] gold, 土[ど] earth, 日[にち] sun.';
 
 /** Counters, numbers, times and dates: tap a reading to hear it; amber marks the exceptions. */
 export default function NumbersScreen() {
@@ -145,7 +149,7 @@ export default function NumbersScreen() {
         });
         return (
           <Section key={counter.symbol} title={`${counter.symbol}  ·  ${counter.counts}`}>
-            <Text style={[styles.note, { color: colors.text }]}>{counter.rule}</Text>
+            <RubyNote text={counter.rule} style={[styles.note, { color: colors.text }]} />
             {grid(counter.symbol, cells)}
           </Section>
         );
@@ -153,15 +157,13 @@ export default function NumbersScreen() {
 
       {SECTIONS.map((section) => (
         <Section key={section.title} title={section.title}>
-          <Text style={[styles.note, { color: colors.text }]}>{section.note}</Text>
+          <RubyNote text={section.note} style={[styles.note, { color: colors.text }]} />
           {grid(section.title, section.cells)}
         </Section>
       ))}
 
       <Section title="Days of the week">
-        <Text style={[styles.note, { color: colors.text }]}>
-          Each day is named after an element: 月 moon, 火 fire, 水 water, 木 tree, 金 gold, 土 earth, 日 sun.
-        </Text>
+        <RubyNote text={WEEKDAY_NOTE} style={[styles.note, { color: colors.text }]} />
         {grid(
           'weekdays',
           WEEKDAYS.map((day) => ({ label: day.symbol, reading: day.reading, special: false })),

@@ -1,10 +1,15 @@
 import type { Sense } from '@/types/kanji';
 import { adverbPartner, isAdverb, type AdverbPartner } from '@/utils/adverbs';
 import { adjectiveLinker, conjugate, wordGroup } from '@/utils/conjugation';
+import { rubyFromReading } from '@/utils/ruby';
 
 /**
  * Short, beginner-level notes about how a verb or adjective behaves, derived from its JMdict codes:
  * which group it is in and why, irregular forms, transitivity, and other uses (as a noun, with の).
+ *
+ * The notes are in ruby bracket syntax (utils/ruby.ts): the word's own forms carry the reading the conjugation tables
+ * give them (`rubyFromReading`, 食[た]べない), so the screens draw them with furigana (RubyNote / reader RubyText) and
+ * anything plain uses `stripRuby`.
  */
 
 interface NoteInput {
@@ -14,10 +19,18 @@ interface NoteInput {
   conjugation: string | null;
 }
 
-function form(input: NoteInput, key: string): string {
+/** A form of the word as plain text (for the notes' own tests of it). */
+function plainForm(input: NoteInput, key: string): string {
   const found = conjugate(input.word, input.reading, input.conjugation).find((f) => f.key === key);
   if (!found) return '';
   return usuallyKana(input.senses) ? found.reading : found.written;
+}
+
+/** A form of the word with its reading from the conjugation (kana when the word is usually written in kana). */
+function form(input: NoteInput, key: string): string {
+  const found = conjugate(input.word, input.reading, input.conjugation).find((f) => f.key === key);
+  if (!found) return '';
+  return usuallyKana(input.senses) ? found.reading : rubyFromReading(found.written, found.reading);
 }
 
 /** JMdict marks words usually written in kana (分かる -> わかる) with 'uk' on their first sense. */
@@ -28,6 +41,11 @@ export function usuallyKana(senses: Sense[]): boolean {
 /** The form to show for a word: kana when it is usually written in kana. */
 export function displayForm(word: { word: string; reading: string; senses: Sense[] }): string {
   return usuallyKana(word.senses) ? word.reading : word.word;
+}
+
+/** The form to show for a word with its reading over the kanji (ruby text, utils/ruby.ts); kana when it is usually written in kana. */
+export function displayRuby(word: { word: string; reading: string; senses: Sense[] }): string {
+  return usuallyKana(word.senses) ? word.reading : rubyFromReading(word.word, word.reading);
 }
 
 /** The fixed partner of an adverb (全然 + negative), when one of its senses is an adverb. */
@@ -84,7 +102,7 @@ function adverbNotes(input: NoteInput): string[] {
   const partner = partnerOf(input);
   if (partner) notes.push(partner.note);
   if (isAdverb(input.senses) && input.senses[0].pos.includes('adv-to')) {
-    notes.push(`Can take と before the verb: ${displayForm(input)}(と) + verb.`);
+    notes.push(`Can take と before the verb: ${displayRuby(input)}(と) + verb.`);
   }
   if (notes.length > 0 && usuallyKana(input.senses) && input.word !== input.reading) {
     notes.push(`Usually written in kana: ${input.reading}.`);
@@ -98,7 +116,7 @@ export function grammarNotes(input: NoteInput): string[] {
   if (!group || !code) return adverbNotes(input);
   const pos = new Set(senses.flatMap((s) => s.pos));
   const firstPos = senses[0]?.pos ?? [];
-  const shown = displayForm(input);
+  const shown = displayRuby(input);
   const notes: string[] = [];
 
   switch (group) {
@@ -120,14 +138,14 @@ export function grammarNotes(input: NoteInput): string[] {
       if (code === 'v1-s') notes.push(`Its command form is ${form(input, 'imperative')}.`);
       break;
     case 'irregular':
-      notes.push(`Irregular: the reading of 来 changes — こない, きます, くる, こられる.`);
+      notes.push(`Irregular: the reading of 来 changes — こない, きます, くれば, こられる.`);
       break;
     case 'suru-verb':
-      notes.push(
-        reading === 'する'
-          ? 'Irregular: します, しない, して. "Can do" is a different verb: できる.'
-          : `Conjugates like する: ${form(input, 'masu')}, ${form(input, 'nai')}.`,
-      );
+      if (reading === 'する') notes.push('Irregular: します, しない, して. "Can do" is a different verb: できる.');
+      else if (code === 'vs-s' && !plainForm(input, 'nai').endsWith('しない')) {
+        // 愛する: a few of these lean on the u-verb forms (conjugation.ts GODAN_LEANING_SURU).
+        notes.push(`A する verb that leans on the u-verb forms: ${form(input, 'masu')}, ${form(input, 'nai')} (not ～しない).`);
+      } else notes.push(`Conjugates like する: ${form(input, 'masu')}, ${form(input, 'nai')}.`);
       break;
     case 'suru-noun':
       if (isAdverb(senses)) notes.push(`An adverb that also becomes a verb with する: ${shown}する.`);
@@ -150,8 +168,8 @@ export function grammarNotes(input: NoteInput): string[] {
 
   if (code === 'vs' && pos.has('adj-na')) notes.push(`Also a な-adjective: ${shown}な.`);
   if (group !== 'suru-noun' && group !== 'i-adjective' && group !== 'na-adjective' && group !== 'no-adjective') {
-    if (firstPos.includes('vt')) notes.push('Transitive: acts on something, marked with を (ドアを開ける).');
-    else if (firstPos.includes('vi')) notes.push('Intransitive: no object; what changes is marked with が (ドアが開く).');
+    if (firstPos.includes('vt')) notes.push('Transitive: acts on something, marked with を (ドアを開[あ]ける).');
+    else if (firstPos.includes('vi')) notes.push('Intransitive: no object; it tells what happens, not who did it (ドアが開[あ]く).');
   }
   if (group === 'na-adjective' || group === 'i-adjective' || group === 'no-adjective') {
     if (code !== 'vs' && pos.has('vs')) notes.push(`Also a する verb: ${shown}する.`);

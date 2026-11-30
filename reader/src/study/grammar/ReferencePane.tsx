@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { getPatternExamples, getPatternInSavedLines, getProbeExamples, getProbeInSavedLines, type PatternExample } from '@/services/db/grammar';
 import { getPattern } from '@/utils/grammarPatterns';
+import { stripRuby } from '@/utils/ruby';
 import type { TextProbe } from '@/utils/referenceProbe';
 
 import { RubyText } from '../../ui/RubyText';
@@ -34,7 +35,9 @@ export function ReferenceRow({ active, onPick, title, meaning }: { active: boole
       <span lang="ja" className="grammar-row-title">
         {title}
       </span>
-      <span className="muted">{meaning}</span>
+      <span className="muted">
+        <RubyText text={meaning} />
+      </span>
     </button>
   );
 }
@@ -80,8 +83,12 @@ export function ReferencePane({
         {head}
         {reading && reading !== head && <span className="muted"> {reading}</span>}
       </h2>
-      <p className="grammar-meaning">{meaning}</p>
-      <p className="muted">{note}</p>
+      <p className="grammar-meaning">
+        <RubyText text={meaning} />
+      </p>
+      <p className="muted">
+        <RubyText text={note} />
+      </p>
       <div className="grammar-example">
         <p className="grammar-example-ja" lang="ja">
           <RubyText text={example.ja} />
@@ -92,7 +99,7 @@ export function ReferencePane({
       {pattern && (
         <p>
           <button className="link" onClick={() => navigate({ section: 'grammar', patternId: pattern.id })}>
-            The grammar point: {pattern.title} →
+            The grammar point: {stripRuby(pattern.title)} →
           </button>
         </p>
       )}

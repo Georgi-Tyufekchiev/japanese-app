@@ -21,6 +21,7 @@ import {
   type GrammarPattern,
   type PatternLevel,
 } from '@/utils/grammarPatterns';
+import { stripRuby } from '@/utils/ruby';
 
 const LEVEL_TITLES: Record<PatternLevel, string> = {
   5: 'First steps',
@@ -86,19 +87,19 @@ export default function GrammarLevelScreen() {
           <Text style={[styles.topic, { color: colors.textSecondary }]}>{section.title}</Text>
         )}
         renderItem={({ item }) => {
-          const { pattern, gloss } = patternTitleParts(item.title);
+          const { pattern, gloss } = patternTitleParts(stripRuby(item.title));
           const later = notYet(item);
           return (
             <Pressable
               onPress={() => setOpen(item.id)}
               accessibilityRole="button"
-              accessibilityLabel={`${item.title}: ${item.meaning}${later ? ', a later lesson' : ''}`}
+              accessibilityLabel={`${stripRuby(item.title)}: ${stripRuby(item.meaning)}${later ? ', a later lesson' : ''}`}
               style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
             >
               <View style={[styles.rowText, later && styles.later]}>
                 <Text style={[pattern ? styles.japanese : styles.latin, { color: colors.text }]}>{pattern ?? gloss}</Text>
                 <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={2}>
-                  {pattern && gloss ? `${gloss} · ${item.meaning}` : item.meaning}
+                  {stripRuby(pattern && gloss ? `${gloss} · ${item.meaning}` : item.meaning)}
                 </Text>
               </View>
               <View style={styles.tags}>

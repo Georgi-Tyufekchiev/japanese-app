@@ -96,7 +96,42 @@ export function rubyPlainText(segments: FuriganaSegment[]): string {
   return segments.map((s) => s.text).join('');
 }
 
+/**
+ * Text written in ruby bracket syntax as it is normally written, for everything that is not drawn with furigana:
+ * search, sorting, accessibility labels, speech, tests. Text with no bracket comes back untouched (even a literal
+ * "|"), so it is safe to use on any string.
+ */
+export function stripRuby(text: string): string {
+  return /[[［]/.test(text) ? rubyPlainText(parseRubyText(text)) : text;
+}
+
 /** The sentence with every annotated base replaced by its reading, for text-to-speech. */
 export function rubySpokenText(segments: FuriganaSegment[]): string {
   return segments.map((s) => s.reading ?? s.text).join('');
+}
+
+/**
+ * A written form and its reading as ruby text, from the pair alone (the conjugation tables give both): the kana the two
+ * share at the start and at the end stay outside, the part between is one base (食べない + たべない -> 食[た]べない,
+ * お待ちください -> お待[ま]ちください, 来ない + こない -> 来[こ]ない). Plain text when the form is all kana or the pair
+ * does not line up (the readings would not spell back the reading it was given).
+ */
+export function rubyFromReading(written: string, reading: string): string {
+  const w = Array.from(written);
+  const r = Array.from(reading);
+  if (written === reading || !w.some(isRubyBaseChar)) return written;
+  let head = 0;
+  while (head < w.length && head < r.length && w[head] === r[head] && !isRubyBaseChar(w[head])) head += 1;
+  let tail = 0;
+  while (tail < w.length - head && tail < r.length - head && w[w.length - 1 - tail] === r[r.length - 1 - tail] && !isRubyBaseChar(w[w.length - 1 - tail])) tail += 1;
+  const base = w.slice(head, w.length - tail).join('');
+  const baseReading = r.slice(head, r.length - tail).join('');
+  if (!base || !baseReading) return written;
+  const segments: FuriganaSegment[] = [];
+  if (head > 0) segments.push({ text: w.slice(0, head).join('') });
+  segments.push({ text: base, reading: baseReading });
+  if (tail > 0) segments.push({ text: w.slice(w.length - tail).join('') });
+  const text = toRubyText(segments);
+  const back = parseRubyText(text);
+  return rubyPlainText(back) === written && rubySpokenText(back) === reading ? text : written;
 }

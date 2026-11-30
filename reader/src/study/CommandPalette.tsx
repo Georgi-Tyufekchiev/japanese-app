@@ -4,6 +4,7 @@ import { getCustomLists, searchKanji } from '@/services/db/queries';
 import { searchWordsInGroup } from '@/services/db/words';
 import { NO_WORD_FILTERS } from '@/types/words';
 import { GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
+import { stripRuby } from '@/utils/ruby';
 
 import { useTheme } from '../ui/theme';
 import { findActions, type PaletteAction } from './actions';
@@ -44,10 +45,10 @@ export function findPatterns(query: string): { id: string; title: string; meanin
       const forms = p.title.split(' — ')[0].replace(/〜/g, '').split(' / ');
       return forms.some((form) => form === q || (Array.from(q).length > 1 && form.includes(q)));
     }
-    return q.length >= 2 && startsWord.test(`${p.title} ${p.meaning}`.toLowerCase());
+    return q.length >= 2 && startsWord.test(stripRuby(`${p.title} ${p.meaning}`).toLowerCase());
   })
     .slice(0, PATTERNS_SHOWN)
-    .map((p) => ({ id: p.id, title: p.title, meaning: p.meaning }));
+    .map((p) => ({ id: p.id, title: stripRuby(p.title), meaning: stripRuby(p.meaning) }));
 }
 
 type JourneyTarget = Extract<NavTarget, { section: 'journey' }>;

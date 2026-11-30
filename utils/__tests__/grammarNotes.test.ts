@@ -1,14 +1,31 @@
 import type { Sense } from '@/types/kanji';
-import { displayForm, fullForm, grammarNotes, wordBadges } from '@/utils/grammarNotes';
+import { displayForm, displayRuby, fullForm, grammarNotes, wordBadges } from '@/utils/grammarNotes';
+import { stripRuby } from '@/utils/ruby';
 
 const sense = (pos: string[], misc: string[] = []): Sense => ({ pos, glosses: ['x'], misc });
+/** The notes as plain text (they are written in ruby bracket syntax: `rubyNotes` below). */
 const notes = (word: string, reading: string, conjugation: string, ...senses: Sense[]) =>
+  stripRuby(grammarNotes({ word, reading, conjugation, senses }).join('\n'));
+const rubyNotes = (word: string, reading: string, conjugation: string, ...senses: Sense[]) =>
   grammarNotes({ word, reading, conjugation, senses }).join('\n');
 
 describe('grammarNotes', () => {
   it('warns about u-verbs that look like ru-verbs', () => {
     expect(notes('帰る', 'かえる', 'v5r', sense(['v5r', 'vi']))).toContain('like a ru-verb, but it is a u-verb: 帰らない');
     expect(notes('作る', 'つくる', 'v5r', sense(['v5r', 'vt']))).toContain('u-verb (godan)');
+  });
+
+  it('gives the forms of the word the reading the conjugation produced, never one of its own', () => {
+    const kaeru = rubyNotes('帰る', 'かえる', 'v5r', sense(['v5r', 'vi']));
+    expect(kaeru).toContain('帰[かえ]らない, 帰[かえ]ります');
+    expect(rubyNotes('食べる', 'たべる', 'v1', sense(['v1', 'vt']))).toContain('食[た]べない, 食[た]べます, 食[た]べて');
+    expect(rubyNotes('行く', 'いく', 'v5k-s', sense(['v5k-s', 'vi']))).toContain('行[い]って, 行[い]った');
+    expect(rubyNotes('静か', 'しずか', 'adj-na', sense(['adj-na']))).toContain('静[しず]かな + noun');
+    expect(rubyNotes('勉強', 'べんきょう', 'vs', sense(['n', 'vs', 'vt']))).toContain('勉強[べんきょう]する');
+    // A word usually written in kana has no kanji to annotate.
+    expect(rubyNotes('綺麗', 'きれい', 'adj-na', sense(['adj-na'], ['uk']))).toContain('きれいな');
+    // The note about the reading of 来 leaves the kanji plain: it is the point of the note.
+    expect(rubyNotes('来る', 'くる', 'vk', sense(['vk', 'vi']))).toContain('the reading of 来 changes');
   });
 
   it('explains irregular forms', () => {
@@ -72,6 +89,14 @@ describe('fullForm', () => {
     expect(full('心配', 'しんぱい', 'vs', sense(['n', 'vs', 'adj-na']))).toBe('心配');
     expect(full('高い', 'たかい', 'adj-i', sense(['adj-i']))).toBe('高い');
     expect(full('本', 'ほん', null, sense(['n', 'adj-no']))).toBe('本');
+  });
+});
+
+describe('displayRuby', () => {
+  it('puts the reading over the kanji of the word, and none on a word shown in kana', () => {
+    expect(displayRuby({ word: '勉強', reading: 'べんきょう', senses: [sense(['n'])] })).toBe('勉強[べんきょう]');
+    expect(displayRuby({ word: 'お願い', reading: 'おねがい', senses: [sense(['n'])] })).toBe('お願[ねが]い');
+    expect(displayRuby({ word: '分かる', reading: 'わかる', senses: [sense(['v5r'], ['uk'])] })).toBe('わかる');
   });
 });
 

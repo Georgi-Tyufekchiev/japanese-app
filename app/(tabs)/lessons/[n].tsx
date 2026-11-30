@@ -10,6 +10,7 @@ import { ShowAllToggle } from '@/components/lesson/ShowAllToggle';
 import { StepButton } from '@/components/lesson/StepButton';
 import { FadeIn } from '@/components/Motion';
 import { Section } from '@/components/Section';
+import { RubyNote } from '@/components/RubyNote';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { WordListRow } from '@/components/WordListRow';
 import { encodeSiblings } from '@/components/WordSwiper';
@@ -38,7 +39,7 @@ import {
   lessonWordGroups,
   type LessonPagePart,
 } from '@/utils/lessonPage';
-import { parseRubyText, rubyPlainText } from '@/utils/ruby';
+import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
 
 const PRESET = COURSE_PRESETS[0];
 
@@ -180,7 +181,7 @@ export default function LessonPageScreen() {
     });
   const patternJapanese = (id: string) => {
     const pattern = getPattern(id);
-    return pattern ? (patternTitleParts(pattern.title).pattern ?? patternTitleParts(pattern.title).gloss) : '';
+    return pattern ? (patternTitleParts(stripRuby(pattern.title)).pattern ?? patternTitleParts(stripRuby(pattern.title)).gloss) : '';
   };
 
   const isOpen = (what: string, byDefault: boolean) => toggled[`${viewLesson}:${what}`] ?? byDefault;
@@ -197,13 +198,13 @@ export default function LessonPageScreen() {
     ) : (
       <View>
         {view.patterns.map((pattern, i) => {
-          const { pattern: japanese, gloss } = patternTitleParts(pattern.title);
+          const { pattern: japanese, gloss } = patternTitleParts(stripRuby(pattern.title));
           return (
             <Pressable
               key={pattern.id}
               onPress={() => setOpen(pattern.id)}
               accessibilityRole="button"
-              accessibilityLabel={`${pattern.title}: ${pattern.meaning}`}
+              accessibilityLabel={`${stripRuby(pattern.title)}: ${stripRuby(pattern.meaning)}`}
               style={({ pressed }) => [
                 styles.pattern,
                 i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
@@ -215,13 +216,11 @@ export default function LessonPageScreen() {
                   {japanese ?? gloss}
                 </Text>
                 <Text style={[styles.patternMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
-                  {japanese && gloss ? `${gloss} · ${pattern.meaning}` : pattern.meaning}
+                  {stripRuby(japanese && gloss ? `${gloss} · ${pattern.meaning}` : pattern.meaning)}
                 </Text>
               </View>
               {pattern.points.map((point) => (
-                <Text key={point} style={[styles.point, { color: colors.textSecondary }]}>
-                  {`· ${point}`}
-                </Text>
+                <RubyNote key={point} text={`· ${point}`} style={[styles.point, { color: colors.textSecondary }]} />
               ))}
             </Pressable>
           );

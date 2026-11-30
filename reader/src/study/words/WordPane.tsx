@@ -209,7 +209,9 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
               <h3 className="section-title">Good to know</h3>
               <ul className="notes">
                 {notes.map((note, index) => (
-                  <li key={index}>{note}</li>
+                  <li key={index}>
+                    <RubyText text={note} />
+                  </li>
                 ))}
               </ul>
               {partner && (

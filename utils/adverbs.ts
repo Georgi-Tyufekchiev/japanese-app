@@ -18,7 +18,7 @@ const NEGATIVE = '+ negative';
 export const ADVERB_PARTNERS: Readonly<Record<string, AdverbPartner>> = {
   ぜんぜん: {
     partner: NEGATIVE,
-    note: 'With a negative: not at all. In casual speech also with a positive: totally (全然大丈夫).',
+    note: 'With a negative: not at all. In casual speech also with a positive: totally (全然[ぜんぜん]大丈夫[だいじょうぶ]).',
     example: '全然[ぜんぜん]分[わ]からない。',
   },
   あまり: {
@@ -89,17 +89,17 @@ export const ADVERB_PARTNERS: Readonly<Record<string, AdverbPartner>> = {
   },
   ぜったいに: {
     partner: '+ ～ない / ～る',
-    note: 'With a negative: never, absolutely not (絶対に許さない). Without: definitely, for sure (絶対に勝つ).',
+    note: 'With a negative: never, absolutely not (絶対[ぜったい]に許[ゆる]さない). Without: definitely, for sure (絶対[ぜったい]に勝[か]つ).',
     example: '絶対[ぜったい]に忘[わす]れない。',
   },
   ぜったい: {
     partner: '+ ～ない / ～る',
-    note: 'With a negative: never, absolutely not. Without: definitely, for sure (絶対行く).',
+    note: 'With a negative: never, absolutely not. Without: definitely, for sure (絶対[ぜったい]行[い]く).',
     example: '絶対[ぜったい]行[い]かない。',
   },
   いつまでも: {
     partner: '+ ～ない / ～る',
-    note: 'For as long as it lasts, forever. With a negative: never (いつまでも色褪せない = will never fade).',
+    note: 'For as long as it lasts, forever. With a negative: never (いつまでも色褪[いろあ]せない = will never fade).',
     example: 'いつまでも待[ま]っている。',
   },
   まさか: {

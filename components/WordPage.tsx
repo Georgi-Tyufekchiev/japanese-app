@@ -17,6 +17,7 @@ import { AudioButton } from '@/components/AudioButton';
 import { ConjugationTable } from '@/components/ConjugationTable';
 import { NoteCard } from '@/components/NoteCard';
 import { PitchAccent } from '@/components/PitchAccent';
+import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { SentencePieces } from '@/components/SentencePieces';
 import { SavedLineRow } from '@/components/SavedLineRow';
@@ -357,7 +358,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
           {notes.map((note, index) => (
             <View key={index} style={styles.note}>
               <Text style={[styles.bullet, { color: colors.indigoText }]}>•</Text>
-              <Text style={[styles.noteText, { color: colors.text }]}>{note}</Text>
+              <RubyNote text={note} style={[styles.noteText, { color: colors.text }]} />
             </View>
           ))}
           {partner ? (

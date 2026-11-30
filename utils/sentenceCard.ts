@@ -5,8 +5,9 @@ import { baseGloss, englishForm } from '@/utils/formEnglish';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import { nameLabel } from '@/utils/names';
-import { QUESTION_WORDS } from '@/utils/questions';
 import type { SentencePhrase } from '@/utils/parse/dependency';
+import { QUESTION_WORDS } from '@/utils/questions';
+import { stripRuby } from '@/utils/ruby';
 import type { Piece } from '@/utils/sentence';
 
 /**
@@ -291,7 +292,7 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     if (!head) {
       const g = particles[0] ?? (group.pieces[0] as GrammarPiece);
       phrase.role = group.final ? 'ending' : g.grammar.kind === 'conjunction' ? 'connector' : 'other';
-      phrase.label = (group.final && FINAL_LABELS[g.grammar.text]) || g.grammar.meaning;
+      phrase.label = (group.final && FINAL_LABELS[g.grammar.text]) || stripRuby(g.grammar.meaning);
       phrase.english = null;
       return phrase;
     }
@@ -303,7 +304,7 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     const word = head.match.word;
     const lastParticle = particles[particles.length - 1]?.grammar.text;
     const limit = particles.find((p) => ['だけ', 'しか', 'ばかり', 'ほど', 'くらい', 'ぐらい', 'など', 'とか', 'ずつ'].includes(p.grammar.text));
-    const withLimit = (label: string) => (limit ? `${label} · ${limit.grammar.meaning}` : label);
+    const withLimit = (label: string) => (limit ? `${label} · ${stripRuby(limit.grammar.meaning)}` : label);
 
     if (isPredicate(head)) {
       const lastStep = head.match.steps[head.match.steps.length - 1] ?? '';
@@ -443,7 +444,7 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     }
     if (limit) {
       phrase.role = 'case';
-      phrase.label = limit.grammar.meaning;
+      phrase.label = stripRuby(limit.grammar.meaning);
       return phrase;
     }
     if (index === lastContent) {
@@ -862,11 +863,11 @@ export function sentenceNotes(
       const negated = isNegatedFrom(phrases, pieces, pieces.indexOf(piece));
       notes.push(
         negated
-          ? `${piece.text} + negative ✓: ${partner.note}`
-          : `${piece.text} usually comes with a negative, and there is none here. ${partner.note}`,
+          ? `${piece.text} + negative ✓: ${stripRuby(partner.note)}`
+          : `${piece.text} usually comes with a negative, and there is none here. ${stripRuby(partner.note)}`,
       );
     } else {
-      notes.push(`${piece.text}: ${partner.note}`);
+      notes.push(`${piece.text}: ${stripRuby(partner.note)}`);
     }
   });
 
@@ -961,14 +962,14 @@ export function sentencePoints(pieces: readonly Piece[], notes: readonly string[
       found.push({ at: ambiguous[0], level: 4, point: { pattern: 'potential', text } });
       continue;
     }
-    const name = pattern.title.split(' — ')[0];
-    found.push({ at: indexes[0], level: pattern.level, point: { pattern: pattern.id, text: `${textAt(indexes)}: ${name} = ${pattern.meaning}` } });
+    const name = stripRuby(pattern.title).split(' — ')[0];
+    found.push({ at: indexes[0], level: pattern.level, point: { pattern: pattern.id, text: `${textAt(indexes)}: ${name} = ${stripRuby(pattern.meaning)}` } });
   }
   pieces.forEach((piece, at) => {
     if (piece.kind !== 'grammar' || !NOTABLE_GRAMMAR.has(piece.grammar.text)) return;
     if (found.some((f) => f.at === at)) return;
     const entry = GRAMMAR_BY_TEXT.get(piece.grammar.text);
-    if (entry) found.push({ at, level: 4, point: { pattern: null, text: `${piece.text}: ${entry.note}` } });
+    if (entry) found.push({ at, level: 4, point: { pattern: null, text: `${piece.text}: ${stripRuby(entry.note)}` } });
   });
   // A note about the same piece already explains it (もう: …, 絶対に: …).
   const explained = (key: string) => notes.some((n) => n.startsWith(`${key}:`) || n.startsWith(`${key} + `));

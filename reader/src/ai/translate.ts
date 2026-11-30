@@ -1,5 +1,6 @@
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import { sentenceCard } from '@/utils/sentenceCard';
+import { stripRuby } from '@/utils/ruby';
 
 /**
  * The local AI's one job (docs/breakdown.md 5 Q6, D6): a natural English line for a Japanese line that has none of
@@ -92,7 +93,7 @@ export function translationPrompt(line: SentenceBreakdown): string {
           .join(' ');
         return `${i + 1}. ${p.text}: ${w.word} (${w.reading})${steps}; senses: ${senses}`;
       }
-      if (p.kind === 'grammar') return `${i + 1}. ${p.text}: grammar, ${p.grammar.meaning}`;
+      if (p.kind === 'grammar') return `${i + 1}. ${p.text}: grammar, ${stripRuby(p.grammar.meaning)}`;
       return `${i + 1}. ${p.text}: unknown`;
     });
   return `Line: ${line.text}\nType: ${card.type.label}\nPhrases:\n${phrases}\nNotes already shown:\n${notes}\nBreakdown:\n${pieces.join('\n')}`;

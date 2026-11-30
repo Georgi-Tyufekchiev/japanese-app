@@ -33,13 +33,17 @@ function PatternBlock({ pattern, label }: { pattern: GrammarPattern; label?: str
           Grammar page →
         </button>
       </div>
-      <p>{pattern.meaning}</p>
+      <p>
+        <RubyText text={pattern.meaning} />
+      </p>
       <p className="line-pattern-formation" lang="ja">
-        {pattern.formation}
+        <RubyText text={pattern.formation} />
       </p>
       <ul className="line-pattern-points">
         {pattern.points.map((point) => (
-          <li key={point}>{point}</li>
+          <li key={point}>
+            <RubyText text={point} />
+          </li>
         ))}
       </ul>
     </div>

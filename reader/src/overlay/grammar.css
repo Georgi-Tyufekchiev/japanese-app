@@ -93,3 +93,9 @@
   color: var(--panel-muted, var(--text-secondary));
   font-size: max(var(--text-xs, 12px), 0.8em);
 }
+
+/* Furigana in a refresher (ui/RubyText.tsx): the shadow roots do not load tokens.css, so its `ruby rt` rule is repeated here. */
+.grammar-card ruby rt {
+  color: var(--panel-muted, var(--text-secondary));
+  font-size: 0.55em;
+}
