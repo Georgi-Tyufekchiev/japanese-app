@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { BookOpenCheck, ChevronLeft, ChevronRight, Languages, Pencil, ScanText, Shapes } from 'lucide-react-native';
+import { BookOpenCheck, Languages, Pencil, ScanText, Shapes } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
@@ -7,17 +7,16 @@ import { ExampleBlock } from '@/components/ExampleBlock';
 import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { LessonGroup, ShowAllToggle } from '@/components/lesson/LessonGroup';
+import { StepButton } from '@/components/lesson/StepButton';
 import { FadeIn } from '@/components/Motion';
 import { Section } from '@/components/Section';
 import { WordListRow } from '@/components/WordListRow';
 import { encodeSiblings } from '@/components/WordSwiper';
 import {
   Fonts,
-  IconSize,
   leitnerTextColor,
   MaxScale,
   PRESSED_OPACITY,
-  Radius,
   SECTION_TITLE_STYLE,
   Spacing,
   Type,
@@ -451,25 +450,6 @@ export default function LessonPageScreen() {
   );
 }
 
-function StepButton({ direction, disabled, onPress }: { direction: 'previous' | 'next'; disabled: boolean; onPress: () => void }) {
-  const { colors } = useTheme();
-  const Icon = direction === 'previous' ? ChevronLeft : ChevronRight;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={direction === 'previous' ? 'Previous lesson' : 'Next lesson'}
-      style={({ pressed }) => [
-        styles.stepButton,
-        { backgroundColor: colors.surface, borderColor: colors.border, opacity: disabled ? 0.35 : pressed ? PRESSED_OPACITY : 1 },
-      ]}
-    >
-      <Icon color={colors.text} size={IconSize.md} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   center: {
     flex: 1,
@@ -509,14 +489,6 @@ const styles = StyleSheet.create({
   heroButtons: {
     flexDirection: 'row',
     gap: Spacing.xs + 2,
-  },
-  stepButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   actions: {
     flexDirection: 'row',

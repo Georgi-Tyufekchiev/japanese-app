@@ -46,15 +46,17 @@ tool). Settings is a gear on Today's header (top right, the easier corner for a 
 
 ### 3.1 Lessons tab (`app/(tabs)/lessons/`)
 
-The hub (`index.tsx`) is the old grammar page with the lesson leading, `Section`s with no boxes:
+The hub (`index.tsx`) is compact, about one screen, `Section`s with no boxes and rows rather than cards:
 1. **第N課** (the learner's lesson, the `grammar` setting `lesson`): the summary line (`lessonSummary`: "9 of 14 words
    known · 3 of 5 kanji started · 4 patterns"), **Open lesson N** (the one filled button), its patterns as rows (a tap
-   opens `GrammarSheet`), ‹ › to browse (browse only). With no lesson set: "Which lesson are you at?" opens the My
-   lesson picker.
-2. **All lessons**: the 1-50 grid (green = had), each to `/lessons/[n]` (every lesson has a page).
-3. **Grammar by level**: N5 / N4 / N3, then "Not in the book" (`grammar/level/other`).
-4. **Reference**: Making questions, Connectors, こそあど, Counters & numbers (`utils/referencePages.ts`).
-5. **My lesson** (`SettingRow`).
+   opens `GrammarSheet`), ‹ › to browse (browse only, `components/lesson/StepButton.tsx`). "Set as my lesson" shows
+   while browsing a lesson that isn't the learner's, and is the only way to change it. With no lesson set the hub shows
+   Lesson 1 with that link.
+2. **Lesson N of 50 ›**: one quiet row opening a `BottomSheet` with the 1-50 grid (amber = mine, sage = had); a cell
+   opens `/lessons/[n]` once the sheet has closed (`onDismiss`).
+3. **Grammar**: rows N5 / N4 / N3, then "Not in the book" (`grammar/level/other`), each with its count.
+4. **Reference**: rows Making questions, Connectors, こそあど, Counters & numbers with their examples
+   (`utils/referencePages.ts`).
 
 The summary line comes from `getLessonSummary`. The lesson page keeps Review these words, Practise writing, Add the
 lesson's word table and ‹ ›.

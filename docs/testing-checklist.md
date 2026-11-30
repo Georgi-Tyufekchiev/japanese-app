@@ -113,9 +113,10 @@ What has never been checked at all is listed in work-plan.md section 4.
 
 **Lessons tab** (second tab, a mortarboard)
 - [ ] The hub leads with 第N課: the summary line, **Open lesson N** (the one filled button), its patterns (a tap opens the
-      sheet), ‹ › browse without changing your lesson. With no lesson: "Which lesson are you at?" opens the picker.
-- [ ] Then All lessons (the 1-50 grid, each opens the lesson page), Grammar by level (N5 / N4 / N3, Not in the book),
-      Reference (Making questions, Connectors, こそあど, Counters & numbers) and My lesson.
+      sheet), ‹ › browse without changing your lesson. With no lesson: Lesson 1 with "Set as my lesson".
+- [ ] Then "Lesson N of 50" (opens the 1-50 grid in a sheet; a cell opens the lesson page after the sheet closes),
+      Grammar rows (N5 / N4 / N3, Not in the book, with counts) and Reference rows (Making questions, Connectors,
+      こそあど, Counters & numbers). The hub fits about one screen.
 - [ ] From a pattern, a word or the breakdown opened inside Lessons, Back stays in the Lessons tab; tapping the tab again
       returns to the hub.
 - [ ] Words → Lists → a lesson row, a widget tap and an old link still land on the right page (`/words/grammar` opens
@@ -193,7 +194,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 
 **Grammar and saved lines**
 - [ ] The Lessons tab opens on your lesson (第N課 and its patterns); ‹ › browse without changing it; "Set as my lesson"
-      and the My lesson stepper change it, kept after a restart (and synced to the iPad); later lessons' patterns say "Not
+      changes it, kept after a restart (and synced to the iPad); later lessons' patterns say "Not
       yet".
 - [ ] N5 / N4 / N3 and "Not in the book" open their lists, grouped by topic, each row with its lesson (L8).
 - [ ] Reference (Lessons tab) holds Making questions, Connectors, こそあど and Counters & numbers; the Words tab has no

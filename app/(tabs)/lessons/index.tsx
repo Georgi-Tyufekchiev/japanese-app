@@ -1,18 +1,19 @@
+import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
+import { StepButton } from '@/components/lesson/StepButton';
 import { Section } from '@/components/Section';
-import { SettingRow } from '@/components/SettingRow';
-import { Stepper } from '@/components/Stepper';
+import { QuietRows } from '@/components/today/QuietRows';
 import {
   accentFill,
   Fonts,
   IconSize,
-  jlptTextColor,
   MaxScale,
   PRESSED_OPACITY,
   Radius,
@@ -38,28 +39,42 @@ const GRID_COLUMNS = 7;
 const LESSON_ROWS = Array.from({ length: Math.ceil(MNN_LESSONS / GRID_COLUMNS) }, (_, r) =>
   Array.from({ length: GRID_COLUMNS }, (_, c) => r * GRID_COLUMNS + c + 1),
 );
-const NOT_IN_BOOK = patternsNotInBook().length;
+
+/** The grammar rows: each JLPT level, then the patterns the book doesn't teach (the level page's `other`). */
+const GRAMMAR_ROWS: readonly { level: string; label: string; count: number; a11y: string }[] = [
+  ...PATTERN_LEVELS.map((level) => ({
+    level: String(level),
+    label: `N${level}`,
+    count: GRAMMAR_PATTERNS.filter((p) => p.level === level).length,
+    a11y: `N${level} grammar`,
+  })),
+  { level: 'other', label: 'Not in the book', count: patternsNotInBook().length, a11y: 'Grammar not in the book' },
+].filter((row) => row.count > 0);
 
 const bookOf = (lesson: number) => `Minna no Nihongo ${lesson <= 25 ? 'I' : 'II'}`;
 
 /**
- * The Lessons tab (docs/navigation-redesign.md 3.1), built around the learner's lesson (Minna no Nihongo): their lesson
- * first (the summary, Open lesson, its patterns), every lesson at a glance, grammar by level, the reference pages and
- * "My lesson". ‹ › only browse; the lesson the learner is at changes only through "My lesson" (or "Set as my lesson").
- * A tap on a pattern opens its refresher; the lesson page is `/lessons/[n]`.
+ * The Lessons tab (docs/navigation-redesign.md 3.1), a compact hub built around the learner's lesson (Minna no
+ * Nihongo): their lesson (the summary, Open lesson, its patterns; Lesson 1 with "Set as my lesson" when none is set),
+ * one row opening every lesson in a sheet, grammar by level and the reference pages. ‹ › only browse; the learner's
+ * lesson changes only through "Set as my lesson". A tap on a pattern opens its refresher; the lesson page is
+ * `/lessons/[n]`.
  */
 export default function LessonsHomeScreen() {
   const router = useRouter();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [settings, setSettings] = useState<GrammarSettings | null>(null);
   const [browsing, setBrowsing] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [gridOpen, setGridOpen] = useState(false);
+  // The lesson picked in the grid, opened once its sheet has finished closing (never while it is open).
+  const pendingLesson = useRef<number | null>(null);
   // The shown lesson's summary line ("9 of 14 words known · 3 of 5 kanji started · 4 patterns"), loaded after the page.
   const [summary, setSummary] = useState<{ lesson: number; text: string } | null>(null);
-  const scroll = useRef<ScrollViewInstance>(null);
 
   const myLesson = settings?.lesson ?? null;
-  const shown = browsing ?? myLesson;
+  // Nothing until the settings are read, so the hero doesn't flash Lesson 1 before the learner's lesson.
+  const shown = settings ? (browsing ?? myLesson ?? 1) : null;
 
   useFocusEffect(
     useCallback(() => {
@@ -85,7 +100,8 @@ export default function LessonsHomeScreen() {
       };
     }, [shown]),
   );
-  const setLesson = (lesson: number | null) => {
+  const setLesson = (lesson: number) => {
+    void Haptics.selectionAsync();
     setSettings((s) => (s ? { ...s, lesson } : s));
     setBrowsing(null);
     void updateGrammarSettings({ lesson }).then(setSettings);
@@ -101,7 +117,7 @@ export default function LessonsHomeScreen() {
 
   return (
     <>
-      <ScrollView ref={scroll} style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
         {shown !== null ? (
           <Section>
             <View style={styles.hero}>
@@ -132,19 +148,21 @@ export default function LessonsHomeScreen() {
 
             <FilledButton label={`Open lesson ${shown}`} onPress={() => openLesson(shown)} chevron />
 
-            {!isMine && settings ? (
-              <Pressable onPress={() => setLesson(shown)} accessibilityRole="button" hitSlop={8} style={styles.setLesson}>
-                <Text style={[styles.link, { color: colors.indigoText }]}>
-                  {myLesson === null ? `I’m at lesson ${shown}` : `Set as my lesson (now ${myLesson})`}
-                </Text>
+            {!isMine ? (
+              <Pressable
+                onPress={() => setLesson(shown)}
+                accessibilityRole="button"
+                accessibilityLabel={`Set lesson ${shown} as my lesson`}
+                hitSlop={8}
+                style={styles.setLesson}
+              >
+                <Text style={[styles.link, { color: colors.indigoText }]}>Set as my lesson</Text>
               </Pressable>
             ) : null}
 
             <View>
               {patterns.length === 0 ? (
-                <Text style={[styles.empty, { color: colors.textSecondary }]}>
-                  No grammar points here
-                </Text>
+                <Text style={[styles.empty, { color: colors.textSecondary }]}>No grammar points here</Text>
               ) : (
                 patterns.map((pattern, i) => (
                   <PatternRow
@@ -158,140 +176,118 @@ export default function LessonsHomeScreen() {
               )}
             </View>
           </Section>
-        ) : settings ? (
-          <Section title="Your lesson">
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              No lesson set
-            </Text>
-            <Pressable
-              onPress={() => scroll.current?.scrollToEnd({ animated: true })}
-              accessibilityRole="button"
-              hitSlop={8}
-              style={styles.setLesson}
-            >
-              <Text style={[styles.link, { color: colors.indigoText }]}>Set your lesson</Text>
-            </Pressable>
-          </Section>
         ) : null}
 
-        <Section title="All lessons">
-          <View style={styles.grid}>
-            {LESSON_ROWS.map((row) => (
-              <View key={row[0]} style={styles.gridRow}>
-                {row.map((n) =>
-                  n > MNN_LESSONS ? (
-                    <View key={n} style={styles.cellSpace} />
-                  ) : (
-                    <LessonCell
-                      key={n}
-                      lesson={n}
-                      had={myLesson !== null && n < myLesson}
-                      mine={myLesson === n}
-                      onPress={() => openLesson(n)}
-                    />
-                  ),
-                )}
-              </View>
-            ))}
-          </View>
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>Green: had</Text>
-        </Section>
+        <NavRow
+          label={myLesson !== null ? `Lesson ${myLesson} of ${MNN_LESSONS}` : `${MNN_LESSONS} lessons`}
+          accessibilityLabel={`All lessons${myLesson !== null ? `, lesson ${myLesson} of ${MNN_LESSONS}` : ''}`}
+          onPress={() => setGridOpen(true)}
+        />
 
-        <Section title="Grammar by level">
-          <View style={styles.levels}>
-            {PATTERN_LEVELS.map((level) => (
-              <Pressable
-                key={level}
-                onPress={() => router.push({ pathname: '/lessons/grammar/level/[level]', params: { level: String(level) } })}
-                accessibilityRole="button"
-                accessibilityLabel={`N${level} grammar`}
-                style={({ pressed }) => [
-                  styles.level,
-                  { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
-                ]}
-              >
-                <Text style={[styles.levelMark, { color: jlptTextColor(level, isDark) }]}>N{level}</Text>
-                <Text style={[styles.tileDetail, { color: colors.textSecondary }]}>
-                  {GRAMMAR_PATTERNS.filter((p) => p.level === level).length} patterns
-                </Text>
-              </Pressable>
+        <Section title="Grammar">
+          <QuietRows>
+            {GRAMMAR_ROWS.map((row) => (
+              <NavRow
+                key={row.level}
+                label={row.label}
+                value={String(row.count)}
+                numeric
+                accessibilityLabel={`${row.a11y}, ${row.count} patterns`}
+                onPress={() => router.push({ pathname: '/lessons/grammar/level/[level]', params: { level: row.level } })}
+              />
             ))}
-          </View>
-          {NOT_IN_BOOK > 0 ? (
-            <Pressable
-              onPress={() => router.push({ pathname: '/lessons/grammar/level/[level]', params: { level: 'other' } })}
-              accessibilityRole="button"
-              hitSlop={8}
-              style={styles.setLesson}
-            >
-              <Text style={[styles.link, { color: colors.indigoText }]}>Not in the book · {NOT_IN_BOOK}</Text>
-            </Pressable>
-          ) : null}
+          </QuietRows>
         </Section>
 
         <Section title="Reference">
-          <View style={styles.tiles}>
+          <QuietRows>
             {REFERENCE_PAGES.map((page) => (
-              <Pressable
+              <NavRow
                 key={page.key}
+                label={page.title}
+                value={page.examples}
+                accessibilityLabel={page.title}
                 onPress={() => router.push(page.route)}
-                accessibilityRole="button"
-                accessibilityLabel={`${page.title}: ${page.blurb}`}
-                style={({ pressed }) => [
-                  styles.tile,
-                  { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
-                ]}
-              >
-                <Text style={[styles.tileTitle, { color: colors.text }]} numberOfLines={1}>
-                  {page.title}
-                </Text>
-                <Text style={[styles.tileDetail, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {page.examples}
-                </Text>
-              </Pressable>
+              />
             ))}
-          </View>
-        </Section>
-
-        <Section title="My lesson">
-          <SettingRow name="My lesson">
-            {/* 0 is "not set": nothing is marked "not yet" (the stepper needs a number to step from). */}
-            <Stepper
-              value={settings ? (myLesson ?? 0) : null}
-              min={0}
-              max={MNN_LESSONS}
-              format={(v) => (v === 0 ? 'Not set' : String(v))}
-              onChange={(n) => setLesson(n === 0 ? null : n)}
-              label="lesson you are at"
-            />
-          </SettingRow>
+          </QuietRows>
         </Section>
       </ScrollView>
       <GrammarSheet patternId={open} onClose={() => setOpen(null)} />
+      <BottomSheet
+        visible={gridOpen}
+        title="All lessons"
+        onClose={() => setGridOpen(false)}
+        onDismiss={() => {
+          const lesson = pendingLesson.current;
+          pendingLesson.current = null;
+          if (lesson !== null) openLesson(lesson);
+        }}
+      >
+        <View style={styles.grid}>
+          {LESSON_ROWS.map((row) => (
+            <View key={row[0]} style={styles.gridRow}>
+              {row.map((n) =>
+                n > MNN_LESSONS ? (
+                  <View key={n} style={styles.cellSpace} />
+                ) : (
+                  <LessonCell
+                    key={n}
+                    lesson={n}
+                    had={myLesson !== null && n < myLesson}
+                    mine={myLesson === n}
+                    onPress={() => {
+                      pendingLesson.current = n;
+                      setGridOpen(false);
+                    }}
+                  />
+                ),
+              )}
+            </View>
+          ))}
+        </View>
+      </BottomSheet>
     </>
   );
 }
 
-function StepButton({ direction, disabled, onPress }: { direction: 'previous' | 'next'; disabled: boolean; onPress: () => void }) {
+/** A plain navigation row of the hub: a label, an optional quiet value at the right, a chevron. */
+function NavRow({
+  label,
+  value,
+  numeric = false,
+  accessibilityLabel,
+  onPress,
+}: {
+  label: string;
+  value?: string;
+  /** A count: tabular figures, so the column lines up. */
+  numeric?: boolean;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
   const { colors } = useTheme();
-  const Icon = direction === 'previous' ? ChevronLeft : ChevronRight;
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={direction === 'previous' ? 'Previous lesson' : 'Next lesson'}
-      style={({ pressed }) => [
-        styles.stepButton,
-        { backgroundColor: colors.surface, borderColor: colors.border, opacity: disabled ? 0.35 : pressed ? PRESSED_OPACITY : 1 },
-      ]}
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [styles.navRow, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
-      <Icon color={colors.text} size={IconSize.md} />
+      <Text style={[styles.navLabel, { color: colors.text }, !value && styles.grow]} numberOfLines={1}>
+        {label}
+      </Text>
+      {value ? (
+        <Text style={[styles.navValue, numeric && styles.numeric, { color: colors.textSecondary }]} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : null}
+      <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
     </Pressable>
   );
 }
 
-/** A pattern in a lesson's card: the Japanese in Mincho on the left, its gloss and meaning beside it. */
+/** A pattern of the shown lesson: the Japanese in Mincho on the left, its gloss and meaning beside it. */
 function PatternRow({
   pattern,
   first,
@@ -327,6 +323,7 @@ function PatternRow({
   );
 }
 
+/** A lesson in the All lessons sheet: amber for the learner's, sage for one they've had. */
 function LessonCell({
   lesson,
   had,
@@ -357,7 +354,9 @@ function LessonCell({
         },
       ]}
     >
-      <Text style={[styles.cellText, { color: text }]}>{lesson}</Text>
+      <Text style={[styles.cellText, { color: text }]} maxFontSizeMultiplier={MaxScale.label}>
+        {lesson}
+      </Text>
     </Pressable>
   );
 }
@@ -389,6 +388,7 @@ const styles = StyleSheet.create({
   heroSub: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
+    lineHeight: 18,
     fontVariant: ['tabular-nums'],
   },
   stale: {
@@ -396,15 +396,7 @@ const styles = StyleSheet.create({
   },
   heroButtons: {
     flexDirection: 'row',
-    gap: Spacing.xs + 2,
-  },
-  stepButton: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: Spacing.sm,
   },
   setLesson: {
     alignSelf: 'flex-start',
@@ -420,13 +412,13 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
-    lineHeight: 20,
+    lineHeight: 18,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    paddingVertical: Spacing.sm + 6,
+    paddingVertical: Spacing.sm + Spacing.xs,
   },
   separator: {
     position: 'absolute',
@@ -439,7 +431,7 @@ const styles = StyleSheet.create({
     width: '42%',
     fontFamily: Fonts.kanji,
     fontSize: Type.xl,
-    lineHeight: 28,
+    lineHeight: 30,
   },
   rowLatin: {
     width: '42%',
@@ -462,50 +454,44 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
   },
-  tiles: {
+  navRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: Spacing.sm,
+    minHeight: 44,
+    paddingVertical: Spacing.sm,
   },
-  tile: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    gap: 2,
-    paddingHorizontal: Spacing.md - 2,
-    paddingVertical: Spacing.sm + 4,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  tileTitle: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-  },
-  tileDetail: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-  },
-  levels: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  level: {
-    flex: 1,
-    gap: 2,
-    padding: Spacing.sm + 4,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  levelMark: {
+  navLabel: {
+    flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: Type.lg,
-    fontWeight: '700',
+    fontSize: Type.md,
+    lineHeight: 21,
+  },
+  grow: {
+    flex: 1,
+  },
+  navValue: {
+    flex: 1,
+    textAlign: 'right',
+    fontFamily: Fonts.ui,
+    fontSize: Type.sm,
+    lineHeight: 18,
+  },
+  numeric: {
+    fontFamily: Fonts.latin,
+    fontVariant: ['tabular-nums'],
   },
   grid: {
-    gap: Spacing.xs + 2,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.xs,
   },
   gridRow: {
     flexDirection: 'row',
-    gap: Spacing.xs + 2,
+    gap: Spacing.sm,
   },
   cell: {
     flex: 1,
@@ -521,9 +507,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     fontWeight: '600',
-  },
-  hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
+    fontVariant: ['tabular-nums'],
   },
 });
