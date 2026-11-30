@@ -86,7 +86,9 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
 - `utils/widgetSnapshot.ts` defines the JSON (`WIDGET_SNAPSHOT_VERSION`), and
   `targets/widget/Snapshot.swift` decodes it; change both together. `buildWidgetSnapshot` calls
   `getTodayPlan`, `getKanjiOfTheDay` and `getJourneyFacts` for each day, so the widget always matches the
-  Today screen; `widgetTama` turns the journey into Tama's pose, lines, Yuki and link (a day missing `tama`,
+  Today screen (the kanji of the day comes from the date alone, `dailyRotation` in `utils/today.ts`: a shuffled
+  rotation through the source's kanji below Mastered, none twice until the pool has had its turn, so the widget
+  works out the coming days without Swift; a kanji reaching Mastered or a new source reshuffles the order); `widgetTama` turns the journey into Tama's pose, lines, Yuki and link (a day missing `tama`,
   from an older snapshot, shows no Tama).
 - Tama and Yuki are PNGs in `targets/widget/art/` (@3x, in bright colours in both light and dark
   mode, plus a white mask `lock-*` for the Lock Screen, which iOS always draws in one tint: the fur solid, the

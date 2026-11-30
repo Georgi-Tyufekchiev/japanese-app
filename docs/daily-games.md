@@ -25,7 +25,7 @@ Dropped by the learner: an estimation game (Fermi-style) and a Wordle-style kanj
 ## 2. Rules
 
 - **The same puzzle for everyone at a level.** Each puzzle is generated from the date, the game and the level, seeded
-  like the kanji of the day (`dayIndex`, `utils/today.ts`). The personal part comes after the game (5), and nothing
+  from the date alone, as the kanji of the day is (`dailyRotation`, `utils/today.ts`; the games hash the key, `utils/daily/seed.ts`). The personal part comes after the game (5), and nothing
   about the puzzle itself is stored.
 - **Levels N5–N1, plus Auto.**
   - Auto is the lowest level where the learner knows (or is learning) under 70% of that level's core words

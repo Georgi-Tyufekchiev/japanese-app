@@ -1,4 +1,4 @@
-import { computeStreak, dayIndex, estimateMinutes } from '../today';
+import { computeStreak, dailyRotation, dayIndex, estimateMinutes } from '../today';
 
 describe('computeStreak', () => {
   it('counts consecutive days ending today', () => {
@@ -26,6 +26,64 @@ describe('dayIndex', () => {
     expect(new Set(week).size).toBe(week.length);
     for (const i of week) expect(i).toBeGreaterThanOrEqual(0);
     expect(dayIndex('2026-10-21', 0)).toBe(0);
+  });
+});
+
+function addDays(date: string, days: number): string {
+  const d = new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000);
+  return d.toISOString().slice(0, 10);
+}
+
+describe('dailyRotation', () => {
+  const dayNumber = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86_400_000);
+  /** The first day of the round that holds `date`. */
+  const roundStart = (date: string, count: number) => addDays(date, -(dayNumber(date) % count));
+
+  it('is stable, in range, and 0 for an empty or single pool', () => {
+    expect(dailyRotation('2026-10-21', 166)).toBe(dailyRotation('2026-10-21', 166));
+    for (let i = 0; i < 400; i += 1) {
+      const index = dailyRotation(addDays('2026-01-01', i), 37);
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(index).toBeLessThan(37);
+    }
+    expect(dailyRotation('2026-10-21', 0)).toBe(0);
+    expect(dailyRotation('2026-10-21', 1)).toBe(0);
+  });
+
+  it('shows every index once in a round of count days', () => {
+    for (const count of [2, 3, 7, 20, 80, 166]) {
+      const start = roundStart('2026-06-15', count);
+      const seen = Array.from({ length: count }, (_, i) => dailyRotation(addDays(start, i), count));
+      expect(new Set(seen).size).toBe(count);
+      expect(Math.min(...seen)).toBe(0);
+      expect(Math.max(...seen)).toBe(count - 1);
+    }
+  });
+
+  it('never repeats within a week for a pool of 18 or more', () => {
+    for (const count of [18, 20, 80, 166, 1000]) {
+      const picks = Array.from({ length: 400 }, (_, i) => dailyRotation(addDays('2026-06-01', i), count));
+      for (let i = 0; i + 7 <= picks.length; i += 1) {
+        expect(new Set(picks.slice(i, i + 7)).size).toBe(7);
+      }
+    }
+  });
+
+  it('does not repeat across a round boundary (pools of 3 or more)', () => {
+    for (const count of [3, 4, 5, 11, 40]) {
+      let previous = dailyRotation('2026-01-01', count);
+      for (let i = 1; i < 600; i += 1) {
+        const next = dailyRotation(addDays('2026-01-01', i), count);
+        expect(next).not.toBe(previous);
+        previous = next;
+      }
+    }
+  });
+
+  it('orders rounds differently', () => {
+    const order = (start: string) => Array.from({ length: 20 }, (_, i) => dailyRotation(addDays(start, i), 20));
+    const first = roundStart('2026-06-15', 20);
+    expect(order(first)).not.toEqual(order(addDays(first, 20)));
   });
 });
 

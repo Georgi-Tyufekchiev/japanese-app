@@ -44,6 +44,76 @@ export function dayIndex(date: string, count: number): number {
   return hash % count;
 }
 
+/** murmur3's final mix: spreads every input bit over the whole 32-bit result. */
+function fmix32(value: number): number {
+  let h = value >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+const MS_PER_DAY = 86_400_000;
+
+/** The order of 0..count-1 for one round: indices sorted by a mixed hash of (round, index). */
+function roundOrder(round: number, count: number): number[] {
+  const seed = fmix32(Math.imul(round, 0x9e3779b1) ^ 0x2545f491);
+  const keys = Array.from({ length: count }, (_, i) => fmix32(seed + Math.imul(i + 1, 0x85ebca6b)));
+  const order = Array.from({ length: count }, (_, i) => i);
+  order.sort((a, b) => keys[a] - keys[b] || a - b);
+  return order;
+}
+
+/** How many days apart a round's first picks are kept from the round before's last picks (a week, in a pool of 18+). */
+const ROUND_GAP = 6;
+
+/**
+ * One round's order. Its first `gap` slots hold no index that was among the last `gap` of the round before (their raw
+ * shuffled order), so a repeat across the boundary is at least `gap + 1` days apart. Only the first `count - gap`
+ * entries are searched, so the tail of the order (what the next round looks at) is never touched.
+ */
+function adjustedRoundOrder(round: number, count: number): number[] {
+  const order = roundOrder(round, count);
+  const gap = Math.min(ROUND_GAP, Math.floor(count / 3));
+  if (gap === 0) return order;
+  const blocked = new Set(roundOrder(round - 1, count).slice(count - gap));
+  const head: number[] = [];
+  const rest: number[] = [];
+  order.forEach((index, position) => {
+    if (head.length < gap && position < count - gap && !blocked.has(index)) head.push(index);
+    else rest.push(index);
+  });
+  return head.concat(rest);
+}
+
+let cachedRound: { round: number; count: number; order: number[] } | null = null;
+
+function cachedRoundOrder(round: number, count: number): number[] {
+  if (cachedRound?.round !== round || cachedRound.count !== count) {
+    cachedRound = { round, count, order: adjustedRoundOrder(round, count) };
+  }
+  return cachedRound.order;
+}
+
+/**
+ * A shuffled rotation through `count` items, one per day, from the date alone (the kanji of the day: the widget works
+ * out the coming days with it). Days since the epoch are cut into rounds of `count` days; each round visits every
+ * index once in an order seeded by the round (a mixed hash of round and index), so nothing repeats until the pool has
+ * been used up. Across a round boundary the first picks avoid the previous round's last ones (up to a week's worth,
+ * in pools of 18 or more; one pick in pools of 3 or more). A change of `count` (the pool shrinks or grows) starts a
+ * different shuffle. `dayIndex` stays for everything else.
+ */
+export function dailyRotation(date: string, count: number): number {
+  if (count <= 1) return 0;
+  const [y, m, d] = date.split('-').map(Number);
+  const day = Math.floor(Date.UTC(y, m - 1, d) / MS_PER_DAY);
+  if (!Number.isFinite(day)) return dayIndex(date, count);
+  const round = Math.floor(day / count);
+  return cachedRoundOrder(round, count)[day - round * count];
+}
+
 export function estimateMinutes(writing: number, flashcards: number): number {
   const seconds = writing * SECONDS_PER_WRITING + flashcards * SECONDS_PER_FLASHCARD;
   return seconds === 0 ? 0 : Math.max(1, Math.round(seconds / 60));

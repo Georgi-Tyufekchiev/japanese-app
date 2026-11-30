@@ -1,7 +1,7 @@
 import { inLocalDay, localDateString } from '@/services/srs/dates';
 import type { KanjiSummary, KanjiSummaryRow } from '@/types/kanji';
 import { encodeWritingSource, type WritingSource } from '@/types/review';
-import { computeStreak, dayIndex, estimateMinutes, type Streak } from '@/utils/today';
+import { computeStreak, dailyRotation, estimateMinutes, type Streak } from '@/utils/today';
 
 import { getDatabase } from './connection';
 import { flashcardDay, getFlashcardQueue, getFlashcardSettings } from './flashcards';
@@ -102,8 +102,10 @@ export async function getTodayPlan(now: Date = new Date()): Promise<TodayPlan> {
 
 /**
  * The kanji of the day: the same all day, chosen from the chosen source's kanji not yet mastered (its own
- * setting on the Today tab, separate from the writing review's), falling back to all kanji. Computed from the date alone, so the widgets'
- * snapshot (services/widget.ts) can work out the next days ahead.
+ * setting on the Today tab, separate from the writing review's), falling back to all kanji. Computed from the date alone
+ * (`dailyRotation`: a shuffled rotation, no kanji twice until the whole pool has had its turn), so the widgets' snapshot
+ * (services/widget.ts) can work out the next days ahead. The pool is the kanji below box 5 in id order: when one reaches
+ * Mastered or the source changes, the pool's size changes and the order is shuffled anew, which is accepted.
  */
 export async function getKanjiOfTheDay(source: WritingSource, now: Date = new Date()): Promise<KanjiSummary | null> {
   const db = getDatabase();
@@ -121,7 +123,7 @@ export async function getKanjiOfTheDay(source: WritingSource, now: Date = new Da
   );
   if (ids.length === 0) ids = await db.getAllAsync<{ id: number }>('SELECT id FROM kanji ORDER BY id');
   if (ids.length === 0) return null;
-  const id = ids[dayIndex(localDateString(now), ids.length)].id;
+  const id = ids[dailyRotation(localDateString(now), ids.length)].id;
   const row = await db.getFirstAsync<KanjiSummaryRow>(
     `SELECT ${SUMMARY_COLUMNS} FROM kanji k ${PROGRESS_JOIN} WHERE k.id = ?`,
     id,
