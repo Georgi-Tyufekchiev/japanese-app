@@ -46,7 +46,7 @@ import {
 import { useDisplayStore } from '@/store/displayStore';
 import { cardVoiceTarget } from '@/utils/cardVoice';
 import { sessionStamp } from '@/utils/encouragement';
-import { withIntroductions } from '@/utils/introductions';
+import { sessionProgress, withIntroductions } from '@/utils/introductions';
 import { holdSync } from '@/services/sync';
 import { deviceEngine, prepareRecognition, voiceAvailability } from '@/services/voice';
 
@@ -432,6 +432,9 @@ export default function FlashcardSessionScreen() {
   };
   const nextReview = (rating: Rating) => (intervals[rating] === 0 ? 'later today' : `in ${intervals[rating]} days`);
 
+  // The header counts cards, as the Review tab does, not steps (an introduction and its test, an Again repeat).
+  const progress = sessionProgress(cards.map(cardKey), index, rated);
+
   return (
     <View
       style={[
@@ -454,7 +457,7 @@ export default function FlashcardSessionScreen() {
               // The queue's name (Today's Study runs Kanji, then Words).
               isSlipping || isProduce ? null : deck === 'mine' ? 'Words' : 'Kanji',
               card.intro ? 'New' : mode === 'practice' || card.practice ? 'Practice' : null,
-              `${index + 1} / ${cards.length}`,
+              progress.again ? 'Again' : `${progress.position} / ${progress.total}`,
             ]
               .filter(Boolean)
               .join(' · ')}

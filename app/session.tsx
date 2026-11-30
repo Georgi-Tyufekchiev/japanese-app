@@ -39,7 +39,7 @@ import {
 } from '@/types/kanji';
 import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND, type FlashcardDeck, type WritingSource } from '@/types/review';
 import { sessionStamp } from '@/utils/encouragement';
-import { withIntroductions, type Step } from '@/utils/introductions';
+import { sessionProgress, withIntroductions, type Step } from '@/utils/introductions';
 import { listedReadings } from '@/utils/kanjiReadings';
 import { maskKanji, MASK, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
 import { speakAutomatically } from '@/utils/speech';
@@ -375,6 +375,12 @@ export default function SessionScreen() {
 
   const example = kanji ? pickExampleWord(kanji.words, kanji.literal) : null;
   const spoken = kanji ? spokenReadings(kanji) : '';
+  // The header counts kanji, as the Review tab does, not steps (an introduction and its test share a number).
+  const progress = sessionProgress(
+    queue.map((s) => s.item.literal),
+    index,
+    new Set(results.map((r) => r.literal)),
+  );
 
   return (
     <View
@@ -391,7 +397,7 @@ export default function SessionScreen() {
         <View style={styles.headerMiddle}>
           <Text style={[styles.progress, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
             {mode === 'practice' ? 'Practice · ' : ''}
-            {index + 1} / {queue.length}
+            {progress.position} / {progress.total}
           </Text>
         </View>
         <View style={styles.headerSpacer} />

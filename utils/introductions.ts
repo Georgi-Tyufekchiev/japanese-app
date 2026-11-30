@@ -38,3 +38,24 @@ export function withIntroductions<T>(items: readonly T[], isNew: (item: T) => bo
   for (const w of waiting) steps.push({ item: w.item, intro: false });
   return steps;
 }
+
+export interface SessionProgress {
+  /** The header's number: cards rated at least once, plus one (an introduction and its test share it). */
+  position: number;
+  /** Distinct cards in the round (an Again repeat adds a step, never a card). */
+  total: number;
+  /** The step is a card coming back after Again: the header says "Again" in place of a number. */
+  again: boolean;
+}
+
+/**
+ * Where a session stands, counted in cards (as the Review tab counts them) rather than steps. `keys` is each
+ * step's card key in order (an introduction and its test share one), `rated` the keys rated at least once.
+ */
+export function sessionProgress(keys: readonly string[], index: number, rated: ReadonlySet<string>): SessionProgress {
+  const cards = new Set(keys);
+  let done = 0;
+  for (const key of rated) if (cards.has(key)) done += 1;
+  const key = keys[index];
+  return { position: Math.min(done + 1, cards.size), total: cards.size, again: key !== undefined && rated.has(key) };
+}
