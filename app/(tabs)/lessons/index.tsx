@@ -69,7 +69,7 @@ export default function LessonsHomeScreen() {
   const [gridOpen, setGridOpen] = useState(false);
   // The lesson picked in the grid, opened once its sheet has finished closing (never while it is open).
   const pendingLesson = useRef<number | null>(null);
-  // The shown lesson's summary line ("9 of 14 words known · 3 of 5 kanji started · 4 patterns"), loaded after the page.
+  // The shown lesson's summary line ("9 of 14 words known · 3 kanji started · 4 patterns"), loaded after the page.
   const [summary, setSummary] = useState<{ lesson: number; text: string } | null>(null);
 
   const myLesson = settings?.lesson ?? null;

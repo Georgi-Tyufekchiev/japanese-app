@@ -2,11 +2,11 @@ import { COURSE_PRESETS } from '@/utils/coursePresets';
 import { lessonPatterns } from '@/utils/grammarPatterns';
 import type { Sense, WordKnowledge } from '@/types/kanji';
 import {
-  initiallyOpenWordGroup,
   lessonContent,
   lessonGroupCount,
   lessonLineGroups,
   lessonListName,
+  lessonPagePart,
   lessonSummary,
   lessonWordGroups,
   parseLessonLists,
@@ -126,13 +126,12 @@ describe('lessonWordGroups', () => {
     word('すみません', 'list', null, ['int']),
   ];
 
-  it('puts the notes words first, then the rest by kind, each group in the page order', () => {
+  it('groups the words by kind only, the notes words in their kind, each group in the page order', () => {
     const groups = lessonWordGroups(words);
     expect(groups.map((g) => [g.title, g.words.map((w) => w.name)])).toEqual([
-      ['From your notes', ['上手']],
       ['Nouns', ['料理']],
       ['Verbs', ['分かる', 'ある']],
-      ['Adjectives', ['好き']],
+      ['Adjectives', ['好き', '上手']],
       ['Adverbs', ['よく']],
       // The preset's expressions stay expressions, whatever the dictionary says.
       ['Expressions', ['残念', 'すみません']],
@@ -141,19 +140,26 @@ describe('lessonWordGroups', () => {
     expect(groups.reduce((n, g) => n + g.words.length, 0)).toBe(words.length);
   });
 
-  it('leaves out empty groups and opens the notes, else the first group with a word to learn', () => {
+  it('leaves out empty groups', () => {
     expect(lessonWordGroups([])).toEqual([]);
-    expect(initiallyOpenWordGroup(lessonWordGroups(words))).toBe('notes');
-    const noNotes = words.filter((w) => w.source !== 'notes');
-    expect(initiallyOpenWordGroup(lessonWordGroups(noNotes))).toBe('nouns');
-    const allKnown = noNotes.map((w) => ({ ...w, knowledge: 'known' as const }));
-    expect(initiallyOpenWordGroup(lessonWordGroups(allKnown))).toBeNull();
+    const verbsOnly = words.filter((w) => w.word.conjugation?.startsWith('v5'));
+    expect(lessonWordGroups(verbsOnly).map((g) => g.key)).toEqual(['verbs']);
   });
 
   it('counts a group as its total, how many to learn, or all known', () => {
     expect(lessonGroupCount(12, 12)).toBe('12');
     expect(lessonGroupCount(12, 5)).toBe('12 · 5 to learn');
     expect(lessonGroupCount(12, 0)).toBe('12 · all known');
+  });
+});
+
+describe('lessonPagePart', () => {
+  it('reads the part from the route, the grammar when none or unknown', () => {
+    expect(lessonPagePart('words')).toBe('words');
+    expect(lessonPagePart('kanji')).toBe('kanji');
+    expect(lessonPagePart('lines')).toBe('lines');
+    expect(lessonPagePart(['lines', 'words'])).toBe('lines');
+    for (const value of [undefined, '', 'Words', 'notes', 3, null]) expect(lessonPagePart(value)).toBe('grammar');
   });
 });
 

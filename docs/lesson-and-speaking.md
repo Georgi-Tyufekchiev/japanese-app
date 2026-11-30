@@ -62,16 +62,29 @@ Chrome runs.
 
 ### 2.2 The screen and its entry points
 
-- **`app/(tabs)/lessons/[n].tsx`** (the old `/words/lesson/[n]` redirects), `Section`s with no boxes: the 第N課 title and summary line; two actions;
-  Grammar (the refresher points, a tap opens `GrammarSheet`; from `LESSON_GRAMMAR_COMPACT_AT` (4) patterns on, the
-  patterns alone, their points behind "Show the points"); Words (`WordListRow`, known state, adjectives in full
-  form; in collapsible groups, `lessonWordGroups` in `utils/lessonPage.ts`, `LessonGroup` in `components/lesson/`: "From
-  your notes" first, then Nouns, Verbs, Adjectives, Adverbs, Expressions by `wordKind` (the preset's expressions stay
-  Expressions), each header with its count and how many are still to learn; only one open at first,
-  `initiallyOpenWordGroup`: the notes words, else the first group with a word to learn); Kanji (the started kanji of the words, status names, linking to the kanji page; when the words have kanji but
-  none is started, a quiet line says they appear as you start them; no section when the words have none); Lines (in groups, `lessonLineGroups`: the notes lines lead, under "From your notes", then one group per pattern in the lesson's order, saved lines (labelled) before corpus sentences, `LESSON_LINES_SHOWN` (2) of each then "Show all N"; a tap opens the breakdown of the line, like every other line: a notes line is not a saved line; no English slot; loaded
-  after the rest, once per lesson visit, with a small spinner meanwhile); "Add the lesson's word table"; ‹ › between lessons.
-  What is opened is kept per lesson while the screen is open, never stored.
+- **`app/(tabs)/lessons/[n].tsx`** (the old `/words/lesson/[n]` redirects) is a **segmented page** (30 November 2026,
+  the learner's choice: one long scroll was too long): the 第N課 title, the summary line and ‹ › between lessons scroll
+  away; under them a `SegmentedControl` (`components/`) with four parts, Grammar · Words · Kanji · Lines
+  (`LESSON_PAGE_PARTS`), sticks to the top (`stickyHeaderIndices`, opaque). One part shows at a time; the part is the
+  route's `?part=` (`lessonPagePart`: `grammar` by default and for anything unknown), so ‹ › keeps it and a link can
+  open one. Choosing a part while scrolled past the control brings the control to the top, the part from its start.
+  Each part has at most one filled button.
+  - **Grammar**: each pattern with its refresher points, always shown; a tap opens `GrammarSheet`.
+  - **Words**: **Review these words** (filled), English to Japanese and Forms (small, when a word conjugates); then the
+    words (`WordListRow`, known state, adjectives in full form) in open groups by kind, `lessonWordGroups` in
+    `utils/lessonPage.ts`: Nouns, Verbs, Adjectives, Adverbs, Expressions by `wordKind` (the preset's expressions stay
+    Expressions), each title with its count and how many are still to learn. The notes words go into their kind like
+    the rest, their example line under them (a tap opens its breakdown). Then the words the dictionary lacks, **Add
+    words from a photo** ("Add the lesson's word table" before a list is linked) and "Also from your list".
+  - **Kanji**: **Practise writing** (filled) and the started kanji of the words, status names, linking to the kanji
+    page; when the words have kanji but none is started, a quiet line says they appear as you start them.
+  - **Lines**: in groups, `lessonLineGroups`: the notes lines lead, under "From your notes", then one group per pattern
+    in the lesson's order, saved lines (labelled) before corpus sentences, `LESSON_LINES_SHOWN` (2) of each then "Show
+    all N"; a tap opens the breakdown of the line, like every other line: a notes line is not a saved line; no English
+    slot; loaded after the rest, once per lesson visit, with a small spinner meanwhile.
+
+  Each part with nothing in it says so in one sentence. A line group's "Show all" is kept per lesson while the screen is
+  open, never stored.
 - **Review these words** opens `app/drills/words.tsx?lesson=N` (Meanings / English to Japanese / Forms over the whole
   lesson, no count sheet).
 - **Practise writing** opens `/session?source=lesson:N`: `WritingSource` kind `'lesson'` (`types/review.ts`),
@@ -84,8 +97,8 @@ Chrome runs.
 - **Entry points:** Today's **Your lesson** block (`components/today/LessonBlock.tsx`: the lesson's title and summary line
   from `getLessonSummary`, the same counts and line as the page in 6 statements with no page built, with Review these
   words and Practise writing, the row opening the page); the Lessons tab (`app/(tabs)/lessons/index.tsx`: **Open lesson
-  N** for the learner's lesson, the 1-50 grid for any other, ‹ › to browse); and a lesson row on the Words → Lists
-  page. The tab is built as `docs/navigation-redesign.md` 3.1 describes.
+  N** for the learner's lesson, ‹ › to browse, the 1-50 grid in a sheet for any other); and a lesson row on the Words →
+  Lists page. The tab is built as `docs/navigation-redesign.md` 3.1 describes.
 
 ### 2.3 Lesson notes (19 November 2026)
 

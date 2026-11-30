@@ -6,10 +6,11 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type 
 import { ExampleBlock } from '@/components/ExampleBlock';
 import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
-import { LessonGroup, ShowAllToggle } from '@/components/lesson/LessonGroup';
+import { ShowAllToggle } from '@/components/lesson/ShowAllToggle';
 import { StepButton } from '@/components/lesson/StepButton';
 import { FadeIn } from '@/components/Motion';
 import { Section } from '@/components/Section';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { WordListRow } from '@/components/WordListRow';
 import { encodeSiblings } from '@/components/WordSwiper';
 import {
@@ -28,27 +29,35 @@ import type { Word } from '@/types/kanji';
 import { COURSE_PRESETS } from '@/utils/coursePresets';
 import { MNN_LESSONS, getPattern, lessonPatterns, patternTitleParts } from '@/utils/grammarPatterns';
 import {
-  initiallyOpenWordGroup,
-  LESSON_GRAMMAR_COMPACT_AT,
   LESSON_LINES_SHOWN,
+  LESSON_PAGE_PARTS,
   lessonGroupCount,
   lessonLineGroups,
   lessonListName,
+  lessonPagePart,
   lessonWordGroups,
+  type LessonPagePart,
 } from '@/utils/lessonPage';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
 
 const PRESET = COURSE_PRESETS[0];
 
+/** The control's widest on iPad: four parts side by side, not stretched across the whole page. */
+const PARTS_MAX_WIDTH = 480;
+
 /**
- * A Minna no Nihongo lesson on one page (docs/lesson-and-speaking.md 2): the summary, its grammar (a tap opens the
- * refresher), its words with what is known (in collapsible groups by kind, `lessonWordGroups`), the kanji of those words the learner has started (with their writing
- * status), and lines that use its grammar (loaded after the rest: they take a moment), the learner's notes lines first. Words come from the course
- * preset, from the learner's lesson notes (each with its example line under it) and from the lesson's list, which is linked when its word table is added from a photo. Starts things: review the words, practise the kanji, add the word table.
+ * A Minna no Nihongo lesson on one page (docs/lesson-and-speaking.md 2): the title, the summary and ‹ ›, then four
+ * parts, one shown at a time under a control that sticks to the top (the route's `?part=`, so ‹ › keeps the part and a
+ * link can open one): Grammar (each pattern with its refresher points; a tap opens the refresher), Words (by kind,
+ * `lessonWordGroups`, the notes words in their kind with their example line under them; review them), Kanji (the
+ * kanji of those words the learner has started, with their writing status; practise them) and Lines (the notes lines,
+ * then lines per pattern; loaded after the rest: they take a moment). Words come from the course preset, from the
+ * learner's lesson notes and from the lesson's list, which is linked when its word table is added from a photo.
  */
 export default function LessonPageScreen() {
-  const { n } = useLocalSearchParams<{ n: string }>();
+  const { n, part: partParam } = useLocalSearchParams<{ n: string; part?: string }>();
   const lesson = Number(n);
+  const part = lessonPagePart(partParam);
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const [page, setPage] = useState<LessonPage | null>(null);
@@ -56,10 +65,13 @@ export default function LessonPageScreen() {
   const [lineSet, setLineSet] = useState<{ lesson: number; lines: LessonLine[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  // What the learner opened or closed (word groups, "Show all" of a line group, the grammar points), keyed
-  // `lesson:what`, so ‹ › to another lesson starts from its defaults; kept while the screen is open, not a setting.
+  // The "Show all" of a line group the learner opened, keyed `lesson:what`, so ‹ › to another lesson starts from its
+  // defaults; kept while the screen is open, not a setting.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const scroll = useRef<ScrollViewInstance>(null);
+  // Where the page is scrolled and where the parts control sits in it: a new part starts at its top, under the control.
+  const scrollY = useRef(0);
+  const partsY = useRef(0);
 
   const valid = Number.isInteger(lesson) && lesson >= 1 && lesson <= MNN_LESSONS;
 
@@ -110,8 +122,8 @@ export default function LessonPageScreen() {
   }, [valid, hasPage, lesson, lineSet?.lesson]);
   const linesLoaded = lineSet?.lesson === viewLesson;
   const wordIds = useMemo(() => (view?.words ?? []).map((w) => w.word.id), [view]);
-  // The words by kind (the notes words first), each group collapsed but one: a lesson can hold fifty words.
-  // The word rows show "✓ known" from the word's own `knowledge`, and the notes' example line under the word.
+  // The words by kind, every group open. The word rows show "✓ known" from the word's own `knowledge`, and the
+  // notes' example line under the word.
   const wordGroups = useMemo(
     () =>
       lessonWordGroups(view?.words ?? []).map((group) => ({
@@ -123,7 +135,6 @@ export default function LessonPageScreen() {
       })),
     [view],
   );
-  const openWordGroup = useMemo(() => initiallyOpenWordGroup(wordGroups), [wordGroups]);
   // A line is shown once, though two of the lesson's patterns may both use it: the notes lines, then per pattern its
   // saved lines and corpus sentences, the first few of each group shown.
   const lineGroups = useMemo(
@@ -152,6 +163,11 @@ export default function LessonPageScreen() {
   }
 
   const go = (to: number) => router.setParams({ n: String(to) });
+  const choosePart = (next: LessonPagePart) => {
+    // Scrolled past the control: the new part starts at its top, the control still at the top of the screen.
+    if (scrollY.current > partsY.current) scroll.current?.scrollTo({ y: partsY.current, animated: false });
+    router.setParams({ part: next });
+  };
   const openWord = (word: Word) =>
     router.push({ pathname: '/lessons/word/[id]', params: { id: String(word.id), siblings: encodeSiblings(wordIds) } });
   const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
@@ -170,176 +186,121 @@ export default function LessonPageScreen() {
   const isOpen = (what: string, byDefault: boolean) => toggled[`${viewLesson}:${what}`] ?? byDefault;
   const toggle = (what: string, byDefault: boolean) =>
     setToggled((t) => ({ ...t, [`${viewLesson}:${what}`]: !(t[`${viewLesson}:${what}`] ?? byDefault) }));
-  // A lesson with many patterns lists them alone; their points are a tap away (and in each pattern's refresher).
-  const compactGrammar = view.patterns.length >= LESSON_GRAMMAR_COMPACT_AT;
-  const showPoints = !compactGrammar || isOpen('points', false);
 
   const hasWords = view.words.length > 0;
   const hasKanji = view.kanji.length > 0;
-  // Words with kanji in them, but none the learner has started: a quiet line instead of an empty section.
-  const waitingForKanji = !hasKanji && view.counts.kanjiTotal > 0;
   const hasForms = view.words.some((w) => w.word.conjugation !== null);
 
-  return (
-    <>
-      <Stack.Screen options={{ title: `Lesson ${viewLesson}` }} />
-      <ScrollView
-        ref={scroll}
-        style={{ backgroundColor: colors.background, opacity: current ? 1 : 0.5 }}
-        contentContainerStyle={styles.content}
-      >
-        <View style={styles.hero}>
-          <View style={styles.heroText}>
-            <Text style={[styles.heroTitle, { color: colors.text }]} accessibilityLabel={`Lesson ${viewLesson}`} maxFontSizeMultiplier={MaxScale.display}>
-              第{viewLesson}課
-            </Text>
-            <Text style={[styles.summary, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
-              {view.summary}
-            </Text>
-          </View>
-          <View style={styles.heroButtons}>
-            <StepButton direction="previous" disabled={lesson <= 1} onPress={() => go(lesson - 1)} />
-            <StepButton direction="next" disabled={lesson >= MNN_LESSONS} onPress={() => go(lesson + 1)} />
-          </View>
-        </View>
-
-        {hasWords || hasKanji ? (
-          <View style={styles.actions}>
-            {hasWords ? (
-              <FilledButton
-                label="Review these words"
-                icon={BookOpenCheck}
-                variant="outline"
-                onPress={() => reviewWords('meaning')}
-                style={styles.action}
-              />
-            ) : null}
-            {hasKanji ? (
-              <FilledButton
-                label="Practise writing"
-                icon={Pencil}
-                variant="outline"
-                onPress={() => router.push({ pathname: '/session', params: { source: `lesson:${viewLesson}` } })}
-                style={styles.action}
-              />
-            ) : null}
-          </View>
-        ) : null}
-
-        <Section title="Grammar">
-          {view.patterns.length === 0 ? (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>This lesson has no grammar points in the app.</Text>
-          ) : (
-            view.patterns.map((pattern, i) => {
-              const { pattern: japanese, gloss } = patternTitleParts(pattern.title);
-              return (
-                <Pressable
-                  key={pattern.id}
-                  onPress={() => setOpen(pattern.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${pattern.title}: ${pattern.meaning}`}
-                  style={({ pressed }) => [
-                    styles.pattern,
-                    i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
-                    { opacity: pressed ? PRESSED_OPACITY : 1 },
-                  ]}
-                >
-                  <View style={styles.patternHead}>
-                    <Text style={[japanese ? styles.patternJapanese : styles.patternLatin, { color: colors.text }]}>
-                      {japanese ?? gloss}
-                    </Text>
-                    <Text style={[styles.patternMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
-                      {japanese && gloss ? `${gloss} · ${pattern.meaning}` : pattern.meaning}
-                    </Text>
-                  </View>
-                  {showPoints
-                    ? pattern.points.map((point) => (
-                        <Text key={point} style={[styles.point, { color: colors.textSecondary }]}>
-                          {`· ${point}`}
-                        </Text>
-                      ))
-                    : null}
-                </Pressable>
-              );
-            })
-          )}
-          {compactGrammar ? (
-            <ShowAllToggle
-              expanded={showPoints}
-              onToggle={() => toggle('points', false)}
-              more="Show the points"
-              less="Hide the points"
-            />
-          ) : null}
-        </Section>
-
-        <Section title={hasWords ? `Words · ${view.words.length}` : 'Words'}>
-          {hasWords ? (
-            <>
-              {hasForms ? (
-                <View style={styles.actions}>
-                  <FilledButton
-                    label="English to Japanese"
-                    icon={Languages}
-                    variant="outline"
-                    size="small"
-                    onPress={() => reviewWords('produce')}
-                    style={styles.action}
-                  />
-                  <FilledButton
-                    label="Forms"
-                    icon={Shapes}
-                    variant="outline"
-                    size="small"
-                    onPress={() => reviewWords('forms')}
-                    style={styles.action}
-                  />
-                </View>
-              ) : null}
-              <View>
-                {wordGroups.map((group, i) => (
-                  <LessonGroup
-                    key={group.key}
-                    title={group.title}
-                    count={lessonGroupCount(group.words.length, group.toLearn)}
-                    open={isOpen(`words:${group.key}`, group.key === openWordGroup)}
-                    onToggle={() => toggle(`words:${group.key}`, group.key === openWordGroup)}
-                    divider={i > 0}
-                  >
-                    {group.rows.map(({ word, example }) => (
-                      <WordListRow
-                        key={word.id}
-                        word={word}
-                        onPress={openWord}
-                        flat
-                        footer={
-                          example ? (
-                            // The notes' example for the word: quiet, a tap breaks it down like a notes line (as written: its spaces help the breakdown).
-                            <Pressable
-                              onPress={() => openSentence(example)}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Example from your notes: ${example}`}
-                              accessibilityHint="Opens its breakdown"
-                              style={({ pressed }) => [styles.wordExample, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-                            >
-                              <Text style={[styles.wordExampleText, { color: colors.textSecondary }]}>{example}</Text>
-                            </Pressable>
-                          ) : undefined
-                        }
-                      />
-                    ))}
-                  </LessonGroup>
-                ))}
+  const grammar =
+    view.patterns.length === 0 ? (
+      <Text style={[styles.empty, { color: colors.textSecondary }]}>This lesson has no grammar points in the app.</Text>
+    ) : (
+      <View>
+        {view.patterns.map((pattern, i) => {
+          const { pattern: japanese, gloss } = patternTitleParts(pattern.title);
+          return (
+            <Pressable
+              key={pattern.id}
+              onPress={() => setOpen(pattern.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`${pattern.title}: ${pattern.meaning}`}
+              style={({ pressed }) => [
+                styles.pattern,
+                i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+                { opacity: pressed ? PRESSED_OPACITY : 1 },
+              ]}
+            >
+              <View style={styles.patternHead}>
+                <Text style={[japanese ? styles.patternJapanese : styles.patternLatin, { color: colors.text }]}>
+                  {japanese ?? gloss}
+                </Text>
+                <Text style={[styles.patternMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
+                  {japanese && gloss ? `${gloss} · ${pattern.meaning}` : pattern.meaning}
+                </Text>
               </View>
-            </>
-          ) : (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              {view.linkedListName && !view.list
-                ? `The list “${view.linkedListName}” is not in your lists any more.`
-                : 'No words for this lesson yet.'}
-              {hasNativeInput ? ' Add its word table from a photo to collect them here.' : ''}
+              {pattern.points.map((point) => (
+                <Text key={point} style={[styles.point, { color: colors.textSecondary }]}>
+                  {`· ${point}`}
+                </Text>
+              ))}
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+
+  const words = (
+    <>
+      {hasWords ? (
+        <View style={styles.actionStack}>
+          <FilledButton label="Review these words" icon={BookOpenCheck} onPress={() => reviewWords('meaning')} />
+          {hasForms ? (
+            <View style={styles.actions}>
+              <FilledButton
+                label="English to Japanese"
+                icon={Languages}
+                variant="outline"
+                size="small"
+                onPress={() => reviewWords('produce')}
+                style={styles.action}
+              />
+              <FilledButton
+                label="Forms"
+                icon={Shapes}
+                variant="outline"
+                size="small"
+                onPress={() => reviewWords('forms')}
+                style={styles.action}
+              />
+            </View>
+          ) : null}
+        </View>
+      ) : (
+        <Text style={[styles.empty, { color: colors.textSecondary }]}>
+          {view.linkedListName && !view.list
+            ? `The list “${view.linkedListName}” is not in your lists any more.`
+            : 'No words for this lesson yet.'}
+          {hasNativeInput ? ' Add its word table from a photo to collect them here.' : ''}
+        </Text>
+      )}
+      {wordGroups.map((group) => (
+        <Section
+          key={group.key}
+          title={group.title}
+          action={
+            <Text style={[styles.groupCount, { color: colors.textSecondary }]} numberOfLines={1}>
+              {lessonGroupCount(group.words.length, group.toLearn)}
             </Text>
-          )}
+          }
+        >
+          <View>
+            {group.rows.map(({ word, example }) => (
+              <WordListRow
+                key={word.id}
+                word={word}
+                onPress={openWord}
+                flat
+                footer={
+                  example ? (
+                    // The notes' example for the word: quiet, a tap breaks it down like a notes line (as written: its spaces help the breakdown).
+                    <Pressable
+                      onPress={() => openSentence(example)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Example from your notes: ${example}`}
+                      accessibilityHint="Opens its breakdown"
+                      style={({ pressed }) => [styles.wordExample, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                    >
+                      <Text style={[styles.wordExampleText, { color: colors.textSecondary }]}>{example}</Text>
+                    </Pressable>
+                  ) : undefined
+                }
+              />
+            ))}
+          </View>
+        </Section>
+      ))}
+      {view.missing.length > 0 || hasNativeInput || view.list ? (
+        <View style={styles.actionStack}>
           {view.missing.length > 0 ? (
             <Text style={[styles.empty, { color: colors.textSecondary }]}>
               Not in the dictionary: {view.missing.join(', ')}
@@ -358,92 +319,146 @@ export default function LessonPageScreen() {
               Also from your list “{view.list.name}” ({view.list.wordCount}).
             </Text>
           ) : null}
-        </Section>
+        </View>
+      ) : null}
+    </>
+  );
 
-        {waitingForKanji ? (
-          <Section title="Kanji">
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>
-              Kanji from the words of this lesson appear here once you have started them.
+  const kanji = hasKanji ? (
+    <View style={styles.kanjiPart}>
+      <FilledButton
+        label="Practise writing"
+        icon={Pencil}
+        onPress={() => router.push({ pathname: '/session', params: { source: `lesson:${viewLesson}` } })}
+      />
+      <View>
+        {view.kanji.map(({ kanji: k, status, statusName }, i) => (
+          <Pressable
+            key={k.literal}
+            onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: k.literal } }, { withAnchor: true })}
+            accessibilityRole="button"
+            accessibilityLabel={`${k.literal}, ${k.meanings[0] ?? ''}, ${statusName}`}
+            style={({ pressed }) => [
+              styles.kanjiRow,
+              i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+              { opacity: pressed ? PRESSED_OPACITY : 1 },
+            ]}
+          >
+            <Text style={[styles.literal, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+              {k.literal}
             </Text>
-          </Section>
-        ) : null}
+            <Text style={[styles.kanjiMeaning, { color: colors.text }]} numberOfLines={1}>
+              {k.meanings[0] ?? ''}
+            </Text>
+            <Text style={[styles.status, { color: leitnerTextColor(status, isDark) }]}>{statusName}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  ) : (
+    <Text style={[styles.empty, { color: colors.textSecondary }]}>
+      {view.counts.kanjiTotal > 0
+        ? // Words with kanji in them, but none the learner has started.
+          'Kanji from the words of this lesson appear here once you have started them.'
+        : 'No kanji in this lesson’s words.'}
+    </Text>
+  );
 
-        {hasKanji ? (
-          <Section title={`Kanji · ${view.kanji.length}`}>
-            <View>
-              {view.kanji.map(({ kanji, status, statusName }, i) => (
-                <Pressable
-                  key={kanji.literal}
-                  onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }, { withAnchor: true })}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${kanji.literal}, ${kanji.meanings[0] ?? ''}, ${statusName}`}
-                  style={({ pressed }) => [
-                    styles.kanjiRow,
-                    i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
-                    { opacity: pressed ? PRESSED_OPACITY : 1 },
-                  ]}
-                >
-                  <Text style={[styles.literal, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-                    {kanji.literal}
-                  </Text>
-                  <Text style={[styles.kanjiMeaning, { color: colors.text }]} numberOfLines={1}>
-                    {kanji.meanings[0] ?? ''}
-                  </Text>
-                  <Text style={[styles.status, { color: leitnerTextColor(status, isDark) }]}>{statusName}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </Section>
-        ) : null}
-
-        {!linesLoaded && view.patterns.length > 0 ? (
-          <Section title="Lines">
-            <ActivityIndicator color={colors.indigo} style={styles.linesLoading} />
-          </Section>
-        ) : null}
-
-        {lineGroups.length > 0 ? (
-          <Section title="Lines">
-            {lineGroups.map((group, i) => {
-              const all = isOpen(`lines:${group.key}`, false);
-              const shown: LessonLine[] = all ? group.lines : group.lines.slice(0, LESSON_LINES_SHOWN);
-              return (
-                <View
-                  key={group.key}
-                  style={[styles.lineGroup, i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
-                >
-                  <Text style={[styles.lineGroupTitle, { color: colors.text }]}>
-                    {group.patternId === null ? 'From your notes' : patternJapanese(group.patternId)}
-                  </Text>
-                  {shown.map((line, j) => {
-                    const block = (
-                      <View style={styles.line}>
-                        {line.source === 'saved' ? (
-                          <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>Your saved line</Text>
-                        ) : null}
-                        {/* Every line, the notes' too (they are not saved lines), opens its breakdown. */}
-                        <ExampleBlock example={line.example} onOpen={openSentence} />
-                      </View>
-                    );
-                    // Lines past the first few fade in as "Show all" opens them (at once with Reduce Motion).
-                    return j < LESSON_LINES_SHOWN ? (
-                      <View key={line.example.breakdown.text}>{block}</View>
-                    ) : (
-                      <FadeIn key={line.example.breakdown.text}>{block}</FadeIn>
-                    );
-                  })}
-                  {group.lines.length > LESSON_LINES_SHOWN ? (
-                    <ShowAllToggle
-                      expanded={all}
-                      onToggle={() => toggle(`lines:${group.key}`, false)}
-                      more={`Show all ${group.lines.length}`}
-                    />
+  const lines = !linesLoaded ? (
+    <ActivityIndicator color={colors.indigo} style={styles.linesLoading} />
+  ) : lineGroups.length === 0 ? (
+    <Text style={[styles.empty, { color: colors.textSecondary }]}>No lines for this lesson yet.</Text>
+  ) : (
+    <View>
+      {lineGroups.map((group, i) => {
+        const all = isOpen(`lines:${group.key}`, false);
+        const shown: LessonLine[] = all ? group.lines : group.lines.slice(0, LESSON_LINES_SHOWN);
+        return (
+          <View
+            key={group.key}
+            style={[styles.lineGroup, i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+          >
+            <Text style={[styles.lineGroupTitle, { color: colors.text }]}>
+              {group.patternId === null ? 'From your notes' : patternJapanese(group.patternId)}
+            </Text>
+            {shown.map((line, j) => {
+              const block = (
+                <View style={styles.line}>
+                  {line.source === 'saved' ? (
+                    <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>Your saved line</Text>
                   ) : null}
+                  {/* Every line, the notes' too (they are not saved lines), opens its breakdown. */}
+                  <ExampleBlock example={line.example} onOpen={openSentence} />
                 </View>
               );
+              // Lines past the first few fade in as "Show all" opens them (at once with Reduce Motion).
+              return j < LESSON_LINES_SHOWN ? (
+                <View key={line.example.breakdown.text}>{block}</View>
+              ) : (
+                <FadeIn key={line.example.breakdown.text}>{block}</FadeIn>
+              );
             })}
-          </Section>
-        ) : null}
+            {group.lines.length > LESSON_LINES_SHOWN ? (
+              <ShowAllToggle
+                expanded={all}
+                onToggle={() => toggle(`lines:${group.key}`, false)}
+                more={`Show all ${group.lines.length}`}
+              />
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+
+  const content = { grammar, words, kanji, lines }[part];
+
+  return (
+    <>
+      <Stack.Screen options={{ title: `Lesson ${viewLesson}` }} />
+      <ScrollView
+        ref={scroll}
+        style={{ backgroundColor: colors.background, opacity: current ? 1 : 0.5 }}
+        contentContainerStyle={styles.content}
+        // The parts control (the second child) sticks to the top once the title has scrolled away.
+        stickyHeaderIndices={[1]}
+        onScroll={(e) => {
+          scrollY.current = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={64}
+      >
+        <View style={styles.hero}>
+          <View style={styles.heroText}>
+            <Text style={[styles.heroTitle, { color: colors.text }]} accessibilityLabel={`Lesson ${viewLesson}`} maxFontSizeMultiplier={MaxScale.display}>
+              第{viewLesson}課
+            </Text>
+            <Text style={[styles.summary, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
+              {view.summary}
+            </Text>
+          </View>
+          <View style={styles.heroButtons}>
+            <StepButton direction="previous" disabled={lesson <= 1} onPress={() => go(lesson - 1)} />
+            <StepButton direction="next" disabled={lesson >= MNN_LESSONS} onPress={() => go(lesson + 1)} />
+          </View>
+        </View>
+
+        {/* Opaque and edge to edge, so the part scrolling under it never shows through. */}
+        <View
+          style={[styles.parts, { backgroundColor: colors.background }]}
+          onLayout={(e) => {
+            partsY.current = e.nativeEvent.layout.y;
+          }}
+        >
+          <SegmentedControl
+            segments={LESSON_PAGE_PARTS}
+            selected={part}
+            onSelect={choosePart}
+            accessibilityLabel="Lesson parts"
+            style={styles.partsControl}
+          />
+        </View>
+
+        <View style={styles.part}>{content}</View>
       </ScrollView>
       <GrammarSheet patternId={open} onClose={() => setOpen(null)} />
     </>
@@ -464,7 +479,7 @@ const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
     paddingBottom: Spacing.xl,
-    gap: Spacing.xl,
+    gap: Spacing.md,
   },
   hero: {
     flexDirection: 'row',
@@ -488,7 +503,24 @@ const styles = StyleSheet.create({
   },
   heroButtons: {
     flexDirection: 'row',
-    gap: Spacing.xs + 2,
+    gap: Spacing.sm,
+  },
+  parts: {
+    marginHorizontal: -Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  partsControl: {
+    maxWidth: PARTS_MAX_WIDTH,
+  },
+  part: {
+    gap: Spacing.xl,
+  },
+  kanjiPart: {
+    gap: Spacing.md,
+  },
+  actionStack: {
+    gap: Spacing.sm,
   },
   actions: {
     flexDirection: 'row',
@@ -511,6 +543,11 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.xs,
     lineHeight: 18,
+  },
+  groupCount: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.xs,
+    fontVariant: ['tabular-nums'],
   },
   pattern: {
     gap: Spacing.xs,

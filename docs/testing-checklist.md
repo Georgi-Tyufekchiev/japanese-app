@@ -294,18 +294,23 @@ What has never been checked at all is listed in work-plan.md section 4.
 
 **Lesson page**
 - [ ] Lessons → **Open lesson N** opens the page; the Lists page has a row too.
-- [ ] A lesson with notes (1-12): the notes words show the table's example under each (a tap opens its breakdown), and
+- [ ] The page opens on Grammar (every pattern with its points). The Grammar · Words · Kanji · Lines control sticks to
+      the top once 第N課 scrolls away (opaque, nothing shows through, also on iPad); a part chosen while scrolled starts
+      at its top; ‹ › keeps the part.
+- [ ] Words: Review these words is the one filled button; the words are in open groups by kind (no "From your notes"
+      group); Add words from a photo and "Also from your list" come last.
+- [ ] A lesson with notes (1-12): the notes words sit in their kind with the table's example under each (a tap opens its breakdown), and
       Review these words includes them; the notes are not in My words, lists or flashcards.
 - [ ] Only the started kanji of the lesson's words are listed; with none started a quiet line says so.
-- [ ] Lesson 12 (has presets): summary line, Grammar, Words, Kanji and Lines all filled. Lesson 49 (none): the patterns
-      and the add button only.
+- [ ] Lesson 12 (has presets): summary line, Grammar, Words, Kanji and Lines all filled. Lesson 49 (none): the patterns,
+      and the add button in Words; each empty part says so in one sentence.
 - [ ] Words: な-adjectives amber, い-adjectives sage; known words marked.
 - [ ] Tapping a pattern opens its sheet (the sheet starts nothing while open).
 - [ ] Add the lesson's word table from a photo: the destination is "MNN N · words"; afterwards the page shows the new
       words and their kanji.
 - [ ] Practise writing: only the started kanji of the lesson's words (no new kanji are introduced).
 - [ ] Review these words: the lesson's words in Meanings, English to Japanese and Forms.
-- [ ] ‹ › move between lessons.
+- [ ] ‹ › move between lessons and keep the part.
 
 ## Onigi Reader
 

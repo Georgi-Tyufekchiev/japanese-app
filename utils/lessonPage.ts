@@ -87,15 +87,30 @@ export function parseLessonLists(value: unknown): Record<number, string> {
   return lists;
 }
 
+/** The parts of the lesson page, one shown at a time (the route's `?part=`). */
+export type LessonPagePart = 'grammar' | 'words' | 'kanji' | 'lines';
+
+export const LESSON_PAGE_PARTS: readonly { key: LessonPagePart; label: string }[] = [
+  { key: 'grammar', label: 'Grammar' },
+  { key: 'words', label: 'Words' },
+  { key: 'kanji', label: 'Kanji' },
+  { key: 'lines', label: 'Lines' },
+];
+
+/** The part a route param names; none or an unknown one is the grammar. */
+export function lessonPagePart(value: unknown): LessonPagePart {
+  const given = Array.isArray(value) ? value[0] : value;
+  return LESSON_PAGE_PARTS.find((p) => p.key === given)?.key ?? 'grammar';
+}
+
 /**
- * The page's words in groups (a lesson like 9 has some fifty, too many for one column): the learner's notes words
- * first, "From your notes" (their own, as the notes lines lead the lines), then the rest by kind of word, as an import
- * splits a list (`wordKind`), except that the preset's expressions always go under Expressions.
+ * The page's words in groups by kind (a lesson like 9 has some fifty, too many for one column), as an import splits a
+ * list (`wordKind`), except that the preset's expressions always go under Expressions. The learner's notes words go
+ * into their kind like the rest.
  */
-export type LessonWordGroupKey = 'notes' | 'nouns' | 'verbs' | 'adjectives' | 'adverbs' | 'expressions';
+export type LessonWordGroupKey = 'nouns' | 'verbs' | 'adjectives' | 'adverbs' | 'expressions';
 
 export const LESSON_WORD_GROUPS: readonly { key: LessonWordGroupKey; title: string }[] = [
-  { key: 'notes', title: 'From your notes' },
   { key: 'nouns', title: 'Nouns' },
   { key: 'verbs', title: 'Verbs' },
   { key: 'adjectives', title: 'Adjectives' },
@@ -121,7 +136,6 @@ export interface LessonWordGroup<W> {
 
 /** The group a lesson word goes in. */
 export function lessonWordGroupKey(word: GroupableLessonWord): LessonWordGroupKey {
-  if (word.source === 'notes') return 'notes';
   if (word.source === 'expression') return 'expressions';
   return wordKind(word.word);
 }
@@ -141,20 +155,8 @@ export function lessonGroupCount(total: number, toLearn: number): string {
   return `${total} · ${toLearn} to learn`;
 }
 
-/**
- * The word group open when the page arrives (the others are collapsed): the notes words when there are any, else the
- * first group with a word still to learn, else none (every word known: the page stays short).
- */
-export function initiallyOpenWordGroup(groups: readonly LessonWordGroup<unknown>[]): LessonWordGroupKey | null {
-  if (groups.some((g) => g.key === 'notes')) return 'notes';
-  return groups.find((g) => g.toLearn > 0)?.key ?? null;
-}
-
 /** Lines shown per group of lines before its "Show all N". */
 export const LESSON_LINES_SHOWN = 2;
-
-/** From this many patterns on, the grammar section lists the patterns alone, their points behind a disclosure. */
-export const LESSON_GRAMMAR_COMPACT_AT = 4;
 
 /** What a line needs to be grouped (`LessonLine` in services/db/lesson.ts). */
 export interface GroupableLessonLine {
