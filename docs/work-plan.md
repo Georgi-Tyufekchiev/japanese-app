@@ -84,6 +84,16 @@ Consolidated on 18 November 2026.
   and the Speak page; the Swift for the mic level and tap-to-stop (V2) has not been compiled yet.
 - **Drill fixes** (2.16.4): weakest kanji first, no rare readings (`a7b8c91`), plus the navigation, readings and
   antonym fixes of 22 November.
+- **Dictionary data quality** (built 30 November 2026, steps 0-9, item 4): the build gate and quality budgets
+  (`validate.js`, `qualityChecks.js`, `goldenWords.json`, `dictInvariants.integration.test.js`, `npm run db:diff`);
+  common kana words JMdict marks uncommon; `word_forms` readings by `re_restr`; word class from the corpus (の-adjectives,
+  する vs な, `vs-s` stems) with the の-adjective label; verb pairs, expressions in kana and kanji, furigana alignment and
+  typed kun readings; JLPT levels on the common homonym, pitch by katakana-folded reading and word class. The
+  `.private/audit-*` scripts are superseded by these checks and left in place.
+  - Open for the learner: 煎じる / 準じる are now typed kun (KANJIDIC せん.じる); about 110 kana words JMdict does not mark
+    common stay `common = 0`; 12 rare kana homonyms keep a level (named by kana in the kanji rows); about 2,150 common
+    words have no pitch because Kanjium has no entry for their reading. On the next IPA check 普通, 大変, 反対, 関する,
+    いけない and 見える (the `expo.version` bump is the learner's at install time).
 - **Tama's journey** and souvenirs (`journey.md`).
 - **The design pass** (18 November 2026): text shades and fills at 4.5:1 with guard tests, `Type` / `IconSize` /
   `MaxScale` and the type-scale guard, `Section`, VoiceOver fixes, Today and Review rebuilt around one question each, the
