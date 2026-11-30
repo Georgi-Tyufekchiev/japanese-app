@@ -127,7 +127,7 @@ export function SavePicker({ wordIds, cueIndex = null, onClose }: { wordIds: num
                 }
               />
               <span>{list.name}</span>
-              <span className="popup-muted">{inList(list.id) ? 'already there' : `${list.wordCount} words`}</span>
+              <span className="popup-muted">{inList(list.id) ? 'already there' : `${list.wordCount} ${list.wordCount === 1 ? 'word' : 'words'}`}</span>
             </label>
           ))}
         </div>

@@ -394,7 +394,7 @@ function ImportPanel({ onDone }: { onDone: (listId: number | null) => void }) {
           </label>
           <div>
             <button className="button" disabled={busy || !name.trim() || found.length === 0} onClick={() => void run()}>
-              Import {found.length} words
+              Import {found.length} {found.length === 1 ? 'word' : 'words'}
             </button>
           </div>
         </section>
@@ -432,7 +432,7 @@ function CoursesPanel() {
 
   const report = (r: CourseListsResult) =>
     setResult(
-      `${r.lists} lists made or topped up, ${r.words} words added${r.missing.length ? `; not in the dictionary: ${r.missing.join('、')}` : ''}.`,
+      `${r.lists} ${r.lists === 1 ? 'list' : 'lists'} made or topped up, ${r.words} ${r.words === 1 ? 'word' : 'words'} added${r.missing.length ? `; not in the dictionary: ${r.missing.join('、')}` : ''}.`,
     );
   const run = (work: () => Promise<CourseListsResult>) => {
     setError(null);

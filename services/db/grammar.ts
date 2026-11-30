@@ -1,5 +1,6 @@
 import { EXAMPLE_BAND, lookupWordIds, notAiSql, rankExamples, type ExampleCandidate } from '@/utils/exampleRanking';
 import { findPattern, searchTerms, type GrammarPattern } from '@/utils/grammarPatterns';
+import { isAiTranslation } from '@/utils/savedLines';
 import { coveringChars } from '@/utils/corpusPrefilter';
 import { findProbe, type TextProbe } from '@/utils/referenceProbe';
 import type { Piece } from '@/utils/sentence';
@@ -23,6 +24,8 @@ export interface PatternExample {
   /** Indexes into breakdown.pieces. */
   highlight: number[];
   english: string | null;
+  /** The English was written by the AI (a saved line's model translation): shown with the amber ✦. */
+  englishAi?: boolean;
 }
 
 /** How many corpus sentences to break down per pattern (and per query): the best by quality that contain its text. */
@@ -206,7 +209,7 @@ async function savedLineExamplesFor(searches: readonly Search[]): Promise<Patter
     lines[i]
       .map((line) => {
         const breakdown = broken.get(line.text) as SentenceBreakdown;
-        return { breakdown, highlight: s.match(breakdown), english: line.translation };
+        return { breakdown, highlight: s.match(breakdown), english: line.translation, englishAi: isAiTranslation(line.translationBy) };
       })
       .filter((e) => e.highlight.length > 0)
       .slice(0, s.limit),

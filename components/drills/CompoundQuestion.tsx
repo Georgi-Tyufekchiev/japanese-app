@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
 import { FilledButton } from '@/components/FilledButton';
@@ -67,6 +67,11 @@ export function CompoundQuestion({ item, header, last, onAnswer, onNext }: Quest
         .join(' · ')
     : null;
   const showClue = !wordDone && !revealed && (item.level === 'easy' || hintShown);
+  // VoiceOver ignores accessibilityLiveRegion (Android only), so a clue that appears is announced.
+  const clueText = showClue && clue ? `? = ${clue}` : null;
+  useEffect(() => {
+    if (clueText) AccessibilityInfo.announceForAccessibility(clueText);
+  }, [clueText]);
 
   return (
     <View style={styles.column}>

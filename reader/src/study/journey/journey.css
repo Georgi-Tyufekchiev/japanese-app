@@ -351,7 +351,7 @@
 }
 
 .garden-badge {
-  color: var(--amber);
+  color: var(--amber-text);
   font-weight: 600;
 }
 
@@ -941,7 +941,7 @@ button.book-cell:hover {
 
 /* Tama's teahouse (docs/daily-games.md 6): the treat in the stamp book and the 茶 mark on the map */
 .book-treat {
-  color: var(--amber);
+  color: var(--amber-text);
   font-size: 0.85rem;
 }
 

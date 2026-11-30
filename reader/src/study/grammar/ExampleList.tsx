@@ -38,7 +38,12 @@ export function ExampleList({ title, examples, empty }: { title: string; example
                     Break it down
                   </button>
                 </p>
-                {example.english && <p className="muted">{example.english}</p>}
+                {example.english && (
+                  <p className="muted" title={example.englishAi ? 'Translated by the AI on this PC; it may be wrong' : undefined}>
+                    {example.englishAi && <span className="ai-mark">✦ </span>}
+                    {example.english}
+                  </p>
+                )}
               </li>
             );
           })}

@@ -282,6 +282,33 @@ describeIfBuilt('queries against the built dictionary', () => {
     await expect(queries.saveCustomSentence({ id: 999, kanjiId: id, text: 'x', translation: '' })).rejects.toThrow();
   });
 
+  it('a delete and its tombstone land together: none of the two when the tombstone cannot be written', async () => {
+    const id = '生'.codePointAt(0);
+    const sentenceId = await queries.saveCustomSentence({ kanjiId: id, text: '学生[がくせい]です', translation: '' });
+    const listId = await queries.createCustomList('Atomic');
+    await queries.setKanjiInList(listId, id, true);
+    await queries.saveKanjiNote(id, 'a note');
+    const count = async (sql) => (await mockDb.getFirstAsync(sql)).n;
+
+    // Writing a tombstone fails: the delete is rolled back with it, and a later transaction still runs.
+    await mockDb.execAsync("CREATE TEMP TRIGGER no_tombstone BEFORE INSERT ON sync_tombstones BEGIN SELECT RAISE(ABORT, 'no tombstone'); END");
+    await expect(queries.deleteCustomSentence(sentenceId)).rejects.toThrow(/no tombstone/);
+    await expect(queries.setKanjiInList(listId, id, false)).rejects.toThrow(/no tombstone/);
+    await expect(queries.saveKanjiNote(id, '')).rejects.toThrow(/no tombstone/);
+    await expect(queries.renameCustomList(listId, 'Renamed')).rejects.toThrow(/no tombstone/);
+    expect(await count('SELECT COUNT(*) AS n FROM custom_sentences')).toBe(1);
+    expect(await count('SELECT COUNT(*) AS n FROM kanji_list_items')).toBe(1);
+    expect(await count('SELECT COUNT(*) AS n FROM kanji_notes')).toBe(1);
+    expect((await queries.getCustomList(listId))?.name).toBe('Atomic');
+    await mockDb.execAsync('DROP TRIGGER no_tombstone');
+
+    await queries.deleteCustomSentence(sentenceId);
+    await queries.setKanjiInList(listId, id, false);
+    await queries.saveKanjiNote(id, '');
+    await queries.renameCustomList(listId, 'Renamed');
+    expect(await count("SELECT COUNT(*) AS n FROM sync_tombstones WHERE entity IN ('sentence', 'listKanji', 'kanjiNote', 'list')")).toBe(4);
+  });
+
   it('takes a flashcard review back: the card as it was, its log row gone', async () => {
     const id = '雨'.codePointAt(0);
     const at = (minutes) => new Date(Date.UTC(2026, 9, 1, 9, minutes));

@@ -30,7 +30,7 @@ body {
 }
 
 .pl-mark {
-  color: var(--vermilion);
+  color: var(--vermilion-text);
   font-family: 'Yu Mincho', serif;
   font-size: var(--text-lg, 18px);
   font-weight: 700;
@@ -130,7 +130,7 @@ body {
 }
 
 .pl-notice-line {
-  color: var(--amber) !important;
+  color: var(--amber-text) !important;
 }
 
 .pl-recents {
@@ -232,7 +232,7 @@ body {
   transform: translateX(-50%);
   border-radius: var(--radius-md, 12px);
   background: var(--chip-surface);
-  color: var(--amber);
+  color: var(--amber-text);
   font-size: var(--text-md, 15px);
   line-height: 1.5;
 }

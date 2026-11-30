@@ -37,7 +37,7 @@
 }
 
 .combo {
-  color: var(--amber);
+  color: var(--amber-text);
   font-weight: 600;
 }
 
@@ -91,7 +91,7 @@
 }
 
 .card-tag.new {
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 .card-word {
@@ -109,7 +109,7 @@
 
 .card-context mark {
   background: none;
-  color: var(--indigo);
+  color: var(--indigo-text);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 6px;
@@ -127,7 +127,7 @@
 }
 
 .card-front-reading {
-  color: var(--indigo);
+  color: var(--indigo-text);
   font-size: var(--text-lg);
 }
 
@@ -196,7 +196,7 @@
 }
 
 .summary-counts .sage {
-  color: var(--sage);
+  color: var(--sage-text);
 }
 
 .keep-going {
@@ -248,7 +248,7 @@
 }
 
 .writing-status.new {
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 .writing-answer {
@@ -373,7 +373,7 @@
 
 .hint-key.on,
 .hint-key:hover {
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 .session-foot {
@@ -558,7 +558,7 @@
 }
 
 .drill-gap {
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 .drill-cloze-word {
@@ -572,7 +572,7 @@
 }
 
 .drill-ear {
-  color: var(--indigo);
+  color: var(--indigo-text);
   font-size: var(--session-word);
 }
 
@@ -774,17 +774,17 @@
 }
 
 .review-ask {
-  color: var(--indigo);
+  color: var(--indigo-text);
   font-size: var(--text-lg);
   font-weight: 600;
 }
 
 .form-text .ending {
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 .form-text .ending.irregular {
-  color: var(--amber);
+  color: var(--amber-text);
 }
 
 .drill-side .rate-bar {

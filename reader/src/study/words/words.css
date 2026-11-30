@@ -64,7 +64,7 @@
 
 .segmented button.on {
   background: var(--indigo-soft);
-  color: var(--indigo);
+  color: var(--indigo-text);
   font-weight: 600;
 }
 
@@ -83,7 +83,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--surface);
-  color: var(--indigo);
+  color: var(--indigo-text);
   font-size: var(--text-sm);
   cursor: pointer;
 }
@@ -96,7 +96,7 @@
 .list-chip.drop {
   border-color: var(--sage);
   background: var(--sage-soft);
-  color: var(--sage);
+  color: var(--sage-text);
 }
 
 .list-chip button {
@@ -124,7 +124,7 @@
 
 .notice {
   margin: 0;
-  color: var(--sage);
+  color: var(--sage-text);
   animation: notice 3s ease forwards;
 }
 
@@ -412,7 +412,7 @@
 
 .toggle.known {
   border-color: var(--sage);
-  color: var(--sage);
+  color: var(--sage-text);
 }
 
 .toggle.known.on {
@@ -421,7 +421,7 @@
 
 .toggle.mine {
   border-color: var(--amber);
-  color: var(--amber);
+  color: var(--amber-text);
 }
 
 .toggle.mine.on {
@@ -478,7 +478,7 @@
   font-size: calc(1em * var(--ja-scale));
   border: none;
   background: none;
-  color: var(--indigo);
+  color: var(--indigo-text);
   font: inherit;
   cursor: pointer;
 }
@@ -573,11 +573,11 @@
 }
 
 .ending {
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 .irregular {
-  color: var(--amber);
+  color: var(--amber-text);
 }
 
 th .irregular {

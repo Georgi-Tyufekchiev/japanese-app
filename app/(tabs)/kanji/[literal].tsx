@@ -199,7 +199,7 @@ export default function KanjiDetailScreen() {
           ),
         }}
       />
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.content}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* Hero: the kanji, what it means, how it is read */}
         <FadeIn style={[styles.hero, stackHero && styles.heroStacked]}>
           <View style={[styles.glyphBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>

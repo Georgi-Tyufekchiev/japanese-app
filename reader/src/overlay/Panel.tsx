@@ -160,7 +160,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
         <span className="panel-mark">鬼</span>
         <span className="panel-title">Transcript</span>
         <span className="panel-meta">
-          {cues.length} lines{known !== null ? ` · ${known}% of words known` : ''}
+          {cues.length} {cues.length === 1 ? 'line' : 'lines'}{known !== null ? ` · ${known}% of words known` : ''}
         </span>
         {cues.length >= FOLLOW_FROM_LINES && (
           <button

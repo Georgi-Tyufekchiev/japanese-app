@@ -92,17 +92,29 @@ function observeTimedtext(): void {
     this.onigiUrl = String(args[1]);
     if (isCaptions(this.onigiUrl))
       this.addEventListener('load', () => {
-        if (this.status === 200 && (this.responseType === '' || this.responseType === 'text'))
-          onTimedtext(this.onigiUrl!, this.responseText);
+        try {
+          if (this.status === 200 && (this.responseType === '' || this.responseType === 'text')) onTimedtext(this.onigiUrl!, this.responseText);
+        } catch {
+          // Never let reading the request get in the page's way.
+        }
       });
     return (open as (...a: unknown[]) => void).apply(this, args);
   } as typeof XMLHttpRequest.prototype.open;
   const fetchBefore = window.fetch;
   window.fetch = async function (this: unknown, ...args: Parameters<typeof fetch>) {
     const response = await fetchBefore.apply(this, args);
-    const input = args[0];
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (isCaptions(url) && response.ok) void response.clone().text().then((text) => onTimedtext(url, text));
+    try {
+      const input = args[0];
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (isCaptions(url) && response.ok)
+        void response
+          .clone()
+          .text()
+          .then((text) => onTimedtext(url, text))
+          .catch(() => undefined);
+    } catch {
+      // Never let reading the request get in the page's way.
+    }
     return response;
   };
 }

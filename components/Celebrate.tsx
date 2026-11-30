@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { useReducedMotion } from '@/components/Motion';
 import { Fonts, Spacing, Type } from '@/constants/theme';
@@ -40,6 +40,11 @@ export function FeedbackBurst({ burst }: { burst: Burst | null }) {
     animation.start();
     return () => animation.stop();
   }, [burst, progress, reduced]);
+
+  // VoiceOver ignores accessibilityLiveRegion (Android only), so the phrase is announced.
+  useEffect(() => {
+    if (burst) AccessibilityInfo.announceForAccessibility(burst.phrase.en);
+  }, [burst]);
 
   if (!burst) return null;
   const color = burst.passed ? colors.sage : colors.vermilion;

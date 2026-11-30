@@ -134,7 +134,7 @@
 }
 
 .component.radical {
-  color: var(--vermilion);
+  color: var(--vermilion-text);
 }
 
 /* The practice sheet: full-screen over Study, the squares fitted to the free space (no scrolling near the pen). */

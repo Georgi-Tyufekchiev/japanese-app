@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
@@ -18,6 +18,9 @@ export type AiTranslationState =
   | { status: 'done'; translation: string }
   | { status: 'problem'; problem: AiProblem };
 
+/** An answer is for the line it was asked for: a late one must not land on whatever line is showing now. */
+export const answerIsForLine = (shown: string | null, asked: string): boolean => shown === asked;
+
 /**
  * The AI's English for a line that has none of its own (breakdown.md 5 Q6). **It asks nothing by itself**: a translation
  * made before is read from storage (never from Ollama), and otherwise `ask` runs only when the learner clicks Translate;
@@ -26,6 +29,8 @@ export type AiTranslationState =
 export function useAiTranslation(line: SentenceBreakdown | null): AiTranslationState & { ask: () => void; stop: () => void } {
   const enabled = useAiEnabled();
   const text = line?.text ?? null;
+  const shown = useRef<string | null>(text);
+  shown.current = text;
   const [kept, setKept] = useState<string | null>(null);
   const [asking, setAsking] = useState<{ status: 'idle' | 'working' } | { status: 'problem'; problem: AiProblem }>({ status: 'idle' });
 
@@ -51,15 +56,17 @@ export function useAiTranslation(line: SentenceBreakdown | null): AiTranslationS
 
   const ask = useCallback(() => {
     if (!line) return;
+    const asked = line.text;
     setAsking({ status: 'working' });
     browser.runtime
-      .sendMessage({ type: AI_TRANSLATE_MESSAGE, text: line.text, prompt: translationPrompt(line) })
+      .sendMessage({ type: AI_TRANSLATE_MESSAGE, text: asked, prompt: translationPrompt(line) })
       .then((answer: AiAnswer | null) => {
+        if (!answerIsForLine(shown.current, asked)) return;
         if (answer?.ok) setKept(answer.translation);
         setAsking(!answer || answer.ok || answer.problem === 'cancelled' ? { status: 'idle' } : { status: 'problem', problem: answer.problem });
       })
       // The background script went away mid-request (or the extension was reloaded): say so rather than show nothing.
-      .catch(() => setAsking({ status: 'problem', problem: 'failed' }));
+      .catch(() => answerIsForLine(shown.current, asked) && setAsking({ status: 'problem', problem: 'failed' }));
   }, [line]);
 
   const stop = useCallback(() => void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE }).catch(() => undefined), []);

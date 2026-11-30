@@ -254,7 +254,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
           {song.artist ? <span className="lyrics-artist"> · {song.artist}</span> : null}
         </span>
         <span className="panel-meta">
-          {lyrics.length} lines{known !== null ? ` · ${known}% of words known` : ''}
+          {lyrics.length} {lyrics.length === 1 ? 'line' : 'lines'}{known !== null ? ` · ${known}% of words known` : ''}
         </span>
         {onClose && (
           <button className="panel-close" title="Close the lyrics" aria-label="Close the lyrics" onClick={onClose}>

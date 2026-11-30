@@ -4,6 +4,7 @@ import { savedLineKey, type SavedLine, type SavedLineSource } from '@/utils/save
 import { getDatabase } from './connection';
 import { toWord } from './queries';
 import { recordDeletion } from './tombstones';
+import { runInTransactionAsync } from './transaction';
 import { knowledgeSql } from './wordStates';
 
 /** Saved lines (docs/pc-reader.md 5.2): lines from videos kept with a word, saved in Onigi Reader. */
@@ -148,7 +149,8 @@ export async function countSavedLines(): Promise<number> {
 
 /** Deletes a saved line, with a tombstone so a sync doesn't bring it back. */
 export async function deleteSavedLine(key: string): Promise<void> {
-  const db = getDatabase();
-  const { changes } = await db.runAsync('DELETE FROM mined_sentences WHERE key = ?', key);
-  if (changes > 0) await recordDeletion(db, 'savedLine', key);
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    const { changes } = await txn.runAsync('DELETE FROM mined_sentences WHERE key = ?', key);
+    if (changes > 0) await recordDeletion(txn, 'savedLine', key);
+  });
 }

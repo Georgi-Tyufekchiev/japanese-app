@@ -54,7 +54,7 @@
 }
 
 .panel-mark {
-  color: var(--vermilion);
+  color: var(--vermilion-text);
   font-weight: 700;
 }
 
@@ -199,7 +199,7 @@
 .panel-word-known {
   padding: var(--space-xs, 4px) var(--space-sm, 8px);
   border-left: 1px solid var(--panel-border) !important;
-  color: var(--sage) !important;
+  color: var(--sage-text) !important;
 }
 
 .panel-more {
@@ -312,7 +312,7 @@
 
 .panel-act.known {
   border-color: var(--sage) !important;
-  color: var(--sage);
+  color: var(--sage-text);
 }
 
 .panel-act.save {
@@ -331,7 +331,7 @@
 }
 
 .panel-done {
-  color: var(--sage);
+  color: var(--sage-text);
 }
 
 /* Save to… for the selected words (the same picker as in a word's card, in the panel's colours). */
@@ -411,7 +411,7 @@
 }
 
 .onigi-panel .save-error {
-  color: var(--vermilion);
+  color: var(--vermilion-text);
 }
 
 /* A line's sentence card (E, or the line's ⓘ). */

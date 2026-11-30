@@ -45,7 +45,9 @@ export default function PracticeScreen() {
     let active = true;
     getKanjiDetails(literal)
       .then((details) => {
-        if (active) setKanji(details);
+        if (!active) return;
+        if (details) setKanji(details);
+        else setFailed(true);
       })
       .catch(() => {
         if (active) setFailed(true);

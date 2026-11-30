@@ -262,7 +262,7 @@ Fix these when you are already in the file (section 2), then delete the line.
   - line heights
   - weights
   - motion durations and easing
-  - a scrim colour (`rgba(0,0,0,0.4)` in `components/BottomSheet.tsx` and `components/NavDrawer.tsx`)
+  - a scrim colour (`rgba(0,0,0,0.4)` in `components/BottomSheet.tsx` and `components/navigation/NavDrawer.tsx`)
 - **`FilledButton`**: `paddingVertical: 14` is off the scale.
 - **Weights and radii**:
   - `fontWeight` `'700'` (13 uses) and `'800'` (2).
@@ -273,15 +273,12 @@ Fix these when you are already in the file (section 2), then delete the line.
   - `app/(tabs)/words/breakdown.tsx`
 - **Section gaps** off the rule in section 3: My words (`sm`), Saved lines (`xs`), a pattern page (`lg`, `Spacing.md + 4`).
 - **Targets under 44** with no `hitSlop`:
-  - `minHeight` 36–40 in `compare.tsx`, `words/index.tsx`, `journey/index.tsx`, `practice/[literal].tsx`
+  - `minHeight` 36–40 in `compare.tsx`, `words/index.tsx`, `journey/index.tsx`, `practice/[literal].tsx`, `StrokePlayer.tsx`
   - `ListSearchResults.tsx` 32
   - the 26–28 wide row badges in the drills
 - **Press opacity**: a literal 0.5 in `app/(tabs)/kanji/[literal].tsx` and `app/(tabs)/words/breakdown.tsx`.
-- **Glyphs in text**: `✓` (`kanji/[literal].tsx`, `WordListRow.tsx`), `★` (My words' hint), `＋` ("＋ New list…").
+- **Glyphs in text**: `✓` (`WordListRow.tsx`), `＋` ("＋ New list…").
 - **`components/KanjiGridCard.tsx`**: icon size 12 and stroke 3.
-- **Copy**:
-  - "Practice Stroke Order" (title case, `kanji/[literal].tsx`).
-  - "Nice work!" (`trouble.tsx`).
 - **Empty states**: no shared empty-state piece. Each screen has its own `styles.empty`, and a shared one would hold the rule in section 7.
 - **Too much text** (section 7, "Say less"): the pass of November 2026 covered every screen. Left as they are: the journey's story text (`app/journey/index.tsx`, the postcards) and the grammar content of the Lessons pages. New text follows section 7.
 - **iPad**: reading pages have no text measure.

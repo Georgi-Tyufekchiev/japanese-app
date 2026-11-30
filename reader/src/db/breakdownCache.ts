@@ -28,6 +28,10 @@ function open(): Promise<IDBDatabase> {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+  // A failed open is not kept: the next call tries again.
+  opening.catch(() => {
+    opening = null;
+  });
   return opening;
 }
 

@@ -24,11 +24,11 @@
 }
 
 .amber-text {
-  color: var(--amber);
+  color: var(--amber-text);
 }
 
 .hint a {
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 /* Data */
@@ -56,7 +56,7 @@
 
 /* Shared bits */
 .na {
-  color: var(--amber);
+  color: var(--amber-text);
 }
 
 .no {
@@ -68,7 +68,7 @@
   padding: 0 var(--space-sm);
   border-radius: var(--radius-sm);
   background: var(--amber-soft);
-  color: var(--amber);
+  color: var(--amber-text);
   font-size: var(--text-sm);
 }
 
@@ -82,7 +82,7 @@
   border: none;
   border-radius: 50%;
   background: transparent;
-  color: var(--indigo);
+  color: var(--indigo-text);
   cursor: pointer;
   vertical-align: middle;
   position: relative;
@@ -139,7 +139,7 @@ kbd {
 }
 
 .card-note {
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 /* A card that keeps slipping: its note to edit and what it gets mixed up with, above the back. */
@@ -155,7 +155,7 @@ kbd {
 
 .slipping-title {
   margin: 0;
-  color: var(--amber);
+  color: var(--amber-text);
   font-weight: 600;
   font-size: var(--text-sm);
 }
@@ -287,7 +287,7 @@ kbd {
 .tool.on {
   border-color: var(--indigo);
   background: var(--indigo-soft);
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 .tool:disabled {
@@ -377,12 +377,12 @@ kbd {
 
 .board-counter.sage {
   border-color: var(--sage);
-  color: var(--sage);
+  color: var(--sage-text);
 }
 
 .board-counter.amber {
   border-color: var(--amber);
-  color: var(--amber);
+  color: var(--amber-text);
 }
 
 .board-feedback {
@@ -392,11 +392,11 @@ kbd {
 }
 
 .board-feedback.ok {
-  color: var(--sage);
+  color: var(--sage-text);
 }
 
 .board-feedback.look {
-  color: var(--amber);
+  color: var(--amber-text);
 }
 
 .board-note {
@@ -640,7 +640,7 @@ kbd {
   border: 1px solid var(--amber);
   border-radius: var(--radius-sm);
   background: none;
-  color: var(--amber);
+  color: var(--amber-text);
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
@@ -651,7 +651,7 @@ kbd {
 }
 
 .saved-line-source a {
-  color: var(--indigo);
+  color: var(--indigo-text);
   text-decoration: none;
 }
 
@@ -664,7 +664,7 @@ kbd {
   padding: 0;
   border: none;
   background: none;
-  color: var(--indigo);
+  color: var(--indigo-text);
   font: inherit;
   cursor: pointer;
 }
@@ -855,7 +855,7 @@ kbd {
 
 /* The star before an English line the AI wrote (saved lines, card backs), and before an AI-written example's English. */
 .ai-mark {
-  color: var(--amber);
+  color: var(--amber-text);
   font-style: normal;
 }
 

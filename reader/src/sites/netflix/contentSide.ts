@@ -81,6 +81,8 @@ export function startNetflix(ctx: ContentScriptContext): void {
   });
 
   const on = () => useOverlay.getState().enabled === true;
+  // Bumped when the overlay is switched off, so a read still going for the same video stops (and stays stopped if it is switched on again).
+  let readEpoch = 0;
   const onNavigate = () => {
     const next = videoIdOf(location.href);
     if (next === videoId) return;
@@ -102,6 +104,7 @@ export function startNetflix(ctx: ContentScriptContext): void {
   const unsubscribe = useOverlay.subscribe((state, previous) => {
     if (state.enabled === previous.enabled) return;
     if (state.enabled === false) {
+      readEpoch += 1;
       hideNativeCaptions(false);
       resetFile();
       useOverlay.setState({ status: videoId ? { kind: 'off' } : { kind: 'idle' }, cues: [], lines: [], knowledge: {}, index: -1, popup: null, explained: null, ...NO_ENGLISH });
@@ -148,8 +151,9 @@ export function startNetflix(ctx: ContentScriptContext): void {
       hideNativeCaptions(cues.length > 0);
       follow();
       const forVideo = videoId;
+      const epoch = readEpoch;
       const started = performance.now();
-      void readTrack(cues, false, () => videoId === forVideo && siteTrackWanted()).then(() => log(`words read in ${Math.round(performance.now() - started)} ms`));
+      void readTrack(cues, false, () => videoId === forVideo && readEpoch === epoch && on() && siteTrackWanted()).then(() => log(`words read in ${Math.round(performance.now() - started)} ms`));
     } catch (e) {
       const text = e instanceof SubtitleError ? e.message : 'This track could not be read.';
       useOverlay.setState({ status: { kind: 'error', message: text } });

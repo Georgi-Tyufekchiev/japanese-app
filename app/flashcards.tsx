@@ -466,7 +466,7 @@ export default function FlashcardSessionScreen() {
         <View style={styles.headerSpacer} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.card} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.card} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <FlashcardFront key={at} card={card} style={card.intro ? 'read' : style} />
         {showBack || card.intro ? (
           <View style={[styles.divider, { backgroundColor: colors.border }]} />

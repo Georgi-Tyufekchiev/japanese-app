@@ -126,7 +126,7 @@
 }
 
 .popup-na {
-  color: var(--amber);
+  color: var(--amber-text);
 }
 
 .popup-state {
@@ -143,7 +143,7 @@
 
 .popup-state.state-learning {
   background: var(--amber-soft);
-  color: var(--amber);
+  color: var(--amber-text);
 }
 
 .popup-state.state-known {

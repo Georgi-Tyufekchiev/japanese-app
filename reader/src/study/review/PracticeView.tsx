@@ -148,7 +148,7 @@ function PracticePage({ start }: { start: StartRound }) {
               >
                 {wordLists.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {l.name} · {l.wordCount} words
+                    {l.name} · {l.wordCount} {l.wordCount === 1 ? 'word' : 'words'}
                   </option>
                 ))}
               </select>

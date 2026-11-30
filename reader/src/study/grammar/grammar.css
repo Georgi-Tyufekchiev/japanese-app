@@ -247,7 +247,7 @@
   display: block;
   font-family: var(--font-kanji);
   font-size: var(--text-2xl);
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 .kosoado-label {
@@ -361,7 +361,7 @@
 
 .counter-reading.special,
 .number-cell.special .number-reading {
-  color: var(--amber);
+  color: var(--amber-text);
   font-weight: 600;
 }
 
@@ -382,7 +382,7 @@
 .counter-symbol-small {
   font-family: var(--font-kanji);
   font-size: var(--text-lg);
-  color: var(--indigo);
+  color: var(--indigo-text);
 }
 
 .numbers-grid {

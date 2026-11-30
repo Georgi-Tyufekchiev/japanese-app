@@ -45,7 +45,7 @@ Consolidated on 18 November 2026.
 
 ## 2. Built
 
-**KanjiApp** (2.14.0 installed, 2.15.0 built):
+**KanjiApp** (2.21.1 built, to install; 2.14.0 is the last recorded as installed):
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
   the practice sheet (docs/rules.md 5).
 - **Flashcards**: FSRS-6, queues Writing / Kanji / Words, card styles, English → Japanese cards for My words with their own memory,
@@ -71,7 +71,7 @@ Consolidated on 18 November 2026.
   no learner data (`restoreWouldWipe`).
 - **The breakdown and the sentence card**, with spoken forms and card rules for spoken lines (`breakdown.md` 1–4, 7.4,
   7.5).
-- **Data and devices**: backup v15 (lesson notes, `lesson-and-speaking.md` 2.3), Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
+- **Data and devices**: backup v17 (lesson notes from v15, `lesson-and-speaking.md` 2.3), Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
   widgets (`widgets.md`); Pencil detection and text from photos (item 16); the link with Onigi Reader over home Wi-Fi;
   daily results stored and synced.
 - **Streamlining** (KanjiApp 2.17.0, built 23 November 2026; the learner's decisions of 22 November): the queues are
@@ -100,7 +100,7 @@ Consolidated on 18 November 2026.
   `MaxScale` and the type-scale guard, `Section`, VoiceOver fixes, Today and Review rebuilt around one question each, the
   JLPT rings and box ladder on the Kanji tab, sentence-case section titles, no combo badge.
 
-**Onigi Reader** (0.11.0 built, 0.10.0 in use; 0.11.0 reads backup v15, which the link and sync carry):
+**Onigi Reader** (0.12.1 built, to rebuild; 0.10.0 is the last recorded in use; it reads backup v17, which the link and sync carry):
 - **The foundation**: one Chrome extension, the database in an offscreen worker, the security baseline (`pc-reader.md` 6,
   10).
 - **Study**: Today, Practice, Read and watch, Mined lines, Library (Words, Kanji, Grammar, Lists), Stats, Journey, Daily,
@@ -126,17 +126,14 @@ Consolidated on 18 November 2026.
 
 In order. Each line names its model and effort.
 
-1. **Install KanjiApp 2.15.0 and look** (the learner): build the IPA (`ios-sideload.md`), then on one device merge
-   `kanjiapp-lesson-notes.json` (Settings → Backup → Merge a backup file; the other device gets it by sync) and go through
-   the new lines of `testing-checklist.md` (Today's Your lesson, the Lessons tab, the iPad column, the notes, Restore
-   refusing the file). Rebuild Onigi Reader 0.11.0 (`npm run reader:build`, ↻ in `chrome://extensions`). Corrections from
+1. **Install KanjiApp 2.21.1 and check** (the learner): build the IPA (`ios-sideload.md`), then go through the new lines of
+   `testing-checklist.md` and the lesson grammar drill's checks (`grammar-drill.md` Verification). If the lesson notes are
+   not on a device yet, merge `kanjiapp-lesson-notes.json` (Settings → Backup → Merge a backup file; the other device
+   gets it by sync). Rebuild Onigi Reader 0.12.1 (`npm run reader:build`, ↻ in `chrome://extensions`). Corrections from
    use become one step each (Sonnet · medium); the status badge keeps its digits 1–5.
-   - `app/garden/` (the old-link redirects) was deleted in 2.17.0.
-2. **The lesson page, then speaking** (`lesson-and-speaking.md`, then `speaking.md`):
-   - KanjiApp **2.15.0**: the lesson page is built (A1–A3), with the notes and the navigation; bumped, to install
-     (item 1).
-   - Speaking: only cards answered aloud stay (`speaking.md`). The speaking test, Say it, Repeat after me, the Speak
-     section and the AI conversation partner (step 3, A1–A6) were dropped on 30 November 2026 (2.19.0).
+2. **Speaking**: only cards answered aloud stay (`speaking.md`). The speaking test, Say it, Repeat after me, the Speak
+   section and the AI conversation partner (step 3, A1–A6) were dropped on 30 November 2026 (2.19.0). The lesson page
+   (`lesson-and-speaking.md`) is built.
 3. **Grammar notes**: built 19 November 2026 ("Good to know" on the pattern pages of both apps, 185 notes, each backed
    by the learner's Minna no Nihongo 1–12 summaries or Irodori's Grammar Notes; the register of sources and the
    unsourced proposals are in the learner's `.private/`, never committed; notes in our own words and examples; Irodori
@@ -171,14 +168,14 @@ In order. Each line names its model and effort.
    1. Built 19 November 2026: the parser evals that sample sentences by id re-baselined on the PC with `morph.db`, old
       and new dict.db in one step (`example-sentences.md` 4.2). `card-parse`, `grammar-flips` and `questions` give the
       new baselines (the differences are the sample; `breakdown:eval` unchanged); `ai-prompt` waits for Ollama.
-   2. Done 19 November 2026: 2.15.0 bumped (`app.json`, `package.json`); the learner builds the IPA (item 1).
+   2. Each build bumps `app.json` and `package.json` together; the learner builds the IPA (item 1).
    3. The switch to the current **Tatoeba** export (CC BY 2.0 FR), as its own release: an Opus spike (keep the Japanese
       index so `usage`, `word_bigrams` and the `breakdown:eval` sample stay comparable; Tatoeba's proverb tag,
       native-speaker owners and reviews as extra score signals; the bigger grammar pool decided then), then Sonnet.
 3b. **Database performance** (`db-performance.md`): D0–D5 built 19 November 2026. Statements on the seed: Today 39 →
    16, Journey 42 → 17, the flashcard replay 10,952 → 9, the writing replay 3,605 → 7, an import 74,387 → 43; held by
    `dbBudget.integration.test.js`, timings from `npm run db:bench`. Left: D6, the optional spikes on the device
-   (Opus · medium, each needs a build installed by the learner, so it waits for the 2.15.0 install); then the doc's lasting rules move into docs/rules.md
+   (Opus · medium, each needs a build installed by the learner, so it waits for an installed build); then the doc's lasting rules move into docs/rules.md
    constraint 2 and the doc is deleted.
 4. **More sources for Onigi Reader** (`later.md` 5, one at a time):
    1. V12s's two checks in the learner's Chrome (Opus · medium, `v12s`; now also the first real try of the built
@@ -247,17 +244,21 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 |---|---|---|
 | KanjiApp 2.13.0 | English → Japanese practice, Making questions, Connectors | installed |
 | KanjiApp 2.14.0 | "Starting" and no "Box N", the garden removed, spoken forms and card rules (Q7, Q8), lists search, words from a photo, the design pass | installed 19 November 2026 |
-| KanjiApp 2.15.0 | the lesson page and lesson notes (backup v15), grammar notes and patterns, the example-word and sentence work, the kana-only import fix, the Restore guard, the navigation redesign (Lessons tab, Settings gear, Lists under Words, Tricky kanji on Kanji, the iPad column) | built, to install |
-| KanjiApp 2.15.1 | polish from the review of the 2.15.0 screens: Today no longer jumps when the lesson loads, ‹ › on the Lessons hub and the lesson page step in place, a 220 pt iPad column, aligned pattern rows and 44 pt links, a taller notes-example target, Tricky kanji on Kanji as Today's quiet row, a header-button inset and press state for the gear, "Yours" on Words; Restore takes its safety copy only after the file is accepted | built, to install |
+| KanjiApp 2.15.0 | the lesson page and lesson notes (backup v15), grammar notes and patterns, the example-word and sentence work, the kana-only import fix, the Restore guard, the navigation redesign (Lessons tab, Settings gear, Lists under Words, Tricky kanji on Kanji, the iPad column) | built |
+| KanjiApp 2.15.1 | polish from the review of the 2.15.0 screens: Today no longer jumps when the lesson loads, ‹ › on the Lessons hub and the lesson page step in place, a 220 pt iPad column, aligned pattern rows and 44 pt links, a taller notes-example target, Tricky kanji on Kanji as Today's quiet row, a header-button inset and press state for the gear, "Yours" on Words; Restore takes its safety copy only after the file is accepted | built |
 | KanjiApp 2.16.4 | the fixes of 22 November 2026: navigation, ☰ on iPad, readings on screen, 大, antonyms, drills (weakest first, no rare readings) | built |
-| KanjiApp 2.17.0 | the streamlining (three queues, Words search + Yours, a lean Today, one Practice session, `practice_log`, backup v16) and speaking step 2 (Say it, cards aloud, Repeat after me; its new Swift must compile in the IPA build) | built, to install |
-| KanjiApp 2.19.0 | speaking reduced to cards answered aloud: the Speak section, Repeat after me, Say it and the speaking test removed, with their Swift (recording, rendering, Foundation Models) | built, to install |
-| KanjiApp 2.20.0 | a grammar line on word cards (よく / たくさん / 分かる, and every word a pattern names), the refresher a tap away | built, to install |
-| KanjiApp 2.21.0 | the lesson grammar drill (Practise grammar on the lesson page, `practice_log` v24, backup v17), noun and adjective forms everywhere (word page, list review Forms, flashcard voice), "Review these words" in sage | built, to install; rebuild Onigi Reader |
+| KanjiApp 2.17.0 | the streamlining (three queues, Words search + Yours, a lean Today, one Practice session, `practice_log`, backup v16) and speaking step 2 (Say it, cards aloud, Repeat after me; all but the cards aloud removed in 2.19.0) | built |
+| KanjiApp 2.18.0 | sessions count cards, not steps; easier card examples; a compact Lessons tab and the lesson page in four parts; the breakdown weighs kana matches by how the corpus writes a word; the kanji of the day rotates through a shuffled pool; dictionary quality checks, の-adjectives and word-class fixes (30 November 2026) | built |
+| KanjiApp 2.19.0 | speaking reduced to cards answered aloud: the Speak section, Repeat after me, Say it and the speaking test removed, with their Swift (recording, rendering, Foundation Models) | built |
+| KanjiApp 2.20.0 | a grammar line on word cards (よく / たくさん / 分かる, and every word a pattern names), the refresher a tap away | built |
+| KanjiApp 2.21.0 | the lesson grammar drill (Practise grammar on the lesson page, `practice_log` v24, backup v17), noun and adjective forms everywhere (word page, list review Forms, flashcard voice), "Review these words" in sage | built |
+| KanjiApp 2.21.1 | audit fixes: AI English in grammar examples marked ✦ (phone and PC), practice screen no longer spins on a missing kanji, VoiceOver announces feedback, note Save on the first tap, deletes and their tombstones in one transaction | built, to install; rebuild Onigi Reader |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
-| Onigi Reader 0.11.0 | backup v15 (lesson notes) and the link / sync format that carries it | built, to rebuild |
+| Onigi Reader 0.11.0 | backup v15 (lesson notes) and the link / sync format that carries it | built |
+| Onigi Reader 0.12.0 | the Data page credits Tatoeba for example sentences and Tanaka for word counts | 20 November 2026; built |
+| Onigi Reader 0.12.1 | audit fixes: switching the overlay off stops a read in progress, a late AI answer only lands on its own line, Shift retries after a failed message, the breakdown cache retries a failed open, no leaked port, "1 day" singulars, small coloured text in the `*-text` shades | built, to rebuild |
 
 To release:
 - **Onigi Reader**: bump `reader/package.json`.
@@ -267,8 +268,8 @@ To release:
 
 - The breakdown splits all-kana sentences less reliably (no kanji to anchor words), and on the phone names come out as
   unknown. Onigi Reader has the parser and the names dictionary (`breakdown.md` 6, `pc-sources.md` V11).
-- `services/db/queries.ts` (about 1,000 lines) should be split by area when it is next touched.
-- `assets/dict.db` (about 37 MB) is committed on every rebuild and grows the git history; Git LFS or building it in CI
+- `services/db/queries.ts` (about 1,100 lines) should be split by area when it is next touched.
+- `assets/dict.db` (about 58 MB) is committed on every rebuild and grows the git history; Git LFS or building it in CI
   would fix that.
 - Nothing is measured on the device yet: the speed of a 30-line breakdown, the first-launch dictionary copy. The
   database's hot paths are measured on the PC only (`db-performance.md` 1).

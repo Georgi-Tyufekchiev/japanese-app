@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Eraser, Eye, EyeOff, Grid2x2, PencilLine, Undo2, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { Circle, G, Path } from 'react-native-svg';
 
 import { Fonts, IconSize, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
@@ -76,6 +76,11 @@ export function WritingBoard({
     [revealed, strokeFeedback, strokes, strokePaths],
   );
   const feedbackLine = feedback ? describeFeedback(feedback) : null;
+  // VoiceOver ignores accessibilityLiveRegion (Android only), so a new line is announced.
+  const feedbackText = feedbackLine?.text;
+  useEffect(() => {
+    if (feedbackText) AccessibilityInfo.announceForAccessibility(feedbackText);
+  }, [feedbackText]);
   const flagged = feedback ? [...new Set(feedback.issues.map((issue) => issue.reference))] : [];
 
   const expected = strokePaths.length;

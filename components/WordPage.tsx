@@ -196,7 +196,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   ];
 
   return (
-    <ScrollView ref={scrollRef} style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+    <ScrollView ref={scrollRef} style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.top}>
         <View style={styles.header}>
           {kana ? (

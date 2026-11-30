@@ -21,7 +21,15 @@ export default defineContentScript({
       // Shift in a field is for capitals.
       if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
       asked = true;
-      void browser.runtime.sendMessage({ type: INJECT_MESSAGE }).catch(() => undefined);
+      // A message that could not be sent (the worker was unreachable, the extension was reloaded) is asked again on the next Shift.
+      const failed = () => {
+        asked = false;
+      };
+      try {
+        void browser.runtime.sendMessage({ type: INJECT_MESSAGE }).catch(failed);
+      } catch {
+        failed();
+      }
     };
     window.addEventListener(
       'mousemove',

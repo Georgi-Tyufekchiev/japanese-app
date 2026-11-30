@@ -234,7 +234,7 @@ function TodayPage({ start }: { start: StartRound }) {
             )}
             <p className="td-facts muted">
               Done today: {plan.done.writing} writing · {plan.done.flashcards} cards · Streak {plan.streak.days}{' '}
-              {plan.streak.days === 0 ? '' : plan.streak.activeToday ? 'days' : 'days, not yet today'}
+              {plan.streak.days === 0 ? '' : `${plan.streak.days === 1 ? 'day' : 'days'}${plan.streak.activeToday ? '' : ', not yet today'}`}
             </p>
           </section>
 

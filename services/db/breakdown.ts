@@ -11,6 +11,7 @@ import { BREAKDOWN_HISTORY_LIMIT } from './backupFormat';
 import { getDatabase } from './connection';
 import { lookupNames } from './names';
 import { recordDeletion } from './tombstones';
+import { runInTransactionAsync } from './transaction';
 import { toWord } from './queries';
 
 export interface BreakdownKanji {
@@ -318,8 +319,9 @@ export async function getBreakdownHistory(): Promise<HistoryEntry[]> {
 }
 
 export async function deleteFromBreakdownHistory(id: number): Promise<void> {
-  const db = getDatabase();
-  const row = await db.getFirstAsync<{ text: string }>('SELECT text FROM breakdown_history WHERE id = ?', id);
-  await db.runAsync('DELETE FROM breakdown_history WHERE id = ?', id);
-  if (row) await recordDeletion(db, 'history', row.text);
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    const row = await txn.getFirstAsync<{ text: string }>('SELECT text FROM breakdown_history WHERE id = ?', id);
+    await txn.runAsync('DELETE FROM breakdown_history WHERE id = ?', id);
+    if (row) await recordDeletion(txn, 'history', row.text);
+  });
 }

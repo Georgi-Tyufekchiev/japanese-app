@@ -19,11 +19,13 @@ export function apiClient() {
   const pending = new Map<number, Pending>();
 
   const connect = (): Promise<void> => {
+    let opened: Browser.runtime.Port | null = null;
     ready ??= (async () => {
       await browser.runtime.sendMessage({ type: ENSURE_DB });
-      const opened = browser.runtime.connect({ name: DB_PORT });
+      const mine = browser.runtime.connect({ name: DB_PORT });
+      opened = mine;
       await new Promise<void>((resolve, reject) => {
-        opened.onMessage.addListener((message: PortMessage) => {
+        mine.onMessage.addListener((message: PortMessage) => {
           if ('kind' in message) {
             if (message.status.kind === 'ready') resolve();
             else reject(new Error(message.status.kind === 'failed' ? message.status.message : 'The database is busy.'));
@@ -35,7 +37,7 @@ export function apiClient() {
           if (message.ok) call.resolve(message.value);
           else call.reject(new Error(message.error));
         });
-        opened.onDisconnect.addListener(() => {
+        mine.onDisconnect.addListener(() => {
           port = null;
           ready = null;
           for (const call of pending.values()) call.reject(new Error(CLOSED));
@@ -43,9 +45,11 @@ export function apiClient() {
           reject(new Error(CLOSED));
         });
       });
-      port = opened;
+      port = mine;
     })().catch((error: unknown) => {
       ready = null;
+      // A busy or failed database leaves no port behind to pile up on every later call.
+      opened?.disconnect();
       throw error;
     });
     return ready;

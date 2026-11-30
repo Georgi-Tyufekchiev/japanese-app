@@ -16,7 +16,15 @@ export function ExampleBlock({ example, onOpen }: { example: PatternExample; onO
       style={({ pressed }) => [styles.example, { borderBottomColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       <SentencePieces pieces={example.breakdown.pieces} fontSize={Type.lg} highlight={example.highlight} />
-      {example.english ? <Text style={[styles.english, { color: colors.textSecondary }]}>{example.english}</Text> : null}
+      {example.english ? (
+        <Text
+          style={[styles.english, { color: colors.textSecondary }]}
+          accessibilityLabel={example.englishAi ? `Translated by the AI on the PC, it may be wrong: ${example.english}` : undefined}
+        >
+          {example.englishAi ? <Text style={{ color: colors.amberText }}>✦ </Text> : null}
+          {example.english}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }

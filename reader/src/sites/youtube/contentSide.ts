@@ -112,6 +112,8 @@ export function startYouTube(ctx: ContentScriptContext): void {
     videoId && window.postMessage({ bridge: BRIDGE, from: 'content', kind, videoId } satisfies ToPage, location.origin);
 
   const on = () => useOverlay.getState().enabled === true;
+  // Bumped when the overlay is switched off, so a read still going for the same video stops (and stays stopped if it is switched on again).
+  let readEpoch = 0;
   const onNavigate = () => {
     const next = videoIdOf(location.href);
     if (next === videoId) return;
@@ -135,6 +137,7 @@ export function startYouTube(ctx: ContentScriptContext): void {
   const unsubscribe = useOverlay.subscribe((state, previous) => {
     if (state.enabled === previous.enabled) return;
     if (state.enabled === false) {
+      readEpoch += 1;
       send('restore');
       songs.onVideo(null);
       hideNativeCaptions(false);
@@ -184,8 +187,9 @@ export function startYouTube(ctx: ContentScriptContext): void {
       hideNativeCaptions(cues.length > 0);
       follow();
       const forVideo = videoId;
+      const epoch = readEpoch;
       const started = performance.now();
-      void readTrack(cues, message.asr, () => videoId === forVideo && siteTrackWanted()).then(() =>
+      void readTrack(cues, message.asr, () => videoId === forVideo && readEpoch === epoch && on() && siteTrackWanted()).then(() =>
         log(`words read in ${Math.round(performance.now() - started)} ms`),
       );
     } catch (e) {

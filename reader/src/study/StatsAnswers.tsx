@@ -166,7 +166,7 @@ function KeepingBlock({ keeping }: { keeping: KeepingUpAnswer }) {
   const { ahead } = keeping;
   const next = ahead
     ? `Next two weeks: ${ahead.minutesPerDay !== null ? `${minutesPhrase(ahead.minutesPerDay)} a day (` : ''}${
-        ahead.min === ahead.max ? `${ahead.min} reviews` : `${ahead.min} to ${ahead.max} reviews`
+        ahead.min === ahead.max ? `${ahead.min} ${ahead.min === 1 ? 'review' : 'reviews'}` : `${ahead.min} to ${ahead.max} reviews`
       }${ahead.minutesPerDay !== null ? ')' : ' a day'}.`
     : 'Nothing scheduled for two weeks.';
   return (

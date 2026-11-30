@@ -18,10 +18,10 @@ function statusText(status: OverlayStatus): string {
     case 'no-japanese':
       return `${status.tracks ? 'No Japanese subtitles in this video' : 'This video has no subtitles'}: drop a subtitle file on it`;
     case 'reading':
-      return `日本語${status.asr ? ' (auto-generated)' : ''} · reading ${status.lines} lines…`;
+      return `日本語${status.asr ? ' (auto-generated)' : ''} · reading ${status.lines} ${status.lines === 1 ? 'line' : 'lines'}…`;
     case 'loaded': {
       const known = status.words > 0 ? Math.round((status.known / status.words) * 100) : 0;
-      return `日本語${status.asr ? ' (auto-generated)' : ''} · ${status.lines} lines · ${known}% of ${status.words} words known`;
+      return `日本語${status.asr ? ' (auto-generated)' : ''} · ${status.lines} ${status.lines === 1 ? 'line' : 'lines'} · ${known}% of ${status.words} words known`;
     }
     case 'error':
       return status.message;
