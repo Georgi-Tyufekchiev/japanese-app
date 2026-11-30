@@ -153,7 +153,8 @@ In order. Each line names its model and effort.
      kanji of the grammar text (`RubyNote`, `stripRuby`; readings from the dictionary breakdown plus the sourced rules
      in `utils/grammarReadings.ts`; `npm run grammar:furigana`, `grammarFurigana.test.ts`). Left: the learner checks the
      context readings (`.private/grammar-furigana-check.md`); levels and four unsourced points wait for the learner's
-     notes; then the grammar drill design (it changes the "no grammar drills" choice below).
+     notes. The grammar drill is designed (`grammar-drill.md`, the learner's decisions of 30 November 2026; not
+     built): it changes the "no grammar drills" choice below when built.
 3a. **Example words and sentences** (reviews in the learner's `.private/`; the learner's decisions of 19 November 2026:
    words show their own level, card backs rotate, word pages show 5, proverbs tagged, casual commands kept at −5, the
    three close-reading grammar notes kept). Built: sentences keyed on their own Tanaka id; a kanji's words by
