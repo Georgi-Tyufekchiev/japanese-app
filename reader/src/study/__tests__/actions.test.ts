@@ -66,9 +66,9 @@ describe('a round asked of Today or Practice', () => {
 
   it('is taken once, and only while it is fresh', () => {
     const { ask, take } = useRoundRequest.getState();
-    ask('main', 'Flashcards');
+    ask('main', 'Kanji');
     const request = take();
-    expect(request).toMatchObject({ round: 'main', what: 'Flashcards' });
+    expect(request).toMatchObject({ round: 'main', what: 'Kanji' });
     expect(take()).toBeNull();
     ask('writing', 'Writing');
     expect(take(Date.now() + REQUEST_TTL_MS + 1000)).toBeNull();

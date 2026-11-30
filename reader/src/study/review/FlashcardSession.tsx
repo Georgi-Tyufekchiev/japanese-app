@@ -274,7 +274,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
     ...(card.produce ? productionScheduling : scheduling),
     seed: flashcardSeed(storedKind(card.kind, card.produce), card.refId),
   });
-  const label = card.intro ? 'New' : practice ? 'Practice' : running.deck === 'mine' ? 'My words' : 'Flashcards';
+  const label = card.intro ? 'New' : practice ? 'Practice' : running.deck === 'mine' ? 'My words' : 'Kanji';
 
   return (
     <div className="session">
@@ -499,8 +499,8 @@ function Summary({
                 : start.kind === 'mix'
                 ? 'Nothing to mix yet'
                 : start.deck === 'mine'
-                ? 'No My words due'
-                : 'No flashcards due'
+                ? 'No words due'
+                : 'No kanji due'
             : practiceRound
               ? 'Practice complete'
               : start.kind === 'slipping'

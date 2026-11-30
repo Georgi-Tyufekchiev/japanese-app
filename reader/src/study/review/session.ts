@@ -43,7 +43,7 @@ export function cardsAhead(round: Round): Flashcard[] {
   return ahead.filter((card, i) => ahead.findIndex((other) => cardKey(other) === cardKey(card)) === i);
 }
 
-/** A practice rating (Missed / Knew it) rather than the four FSRS ratings. */
+/** A practice rating (Forgot / Fine) rather than the four FSRS ratings. */
 export const isPractice = (round: Round, card: Flashcard) => round.mode === 'practice' || card.practice === true;
 
 /**

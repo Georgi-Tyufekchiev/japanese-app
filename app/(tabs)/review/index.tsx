@@ -3,7 +3,7 @@ import { ChevronDown, Layers, ListFilter, Pencil, RotateCcw, Settings2, Shuffle,
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { FadeIn } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
@@ -11,7 +11,6 @@ import { PracticeSheet } from '@/components/review/PracticeSheet';
 import { QueueRow } from '@/components/review/QueueRow';
 import { ReviewRow } from '@/components/review/ReviewRow';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
-import { Section } from '@/components/Section';
 import { Fonts, HEADER_BUTTON_INSET, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
@@ -23,8 +22,6 @@ import {
   getReviewQueues,
   getReviewWritingQueues,
   getTroubleKanji,
-  getUiSettings,
-  updateUiSettings,
   updateWritingSettings,
   type ReviewQueues,
 } from '@/services/db';
@@ -41,7 +38,6 @@ interface ReviewState extends ReviewQueues {
   /** How many words are in My words (the tile shows once there are any). */
   myWordsCount: number;
   trouble: TroubleKanji[];
-  showIntro: boolean;
   /** The Practice sheet's remembered choices, for the Practice row. */
   practice: DrillSettings;
 }
@@ -49,7 +45,7 @@ interface ReviewState extends ReviewQueues {
 const FADE_STEP = 40;
 
 /**
- * Review, "what can I practise?": a cheerful headline, today's queues (Writing, Kanji, Words) as rows, then one
+ * Review, "what can I practise?": a cheerful headline, today's queues (Writing, Kanji, My words) as rows, then one
  * Practice row (it opens the Practice sheet, docs/practice.md) with tricky kanji and cards that keep slipping under
  * it when there are any. Writing progress (the box ladder) and the JLPT rings live at the top of the Kanji tab.
  * Settings live behind the gear.
@@ -92,18 +88,17 @@ export default function ReviewScreen() {
     useCallback(() => {
       let active = true;
       (async () => {
-        const [lists, practice, myWordsCount, trouble, ui] = await Promise.all([
+        const [lists, practice, myWordsCount, trouble] = await Promise.all([
           getCustomLists(),
           getDrillSettings(),
           countMyWords(),
           getTroubleKanji(),
-          getUiSettings(),
         ]);
         // The saved list by name; one that is gone falls back to all kanji (as Today counts it).
         const queues = await getReviewQueues(lists);
         if (active) {
           listsRef.current = lists;
-          setState({ ...queues, lists, myWordsCount, trouble, showIntro: !ui.reviewIntroDismissed, practice });
+          setState({ ...queues, lists, myWordsCount, trouble, practice });
         }
       })().catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
       return () => {
@@ -134,10 +129,6 @@ export default function ReviewScreen() {
       .then((settings) => getReviewWritingQueues(settings, listsRef.current))
       .then((writing) => setState((current) => (current ? { ...current, ...writing } : current)))
       .catch(failed);
-  };
-  const setIntroDismissed = (reviewIntroDismissed: boolean) => {
-    setState((current) => (current ? { ...current, showIntro: !reviewIntroDismissed } : current));
-    updateUiSettings({ reviewIntroDismissed }).catch(failed);
   };
 
   const sourceKey = state ? encodeWritingSource(state.source) : 'all';
@@ -172,7 +163,10 @@ export default function ReviewScreen() {
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <FadeIn style={styles.headline}>
-        <Text style={[styles.headlineJa, { color: colors.text }]}>{headline.ja}</Text>
+        <View style={styles.headlineRow}>
+          <Text style={[styles.headlineJa, { color: colors.text }]}>{headline.ja}</Text>
+          <InfoButton title="How reviewing works" text={REVIEW_INFO} />
+        </View>
         <Text style={[styles.headlineEn, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
           {state && writingLeft + cardsLeft + myLeft > 0
             ? `${writingLeft + cardsLeft + myLeft} to review today · about ${minutes} min`
@@ -180,34 +174,6 @@ export default function ReviewScreen() {
           {waiting > 0 ? ` · ${waiting} wait for tomorrow` : ''}
         </Text>
       </FadeIn>
-
-      {state?.showIntro ? (
-        <Section title="How reviewing works">
-          <IntroLine
-            title="Writing review"
-            body="Write each kanji from its meaning, then check yourself."
-          />
-          <IntroLine
-            title="Kanji"
-            body="Recall a kanji you started, then rate how well you knew it."
-          />
-          <IntroLine
-            title="Words"
-            body="Words you add or put in a list, with their own daily limit."
-          />
-          <IntroLine
-            title="Practice"
-            body="Extra practice whenever you like. It never moves kanji up."
-          />
-          <FilledButton
-            label="Got it"
-            variant="outline"
-            size="small"
-            onPress={() => setIntroDismissed(true)}
-            style={styles.gotIt}
-          />
-        </Section>
-      ) : null}
 
       {/* Today's queues: one row each; the writing review's source chip sits under its row, a button of its own. */}
       <FadeIn delay={FADE_STEP} style={styles.queues}>
@@ -273,7 +239,7 @@ export default function ReviewScreen() {
           state.myWordsCount > 0 ? (
             <QueueRow
               icon={Star}
-              title="Words"
+              title="My words"
               accent="amber"
               left={myLeft}
               detail={`${myDue} due · ${myNew} new · ${state.myWordsCount} words`}
@@ -285,7 +251,7 @@ export default function ReviewScreen() {
           ) : (
             <QueueRow
               icon={Star}
-              title="Words"
+              title="My words"
               accent="amber"
               left={null}
               detail="No words yet"
@@ -352,10 +318,6 @@ export default function ReviewScreen() {
       <ReviewSettingsSheet
         visible={settingsOpen}
         onChanged={() => setQueuesRevision((r) => r + 1)}
-        onShowIntro={() => {
-          setSettingsOpen(false);
-          setIntroDismissed(false);
-        }}
         onClose={() => setSettingsOpen(false)}
       />
       <PracticeCountSheet
@@ -376,15 +338,12 @@ export default function ReviewScreen() {
   );
 }
 
-function IntroLine({ title, body }: { title: string; body: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.introLine}>
-      <Text style={[styles.introTitle, { color: colors.text }]}>{title}</Text>
-      <Text style={[styles.introBody, { color: colors.textSecondary }]}>{body}</Text>
-    </View>
-  );
-}
+const REVIEW_INFO = [
+  'Writing: write each kanji from its meaning, then check yourself.',
+  'Kanji: recall a kanji you started, then rate how well you knew it.',
+  'My words: words you add or put in a list, with their own daily limit.',
+  'Practice: extra practice whenever you like. It never moves kanji up.',
+];
 
 const styles = StyleSheet.create({
   content: {
@@ -398,6 +357,11 @@ const styles = StyleSheet.create({
   headline: {
     gap: 2,
     paddingTop: Spacing.xs,
+  },
+  headlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   headlineJa: {
     fontFamily: Fonts.kanji,
@@ -459,20 +423,5 @@ const styles = StyleSheet.create({
   },
   rows: {
     gap: Spacing.xs,
-  },
-  introLine: {
-    gap: 2,
-  },
-  introTitle: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-  },
-  introBody: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 20,
-  },
-  gotIt: {
-    alignSelf: 'flex-start',
   },
 });

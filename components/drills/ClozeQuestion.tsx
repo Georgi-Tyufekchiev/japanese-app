@@ -9,6 +9,7 @@ import { RubyText } from '@/components/RubyText';
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
+import { RATING_LABELS } from '@/services/srs/fsrs';
 import type { ClozeItem } from '@/types/review';
 import { MASK, maskKanji } from '@/utils/reviewPrompt';
 
@@ -146,8 +147,8 @@ export function ClozeQuestion({
           <FilledButton label={last ? 'Finish' : 'Next'} color={colors.amber} onPress={onNext} chevron />
         ) : mode === 'write' && revealed ? (
           <View style={styles.row}>
-            <FilledButton label="Missed" color={colors.vermilion} onPress={() => answer(false)} style={styles.grow} />
-            <FilledButton label="Got it" color={colors.sage} onPress={() => answer(true)} style={styles.grow} />
+            <FilledButton label={RATING_LABELS.again} color={colors.vermilion} onPress={() => answer(false)} style={styles.grow} />
+            <FilledButton label={RATING_LABELS.good} color={colors.sage} onPress={() => answer(true)} style={styles.grow} />
           </View>
         ) : mode === 'write' ? (
           <View style={styles.row}>

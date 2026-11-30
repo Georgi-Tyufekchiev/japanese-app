@@ -174,7 +174,7 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
               act(() => removeMyWord(id));
           }}
         >
-          ★ {mine ? 'My words' : 'Add to My words'}
+          {mine ? 'My words' : 'Add to My words'}
         </button>
         <select className="button quiet small" value="" aria-label="Add to a list" onChange={(e) => addToList(e.target.value)}>
           <option value="">Add to list…</option>

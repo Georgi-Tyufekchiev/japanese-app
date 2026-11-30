@@ -219,7 +219,7 @@ function KanjiDetailsPane({
         </div>
         <p className="muted">
           {leitnerDescription(kanji.leitnerBox)}
-          {kanji.isTrouble && <span className="badge"> ◎ Tricky kanji: {kanji.misses} misses</span>}
+          {kanji.isTrouble && <span className="badge"> Tricky kanji · {kanji.misses} misses</span>}
         </p>
         {kanji.leitnerBox !== 5 && (
           <div>

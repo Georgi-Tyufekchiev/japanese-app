@@ -125,7 +125,7 @@ export function FilterSheet<K extends string>({
       headerAction={
         anyActive ? (
           <Pressable onPress={onClearAll} hitSlop={8} accessibilityRole="button">
-            <Text style={[styles.clear, { color: colors.vermilionText }]}>Clear all</Text>
+            <Text style={[styles.clear, { color: colors.textSecondary }]}>Clear all</Text>
           </Pressable>
         ) : null
       }

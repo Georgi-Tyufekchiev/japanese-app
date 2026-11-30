@@ -8,6 +8,7 @@ import { RubyWord } from '@/components/RubyWord';
 import { Fonts, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
+import { RATING_LABELS } from '@/services/srs/fsrs';
 import type { CompoundItem } from '@/types/review';
 import { compoundSteps, kanjiReadingInWord, type CompoundStep } from '@/utils/drills';
 
@@ -167,8 +168,8 @@ export function CompoundQuestion({ item, header, last, onAnswer, onNext }: Quest
           <FilledButton label={last ? 'Finish' : 'Next'} color={colors.amber} onPress={onNext} chevron />
         ) : revealed ? (
           <View style={styles.row}>
-            <FilledButton label="Missed" color={colors.vermilion} onPress={() => grade(false)} style={styles.grow} />
-            <FilledButton label="Got it" color={colors.sage} onPress={() => grade(true)} style={styles.grow} />
+            <FilledButton label={RATING_LABELS.again} color={colors.vermilion} onPress={() => grade(false)} style={styles.grow} />
+            <FilledButton label={RATING_LABELS.good} color={colors.sage} onPress={() => grade(true)} style={styles.grow} />
           </View>
         ) : (
           <FilledButton

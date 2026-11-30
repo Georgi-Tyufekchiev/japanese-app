@@ -255,7 +255,7 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
           <h3 className="section-title">Words · {words.length}</h3>
           {words.length > 0 && (
             <button className="link" onClick={() => void act(() => addListToMyWords(list.id), (n) => `${String(n)} added to My words.`)}>
-              ★ Add all to My words
+              Add all to My words
             </button>
           )}
         </header>

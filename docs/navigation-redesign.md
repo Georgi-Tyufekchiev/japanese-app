@@ -22,7 +22,7 @@ beside the writing canvas.
 | Lessons (`GraduationCap`) | Where am I in the course, and what is in it? | the hub (`/lessons`), the lesson page `/lessons/[n]`, grammar by level and pattern pages, the reference pages |
 | Kanji (`BookOpen`) | Where am I with the kanji? | search, filter, Select; `KanjiProgress` (rings, box ladder, **Tricky kanji** row); the grid; kanji pages, `/kanji/trouble` |
 | Words (`Languages`) | What does this word mean, and which words are mine? | search (Kind, Word level) and breakdown button; **Yours**: My words, Lists (`/words/lists/…`), Saved lines (when any); no browse; word pages; `/words/breakdown` |
-| Review (`RefreshCcw`) | What can I practise? | the queues (Writing, Kanji, Words), one Practice row (`PracticeSheet` → `/practice-session`, `docs/practice.md`), Tricky kanji / keeps slipping, Review settings |
+| Review (`RefreshCcw`) | What can I practise? | the queues (Writing, Kanji, My words), one Practice row (`PracticeSheet` → `/practice-session`, `docs/practice.md`), Tricky kanji / keeps slipping, Review settings |
 
 Outside the tabs: `/session`, `/flashcards`, `/practice/[literal]`, `/sheet/[literal]`, `/drills/*`
 (full-screen modals); `/journey`, `/journey/postcard/[station]`, `/journey/gifts`.

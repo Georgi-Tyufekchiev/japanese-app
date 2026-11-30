@@ -390,7 +390,7 @@ export default function KanjiDetailScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Delete sentence"
                   >
-                    <Trash color={colors.vermilion} size={IconSize.md} />
+                    <Trash color={colors.textSecondary} size={IconSize.md} />
                   </Pressable>
                 </View>
               </View>

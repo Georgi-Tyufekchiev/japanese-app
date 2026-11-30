@@ -148,10 +148,10 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
     { key: 'known', label: 'Known', icon: Check, accent: colors.sage, text: colors.sageText, onPress: () => known(true) },
     { key: 'unknown', label: 'Not known', icon: X, accent: colors.textSecondary, text: colors.textSecondary, onPress: () => known(false) },
     context.kind === 'mine'
-      ? { key: 'remove', label: 'Remove', icon: Trash2, accent: colors.vermilion, text: colors.vermilionText, onPress: remove }
+      ? { key: 'remove', label: 'Remove', icon: Trash2, accent: colors.textSecondary, text: colors.textSecondary, onPress: remove }
       : { key: 'mine', label: 'My words', icon: Star, accent: colors.amber, text: colors.amberText, onPress: toMyWords },
     context.kind === 'list'
-      ? { key: 'remove', label: 'Remove', icon: Trash2, accent: colors.vermilion, text: colors.vermilionText, onPress: remove }
+      ? { key: 'remove', label: 'Remove', icon: Trash2, accent: colors.textSecondary, text: colors.textSecondary, onPress: remove }
       : {
           key: 'list',
           label: 'Add to list',

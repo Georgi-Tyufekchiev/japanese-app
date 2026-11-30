@@ -1,7 +1,7 @@
 # Practice
 
 One Practice row on the Review tab opens one sheet, which starts one shuffled session. The queues schedule (Writing,
-Kanji, Words); Practice is extra and never does a due or new card. The learner's decisions of 22 November 2026; design
+Kanji, My words); Practice is extra and never does a due or new card. The learner's decisions of 22 November 2026; design
 S8a, build S8b (6).
 
 ## 1. The Review tab

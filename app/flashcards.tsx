@@ -449,7 +449,7 @@ export default function FlashcardSessionScreen() {
           >
             {[
               // The queue's name (Today's Study runs Kanji, then Words).
-              isSlipping || isProduce ? null : deck === 'mine' ? 'Words' : 'Kanji',
+              isSlipping || isProduce ? null : deck === 'mine' ? 'My words' : 'Kanji',
               card.intro ? 'New' : mode === 'practice' || card.practice ? 'Practice' : null,
               progress.again ? 'Again' : `${progress.position} / ${progress.total}`,
             ]

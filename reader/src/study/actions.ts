@@ -20,7 +20,7 @@ export interface PaletteAction {
   label: string;
   /** One quiet line after it. */
   detail: string;
-  /** What the round is called when it has nothing to start ("Nothing to start in Flashcards right now"). */
+  /** What the round is called when it has nothing to start ("Nothing to start in Kanji right now"). */
   what: string;
   /** Other words that find it, besides the words of its label. */
   words: readonly string[];
@@ -39,7 +39,7 @@ const round = (id: RoundId, label: string, what: string, detail: string, words: 
 
 /** The rounds, in the order Today and Practice list them. */
 const ROUNDS: readonly PaletteAction[] = [
-  round('main', 'Start flashcards', 'Flashcards', 'Today’s, then practice', ['cards', 'review', 'kanji', 'deck']),
+  round('main', 'Start kanji cards', 'Kanji', 'Today’s, then practice', ['cards', 'flashcards', 'review', 'deck']),
   round('mine', 'Start My words', 'My words', 'Today’s, then practice', ['cards', 'review', 'deck']),
   round('writing', 'Start writing', 'Writing', 'With the pen: today’s, then practice', ['kanji', 'pen', 'review']),
   round('mix', 'Start mixed review', 'Mixed review', 'Kanji and list words together', ['cards', 'practice']),

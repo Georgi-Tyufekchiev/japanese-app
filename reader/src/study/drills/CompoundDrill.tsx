@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { getCompoundDrill } from '@/services/db/drills';
 import { getDrillRequest } from '@/services/db/practice';
+import { RATING_LABELS } from '@/services/srs/fsrs';
 import { leitnerName } from '@/types/kanji';
 import type { CompoundItem, PracticeSource } from '@/types/review';
 import { compoundSteps, kanjiReadingInWord } from '@/utils/drills';
@@ -251,13 +252,13 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
               <div className="rate-bar boxed">
                 <button className="rate-cell rate-again" onClick={() => grade(false)}>
                   <span className="rate-cell-label">
-                    <kbd>1</kbd> Missed
+                    <kbd>1</kbd> {RATING_LABELS.again}
                   </span>
                   <span className="rate-cell-detail">back to {leitnerName(1)}</span>
                 </button>
                 <button className="rate-cell rate-good" onClick={() => grade(true)}>
                   <span className="rate-cell-label">
-                    <kbd>3</kbd> Right
+                    <kbd>3</kbd> {RATING_LABELS.good}
                   </span>
                   <span className="rate-cell-detail">nothing changes</span>
                 </button>

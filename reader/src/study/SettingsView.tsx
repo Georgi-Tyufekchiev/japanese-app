@@ -219,7 +219,7 @@ export function SettingsView() {
             <Setting label="New My words per day">
               <NumberInput value={all.cards.myWordsNewPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ myWordsNewPerDay: n })} />
             </Setting>
-            <Setting label="Most reviews a day" detail="Both decks together · 0: no limit">
+            <Setting label="Most reviews a day" detail="Kanji and My words together · 0: no limit">
               <NumberInput value={all.cards.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => cards({ maxReviewsPerDay: n })} />
             </Setting>
             <Toggle label="Fewer new under a backlog" detail="New cards halve, then stop, while many are due" on={all.cards.newWhenBacklog} onChange={(on) => cards({ newWhenBacklog: on })} />

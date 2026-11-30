@@ -1,4 +1,4 @@
-import { leitnerName, type KanjiDetails, type TroubleKanji } from '@/types/kanji';
+import { leitnerName, TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type KanjiDetails, type TroubleKanji } from '@/types/kanji';
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import type { CustomList } from '@/types/kanji';
 import { getJourneyFacts } from '@/services/db/journey';
@@ -233,8 +233,11 @@ function TodayPage({ start }: { start: StartRound }) {
               </p>
             )}
             <p className="td-facts muted">
-              Done today: {plan.done.writing} writing · {plan.done.flashcards} cards · Streak {plan.streak.days}{' '}
-              {plan.streak.days === 0 ? '' : `${plan.streak.days === 1 ? 'day' : 'days'}${plan.streak.activeToday ? '' : ', not yet today'}`}
+              Done today: {plan.done.writing} writing · {plan.done.flashcards} cards ·{' '}
+              <span className="amber-text">
+                Streak {plan.streak.days}{' '}
+                {plan.streak.days === 0 ? '' : `${plan.streak.days === 1 ? 'day' : 'days'}${plan.streak.activeToday ? '' : ', not yet today'}`}
+              </span>
             </p>
           </section>
 
@@ -423,7 +426,7 @@ function ReviewCalendar({ weeks, streak }: { weeks: CalendarDay[][]; streak: num
       <div className="td-head">
         <h2 className="section-title">Reviews · last {weeks.length} weeks</h2>
         <span className="muted">
-          {total} reviews on {studied} days · streak {streak}
+          {total} reviews on {studied} days · <span className="amber-text">streak {streak}</span>
         </span>
       </div>
       {/* One grid: weekday names in the first column, a column per week, a fixed square per day. */}
@@ -462,7 +465,7 @@ function TrickyKanji({ kanji }: { kanji: TroubleKanji[] }) {
     <section className="td-block tricky">
       <div className="settings-heading">
         <h2 className="section-title">Tricky kanji</h2>
-        <InfoButton label="Tricky kanji">Kanji missed several times while still new.</InfoButton>
+        <InfoButton label="Tricky kanji">Missed {TROUBLE_MIN_MISSES} or more times in {leitnerName(1)} or {leitnerName(TROUBLE_MAX_BOX)}.</InfoButton>
       </div>
       {kanji.length === 0 ? (
         <p className="muted">None right now</p>

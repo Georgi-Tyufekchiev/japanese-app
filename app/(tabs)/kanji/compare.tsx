@@ -105,7 +105,7 @@ function Fact({ label, value, emphasise = false }: { label: string; value: strin
   return (
     <View style={styles.fact}>
       <Text style={[styles.factLabel, { color: colors.textSecondary }]}>{label}</Text>
-      <Text style={[styles.factValue, { color: emphasise ? colors.vermilionText : colors.text }]}>{value}</Text>
+      <Text style={[styles.factValue, { color: emphasise ? colors.amberText : colors.text }]}>{value}</Text>
     </View>
   );
 }

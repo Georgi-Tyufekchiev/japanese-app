@@ -51,15 +51,13 @@ interface ReviewSettingsSheetProps {
   onClose: () => void;
   /** Once the sheet has closed, when a setting was saved while it was open (e.g. to reload what is due). */
   onChanged?: () => void;
-  /** Shows the "How reviewing works" introduction (only where it lives, on the Review tab). */
-  onShowIntro?: () => void;
 }
 
 /**
  * Daily pace and options for writing reviews and flashcards. Loads and saves its own settings, so the
  * Review tab (gear) and Settings (the gear on Today) open the same sheet.
  *
- * Everyday controls sit in three cards, one per review queue (Writing, Kanji, Words). The rest (retention,
+ * Everyday controls sit in three cards, one per review queue (Writing, Kanji, My words). The rest (retention,
  * backlog, English to Japanese pacing, FSRS parameters) is behind one "Advanced" row.
  */
 const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
@@ -78,7 +76,7 @@ function measuredText(measured: { counted: number; rate: number | null } | undef
   return `${what}${Math.round(measured.rate * 100)}%`;
 }
 
-export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }: ReviewSettingsSheetProps) {
+export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSettingsSheetProps) {
   const { colors } = useTheme();
   const [writing, setWriting] = useState<WritingSettings | null>(null);
   const [cards, setCards] = useState<FlashcardSettings | null>(null);
@@ -208,7 +206,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
           action={
             <InfoButton
               title="Lists first"
-              text="Kanji and words of these lists come first in writing, Kanji and Words: due ones, then new ones, then Practice more. When they are done, the rest as usual."
+              text="Kanji and words of these lists come first in writing, Kanji and My words: due ones, then new ones, then Practice more. When they are done, the rest as usual."
             />
           }
         >
@@ -287,7 +285,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         {/* One cap covers both card queues, so it sits once, here under the first of the two. */}
         <SettingRow
           name="Most reviews a day"
-          note="Kanji and Words together"
+          note="Kanji and My words together"
           info="Due cards past this wait for the next day, the weakest first. No limit is the default."
         >
           <Stepper
@@ -302,7 +300,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
         </SettingRow>
       </Card>
 
-      <Card title="Words">
+      <Card title="My words">
         <SettingRow
           name="New words per day"
           info="Words in My words: starred, put in a list or imported. They never take places from kanji cards."
@@ -383,7 +381,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
               />
             </SettingRow>
             <SettingRow
-              name="Kanji and Words"
+              name="Kanji and My words"
               note={
                 measuredText(measured.kanji) || measuredText(measured.word)
                   ? `Remembered over 90 days: ${[measuredText(measured.kanji, 'kanji cards '), measuredText(measured.word, 'word cards ')]
@@ -438,7 +436,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
               />
             </SettingRow>
             <SettingRow
-              name="Kanji and Words"
+              name="Kanji and My words"
               info="While many cards are due, new cards are halved, then stop, until the pile is down. Learn more new still works."
             >
               <Switch
@@ -515,12 +513,6 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged, onShowIntro }
           </Card>
         </>
       ) : null}
-
-      {onShowIntro ? (
-        <Pressable onPress={onShowIntro} accessibilityRole="button" hitSlop={8}>
-          <Text style={[styles.link, { color: colors.indigoText }]}>How reviewing works</Text>
-        </Pressable>
-      ) : null}
     </ReviewSheet>
   );
 }
@@ -547,10 +539,5 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.md,
     fontWeight: '600',
-  },
-  link: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    textAlign: 'center',
   },
 });

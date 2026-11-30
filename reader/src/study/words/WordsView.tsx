@@ -336,7 +336,7 @@ export function WordsView() {
             onDragLeave={() => setDropTarget(null)}
             onDrop={(e) => dropOn(e, 'mine')}
           >
-            ★ My words <span className="muted">{mineCount}</span>
+            My words <span className="muted">{mineCount}</span>
           </button>
           {lists.map((list) => (
             <button
@@ -367,7 +367,7 @@ export function WordsView() {
               Not known
             </button>
             <button className="link" onClick={() => addToMine(selected)}>
-              ★ Add to My words
+              Add to My words
             </button>
             <select value="" aria-label="Add the selected words to a list" onChange={(e) => e.target.value && addToList(e.target.value === 'new' ? 'new' : Number(e.target.value), selected)}>
               <option value="">Add to list…</option>
@@ -508,7 +508,7 @@ export function WordsView() {
               Mark not known
             </li>
             <li role="menuitem" onClick={() => addToMine(menu.ids)}>
-              ★ Add to My words
+              Add to My words
             </li>
             <li className="menu-label">Add to list</li>
             {lists.map((list) => (

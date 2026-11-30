@@ -72,7 +72,7 @@ describe('a flashcard round', () => {
     expect(undone(first.round)).toBeNull();
   });
 
-  it('maps number keys to ratings, with Missed / Knew it in practice', () => {
+  it('maps number keys to ratings, with Forgot / Fine in practice', () => {
     expect(['1', '2', '3', '4', '5'].map((k) => ratingForKey(k, false))).toEqual(['again', 'hard', 'good', 'easy', null]);
     expect(['1', '2', '3', '4'].map((k) => ratingForKey(k, true))).toEqual(['again', 'good', 'good', 'good']);
   });

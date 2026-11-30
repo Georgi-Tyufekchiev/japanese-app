@@ -28,12 +28,12 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Cards answered aloud still work (the item under 2.17.0): the ring follows your voice, a tap stops, "Heard: …".
 
 **2.17.0** (23 November 2026; the installed build must compile the new Swift of `modules/kanji-input`, so look at the IPA workflow first)
-- [ ] **Three queues** (Review tab): Writing, Kanji, Words, each with its own count and action; the header total is their
+- [ ] **Three queues** (Review tab): Writing, Kanji, My words, each with its own count and action; the header total is their
       sum and matches Today. The Kanji queue holds kanji cards only; the Words queue only words that are in My words.
 - [ ] **The app adds no words**: a fresh kanji never brings a word card; a word appears in Words only after ★ Add to My
       words, an import or a photo, or after you put it in a list. Put a word in a list: it shows in My words and the
       Words queue (new, within the daily limit). English → Japanese cards exist only for My words.
-- [ ] **Review settings** are grouped Writing, Kanji, Words, then **Advanced** (retention, backlog, English → Japanese
+- [ ] **Review settings** are grouped Writing, Kanji, My words, then **Advanced** (retention, backlog, English → Japanese
       tuning, FSRS parameters); the limits and new-card counts still change the queues, and nothing from 2.16.4 is lost.
 - [ ] **Words tab**, idle: the search field, the breakdown button and **Yours** (My words, Lists, Saved lines when any);
       no word list underneath, no chips. Search: results appear; **Kind** (Any, Verbs, Adjectives, Nouns, Adverbs) and

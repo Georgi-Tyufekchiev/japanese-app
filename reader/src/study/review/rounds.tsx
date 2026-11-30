@@ -191,7 +191,7 @@ export interface QueueRow {
   queue: Queue;
   title: string;
   detail: string;
-  accent: 'indigo' | 'sage';
+  accent: 'indigo' | 'sage' | 'amber';
   start: () => void;
   practise: () => void;
   learnNew: () => void;
@@ -225,7 +225,7 @@ export function useRounds(start: StartRound, hub: Loaded<Hub>) {
     },
     {
       queue: 'main',
-      title: 'Flashcards',
+      title: 'Kanji',
       detail: 'Started kanji and their words',
       accent: 'sage',
       start: () => start({ kind: 'cards', start: { deck: 'main', kind: 'today' } }),
@@ -237,7 +237,7 @@ export function useRounds(start: StartRound, hub: Loaded<Hub>) {
       queue: 'mine',
       title: 'My words',
       detail: 'Words you picked',
-      accent: 'sage',
+      accent: 'amber',
       start: () => start({ kind: 'cards', start: { deck: 'mine', kind: 'today' } }),
       practise: () => start({ kind: 'cards', start: { deck: 'mine', kind: 'practice', count } }),
       learnNew: () => start({ kind: 'cards', start: { deck: 'mine', kind: 'new' } }),

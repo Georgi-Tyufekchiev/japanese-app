@@ -64,13 +64,13 @@ function ActionRow({
   icon: LucideIcon;
   label: string;
   note?: string;
-  /** Replaces or removes data: the label is vermilion and the row sits in the group at the end. */
+  /** Replaces or removes data: the row sits in the group at the end. */
   destructive?: boolean;
   disabled?: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const tint = destructive ? colors.vermilionText : colors.indigoText;
+  const tint = destructive ? colors.textSecondary : colors.indigoText;
   return (
     <Pressable
       onPress={onPress}
@@ -85,7 +85,7 @@ function ActionRow({
     >
       <Icon color={tint} size={IconSize.md} />
       <View style={styles.actionText}>
-        <Text style={[styles.actionLabel, { color: destructive ? colors.vermilionText : colors.text }]}>{label}</Text>
+        <Text style={[styles.actionLabel, { color: colors.text }]}>{label}</Text>
         {note ? <Text style={[styles.actionNote, { color: colors.textSecondary }]}>{note}</Text> : null}
       </View>
       <ChevronRight color={colors.textSecondary} size={IconSize.md} />

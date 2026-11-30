@@ -47,7 +47,7 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
     where: 'Writing reviews, Compounds, a kanji’s practice board',
     items: [
       { keys: k('Space', 'Enter'), action: 'Reveal, then next kanji' },
-      { keys: k('1', '3'), action: 'Fail, Pass (Compounds: Missed, Right)' },
+      { keys: k('1', '3'), action: 'Fail, Pass (Compounds: Forgot, Fine)' },
       { keys: k('U'), action: 'Undo the last grade' },
       { keys: k('O'), action: 'Outline on / off (a hint)' },
       { keys: k('R'), action: 'Play the strokes (a hint)' },

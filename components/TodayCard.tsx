@@ -120,7 +120,7 @@ export function TodayCard({ plan, journey }: { plan: TodayPlan; journey?: Journe
         <>
           <PlanLine label="Writing" due={plan.writing.due} fresh={plan.writing.fresh} />
           <PlanLine label="Kanji" due={plan.flashcards.due} fresh={plan.flashcards.fresh} />
-          {myLeft > 0 ? <PlanLine label="Words" due={plan.myWords.due} fresh={plan.myWords.fresh} /> : null}
+          {myLeft > 0 ? <PlanLine label="My words" due={plan.myWords.due} fresh={plan.myWords.fresh} /> : null}
           <Text style={[styles.note, { color: colors.textSecondary }]}>
             About {plan.minutes} min
             {doneTotal > 0 ? ` · ${doneTotal} done` : ''}

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { updateDrillSettings } from '@/services/db/drills';
 import { updateMixSettings } from '@/services/db/flashcards';
 import { updateUiSettings } from '@/services/db/settings';
-import type { CustomList } from '@/types/kanji';
+import { leitnerName, TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type CustomList } from '@/types/kanji';
 import { MIX_EXTRA_LISTS_MAX, MIX_KIND_MAX, PRACTICE_ROUND_MAX, type MixSettings, type PracticeSource } from '@/types/review';
 
 import { InfoButton } from '../../ui/InfoButton';
@@ -223,10 +223,10 @@ function PracticePage({ start }: { start: StartRound }) {
           }
         >
           {tricky.length === 0 ? (
-            <p className="muted">No Tricky kanji right now.</p>
+            <p className="muted">No tricky kanji right now</p>
           ) : (
             <>
-              <p className="muted">{tricky.length} kanji missed a few times while new</p>
+              <p className="muted">{tricky.length} kanji missed {TROUBLE_MIN_MISSES} or more times in {leitnerName(1)} or {leitnerName(TROUBLE_MAX_BOX)}</p>
               <div className="tricky-grid">
                 {tricky.slice(0, 16).map((k) => (
                   <button
