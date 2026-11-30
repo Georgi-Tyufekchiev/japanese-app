@@ -1,4 +1,4 @@
-import { getDatabase } from '@/services/db/connection';
+import { getStudyDayCounts } from '@/services/db/today';
 import { addLocalDays, localDateString } from '@/services/srs/dates';
 
 /** One day of the review calendar; `count` is null after today. */
@@ -46,11 +46,5 @@ export function calendarLevel(count: number, busiest: number): 0 | 1 | 2 | 3 | 4
   return Math.min(4, Math.max(1, Math.ceil((count / busiest) * 4))) as 1 | 2 | 3 | 4;
 }
 
-/** Reviews per local day since `from` (practice included, like the streak). */
-export async function getReviewCounts(from: Date): Promise<Map<string, number>> {
-  const rows = await getDatabase().getAllAsync<{ day: string; n: number }>(
-    `SELECT date(reviewed_at, 'localtime') AS day, COUNT(*) AS n FROM review_log WHERE reviewed_at >= ? GROUP BY day`,
-    [from.toISOString()],
-  );
-  return new Map(rows.map((row) => [row.day, row.n]));
-}
+/** Reviews and practice answers per local day since `from`, as the streak counts them (`getStudyDayCounts`). */
+export const getReviewCounts = getStudyDayCounts;

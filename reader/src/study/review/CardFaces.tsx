@@ -5,6 +5,7 @@ import { contextParts } from '@/utils/contextCard';
 import { AI_EXAMPLE_LABEL, isAiExample } from '@/utils/exampleRanking';
 import { cardWords } from '@/utils/exampleWords';
 import { wordBadges } from '@/utils/grammarNotes';
+import { cardGrammar } from '@/utils/cardGrammar';
 import { wordType } from '@/utils/partOfSpeech';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 import { isAiTranslation, savedLineSource } from '@/utils/savedLines';
@@ -16,6 +17,7 @@ import { SentenceRuby } from '../../ui/SentenceRuby';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { Linker, WordRuby } from '../../ui/WordRuby';
 import type { CardDetails } from './cardDetails';
+import { CardGrammar } from './CardGrammar';
 
 /** The PC has room for more than the phone's back (docs/pc-reader.md 4.9). */
 const WORDS_ON_KANJI_CARD = 5;
@@ -184,6 +186,7 @@ function WordBack({
   const sentence = example?.sentence ?? word.sentences[0];
   const type = wordType(word.senses, word.conjugation);
   const badges = wordBadges(word);
+  const grammar = cardGrammar(word);
   return (
     <div className="card-back">
       <div className="card-back-main">
@@ -210,6 +213,7 @@ function WordBack({
         {word.note && !hideNote && <p className="card-note">{word.note}</p>}
       </div>
       <div className="card-back-side">
+        {grammar && <CardGrammar grammar={grammar} />}
         {word.kanji.length > 0 && (
           <section>
             <h3 className="section-title">Kanji</h3>

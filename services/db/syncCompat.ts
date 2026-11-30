@@ -1,4 +1,5 @@
 import { BACKUP_VERSION, parseBackupData, type BackupSnapshot } from './backupFormat';
+import { MEMORY_RULE } from './memoryRule';
 import { USER_SCHEMA_VERSION } from './userSchema';
 
 /**
@@ -11,22 +12,35 @@ export interface SyncCompat {
   schema: number;
   /** dict-version.json's `version`. */
   dictionary: string;
+  /**
+   * `MEMORY_RULE`: the scheduling rule this device replays cards under. Two devices on different rules would each
+   * replay the same reviews to different memories, so the older one is told to update. Absent from a message of an
+   * app older than this field: unknown, allowed.
+   */
+  memoryRule?: number;
 }
 
 export function localCompat(dictionary: string): SyncCompat {
-  return { backup: BACKUP_VERSION, schema: USER_SCHEMA_VERSION, dictionary };
+  return { backup: BACKUP_VERSION, schema: USER_SCHEMA_VERSION, dictionary, memoryRule: MEMORY_RULE };
 }
 
 export function isSyncCompat(value: unknown): value is SyncCompat {
   const c = value as Partial<SyncCompat> | null;
-  return !!c && Number.isInteger(c.backup) && Number.isInteger(c.schema) && typeof c.dictionary === 'string';
+  return (
+    !!c &&
+    Number.isInteger(c.backup) &&
+    Number.isInteger(c.schema) &&
+    typeof c.dictionary === 'string' &&
+    (c.memoryRule === undefined || Number.isInteger(c.memoryRule))
+  );
 }
 
 export type CompatResult = { ok: true; note: string | null } | { ok: false; message: string };
 
 /**
  * Refuses when the backup format or the user schema differs (one side can't read the other's newer data), naming
- * the app to update; a different dictionary only gets a note (ids are stable across rebuilds, constraint 2).
+ * the app to update; likewise when both sides state a memory rule and the rules differ (the one with the lower rule
+ * updates); a different dictionary only gets a note (ids are stable across rebuilds, constraint 2).
  */
 export function checkCompat(
   mine: SyncCompat,
@@ -36,6 +50,10 @@ export function checkCompat(
   const theirsOlder = theirs.backup < mine.backup || (theirs.backup === mine.backup && theirs.schema < mine.schema);
   if (theirs.backup !== mine.backup || theirs.schema !== mine.schema) {
     return { ok: false, message: `Update ${theirsOlder ? names.theirs : names.mine}: the two can't read each other's data yet.` };
+  }
+  if (theirs.memoryRule !== undefined && mine.memoryRule !== undefined && theirs.memoryRule !== mine.memoryRule) {
+    const older = theirs.memoryRule < mine.memoryRule ? names.theirs : names.mine;
+    return { ok: false, message: `Update ${older}: the two schedule cards by different rules yet.` };
   }
   if (theirs.dictionary !== mine.dictionary) {
     return { ok: true, note: `${names.theirs} has a different dictionary build; words it lacks are kept.` };

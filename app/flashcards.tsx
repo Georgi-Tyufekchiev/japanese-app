@@ -32,7 +32,7 @@ import {
   recordFlashcardReview,
 } from '@/services/db';
 import { formatInterval } from '@/services/srs/dates';
-import { previewIntervals, ratedOnDay, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
+import { previewIntervals, ratedOnDay, RATING_LABELS, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
 import {
   cardStyle,
   EXTRA_NEW_CARDS,
@@ -56,12 +56,6 @@ type Mode = 'review' | 'practice';
 
 /** A card in this round: a word's English -> Japanese card is a card of its own. */
 const cardKey = (card: Flashcard) => `${card.kind}:${card.refId}${card.produce ? ':produce' : ''}`;
-
-/**
- * One scale, how quickly the answer came (the learner's choice, 18 November 2026): wrong or nothing, right but dug
- * for (Hard is still remembered), right after a moment, right with no thinking.
- */
-const RATING_LABELS: Record<Rating, string> = { again: 'Forgot', hard: 'Slow', good: 'Fine', easy: 'Instant' };
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 

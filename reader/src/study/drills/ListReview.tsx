@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { getCustomList, getWordsInList } from '@/services/db/queries';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
+import { RATING_LABELS } from '@/services/srs/fsrs';
 import { splitForm, WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement';
 import { fullForm, usuallyKana, wordBadges } from '@/utils/grammarNotes';
@@ -20,7 +21,7 @@ const isTyping = (target: EventTarget | null) =>
 /**
  * A list's words reviewed on the keyboard (KanjiApp's app/drills/words.tsx): Meanings (what it means and how it is
  * read; verbs in the ます form until the dictionary form is met) or Forms (one basic form of a verb, adjective or noun).
- * Practice only and self-graded: Space shows the answer, 1 Again (it comes back at the end), 3 Got it.
+ * Practice only and self-graded: Space shows the answer, 1 Forgot (it comes back at the end), 3 Fine.
  */
 export function ListReview({
   listId,
@@ -282,13 +283,13 @@ export function ListReview({
               <div className="rate-bar boxed">
                 <button className="rate-cell rate-again" onClick={() => grade(false)}>
                   <span className="rate-cell-label">
-                    <kbd>1</kbd> Again
+                    <kbd>1</kbd> {RATING_LABELS.again}
                   </span>
                   <span className="rate-cell-detail">comes back at the end</span>
                 </button>
                 <button className="rate-cell rate-good" onClick={() => grade(true)}>
                   <span className="rate-cell-label">
-                    <kbd>3</kbd> Got it
+                    <kbd>3</kbd> {RATING_LABELS.good}
                   </span>
                   <span className="rate-cell-detail">practice only</span>
                 </button>

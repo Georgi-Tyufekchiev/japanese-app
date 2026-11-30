@@ -43,6 +43,22 @@ export async function getStudyDays(): Promise<string[]> {
 }
 
 /**
+ * Reviews and practice answers per local day since `from`: the same two tables and the same local-day rule as
+ * `getStudyDays` (so a day is in the map exactly when it is a study day), for the PC's calendar and Stats.
+ */
+export async function getStudyDayCounts(from: Date): Promise<Map<string, number>> {
+  const since = from.toISOString();
+  const rows = await getDatabase().getAllAsync<{ day: string; n: number }>(
+    `SELECT day, SUM(n) AS n FROM (
+       SELECT date(reviewed_at, 'localtime') AS day, COUNT(*) AS n FROM review_log WHERE reviewed_at >= ? GROUP BY day
+       UNION ALL SELECT date(answered_at, 'localtime') AS day, COUNT(*) AS n FROM practice_log WHERE answered_at >= ? GROUP BY day
+     ) GROUP BY day`,
+    [since, since],
+  );
+  return new Map(rows.map((r) => [r.day, r.n]));
+}
+
+/**
  * The plan and the study days it was built from, so the journey (services/db/journey.ts) takes its numbers from the
  * same scan instead of reading review_log's days again (docs/db-performance.md D2). Each setting, due list and count
  * is read once and passed down.

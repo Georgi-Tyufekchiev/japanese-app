@@ -1,4 +1,5 @@
 import { BACKUP_VERSION } from '../backupFormat';
+import { MEMORY_RULE } from '../memoryRule';
 import { checkCompat, isSyncCompat, localCompat } from '../syncCompat';
 
 const names = { mine: 'KanjiApp', theirs: 'Onigi Reader' };
@@ -52,8 +53,32 @@ describe('checkCompat', () => {
     expect(fromReader.ok === false && fromReader.message).toMatch(/^Update Onigi Reader/);
   });
 
+  it('carries the memory rule, and refuses two different ones naming the side on the older rule', () => {
+    expect(mine.memoryRule).toBe(MEMORY_RULE);
+    const olderReader = { ...mine, memoryRule: MEMORY_RULE - 1 };
+    expect(checkCompat(mine, olderReader, names)).toEqual({
+      ok: false,
+      message: 'Update Onigi Reader: the two schedule cards by different rules yet.',
+    });
+    // The older side's own check of the newer one names itself.
+    const fromReader = checkCompat(olderReader, mine, { mine: 'Onigi Reader', theirs: 'KanjiApp' });
+    expect(fromReader.ok === false && fromReader.message).toMatch(/^Update Onigi Reader/);
+    const newerReader = checkCompat(mine, { ...mine, memoryRule: MEMORY_RULE + 1 }, names);
+    expect(newerReader.ok === false && newerReader.message).toMatch(/^Update KanjiApp/);
+    // Equal rules merge.
+    expect(checkCompat(mine, { ...mine }, names)).toEqual({ ok: true, note: null });
+  });
+
+  it('allows a side that states no memory rule (an app older than the field)', () => {
+    const { memoryRule: _unknown, ...noRule } = mine;
+    expect(checkCompat(mine, noRule, names)).toEqual({ ok: true, note: null });
+    expect(checkCompat(noRule, mine, names)).toEqual({ ok: true, note: null });
+    expect(isSyncCompat(noRule)).toBe(true);
+  });
+
   it('checks the shape of what came over the network', () => {
     expect(isSyncCompat(localCompat('x'))).toBe(true);
+    expect(isSyncCompat({ ...localCompat('x'), memoryRule: '2' })).toBe(false);
     expect(isSyncCompat({ backup: BACKUP_VERSION, schema: '3', dictionary: 'x' })).toBe(false);
     expect(isSyncCompat(null)).toBe(false);
   });

@@ -35,7 +35,7 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
     title: 'Flashcards',
     items: [
       { keys: k('Space', 'Enter'), action: 'Show the answer (new card: Got it)' },
-      { keys: k('1', '2', '3', '4'), action: 'Again, Hard, Good, Easy (practice: 1 missed, 2–4 knew)' },
+      { keys: k('1', '2', '3', '4'), action: 'Forgot, Slow, Fine, Instant (practice, or already rated today: 1 forgot, 2–4 fine)' },
       { keys: k('U'), action: 'Undo the last rating' },
       { keys: k('P'), action: 'Hear it again' },
       { keys: k('F'), action: 'Furigana hint' },
@@ -65,7 +65,7 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
     items: [
       { keys: k('1', '2', '3', '4'), action: 'Choose an answer' },
       { keys: k('Space', 'Enter'), action: 'Next question (list words: show the answer)' },
-      { keys: k('1', '3'), action: 'List words: Again, Got it' },
+      { keys: k('1', '3'), action: 'List words: Forgot, Fine' },
       { keys: k('F'), action: 'List words: furigana on / off' },
       { keys: k('P'), action: 'Hear it again' },
       { keys: k('Esc'), action: 'End the round' },

@@ -1,10 +1,10 @@
-import type { Rating } from '@/services/srs/fsrs';
+import { ratedOnDay, type Rating } from '@/services/srs/fsrs';
 import type { Flashcard, FlashcardReviewResult, FlashcardUndo } from '@/types/review';
 import { withIntroductions } from '@/utils/introductions';
 
 /**
  * A flashcard round on the PC, as plain state so the keyboard flow is testable. The rules are KanjiApp's
- * (app/flashcards.tsx): new cards are introduced first and tested a few cards later; Again brings the card back
+ * (app/flashcards.tsx): new cards are introduced first and tested a few cards later; Forgot (Again) brings the card back
  * at the end of the round until it is known; the summary counts each card once, by its first rating. The PC
  * adds Undo (docs/pc-reader.md 4.9).
  */
@@ -45,6 +45,13 @@ export function cardsAhead(round: Round): Flashcard[] {
 
 /** A practice rating (Missed / Knew it) rather than the four FSRS ratings. */
 export const isPractice = (round: Round, card: Flashcard) => round.mode === 'practice' || card.practice === true;
+
+/**
+ * Only Forgot / Fine are offered: in practice, and on a card already rated today (only a day's first rating moves
+ * a card's memory, so Slow / Instant would log a grade that changes nothing). Graded like the phone: the review is
+ * logged as practice only in a practice round (`isPractice`), not for a card rated today.
+ */
+export const twoButtons = (round: Round, card: Flashcard) => isPractice(round, card) || ratedOnDay(card.memory);
 
 export const reveal = (round: Round): Round => ({ ...round, showBack: true });
 
@@ -92,11 +99,11 @@ export function summary(round: Round): { reviewed: number; remembered: number } 
 }
 
 /**
- * The rating a number key gives: 1-4 are Again, Hard, Good, Easy; in practice 1 is Missed and 2-4 Knew it.
- * Null for any other key.
+ * The rating a number key gives: 1-4 are Forgot, Slow, Fine, Instant; with two buttons (`twoButtons`) 1 is Forgot
+ * and 2-4 Fine. Null for any other key.
  */
-export function ratingForKey(key: string, practice: boolean): Rating | null {
-  const ratings: Record<string, Rating> = practice
+export function ratingForKey(key: string, twoButtons: boolean): Rating | null {
+  const ratings: Record<string, Rating> = twoButtons
     ? { '1': 'again', '2': 'good', '3': 'good', '4': 'good' }
     : { '1': 'again', '2': 'hard', '3': 'good', '4': 'easy' };
   return ratings[key] ?? null;

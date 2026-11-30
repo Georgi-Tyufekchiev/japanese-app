@@ -27,6 +27,13 @@ export type Rating = 'again' | 'hard' | 'good' | 'easy';
 
 export const RATINGS: readonly Rating[] = ['again', 'hard', 'good', 'easy'];
 
+/**
+ * What the learner sees on the rating buttons, on the phone and in the reader. One scale, how quickly the answer
+ * came (the learner's choice, 18 November 2026): wrong or nothing, right but dug for (Hard is still remembered),
+ * right after a moment, right with no thinking. A card already rated today (or practice) offers only Forgot / Fine.
+ */
+export const RATING_LABELS: Record<Rating, string> = { again: 'Forgot', hard: 'Slow', good: 'Fine', easy: 'Instant' };
+
 /** The grade written to review_log for flashcards: SM-2 quality, as before FSRS (Again 1, Hard 3, Good 4, Easy 5). */
 export const RATING_QUALITY: Record<Rating, number> = { again: 1, hard: 3, good: 4, easy: 5 };
 

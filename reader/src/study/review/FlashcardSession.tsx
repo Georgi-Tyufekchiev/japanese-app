@@ -19,7 +19,7 @@ import {
 import { hasPriorityLists } from '@/services/db/practiceSource';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
 import { formatInterval } from '@/services/srs/dates';
-import { previewIntervals, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
+import { previewIntervals, RATING_LABELS, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
 import {
   cardStyle,
   EXTRA_NEW_CARDS,
@@ -52,6 +52,7 @@ import {
   reveal,
   startRound,
   summary,
+  twoButtons,
   undone,
   type Round,
 } from './session';
@@ -68,8 +69,6 @@ export type SessionStart =
   | { deck: FlashcardDeck; kind: 'new' }
   | { deck: 'main'; kind: 'mix' }
   | { deck: 'main'; kind: 'slipping' };
-
-const RATING_LABELS: Record<Rating, string> = { again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy' };
 
 async function loadCards(start: SessionStart, seen: string[]): Promise<Flashcard[]> {
   const settings = await getFlashcardSettings();
@@ -235,7 +234,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
         else if (!round.showBack) setRound(reveal(round));
         return;
       }
-      const rating = round.showBack && !card.intro ? ratingForKey(event.key, isPractice(round, card)) : null;
+      const rating = round.showBack && !card.intro ? ratingForKey(event.key, twoButtons(round, card)) : null;
       if (rating) void rate(rating);
     };
     window.addEventListener('keydown', onKey);
@@ -270,6 +269,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
   }
 
   const practice = isPractice(round, card);
+  const forgotOrFine = twoButtons(round, card);
   const intervals = previewIntervals(card.memory, new Date(), {
     ...(card.produce ? productionScheduling : scheduling),
     seed: flashcardSeed(storedKind(card.kind, card.produce), card.refId),
@@ -357,10 +357,10 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
                 <kbd>Space</kbd> Show the answer
               </span>
             </button>
-          ) : practice ? (
+          ) : forgotOrFine ? (
             <>
-              <RateButton rating="again" label="Missed" detail="back in this round" keyLabel="1" onRate={rate} />
-              <RateButton rating="good" label="Knew it" detail={intervalText(intervals.good)} keyLabel="3" onRate={rate} />
+              <RateButton rating="again" label={RATING_LABELS.again} detail="back in this round" keyLabel="1" onRate={rate} />
+              <RateButton rating="good" label={RATING_LABELS.good} detail={intervalText(intervals.good)} keyLabel="3" onRate={rate} />
             </>
           ) : (
             RATINGS.map((rating, index) => (

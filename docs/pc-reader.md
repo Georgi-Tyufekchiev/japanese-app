@@ -699,7 +699,9 @@ the reader and KanjiApp, compare what actually matters:
   (constraint 2), and a word the other side's dictionary lacks is kept and ignored by queries.
 
 Built as `checkCompat` in `services/db/syncCompat.ts`: every link message carries `compat` (`{ backup, schema,
-dictionary }`). iPhone ↔ iPad keeps its same-version rule.
+dictionary, memoryRule }`; `memoryRule` is `MEMORY_RULE`, and a side that sends none is allowed, so an older app still links). Different
+memory rules are refused like a different backup format, naming the side on the lower rule: each device replays cards under its own rule.
+iPhone ↔ iPad keeps its same-version rule.
 
 ---
 

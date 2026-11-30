@@ -4,7 +4,7 @@ import type { CardMemory } from '@/services/srs/fsrs';
 import type { Flashcard, FlashcardUndo } from '@/types/review';
 import { INTRO_GAP } from '@/utils/introductions';
 
-import { cardsAhead, cardsLeft, currentCard, isFinished, meet, rated, ratingForKey, reveal, startRound, summary, undone } from '../session';
+import { cardsAhead, cardsLeft, currentCard, isFinished, meet, rated, ratingForKey, reveal, startRound, summary, twoButtons, undone } from '../session';
 
 const memory: CardMemory = { stability: 3, difficulty: 5, state: 2, reps: 2, lapses: 0, lastReview: '2026-10-01T00:00:00Z' };
 
@@ -75,6 +75,19 @@ describe('a flashcard round', () => {
   it('maps number keys to ratings, with Missed / Knew it in practice', () => {
     expect(['1', '2', '3', '4', '5'].map((k) => ratingForKey(k, false))).toEqual(['again', 'hard', 'good', 'easy', null]);
     expect(['1', '2', '3', '4'].map((k) => ratingForKey(k, true))).toEqual(['again', 'good', 'good', 'good']);
+  });
+});
+
+describe('twoButtons', () => {
+  it('offers only Forgot / Fine in practice and on a card already rated today', () => {
+    const today = { ...memory, lastReview: new Date().toISOString() };
+    const review = startRound([card(1)], 'review');
+    expect(twoButtons(review, card(1))).toBe(false);
+    expect(twoButtons(review, { ...card(1), memory: today })).toBe(true);
+    expect(twoButtons(review, { ...card(1), practice: true })).toBe(true);
+    expect(twoButtons(startRound([card(1)], 'practice'), card(1))).toBe(true);
+    // The card Forgot brought back is rated today, so its second showing has two buttons.
+    expect(twoButtons(review, { ...card(1), memory: today, isNew: false })).toBe(true);
   });
 });
 

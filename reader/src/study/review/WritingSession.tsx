@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getKanjiDetails, getTroubleKanji } from '@/services/db/queries';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
+import { RATING_LABELS } from '@/services/srs/fsrs';
 import {
   getNewKanji,
   getUsableWritingSource,
@@ -382,7 +383,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
                         <span className="rate-cell-label">
                           <kbd>3</kbd> Pass
                         </span>
-                        <span className="rate-cell-detail">{hintUsed ? 'with a hint: counts as Hard' : 'from memory'}</span>
+                        <span className="rate-cell-detail">{hintUsed ? `with a hint: counts as ${RATING_LABELS.hard}` : 'from memory'}</span>
                       </button>
                     </div>
                   </>
