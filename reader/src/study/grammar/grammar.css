@@ -437,6 +437,11 @@
   font-size: var(--text-sm);
 }
 
+.number-also {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
 .grammar-pairs {
   display: flex;
   flex-direction: column;

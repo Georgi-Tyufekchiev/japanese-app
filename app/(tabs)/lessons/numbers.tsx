@@ -1,92 +1,99 @@
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { FilterChip } from '@/components/FilterSheet';
+import { InfoButton } from '@/components/InfoButton';
 import { RubyNote } from '@/components/RubyNote';
 import { Section } from '@/components/Section';
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  counterTable,
   COUNTERS,
-  dayReading,
-  formatNumber,
-  hourReading,
-  minuteReading,
-  MONTHS,
-  numberReading,
-  WEEKDAYS,
+  DURATIONS,
+  NUMBER_TOPICS,
+  type Counter,
+  type NumberCell,
+  type NumberTable,
+  type NumberTopic,
 } from '@/utils/numbers';
 import { speakJapanese } from '@/utils/speech';
 
-interface Cell {
-  label: string;
-  reading: string;
-  /** Breaks the plain "number + counter" pattern: shown in amber. */
-  special: boolean;
-}
+/** Column counts to try for each table, widest first: the first whose cells fit the width is used. */
+const COLUMNS: Record<string, number[]> = {
+  basic: [11, 6, 4, 3, 2],
+  hundreds: [9, 3],
+  hours: [6, 4, 3, 2],
+  minutes: [7, 5, 4, 3, 2],
+  months: [6, 4, 3, 2],
+  days: [7, 5, 4, 3, 2],
+  weekdays: [7, 4, 3, 2],
+};
+/** A counter's or a length of time's 1-10. */
+const COUNTER_COLUMNS = [5, 2];
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-const HUNDREDS = range(1, 9).map((n) => n * 100);
-const THOUSANDS = range(1, 9).map((n) => n * 1000);
-const PLAIN_HUNDRED = (n: number) => `${n === 100 ? '' : numberReading(n / 100)}ひゃく`;
-const PLAIN_THOUSAND = (n: number) => `${n === 1000 ? '' : numberReading(n / 1000)}せん`;
-
-const SECTIONS: { title: string; note: string; cells: Cell[] }[] = [
-  {
-    title: 'Hundreds & thousands',
-    note: 'Sound changes at 300, 600, 800, 3,000 and 8,000. 10,000 is いちまん: Japanese counts in units of 10,000 (まん).',
-    cells: [
-      ...HUNDREDS.map((n) => ({ label: formatNumber(n), reading: numberReading(n), special: numberReading(n) !== PLAIN_HUNDRED(n) })),
-      ...THOUSANDS.map((n) => ({ label: formatNumber(n), reading: numberReading(n), special: numberReading(n) !== PLAIN_THOUSAND(n) })),
-      { label: '10,000', reading: 'いちまん', special: true },
-    ],
-  },
-  {
-    title: "O'clock",
-    note: '4時 よじ, 7時 しちじ, 9時 くじ. Half past is 半[はん] (はん): |3時[さんじ]半[はん].',
-    cells: range(1, 12).map((h) => ({
-      label: `${h}時`,
-      reading: hourReading(h),
-      special: hourReading(h) !== `${numberReading(h)}じ`,
-    })),
-  },
-  {
-    title: 'Minutes',
-    note: 'ぷん after 1, 3, 4, 6, 8 and 10 (いっぷん, さんぷん); ふん after 2, 5, 7, 9.',
-    cells: [...range(1, 10), 15, 20, 30, 45].map((m) => ({
-      label: `${m}分`,
-      reading: minuteReading(m),
-      special: minuteReading(m).endsWith('ぷん'),
-    })),
-  },
-  {
-    title: 'Months',
-    note: 'The number + がつ, but 4月 しがつ, 7月 しちがつ, 9月 くがつ.',
-    cells: MONTHS.map((reading, i) => ({
-      label: `${i + 1}月`,
-      reading,
-      special: reading !== `${numberReading(i + 1)}がつ`,
-    })),
-  },
-  {
-    title: 'Days of the month',
-    note: 'Days 1-10, 14, 20 and 24 are words of their own; the others are number + にち.',
-    cells: range(1, 31).map((d) => ({
-      label: `${d}日`,
-      reading: dayReading(d),
-      special: !dayReading(d).endsWith('にち'),
-    })),
-  },
+const ABOUT = [
+  'Most readings are the number + the counter. The amber ones change their sound.',
+  'Tap a reading to hear it.',
 ];
 
-/** Under the weekday grid (ruby bracket syntax, utils/ruby.ts). */
-const WEEKDAY_NOTE = 'Each day is named after an element: 月[げつ] moon, 火[か] fire, 水[すい] water, 木[もく] tree, 金[きん] gold, 土[ど] earth, 日[にち] sun.';
+const CELL_PAD = Spacing.sm;
+const GAP = Spacing.sm;
+const ALSO_PREFIX = 'or ';
 
-/** Counters, numbers, times and dates: tap a reading to hear it; amber marks the exceptions. */
+/** A wide glyph (kana, kanji) is about 1 em; digits, commas and Latin about 0.6. */
+const textWidth = (text: string, size: number) =>
+  [...text].reduce((sum, ch) => sum + (ch.charCodeAt(0) > 0x2fff ? size : size * 0.6), 0);
+
+/** The widest cell a block needs at this text size. */
+function cellNeed(block: NumberTable, scale: number): number {
+  const cells = block.howMany ? [...block.cells, block.howMany] : block.cells;
+  const widest = Math.max(
+    ...cells.map((cell) =>
+      Math.max(
+        textWidth(cell.label, Type.lg),
+        textWidth(cell.reading, Type.sm),
+        cell.also ? textWidth(ALSO_PREFIX + cell.also, Type.xs) : 0,
+      ),
+    ),
+  );
+  return widest * scale + CELL_PAD * 2;
+}
+
+/** The first column count whose cells fit the width; the last one tried if none do. */
+function pickColumns(block: NumberTable, tries: number[], width: number, scale: number): number {
+  const need = cellNeed(block, scale);
+  return tries.find((n) => (width - GAP * (n - 1)) / n >= need) ?? tries[tries.length - 1];
+}
+
+const chunk = <T,>(items: T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
+
+type Choice = { kind: 'counter'; counter: Counter } | { kind: 'topic'; topic: NumberTopic };
+
+/** Chip keys: a counter, a length of time or a topic, kept apart (日 is a length of time, not a topic). */
+const counterKey = (c: Counter) => `c:${c.symbol}`;
+const durationKey = (c: Counter) => `d:${c.symbol}`;
+const topicKey = (t: NumberTopic) => `t:${t.key}`;
+
+/**
+ * Counters, numbers, times and dates, one at a time: chips choose a counter, a length of time (時間 … 年) or Numbers,
+ * Time, Dates, and its readings sit in a grid of equal cells. Amber (and bold) marks a reading that breaks the plain pattern; a tap says it.
+ */
 export default function NumbersScreen() {
   const { colors } = useTheme();
+  const window = useWindowDimensions();
+  const scale = Math.min(window.fontScale, MaxScale.label);
+  const [width, setWidth] = useState(window.width - Spacing.md * 2);
+  const [chosen, setChosen] = useState<string>(counterKey(COUNTERS[0]));
   const [playing, setPlaying] = useState<string | null>(null);
+
+  const counter = COUNTERS.find((c) => counterKey(c) === chosen) ?? DURATIONS.find((c) => durationKey(c) === chosen);
+  const topic = NUMBER_TOPICS.find((t) => topicKey(t) === chosen);
+  const choice: Choice = counter ? { kind: 'counter', counter } : { kind: 'topic', topic: topic ?? NUMBER_TOPICS[0] };
 
   const say = (key: string, reading: string) => {
     void Haptics.selectionAsync();
@@ -94,81 +101,136 @@ export default function NumbersScreen() {
     void speakJapanese(reading);
   };
 
-  const grid = (key: string, cells: Cell[]) => (
+  /** `reserveAlso`: some cell in this grid has a second reading, so every cell keeps that line and all are one height. */
+  const cellView = (key: string, cell: NumberCell, reserveAlso: boolean) => {
+    const id = `${key}:${cell.label}`;
+    const active = playing === id;
+    return (
+      <Pressable
+        key={id}
+        onPress={() => say(id, cell.reading)}
+        accessibilityRole="button"
+        accessibilityLabel={[cell.label, cell.reading, cell.also ? `or ${cell.also}` : null, cell.special ? 'sound changes' : null]
+          .filter(Boolean)
+          .join(', ')}
+        style={({ pressed }) => [
+          styles.cell,
+          {
+            backgroundColor: colors.surface,
+            borderColor: active ? colors.indigo : colors.border,
+            opacity: pressed ? PRESSED_OPACITY : 1,
+          },
+        ]}
+      >
+        <Text style={[styles.cellLabel, { color: colors.text }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
+          {cell.label}
+        </Text>
+        <Text
+          style={[
+            styles.cellReading,
+            cell.special
+              ? { color: colors.amberText, fontFamily: Fonts.uiBold }
+              : { color: colors.textSecondary, fontFamily: Fonts.ui },
+          ]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={Type.xs / Type.sm}
+          maxFontSizeMultiplier={MaxScale.label}
+        >
+          {cell.reading}
+        </Text>
+        {reserveAlso ? (
+          <Text style={[styles.cellAlso, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
+            {cell.also ? ALSO_PREFIX + cell.also : ' '}
+          </Text>
+        ) : null}
+      </Pressable>
+    );
+  };
+
+  /** Rows of equal cells; a short last row is padded so its cells keep the same width. */
+  const grid = (key: string, cells: NumberCell[], columns: number, reserveAlso = cells.some((cell) => cell.also)) => (
     <View style={styles.grid}>
-      {cells.map((cell) => {
-        const id = `${key}:${cell.label}`;
-        const active = playing === id;
-        return (
-          <Pressable
-            key={id}
-            onPress={() => say(id, cell.reading)}
-            accessibilityRole="button"
-            accessibilityLabel={`${cell.label}: ${cell.reading}`}
-            style={({ pressed }) => [
-              styles.cell,
-              {
-                backgroundColor: cell.special ? colors.amberSoft : colors.surface,
-                borderColor: active ? colors.indigo : cell.special ? colors.amber : colors.border,
-                opacity: pressed ? PRESSED_OPACITY : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.cellLabel, { color: colors.text }]}>{cell.label}</Text>
-            <Text style={[styles.cellReading, { color: cell.special ? colors.amberText : colors.textSecondary }]}>
-              {cell.reading}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {chunk(cells, columns).map((row, r) => (
+        <View key={r} style={styles.row}>
+          {row.map((cell) => cellView(key, cell, reserveAlso))}
+          {range(1, columns - row.length).map((n) => (
+            <View key={`pad${n}`} style={styles.pad} />
+          ))}
+        </View>
+      ))}
     </View>
   );
 
+  const block = (key: string, b: NumberTable, tries: number[]) => {
+    const columns = pickColumns(b, tries, width, scale);
+    return (
+      <>
+        <RubyNote text={b.note} style={[styles.note, { color: colors.text }]} />
+        {grid(key, b.cells, columns)}
+        {b.howMany ? grid(`${key}:howMany`, [b.howMany], columns, false) : null}
+      </>
+    );
+  };
+
+  const info = <InfoButton title="Counters & numbers" text={ABOUT} />;
+
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Text style={[styles.intro, { color: colors.textSecondary }]}>
-        Japanese counts things with a counter after the number: 3本 (three long things), 2枚 (two flat things).
-        Most readings are just number + counter; the ones in <Text style={{ color: colors.amberText }}>amber</Text> change
-        their sound.
-      </Text>
+      <View style={styles.picker}>
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Counters">
+          {COUNTERS.map((c) => (
+            <FilterChip
+              key={c.symbol}
+              label={c.symbol}
+              selected={chosen === counterKey(c)}
+              onPress={() => setChosen(counterKey(c))}
+              accessibilityLabel={`${c.symbol}, ${c.counts}`}
+            />
+          ))}
+        </View>
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="How long">
+          {DURATIONS.map((c) => (
+            <FilterChip
+              key={c.symbol}
+              label={c.symbol}
+              selected={chosen === durationKey(c)}
+              onPress={() => setChosen(durationKey(c))}
+              accessibilityLabel={`${c.symbol}, ${c.counts}`}
+            />
+          ))}
+        </View>
+        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Numbers and dates">
+          {NUMBER_TOPICS.map((t) => (
+            <FilterChip key={t.key} label={t.label} selected={chosen === topicKey(t)} onPress={() => setChosen(topicKey(t))} />
+          ))}
+        </View>
+      </View>
 
-      {COUNTERS.map((counter) => {
-        const cells: Cell[] = counter.readings.map((readings, i) => {
-          const plain = `${numberReading(i + 1)}${counter.reading}`;
-          return {
-            label: counter.symbol === 'つ' ? `${i + 1}つ` : `${i + 1}${counter.symbol}`,
-            reading: readings.join(' / '),
-            special: readings[0] !== plain,
-          };
-        });
-        // "How many": いくつ for つ, else 何 + the counter.
-        cells.push({
-          label: counter.symbol === 'つ' ? 'いくつ' : `何${counter.symbol}`,
-          reading: counter.howMany,
-          special: false,
-        });
-        return (
-          <Section key={counter.symbol} title={`${counter.symbol}  ·  ${counter.counts}`}>
-            <RubyNote text={counter.rule} style={[styles.note, { color: colors.text }]} />
-            {grid(counter.symbol, cells)}
-          </Section>
-        );
-      })}
-
-      {SECTIONS.map((section) => (
-        <Section key={section.title} title={section.title}>
-          <RubyNote text={section.note} style={[styles.note, { color: colors.text }]} />
-          {grid(section.title, section.cells)}
-        </Section>
-      ))}
-
-      <Section title="Days of the week">
-        <RubyNote text={WEEKDAY_NOTE} style={[styles.note, { color: colors.text }]} />
-        {grid(
-          'weekdays',
-          WEEKDAYS.map((day) => ({ label: day.symbol, reading: day.reading, special: false })),
+      <View style={styles.panel} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {choice.kind === 'counter' ? (
+          <View style={styles.section}>
+            <View style={styles.counterHead}>
+              <Text
+                style={[styles.counterSymbol, { color: colors.text }]}
+                accessibilityRole="header"
+                maxFontSizeMultiplier={MaxScale.display}
+              >
+                {choice.counter.symbol}
+              </Text>
+              <Text style={[styles.counterCounts, { color: colors.text }]}>{choice.counter.counts}</Text>
+              {info}
+            </View>
+            {block(choice.counter.symbol, counterTable(choice.counter), COUNTER_COLUMNS)}
+          </View>
+        ) : (
+          choice.topic.tables.map((b, i) => (
+            <Section key={b.key} title={b.title} action={i === 0 ? info : undefined}>
+              {block(b.key, b, COLUMNS[b.key] ?? COUNTER_COLUMNS)}
+            </Section>
+          ))
         )}
-      </Section>
+      </View>
     </ScrollView>
   );
 }
@@ -176,10 +238,36 @@ export default function NumbersScreen() {
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
-    gap: Spacing.xl,
+    gap: Spacing.lg,
     paddingBottom: Spacing.xl,
   },
-  intro: {
+  // Counters, lengths of time, then numbers and dates: three groups, further apart than the chips in one.
+  picker: {
+    gap: Spacing.md,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  panel: {
+    gap: Spacing.xl,
+  },
+  section: {
+    gap: Spacing.sm,
+  },
+  counterHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm + Spacing.xs,
+  },
+  counterSymbol: {
+    fontFamily: Fonts.kanji,
+    fontSize: Type.xxl,
+    lineHeight: 36,
+  },
+  counterCounts: {
+    flex: 1,
     fontFamily: Fonts.latin,
     fontSize: Type.md,
     lineHeight: 21,
@@ -188,29 +276,44 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     lineHeight: 20,
+    maxWidth: 560,
   },
   grid: {
+    gap: GAP,
+  },
+  row: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
+    gap: GAP,
+  },
+  pad: {
+    flex: 1,
   },
   cell: {
-    minWidth: 92,
-    flexGrow: 1,
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: CELL_PAD,
     alignItems: 'center',
     gap: 2,
   },
   cellLabel: {
     fontFamily: Fonts.kanji,
     fontSize: Type.lg,
+    lineHeight: 25,
+    fontVariant: ['tabular-nums'],
   },
   cellReading: {
-    fontFamily: Fonts.ui,
     fontSize: Type.sm,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  cellAlso: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.xs,
+    lineHeight: 16,
     textAlign: 'center',
   },
 });

@@ -4,7 +4,7 @@ import { GRAMMAR } from '../grammar';
 import { GRAMMAR_PATTERNS, patternTitleParts, searchTerms } from '../grammarPatterns';
 import { counterReading, nanReading, unreadKanji } from '../grammarReadings';
 import { KOSOADO, KOSOADO_COLUMNS, PRONOUNS } from '../kosoado';
-import { COUNTERS } from '../numbers';
+import { COUNTERS, DURATIONS } from '../numbers';
 import { QUESTION_WORDS, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '../questions';
 import { parseRubyText, rubyFromReading, stripRuby } from '../ruby';
 
@@ -156,7 +156,7 @@ function grammarTexts(): { where: string; text: string }[] {
     add(`pronoun ${p.text}${p.reading}.meaning`, p.meaning);
     add(`pronoun ${p.text}${p.reading}.note`, p.note);
   }
-  for (const c of COUNTERS) {
+  for (const c of [...COUNTERS, ...DURATIONS]) {
     add(`counter ${c.symbol}.counts`, c.counts);
     add(`counter ${c.symbol}.rule`, c.rule);
   }

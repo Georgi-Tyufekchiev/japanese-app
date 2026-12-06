@@ -210,3 +210,187 @@ export function yenReading(n: number): string {
   const number = numberReading(n);
   return `${n % 10 === 4 ? number.replace(/よん$/, 'よ') : number}えん`;
 }
+
+// ---------------------------------------------------------------------------
+// Lengths of time
+// ---------------------------------------------------------------------------
+
+/**
+ * How long, in the shape of a counter: hours, days, weeks, months and years. The readings are the table in Minna no
+ * Nihongo lesson 11 (the learner's lesson notes), 7 with both しち and なな as there.
+ */
+export const DURATIONS: readonly Counter[] = [
+  {
+    symbol: '時間',
+    reading: 'じかん',
+    counts: 'hours, how long',
+    readings: [r('いちじかん'), r('にじかん'), r('さんじかん'), r('よじかん'), r('ごじかん'), r('ろくじかん'), r('しちじかん', 'ななじかん'), r('はちじかん'), r('くじかん'), r('じゅうじかん')],
+    howMany: 'なんじかん',
+    rule: 'Read like o’clock: よじかん, しちじかん, くじかん. Ask how long with どのくらい.',
+  },
+  {
+    symbol: '日',
+    reading: 'にち',
+    counts: 'days, how long',
+    readings: [r('いちにち'), r('ふつか'), r('みっか'), r('よっか'), r('いつか'), r('むいか'), r('なのか'), r('ようか'), r('ここのか'), r('とおか')],
+    howMany: 'なんにち',
+    rule: 'One day is いちにち; 2 to 10 are the date words (ふつか … とおか).',
+  },
+  {
+    symbol: '週間',
+    reading: 'しゅうかん',
+    counts: 'weeks',
+    readings: [r('いっしゅうかん'), r('にしゅうかん'), r('さんしゅうかん'), r('よんしゅうかん'), r('ごしゅうかん'), r('ろくしゅうかん'), r('しちしゅうかん', 'ななしゅうかん'), r('はっしゅうかん'), r('きゅうしゅうかん'), r('じゅっしゅうかん')],
+    howMany: 'なんしゅうかん',
+    rule: 'A small っ after 1, 8, 10 (いっしゅうかん, はっしゅうかん).',
+  },
+  {
+    symbol: 'か月',
+    reading: 'かげつ',
+    counts: 'months',
+    readings: [r('いっかげつ'), r('にかげつ'), r('さんかげつ'), r('よんかげつ'), r('ごかげつ'), r('ろっかげつ'), r('しちかげつ', 'ななかげつ'), r('はっかげつ'), r('きゅうかげつ'), r('じゅっかげつ')],
+    howMany: 'なんかげつ',
+    rule: 'A small っ after 1, 6, 8, 10 (いっかげつ, ろっかげつ).',
+  },
+  {
+    symbol: '年',
+    reading: 'ねん',
+    counts: 'years',
+    readings: [r('いちねん'), r('にねん'), r('さんねん'), r('よねん'), r('ごねん'), r('ろくねん'), r('しちねん', 'ななねん'), r('はちねん'), r('きゅうねん'), r('じゅうねん')],
+    howMany: 'なんねん',
+    rule: '4 years is よねん.',
+  },
+];
+
+// ---------------------------------------------------------------------------
+// The Counters & numbers tables (the phone's page and Onigi Reader's)
+// ---------------------------------------------------------------------------
+
+/** A number and how it is read. */
+export interface NumberCell {
+  label: string;
+  reading: string;
+  /** Another correct reading. */
+  also?: string;
+  /** Breaks the plain "number + counter" pattern: amber on the page. */
+  special: boolean;
+}
+
+export interface NumberTable {
+  /** Stable key: the phone picks its column counts by it. */
+  key: string;
+  title: string;
+  /** One line; ruby brackets allowed (utils/ruby.ts). */
+  note: string;
+  cells: NumberCell[];
+  /** The question word: 何本, 何時, いくつ. */
+  howMany?: NumberCell;
+}
+
+export interface NumberTopic {
+  key: string;
+  label: string;
+  tables: NumberTable[];
+}
+
+/** A counter's (or a length of time's) 1-10 with its question word. */
+export function counterTable(counter: Counter): NumberTable {
+  const kana = counter.symbol === 'つ';
+  return {
+    key: counter.symbol,
+    title: `${counter.symbol} · ${counter.counts}`,
+    note: counter.rule,
+    cells: counter.readings.map((readings, i) => ({
+      label: `${i + 1}${counter.symbol}`,
+      reading: readings[0],
+      also: readings[1],
+      special: readings[0] !== `${numberReading(i + 1)}${counter.reading}`,
+    })),
+    howMany: { label: kana ? 'いくつ' : `何${counter.symbol}`, reading: counter.howMany, special: false },
+  };
+}
+
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+const plainHundred = (n: number) => `${n === 100 ? '' : numberReading(n / 100)}ひゃく`;
+const plainThousand = (n: number) => `${n === 1000 ? '' : numberReading(n / 1000)}せん`;
+/** The second reading of 0, 4, 7 and 9. */
+const OTHER_DIGIT_READING: Record<number, string> = { 0: 'れい', 4: 'し', 7: 'しち', 9: 'く' };
+
+/** Numbers, Time and Dates: the tables after the counters. */
+export const NUMBER_TOPICS: readonly NumberTopic[] = [
+  {
+    key: 'numbers',
+    label: 'Numbers',
+    tables: [
+      {
+        key: 'basic',
+        title: '0 to 10',
+        note: '0, 4, 7 and 9 have two readings, and counters, times and dates pick one: よじ, しちがつ, くがつ.',
+        cells: range(0, 10).map((n) => ({ label: `${n}`, reading: numberReading(n), also: OTHER_DIGIT_READING[n], special: false })),
+      },
+      {
+        key: 'hundreds',
+        title: 'Hundreds & thousands',
+        note: 'Sound changes at 300, 600, 800, 3,000 and 8,000. 10,000 is いちまん: Japanese counts in units of 10,000 (まん).',
+        cells: [
+          ...range(1, 9).map((k) => k * 100).map((n) => ({ label: formatNumber(n), reading: numberReading(n), special: numberReading(n) !== plainHundred(n) })),
+          ...range(1, 9).map((k) => k * 1000).map((n) => ({ label: formatNumber(n), reading: numberReading(n), special: numberReading(n) !== plainThousand(n) })),
+          { label: '10,000', reading: 'いちまん', special: true },
+        ],
+      },
+    ],
+  },
+  {
+    key: 'time',
+    label: 'Time',
+    tables: [
+      {
+        key: 'hours',
+        title: "O'clock",
+        note: '4時 よじ, 7時 しちじ, 9時 くじ. Half past is 半[はん] (はん): |3時[さんじ]半[はん].',
+        cells: range(1, 12).map((h) => ({ label: `${h}時`, reading: hourReading(h), special: hourReading(h) !== `${numberReading(h)}じ` })),
+        howMany: { label: '何時', reading: 'なんじ', special: false },
+      },
+      {
+        key: 'minutes',
+        title: 'Minutes',
+        note: 'ぷん after 1, 3, 4, 6, 8 and 10 (いっぷん, さんぷん); ふん after 2, 5, 7, 9.',
+        cells: [...range(1, 10), 15, 20, 30, 45].map((m) => ({
+          label: `${m}分`,
+          reading: minuteReading(m),
+          // The lesson notes give 7分 both ways.
+          also: m === 7 ? 'しちふん' : undefined,
+          special: minuteReading(m).endsWith('ぷん'),
+        })),
+        howMany: { label: '何分', reading: 'なんぷん', special: false },
+      },
+    ],
+  },
+  {
+    key: 'dates',
+    label: 'Dates',
+    tables: [
+      {
+        key: 'months',
+        title: 'Months',
+        note: 'The number + がつ, but 4月 しがつ, 7月 しちがつ, 9月 くがつ.',
+        cells: MONTHS.map((reading, i) => ({ label: `${i + 1}月`, reading, special: reading !== `${numberReading(i + 1)}がつ` })),
+        howMany: { label: '何月', reading: 'なんがつ', special: false },
+      },
+      {
+        key: 'days',
+        title: 'Days of the month',
+        note: 'Days 1-10, 14, 20 and 24 are words of their own; the others are number + にち.',
+        cells: range(1, 31).map((d) => ({ label: `${d}日`, reading: dayReading(d), special: !dayReading(d).endsWith('にち') })),
+        howMany: { label: '何日', reading: 'なんにち', special: false },
+      },
+      {
+        key: 'weekdays',
+        title: 'Days of the week',
+        note: 'Each day is named after an element: 月[げつ] moon, 火[か] fire, 水[すい] water, 木[もく] tree, 金[きん] gold, 土[ど] earth, 日[にち] sun.',
+        cells: WEEKDAYS.map((day) => ({ label: day.symbol, reading: day.reading, special: false })),
+        howMany: { label: '何曜日', reading: 'なんようび', special: false },
+      },
+    ],
+  },
+];

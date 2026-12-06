@@ -184,7 +184,10 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Words search, Kind → **Adverbs**: 全然 shows "+ negative", a note and a spoken example.
 - [ ] な-adjectives show their な (静かな) in lists, on the word page, flashcards and drills.
 - [ ] The back of a word card for よく, たくさん or 分かる shows **Grammar** with the よく / たくさん line; ある shows ある vs いる; 猫 shows none. A tap opens the refresher with no Full page link, and closing it returns to the card.
-- [ ] **Counters & numbers**: tap readings to hear them; there is no Quiz.
+- [ ] **Counters & numbers**: chips show one counter, one length of time (時間 日 週間 か月 年) or Numbers, Time, Dates at a
+      time; cells are one even size (5 across on iPad, 2 on iPhone for counters); amber readings are bold; Numbers starts with
+      0 to 10 (れい, し, しち, く as second readings); every time and date table ends with its 何 cell; tap readings to hear
+      them; the ? explains amber; no Quiz. Onigi Reader's page has the same tables plus a "How long" table.
 - [ ] Lessons → Reference → **Making questions**: question words, ways to ask (each opens its pattern's sheet), statements
       turned into questions; an item shows corpus sentences and your saved lines. **Connectors** the same, with sentence
       starters by job and the clause endings.

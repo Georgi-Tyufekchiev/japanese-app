@@ -1,9 +1,12 @@
 import {
+  counterTable,
   COUNTERS,
+  DURATIONS,
   dayReading,
   hourReading,
   minuteReading,
   MONTHS,
+  NUMBER_TOPICS,
   numberReading,
   yenReading,
 } from '../numbers';
@@ -79,5 +82,50 @@ describe('times, dates and prices', () => {
 describe('counters', () => {
   it('has ten readings per counter', () => {
     for (const counter of COUNTERS) expect(counter.readings).toHaveLength(10);
+  });
+});
+
+describe('lengths of time', () => {
+  // Minna no Nihongo 11, the learner's lesson notes: 1, 4, 6, 7, 8, 9, 10 and the question word.
+  it.each([
+    ['時間', ['いちじかん', 'よじかん', 'ろくじかん', 'しちじかん', 'はちじかん', 'くじかん', 'じゅうじかん'], 'なんじかん'],
+    ['日', ['いちにち', 'よっか', 'むいか', 'なのか', 'ようか', 'ここのか', 'とおか'], 'なんにち'],
+    ['週間', ['いっしゅうかん', 'よんしゅうかん', 'ろくしゅうかん', 'しちしゅうかん', 'はっしゅうかん', 'きゅうしゅうかん', 'じゅっしゅうかん'], 'なんしゅうかん'],
+    ['か月', ['いっかげつ', 'よんかげつ', 'ろっかげつ', 'しちかげつ', 'はっかげつ', 'きゅうかげつ', 'じゅっかげつ'], 'なんかげつ'],
+    ['年', ['いちねん', 'よねん', 'ろくねん', 'しちねん', 'はちねん', 'きゅうねん', 'じゅうねん'], 'なんねん'],
+  ])('%s reads as in the lesson notes', (symbol, readings, howMany) => {
+    const unit = DURATIONS.find((d) => d.symbol === symbol);
+    expect(unit?.readings).toHaveLength(10);
+    expect([0, 3, 5, 6, 7, 8, 9].map((i) => unit?.readings[i][0])).toEqual(readings);
+    expect(unit?.readings[6][1]).toBe(symbol === '日' ? undefined : readings[3].replace(/^しち/, 'なな'));
+    expect(unit?.howMany).toBe(howMany);
+  });
+});
+
+describe('number tables', () => {
+  const tables = NUMBER_TOPICS.flatMap((topic) => topic.tables);
+
+  it('gives 0, 4, 7 and 9 their second readings', () => {
+    const basic = tables.find((t) => t.key === 'basic');
+    expect(basic?.cells.map((c) => [c.label, c.reading, c.also ?? ''])).toEqual([
+      ['0', 'ゼロ', 'れい'], ['1', 'いち', ''], ['2', 'に', ''], ['3', 'さん', ''], ['4', 'よん', 'し'], ['5', 'ご', ''],
+      ['6', 'ろく', ''], ['7', 'なな', 'しち'], ['8', 'はち', ''], ['9', 'きゅう', 'く'], ['10', 'じゅう', ''],
+    ]);
+  });
+
+  it('asks "what" in every time and date table', () => {
+    const asks = Object.fromEntries(tables.filter((t) => t.howMany).map((t) => [t.key, t.howMany?.reading]));
+    expect(asks).toEqual({ hours: 'なんじ', minutes: 'なんぷん', months: 'なんがつ', days: 'なんにち', weekdays: 'なんようび' });
+  });
+
+  it('has unique keys and labels', () => {
+    expect(new Set(tables.map((t) => t.key)).size).toBe(tables.length);
+    for (const t of tables) expect(new Set(t.cells.map((c) => c.label)).size).toBe(t.cells.length);
+  });
+
+  it('marks a counter reading amber only when it is not the plain number + counter', () => {
+    const hon = counterTable(COUNTERS.find((c) => c.symbol === '本')!);
+    expect(hon.cells.filter((c) => c.special).map((c) => c.label)).toEqual(['1本', '3本', '6本', '8本', '10本']);
+    expect(hon.howMany).toEqual({ label: '何本', reading: 'なんぼん', special: false });
   });
 });
