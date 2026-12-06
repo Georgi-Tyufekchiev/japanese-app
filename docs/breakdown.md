@@ -658,6 +658,40 @@ A worklist from the learner's own watching.
   precision 82.8 → 83.1%, complete sentences 55.1 → 55.5%; Japanese unknown pieces on the lyric lines 28 → 19.
 - **The sentence card** (`LineCard.tsx`) has a quiet "Looks wrong" button.
 
+### 7.6.1 Sounds and names in watched lines (6 December 2026)
+
+From the second `watched-lines.txt` (435 anime lines): about half failed only on gasps, grunts and stutters.
+- **Sounds** (`utils/sounds.ts`, shared code): an `unknown` piece gets `sound: true` (like `name`, no new kind). Judged only
+  on pieces that are already unknown; nothing is taken from a word.
+  - Shapes (`isSoundShape`): ん or っ alone or repeated, one to three kana ending in っ ー ん or a small vowel (うっ, げほっ,
+    ちょっ, どぉ), one vowel or ん repeated (うう, ううっ, うぅ, んん), katakana with a vowel or ー three times over (ギャアアア).
+  - Only standing apart: before punctuation or the end, or at the start when no word follows straight away (はっ薄刃, not
+    こっから). Three kana only at the start; a small vowel ending only after one kana (not レジィ, るせぇ, 好キダッ). ん right
+    after a verb or adjective form is the explanatory ん (洗濯してるん？), as is ん inside a line (部屋ん中).
+  - Also: one or two hiragana alone between punctuation (う!!, ぐわ!!, ぎゃ！), a stutter of one or two kana before …, 、 or a
+    space when the next word starts with them (ど… どうして), one kana opening a cry the dictionary half knows (う + おおーっ),
+    and with the analysis a span UniDic tags 感動詞 exactly (あちゃー).
+  - A sound is not merged with a kanji unknown after it (はっ | 薄). Real misses stay unknown (がえ, いだ, ぼ, ちまえ, てりゃ,
+    め, 近う; next round).
+  - Shown like a name: "sound" for "?" under the piece, in the word popup, Study's piece pane, the card's phrase label and
+    the phone's card. `isUnread` skips it.
+- **Small kana stay with their mora** (`utils/sentence.ts`): no piece starts at a small katakana after katakana, or at
+  ゃゅょゎ after hiragana (`bound`); the one-character fallback takes the bound kana with it, costing one unknown each, so
+  ジャ + ネット never beats ジャネット. A small hiragana vowel may start a piece but joins the word before (`DRAWN_OUT`,
+  ちょっとぉ, よぉ, がぁ) wherever it stands, beside the っ / ー emphasis rule.
+- **Names from UniDic** (`utils/parse/unidicNames.ts`, Onigi Reader only): an unknown piece of two or more kanji or
+  katakana covered exactly by UniDic people's names (固有名詞 人名, not guessed) is a name; kinds 姓 → surname, 名 → given,
+  else none; a reading only when one morpheme covers it (憂太 is ゆう + ふとし to UniDic). Katakana must be a whole run, not
+  after a kanji (好キダ). One kanji never (置き勉's 勉 would be a given name); places never (カマンベール, ツイッター).
+  Of 羂索 憂太 堯 漏瑚 ドルゥヴ レジィ 鷺 it catches only 憂太 (2 of 5); 堯 is one kanji, the rest UniDic doesn't tag.
+- **The download** writes `line<TAB>reason`: `marked`, `unknown 結 界`, `cut 術`, joined by "; ". The store keeps
+  `why` per source (lists kept before have none and load as they were); `lyrics.parser-eval.js` reads up to the tab and
+  lists names and sounds apart (`=name`, `=sound`, `✂` for cut with `SHOW_ALL`).
+- **Measured**: watched lines with a Japanese unknown piece 369 → 208 of 435, unknown pieces 453 → 242 (194 sounds, 7
+  names); with cut words, 286 still unread. `card-parse`: 234 of 7,181 sentences changed, read by hand: 228 people's names
+  (トム, メアリー, ケン), four sounds (うっ, フーッ, ブブー, あちゃー), two small kana (即席で + しゃべら, カートゥーン whole).
+  `breakdown:eval` unchanged.
+
 ### 7.7 The whole sentence across lines (Q10)
 
 A lyric line or a Netflix cue is often half a sentence.

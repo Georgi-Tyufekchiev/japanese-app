@@ -184,6 +184,13 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
             </p>
           )}
         </>
+      ) : piece.sound ? (
+        <>
+          <p className="popup-head">{piece.text}</p>
+          <p className="popup-meaning" lang="en">
+            sound
+          </p>
+        </>
       ) : (
         <>
           <p className="popup-head">{piece.text}</p>

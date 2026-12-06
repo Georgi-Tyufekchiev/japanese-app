@@ -42,6 +42,14 @@ export function PieceDetail({
       </>
     );
   }
+  if (piece.kind === 'unknown' && piece.sound) {
+    return (
+      <>
+        <RubyText segments={piece.furigana} className="pane-headword" />
+        <p className="card-meaning">sound</p>
+      </>
+    );
+  }
   if (piece.kind === 'unknown') {
     return (
       <>

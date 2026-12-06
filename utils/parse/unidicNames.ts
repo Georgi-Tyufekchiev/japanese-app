@@ -1,0 +1,48 @@
+import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
+import type { NameInfo, Piece } from '@/utils/sentence';
+
+/**
+ * Names from the morphological analysis (Onigi Reader only; docs/breakdown.md 7.6.1): an unknown piece of two or more kanji
+ * or katakana that UniDic covers exactly with people's names (固有名詞 人名) of its own dictionary is a name, read as UniDic reads
+ * it. JMnedict's names (utils/names.ts) come first: a piece that already has a name is left alone.
+ */
+
+const ALL_KANJI = /^[\p{Script=Han}々〆ヶ]+$/u;
+const ALL_KATAKANA = /^[ァ-ヺー・]+$/;
+
+/** What kind of name UniDic says it is: 姓 a surname, 名 a given name, otherwise just a name. */
+function kinds(morphemes: readonly Morpheme[]): string[] {
+  if (morphemes.length === 1 && morphemes[0].pos[3] === '姓') return ['surname'];
+  if (morphemes.length === 1 && morphemes[0].pos[3] === '名') return ['given'];
+  return [];
+}
+
+/** The name UniDic gives the text from `start` to `end`, if its own people's names cover exactly that. */
+export function unidicName(text: string, start: number, morphemes: readonly Morpheme[]): NameInfo | undefined {
+  if ((!ALL_KANJI.test(text) && !ALL_KATAKANA.test(text)) || Array.from(text).length < 2) return undefined;
+  const end = start + text.length;
+  const inside = morphemes.filter((m) => m.start < end && m.start + m.surface.length > start);
+  if (inside.length === 0 || inside[0].start !== start) return undefined;
+  const last = inside[inside.length - 1];
+  if (last.start + last.surface.length !== end) return undefined;
+  if (!inside.every((m) => !m.unknown && m.pos[1] === '固有名詞' && m.pos[2] === '人名')) return undefined;
+  // Only one morpheme's reading is the name's: pieced together they misread it (憂太 is ゆう + ふとし to UniDic).
+  const reading = inside.length === 1 && !ALL_KATAKANA.test(text) ? inside[0].reading : '';
+  return { readings: reading ? [toHiragana(reading)] : [], kinds: kinds(inside) };
+}
+
+/**
+ * The pieces with every unknown one that UniDic knows as a person's name given that name. Katakana must be a whole run
+ * and not follow a kanji (好キダ is 好きだ written in katakana).
+ */
+export function withUnidicNames(pieces: readonly Piece[], morphemes: readonly Morpheme[]): Piece[] {
+  return pieces.map((piece, at) => {
+    if (piece.kind !== 'unknown' || piece.name) return piece;
+    const before = pieces[at - 1]?.text.slice(-1) ?? '';
+    const after = pieces[at + 1]?.text[0] ?? '';
+    if (ALL_KATAKANA.test(piece.text) && (/[ァ-ヺー\p{Script=Han}々]/u.test(before) || /[ァ-ヺー]/.test(after))) return piece;
+    const name = unidicName(piece.text, piece.start, morphemes);
+    if (!name) return piece;
+    return { ...piece, name, furigana: name.readings[0] ? [{ text: piece.text, reading: name.readings[0] }] : [{ text: piece.text }] };
+  });
+}

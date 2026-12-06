@@ -5,7 +5,8 @@ import type { SentenceBreakdown } from '@/services/db/breakdown';
 /**
  * The lines the breakdown could not read, from what the learner watched (docs/breakdown.md 7.6): a worklist for the
  * next round of spoken-line fixes. Per source ("site:video id"), the lines with a Japanese piece no dictionary word
- * covers or a word whose edge falls inside a morpheme (`cut`), plus the lines the learner marked with "Looks wrong".
+ * covers (not a name or a sound, 7.6.1) or a word whose edge falls inside a morpheme (`cut`), each with why, plus the
+ * lines the learner marked with "Looks wrong".
  * Subtitle text, so it stays on this PC (a cache in pcStorage.ts, never in the PC file) and is capped.
  */
 export interface UnreadSource {
@@ -13,6 +14,8 @@ export interface UnreadSource {
   found: string[];
   /** The lines the learner marked; they stay until Clear. */
   marked: string[];
+  /** Why each found line was listed (`unknown 結 界; cut 術`), for the download; missing in lists kept before 6 December 2026. */
+  why?: Record<string, string>;
 }
 
 export type UnreadLines = Record<string, UnreadSource>;
@@ -24,10 +27,22 @@ export const UNREAD_OTHER = 'other';
 
 const JAPANESE = /[぀-ヿ一-鿿々]/;
 
-/** Whether the breakdown fell short on this line: an unknown piece of Japanese (a name is not one) or a cut word. */
+type LinePiece = SentenceBreakdown['pieces'][number];
+/** An unknown piece of Japanese that is neither a name nor a sound (うっ, んー; docs/breakdown.md 7.6.1). */
+const unread = (piece: LinePiece) => piece.kind === 'unknown' && !piece.name && !piece.sound && JAPANESE.test(piece.text);
+const cut = (piece: LinePiece) => piece.kind === 'word' && piece.cut === true;
+
+/** Whether the breakdown fell short on this line: an unknown piece of Japanese (a name or a sound is not one) or a cut word. */
 export function isUnread(line: SentenceBreakdown | null): boolean {
   if (!line) return false;
-  return line.pieces.some((piece) => (piece.kind === 'unknown' && !piece.name && JAPANESE.test(piece.text)) || (piece.kind === 'word' && piece.cut === true));
+  return line.pieces.some((piece) => unread(piece) || cut(piece));
+}
+
+/** Why a line is unread, as the download writes it: "unknown 結 界; cut 術". */
+export function unreadReason(line: SentenceBreakdown): string {
+  const unknown = line.pieces.filter(unread).map((piece) => piece.text);
+  const cuts = line.pieces.filter(cut).map((piece) => piece.text);
+  return [unknown.length > 0 ? `unknown ${unknown.join(' ')}` : '', cuts.length > 0 ? `cut ${cuts.join(' ')}` : ''].filter(Boolean).join('; ');
 }
 
 const count = (store: UnreadLines) => Object.values(store).reduce((total, source) => total + source.found.length + source.marked.length, 0);
@@ -54,10 +69,16 @@ const touched = (store: UnreadLines, source: string, value: UnreadSource): Unrea
 
 /** The store with one track's unreadable lines found (a track read again replaces its own; the marked ones stay). */
 export function addTrack(store: UnreadLines, source: string, lines: readonly (SentenceBreakdown | null)[]): UnreadLines {
-  const found = [...new Set(lines.filter(isUnread).map((line) => (line as SentenceBreakdown).text.trim()))].filter(Boolean);
+  const reasons = new Map<string, string>();
+  for (const line of lines) {
+    const text = line?.text.trim();
+    if (line && text && isUnread(line) && !reasons.has(text)) reasons.set(text, unreadReason(line));
+  }
+  const found = [...reasons.keys()];
+  const why = Object.fromEntries(reasons);
   const marked = store[source]?.marked ?? [];
   if (found.length === 0 && marked.length === 0) return without(store, source);
-  return capped(touched(store, source, { found, marked }), source);
+  return capped(touched(store, source, { found, marked, why }), source);
 }
 
 /** The store with one line marked "Looks wrong" for a source. */
@@ -65,25 +86,43 @@ export function addMarked(store: UnreadLines, source: string, text: string): Unr
   const line = text.trim();
   const current = store[source] ?? { found: [], marked: [] };
   if (!line || current.marked.includes(line)) return store;
-  return capped(touched(store, source, { found: current.found, marked: [...current.marked, line] }), source);
+  return capped(touched(store, source, { ...current, marked: [...current.marked, line] }), source);
 }
 
-/** Every line once, those marked and those met in more than one source first, for the download. */
-export function unreadList(store: UnreadLines): string[] {
-  const seen = new Map<string, { sources: number; marked: boolean }>();
+/** Every line once with why it is listed, those marked and those met in more than one source first, for the download. */
+export function unreadEntries(store: UnreadLines): { line: string; reason: string }[] {
+  const seen = new Map<string, { sources: number; marked: boolean; reason: string }>();
   for (const source of Object.values(store)) {
-    for (const line of source.found) seen.set(line, { sources: (seen.get(line)?.sources ?? 0) + 1, marked: seen.get(line)?.marked ?? false });
-    for (const line of source.marked) seen.set(line, { sources: (seen.get(line)?.sources ?? 0) + 1, marked: true });
+    for (const line of source.found) {
+      const was = seen.get(line);
+      seen.set(line, { sources: (was?.sources ?? 0) + 1, marked: was?.marked ?? false, reason: was?.reason || source.why?.[line] || '' });
+    }
+    for (const line of source.marked) {
+      const was = seen.get(line);
+      seen.set(line, { sources: (was?.sources ?? 0) + 1, marked: true, reason: was?.reason ?? '' });
+    }
   }
   return [...seen]
     .sort(([, a], [, b]) => Number(b.marked) - Number(a.marked) || b.sources - a.sources)
-    .map(([line]) => line.replace(/\s*\n\s*/g, ' '));
+    .map(([line, { marked, reason }]) => ({
+      line: line.replace(/\s*\n\s*/g, ' '),
+      reason: [marked ? 'marked' : '', reason].filter(Boolean).join('; '),
+    }));
 }
+
+/** Every line once, those marked and those met in more than one source first. */
+export const unreadList = (store: UnreadLines): string[] => unreadEntries(store).map((entry) => entry.line);
 
 export const unreadCount = (store: UnreadLines): number => unreadList(store).length;
 
-/** The file the download holds: one line each, which `lyrics.parser-eval.js` reads as it reads lyrics*.txt. */
-export const unreadFile = (store: UnreadLines): string => `${unreadList(store).join('\n')}\n`;
+/**
+ * The file the download holds: one line each, then a tab and why it is listed ("marked", "unknown 結 界; cut 術"); a
+ * line kept before the reasons were has none. `lyrics.parser-eval.js` reads it as it reads lyrics*.txt, up to the tab.
+ */
+export const unreadFile = (store: UnreadLines): string =>
+  `${unreadEntries(store)
+    .map(({ line, reason }) => (reason ? `${line}\t${reason}` : line))
+    .join('\n')}\n`;
 
 export async function readUnread(): Promise<UnreadLines> {
   try {

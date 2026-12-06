@@ -560,7 +560,7 @@ function UnknownCard({ piece, kanji, onOpenKanji }: UnknownCardProps) {
       <View style={styles.cardHeader}>
         <Text style={[styles.grammarText, { color: colors.text }]}>{piece.text}</Text>
         <View style={styles.spacer} />
-        <Text style={[styles.kind, { color: colors.textSecondary }]}>not in the dictionary</Text>
+        <Text style={[styles.kind, { color: colors.textSecondary }]}>{piece.sound ? 'sound' : 'not in the dictionary'}</Text>
       </View>
       {guessed.length > 0 ? (
         <Text style={[styles.note, { color: colors.textSecondary }]}>Furigana is a guess</Text>

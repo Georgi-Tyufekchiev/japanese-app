@@ -53,6 +53,28 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
     expect(summary(withAnalysis)).toBe(better);
   });
 
+  // Sounds and names in watched lines (docs/breakdown.md 7.6.1): a sound stays apart from the kanji after it (はっ|薄), real
+  // misses stay unknown, an interjection UniDic tags is one (あちゃー); UniDic's people's names of two or more characters
+  // are names, with a reading only when one morpheme covers the name (憂太 is ゆう + ふとし to it); 好キダ (好きだ) is not one.
+  it.each([
+    ['うおおーっ！', 'う=sound おおーっ=おお'],
+    ['ギャアアアアアアアア', 'ギャアアアアアアアア=sound'],
+    ['はっ薄刃とおぼしき娘が現れました', 'はっ=sound 薄=? 刃=刃 と お=御 ぼ=? し き=鬼 娘=娘 が 現れました=現れる'],
+    ['分かってんだろもう こっからは', '分かってん=分かる だろ=だろう もう=もう こっ=? から は'],
+    ['潰れちまえよ!!', '潰れ=潰れる ちまえ=? よ'],
+    ['あちゃーこいつは', 'あちゃー=sound こいつ=こいつ は'],
+    ['乙骨憂太の心を解かす', '乙=乙 骨=骨 憂太=name: の 心=心 を 解かす=解かす'],
+    ['私ハ!!鉄ノ味ガ好キダ!!', '私=私 ハ=? 鉄=鉄 ノ=? 味=味 ガ=? 好=好 キダ=?'],
+    ['ケンは去年アメリカに行った', 'ケン=name: は 去年=去年 アメリカ=アメリカ に 行った=行く'],
+  ])('sounds and names: %s', async (text, expected) => {
+    const [line] = await breakDownTexts([text], hybrid);
+    const shown = line.pieces
+      .filter((p) => p.kind !== 'punctuation')
+      .map((p) => p.text + (p.kind === 'word' ? `=${p.match.word.word}` : p.kind === 'unknown' ? (p.name ? `=name:${p.name.readings[0] ?? ''}` : p.sound ? '=sound' : '=?') : ''))
+      .join(' ');
+    expect(shown).toBe(expected);
+  });
+
   // Spoken forms (docs/breakdown.md 7.4) with the analysis too: it read 分かんない as its own word and っ as unknown.
   it.each([
     ['そんなこと言ったって、しょうがないじゃん。', 'そんな=そんな こと=事 言ったって=言う しょうがない=しょうがない じゃん'],

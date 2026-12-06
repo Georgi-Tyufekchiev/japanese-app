@@ -298,7 +298,7 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     }
     if (head.kind === 'unknown') {
       phrase.role = 'other';
-      phrase.label = head.name ? `name · ${nameLabel(head.name.kinds)}` : 'not in the dictionary (a name?)';
+      phrase.label = head.name ? `name · ${nameLabel(head.name.kinds)}` : head.sound ? 'sound' : 'not in the dictionary (a name?)';
       return phrase;
     }
     const word = head.match.word;

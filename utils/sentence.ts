@@ -4,6 +4,8 @@ import { GRAMMAR, GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KE_COUNTER, KE_OF, type G
 import { usuallyKana } from '@/utils/grammarNotes';
 import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
 import { annotatePieces, type CoarsePos, type ParticleRole } from '@/utils/parse/roles';
+import { withUnidicNames } from '@/utils/parse/unidicNames';
+import { isSoundShape, markSounds } from '@/utils/sounds';
 
 /**
  * Sentence breakdown: splits Japanese text into dictionary words (conjugations undone), grammar pieces
@@ -69,7 +71,16 @@ export type Piece =
       sung?: SungReading[];
     } & PieceAnalysis)
   | ({ kind: 'grammar'; text: string; start: number; grammar: GrammarEntry; furigana: FuriganaSegment[]; sung?: SungReading[] } & PieceAnalysis)
-  | ({ kind: 'unknown'; text: string; start: number; furigana: FuriganaSegment[]; sung?: SungReading[]; name?: NameInfo } & PieceAnalysis)
+  | ({
+      kind: 'unknown';
+      text: string;
+      start: number;
+      furigana: FuriganaSegment[];
+      sung?: SungReading[];
+      name?: NameInfo;
+      /** A sound, not a word: a gasp, grunt, scream or stutter (うっ, んー, ギャアアア, ど… どうして; utils/sounds.ts). */
+      sound?: true;
+    } & PieceAnalysis)
   | { kind: 'punctuation'; text: string; start: number };
 
 const KANJI = /[\p{Script=Han}々〆]/u;
@@ -78,6 +89,14 @@ const KATAKANA = /[ァ-ヺー・]/;
 const PUNCTUATION = /[\s\p{P}\p{S}]/u;
 /** Kana that only lengthen or cut off the word before (ええっ, まじかー). */
 const EMPHASIS = /^[っッー]+$/;
+/** Small hiragana vowels that draw out the word before (ちょっとぉ, けどぉ, だぜぇ). */
+const DRAWN_OUT = /^[ぁぃぅぇぉ]+[っー]*$/;
+/**
+ * Small kana that belong to the mora before them in the same run of kana (キャ, レジィ, ちゃ), so no piece starts with one.
+ * Small hiragana vowels may: they draw out the word before and are joined to it afterwards (DRAWN_OUT).
+ */
+const BOUND_KATAKANA = /[ァィゥェォャュョヮ]/;
+const BOUND_HIRAGANA = /[ゃゅょゎ]/;
 
 const isKanji = (ch: string) => KANJI.test(ch);
 const hasKanji = (text: string) => Array.from(text).some(isKanji);
@@ -472,7 +491,14 @@ export function breakDownSentence(
   /** Whether the text from start to end is a whole run of katakana, not a piece of a longer one. */
   const standsAlone = (start: number, end: number) => !isKatakana(chars[start - 1]) && !isKatakana(chars[end]);
   const byEnd: Candidate[][] = chars.map(() => []);
-  const add = (candidate: Candidate) => byEnd[candidate.end - 1].push(candidate);
+  /** Whether no piece may begin at `at`: a small kana bound to the kana before it (レジ|ィ, ど|ゃ). */
+  const bound = (at: number) =>
+    at > 0 &&
+    at < chars.length &&
+    ((BOUND_KATAKANA.test(chars[at]) && /[ァ-ヺー]/.test(chars[at - 1])) || (BOUND_HIRAGANA.test(chars[at]) && /[ぁ-ゖ]/.test(chars[at - 1])));
+  const add = (candidate: Candidate) => {
+    if (!bound(candidate.start) && !bound(candidate.end)) byEnd[candidate.end - 1].push(candidate);
+  };
 
   // Dictionary words and grammar pieces, first collected per span.
   const spans: {
@@ -741,7 +767,11 @@ export function breakDownSentence(
     let end = start + 1;
     const sameRun = KATAKANA.test(ch) ? KATAKANA : /[\p{Script=Latin}\p{N}]/u.test(ch) ? /[\p{Script=Latin}\p{N}]/u : null;
     if (sameRun) while (end < chars.length && sameRun.test(chars[end])) end += 1;
-    for (const stop of new Set([start + 1, end])) {
+    // A character keeps the small kana bound to it (キャ, りゃ), at the cost of one unknown character each, as before: ジャ
+    // must not be cheaper than the whole run ジャネット.
+    let one = start + 1;
+    while (bound(one)) one += 1;
+    for (const stop of new Set([one, end])) {
       const text = chars.slice(start, stop).join('');
       const furigana = Array.from(text).map((c): FuriganaSegment => {
         const reading = isKanji(c) ? guessReading(c) : null;
@@ -750,7 +780,7 @@ export function breakDownSentence(
       add({
         start,
         end: stop,
-        score: -UNKNOWN_COST,
+        score: -UNKNOWN_COST * (stop === end ? 1 : stop - start),
         piece: { kind: 'unknown', text, start: offsets[start], furigana },
       });
     }
@@ -792,10 +822,16 @@ export function breakDownSentence(
   }
   const pieces: Piece[] = [];
   for (let path = last; path?.via; path = path.previous) pieces.unshift(path.via.piece);
-  // Adjacent unknown characters read better as one piece.
+  // Adjacent unknown characters read better as one piece, but a sound stays apart from the kanji after it (はっ|薄刃).
   const merged = pieces.reduce<Piece[]>((out, piece) => {
     const last = out[out.length - 1];
-    if (piece.kind === 'unknown' && last?.kind === 'unknown' && !piece.name && !last.name) {
+    if (
+      piece.kind === 'unknown' &&
+      last?.kind === 'unknown' &&
+      !piece.name &&
+      !last.name &&
+      !(isKanji(Array.from(piece.text)[0]) && isSoundShape(last.text))
+    ) {
       out[out.length - 1] = { ...last, text: last.text + piece.text, furigana: [...last.furigana, ...piece.furigana] };
     } else out.push(piece);
     return out;
@@ -806,12 +842,16 @@ export function breakDownSentence(
     const piece = merged[i];
     const before = merged[i - 1];
     const next = merged[i + 1];
-    if (piece.kind !== 'unknown' || piece.name || !EMPHASIS.test(piece.text)) continue;
+    if (piece.kind !== 'unknown' || piece.name) continue;
     if (before.kind !== 'word' && before.kind !== 'grammar') continue;
-    if (next !== undefined && next.kind !== 'punctuation') continue;
+    // A small vowel after hiragana draws the word out wherever it stands (ちょっとぉ, がぁああ); never a piece of its own.
+    const drawnOut = DRAWN_OUT.test(piece.text) && /[ぁ-ゖ]/.test(before.text.slice(-1));
+    if (!drawnOut && !EMPHASIS.test(piece.text)) continue;
+    if (!drawnOut && next !== undefined && next.kind !== 'punctuation') continue;
     // After katakana a ー is the word's own long vowel (ハリー, メアリー), which the dictionary did not have.
     if (piece.text.startsWith('ー') && isKatakana(before.text.slice(-1))) continue;
     merged.splice(i - 1, 2, { ...before, text: before.text + piece.text, furigana: [...before.furigana, { text: piece.text }] });
   }
-  return hybrid ? annotatePieces(merged, hybrid.morphemes) : merged;
+  const marked = markSounds(hybrid ? withUnidicNames(merged, hybrid.morphemes) : merged, hybrid?.morphemes);
+  return hybrid ? annotatePieces(marked, hybrid.morphemes) : marked;
 }

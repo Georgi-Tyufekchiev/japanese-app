@@ -5,18 +5,20 @@ vi.mock('wxt/browser', () => ({ browser: {} }));
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { Piece } from '@/utils/sentence';
 
-import { addMarked, addTrack, isUnread, UNREAD_MAX_LINES, unreadCount, unreadFile, unreadList } from '../unreadLines';
+import { addMarked, addTrack, isUnread, UNREAD_MAX_LINES, unreadCount, unreadFile, unreadList, unreadReason, type UnreadLines } from '../unreadLines';
 
 const unknown = (text: string, name?: boolean): Piece => ({ kind: 'unknown', text, start: 0, furigana: [], ...(name ? { name: { readings: [], kinds: [] } } : {}) }) as Piece;
+const sound = (text: string): Piece => ({ kind: 'unknown', text, start: 0, furigana: [], sound: true }) as Piece;
 const word = (cut?: true): Piece => ({ kind: 'word', text: '夜', start: 0, furigana: [], match: { word: { id: 1 }, steps: [] }, alternatives: [], ...(cut ? { cut } : {}) }) as unknown as Piece;
 const line = (text: string, ...pieces: Piece[]) => ({ text, kanji: {}, pieces }) as SentenceBreakdown;
 
 describe('the lines the breakdown could not read (Study → Data)', () => {
-  it('counts a line with unknown Japanese or a cut word, not Latin text, a name, or a whole line', () => {
+  it('counts a line with unknown Japanese or a cut word, not Latin text, a name, a sound, or a whole line', () => {
     expect(isUnread(line('a', unknown('あいう')))).toBe(true);
     expect(isUnread(line('a', word(true)))).toBe(true);
     expect(isUnread(line('a', unknown('OK')))).toBe(false);
     expect(isUnread(line('a', unknown('田中', true)))).toBe(false);
+    expect(isUnread(line('a', sound('うっ')))).toBe(false);
     expect(isUnread(line('a', word()))).toBe(false);
     expect(isUnread(null)).toBe(false);
   });
@@ -26,9 +28,9 @@ describe('the lines the breakdown could not read (Study → Data)', () => {
     expect(store['youtube:a'].found).toEqual(['一']);
     store = addMarked(store, 'youtube:a', '三');
     store = addTrack(store, 'youtube:a', [line('四', word(true))]);
-    expect(store['youtube:a']).toEqual({ found: ['四'], marked: ['三'] });
+    expect(store['youtube:a']).toEqual({ found: ['四'], marked: ['三'], why: { 四: 'cut 夜' } });
     store = addTrack(store, 'youtube:a', []);
-    expect(store['youtube:a']).toEqual({ found: [], marked: ['三'] });
+    expect(store['youtube:a']).toEqual({ found: [], marked: ['三'], why: {} });
     expect(addTrack(addTrack({}, 'x', [line('一', word(true))]), 'x', [])).toEqual({});
   });
 
@@ -38,8 +40,17 @@ describe('the lines the breakdown could not read (Study → Data)', () => {
     store = addMarked(store, 'b', 'さん');
     expect(unreadList(store)).toEqual(['さん', 'に', 'いち']);
     expect(unreadCount(store)).toBe(3);
-    expect(unreadFile(store)).toBe('さん\nに\nいち\n');
+    expect(unreadFile(store)).toBe('さん\tmarked\nに\tcut 夜\nいち\tcut 夜\n');
     expect(addMarked(store, 'b', ' さん ')).toBe(store);
+  });
+
+  it('says why each line is listed, and reads lists kept before the reasons', () => {
+    expect(unreadReason(line('結界術', unknown('結'), unknown('界'), sound('うっ'), word(true)))).toBe('unknown 結 界; cut 夜');
+    const store = addMarked(addTrack({}, 'a', [line('一', unknown('あ'))]), 'a', '一');
+    expect(unreadFile(store)).toBe('一\tmarked; unknown あ\n');
+    const old: UnreadLines = { a: { found: ['二'], marked: ['三'] } };
+    expect(unreadFile(old)).toBe('三\tmarked\n二\n');
+    expect(addMarked(old, 'a', '四').a).toEqual({ found: ['二'], marked: ['三', '四'] });
   });
 
   it('keeps the file one line per line', () => {

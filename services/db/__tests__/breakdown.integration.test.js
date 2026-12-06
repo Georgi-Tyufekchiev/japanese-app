@@ -183,6 +183,28 @@ describeIfBuilt('sentence breakdown', () => {
     expect(summary(await breakdown.breakDownText(sentence))).toBe(expected);
   });
 
+  // Sounds in spoken lines (docs/breakdown.md 7.6.1): only pieces that were already unknown, nothing taken from a word; real
+  // misses stay unknown. Small kana stay with their mora (レジィ), a small vowel draws out the word before (ちょっとぉ).
+  it.each([
+    ['うっ！', 'うっ=sound'],
+    ['ど… どうして？', 'ど=sound どうして=どうして'],
+    ['ハッ…フフフッ', 'ハッ=sound フフフッ=フフフッ'],
+    ['あの… 旦那様ん？', 'あの=あの 旦那様=旦那様 ん=sound'],
+    ['部屋ん中', '部屋=部屋 ん=? 中=中'],
+    ['まあ 近う寄れ', 'まあ=まあ 近う=? 寄れ=寄る'],
+    ['レジィと同じ', 'レジィ=? と 同じ=同じ'],
+    ['ちょっとぉ!!', 'ちょっとぉ=ちょっと'],
+    ['うう… う…', 'うう=sound う=sound'],
+    ['ぎゃ！', 'ぎゃ=sound'],
+  ])('sounds: %s', async (sentence, expected) => {
+    const { pieces } = await breakdown.breakDownText(sentence);
+    const shown = pieces
+      .filter((p) => p.kind !== 'punctuation')
+      .map((p) => p.text + (p.kind === 'word' ? `=${p.match.word.word}` : p.kind === 'unknown' ? (p.sound ? '=sound' : '=?') : ''))
+      .join(' ');
+    expect(shown).toBe(expected);
+  });
+
   it('explains conjugations step by step, with furigana for the conjugated form', async () => {
     const [piece] = (await breakdown.breakDownText('食べられなかった')).pieces;
     expect(piece.match.steps).toEqual(['Potential / passive', 'Negative', 'Past']);
