@@ -24,13 +24,15 @@ import { speakJapanese } from '@/utils/speech';
 const COLUMNS: Record<string, number[]> = {
   basic: [11, 6, 4, 3, 2],
   hundreds: [9, 3],
+  man: [5, 3, 2],
+  yen: [6, 4, 3, 2],
   hours: [6, 4, 3, 2],
   minutes: [7, 5, 4, 3, 2],
   months: [6, 4, 3, 2],
   days: [7, 5, 4, 3, 2],
   weekdays: [7, 4, 3, 2],
 };
-/** A counter's or a length of time's 1-10. */
+/** A counter's or a length of time's 1-10 (20, 100 and 何 in a row of their own). */
 const COUNTER_COLUMNS = [5, 2];
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -48,9 +50,12 @@ const ALSO_PREFIX = 'or ';
 const textWidth = (text: string, size: number) =>
   [...text].reduce((sum, ch) => sum + (ch.charCodeAt(0) > 0x2fff ? size : size * 0.6), 0);
 
+/** The row after the main grid: a counter's 20 and 100, then the question word. */
+const tail = (block: NumberTable): NumberCell[] => [...(block.extra ?? []), ...(block.howMany ? [block.howMany] : [])];
+
 /** The widest cell a block needs at this text size. */
 function cellNeed(block: NumberTable, scale: number): number {
-  const cells = block.howMany ? [...block.cells, block.howMany] : block.cells;
+  const cells = [...block.cells, ...tail(block)];
   const widest = Math.max(
     ...cells.map((cell) =>
       Math.max(
@@ -168,7 +173,7 @@ export default function NumbersScreen() {
       <>
         <RubyNote text={b.note} style={[styles.note, { color: colors.text }]} />
         {grid(key, b.cells, columns)}
-        {b.howMany ? grid(`${key}:howMany`, [b.howMany], columns, false) : null}
+        {tail(b).length > 0 ? grid(`${key}:tail`, tail(b), columns) : null}
       </>
     );
   };

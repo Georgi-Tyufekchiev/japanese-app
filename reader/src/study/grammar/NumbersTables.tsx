@@ -1,4 +1,4 @@
-import { COUNTERS, DURATIONS, NUMBER_TOPICS, numberReading, type Counter, type NumberCell } from '@/utils/numbers';
+import { counterTable, COUNTERS, DURATIONS, NUMBER_TOPICS, type Counter, type NumberCell } from '@/utils/numbers';
 
 import { speakJapanese } from '../../speech';
 import { RubyText } from '../../ui/RubyText';
@@ -24,7 +24,25 @@ function ReadingCell({ cell }: { cell: NumberCell }) {
   );
 }
 
-/** Counters (or lengths of time) as rows of their readings from 1 to 10 and 何, with each one's rule under the table. */
+/** A reading in the counters table: amber when it changes; a second reading shows as + and in the tooltip. */
+function CounterReading({ cell }: { cell?: NumberCell }) {
+  if (!cell) return <td />;
+  return (
+    <td>
+      <button
+        className={`counter-reading${cell.special ? ' special' : ''}`}
+        lang="ja"
+        title={cell.also ? `Also ${cell.also}` : 'Hear it'}
+        onClick={() => void speakJapanese(cell.reading)}
+      >
+        {cell.reading}
+        {cell.also && <sup>+</sup>}
+      </button>
+    </td>
+  );
+}
+
+/** Counters (or lengths of time) as rows of their readings from 1 to 10, 20, 100 and 何, each one's rule under the table. */
 function CounterTable({ title, counters }: { title: string; counters: readonly Counter[] }) {
   return (
     <section className="card counters-card">
@@ -34,7 +52,7 @@ function CounterTable({ title, counters }: { title: string; counters: readonly C
           <thead>
             <tr>
               <th>{title === 'Counters' ? 'Counter' : 'Unit'}</th>
-              {range(1, 10).map((n) => (
+              {[...range(1, 10), 20, 100].map((n) => (
                 <th key={n}>{n}</th>
               ))}
               <th lang="ja">何</th>
@@ -49,27 +67,13 @@ function CounterTable({ title, counters }: { title: string; counters: readonly C
                   </span>
                   <span className="muted counter-counts">{counter.counts}</span>
                 </th>
-                {counter.readings.map((readings, i) => {
-                  const special = readings[0] !== `${numberReading(i + 1)}${counter.reading}`;
-                  return (
-                    <td key={i}>
-                      <button
-                        className={`counter-reading${special ? ' special' : ''}`}
-                        lang="ja"
-                        title={readings.length > 1 ? `Also ${readings.slice(1).join(', ')}` : 'Hear it'}
-                        onClick={() => void speakJapanese(readings[0])}
-                      >
-                        {readings[0]}
-                        {readings.length > 1 && <sup>+</sup>}
-                      </button>
-                    </td>
-                  );
-                })}
-                <td>
-                  <button className="counter-reading" lang="ja" onClick={() => void speakJapanese(counter.howMany)}>
-                    {counter.howMany}
-                  </button>
-                </td>
+                {(() => {
+                  const table = counterTable(counter);
+                  // つ stops at 10: its 20 and 100 cells stay empty.
+                  return [...table.cells, table.extra?.[0], table.extra?.[1], table.howMany].map((cell, i) => (
+                    <CounterReading key={i} cell={cell} />
+                  ));
+                })()}
               </tr>
             ))}
           </tbody>
@@ -91,7 +95,7 @@ function CounterTable({ title, counters }: { title: string; counters: readonly C
 
 /**
  * Counters & numbers (KanjiApp's page, designed for a wide screen): every counter and every length of time as a row
- * of its readings from 1 to 10 and 何, then the numbers, times and dates (the shared tables in utils/numbers.ts). A
+ * of its readings from 1 to 10, 20, 100 and 何, then the numbers, times and dates (the shared tables in utils/numbers.ts). A
  * click says the reading; amber marks the exceptions to learn.
  */
 export function NumbersTables() {
@@ -112,7 +116,7 @@ export function NumbersTables() {
               <RubyText text={table.note} />
             </p>
             <div className="number-cells">
-              {(table.howMany ? [...table.cells, table.howMany] : table.cells).map((cell) => (
+              {[...table.cells, ...(table.extra ?? []), ...(table.howMany ? [table.howMany] : [])].map((cell) => (
                 <ReadingCell key={cell.label} cell={cell} />
               ))}
             </div>

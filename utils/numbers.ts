@@ -23,12 +23,19 @@ function belowTenThousand(n: number): string {
   return reading;
 }
 
-/** How a number is read (0 - 99,999,999): 300 さんびゃく, 8000 はっせん, 12,000 いちまんにせん. */
+/** A count of まん or おく: as below 10,000, but a leading 1,000 is いっせん (1000万 いっせんまん). */
+function unitCount(n: number): string {
+  const reading = belowTenThousand(n);
+  return Math.floor(n / 1000) === 1 ? `いっ${reading}` : reading;
+}
+
+/** How a number is read (0 - 999,999,999,999): 300 さんびゃく, 8000 はっせん, 12,000 いちまんにせん, 1億 いちおく. */
 export function numberReading(n: number): string {
-  if (!Number.isInteger(n) || n < 0 || n >= 100_000_000) throw new Error(`Unsupported number ${n}`);
+  if (!Number.isInteger(n) || n < 0 || n >= 1_000_000_000_000) throw new Error(`Unsupported number ${n}`);
   if (n === 0) return 'ゼロ';
-  const man = Math.floor(n / 10_000);
-  return `${man ? `${belowTenThousand(man)}まん` : ''}${belowTenThousand(n % 10_000)}`;
+  const oku = Math.floor(n / 100_000_000);
+  const man = Math.floor(n / 10_000) % 10_000;
+  return `${oku ? `${unitCount(oku)}おく` : ''}${man ? `${unitCount(man)}まん` : ''}${belowTenThousand(n % 10_000)}`;
 }
 
 /** 1,500 */
@@ -51,6 +58,13 @@ export interface Counter {
   howMany: string;
   /** The sound changes in one line. */
   rule: string;
+  /** 1-10 are words of their own (ひとつ, ふつか), learnt as words: none is marked as a sound change. */
+  wordsToTen?: boolean;
+  /** Counts only to 10 (つ): no 20 or 100. */
+  upToTen?: boolean;
+  /** 20 and 100 when they don't follow from 10 and 6 (はたち); see `counterBeyondTen`. */
+  twenty?: readonly string[];
+  hundred?: readonly string[];
 }
 
 const r = (...readings: string[]) => readings;
@@ -63,6 +77,8 @@ export const COUNTERS: readonly Counter[] = [
     readings: [r('ひとつ'), r('ふたつ'), r('みっつ'), r('よっつ'), r('いつつ'), r('むっつ'), r('ななつ'), r('やっつ'), r('ここのつ'), r('とお')],
     howMany: 'いくつ',
     rule: 'The native Japanese numbers: learn them as words. 10 is とお, with no つ.',
+    wordsToTen: true,
+    upToTen: true,
   },
   {
     symbol: '人',
@@ -151,6 +167,7 @@ export const COUNTERS: readonly Counter[] = [
     readings: [r('いっさい'), r('にさい'), r('さんさい'), r('よんさい'), r('ごさい'), r('ろくさい'), r('ななさい'), r('はっさい'), r('きゅうさい'), r('じゅっさい', 'じっさい')],
     howMany: 'なんさい',
     rule: 'A small っ after 1, 8, 10; 20 years old is はたち. Politely, how old: おいくつ.',
+    twenty: r('はたち', 'にじゅっさい'),
   },
 ];
 
@@ -235,6 +252,9 @@ export const DURATIONS: readonly Counter[] = [
     readings: [r('いちにち'), r('ふつか'), r('みっか'), r('よっか'), r('いつか'), r('むいか'), r('なのか'), r('ようか'), r('ここのか'), r('とおか')],
     howMany: 'なんにち',
     rule: 'One day is いちにち; 2 to 10 are the date words (ふつか … とおか).',
+    wordsToTen: true,
+    twenty: r('はつか'),
+    hundred: r('ひゃくにち'),
   },
   {
     symbol: '週間',
@@ -283,6 +303,8 @@ export interface NumberTable {
   /** One line; ruby brackets allowed (utils/ruby.ts). */
   note: string;
   cells: NumberCell[];
+  /** Past the main run, shown with the question word: a counter's 20 and 100. */
+  extra?: NumberCell[];
   /** The question word: 何本, 何時, いくつ. */
   howMany?: NumberCell;
 }
@@ -293,19 +315,35 @@ export interface NumberTopic {
   tables: NumberTable[];
 }
 
-/** A counter's (or a length of time's) 1-10 with its question word. */
+/**
+ * 20 and 100 of a counter: 20 ends as 10 does (にじゅっぽん, にじっぽん), and 100 takes 6's ending (ろっぽん →
+ * ひゃっぽん, ろくにん → ひゃくにん); a counter's own `twenty` / `hundred` overrides that (はたち, はつか).
+ */
+export function counterBeyondTen(counter: Counter): { n: number; readings: readonly string[] }[] {
+  if (counter.upToTen) return [];
+  const twenty = counter.twenty ?? counter.readings[9].map((reading) => `に${reading}`);
+  const hundred = counter.hundred ?? [counter.readings[5][0].replace(/^ろ([くっ])/, 'ひゃ$1')];
+  return [
+    { n: 20, readings: twenty },
+    { n: 100, readings: hundred },
+  ];
+}
+
+/** A counter's (or a length of time's) 1-10, then 20 and 100, then its question word. */
 export function counterTable(counter: Counter): NumberTable {
   const kana = counter.symbol === 'つ';
+  const cell = (n: number, readings: readonly string[]): NumberCell => ({
+    label: `${n}${counter.symbol}`,
+    reading: readings[0],
+    also: readings[1],
+    special: !(counter.wordsToTen && n <= 10) && readings[0] !== `${numberReading(n)}${counter.reading}`,
+  });
   return {
     key: counter.symbol,
     title: `${counter.symbol} · ${counter.counts}`,
     note: counter.rule,
-    cells: counter.readings.map((readings, i) => ({
-      label: `${i + 1}${counter.symbol}`,
-      reading: readings[0],
-      also: readings[1],
-      special: readings[0] !== `${numberReading(i + 1)}${counter.reading}`,
-    })),
+    cells: counter.readings.map((readings, i) => cell(i + 1, readings)),
+    extra: counterBeyondTen(counter).map(({ n, readings }) => cell(n, readings)),
     howMany: { label: kana ? 'いくつ' : `何${counter.symbol}`, reading: counter.howMany, special: false },
   };
 }
@@ -316,7 +354,7 @@ const plainThousand = (n: number) => `${n === 1000 ? '' : numberReading(n / 1000
 /** The second reading of 0, 4, 7 and 9. */
 const OTHER_DIGIT_READING: Record<number, string> = { 0: 'れい', 4: 'し', 7: 'しち', 9: 'く' };
 
-/** Numbers, Time and Dates: the tables after the counters. */
+/** Numbers, Prices, Time and Dates: the tables after the counters. */
 export const NUMBER_TOPICS: readonly NumberTopic[] = [
   {
     key: 'numbers',
@@ -331,12 +369,40 @@ export const NUMBER_TOPICS: readonly NumberTopic[] = [
       {
         key: 'hundreds',
         title: 'Hundreds & thousands',
-        note: 'Sound changes at 300, 600, 800, 3,000 and 8,000. 10,000 is いちまん: Japanese counts in units of 10,000 (まん).',
+        note: 'Sound changes at 300, 600, 800, 3,000 and 8,000.',
         cells: [
           ...range(1, 9).map((k) => k * 100).map((n) => ({ label: formatNumber(n), reading: numberReading(n), special: numberReading(n) !== plainHundred(n) })),
           ...range(1, 9).map((k) => k * 1000).map((n) => ({ label: formatNumber(n), reading: numberReading(n), special: numberReading(n) !== plainThousand(n) })),
-          { label: '10,000', reading: 'いちまん', special: true },
         ],
+      },
+      {
+        key: 'man',
+        title: '10,000 and up',
+        note: 'Japanese counts in units of 10,000 (まん) and 100,000,000 (おく): a million is 100万. 1万 keeps its いち, unlike ひゃく and せん.',
+        cells: [
+          { n: 10_000, label: '1万' },
+          { n: 100_000, label: '10万' },
+          { n: 1_000_000, label: '100万' },
+          { n: 10_000_000, label: '1000万' },
+          { n: 100_000_000, label: '1億' },
+        ].map(({ n, label }) => ({ label, reading: numberReading(n), special: n === 10_000 || n === 10_000_000 })),
+      },
+    ],
+  },
+  {
+    key: 'prices',
+    label: 'Prices',
+    tables: [
+      {
+        key: 'yen',
+        title: 'Yen',
+        note: 'The number + えん, but a 4 at the end is よ: 4円 よえん, 14円 じゅうよえん.',
+        cells: [1, 4, 5, 10, 14, 50, 100, 400, 500, 1000, 5000, 10_000].map((n) => ({
+          label: `${formatNumber(n)}円`,
+          reading: yenReading(n),
+          special: yenReading(n) !== `${numberReading(n)}えん`,
+        })),
+        howMany: { label: 'いくら', reading: 'いくら', special: false },
       },
     ],
   },
@@ -381,7 +447,8 @@ export const NUMBER_TOPICS: readonly NumberTopic[] = [
         key: 'days',
         title: 'Days of the month',
         note: 'Days 1-10, 14, 20 and 24 are words of their own; the others are number + にち.',
-        cells: range(1, 31).map((d) => ({ label: `${d}日`, reading: dayReading(d), special: !dayReading(d).endsWith('にち') })),
+        // 1-10 are learnt as words; amber marks the later ones that are words too (14, 20, 24).
+        cells: range(1, 31).map((d) => ({ label: `${d}日`, reading: dayReading(d), special: d > 10 && !dayReading(d).endsWith('にち') })),
         howMany: { label: '何日', reading: 'なんにち', special: false },
       },
       {
