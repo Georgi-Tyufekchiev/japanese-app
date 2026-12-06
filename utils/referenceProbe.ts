@@ -11,14 +11,15 @@ export interface TextProbe {
   search: string[];
   /** The spellings that count, longest first is not needed. */
   forms: string[];
-  /** The match must open the sentence (a sentence starter: それで、…). */
-  at?: 'start';
+  /** The match must open the sentence (a sentence starter: それで、…) or end it (a sentence ending: …かな。). */
+  at?: 'start' | 'end';
 }
 
 /** The pieces a probe covers in the sentence; empty when it doesn't appear. */
 export function findProbe(sentence: { text: string; pieces: readonly Piece[] }, probe: TextProbe): number[] {
   const { text, pieces } = sentence;
   const firstWord = pieces.findIndex((piece) => piece.kind !== 'punctuation');
+  const lastWord = pieces.length - 1 - [...pieces].reverse().findIndex((piece) => piece.kind !== 'punctuation');
   const found = new Set<number>();
   // Longest forms first, so どうして is not read as どう + して.
   for (const form of [...probe.forms].sort((a, b) => b.length - a.length)) {
@@ -33,7 +34,8 @@ export function findProbe(sentence: { text: string; pieces: readonly Piece[] }, 
         pieces[covered[0]].start === from &&
         pieces[covered[covered.length - 1]].start + pieces[covered[covered.length - 1]].text.length === to;
       const opens = probe.at !== 'start' || (firstWord !== -1 && covered[0] === firstWord);
-      if (exact && opens) covered.forEach((index) => found.add(index));
+      const closes = probe.at !== 'end' || (lastWord !== -1 && covered[covered.length - 1] === lastWord);
+      if (exact && opens && closes) covered.forEach((index) => found.add(index));
       from = text.indexOf(form, from + 1);
     }
   }

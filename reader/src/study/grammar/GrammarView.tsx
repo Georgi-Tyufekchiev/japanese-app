@@ -9,19 +9,23 @@ import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { useNavTarget } from '../nav';
 import { Connectors } from './Connectors';
+import { Endings } from './Endings';
 import { ExampleList, readingText } from './ExampleList';
 import { Giving } from './Giving';
 import { Kosoado } from './Kosoado';
 import { NumbersTables } from './NumbersTables';
+import { Particles } from './Particles';
 import { Questions } from './Questions';
 
-type Tab = 'patterns' | 'questions' | 'connectors' | 'giving' | 'kosoado' | 'numbers';
+type Tab = 'patterns' | 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'kosoado' | 'numbers';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'patterns', label: 'Patterns' },
+  { id: 'particles', label: 'Particles' },
   { id: 'questions', label: 'Making questions' },
   { id: 'connectors', label: 'Connectors' },
   { id: 'giving', label: 'Giving & receiving' },
+  { id: 'endings', label: 'Sentence endings' },
   { id: 'kosoado', label: 'こそあど' },
   { id: 'numbers', label: 'Counters & numbers' },
 ];
@@ -52,9 +56,11 @@ export function GrammarView() {
         </div>
       </header>
       {tab === 'patterns' && <Patterns selected={selected} onSelect={setSelected} />}
+      {tab === 'particles' && <Particles />}
       {tab === 'questions' && <Questions />}
       {tab === 'connectors' && <Connectors />}
       {tab === 'giving' && <Giving />}
+      {tab === 'endings' && <Endings />}
       {tab === 'kosoado' && <Kosoado />}
       {tab === 'numbers' && <NumbersTables />}
     </div>

@@ -70,8 +70,8 @@ export function Connectors() {
   );
 }
 
-/** Near neighbours side by side: a column per ending, a row per point, an example each (a click says it). */
-function ComparisonTable({ comparison }: { comparison: Comparison }) {
+/** Near neighbours side by side: a column per ending, a row per point, an example each (a click says it). Also Sentence endings'. */
+export function ComparisonTable({ comparison }: { comparison: Comparison }) {
   const { title, heads, rows, examples } = comparison;
   return (
     <article className="card grammar-pane">

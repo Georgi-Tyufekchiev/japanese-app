@@ -1,23 +1,33 @@
 import { CONNECTOR_PATTERN_IDS } from '@/utils/connectors';
 import { GIVING_PATTERN_IDS } from '@/utils/giving';
 import { NUMBER_USE_PATTERN_IDS } from '@/utils/numberUsage';
+import { PARTICLE_PATTERN_IDS } from '@/utils/particles';
 import { QUESTION_PATTERN_IDS } from '@/utils/questions';
+import { ENDING_PATTERN_IDS } from '@/utils/sentenceEndings';
 
 /**
  * The reference pages of the Lessons tab (its Reference block): where each lives, what it is for, and the patterns it
  * covers, so a pattern's sheet can point to the page.
  */
 export interface ReferencePage {
-  key: 'questions' | 'connectors' | 'giving' | 'kosoado' | 'numbers';
+  key: 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'kosoado' | 'numbers';
   title: string;
   blurb: string;
   /** A few examples for the page's tile, in the style of the Words tab's (これ・それ・あれ). */
   examples: string;
-  route: '/lessons/questions' | '/lessons/connectors' | '/lessons/giving' | '/lessons/kosoado' | '/lessons/numbers';
+  route: '/lessons/particles' | '/lessons/questions' | '/lessons/connectors' | '/lessons/giving' | '/lessons/endings' | '/lessons/kosoado' | '/lessons/numbers';
   patternIds: readonly string[];
 }
 
 export const REFERENCE_PAGES: readonly ReferencePage[] = [
+  {
+    key: 'particles',
+    title: 'Particles',
+    blurb: 'The particles by job, and は・が, に・で, へ・に side by side',
+    examples: 'は・が・を・に・で',
+    route: '/lessons/particles',
+    patternIds: PARTICLE_PATTERN_IDS,
+  },
   {
     key: 'questions',
     title: 'Making questions',
@@ -41,6 +51,14 @@ export const REFERENCE_PAGES: readonly ReferencePage[] = [
     examples: 'あげる・くれる・もらう',
     route: '/lessons/giving',
     patternIds: GIVING_PATTERN_IDS,
+  },
+  {
+    key: 'endings',
+    title: 'Sentence endings',
+    blurb: 'ね, よ and かな, and guessing and hearsay',
+    examples: 'ね・よ・でしょう・らしい',
+    route: '/lessons/endings',
+    patternIds: ENDING_PATTERN_IDS,
   },
   {
     key: 'kosoado',

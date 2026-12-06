@@ -53,7 +53,7 @@ describe('Making questions data', () => {
 
   it('lets a pattern find its reference page', () => {
     expect(referencePageFor('no-question')?.key).toBe('questions');
-    expect(referencePageFor('wa-topic')).toBeUndefined();
+    expect(referencePageFor('te-iru')).toBeUndefined();
     for (const page of REFERENCE_PAGES) for (const id of page.patternIds) expect(getPattern(id)).toBeDefined();
   });
 });

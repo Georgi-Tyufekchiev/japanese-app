@@ -6,8 +6,10 @@ import { GRAMMAR_PATTERNS, patternTitleParts, searchTerms } from '../grammarPatt
 import { counterReading, nanReading, unreadKanji } from '../grammarReadings';
 import { KOSOADO, KOSOADO_COLUMNS, PRONOUNS } from '../kosoado';
 import { COUNTERS, DURATIONS } from '../numbers';
+import { PARTICLE_COMPARISONS, PARTICLES } from '../particles';
 import { ANSWERING, QUESTION_WORDS, QWORD_TABLE, QWORD_TABLE_NOTE, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '../questions';
 import { parseRubyText, rubyFromReading, stripRuby } from '../ruby';
+import { ENDING_COMPARISONS, SENTENCE_ENDINGS } from '../sentenceEndings';
 
 /**
  * Every kanji of the grammar text has its reading (the learner's rule, 30 November 2026): a pattern's meaning, formation,
@@ -176,6 +178,32 @@ function grammarTexts(): { where: string; text: string }[] {
     add(`giver view[${i}].ja`, g.ja);
     add(`giver view[${i}].how`, g.how);
   });
+  // Particles (utils/particles.ts): the particles and the "Which one?" tables, cells included.
+  for (const p of PARTICLES) {
+    add(`particle ${p.head}.meaning`, p.meaning);
+    add(`particle ${p.head}.note`, p.note);
+    add(`particle ${p.head}.example`, p.example.ja);
+  }
+  for (const c of PARTICLE_COMPARISONS) {
+    for (const row of c.rows) {
+      add(`particle table ${c.title} ${row.label}`, row.label);
+      row.cells.forEach((cell, i) => add(`particle table ${c.title} ${row.label}[${i}]`, cell));
+    }
+    c.examples.forEach((e, i) => add(`particle table ${c.title} example[${i}]`, e.ja));
+  }
+  // Sentence endings (utils/sentenceEndings.ts): the endings and the "Which one?" tables, cells included.
+  for (const e of SENTENCE_ENDINGS) {
+    add(`ending ${e.head}.meaning`, e.meaning);
+    add(`ending ${e.head}.note`, e.note);
+    add(`ending ${e.head}.example`, e.example.ja);
+  }
+  for (const c of ENDING_COMPARISONS) {
+    for (const row of c.rows) {
+      add(`ending table ${c.title} ${row.label}`, row.label);
+      row.cells.forEach((cell, i) => add(`ending table ${c.title} ${row.label}[${i}]`, cell));
+    }
+    c.examples.forEach((e, i) => add(`ending table ${c.title} example[${i}]`, e.ja));
+  }
   for (const p of PRONOUNS) {
     add(`pronoun ${p.text}${p.reading}.meaning`, p.meaning);
     add(`pronoun ${p.text}${p.reading}.note`, p.note);
