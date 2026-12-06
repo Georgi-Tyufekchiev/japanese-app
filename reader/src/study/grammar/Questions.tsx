@@ -30,13 +30,13 @@ export function Questions() {
           <div>
             <p className="section-title grammar-group">Question words</p>
             {QUESTION_WORDS.map((w) => (
-              <ReferenceRow key={w.text} active={picked === `word:${w.text}`} onPick={() => setPicked(`word:${w.text}`)} title={w.text} meaning={w.meaning} />
+              <ReferenceRow key={w.text} active={picked === `word:${w.text}`} onPick={() => setPicked(`word:${w.text}`)} title={w.text} meaning={w.meaning} patternId={w.patternId} />
             ))}
           </div>
           <div>
             <p className="section-title grammar-group">Ways to ask</p>
             {WAYS_TO_ASK.map((w) => (
-              <ReferenceRow key={w.head} active={picked === `way:${w.head}`} onPick={() => setPicked(`way:${w.head}`)} title={w.head} meaning={w.meaning} />
+              <ReferenceRow key={w.head} active={picked === `way:${w.head}`} onPick={() => setPicked(`way:${w.head}`)} title={w.head} meaning={w.meaning} patternId={w.patternId} />
             ))}
           </div>
           <div>

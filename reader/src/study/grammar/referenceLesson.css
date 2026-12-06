@@ -1,0 +1,5 @@
+/* A reference page's row whose pattern is taught after the learner's lesson: dimmed, never hidden (ReferencePane.tsx). */
+.grammar-row.reference-later .grammar-row-title,
+.grammar-row.reference-later .reference-row-meaning {
+  opacity: 0.45;
+}

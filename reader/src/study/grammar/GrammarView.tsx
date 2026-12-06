@@ -16,8 +16,9 @@ import { Kosoado } from './Kosoado';
 import { NumbersTables } from './NumbersTables';
 import { Particles } from './Particles';
 import { Questions } from './Questions';
+import { VerbForms } from './VerbForms';
 
-type Tab = 'patterns' | 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'kosoado' | 'numbers';
+type Tab = 'patterns' | 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'verbs' | 'kosoado' | 'numbers';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'patterns', label: 'Patterns' },
@@ -26,6 +27,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'connectors', label: 'Connectors' },
   { id: 'giving', label: 'Giving & receiving' },
   { id: 'endings', label: 'Sentence endings' },
+  { id: 'verbs', label: 'Verb forms' },
   { id: 'kosoado', label: 'こそあど' },
   { id: 'numbers', label: 'Counters & numbers' },
 ];
@@ -61,6 +63,7 @@ export function GrammarView() {
       {tab === 'connectors' && <Connectors />}
       {tab === 'giving' && <Giving />}
       {tab === 'endings' && <Endings />}
+      {tab === 'verbs' && <VerbForms />}
       {tab === 'kosoado' && <Kosoado />}
       {tab === 'numbers' && <NumbersTables />}
     </div>

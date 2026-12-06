@@ -36,7 +36,7 @@ export function Connectors() {
             <div key={group.title}>
               <p className="section-title grammar-group">Joining clauses · {group.title}</p>
               {group.connectors.map((c) => (
-                <ReferenceRow key={c.head} active={picked === `clause:${c.head}`} onPick={() => setPicked(`clause:${c.head}`)} title={c.head} meaning={c.meaning} />
+                <ReferenceRow key={c.head} active={picked === `clause:${c.head}`} onPick={() => setPicked(`clause:${c.head}`)} title={c.head} meaning={c.meaning} patternId={c.patternId} />
               ))}
               {group.compare && (
                 <ReferenceRow

@@ -207,3 +207,23 @@ export async function getWordsSharingReading(wordId: number, limit = 4): Promise
   );
   return rows.map(toWord);
 }
+
+/**
+ * The learner's own verbs (in My words, on a flashcard, or marked known), the most recently studied first: the Verb
+ * forms page's "Your verb". Verbs as the Words tab's verb group counts them (a noun + する is a noun).
+ */
+export async function getLearnerVerbs(limit = 200): Promise<Word[]> {
+  const rows = await getDatabase().getAllAsync<WordRow>(
+    `SELECT w.* FROM (
+       SELECT word_id AS id, added_at AS at FROM my_words
+       UNION ALL SELECT ref_id, COALESCE(last_reviewed_at, created_at) FROM srs_cards WHERE kind IN ('word', 'wordprod')
+       UNION ALL SELECT word_id, updated_at FROM word_states WHERE state = 'known'
+     ) a JOIN words w ON w.id = a.id
+     WHERE ${GROUP_SQL.verb}
+     GROUP BY w.id
+     ORDER BY MAX(a.at) DESC, w.id
+     LIMIT ?`,
+    limit,
+  );
+  return rows.map(toWord);
+}

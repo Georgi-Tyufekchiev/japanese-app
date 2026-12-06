@@ -8,8 +8,10 @@ import { ExampleBlock } from '@/components/ExampleBlock';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { useMyLesson } from '@/hooks/useMyLesson';
 import { useTheme } from '@/hooks/useTheme';
 import type { PatternExample } from '@/services/db';
+import { itemLesson } from '@/utils/referenceLesson';
 import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
 import { speakJapanese } from '@/utils/speech';
 
@@ -47,6 +49,8 @@ interface ReferenceItemProps {
  */
 export function ReferenceItem({ head, reading, meaning, note, example, patternId, load, open, onToggle, onPattern, onSentence, first }: ReferenceItemProps) {
   const { colors } = useTheme();
+  // The pattern's lesson at the right; a later lesson than the learner's is dimmed, never hidden.
+  const { lesson, later } = itemLesson(patternId, useMyLesson());
   const [examples, setExamples] = useState<ExampleSet | null>(null);
   const loadRef = useRef(load);
   useEffect(() => {
@@ -77,14 +81,17 @@ export function ReferenceItem({ head, reading, meaning, note, example, patternId
         onPress={toggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${head}${reading ? `, ${reading}` : ''}: ${stripRuby(meaning)}`}
+        accessibilityLabel={`${head}${reading ? `, ${reading}` : ''}: ${stripRuby(meaning)}${lesson !== null ? `, lesson ${lesson}` : ''}${later ? ', a later lesson' : ''}`}
         style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
       >
-        <View style={styles.headCell}>
-          <Text style={[styles.head, { color: colors.text }]}>{head}</Text>
-          {reading && reading !== head ? <Text style={[styles.reading, { color: colors.textSecondary }]}>{reading}</Text> : null}
+        <View style={[styles.rowText, later && styles.later]}>
+          <View style={styles.headCell}>
+            <Text style={[styles.head, { color: colors.text }]}>{head}</Text>
+            {reading && reading !== head ? <Text style={[styles.reading, { color: colors.textSecondary }]}>{reading}</Text> : null}
+          </View>
+          <RubyNote text={meaning} style={[styles.meaning, { color: colors.text }]} />
         </View>
-        <RubyNote text={meaning} style={[styles.meaning, { color: colors.text }]} />
+        {lesson !== null ? <Text style={[styles.tag, { color: colors.textSecondary }]}>L{lesson}</Text> : null}
       </Pressable>
       {open ? (
         <View style={styles.body}>
@@ -134,6 +141,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
     paddingVertical: Spacing.sm + 2,
+  },
+  rowText: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  later: {
+    opacity: 0.45,
+  },
+  tag: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.xs,
+    fontWeight: '600',
   },
   headCell: {
     minWidth: 76,

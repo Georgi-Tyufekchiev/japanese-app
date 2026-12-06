@@ -40,7 +40,7 @@ export function Giving() {
             <div key={group.title}>
               <p className="section-title grammar-group">{group.title}</p>
               {group.verbs.map((v) => (
-                <ReferenceRow key={v.head} active={picked === `verb:${v.head}`} onPick={() => setPicked(`verb:${v.head}`)} title={v.head} meaning={v.meaning} />
+                <ReferenceRow key={v.head} active={picked === `verb:${v.head}`} onPick={() => setPicked(`verb:${v.head}`)} title={v.head} meaning={v.meaning} patternId={v.patternId} />
               ))}
             </div>
           ))}

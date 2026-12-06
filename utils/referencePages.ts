@@ -4,18 +4,19 @@ import { NUMBER_USE_PATTERN_IDS } from '@/utils/numberUsage';
 import { PARTICLE_PATTERN_IDS } from '@/utils/particles';
 import { QUESTION_PATTERN_IDS } from '@/utils/questions';
 import { ENDING_PATTERN_IDS } from '@/utils/sentenceEndings';
+import { VERB_FORM_PATTERN_IDS } from '@/utils/verbForms';
 
 /**
  * The reference pages of the Lessons tab (its Reference block): where each lives, what it is for, and the patterns it
  * covers, so a pattern's sheet can point to the page.
  */
 export interface ReferencePage {
-  key: 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'kosoado' | 'numbers';
+  key: 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'verbs' | 'kosoado' | 'numbers';
   title: string;
   blurb: string;
   /** A few examples for the page's tile, in the style of the Words tab's (これ・それ・あれ). */
   examples: string;
-  route: '/lessons/particles' | '/lessons/questions' | '/lessons/connectors' | '/lessons/giving' | '/lessons/endings' | '/lessons/kosoado' | '/lessons/numbers';
+  route: '/lessons/particles' | '/lessons/questions' | '/lessons/connectors' | '/lessons/giving' | '/lessons/endings' | '/lessons/verbs' | '/lessons/kosoado' | '/lessons/numbers';
   patternIds: readonly string[];
 }
 
@@ -59,6 +60,14 @@ export const REFERENCE_PAGES: readonly ReferencePage[] = [
     examples: 'ね・よ・でしょう・らしい',
     route: '/lessons/endings',
     patternIds: ENDING_PATTERN_IDS,
+  },
+  {
+    key: 'verbs',
+    title: 'Verb forms',
+    blurb: 'The three groups, the main forms, and your own verbs',
+    examples: '書く・食べる・する・来る',
+    route: '/lessons/verbs',
+    patternIds: VERB_FORM_PATTERN_IDS,
   },
   {
     key: 'kosoado',

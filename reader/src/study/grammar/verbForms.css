@@ -1,0 +1,38 @@
+/* Verb forms (VerbForms.tsx): one table, the model verbs and the learner's verb side by side. The table, its heads and
+   its cells use the こそあど page's classes (grammar.css). */
+
+.verb-forms .card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  overflow-x: auto;
+}
+
+.verb-forms-table .verb-group {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.verb-forms-table thead .muted {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.verb-forms-table tbody th .link {
+  font-size: var(--text-md);
+}
+
+.verb-ending {
+  color: var(--indigo-text);
+}
+
+.verb-ending.irregular {
+  color: var(--amber-text);
+}
+
+.verb-pick {
+  font-family: var(--font-ui);
+  font-size: var(--text-lg);
+}

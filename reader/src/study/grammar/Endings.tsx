@@ -33,7 +33,7 @@ export function Endings() {
             <div key={group.title}>
               <p className="section-title grammar-group">{group.title}</p>
               {group.endings.map((e) => (
-                <ReferenceRow key={e.head} active={picked === `ending:${e.head}`} onPick={() => setPicked(`ending:${e.head}`)} title={e.head} meaning={e.meaning} />
+                <ReferenceRow key={e.head} active={picked === `ending:${e.head}`} onPick={() => setPicked(`ending:${e.head}`)} title={e.head} meaning={e.meaning} patternId={e.patternId} />
               ))}
               {group.compare?.map((c) => (
                 <ReferenceRow key={c.title} active={picked === `compare:${c.title}`} onPick={() => setPicked(`compare:${c.title}`)} title={c.title} meaning="Which one?" />

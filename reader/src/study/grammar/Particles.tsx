@@ -24,7 +24,7 @@ export function Particles() {
             <div key={group.title}>
               <p className="section-title grammar-group">{group.title}</p>
               {group.particles.map((p) => (
-                <ReferenceRow key={p.head} active={picked === `particle:${p.head}`} onPick={() => setPicked(`particle:${p.head}`)} title={p.head} meaning={p.meaning} />
+                <ReferenceRow key={p.head} active={picked === `particle:${p.head}`} onPick={() => setPicked(`particle:${p.head}`)} title={p.head} meaning={p.meaning} patternId={p.patternId} />
               ))}
               {group.compare?.map((c) => (
                 <ReferenceRow key={c.title} active={picked === `compare:${c.title}`} onPick={() => setPicked(`compare:${c.title}`)} title={c.title} meaning="Which one?" />

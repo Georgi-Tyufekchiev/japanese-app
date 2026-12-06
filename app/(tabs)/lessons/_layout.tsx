@@ -34,6 +34,7 @@ export default function LessonsStackLayout() {
       <Stack.Screen name="connectors" options={{ title: 'Connectors' }} />
       <Stack.Screen name="giving" options={{ title: 'Giving & receiving' }} />
       <Stack.Screen name="endings" options={{ title: 'Sentence endings' }} />
+      <Stack.Screen name="verbs" options={{ title: 'Verb forms' }} />
       <Stack.Screen name="kosoado" options={{ title: 'こそあど & pronouns' }} />
       <Stack.Screen name="numbers" options={{ title: 'Counters & numbers' }} />
       <Stack.Screen name="breakdown" options={{ title: 'Sentence breakdown' }} />
