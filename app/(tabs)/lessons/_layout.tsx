@@ -31,6 +31,7 @@ export default function LessonsStackLayout() {
       <Stack.Screen name="grammar/level/[level]" options={{ title: 'Grammar' }} />
       <Stack.Screen name="questions" options={{ title: 'Making questions' }} />
       <Stack.Screen name="connectors" options={{ title: 'Connectors' }} />
+      <Stack.Screen name="giving" options={{ title: 'Giving & receiving' }} />
       <Stack.Screen name="kosoado" options={{ title: 'こそあど & pronouns' }} />
       <Stack.Screen name="numbers" options={{ title: 'Counters & numbers' }} />
       <Stack.Screen name="breakdown" options={{ title: 'Sentence breakdown' }} />

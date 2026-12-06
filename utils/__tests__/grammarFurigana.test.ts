@@ -1,11 +1,12 @@
 import { ADVERB_PARTNERS } from '../adverbs';
 import { CLAUSE_CONNECTORS, STARTERS } from '../connectors';
+import { DIRECTION_NOTE, DIRECTIONS, FAVOUR_VERBS, GIVER_VIEWS, GIVING_VERBS, POLITE_VERBS } from '../giving';
 import { GRAMMAR } from '../grammar';
 import { GRAMMAR_PATTERNS, patternTitleParts, searchTerms } from '../grammarPatterns';
 import { counterReading, nanReading, unreadKanji } from '../grammarReadings';
 import { KOSOADO, KOSOADO_COLUMNS, PRONOUNS } from '../kosoado';
 import { COUNTERS, DURATIONS } from '../numbers';
-import { QUESTION_WORDS, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '../questions';
+import { ANSWERING, QUESTION_WORDS, QWORD_TABLE, QWORD_TABLE_NOTE, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '../questions';
 import { parseRubyText, rubyFromReading, stripRuby } from '../ruby';
 
 /**
@@ -139,6 +140,13 @@ function grammarTexts(): { where: string; text: string }[] {
     add(`ask ${w.head}.note`, w.note);
   }
   STATEMENT_TO_QUESTION.forEach((s, i) => add(`statement[${i}].how`, s.how));
+  for (const row of QWORD_TABLE) for (const [key, form] of Object.entries(row.forms)) add(`question table ${row.word}${key}`, form.ja);
+  add('question table note', QWORD_TABLE_NOTE);
+  ANSWERING.forEach((a, i) => {
+    add(`answering[${i}].question`, a.question);
+    a.answers.forEach((t, j) => add(`answering[${i}].answers[${j}]`, t));
+    add(`answering[${i}].how`, a.how);
+  });
   for (const s of STARTERS) {
     add(`starter ${s.text}.meaning`, s.meaning);
     add(`starter ${s.text}.note`, s.note);
@@ -152,6 +160,22 @@ function grammarTexts(): { where: string; text: string }[] {
     add(`kosoado ${row.label}.note`, row.note);
     for (const f of row.forms) add(`kosoado ${f.text}.meaning`, f.meaning);
   }
+  // Giving & receiving (utils/giving.ts): the diagram's labels, the verbs and the giver views.
+  for (const d of DIRECTIONS) {
+    add(`giving ${d.verb}.mine`, d.mine);
+    add(`giving ${d.verb}.other`, d.other);
+  }
+  add('giving direction note', DIRECTION_NOTE);
+  for (const v of [...GIVING_VERBS, ...POLITE_VERBS, ...FAVOUR_VERBS]) {
+    add(`giving ${v.head}.meaning`, v.meaning);
+    add(`giving ${v.head}.note`, v.note);
+    add(`giving ${v.head}.example`, v.example.ja);
+  }
+  GIVER_VIEWS.forEach((g, i) => {
+    add(`giver view[${i}].flow`, g.flow);
+    add(`giver view[${i}].ja`, g.ja);
+    add(`giver view[${i}].how`, g.how);
+  });
   for (const p of PRONOUNS) {
     add(`pronoun ${p.text}${p.reading}.meaning`, p.meaning);
     add(`pronoun ${p.text}${p.reading}.note`, p.note);

@@ -21,9 +21,11 @@ export const forProbe = async (probe: TextProbe): Promise<Sentences> => {
   return { corpus, saved };
 };
 
-export const forPattern = async (patternId: string): Promise<Sentences> => {
-  const pattern = getPattern(patternId);
-  if (!pattern) return { corpus: [], saved: [] };
+/** `search`: only sentences containing one of these spellings (one verb of a pattern that finds several, utils/giving.ts). */
+export const forPattern = async (patternId: string, search?: string[]): Promise<Sentences> => {
+  const found = getPattern(patternId);
+  if (!found) return { corpus: [], saved: [] };
+  const pattern = search ? { ...found, search, searchRoles: undefined } : found;
   const [corpus, saved] = await Promise.all([getPatternExamples(pattern, 6), getPatternInSavedLines(pattern, 5)]);
   return { corpus, saved };
 };
@@ -61,10 +63,12 @@ export function ReferencePane({
   note: string;
   example: { ja: string; en: string };
   patternId?: string;
-  load: () => Promise<Sentences>;
+  /** None: the item has no real sentences (やる, utils/giving.ts). */
+  load?: () => Promise<Sentences>;
 }) {
   const [sentences, setSentences] = useState<Sentences | null>(null);
   useEffect(() => {
+    if (!load) return;
     let active = true;
     // The pane is remounted for each item (key), so `load` is fixed for its life.
     void load()
@@ -104,7 +108,7 @@ export function ReferencePane({
         </p>
       )}
       {sentences && sentences.saved.length > 0 && <ExampleList title="In your saved lines" examples={sentences.saved} empty="" />}
-      <ExampleList title="In the example sentences" examples={sentences?.corpus ?? null} empty="No checked example in the corpus yet." />
+      {load && <ExampleList title="In the example sentences" examples={sentences?.corpus ?? null} empty="No checked example in the corpus yet." />}
     </article>
   );
 }

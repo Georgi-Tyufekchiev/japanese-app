@@ -9,9 +9,11 @@ export const forProbe = (probe: TextProbe) => async (): Promise<ExampleSet> => {
   return { corpus, saved };
 };
 
-export const forPattern = (patternId: string) => async (): Promise<ExampleSet> => {
-  const pattern = getPattern(patternId);
-  if (!pattern) return { corpus: [], saved: [] };
+/** `search`: only sentences containing one of these spellings (one verb of a pattern that finds several, utils/giving.ts). */
+export const forPattern = (patternId: string, search?: string[]) => async (): Promise<ExampleSet> => {
+  const found = getPattern(patternId);
+  if (!found) return { corpus: [], saved: [] };
+  const pattern = search ? { ...found, search, searchRoles: undefined } : found;
   const [corpus, saved] = await Promise.all([getPatternExamples(pattern, 3), getPatternInSavedLines(pattern, 2)]);
   return { corpus, saved };
 };

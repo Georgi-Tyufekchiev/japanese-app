@@ -1,4 +1,5 @@
 import { CONNECTOR_PATTERN_IDS } from '@/utils/connectors';
+import { GIVING_PATTERN_IDS } from '@/utils/giving';
 import { QUESTION_PATTERN_IDS } from '@/utils/questions';
 
 /**
@@ -6,12 +7,12 @@ import { QUESTION_PATTERN_IDS } from '@/utils/questions';
  * covers, so a pattern's sheet can point to the page.
  */
 export interface ReferencePage {
-  key: 'questions' | 'connectors' | 'kosoado' | 'numbers';
+  key: 'questions' | 'connectors' | 'giving' | 'kosoado' | 'numbers';
   title: string;
   blurb: string;
   /** A few examples for the page's tile, in the style of the Words tab's (これ・それ・あれ). */
   examples: string;
-  route: '/lessons/questions' | '/lessons/connectors' | '/lessons/kosoado' | '/lessons/numbers';
+  route: '/lessons/questions' | '/lessons/connectors' | '/lessons/giving' | '/lessons/kosoado' | '/lessons/numbers';
   patternIds: readonly string[];
 }
 
@@ -19,7 +20,7 @@ export const REFERENCE_PAGES: readonly ReferencePage[] = [
   {
     key: 'questions',
     title: 'Making questions',
-    blurb: 'Question words, the ways to ask, and a statement turned into a question',
+    blurb: 'Question words, the ways to ask, か・も・でも, and answering',
     examples: '何・どこ・〜か',
     route: '/lessons/questions',
     patternIds: QUESTION_PATTERN_IDS,
@@ -31,6 +32,14 @@ export const REFERENCE_PAGES: readonly ReferencePage[] = [
     examples: 'それで・ところで・〜から',
     route: '/lessons/connectors',
     patternIds: CONNECTOR_PATTERN_IDS,
+  },
+  {
+    key: 'giving',
+    title: 'Giving & receiving',
+    blurb: 'Who gives to whom, the polite verbs, and doing a favour',
+    examples: 'あげる・くれる・もらう',
+    route: '/lessons/giving',
+    patternIds: GIVING_PATTERN_IDS,
   },
   {
     key: 'kosoado',

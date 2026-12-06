@@ -60,7 +60,8 @@ jest.setTimeout(30 * 60 * 1000);
 const TARGETS = [
   { file: 'utils/grammarPatterns.ts', props: ['meaning', 'formation', 'note'] },
   { file: 'utils/grammarRefreshers.ts', props: ['points', 'notes'] },
-  { file: 'utils/questions.ts', props: ['meaning', 'note', 'how'] },
+  { file: 'utils/questions.ts', props: ['meaning', 'note', 'how', 'ja', 'question', 'answers'], consts: ['QWORD_TABLE_NOTE'] },
+  { file: 'utils/giving.ts', props: ['meaning', 'note', 'ja', 'how', 'flow', 'mine', 'other'], consts: ['DIRECTION_NOTE'] },
   { file: 'utils/connectors.ts', props: ['meaning', 'note'], calls: { starter: [1, 2] } },
   { file: 'utils/kosoado.ts', props: ['meaning', 'note'], calls: { f: [1] } },
   { file: 'utils/numbers.ts', props: ['rule', 'counts'] },

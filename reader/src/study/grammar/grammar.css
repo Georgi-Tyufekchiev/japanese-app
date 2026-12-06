@@ -250,6 +250,18 @@
   color: var(--indigo-text);
 }
 
+/* Making questions: a column head of the か / も / でも table that opens its grammar point. */
+.qword-head-link {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.qword-head-link:hover {
+  text-decoration: underline;
+}
+
 .kosoado-label {
   display: block;
   font-weight: 600;
@@ -466,4 +478,91 @@
 
 .questions-index .grammar-row-title {
   font-size: var(--text-xl);
+}
+
+/* Giving & receiving: my side, the arrow, the others (utils/giving.ts) */
+.giving-diagram {
+  --giving-verb: 7rem;
+  --giving-arrow: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
+}
+
+.giving-head,
+.giving-row {
+  display: grid;
+  grid-template-columns: var(--giving-verb) 1fr var(--giving-arrow) 1fr;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.giving-row {
+  min-height: 48px;
+  padding: var(--space-xs);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.giving-row:hover,
+.giving-row:active {
+  background: var(--indigo-soft);
+}
+
+.giving-side {
+  padding: 0 var(--space-xs);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: center;
+}
+
+.giving-side-mine {
+  color: var(--indigo-text);
+}
+
+.giving-verb {
+  display: flex;
+  flex-direction: column;
+}
+
+.giving-verb [lang='ja'] {
+  font-size: var(--text-xl);
+}
+
+.giving-verb .muted {
+  font-size: var(--text-sm);
+}
+
+.giving-chip {
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-lg);
+  text-align: center;
+}
+
+.giving-chip-mine {
+  border-color: transparent;
+  background: var(--indigo-soft);
+}
+
+.giving-arrow {
+  justify-self: center;
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.giving-flow {
+  color: var(--indigo-text);
+  font-size: var(--text-sm);
 }

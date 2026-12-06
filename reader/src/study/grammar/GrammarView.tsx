@@ -10,16 +10,18 @@ import { SpeakButton } from '../../ui/SpeakButton';
 import { useNavTarget } from '../nav';
 import { Connectors } from './Connectors';
 import { ExampleList, readingText } from './ExampleList';
+import { Giving } from './Giving';
 import { Kosoado } from './Kosoado';
 import { NumbersTables } from './NumbersTables';
 import { Questions } from './Questions';
 
-type Tab = 'patterns' | 'questions' | 'connectors' | 'kosoado' | 'numbers';
+type Tab = 'patterns' | 'questions' | 'connectors' | 'giving' | 'kosoado' | 'numbers';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'patterns', label: 'Patterns' },
   { id: 'questions', label: 'Making questions' },
   { id: 'connectors', label: 'Connectors' },
+  { id: 'giving', label: 'Giving & receiving' },
   { id: 'kosoado', label: 'こそあど' },
   { id: 'numbers', label: 'Counters & numbers' },
 ];
@@ -52,6 +54,7 @@ export function GrammarView() {
       {tab === 'patterns' && <Patterns selected={selected} onSelect={setSelected} />}
       {tab === 'questions' && <Questions />}
       {tab === 'connectors' && <Connectors />}
+      {tab === 'giving' && <Giving />}
       {tab === 'kosoado' && <Kosoado />}
       {tab === 'numbers' && <NumbersTables />}
     </div>

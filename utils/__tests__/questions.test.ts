@@ -1,7 +1,7 @@
 import { getPattern } from '@/utils/grammarPatterns';
 import { findProbe } from '@/utils/referenceProbe';
 import { REFERENCE_PAGES, referencePageFor } from '@/utils/referencePages';
-import { QUESTION_WORDS, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '@/utils/questions';
+import { ANSWERING, QUESTION_PATTERN_IDS, QUESTION_WORDS, QWORD_PARTICLES, QWORD_TABLE, QWORD_TABLE_NOTE, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '@/utils/questions';
 import { parseRubyText, stripRuby } from '@/utils/ruby';
 import type { Piece } from '@/utils/sentence';
 
@@ -10,6 +10,26 @@ const unread = (ja: string) => parseRubyText(ja).filter((s) => !s.reading && /\p
 describe('Making questions data', () => {
   it('points only to patterns that exist', () => {
     for (const item of [...WAYS_TO_ASK, ...STATEMENT_TO_QUESTION]) expect([item.patternId, getPattern(item.patternId) !== undefined]).toEqual([item.patternId, true]);
+    for (const id of QUESTION_PATTERN_IDS) expect([id, getPattern(id) !== undefined]).toEqual([id, true]);
+  });
+
+  it('links every new way to ask, どうして and the か / も columns back to the page', () => {
+    for (const id of ['mashouka', 'te-mo-ii', 'te-itadakemasenka', 'n-desu', 'ka-alternative', 'go-de-nan', 'dou-yatte', 'doushite', 'qword-ka', 'qword-mo']) {
+      expect([id, referencePageFor(id)?.key]).toEqual([id, 'questions']);
+    }
+  });
+
+  it('claims no pattern for two reference pages', () => {
+    const ids = REFERENCE_PAGES.flatMap((page) => page.patternIds);
+    expect(ids.length).toBe(new Set(ids).size);
+  });
+
+  it('fills every cell of the か / も / でも table', () => {
+    for (const row of QWORD_TABLE) for (const column of QWORD_PARTICLES) expect(row.forms[column.key].en.length).toBeGreaterThan(0);
+    expect(stripRuby(QWORD_TABLE[0].forms.ka.ja)).toBe('何か');
+    expect(QWORD_TABLE[0].forms.ka.ja).toBe('何[なに]か');
+    expect(QWORD_TABLE[0].forms.mo.ja).toBe('何[なに]も');
+    expect(QWORD_TABLE[0].forms.demo.ja).toBe('何[なん]でも');
   });
 
   it('writes the kanji of every sentence with furigana', () => {
@@ -17,6 +37,9 @@ describe('Making questions data', () => {
       ...QUESTION_WORDS.map((w) => w.example.ja),
       ...WAYS_TO_ASK.map((w) => w.example.ja),
       ...STATEMENT_TO_QUESTION.flatMap((p) => [p.statement, p.question]),
+      ...QWORD_TABLE.flatMap((row) => Object.values(row.forms).map((f) => f.ja)),
+      ...ANSWERING.flatMap((a) => [a.question, ...a.answers, a.how]),
+      QWORD_TABLE_NOTE,
     ];
     for (const ja of sentences) expect([ja, unread(ja)]).toEqual([ja, []]);
   });
@@ -24,6 +47,7 @@ describe('Making questions data', () => {
   it('keeps the notes short and the question words and ways unique', () => {
     for (const w of QUESTION_WORDS) expect([w.text, stripRuby(w.note).length <= 120]).toEqual([w.text, true]);
     expect(new Set(QUESTION_WORDS.map((w) => w.text)).size).toBe(QUESTION_WORDS.length);
+    for (const w of WAYS_TO_ASK) expect([w.head, stripRuby(w.note).length <= 120]).toEqual([w.head, true]);
     expect(new Set(WAYS_TO_ASK.map((w) => w.head)).size).toBe(WAYS_TO_ASK.length);
   });
 

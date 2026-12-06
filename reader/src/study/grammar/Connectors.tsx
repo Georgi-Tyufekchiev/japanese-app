@@ -1,21 +1,25 @@
 import { useState } from 'react';
 
-import { CLAUSE_CONNECTORS, STARTER_GROUPS, STARTERS } from '@/utils/connectors';
+import { CLAUSE_CONNECTORS, CONNECTOR_COMPARISONS, CONNECTOR_GROUPS, STARTER_GROUPS, STARTERS, type Comparison } from '@/utils/connectors';
 
+import { speakJapanese } from '../../speech';
+import { RubyText } from '../../ui/RubyText';
+import { readingText } from './ExampleList';
 import { forPattern, forProbe, ReferencePane, ReferenceRow } from './ReferencePane';
 
-/** The chosen item: a sentence starter or a clause ending. */
-type Pick = `starter:${string}` | `clause:${string}`;
+/** The chosen item: a sentence starter, a clause ending or a "Which one?" table. */
+type Pick = `starter:${string}` | `clause:${string}` | `compare:${string}`;
 
 /**
- * Connectors (KanjiApp's reference page, docs/rules.md 12): the words that open a sentence, grouped by what they do, and
- * the endings that join clauses; the chosen one beside the list with its note, an example, its grammar point (the
- * endings) and real sentences, the learner's saved lines first.
+ * Connectors (KanjiApp's reference page, docs/rules.md 12): the words that open a sentence and the endings that join
+ * clauses, each grouped by what they do; the chosen one beside the list with its note, an example, its grammar point (the
+ * endings) and real sentences, the learner's saved lines first. A group of endings can end with a "Which one?" table.
  */
 export function Connectors() {
   const [picked, setPicked] = useState<Pick>(`starter:${STARTERS[0].text}`);
   const starter = STARTERS.find((s) => `starter:${s.text}` === picked);
   const clause = CLAUSE_CONNECTORS.find((c) => `clause:${c.head}` === picked);
+  const comparison = CONNECTOR_COMPARISONS.find((c) => `compare:${c.title}` === picked);
   return (
     <div className="grammar-layout">
       <aside className="card grammar-index questions-index">
@@ -28,19 +32,95 @@ export function Connectors() {
               ))}
             </div>
           ))}
-          <div>
-            <p className="section-title grammar-group">Joining clauses</p>
-            {CLAUSE_CONNECTORS.map((c) => (
-              <ReferenceRow key={c.head} active={picked === `clause:${c.head}`} onPick={() => setPicked(`clause:${c.head}`)} title={c.head} meaning={c.meaning} />
-            ))}
-          </div>
+          {CONNECTOR_GROUPS.map((group) => (
+            <div key={group.title}>
+              <p className="section-title grammar-group">Joining clauses · {group.title}</p>
+              {group.connectors.map((c) => (
+                <ReferenceRow key={c.head} active={picked === `clause:${c.head}`} onPick={() => setPicked(`clause:${c.head}`)} title={c.head} meaning={c.meaning} />
+              ))}
+              {group.compare && (
+                <ReferenceRow
+                  active={picked === `compare:${group.compare.title}`}
+                  onPick={() => setPicked(`compare:${group.compare?.title ?? ''}`)}
+                  title={group.compare.title}
+                  meaning="Which one?"
+                />
+              )}
+            </div>
+          ))}
         </div>
       </aside>
       {starter ? (
-        <ReferencePane key={picked} head={starter.text} meaning={starter.meaning} note={starter.note} example={starter.example} load={() => forProbe(starter.probe)} />
+        <ReferencePane key={picked} head={starter.text} reading={starter.reading} meaning={starter.meaning} note={starter.note} example={starter.example} load={() => forProbe(starter.probe)} />
       ) : clause ? (
-        <ReferencePane key={picked} head={clause.head} meaning={clause.meaning} note={clause.note} example={clause.example} patternId={clause.patternId} load={() => forPattern(clause.patternId)} />
+        <ReferencePane
+          key={picked}
+          head={clause.head}
+          reading={clause.reading}
+          meaning={clause.meaning}
+          note={clause.note}
+          example={clause.example}
+          patternId={clause.patternId}
+          load={() => forPattern(clause.patternId)}
+        />
+      ) : comparison ? (
+        <ComparisonTable comparison={comparison} />
       ) : null}
     </div>
+  );
+}
+
+/** Near neighbours side by side: a column per ending, a row per point, an example each (a click says it). */
+function ComparisonTable({ comparison }: { comparison: Comparison }) {
+  const { title, heads, rows, examples } = comparison;
+  return (
+    <article className="card grammar-pane">
+      <h2 className="grammar-title" lang="ja">
+        {title}
+      </h2>
+      <table className="kosoado-table">
+        <thead>
+          <tr>
+            <th />
+            {heads.map((head) => (
+              <th key={head}>
+                <span className="kosoado-head" lang="ja">
+                  {head}
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label}>
+              <th scope="row" className="muted">
+                <RubyText text={row.label} />
+              </th>
+              {row.cells.map((cell, index) => (
+                <td key={heads[index]}>
+                  <RubyText text={cell} />
+                </td>
+              ))}
+            </tr>
+          ))}
+          <tr>
+            <th scope="row" className="muted">
+              Example
+            </th>
+            {examples.map((example, index) => (
+              <td key={heads[index]}>
+                <button className="kosoado-cell" onClick={() => void speakJapanese(readingText(example.ja))}>
+                  <span lang="ja">
+                    <RubyText text={example.ja} />
+                  </span>
+                  <span className="muted">{example.en}</span>
+                </button>
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    </article>
   );
 }

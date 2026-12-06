@@ -139,6 +139,9 @@ In order. Each line names its model and effort.
    unsourced proposals are in the learner's `.private/`, never committed; notes in our own words and examples; Irodori
    and Minna no Nihongo credited as references). Seven new N5 patterns (G5); detection false positives fixed (はず,
    ように similes, final ないと, から / まで, という, までに, polite honorific). Left:
+   - **Reference pages of 6 December 2026** (Making questions and Connectors expanded, Giving & receiving new):
+     written from standard textbook knowledge (Irodori, Marugoto, Minna no Nihongo), not yet checked against the
+     learner's notes; every new claim is listed in `.private/reference-claims/` for that check (the learner).
    - **N4 recheck** when the learner reaches N4 and adds their own notes: every N4 note against them, then the waiting
      proposals (Opus · high).
    - Leftover false positives that need the PC's roles: quoted と (難しいと悟った) and present-verb similes (這うように).
