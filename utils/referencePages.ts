@@ -1,5 +1,6 @@
 import { CONNECTOR_PATTERN_IDS } from '@/utils/connectors';
 import { GIVING_PATTERN_IDS } from '@/utils/giving';
+import { NUMBER_USE_PATTERN_IDS } from '@/utils/numberUsage';
 import { QUESTION_PATTERN_IDS } from '@/utils/questions';
 
 /**
@@ -55,7 +56,7 @@ export const REFERENCE_PAGES: readonly ReferencePage[] = [
     blurb: 'Counting things, times, dates and prices',
     examples: '3本・4時・8日・800円',
     route: '/lessons/numbers',
-    patternIds: [],
+    patternIds: NUMBER_USE_PATTERN_IDS,
   },
 ];
 

@@ -1,9 +1,12 @@
 import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { FilterChip } from '@/components/FilterSheet';
 import { InfoButton } from '@/components/InfoButton';
+import { forPattern } from '@/components/referenceLoaders';
+import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyNote } from '@/components/RubyNote';
 import { Section } from '@/components/Section';
 import { Fonts, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
@@ -18,6 +21,7 @@ import {
   type NumberTable,
   type NumberTopic,
 } from '@/utils/numbers';
+import { NUMBER_USES } from '@/utils/numberUsage';
 import { speakJapanese } from '@/utils/speech';
 
 /** Column counts to try for each table, widest first: the first whose cells fit the width is used. */
@@ -77,7 +81,10 @@ function pickColumns(block: NumberTable, tries: number[], width: number, scale: 
 const chunk = <T,>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, i * size + size));
 
-type Choice = { kind: 'counter'; counter: Counter } | { kind: 'topic'; topic: NumberTopic };
+type Choice = { kind: 'counter'; counter: Counter } | { kind: 'topic'; topic: NumberTopic } | { kind: 'usage' };
+
+/** The chip for numbers in a sentence (where the counter goes, how long, how often…). */
+const USAGE_KEY = 'usage';
 
 /** Chip keys: a counter, a length of time or a topic, kept apart (日 is a length of time, not a topic). */
 const counterKey = (c: Counter) => `c:${c.symbol}`;
@@ -86,7 +93,8 @@ const topicKey = (t: NumberTopic) => `t:${t.key}`;
 
 /**
  * Counters, numbers, times and dates, one at a time: chips choose a counter, a length of time (時間 … 年) or Numbers,
- * Time, Dates, and its readings sit in a grid of equal cells. Amber (and bold) marks a reading that breaks the plain pattern; a tap says it.
+ * Prices, Time, Dates, and its readings sit in a grid of equal cells; "In a sentence" lists the grammar points that
+ * use numbers (where the counter goes, how long, how often), each opening like a Making questions row. Amber (and bold) marks a reading that breaks the plain pattern; a tap says it.
  */
 export default function NumbersScreen() {
   const { colors } = useTheme();
@@ -95,10 +103,18 @@ export default function NumbersScreen() {
   const [width, setWidth] = useState(window.width - Spacing.md * 2);
   const [chosen, setChosen] = useState<string>(counterKey(COUNTERS[0]));
   const [playing, setPlaying] = useState<string | null>(null);
+  const router = useRouter();
+  const [openUse, setOpenUse] = useState<string | null>(null);
+  const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
+  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
 
   const counter = COUNTERS.find((c) => counterKey(c) === chosen) ?? DURATIONS.find((c) => durationKey(c) === chosen);
   const topic = NUMBER_TOPICS.find((t) => topicKey(t) === chosen);
-  const choice: Choice = counter ? { kind: 'counter', counter } : { kind: 'topic', topic: topic ?? NUMBER_TOPICS[0] };
+  const choice: Choice = counter
+    ? { kind: 'counter', counter }
+    : chosen === USAGE_KEY
+      ? { kind: 'usage' }
+      : { kind: 'topic', topic: topic ?? NUMBER_TOPICS[0] };
 
   const say = (key: string, reading: string) => {
     void Haptics.selectionAsync();
@@ -209,6 +225,7 @@ export default function NumbersScreen() {
           {NUMBER_TOPICS.map((t) => (
             <FilterChip key={t.key} label={t.label} selected={chosen === topicKey(t)} onPress={() => setChosen(topicKey(t))} />
           ))}
+          <FilterChip label="In a sentence" selected={chosen === USAGE_KEY} onPress={() => setChosen(USAGE_KEY)} />
         </View>
       </View>
 
@@ -228,6 +245,26 @@ export default function NumbersScreen() {
             </View>
             {block(choice.counter.symbol, counterTable(choice.counter), COUNTER_COLUMNS)}
           </View>
+        ) : choice.kind === 'usage' ? (
+          <Section title="In a sentence">
+            {NUMBER_USES.map((use, index) => (
+              <ReferenceItem
+                key={use.patternId}
+                first={index === 0}
+                head={use.head}
+                reading={use.reading}
+                meaning={use.meaning}
+                note={use.note}
+                example={use.example}
+                patternId={use.patternId}
+                onPattern={openPattern}
+                load={forPattern(use.patternId)}
+                open={openUse === use.patternId}
+                onToggle={() => setOpenUse((current) => (current === use.patternId ? null : use.patternId))}
+                onSentence={openSentence}
+              />
+            ))}
+          </Section>
         ) : (
           choice.topic.tables.map((b, i) => (
             <Section key={b.key} title={b.title} action={i === 0 ? info : undefined}>

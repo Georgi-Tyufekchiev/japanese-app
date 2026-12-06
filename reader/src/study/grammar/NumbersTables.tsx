@@ -1,7 +1,11 @@
+import { useState } from 'react';
+
 import { counterTable, COUNTERS, DURATIONS, NUMBER_TOPICS, type Counter, type NumberCell } from '@/utils/numbers';
+import { NUMBER_USES } from '@/utils/numberUsage';
 
 import { speakJapanese } from '../../speech';
 import { RubyText } from '../../ui/RubyText';
+import { forPattern, ReferencePane, ReferenceRow } from './ReferencePane';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
@@ -94,6 +98,39 @@ function CounterTable({ title, counters }: { title: string; counters: readonly C
 }
 
 /**
+ * Numbers in a sentence: where the counter goes, how long, how often, about, only. A list of the grammar points with
+ * the chosen one beside it (its note, example and real sentences), as on Making questions.
+ */
+function InSentence() {
+  const [picked, setPicked] = useState(NUMBER_USES[0].patternId);
+  const use = NUMBER_USES.find((u) => u.patternId === picked) ?? NUMBER_USES[0];
+  return (
+    <div className="grammar-layout">
+      <aside className="card grammar-index questions-index">
+        <div className="grammar-list">
+          <div>
+            <p className="section-title grammar-group">In a sentence</p>
+            {NUMBER_USES.map((u) => (
+              <ReferenceRow key={u.patternId} active={picked === u.patternId} onPick={() => setPicked(u.patternId)} title={u.head} meaning={u.meaning} />
+            ))}
+          </div>
+        </div>
+      </aside>
+      <ReferencePane
+        key={picked}
+        head={use.head}
+        reading={use.reading}
+        meaning={use.meaning}
+        note={use.note}
+        example={use.example}
+        patternId={use.patternId}
+        load={() => forPattern(use.patternId)}
+      />
+    </div>
+  );
+}
+
+/**
  * Counters & numbers (KanjiApp's page, designed for a wide screen): every counter and every length of time as a row
  * of its readings from 1 to 10, 20, 100 and 何, then the numbers, times and dates (the shared tables in utils/numbers.ts). A
  * click says the reading; amber marks the exceptions to learn.
@@ -108,6 +145,7 @@ export function NumbersTables() {
       </p>
       <CounterTable title="Counters" counters={COUNTERS} />
       <CounterTable title="How long" counters={DURATIONS} />
+      <InSentence />
       <div className="numbers-grid">
         {tables.map((table) => (
           <section key={table.key} className="card numbers-section">
