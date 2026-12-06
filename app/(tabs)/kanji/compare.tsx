@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { KanjiGlyph } from '@/components/KanjiGlyph';
 import { SheetTitle } from '@/components/SheetTitle';
 import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
 import type { ComponentNode, KanjiDetails } from '@/types/kanji';
@@ -22,6 +23,7 @@ interface LoadResult {
 export default function CompareScreen() {
   const { a, b } = useLocalSearchParams<{ a: string; b: string }>();
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [result, setResult] = useState<LoadResult | null>(null);
   const key = `${a}|${b}`;
@@ -59,7 +61,7 @@ export default function CompareScreen() {
 
   const open = (literal: string) => {
     router.dismiss();
-    if (literal !== a) router.push({ pathname: '/kanji/[literal]', params: { literal } });
+    if (literal !== a) router.push(routes.kanji.page(literal));
   };
 
   return (

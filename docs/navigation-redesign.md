@@ -89,7 +89,8 @@ Still "what do I do now?", still one filled primary (Study). Top to bottom:
   when any); no browse list and no chips. No Grammar row. Search has Kind (Any, Verbs, Adjectives, Nouns, Adverbs) and Word level.
 - **Lists** are `app/(tabs)/words/lists/` (`index`, `[id]`, `paste`, `import`, `photo-words`; stack entries in the Words
   layout; `words/import.tsx`, `words/photo-words.tsx` and `lessons/photo-words.tsx` re-export them). Words open
-  `/words/[id]`, kanji `/kanji/[literal]` with `withAnchor`, the lesson row `/lessons/N`. The Lists page is
+  `/words/[id]`, kanji `/words/kanji/[literal]` (a re-export in the Words stack, with its compare, sentence and add-to-list
+  sheets; `useStackRoutes().kanji`, so Back returns to the list), the lesson row `/lessons/N`. The Lists page is
   reached from Words → Yours. The Kanji tab keeps its list filter and Select → Add to list.
 - **Kanji**: no Lists button; `KanjiProgress` takes `troubleCount` / `onPressTrouble` for the quiet amber Tricky kanji row
   under the box ladder (`countTroubleKanji`, loaded on focus). Tricky kanji stays at `/kanji/trouble`.

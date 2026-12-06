@@ -88,7 +88,7 @@ export default function ListDetailScreen() {
   );
 
   const openKanji = useCallback(
-    (kanji: KanjiSummary) => router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }, { withAnchor: true }),
+    (kanji: KanjiSummary) => router.push({ pathname: '/words/kanji/[literal]', params: { literal: kanji.literal } }),
     [router],
   );
 

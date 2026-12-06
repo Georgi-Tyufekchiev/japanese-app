@@ -31,7 +31,12 @@ export default function WordsStackLayout() {
       <Stack.Screen name="lists/paste" options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.7, 1] }} />
       <Stack.Screen name="lists/import" options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.7, 1] }} />
       <Stack.Screen name="lists/photo-words" options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.7, 1] }} />
-      <Stack.Screen name="my-words" options={{ title: 'My words' }} />
+      {/* A kanji opened from a list stays in this stack, so Back returns to the list (re-exports of the Kanji tab's pages). */}
+      <Stack.Screen name="kanji/[literal]" options={{ title: '' }} />
+      <Stack.Screen name="kanji/compare" options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.75, 1] }} />
+      <Stack.Screen name="kanji/add-to-list" options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.5, 1] }} />
+      <Stack.Screen name="kanji/sentence" options={{ title: '', presentation: 'modal', headerLeft: undefined, headerBackVisible: undefined }} />
+      <Stack.Screen name="my-words"options={{ title: 'My words' }} />
       <Stack.Screen name="saved-lines" options={{ title: 'Saved lines' }} />
       <Stack.Screen name="saved-line/[key]" options={{ title: 'Saved line' }} />
       <Stack.Screen

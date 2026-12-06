@@ -51,6 +51,7 @@ import {
   Type,
   withAlpha,
 } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import {
   deleteCustomSentence,
@@ -87,6 +88,7 @@ interface ScreenData {
 export default function KanjiDetailScreen() {
   const { literal } = useLocalSearchParams<{ literal: string }>();
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors, isDark } = useTheme();
   const { fontScale } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
@@ -135,12 +137,12 @@ export default function KanjiDetailScreen() {
   );
 
   const openKanji = useCallback(
-    (target: string) => router.push({ pathname: '/kanji/[literal]', params: { literal: target } }),
-    [router],
+    (target: string) => router.push(routes.kanji.page(target)),
+    [router, routes],
   );
   const openWord = useCallback(
-    (word: { id: number }) => router.push({ pathname: '/kanji/word/[id]', params: { id: String(word.id) } }),
-    [router],
+    (word: { id: number }) => router.push(routes.kanji.word(word.id)),
+    [router, routes],
   );
   const scrollToProgress = useCallback(() => {
     scrollRef.current?.scrollTo({ y: Math.max(0, progressY.current - Spacing.md), animated: !reducedMotion });
@@ -263,7 +265,7 @@ export default function KanjiDetailScreen() {
                   <Pressable
                     key={k.id}
                     onPress={() =>
-                      router.push({ pathname: '/kanji/compare', params: { a: details.literal, b: k.literal } })
+                      router.push(routes.kanji.compare(details.literal, k.literal))
                     }
                     accessibilityRole="button"
                     accessibilityLabel={`Compare with ${k.literal}`}
@@ -300,9 +302,7 @@ export default function KanjiDetailScreen() {
               {details.lookalikes.map((k) => (
                 <Pressable
                   key={k.id}
-                  onPress={() =>
-                    router.push({ pathname: '/kanji/compare', params: { a: details.literal, b: k.literal } })
-                  }
+                  onPress={() => router.push(routes.kanji.compare(details.literal, k.literal))}
                   accessibilityRole="button"
                   accessibilityLabel={`Compare with ${k.literal}, ${k.meanings[0] ?? ''}`}
                   style={({ pressed }) => [
@@ -373,10 +373,9 @@ export default function KanjiDetailScreen() {
                   <AudioButton text={rubySpokenText(segments)} size={IconSize.md} label="Read sentence aloud" box={44} />
                   <Pressable
                     onPress={() =>
-                      router.push({
-                        pathname: '/kanji/sentence',
-                        params: { kanjiId, literal: details.literal, sentenceId: String(sentence.id) },
-                      })
+                      router.push(
+                        routes.kanji.sentence({ kanjiId, literal: details.literal, sentenceId: String(sentence.id) }),
+                      )
                     }
                     style={styles.sentenceAction}
                     accessibilityRole="button"
@@ -397,7 +396,7 @@ export default function KanjiDetailScreen() {
             );
           })}
           <Pressable
-            onPress={() => router.push({ pathname: '/kanji/sentence', params: { kanjiId, literal: details.literal } })}
+            onPress={() => router.push(routes.kanji.sentence({ kanjiId, literal: details.literal }))}
             style={({ pressed }) => [styles.addSentence, { opacity: pressed ? 0.5 : 1 }]}
             accessibilityRole="button"
           >
@@ -445,7 +444,7 @@ export default function KanjiDetailScreen() {
               {current.lists.map((list) => (
                 <Pressable
                   key={list.id}
-                  onPress={() => router.push({ pathname: '/words/lists/[id]', params: { id: String(list.id) } }, { withAnchor: true })}
+                  onPress={() => router.push(routes.kanji.list(list.id), routes.kanji.inWords ? undefined : { withAnchor: true })}
                   style={[styles.listChip, { backgroundColor: colors.surface, borderColor: colors.border }]}
                   accessibilityRole="button"
                   accessibilityLabel={`Open list ${list.name}`}
@@ -454,12 +453,7 @@ export default function KanjiDetailScreen() {
                 </Pressable>
               ))}
               <Pressable
-                onPress={() =>
-                  router.push({
-                    pathname: '/kanji/add-to-list',
-                    params: { kind: 'kanji', id: kanjiId, label: details.literal },
-                  })
-                }
+                onPress={() => router.push(routes.kanji.addToList(kanjiId, details.literal))}
                 style={[styles.listChip, styles.addToList, { borderColor: colors.indigo }]}
                 accessibilityRole="button"
               >
