@@ -41,6 +41,10 @@ export function GrammarView() {
   const [tab, setTab] = useState<Tab>('patterns');
   const [selected, setSelected] = useState<string>(GRAMMAR_PATTERNS[0].id);
   useNavTarget('grammar', (target) => {
+    if ('page' in target) {
+      setTab(target.page);
+      return;
+    }
     setTab('patterns');
     setSelected(target.patternId);
   });

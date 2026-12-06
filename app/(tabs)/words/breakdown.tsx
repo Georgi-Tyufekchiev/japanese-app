@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowRight, X } from 'lucide-react-native';
+import { ArrowRight, ChevronRight, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -58,6 +58,7 @@ import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 import { displayForm, wordBadges } from '@/utils/grammarNotes';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { posLabels } from '@/utils/partOfSpeech';
+import { referenceLinksByPiece, type ReferenceLink } from '@/utils/referencePages';
 import { stripRuby } from '@/utils/ruby';
 import type { Piece, WordMatch } from '@/utils/sentence';
 import { sentenceCards } from '@/utils/sentenceCard';
@@ -191,6 +192,7 @@ export default function BreakdownScreen() {
   }, [wordKey]);
   const knownCount = wordIds.filter((id) => knowledge.get(id) === 'known').length;
   const patterns = result ? patternsByPiece(result.pieces) : new Map<number, GrammarPattern[]>();
+  const references = result ? referenceLinksByPiece(result) : new Map<number, ReferenceLink>();
   // A pattern opens as a refresher first; its full page is one more tap.
   const openPattern = (pattern: GrammarPattern) => setSheetPattern(pattern.id);
   // The sentence card follows the words the learner picked among the alternatives.
@@ -308,9 +310,15 @@ export default function BreakdownScreen() {
                     onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } }, { withAnchor: true })}
                     patterns={patterns.get(piece.start) ?? []}
                     onOpenPattern={openPattern}
+                    reference={references.get(piece.start)}
                   />
                 ) : piece.kind === 'grammar' ? (
-                  <GrammarCard piece={piece} patterns={patterns.get(piece.start) ?? []} onOpenPattern={openPattern} />
+                  <GrammarCard
+                    piece={piece}
+                    patterns={patterns.get(piece.start) ?? []}
+                    onOpenPattern={openPattern}
+                    reference={references.get(piece.start)}
+                  />
                 ) : piece.kind === 'unknown' ? (
                   <UnknownCard
                     piece={piece}
@@ -374,6 +382,7 @@ interface WordCardProps {
   onOpenKanji: (literal: string) => void;
   patterns: GrammarPattern[];
   onOpenPattern: (pattern: GrammarPattern) => void;
+  reference?: ReferenceLink;
 }
 
 interface PatternLinksProps {
@@ -402,6 +411,27 @@ function PatternLinks({ patterns, onOpenPattern }: PatternLinksProps) {
   );
 }
 
+/** A question word or a sentence starter: a quiet link to the reference page that has it. */
+function ReferenceRow({ reference }: { reference?: ReferenceLink }) {
+  const router = useRouter();
+  const { colors } = useTheme();
+  if (!reference) return null;
+  const { page } = reference;
+  return (
+    <Pressable
+      // The reference pages are in the Lessons tab, on top of its hub (as GrammarSheet's "Also in" link).
+      onPress={() => router.push(page.route, { withAnchor: true })}
+      accessibilityRole="button"
+      accessibilityLabel={`${page.title}: ${reference.head}`}
+      hitSlop={8}
+      style={({ pressed }) => [styles.referenceRow, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+    >
+      <Text style={[styles.referenceLabel, { color: colors.indigoText }]}>{page.title}</Text>
+      <ChevronRight color={colors.indigoText} size={IconSize.sm} />
+    </Pressable>
+  );
+}
+
 function WordCard({
   piece,
   match,
@@ -414,6 +444,7 @@ function WordCard({
   onOpenKanji,
   patterns,
   onOpenPattern,
+  reference,
 }: WordCardProps) {
   const { colors, isDark } = useTheme();
   const { word, steps } = match;
@@ -491,6 +522,7 @@ function WordCard({
       ) : null}
 
       <PatternLinks patterns={patterns} onOpenPattern={onOpenPattern} />
+      <ReferenceRow reference={reference} />
 
       {others.length > 0 ? (
         <View style={styles.others}>
@@ -522,9 +554,10 @@ interface GrammarCardProps {
   piece: Extract<Piece, { kind: 'grammar' }>;
   patterns: GrammarPattern[];
   onOpenPattern: (pattern: GrammarPattern) => void;
+  reference?: ReferenceLink;
 }
 
-function GrammarCard({ piece, patterns, onOpenPattern }: GrammarCardProps) {
+function GrammarCard({ piece, patterns, onOpenPattern, reference }: GrammarCardProps) {
   const { colors } = useTheme();
   const { grammar } = piece;
   // The same colour SentencePieces underlines this piece with.
@@ -542,6 +575,7 @@ function GrammarCard({ piece, patterns, onOpenPattern }: GrammarCardProps) {
       <RubyNote text={grammar.meaning} style={[styles.meaning, { color: colors.text }]} />
       <RubyNote text={grammar.note} style={[styles.note, { color: colors.textSecondary }]} />
       <PatternLinks patterns={patterns} onOpenPattern={onOpenPattern} />
+      <ReferenceRow reference={reference} />
     </View>
   );
 }
@@ -745,6 +779,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
     borderRadius: Radius.sm,
+  },
+  referenceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: Spacing.xs,
+  },
+  referenceLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
+    fontWeight: '600',
   },
   patternLabel: {
     fontFamily: Fonts.ui,

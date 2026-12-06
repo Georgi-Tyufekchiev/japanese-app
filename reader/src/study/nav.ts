@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
+import type { ReferencePage } from '@/utils/referencePages';
+
 import type { SectionId } from './sections';
 
 /** Something to open in a section: from Ctrl+K, or from one section to another (a list's word in Words). */
@@ -10,6 +12,8 @@ export type NavTarget =
   | { section: 'lists'; listId: number }
   | { section: 'breakdown'; text: string }
   | { section: 'grammar'; patternId: string }
+  /** A reference page's tab (Making questions, Connectors…), from a question word or starter in a line. */
+  | { section: 'grammar'; page: ReferencePage['key'] }
   /** Tama's journey: back on the road, or with a pane open (Today's Tama link opens the postcard when Tama is back). */
   | { section: 'journey'; place?: 'road'; panel?: 'book' | 'gifts' | 'postcard' };
 

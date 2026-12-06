@@ -1,8 +1,10 @@
-import { CONNECTOR_PATTERN_IDS } from '@/utils/connectors';
+import { CONNECTOR_PATTERN_IDS, STARTERS } from '@/utils/connectors';
 import { GIVING_PATTERN_IDS } from '@/utils/giving';
 import { NUMBER_USE_PATTERN_IDS } from '@/utils/numberUsage';
 import { PARTICLE_PATTERN_IDS } from '@/utils/particles';
-import { QUESTION_PATTERN_IDS } from '@/utils/questions';
+import { QUESTION_PATTERN_IDS, QUESTION_WORDS } from '@/utils/questions';
+import { findProbe } from '@/utils/referenceProbe';
+import type { Piece } from '@/utils/sentence';
 import { ENDING_PATTERN_IDS } from '@/utils/sentenceEndings';
 import { VERB_FORM_PATTERN_IDS } from '@/utils/verbForms';
 
@@ -90,3 +92,31 @@ export const REFERENCE_PAGES: readonly ReferencePage[] = [
 /** The reference page that covers a grammar pattern, if any. */
 export const referencePageFor = (patternId: string): ReferencePage | undefined =>
   REFERENCE_PAGES.find((page) => page.patternIds.includes(patternId));
+
+/** A reference page's item that a piece of a broken-down sentence is: a question word or a sentence starter. */
+export interface ReferenceLink {
+  page: ReferencePage;
+  /** The item's own head: 何, それで. */
+  head: string;
+}
+
+const PAGE_BY_KEY = (key: ReferencePage['key']): ReferencePage => REFERENCE_PAGES.find((page) => page.key === key)!;
+
+/**
+ * Which pieces of a sentence are a question word (Making questions) or a sentence starter that opens it (Connectors),
+ * by the pages' own probes, keyed by the piece's `start`. A starter the breakdown split (それ + で) links on each piece.
+ */
+export function referenceLinksByPiece(sentence: { text: string; pieces: readonly Piece[] }): Map<number, ReferenceLink> {
+  const links = new Map<number, ReferenceLink>();
+  const add = (page: ReferencePage, head: string, probe: Parameters<typeof findProbe>[1]) => {
+    for (const index of findProbe(sentence, probe)) {
+      const start = sentence.pieces[index].start;
+      if (!links.has(start)) links.set(start, { page, head });
+    }
+  };
+  const questions = PAGE_BY_KEY('questions');
+  for (const word of QUESTION_WORDS) add(questions, word.text, word.probe);
+  const connectors = PAGE_BY_KEY('connectors');
+  for (const starter of STARTERS) add(connectors, starter.text, starter.probe);
+  return links;
+}

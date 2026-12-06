@@ -1,5 +1,8 @@
+import { useMemo } from 'react';
+
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import { leitnerName, type WordKnowledge } from '@/types/kanji';
+import { referenceLinksByPiece } from '@/utils/referencePages';
 import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names';
 import { ROLE_LABELS } from '@/utils/parse/roles';
 import type { Piece } from '@/utils/sentence';
@@ -18,6 +21,33 @@ type WordPiece = Extract<Piece, { kind: 'word' }>;
  * mark, a grammar piece's note, a name or an unknown piece. Shared by Breakdown and the Mined line's pane.
  */
 export function PieceDetail({
+  piece,
+  breakdown,
+  knowledge,
+  onToggleKnown,
+}: {
+  piece: Content;
+  breakdown: SentenceBreakdown;
+  knowledge: WordKnowledge | null;
+  onToggleKnown: (wordId: number) => void;
+}) {
+  // A question word or a sentence starter links to its reference page (Making questions, Connectors).
+  const reference = useMemo(() => referenceLinksByPiece(breakdown).get(piece.start), [breakdown, piece.start]);
+  const detail = <PieceBody piece={piece} breakdown={breakdown} knowledge={knowledge} onToggleKnown={onToggleKnown} />;
+  if (!reference) return detail;
+  return (
+    <>
+      {detail}
+      <p>
+        <button className="link" onClick={() => navigate({ section: 'grammar', page: reference.page.key })}>
+          {reference.page.title} →
+        </button>
+      </p>
+    </>
+  );
+}
+
+function PieceBody({
   piece,
   breakdown,
   knowledge,

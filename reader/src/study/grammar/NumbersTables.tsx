@@ -123,7 +123,7 @@ function InSentence() {
           <div>
             <p className="section-title grammar-group">In a sentence</p>
             {NUMBER_USES.map((u) => (
-              <ReferenceRow key={u.patternId} active={picked === u.patternId} onPick={() => setPicked(u.patternId)} title={u.head} meaning={u.meaning} />
+              <ReferenceRow key={u.patternId} active={picked === u.patternId} onPick={() => setPicked(u.patternId)} title={u.head} meaning={u.meaning} patternId={u.patternId} />
             ))}
           </div>
         </div>
