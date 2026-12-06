@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { ChevronRight } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { FilterChip } from '@/components/FilterSheet';
@@ -8,20 +9,25 @@ import { InfoButton } from '@/components/InfoButton';
 import { forPattern } from '@/components/referenceLoaders';
 import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyNote } from '@/components/RubyNote';
+import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
-import { Fonts, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { findWordsFor } from '@/services/db';
+import type { Word } from '@/types/kanji';
 import {
   counterTable,
   COUNTERS,
   DURATIONS,
   NUMBER_TOPICS,
   type Counter,
+  type CountedThing,
   type NumberCell,
   type NumberTable,
   type NumberTopic,
 } from '@/utils/numbers';
 import { NUMBER_USES } from '@/utils/numberUsage';
+import { parseRubyText, rubySpokenText, stripRuby } from '@/utils/ruby';
 import { speakJapanese } from '@/utils/speech';
 
 /** Column counts to try for each table, widest first: the first whose cells fit the width is used. */
@@ -83,6 +89,17 @@ const chunk = <T,>(items: T[], size: number): T[][] =>
 
 type Choice = { kind: 'counter'; counter: Counter } | { kind: 'topic'; topic: NumberTopic } | { kind: 'usage' };
 
+/** A counted thing's dictionary lookup: its spelling (or `entry`) and its reading, keyed `text|reading`. */
+const lookupFor = (thing: CountedThing) => ({
+  text: thing.entry ?? stripRuby(thing.ja),
+  reading: rubySpokenText(parseRubyText(thing.ja)),
+});
+const lookupKey = (thing: CountedThing) => {
+  const { text, reading } = lookupFor(thing);
+  return `${text}|${reading}`;
+};
+const THINGS = COUNTERS.flatMap((c) => c.examples ?? []);
+
 /** The chip for numbers in a sentence (where the counter goes, how long, how often…). */
 const USAGE_KEY = 'usage';
 
@@ -105,6 +122,28 @@ export default function NumbersScreen() {
   const [playing, setPlaying] = useState<string | null>(null);
   const router = useRouter();
   const [openUse, setOpenUse] = useState<string | null>(null);
+  const [words, setWords] = useState<Map<string, Word>>(new Map());
+
+  // The counted things' dictionary words, once: a pill opens its word page.
+  useEffect(() => {
+    let active = true;
+    findWordsFor(THINGS.map(lookupFor))
+      .then((found) => {
+        if (active) setWords(found);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  /** Opens the word's page; a word the dictionary lacks is only said. */
+  const openThing = (thing: CountedThing) => {
+    const word = words.get(lookupKey(thing));
+    if (word) router.push({ pathname: '/lessons/word/[id]', params: { id: String(word.id) } });
+    else void speakJapanese(rubySpokenText(parseRubyText(thing.ja)));
+  };
+
   const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
   const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
 
@@ -243,6 +282,33 @@ export default function NumbersScreen() {
               <Text style={[styles.counterCounts, { color: colors.text }]}>{choice.counter.counts}</Text>
               {info}
             </View>
+            {choice.counter.examples ? (
+              <View style={styles.things}>
+                {choice.counter.examples.map((thing) => {
+                  const known = words.has(lookupKey(thing));
+                  return (
+                    <Pressable
+                      key={thing.ja}
+                      onPress={() => openThing(thing)}
+                      accessibilityRole={known ? 'link' : 'button'}
+                      accessibilityLabel={`${stripRuby(thing.ja)}, ${thing.en}`}
+                      style={({ pressed }) => [
+                        styles.thing,
+                        { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
+                      ]}
+                    >
+                      <View style={styles.thingText}>
+                        <RubyText text={thing.ja} fontSize={Type.md} maxFontSizeMultiplier={MaxScale.label} />
+                        <Text style={[styles.thingMeaning, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
+                          {thing.en}
+                        </Text>
+                      </View>
+                      {known ? <ChevronRight color={colors.textSecondary} size={IconSize.sm} /> : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
             {block(choice.counter.symbol, counterTable(choice.counter), COUNTER_COLUMNS)}
           </View>
         ) : choice.kind === 'usage' ? (
@@ -313,6 +379,30 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.md,
     lineHeight: 21,
+  },
+  things: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  thing: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    minHeight: 44,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: Spacing.xs,
+    paddingLeft: Spacing.sm + Spacing.xs,
+    paddingRight: Spacing.sm,
+  },
+  thingText: {
+    alignItems: 'flex-start',
+  },
+  thingMeaning: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.xs,
+    lineHeight: 16,
   },
   note: {
     fontFamily: Fonts.latin,

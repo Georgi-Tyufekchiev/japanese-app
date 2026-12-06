@@ -211,6 +211,7 @@ function grammarTexts(): { where: string; text: string }[] {
   for (const c of [...COUNTERS, ...DURATIONS]) {
     add(`counter ${c.symbol}.counts`, c.counts);
     add(`counter ${c.symbol}.rule`, c.rule);
+    for (const t of c.examples ?? []) add(`counter ${c.symbol} example ${t.en}`, t.ja);
   }
   for (const [word, partner] of Object.entries(ADVERB_PARTNERS)) add(`adverb ${word}.note`, partner.note);
   // The breakdown's grammar table (GrammarEntry): the note under a particle or an ending.

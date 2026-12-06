@@ -90,6 +90,18 @@ function CounterTable({ title, counters }: { title: string; counters: readonly C
               {counter.symbol}
             </span>{' '}
             <RubyText text={counter.rule} />
+            {counter.examples && (
+              <span className="counter-things">
+                {counter.examples.map((thing) => (
+                  <span key={thing.ja} className="counter-thing">
+                    <span lang="ja">
+                      <RubyText text={thing.ja} />
+                    </span>{' '}
+                    <span className="muted">{thing.en}</span>
+                  </span>
+                ))}
+              </span>
+            )}
           </li>
         ))}
       </ul>

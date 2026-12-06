@@ -62,18 +62,30 @@ export interface Counter {
   wordsToTen?: boolean;
   /** Counts only to 10 (つ): no 20 or 100. */
   upToTen?: boolean;
+  /** What it counts, as words (ruby brackets): the learner's lesson notes' lists where they have them. */
+  examples?: readonly CountedThing[];
   /** 20 and 100 when they don't follow from 10 and 6 (はたち); see `counterBeyondTen`. */
   twenty?: readonly string[];
   hundred?: readonly string[];
 }
 
+/** A thing a counter counts: the word (ruby brackets), its meaning, and its dictionary spelling when shown in kana. */
+export interface CountedThing {
+  ja: string;
+  en: string;
+  /** The dictionary's spelling (林檎) of a word shown in kana (りんご). */
+  entry?: string;
+}
+
 const r = (...readings: string[]) => readings;
+const thing = (ja: string, en: string, entry?: string): CountedThing => (entry ? { ja, en, entry } : { ja, en });
 
 export const COUNTERS: readonly Counter[] = [
   {
     symbol: 'つ',
     reading: 'つ',
     counts: 'things in general (up to ten)',
+    examples: [thing('りんご', 'apple', '林檎'), thing('みかん', 'mandarin', '蜜柑')],
     readings: [r('ひとつ'), r('ふたつ'), r('みっつ'), r('よっつ'), r('いつつ'), r('むっつ'), r('ななつ'), r('やっつ'), r('ここのつ'), r('とお')],
     howMany: 'いくつ',
     rule: 'The native Japanese numbers: learn them as words. 10 is とお, with no つ.',
@@ -84,6 +96,7 @@ export const COUNTERS: readonly Counter[] = [
     symbol: '人',
     reading: 'にん',
     counts: 'people',
+    examples: [thing('学生[がくせい]', 'student'), thing('兄弟[きょうだい]', 'brothers and sisters')],
     readings: [r('ひとり'), r('ふたり'), r('さんにん'), r('よにん'), r('ごにん'), r('ろくにん'), r('しちにん', 'ななにん'), r('はちにん'), r('きゅうにん'), r('じゅうにん')],
     howMany: 'なんにん',
     rule: '1 and 2 are ひとり, ふたり; 4 is よにん (not よんにん).',
@@ -91,7 +104,8 @@ export const COUNTERS: readonly Counter[] = [
   {
     symbol: '本',
     reading: 'ほん',
-    counts: 'long, thin things: pens, bottles, trees, umbrellas',
+    counts: 'long, thin things',
+    examples: [thing('鉛筆[えんぴつ]', 'pencil'), thing('バナナ', 'banana'), thing('傘[かさ]', 'umbrella'), thing('木[き]', 'tree')],
     readings: [r('いっぽん'), r('にほん'), r('さんぼん'), r('よんほん'), r('ごほん'), r('ろっぽん'), r('ななほん'), r('はっぽん', 'はちほん'), r('きゅうほん'), r('じゅっぽん', 'じっぽん')],
     howMany: 'なんぼん',
     rule: 'ぽん after 1, 6, 8, 10 (いっぽん); ぼん after 3 and 何[なん] (さんぼん); ほん otherwise.',
@@ -99,7 +113,8 @@ export const COUNTERS: readonly Counter[] = [
   {
     symbol: '枚',
     reading: 'まい',
-    counts: 'flat things: paper, tickets, shirts, plates',
+    counts: 'flat things',
+    examples: [thing('切手[きって]', 'stamp'), thing('はがき', 'postcard', '葉書'), thing('紙[かみ]', 'paper'), thing('皿[さら]', 'plate')],
     readings: [r('いちまい'), r('にまい'), r('さんまい'), r('よんまい'), r('ごまい'), r('ろくまい'), r('ななまい'), r('はちまい'), r('きゅうまい'), r('じゅうまい')],
     howMany: 'なんまい',
     rule: 'No sound changes: number + まい.',
@@ -107,7 +122,8 @@ export const COUNTERS: readonly Counter[] = [
   {
     symbol: '冊',
     reading: 'さつ',
-    counts: 'books, notebooks, magazines',
+    counts: 'books and magazines',
+    examples: [thing('本[ほん]', 'book'), thing('ノート', 'notebook'), thing('雑誌[ざっし]', 'magazine')],
     readings: [r('いっさつ'), r('にさつ'), r('さんさつ'), r('よんさつ'), r('ごさつ'), r('ろくさつ'), r('ななさつ'), r('はっさつ'), r('きゅうさつ'), r('じゅっさつ', 'じっさつ')],
     howMany: 'なんさつ',
     rule: 'A small っ after 1, 8, 10 (いっさつ, はっさつ).',
@@ -115,7 +131,8 @@ export const COUNTERS: readonly Counter[] = [
   {
     symbol: '匹',
     reading: 'ひき',
-    counts: 'small animals: cats, dogs, fish, insects',
+    counts: 'small animals',
+    examples: [thing('猫[ねこ]', 'cat'), thing('犬[いぬ]', 'dog'), thing('魚[さかな]', 'fish'), thing('虫[むし]', 'insect')],
     readings: [r('いっぴき'), r('にひき'), r('さんびき'), r('よんひき'), r('ごひき'), r('ろっぴき'), r('ななひき'), r('はっぴき', 'はちひき'), r('きゅうひき'), r('じゅっぴき', 'じっぴき')],
     howMany: 'なんびき',
     rule: 'Like 本[ほん]: ぴき after 1, 6, 8, 10; びき after 3 and 何[なん]; ひき otherwise.',
@@ -123,7 +140,8 @@ export const COUNTERS: readonly Counter[] = [
   {
     symbol: '個',
     reading: 'こ',
-    counts: 'small, round or compact things: apples, eggs, pieces',
+    counts: 'small, compact things',
+    examples: [thing('卵[たまご]', 'egg'), thing('箱[はこ]', 'box')],
     readings: [r('いっこ'), r('にこ'), r('さんこ'), r('よんこ'), r('ごこ'), r('ろっこ'), r('ななこ'), r('はっこ', 'はちこ'), r('きゅうこ'), r('じゅっこ', 'じっこ')],
     howMany: 'なんこ',
     rule: 'A small っ after 1, 6, 8, 10 (いっこ, ろっこ).',
@@ -147,7 +165,8 @@ export const COUNTERS: readonly Counter[] = [
   {
     symbol: '杯',
     reading: 'はい',
-    counts: 'cups and glasses of a drink, bowls of rice',
+    counts: 'cups, glasses, bowls',
+    examples: [thing('コーヒー', 'coffee'), thing('水[みず]', 'water'), thing('ご飯[はん]', 'a bowl of rice')],
     readings: [r('いっぱい'), r('にはい'), r('さんばい'), r('よんはい'), r('ごはい'), r('ろっぱい'), r('ななはい'), r('はっぱい', 'はちはい'), r('きゅうはい'), r('じゅっぱい', 'じっぱい')],
     howMany: 'なんばい',
     rule: 'Like 本[ほん]: ぱい after 1, 6, 8, 10; ばい after 3 and 何[なん]; はい otherwise.',
@@ -155,7 +174,8 @@ export const COUNTERS: readonly Counter[] = [
   {
     symbol: '台',
     reading: 'だい',
-    counts: 'machines and vehicles: cars, bikes, computers',
+    counts: 'machines and vehicles',
+    examples: [thing('テレビ', 'TV'), thing('車[くるま]', 'car'), thing('自転車[じてんしゃ]', 'bicycle'), thing('パソコン', 'computer')],
     readings: [r('いちだい'), r('にだい'), r('さんだい'), r('よんだい'), r('ごだい'), r('ろくだい'), r('ななだい'), r('はちだい'), r('きゅうだい'), r('じゅうだい')],
     howMany: 'なんだい',
     rule: 'No sound changes: number + だい.',
