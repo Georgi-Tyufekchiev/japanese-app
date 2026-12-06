@@ -654,7 +654,7 @@ A worklist from the learner's own watching.
   dict.db. `isOpenEntry` (`scripts/etl/jmdict.js`) also keeps unranked, unused entries whose first sense inflects or
   attaches (振り払う, 不甲斐ない, 不埒), and nouns in Kanjium's accent list written with kana (木漏れ日, 流し目), usually in
   kana (つくね) or with a kanji the app lacks (一縷); not expressions, archaic-only entries, or nouns all in the app's kanji
-  (桜吹雪, 秋雲 still split). 17,567 → 39,976 less common words, dict.db 42.4 → 55.6 MB; eval recall 91.8 → 91.9%,
+  (桜吹雪, 秋雲 still split; widened in 7.6.2). 17,567 → 39,976 less common words, dict.db 42.4 → 55.6 MB; eval recall 91.8 → 91.9%,
   precision 82.8 → 83.1%, complete sentences 55.1 → 55.5%; Japanese unknown pieces on the lyric lines 28 → 19.
 - **The sentence card** (`LineCard.tsx`) has a quiet "Looks wrong" button.
 
@@ -691,6 +691,27 @@ From the second `watched-lines.txt` (435 anime lines): about half failed only on
   names); with cut words, 286 still unread. `card-parse`: 234 of 7,181 sentences changed, read by hand: 228 people's names
   (トム, メアリー, ケン), four sounds (うっ, フーッ, ブブー, あちゃー), two small kana (即席で + しゃべら, カートゥーン whole).
   `breakdown:eval` unchanged.
+
+### 7.6.2 Nouns in the app's kanji (6 December 2026)
+
+The rest of the second `watched-lines.txt` was mostly real JMdict nouns left out of dict.db (結界, 異能, 術式, 式神, 天啓,
+必中, 凌駕, 総則, 薄刃, 再戦, 大技, 消耗戦): a kanji alone is no word (結=?, 必=?) or UniDic reads the pair as one (術+式 `cut`).
+- **`isOpenEntry`** (`scripts/etl/jmdict.js`) also keeps a noun (first sense not archaic, obsolete or rare; する-nouns too)
+  in two or more of the app's kanji when Kanjium lists it, and one of exactly two kanji even when it doesn't (術式 isn't
+  listed; not one usually in kana: 柚柑 would be ゆこう, read in ゆこう "let's go"). Nouns of three or more kanji outside the list (about 40,000 compound terms) still split into their words.
+- **Tried** (words added, dict.db, `breakdown:eval` recall / precision / complete from 92.5 / 84.5 / 58.3%):
+  - nouns in the list, not する-nouns: +28,752, 75.7 MB, 92.6 / 84.7 / 58.4;
+  - with する-nouns: +32,193, 77.6 MB, 92.6 / 84.7 / 58.4; watched lines unread 286 → 205;
+  - kept, plus unlisted two-kanji nouns: +40,622, 82.1 MB, 92.6 / 84.7 / 58.3; unread → 173 (術式 alone is 42 lines).
+- **Measured** (the kept rule, the last one less the 300 usually in kana): less common words 39,857 → 80,179, dict.db
+  58.4 → 82.0 MB; watched lines with an
+  unknown piece 208 → 131 of 435, unread with cut words 286 → 173; all twelve read whole in the hybrid. `card-parse`: 143
+  of 7,181 sentences changed; of 40 read, 36 right (原始林, 艇長, 富山, 柑橘, 両肩), 3 label-only, 1 wrong (４ 度目 → ４度 目);
+  seen elsewhere: 余儀 + なくされた, 男 + はビン (破瓶 by its reading). Pins updated: 日付変更線 and 薄刃 now one word;
+  the drill's fragment case is 日本人 + 学生 (三十路 is a word); the AI line for 私有 no longer says 私有地.
+- Kanjium slips past the last mora (言論機関 8 of 7 morae) are dropped (`accentsFor`, `scripts/etl/pitch.js`).
+- `qualityBaseline.json` rose only by the new words (furigana and reading types not aligned: furiganaReadingScript
+  165 → 215, fallbackWholeWord 45 → 53, kanjiReadingUntyped 575 → 759); no existing word got worse.
 
 ### 7.7 The whole sentence across lines (Q10)
 

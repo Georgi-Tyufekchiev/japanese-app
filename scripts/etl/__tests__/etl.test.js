@@ -622,8 +622,8 @@ describe('JMdict words', () => {
       '<r_ele><reb>あけしめ</reb></r_ele>',
       '<sense><pos>&n;</pos><gloss>opening and shutting</gloss></sense>',
     ),
-    // Neither ranked nor used: left out.
-    entry(9, '<k_ele><keb>開開</keb></k_ele>', '<r_ele><reb>かいかい</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
+    // Neither ranked nor used (nor a noun of two kanji): left out.
+    entry(9, '<k_ele><keb>開開開</keb></k_ele>', '<r_ele><reb>かいかいかい</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
     // Ranked by JMdict, but not common (news2), and its kanji is not one the app has: a less common kana word.
     entry(
       10,
@@ -695,26 +695,32 @@ describe('JMdict words', () => {
     expect(words.find((w) => w.id === 801).forms).toEqual(['開閉', '開け閉め', 'あけしめ']);
   });
 
-  it('adds unranked, unused words that inflect or attach, and spoken nouns with kana in them', () => {
+  it('adds unranked, unused words that inflect or attach, spoken nouns with kana in them, and kanji nouns', () => {
     const open = [
       // A verb: kept without rank, corpus count or accent.
       entry(10, '<k_ele><keb>開き合う</keb></k_ele>', '<r_ele><reb>ひらきあう</reb></r_ele>', '<sense><pos>&v5u;</pos><gloss>x</gloss></sense>'),
       // A noun with kana in it that Kanjium lists: kept; the same not listed: left out.
       entry(11, '<k_ele><keb>開け口</keb></k_ele>', '<r_ele><reb>あけぐち</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
       entry(12, '<k_ele><keb>開け場</keb></k_ele>', '<r_ele><reb>あけば</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
-      // A noun all in the app's kanji, though listed: left out (the breakdown splits it into kanji words).
+      // A noun all in the app's kanji, listed: kept (結界, 消耗戦); its first sense rare: left out.
       entry(13, '<k_ele><keb>開開開</keb></k_ele>', '<r_ele><reb>かいかいかい</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
+      entry(17, '<k_ele><keb>開々開</keb></k_ele>', '<r_ele><reb>かいかいかい</reb></r_ele>', '<sense><pos>&n;</pos><misc>&rare;</misc><gloss>x</gloss></sense><sense><pos>&n;</pos><gloss>y</gloss></sense>'),
+      // Not listed: kept of two kanji (術式), left out from three on (compound terms split into their words).
+      entry(18, '<k_ele><keb>開開</keb></k_ele>', '<r_ele><reb>かいかい</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
+      entry(19, '<k_ele><keb>開開開開</keb></k_ele>', '<r_ele><reb>かいかいかいかい</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
       // A noun with a kanji the app doesn't have, listed: kept.
       entry(14, '<k_ele><keb>開縷</keb></k_ele>', '<r_ele><reb>かいる</reb></r_ele>', '<sense><pos>&n;</pos><gloss>x</gloss></sense>'),
       // An expression and an archaic verb: left out.
       entry(15, '<k_ele><keb>開けが有る</keb></k_ele>', '<r_ele><reb>あけがある</reb></r_ele>', '<sense><pos>&exp;</pos><pos>&v5r-i;</pos><gloss>x</gloss></sense>'),
       entry(16, '<k_ele><keb>開く</keb></k_ele>', '<r_ele><reb>ひらく</reb></r_ele>', '<sense><pos>&v4k;</pos><pos>&v5k;</pos><misc>&arch;</misc><gloss>x</gloss></sense>'),
     ].join('\n');
-    const accents = new Set(['開け口', '開開開', '開縷']);
+    const accents = new Set(['開け口', '開開開', '開々開', '開縷']);
     const kept = parseJmdictWords(open, (ch) => ch === '開', new Map(), undefined, accents);
     expect(kept.map((w) => [w.id, w.word, w.common])).toEqual([
       [1000, '開き合う', false],
       [1100, '開け口', false],
+      [1300, '開開開', false],
+      [1800, '開開', false],
       [1400, '開縷', false],
     ]);
   });

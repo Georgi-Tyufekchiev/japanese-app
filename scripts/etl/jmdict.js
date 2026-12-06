@@ -28,18 +28,25 @@ const isKanaOnlyInflecting = (block) => !block.includes('<k_ele>') && INFLECTING
 const DESCRIPTIVE_POS = /<pos>&(?:adv|adv-to|adj-na|on-mim);<\/pos>|&on-mim;/;
 const isKanaDescriptive = (block) => (!block.includes('<k_ele>') || block.includes('<misc>&uk;</misc>')) && DESCRIPTIVE_POS.test(block);
 /**
- * Further less common words, so the breakdown finds what songs and subtitles say (木漏れ日, 振り払う, 一縷, 不甲斐ない)
- * though neither JMdict ranks them nor the corpus uses them (docs/breakdown.md 7.6; about 22,000 words, 13 MB of
- * dict.db). An entry with a spelling of a wanted kanji (or usually written in kana) is kept when its first sense
+ * Further less common words, so the breakdown finds what songs and subtitles say (木漏れ日, 振り払う, 一縷, 不甲斐ない,
+ * 結界, 術式) though neither JMdict ranks them nor the corpus uses them (docs/breakdown.md 7.6, 7.6.2; about 62,000
+ * words, 36 MB of dict.db). An entry with a spelling of a wanted kanji (or usually written in kana) is kept when its first
+ * sense
  * - inflects or attaches (verbs, adjectives, adverbs, conjunctions, interjections, affixes): the breakdown shatters these
  *   without an entry;
- * - or is a noun (or the like) that Kanjium's accent list has, a list of the words people say, written with kana in it,
- *   usually in kana, or with a kanji the app doesn't have.
- * Not kept: expressions (several words), entries whose every sense is archaic, obsolete or rare, and nouns all in the
- * app's kanji (桜吹雪: the breakdown splits them into kanji words; about 30,000 more, most of them compound terms).
+ * - or is a noun (or the like) that Kanjium's accent list has, a list of the words people say: written with kana in it,
+ *   usually in kana, with a kanji the app doesn't have, or (a noun, not archaic, obsolete or rare) in two or more of the
+ *   app's kanji (結界, 凌駕, 消耗戦);
+ * - or is such a noun of exactly two of the app's kanji, accent or not (術式, 柑橘, 富山), unless usually in kana (柚柑
+ *   would be ゆこう, read in ゆこう "let's go").
+ * A kanji is often no word on its own (結, 必, 啓) or UniDic reads the pair as one word (術式, 式神), so splitting a
+ * two-kanji noun into kanji words fails. Not kept: expressions (several words), entries whose every sense is archaic,
+ * obsolete or rare, and nouns of three or more kanji outside the accent list (about 40,000 compound terms, which split
+ * into the words they are made of).
  */
 const OPEN_POS = /^(?:v1|v1-s|v5[a-z-]*|vk|vs-[is]|vz|adj-ix?|adj-na|adv|adv-to|conj|int|pref|suf|aux|aux-v|aux-adj|prt|cop)$/;
 const DROPPED_MISC = new Set(['arch', 'obs', 'obsc', 'rare']);
+const droppedSense = (sense) => [...sense.matchAll(/<misc>&([\w-]+);<\/misc>/g)].some((m) => DROPPED_MISC.has(m[1]));
 function isOpenEntry(block, isWantedKanji, accentWords) {
   const senses = [...block.matchAll(/<sense>([\s\S]*?)<\/sense>/g)].map((m) => m[1]);
   if (senses.length === 0) return false;
@@ -47,20 +54,23 @@ function isOpenEntry(block, isWantedKanji, accentWords) {
   if (kebs.length === 0) return false; // kana-only entries keep their own filters
   const usuallyKana = senses[0].includes('<misc>&uk;</misc>');
   if (!usuallyKana && !kebs.some((k) => Array.from(k).some(isWantedKanji))) return false;
-  const dropped = (sense) => [...sense.matchAll(/<misc>&([\w-]+);<\/misc>/g)].some((m) => DROPPED_MISC.has(m[1]));
-  if (senses.every(dropped)) return false;
+  if (senses.every(droppedSense)) return false;
   const firstPos = [...senses[0].matchAll(/<pos>&([\w-]+);<\/pos>/g)].map((m) => m[1]);
   // An expression (花も実も有る, 気が長い) is several words the breakdown already has.
   if (firstPos.includes('exp')) return false;
   if (firstPos.some((p) => OPEN_POS.test(p))) return true;
-  // Nouns and the rest: only those written with kana in them (流し目, 木漏れ日) or usually in kana, which the breakdown
-  // shatters into a verb stem and particles, or with a kanji the app doesn't have (一縷), which it can't read at all. A
-  // noun all in the app's kanji (桜吹雪, 秋雲) splits into kanji words instead.
+  // Nouns and the rest. A noun in the app's kanji: in the accent list from two kanji on, otherwise only of two.
+  const kanjiNoun = (maxLength) =>
+    !droppedSense(senses[0]) &&
+    firstPos.some((p) => /^n(?:-adv|-t)?$/.test(p)) &&
+    kebs.some((k) => k.length >= 2 && k.length <= maxLength && /^[\u3400-\u9fff々]+$/.test(k) && Array.from(k).every((ch) => ch === '々' || isWantedKanji(ch)));
+  const forms = [...block.matchAll(/<(?:keb|reb)>([^<]+)<\/(?:keb|reb)>/g)].map((m) => m[1]);
+  if (!forms.some((f) => accentWords.has(f))) return !usuallyKana && kanjiNoun(2);
+  // Written with kana in them (流し目, 木漏れ日) or usually in kana, which the breakdown shatters into a verb stem and
+  // particles, or with a kanji the app doesn't have (一縷), which it can't read at all.
   const unreadable = (k) => Array.from(k).some((ch) => /[\u3400-\u9fff]/.test(ch) && !isWantedKanji(ch));
   const hiragana = /<reb>[ぁ-ゖー]+<\/reb>/.test(block);
-  if (!(usuallyKana && hiragana) && !kebs.some((k) => /[ぁ-ゖ]/.test(k) || unreadable(k))) return false;
-  const forms = [...block.matchAll(/<(?:keb|reb)>([^<]+)<\/(?:keb|reb)>/g)].map((m) => m[1]);
-  return forms.some((f) => accentWords.has(f));
+  return (usuallyKana && hiragana) || kebs.some((k) => /[ぁ-ゖ]/.test(k) || unreadable(k)) || kanjiNoun(Infinity);
 }
 const EXTRA_RANK = 50;
 /** Kanji spellings not to show: irregular, outdated, rare or search-only forms. */

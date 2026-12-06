@@ -72,10 +72,18 @@ function orderByClass(entry, senses) {
   return entry.numbers;
 }
 
-/** The accents of a dictionary word (its exact spelling and reading, else the same with katakana read as hiragana), or null. */
+/** Morae of a kana reading (small ゃ, ァ... join the mora before). */
+const moraCount = (reading) => [...reading].filter((c) => !/[ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]/.test(c)).length;
+
+/**
+ * The accents of a dictionary word (its exact spelling and reading, else the same with katakana read as hiragana), or null.
+ * A downstep past the last mora is a slip in the list (言論機関 8 of 7 morae) and is left out.
+ */
 function accentsFor(map, word) {
   const entry = map.get(`${word.word}|${word.reading}`) ?? foldedIndex(map).get(`${word.word}|${foldKana(word.reading)}`);
-  return entry ? orderByClass(entry, word.senses) : null;
+  if (!entry) return null;
+  const numbers = orderByClass(entry, word.senses).filter((n) => n <= moraCount(word.reading));
+  return numbers.length > 0 ? numbers : null;
 }
 
 module.exports = { accentsFor, parseAccents, foldKana };

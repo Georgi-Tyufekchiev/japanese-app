@@ -41,6 +41,11 @@ describe('accentsFor', () => {
     expect(accentsFor(accents(['缶詰\tカンづめ\t3,4']), word('缶', 'かん'))).toBeNull();
   });
 
+  it('leaves out a downstep past the last mora (a slip in the list)', () => {
+    expect(accentsFor(accents(['言論機関\tげんろんきかん\t8,7']), word('言論機関', 'げんろんきかん'))).toEqual([7]);
+    expect(accentsFor(accents(['茶\tちゃ\t2']), word('茶', 'ちゃ'))).toBeNull();
+  });
+
   it('puts the accents of the word\'s own class first when Kanjium tags them', () => {
     const map = accents(['２つ\tふたつ\t(副)0,(名)3', 'がらがら\t\t(副)1,(形動)0,(名)3,4,0']);
     expect(accentsFor(map, word('２つ', 'ふたつ', ['n']))).toEqual([3, 0]);

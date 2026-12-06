@@ -59,7 +59,7 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
   it.each([
     ['うおおーっ！', 'う=sound おおーっ=おお'],
     ['ギャアアアアアアアア', 'ギャアアアアアアアア=sound'],
-    ['はっ薄刃とおぼしき娘が現れました', 'はっ=sound 薄=? 刃=刃 と お=御 ぼ=? し き=鬼 娘=娘 が 現れました=現れる'],
+    ['はっ薄刃とおぼしき娘が現れました', 'はっ=sound 薄刃=薄刃 と お=御 ぼ=? し き=鬼 娘=娘 が 現れました=現れる'],
     ['分かってんだろもう こっからは', '分かってん=分かる だろ=だろう もう=もう こっ=? から は'],
     ['潰れちまえよ!!', '潰れ=潰れる ちまえ=? よ'],
     ['あちゃーこいつは', 'あちゃー=sound こいつ=こいつ は'],
@@ -82,7 +82,7 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
     ['いや、わかんねーよ。', 'いや=いや わかんねー=分かる よ'],
     ['ええっ、うそでしょ？', 'ええっ=ええ うそ=うそ でしょ=でしょう'],
     ['足はいたって達者です。', '足=足 は いたって=至って 達者です=達者'],
-    ['今、日付変更線越えたって。', '今=今 日付=日付 変更=変更 線=線 越えた=越える って'],
+    ['今、日付変更線越えたって。', '今=今 日付変更線=日付変更線 越えた=越える って'],
   ])('reads the spoken %s', async (text, expected) => {
     const [withAnalysis] = await breakDownTexts([text], hybrid);
     expect(summary(withAnalysis)).toBe(expected);

@@ -40,8 +40,8 @@ const LEVELS = [
   ['スポーツは見るのもするのも好きです。', 'no-nominal'],
 ];
 
-/** [sentence, English]: no form item (三 + 十 + 路: the noun is a fragment of a compound). */
-const NO_FORM = [['三十路ではありません。', "I'm not thirty years old."]];
+/** [sentence, English]: no form item (日本人 + 学生: the noun may be a fragment of a compound). */
+const NO_FORM = [['彼は日本人学生ではありません。', 'He is not a Japanese student.']];
 
 /** [sentence, English, the lesson, what every choice set must satisfy]. */
 const FORMS = [
