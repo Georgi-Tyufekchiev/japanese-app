@@ -29,7 +29,10 @@ Onigi Reader is a WXT / React extension in [`reader/`](reader/) that runs KanjiA
 - English → Japanese cards have a memory of their own.
 - Two decks: the main one and My words (words you pick, import from Shirabe Jisho, or read from a photo of a
   lesson's word table).
-- Mixed review across lists, daily workload limits, and cards that keep slipping marked in amber.
+- Three review queues: Writing, Kanji and Words. A word card exists only for a word in My words; list words join it,
+  and the app adds no words by itself.
+- Daily workload limits, and cards that keep slipping marked in amber.
+- Reading and English → Japanese cards can be answered aloud.
 
 **Dictionary.**
 - The 2,780 Jōyō and Jinmeiyō kanji: readings, meanings, stroke order, radicals, components and lookalikes.
@@ -38,9 +41,10 @@ Onigi Reader is a WXT / React extension in [`reader/`](reader/) that runs KanjiA
 
 **Words and grammar.**
 - Conjugation tables generated in code, transitive and intransitive pairs, adverbs, and known-word tracking.
-- 126 grammar patterns from N5 to N3, each with its Minna no Nihongo lesson, two or three reminders, and real
-  sentences.
+- Grammar patterns from N5 to N3, each with its Minna no Nihongo lesson, short reminders, "Good to know" notes backed
+  by the course books, real sentences, and furigana on every kanji.
 - Reference pages for making questions, connectors, こそあど, and counters and numbers.
+- A grammar line on word cards, and the grammar met in a sentence listed in its breakdown.
 
 **Sentence breakdown.**
 - Paste a sentence, or read one from a photo. The app splits it into words, undoes the conjugations step by step
@@ -49,11 +53,19 @@ Onigi Reader is a WXT / React extension in [`reader/`](reader/) that runs KanjiA
 - No machine learning: every split is scored against the dictionary and statistics from an example corpus, so it is
   fast, repeatable and offline.
 
+**Lessons.**
+- One page per Minna no Nihongo lesson: its grammar, words, the kanji you have started and saved lines, with Review
+  these words, Practise writing, and your own lesson notes.
+- A lesson's word table can be read from a photo.
+- A grammar drill (particles and forms) opens only from a lesson page, using offline sentences from the corpus.
+
 **Practice and the rest.**
-- Drills: compounds, fill the gap, readings and listening.
+- Practice is one shuffled session of six formats (compounds, fill the gap, readings, listening and more).
 - Lists, including Minna no Nihongo course lists and a 1,500-word core vocabulary, with a search across them.
 - Notes on any kanji or word, and saved lines from what you watch on the PC.
-- A Today plan, a streak, and Home Screen and Lock Screen widgets.
+- Five tabs: Today, Lessons, Kanji, Words, Review (a left column on iPad). Today holds the plan and the kanji of
+  the day; Settings is the gear on Today.
+- A streak, and Home Screen and Lock Screen widgets.
 - Tama the cat (with Yuki, a Shiba) walks the Tōkaidō road, one station per study day, and sends Hiroshige's prints
   home as postcards.
 
@@ -127,7 +139,7 @@ WebAssembly. [docs/rules.md](docs/rules.md) is the detailed reference for the ar
 
 ## Status
 
-A personal project, built for one learner's daily study and shared as is. KanjiApp targets iOS only (Android is not
+A personal project (KanjiApp 2.21.1, Onigi Reader 0.12.1), built for one learner's daily study and shared as is. KanjiApp targets iOS only (Android is not
 tested), and Onigi Reader targets desktop Chrome. Issues and suggestions are welcome, but there is no promise of
 support.
 
