@@ -1,0 +1,91 @@
+/* Places diagram (PlacesDiagram.tsx, utils/diagrams/places.ts): the particle, its mark, a place with it; as the
+   .giving-* rows in grammar.css. */
+.places-diagram {
+  --places-particle: 8rem;
+  --places-mark: 56px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.places-row {
+  display: grid;
+  grid-template-columns: var(--places-particle) var(--places-mark) 1fr;
+  gap: var(--space-sm);
+  align-items: center;
+  min-height: 48px;
+  padding: var(--space-xs);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.places-row:hover,
+.places-row:active {
+  background: var(--indigo-soft);
+}
+
+.places-particle {
+  display: flex;
+  flex-direction: column;
+}
+
+.places-particle [lang='ja'] {
+  font-size: var(--text-xl);
+}
+
+.places-particle .muted {
+  font-size: var(--text-sm);
+}
+
+.places-row-marked .places-particle [lang='ja'] {
+  color: var(--indigo-text);
+}
+
+.places-mark {
+  justify-self: center;
+  fill: none;
+  stroke: var(--indigo);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.places-mark .places-fill {
+  fill: var(--indigo);
+  stroke: none;
+}
+
+.places-mark .places-area {
+  fill: var(--indigo-soft);
+}
+
+.places-row-quiet .places-mark {
+  stroke: var(--text-secondary);
+}
+
+.places-row-quiet .places-mark .places-fill {
+  fill: var(--text-secondary);
+}
+
+.places-row-quiet .places-mark .places-area {
+  fill: var(--surface);
+}
+
+.places-chip {
+  justify-self: start;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-lg);
+}
+
+.places-row-marked .places-chip {
+  border-color: transparent;
+  background: var(--indigo-soft);
+}

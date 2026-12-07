@@ -3,16 +3,23 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { ComparisonItem } from '@/components/ComparisonItem';
+import { GrammarDiagram } from '@/components/GrammarDiagram';
 import { forPattern } from '@/components/referenceLoaders';
 import { ReferenceItem } from '@/components/ReferenceItem';
 import { Section } from '@/components/Section';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { diagramById } from '@/utils/grammarDiagrams';
 import { PARTICLE_GROUPS } from '@/utils/particles';
+
+/** The places diagram heads the first group that holds one of its patterns ("Where and when"). */
+const PLACES = diagramById('places');
+const PLACES_GROUP = PLACES && PARTICLE_GROUPS.find((group) => group.particles.some((p) => PLACES.patternIds.includes(p.patternId)))?.title;
 
 /**
  * Particles: the N5–N4 particles grouped by job, as reminders (like Connectors). Tap one for its note, an example and real
- * sentences, and its grammar point; a group can end with "Which one?" tables (は・が, に・で, へ・に).
+ * sentences, and its grammar point; a group can end with "Which one?" tables (は・が, に・で, へ・に). "Where and when"
+ * starts with the places diagram (utils/diagrams/places.ts).
  */
 export default function ParticlesScreen() {
   const router = useRouter();
@@ -26,10 +33,11 @@ export default function ParticlesScreen() {
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       {PARTICLE_GROUPS.map((group) => (
         <Section key={group.title} title={group.title}>
+          {PLACES && group.title === PLACES_GROUP ? <GrammarDiagram diagram={PLACES} /> : null}
           {group.particles.map((particle, index) => (
             <ReferenceItem
               key={particle.head}
-              first={index === 0}
+              first={index === 0 && group.title !== PLACES_GROUP}
               head={particle.head}
               meaning={particle.meaning}
               note={particle.note}
