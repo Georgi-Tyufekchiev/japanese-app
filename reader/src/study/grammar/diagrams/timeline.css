@@ -1,0 +1,124 @@
+/* A time-line diagram (utils/diagrams/timeline.ts): lines left to right, labels in rows above and below them. The
+   label rows and the lines share one inset, so a share of the width is the same place in both. */
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0 var(--space-sm);
+}
+
+.timeline p {
+  margin: 0;
+}
+
+.timeline-track {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.timeline-caption {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.timeline-caption-shown {
+  color: var(--indigo-text);
+}
+
+.timeline-row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.timeline-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.timeline-label-left {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.timeline-label-center {
+  align-items: center;
+  text-align: center;
+}
+
+.timeline-label-right {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.timeline-ja {
+  font-size: var(--text-lg);
+}
+
+.timeline-ja-marked {
+  color: var(--indigo-text);
+}
+
+.timeline-meaning {
+  font-size: var(--text-sm);
+}
+
+.timeline-note {
+  font-size: var(--text-sm);
+}
+
+.timeline-line {
+  display: block;
+  overflow: visible;
+}
+
+.timeline-axis {
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.timeline-now {
+  stroke: var(--text-secondary);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.timeline-bar {
+  stroke: var(--text-secondary);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.timeline-tick {
+  stroke: var(--text-secondary);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.timeline-dot {
+  fill: var(--text-secondary);
+}
+
+.timeline-ring {
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+}
+
+.timeline-bar.timeline-marked,
+.timeline-tick.timeline-marked,
+.timeline-ring.timeline-marked {
+  stroke: var(--indigo);
+}
+
+.timeline-dot.timeline-marked {
+  fill: var(--indigo);
+}
