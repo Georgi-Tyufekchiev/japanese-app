@@ -1,0 +1,159 @@
+/* The certainty diagrams (utils/diagrams/certainty.ts): How sure, a line of three endings, and Based on, the sources */
+.certainty-diagram {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-ms);
+  margin: var(--space-sm) 0;
+}
+
+.certainty-diagram > p {
+  margin: 0;
+}
+
+/* How sure: the stops sit edge to edge, so the halves of the line meet */
+.certainty-scale {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.certainty-stop,
+.evidence-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 48px;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.certainty-stop {
+  padding: var(--space-xs) 0;
+  border-radius: var(--radius-sm);
+}
+
+.certainty-stop:hover,
+.certainty-stop:active {
+  background: var(--indigo-soft);
+}
+
+.certainty-chip {
+  align-self: stretch;
+  margin: 0 var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--text-lg);
+  text-align: center;
+}
+
+.certainty-line {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+
+.certainty-line::before,
+.certainty-line::after {
+  flex: 1;
+  border-top: 1.5px solid var(--text-secondary);
+  content: '';
+}
+
+.certainty-stop:first-child .certainty-line::before,
+.certainty-stop:last-child .certainty-line::after {
+  visibility: hidden;
+}
+
+.certainty-dot {
+  flex: none;
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+}
+
+.certainty-dot path,
+.certainty-dot.full circle {
+  fill: var(--text-secondary);
+}
+
+.certainty-label {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* Based on: a source per row, its endings beside each other at equal widths */
+.evidence-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.evidence-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.evidence-icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.evidence-endings {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-sm);
+}
+
+.evidence-chip {
+  justify-content: center;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.evidence-chip:hover,
+.evidence-chip:active {
+  border-color: var(--indigo);
+}
+
+.evidence-ending {
+  font-size: var(--text-lg);
+}
+
+/* The pattern being viewed */
+.certainty-stop.marked .certainty-chip,
+.evidence-chip.marked {
+  border-color: transparent;
+  background: var(--indigo-soft);
+}
+
+.certainty-stop.marked .certainty-chip,
+.certainty-stop.marked .certainty-label,
+.evidence-chip.marked,
+.evidence-chip.marked .certainty-label {
+  color: var(--indigo-text);
+}
+
+.certainty-stop.marked .certainty-dot {
+  stroke: var(--indigo);
+}
+
+.certainty-stop.marked .certainty-dot path,
+.certainty-stop.marked .certainty-dot.full circle {
+  fill: var(--indigo);
+}
