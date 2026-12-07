@@ -1,15 +1,23 @@
+import { useState } from 'react';
+
 import { KOSOADO, KOSOADO_COLUMNS, PRONOUNS } from '@/utils/kosoado';
 
 import { speakJapanese } from '../../speech';
 import { RubyText } from '../../ui/RubyText';
+import { KosoadoDiagram } from './diagrams/KosoadoDiagram';
 
-/** The こ・そ・あ・ど table and the personal pronouns (KanjiApp's page), as one grid: a click says the word. */
+/**
+ * The こ・そ・あ・ど map and table and the personal pronouns (KanjiApp's page), as one grid: a click says the word, and a
+ * click in the table also puts its row on the map (これ… at first).
+ */
 export function Kosoado() {
+  const [mapRow, setMapRow] = useState<string | undefined>(undefined);
   return (
     <div className="kosoado-page">
       <section className="card">
         <h2 className="section-title">こ・そ・あ・ど</h2>
         <p className="muted">こ near me, そ near you, あ far from both of us, ど asks which. Every row follows the same four.</p>
+        <KosoadoDiagram id="kosoado" row={mapRow} />
         <table className="kosoado-table">
           <thead>
             <tr>
@@ -37,7 +45,13 @@ export function Kosoado() {
                 </th>
                 {row.forms.map((form) => (
                   <td key={form.text}>
-                    <button className="kosoado-cell" onClick={() => void speakJapanese(form.text)}>
+                    <button
+                      className="kosoado-cell"
+                      onClick={() => {
+                        setMapRow(row.label);
+                        void speakJapanese(form.text);
+                      }}
+                    >
                       <span lang="ja">{form.text}</span>
                       <span className="muted">
                         <RubyText text={form.meaning} />

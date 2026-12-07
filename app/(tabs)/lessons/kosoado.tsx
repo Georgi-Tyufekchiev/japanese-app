@@ -5,12 +5,14 @@ import { ChevronRight } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { KosoadoDiagram } from '@/components/diagrams/KosoadoDiagram';
 import { RubyNote } from '@/components/RubyNote';
 import { Section } from '@/components/Section';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { findWordsFor } from '@/services/db';
 import type { Word } from '@/types/kanji';
+import { diagramById } from '@/utils/grammarDiagrams';
 import { KOSOADO, KOSOADO_COLUMNS, PRONOUNS, type KosoadoForm } from '@/utils/kosoado';
 import { stripRuby } from '@/utils/ruby';
 import { speakJapanese } from '@/utils/speech';
@@ -20,7 +22,12 @@ const ENTRIES = [
   ...PRONOUNS.map((p) => ({ text: p.text, reading: p.reading })),
 ];
 
-/** The こ・そ・あ・ど system as a table, plus personal pronouns. Tap a cell to hear it and see it below. */
+const MAP = diagramById('kosoado');
+
+/**
+ * The こ・そ・あ・ど system as a map (the row of the last cell tapped, これ… at first) and a table, plus personal pronouns.
+ * Tap a cell to hear it and see it below.
+ */
 export default function KosoadoScreen() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -53,6 +60,12 @@ export default function KosoadoScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      {MAP ? (
+        <Section title={MAP.title}>
+          <KosoadoDiagram id={MAP.id} row={current?.row.label} />
+        </Section>
+      ) : null}
+
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
         Four sets of the same words: こ is near me, そ near you, あ far from both of us, ど asks which. Learn
         one row and the others follow.

@@ -1,0 +1,126 @@
+/* The こ・そ・あ・ど map (KosoadoDiagram.tsx): こ round me (indigo, my side), そ round you, あ far, ど set apart */
+.kosoado-map {
+  --kosoado-map-width: 520px;
+  --kosoado-figure: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-width: var(--kosoado-map-width);
+}
+
+.kosoado-map .segmented {
+  align-self: flex-start;
+}
+
+.kosoado-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-sm);
+}
+
+.kosoado-zone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 48px;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition-property: background-color, border-color;
+  transition-duration: 120ms;
+  transition-timing-function: ease-out;
+}
+
+.kosoado-zone:hover,
+.kosoado-zone:active {
+  border-color: var(--indigo);
+}
+
+.kosoado-mine {
+  border-color: transparent;
+  background: var(--indigo-soft);
+}
+
+.kosoado-far {
+  border-style: dashed;
+  background: none;
+}
+
+.kosoado-me-side {
+  flex-direction: row-reverse;
+}
+
+.kosoado-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.kosoado-centred .kosoado-words {
+  align-items: center;
+}
+
+.kosoado-you-side .kosoado-words {
+  align-items: flex-end;
+}
+
+.kosoado-form {
+  font-size: var(--text-xl);
+  line-height: 1.2;
+}
+
+.kosoado-zone-label {
+  color: var(--text-secondary);
+  font-family: var(--font-latin);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.kosoado-mine .kosoado-zone-label {
+  color: var(--indigo-text);
+}
+
+.kosoado-people {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.kosoado-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--text-secondary);
+  font-family: var(--font-latin);
+  font-size: var(--text-xs);
+}
+
+.kosoado-person-me {
+  color: var(--indigo-text);
+}
+
+.kosoado-figure {
+  width: var(--kosoado-figure);
+  height: var(--kosoado-figure);
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kosoado-person-me .kosoado-figure {
+  stroke: var(--indigo);
+}
+
+.kosoado-apart {
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
+}
+
+.kosoado-apart .kosoado-zone {
+  width: 100%;
+}
