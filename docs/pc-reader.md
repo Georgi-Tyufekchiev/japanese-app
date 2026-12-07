@@ -128,7 +128,8 @@ Nothing of the reader's UI, adapters or player ships in the iPhone app. Metro on
 | PC hardware | **NVIDIA RTX 4060** (8 GB): Ollama with a local model; the AI translates lines without English | breakdown.md 5 |
 
 Later choices of the learner are written where they apply (no pairing on the link, 5.4; Prime Video and Disney+
-dropped, pc-sources.md; the Numbers quiz removed from both apps, November 2026).
+dropped, pc-sources.md; the Numbers quiz removed from both apps, November 2026, and Number listening added to both, December 2026,
+number-listening.md).
 
 ---
 

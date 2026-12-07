@@ -72,6 +72,16 @@ export const STUDY_SHORTCUTS: readonly ShortcutGroup[] = [
     ],
   },
   {
+    title: 'Listen',
+    where: 'Counters & numbers, Listen',
+    items: [
+      { keys: k('Enter'), action: 'Check, then next' },
+      { keys: k('R'), action: 'Play again' },
+      { keys: k('S'), action: 'Play slower' },
+      { keys: k('Esc'), action: 'Close' },
+    ],
+  },
+  {
     title: 'Words',
     items: [
       { keys: k('/'), action: 'Search' },

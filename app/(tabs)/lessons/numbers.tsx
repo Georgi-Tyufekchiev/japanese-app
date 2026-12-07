@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { useRouter } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { Stack, useRouter } from 'expo-router';
+import { ChevronRight, Headphones } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
@@ -26,6 +26,7 @@ import {
   type NumberTable,
   type NumberTopic,
 } from '@/utils/numbers';
+import type { NumberListeningKind } from '@/utils/numberListening';
 import { NUMBER_USES } from '@/utils/numberUsage';
 import { parseRubyText, rubySpokenText, stripRuby } from '@/utils/ruby';
 import { speakJapanese } from '@/utils/speech';
@@ -102,6 +103,14 @@ const THINGS = COUNTERS.flatMap((c) => c.examples ?? []);
 
 /** The chip for numbers in a sentence (where the counter goes, how long, how often…). */
 const USAGE_KEY = 'usage';
+
+/** The kind of number listening for each topic chip (keys of NUMBER_TOPICS). */
+const LISTEN_KIND: Record<string, NumberListeningKind> = {
+  numbers: 'numbers',
+  prices: 'prices',
+  time: 'time',
+  dates: 'dates',
+};
 
 /** Chip keys: a counter, a length of time or a topic, kept apart (日 is a length of time, not a topic). */
 const counterKey = (c: Counter) => `c:${c.symbol}`;
@@ -233,10 +242,38 @@ export default function NumbersScreen() {
     );
   };
 
+  /** Listen opens number listening on the kind the page is showing: a counter, a length of time, a topic, or Mix. */
+  const usage = chosen === USAGE_KEY;
+  const listenKind = counter
+    ? DURATIONS.some((c) => durationKey(c) === chosen)
+      ? 'durations'
+      : 'counters'
+    : usage
+      ? 'mix'
+      : (LISTEN_KIND[(topic ?? NUMBER_TOPICS[0]).key] ?? 'numbers');
+
   const info = <InfoButton title="Counters & numbers" text={ABOUT} />;
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable
+              onPress={() => router.push({ pathname: '/number-listening', params: { kind: listenKind } })}
+              hitSlop={Spacing.sm}
+              accessibilityRole="button"
+              accessibilityLabel="Listen"
+              style={({ pressed }) => [styles.listen, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            >
+              <Headphones color={colors.indigo} size={IconSize.md} />
+              <Text style={[styles.listenLabel, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
+                Listen
+              </Text>
+            </Pressable>
+          ),
+        }}
+      />
       <View style={styles.picker}>
         <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Counters">
           {COUNTERS.map((c) => (
@@ -344,6 +381,18 @@ export default function NumbersScreen() {
 }
 
 const styles = StyleSheet.create({
+  listen: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: Spacing.xs,
+  },
+  listenLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.md,
+    fontWeight: '600',
+  },
   content: {
     padding: Spacing.md,
     gap: Spacing.lg,

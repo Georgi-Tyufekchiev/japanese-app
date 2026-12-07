@@ -188,11 +188,17 @@ What has never been checked at all is listed in work-plan.md section 4.
       time; cells are one even size (5 across on iPad, 2 on iPhone for counters); amber readings are bold; Numbers starts with
       0 to 10 (れい, し, しち, く as second readings) and 10,000 and up (いっせんまん, いちおく); Prices shows よえん; each counter
       ends with 20, 100 and 何 (はたち for 歳, はつか for 日); つ and days 1-10 have no amber; every time and date table ends
-      with its 何 cell; tap readings to hear them; the ? explains amber; no Quiz. Under a counter's name, what it counts
+      with its 何 cell; tap readings to hear them; the ? explains amber; Listen opens Number listening (below). Under a counter's name, what it counts
       (鉛筆 pencil, 傘 umbrella) with furigana: a tap opens the word page. **In a sentence** lists where the number
       goes, how long, how often, ぐらい・ごろ and だけ: a row opens its note, example and real sentences, and its grammar
       sheet names Counters & numbers. Onigi Reader's page has the same tables (counters and "How long" with 20 and 100
       columns) and the same In a sentence list beside its pane.
+- [ ] **Number listening** (Listen on Counters & numbers): opens on the kind of the chip you were on (a counter →
+      Counters, In a sentence → Mix); Numbers shows three sizes. Each item speaks once, Play again and Slower replay it;
+      the keypad fills the focused field and moves on when it is full; Check shows the written form and reading, wrong
+      parts in vermilion, no praise. Listen for: ついたち / はつか / じゅうよっか, よじ / しちじ / くじ, よえん, さんびゃく /
+      はっせん, いっかい never offered as both 回 and 階. The summary says the misses; Again gives other numbers. Nothing
+      shows in Stats, the streak or Today.
 - [ ] Lessons → Reference → **Making questions**: question words, ways to ask (each opens its pattern's sheet), statements
       turned into questions; an item shows corpus sentences and your saved lines. **Connectors** the same, with sentence
       starters by job and the clause endings.
@@ -346,7 +352,8 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] Review → Practice shows Readings (R), Listening (L), Fill the gap (G) and Compounds (K), with no Numbers; each runs
       to its end. Compounds' misses say "Starting".
 - [ ] E starts an English → Japanese practice round (only existing production cards, the weakest first).
-- [ ] Grammar → Counters & numbers has tables and no quiz link.
+- [ ] Grammar → Counters & numbers has tables and Listen: Number listening as on the phone; Enter checks then moves on,
+      R plays again, S slower (not while typing); Esc or ✕ goes back to the tables.
 - [ ] Study → Words → **Next to learn**, the same settings rows, mixed review with added lists, and **H**
       on a video repeats the line three times.
 

@@ -45,7 +45,7 @@ Consolidated on 18 November 2026.
 
 ## 2. Built
 
-**KanjiApp** (2.22.0 built, to install; 2.14.0 is the last recorded as installed):
+**KanjiApp** (2.23.0 built, to install; 2.14.0 is the last recorded as installed):
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
   the practice sheet (docs/rules.md 5).
 - **Flashcards**: FSRS-6, queues Writing / Kanji / Words, card styles, English → Japanese cards for My words with their own memory,
@@ -56,8 +56,8 @@ Consolidated on 18 November 2026.
 - **Lists**: course presets, the Shirabe Jisho import, My words on the Lists page, a search across lists, words from a
   photo (item 10).
 - **Words tab** (search and Yours, no browse): conjugation, adverbs, less common words, known words, saved lines and their pages (items 11, 15).
-- **Grammar**: refreshers with N level and Minna no Nihongo lesson; Making questions, Connectors, こそあど, counters
-  (item 12).
+- **Grammar**: refreshers with N level and Minna no Nihongo lesson; Making questions, Connectors, こそあど, counters,
+  and Number listening from the counters page (item 12, `number-listening.md`).
 - **The lesson page** (2.15.0, built 19 November 2026): a page per Minna no Nihongo lesson with its grammar, words,
   kanji (only those started) and lines, Review these words, Practise writing (`lesson:N`), and the lesson's word table
   from a photo; faster (`getLessonSummary`); the learner's **lesson notes** (`lesson_notes`, merged from a file,
@@ -262,7 +262,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.21.0 | the lesson grammar drill (Practise grammar on the lesson page, `practice_log` v24, backup v17), noun and adjective forms everywhere (word page, list review Forms, flashcard voice), "Review these words" in sage | built |
 | KanjiApp 2.21.1 | audit fixes: AI English in grammar examples marked ✦ (phone and PC), practice screen no longer spins on a missing kanji, VoiceOver announces feedback, note Save on the first tap, deletes and their tombstones in one transaction | built, to install; rebuild Onigi Reader |
 | KanjiApp 2.22.0 | reference pages: Making questions and Connectors expanded (か / も / でも table, Answering, endings by job, Which one? tables, new starters); new Particles, Giving & receiving, Sentence endings and Verb forms pages (your own verb); each item shows its lesson, dimmed past yours; the breakdown links question words and starters to their page; Counters & numbers expanded | built, to install; rebuild Onigi Reader |
-| KanjiApp 2.23.0 | grammar diagrams on pattern pages and sheets, and on the こそあど, Particles and Sentence endings pages; は and へ are said わ and え on Particles | built, to install; rebuild Onigi Reader |
+| KanjiApp 2.23.0 | Number listening: Listen on Counters & numbers (numbers, prices, times, whole dates, counters, how long; typed on a keypad; nothing logged) | built, to install; rebuild Onigi Reader |
+| KanjiApp 2.24.0 | grammar diagrams on pattern pages and sheets, and on the こそあど, Particles and Sentence endings pages; は and へ are said わ and え on Particles | built, to install; rebuild Onigi Reader |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
@@ -270,7 +271,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | Onigi Reader 0.12.0 | the Data page credits Tatoeba for example sentences and Tanaka for word counts | 20 November 2026; built |
 | Onigi Reader 0.12.1 | audit fixes: switching the overlay off stops a read in progress, a late AI answer only lands on its own line, Shift retries after a failed message, the breakdown cache retries a failed open, no leaked port, "1 day" singulars, small coloured text in the `*-text` shades | built, to rebuild |
 | Onigi Reader 0.13.0 | the same reference pages and lesson labels as KanjiApp 2.22.0; a word card links question words and starters to their page | built, to rebuild |
-| Onigi Reader 0.14.0 | the same grammar diagrams as KanjiApp 2.23.0 | built, to rebuild |
+| Onigi Reader 0.14.0 | Number listening, as KanjiApp 2.23.0 | built, to rebuild |
+| Onigi Reader 0.15.0 | the same grammar diagrams as KanjiApp 2.24.0 | built, to rebuild |
 
 To release:
 - **Onigi Reader**: bump `reader/package.json`.
@@ -306,7 +308,8 @@ To release:
   - box 1 is "Starting", and the UI never says "Box N";
   - "Tricky kanji" and "Keeps slipping" stay as they are;
   - no Numbers quiz in either app; grammar is reminders, drilled only from a lesson page (the lesson grammar drill,
-    30 November 2026);
+    30 November 2026); numbers drilled only by ear, from Counters & numbers, nothing logged (Number listening,
+    7 December 2026);
   - daily games on the PC only for now;
   - Prime Video and Disney+ dropped as sources;
   - no coins, shops or plants (13 November 2026);
