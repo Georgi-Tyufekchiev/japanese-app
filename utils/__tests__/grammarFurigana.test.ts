@@ -2,6 +2,7 @@ import { ADVERB_PARTNERS } from '../adverbs';
 import { CLAUSE_CONNECTORS, STARTERS } from '../connectors';
 import { DIRECTION_NOTE, DIRECTIONS, FAVOUR_VERBS, GIVER_VIEWS, GIVING_VERBS, POLITE_VERBS } from '../giving';
 import { GRAMMAR } from '../grammar';
+import { GRAMMAR_DIAGRAM_TEXTS } from '../grammarDiagrams';
 import { GRAMMAR_PATTERNS, patternTitleParts, searchTerms } from '../grammarPatterns';
 import { counterReading, nanReading, unreadKanji } from '../grammarReadings';
 import { KOSOADO, KOSOADO_COLUMNS, PRONOUNS } from '../kosoado';
@@ -204,6 +205,8 @@ function grammarTexts(): { where: string; text: string }[] {
     }
     c.examples.forEach((e, i) => add(`ending table ${c.title} example[${i}]`, e.ja));
   }
+  // The grammar diagrams (utils/grammarDiagrams.ts): every label that can hold Japanese.
+  for (const t of GRAMMAR_DIAGRAM_TEXTS) add(`diagram ${t.where}`, t.text);
   for (const p of PRONOUNS) {
     add(`pronoun ${p.text}${p.reading}.meaning`, p.meaning);
     add(`pronoun ${p.text}${p.reading}.note`, p.note);

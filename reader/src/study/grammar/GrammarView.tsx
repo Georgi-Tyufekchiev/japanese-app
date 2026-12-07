@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { getPatternExamples, getPatternInHistory, type PatternExample } from '@/services/db/grammar';
+import { diagramFor } from '@/utils/grammarDiagrams';
 import { GRAMMAR_PATTERNS, getPattern, PATTERN_LEVELS, type GrammarPattern, type PatternLevel } from '@/utils/grammarPatterns';
 import { stripRuby } from '@/utils/ruby';
 
@@ -12,6 +13,7 @@ import { Connectors } from './Connectors';
 import { Endings } from './Endings';
 import { ExampleList, readingText } from './ExampleList';
 import { Giving } from './Giving';
+import { GrammarDiagram } from './GrammarDiagram';
 import { Kosoado } from './Kosoado';
 import { NumbersTables } from './NumbersTables';
 import { Particles } from './Particles';
@@ -238,6 +240,7 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
 }
 
 function PatternPane({ pattern }: { pattern: GrammarPattern }) {
+  const diagram = diagramFor(pattern.id);
   const [examples, setExamples] = useState<PatternExample[] | null>(null);
   const [mine, setMine] = useState<PatternExample[]>([]);
   useEffect(() => {
@@ -300,6 +303,12 @@ function PatternPane({ pattern }: { pattern: GrammarPattern }) {
           </p>
         </div>
       </div>
+      {diagram && (
+        <section className="grammar-diagram">
+          <p className="section-title">{diagram.title}</p>
+          <GrammarDiagram diagram={diagram} highlight={pattern.id} />
+        </section>
+      )}
       <div className="grammar-example">
         <p className="grammar-example-ja" lang="ja">
           <RubyText text={pattern.example.ja} />

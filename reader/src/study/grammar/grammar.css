@@ -574,3 +574,9 @@
   color: var(--indigo-text);
   font-size: var(--text-sm);
 }
+
+/* A pattern's diagram (utils/grammarDiagrams.ts), between its facts and its example */
+.grammar-diagram {
+  display: grid;
+  gap: var(--space-sm);
+}

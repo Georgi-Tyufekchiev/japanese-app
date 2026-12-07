@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { AudioButton } from '@/components/AudioButton';
 import { ExampleBlock } from '@/components/ExampleBlock';
+import { GrammarDiagram } from '@/components/GrammarDiagram';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import {
@@ -19,6 +20,7 @@ import {
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getPatternExamples, getPatternInHistory, getPatternInSavedLines, type PatternExample } from '@/services/db';
+import { diagramFor } from '@/utils/grammarDiagrams';
 import { getPattern, patternNeighbours, patternTitleParts, type GrammarPattern } from '@/utils/grammarPatterns';
 import { referencePageFor } from '@/utils/referencePages';
 import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
@@ -71,6 +73,7 @@ export default function GrammarPatternScreen() {
   const openSentence = (text: string) => router.push(routes.breakdown(text));
   const { pattern: japanese, gloss } = patternTitleParts(stripRuby(pattern.title));
   const reference = referencePageFor(pattern.id);
+  const diagram = diagramFor(pattern.id);
   const { previous, next } = patternNeighbours(pattern.id);
   // Previous / Next replace this page, so stepping through a lesson doesn't pile up the stack.
   const go = (to: GrammarPattern) => router.replace(routes.pattern(to.id));
@@ -108,6 +111,12 @@ export default function GrammarPatternScreen() {
           <RubyNote text={pattern.formation} style={[styles.formation, { color: colors.text }]} />
           <RubyNote text={pattern.note} style={[styles.secondary, { color: colors.textSecondary }]} />
         </Section>
+
+        {diagram ? (
+          <Section label={diagram.title} stacked>
+            <GrammarDiagram diagram={diagram} highlight={pattern.id} />
+          </Section>
+        ) : null}
 
         {pattern.points.length > 0 ? (
           <Section label="Notes">

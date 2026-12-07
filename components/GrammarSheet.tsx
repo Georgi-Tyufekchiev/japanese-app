@@ -5,11 +5,13 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { BottomSheet } from '@/components/BottomSheet';
+import { GrammarDiagram } from '@/components/GrammarDiagram';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, IconSize, jlptTextColor, Spacing, Type } from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
+import { diagramFor } from '@/utils/grammarDiagrams';
 import { getPattern, patternPlace } from '@/utils/grammarPatterns';
 import { referencePageFor, type ReferencePage } from '@/utils/referencePages';
 import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
@@ -49,6 +51,7 @@ export function GrammarSheet({
   // The reference page (Making questions) that covers the pattern opens the same way, once the sheet has gone.
   const openReference = useRef<string | null>(null);
   const reference = pattern ? referencePageFor(pattern.id) : undefined;
+  const diagram = pattern ? diagramFor(pattern.id) : undefined;
   const example = pattern ? rubyPlainText(parseRubyText(pattern.example.ja)) : '';
 
   return (
@@ -81,6 +84,11 @@ export function GrammarSheet({
           <View style={[styles.rule, { backgroundColor: colors.border }]} />
           <RubyNote text={pattern.meaning} style={[styles.meaning, { color: colors.text }]} />
           <RubyNote text={pattern.formation} style={[styles.formation, { color: colors.text }]} />
+          {diagram ? (
+            <View style={styles.diagram}>
+              <GrammarDiagram diagram={diagram} highlight={pattern.id} compact />
+            </View>
+          ) : null}
           {pattern.points.length > 0 ? (
             <View style={styles.points}>
               {pattern.points.map((point) => (
@@ -144,6 +152,9 @@ const styles = StyleSheet.create({
   },
   points: {
     gap: Spacing.xs,
+  },
+  diagram: {
+    paddingVertical: Spacing.xs,
   },
   point: {
     fontFamily: Fonts.latin,
