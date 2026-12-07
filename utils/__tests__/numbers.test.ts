@@ -9,6 +9,8 @@ import {
   MONTHS,
   NUMBER_TOPICS,
   numberReading,
+  timeReading,
+  yearReadings,
   yenReading,
 } from '../numbers';
 
@@ -165,5 +167,42 @@ describe('number tables', () => {
     expect(hon.cells.filter((c) => c.special).map((c) => c.label)).toEqual(['1本', '3本', '6本', '8本', '10本']);
     expect(hon.extra?.map((c) => [c.label, c.special])).toEqual([['20本', true], ['100本', true]]);
     expect(hon.howMany).toEqual({ label: '何本', reading: 'なんぼん', special: false });
+  });
+});
+
+describe('yearReadings', () => {
+  it.each([
+    [2024, ['にせんにじゅうよねん']],
+    [2017, ['にせんじゅうしちねん', 'にせんじゅうななねん']],
+    [2000, ['にせんねん']],
+    [1999, ['せんきゅうひゃくきゅうじゅうきゅうねん']],
+    [2026, ['にせんにじゅうろくねん']],
+    [1994, ['せんきゅうひゃくきゅうじゅうよねん']],
+  ])('%i', (year, readings) => {
+    expect(yearReadings(year)).toEqual(readings);
+  });
+
+  it('puts しち first, as the 年 row of the How long table does', () => {
+    expect(DURATIONS[4].readings[6]).toEqual(['しちねん', 'ななねん']);
+    expect(yearReadings(2007)).toEqual(['にせんしちねん', 'にせんななねん']);
+  });
+
+  it('works for 1990-2035', () => {
+    for (let y = 1990; y <= 2035; y += 1) {
+      const readings = yearReadings(y);
+      expect(readings.length).toBe(y % 10 === 7 ? 2 : 1);
+      readings.forEach((reading) => expect(reading).toMatch(/ねん$/));
+      expect(readings.join('')).not.toContain('よんねん');
+    }
+  });
+});
+
+describe('timeReading', () => {
+  it('joins am/pm, the hour and the minutes without spaces', () => {
+    expect(timeReading('pm', 4, 'half')).toBe('ごごよじはん');
+    expect(timeReading('am', 10, 5)).toBe('ごぜんじゅうじごふん');
+    expect(timeReading('pm', 3, null)).toBe('ごごさんじ');
+    expect(timeReading('am', 7, 7)).toBe('ごぜんしちじななふん');
+    expect(timeReading('pm', 12, 30)).toBe('ごごじゅうにじさんじゅっぷん');
   });
 });

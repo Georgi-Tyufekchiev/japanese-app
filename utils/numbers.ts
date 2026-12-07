@@ -212,6 +212,23 @@ export function minuteReading(m: number): string {
   return `${tensPart}${MINUTE_UNITS[units]}`;
 }
 
+/** o'clock with am/pm and minutes, joined without spaces: ごご + よじ + はん (ごごよじはん). */
+export function timeReading(half: 'am' | 'pm', h: number, m: number | 'half' | null): string {
+  return `${half === 'am' ? 'ごぜん' : 'ごご'}${hourReading(h)}${m === 'half' ? 'はん' : m ? minuteReading(m) : ''}`;
+}
+
+/**
+ * A year: the usual reading first, then the other if there is one. A last 4 is よ (にせんにじゅうよねん) and a last 7
+ * gives しち then なな, as the 年 row of the How long table.
+ */
+export function yearReadings(y: number): string[] {
+  const base = numberReading(y);
+  const last = y % 10;
+  if (last === 4) return [`${base.replace(/よん$/, 'よ')}ねん`];
+  if (last === 7) return [`${base.replace(/なな$/, 'しち')}ねん`, `${base}ねん`];
+  return [`${base}ねん`];
+}
+
 export const MONTHS = [
   'いちがつ', 'にがつ', 'さんがつ', 'しがつ', 'ごがつ', 'ろくがつ',
   'しちがつ', 'はちがつ', 'くがつ', 'じゅうがつ', 'じゅういちがつ', 'じゅうにがつ',

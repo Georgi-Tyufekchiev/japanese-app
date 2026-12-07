@@ -54,9 +54,9 @@ digits). Mix uses to 99,999.
   probability 0.4, else 1-9. For 10万 and up, the last four digits are all 0 with probability 0.5 (round 万, as in
   news and prices).
 - **Prices**: one of three bands, uniformly. Coins: 1-999, rounded to 10 with probability 0.5. Shop: 100-9,999, the
-  hundreds 1-99 then an ending from 00, 00, 50, 80, 98 or 0-99 (uniform). Big: 10,000-999,999, thousands 1-999 plus
-  hundreds with probability 0.3. Then, with probability 0.15, a last digit 0 becomes 4 (よえん).
-- **Time**: 午前 or 午後 (always said), the hour 1-12. Minutes: none with probability 0.25 (only the hour), 半 with 0.2,
+  hundreds 1-99 then an ending from 00, 00, 50, 80, 98 or 0-99 (uniform). Big: 10,000-999,999, thousands 10-999 plus
+  hundreds (100-900) with probability 0.3. Then, with probability 0.15, a last digit 0 becomes 4 (よえん).
+- **Time**: 午前 or 午後 (always said), the hour 1-11 after 午前 and 1-12 after 午後 (午後12時 is noon). Minutes: none with probability 0.25 (only the hour), 半 with 0.2,
   else a multiple of 5 (5-55) with 0.5 or any of 1-59. The reading is `ごぜん|ごご` + `hourReading` + `minuteReading`
   or はん; 7分 is ななふん or しちふん (the page's table gives both), chosen at random.
 - **Dates**: a real date. Year uniform 1990-2035, month 1-12, day 1 to the month's length (leap years counted). The
