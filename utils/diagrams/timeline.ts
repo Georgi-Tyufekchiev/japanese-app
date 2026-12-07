@@ -32,7 +32,7 @@ export interface TimelineSpan extends MarkBase {
   lane?: 0 | 1;
 }
 
-/** A moment: a dot. `hollow`: a dashed ring, something that has not happened. */
+/** A moment: a dot. `hollow`: an empty ring, something that has not happened. */
 export interface TimelinePoint extends MarkBase {
   kind: 'point';
   at: number;

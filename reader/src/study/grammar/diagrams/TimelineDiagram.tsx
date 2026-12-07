@@ -79,7 +79,7 @@ function TrackLine({ track, timeline, highlight }: { track: TimelineTrack; timel
             />
           ));
         }
-        return <circle key={index} className={`${mark.hollow ? 'timeline-ring' : 'timeline-dot'}${tone(mark)}`} cx={percent(mark.at)} cy={axis} r={DOT} />;
+        return <circle key={index} className={`${mark.hollow ? 'timeline-ring' : 'timeline-dot'}${tone(mark)}`} cx={percent(mark.at)} cy={axis} r={mark.hollow ? DOT + 1 : DOT} />;
       })}
     </svg>
   );

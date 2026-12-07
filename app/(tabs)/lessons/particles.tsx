@@ -39,6 +39,7 @@ export default function ParticlesScreen() {
               key={particle.head}
               first={index === 0 && group.title !== PLACES_GROUP}
               head={particle.head}
+              reading={particle.reading}
               meaning={particle.meaning}
               note={particle.note}
               example={particle.example}

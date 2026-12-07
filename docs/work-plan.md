@@ -142,6 +142,11 @@ In order. Each line names its model and effort.
    - **Reference pages of 6 December 2026** (Making questions and Connectors expanded; Particles, Giving & receiving, Sentence endings and Verb forms new):
      written from standard textbook knowledge (Irodori, Marugoto, Minna no Nihongo), not yet checked against the
      learner's notes; every new claim is listed in `.private/reference-claims/` for that check (the learner).
+   - **Grammar diagrams of 7 December 2026**: diagrams like Giving & receiving's for こそあど, particles of place,
+     how sure / based on what, てくる・ていく, time lines (ところ, 前に・後で・てから, ながら, ている, もう・まだ) and keigo
+     (rules.md 8). No new claims: every label restates a refresher or reference-page line, pinned by each diagram's test.
+     The titles ("Near and far", "Whose action"…) are names, not claims. Left for the learner: look at them on the phone
+     (light, dark, largest text, the sheet) and say which read wrong.
    - **N4 recheck** when the learner reaches N4 and adds their own notes: every N4 note against them, then the waiting
      proposals (Opus · high).
    - Leftover false positives that need the PC's roles: quoted と (難しいと悟った) and present-verb similes (這うように).
@@ -257,6 +262,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.21.0 | the lesson grammar drill (Practise grammar on the lesson page, `practice_log` v24, backup v17), noun and adjective forms everywhere (word page, list review Forms, flashcard voice), "Review these words" in sage | built |
 | KanjiApp 2.21.1 | audit fixes: AI English in grammar examples marked ✦ (phone and PC), practice screen no longer spins on a missing kanji, VoiceOver announces feedback, note Save on the first tap, deletes and their tombstones in one transaction | built, to install; rebuild Onigi Reader |
 | KanjiApp 2.22.0 | reference pages: Making questions and Connectors expanded (か / も / でも table, Answering, endings by job, Which one? tables, new starters); new Particles, Giving & receiving, Sentence endings and Verb forms pages (your own verb); each item shows its lesson, dimmed past yours; the breakdown links question words and starters to their page; Counters & numbers expanded | built, to install; rebuild Onigi Reader |
+| KanjiApp 2.23.0 | grammar diagrams on pattern pages and sheets, and on the こそあど, Particles and Sentence endings pages; は and へ are said わ and え on Particles | built, to install; rebuild Onigi Reader |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
@@ -264,6 +270,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | Onigi Reader 0.12.0 | the Data page credits Tatoeba for example sentences and Tanaka for word counts | 20 November 2026; built |
 | Onigi Reader 0.12.1 | audit fixes: switching the overlay off stops a read in progress, a late AI answer only lands on its own line, Shift retries after a failed message, the breakdown cache retries a failed open, no leaked port, "1 day" singulars, small coloured text in the `*-text` shades | built, to rebuild |
 | Onigi Reader 0.13.0 | the same reference pages and lesson labels as KanjiApp 2.22.0; a word card links question words and starters to their page | built, to rebuild |
+| Onigi Reader 0.14.0 | the same grammar diagrams as KanjiApp 2.23.0 | built, to rebuild |
 
 To release:
 - **Onigi Reader**: bump `reader/package.json`.

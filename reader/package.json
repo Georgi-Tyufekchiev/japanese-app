@@ -1,7 +1,7 @@
 {
   "name": "onigi-reader",
   "description": "Onigi Reader: KanjiApp on the PC (docs/pc-reader.md)",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "type": "module",
   "scripts": {

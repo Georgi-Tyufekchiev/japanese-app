@@ -47,6 +47,7 @@ export function Particles() {
         <ReferencePane
           key={picked}
           head={particle.head}
+          reading={particle.reading}
           meaning={particle.meaning}
           note={particle.note}
           example={particle.example}

@@ -86,7 +86,7 @@ function TrackLine({ track, timeline, width, highlight }: { track: TimelineTrack
           ));
         }
         return mark.hollow ? (
-          <Circle key={index} cx={x(mark.at)} cy={axis} r={DOT} fill="none" stroke={stroke} strokeWidth={1.5} strokeDasharray="2 2" />
+          <Circle key={index} cx={x(mark.at)} cy={axis} r={DOT + 1} fill="none" stroke={stroke} strokeWidth={2} />
         ) : (
           <Circle key={index} cx={x(mark.at)} cy={axis} r={DOT} fill={stroke} />
         );

@@ -10,6 +10,8 @@ import type { Comparison } from '@/utils/connectors';
 /** A particle on the page: its note, a hand-written example and the grammar pattern it belongs to. */
 export interface Particle {
   head: string;
+  /** How it is said when it is not as written (は, へ): shown beside the head and spoken. */
+  reading?: string;
   meaning: string;
   note: string;
   example: { ja: string; en: string };
@@ -29,6 +31,7 @@ export const PARTICLE_GROUPS: readonly ParticleGroup[] = [
     particles: [
       {
         head: 'は',
+        reading: 'わ',
         meaning: 'as for (the topic)',
         note: 'What the sentence is about; the rest says something about it. Read わ.',
         example: { ja: '兄[あに]は医者[いしゃ]です。', en: 'My older brother is a doctor.' },
@@ -91,6 +94,7 @@ export const PARTICLE_GROUPS: readonly ParticleGroup[] = [
       },
       {
         head: 'へ',
+        reading: 'え',
         meaning: 'towards',
         note: 'The direction you go. After 行[い]く, 来[く]る and 帰[かえ]る, に works too. Read え.',
         example: { ja: '来週[らいしゅう]、国[くに]へ帰[かえ]ります。', en: 'I’m going back to my country next week.' },

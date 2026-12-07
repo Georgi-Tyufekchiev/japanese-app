@@ -109,8 +109,7 @@
 .timeline-ring {
   fill: none;
   stroke: var(--text-secondary);
-  stroke-width: 1.5;
-  stroke-dasharray: 2 2;
+  stroke-width: 2;
 }
 
 .timeline-bar.timeline-marked,
