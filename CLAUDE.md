@@ -30,8 +30,9 @@ code is, and the rules the code doesn't make obvious); feature detail is in `doc
 - A change to a memory/scheduling rule bumps `MEMORY_RULE` (rules.md 7).
 
 ## The learner's choices (don't "fix" these)
-- No notifications, no Numbers quiz, no Speak section, no translation on the phone, no coins, shops or plants, no sync
-  code or pairing secret; grammar is drilled only from a lesson page. Tama is never given a pronoun.
+- No notifications, no Speak section, no translation on the phone, no coins, shops or plants, no sync
+  code or pairing secret; grammar is drilled only from a lesson page. Numbers are drilled only by ear (Number listening, from Counters &
+  numbers; nothing logged). Tama is never given a pronoun.
 - Words in the UI: "list" not "tag", "Tricky kanji" not "problem", "keeps slipping" not "leech", box names
   (`leitnerName`) never "Box N". Vermilion only for a miss (and seal red); never praise or progress.
 - AI-written sentences and translations are always marked with an amber ✦, never shown as human; AI sentences never in
