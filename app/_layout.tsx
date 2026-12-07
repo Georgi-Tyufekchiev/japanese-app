@@ -104,6 +104,7 @@ export default function RootLayout() {
           <Stack.Screen name="practice-session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="drills/words" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="grammar-drill" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="number-listening" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         </Stack>
       </DatabaseProvider>
       </LucideProvider>
