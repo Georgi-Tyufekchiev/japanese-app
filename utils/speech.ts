@@ -10,6 +10,8 @@ let audioModePromise: Promise<void> | null = null;
 let voicesPromise: Promise<VoiceInfo[]> | null = null;
 
 let speechOptions: SpeechOptions = DEFAULT_SPEECH_OPTIONS;
+/** Bumped by every speak and stop, so parts still waiting their turn (speakJapaneseParts) are dropped. */
+let turn = 0;
 /** Identifier of the voice in use: the chosen one if installed, else the most natural installed one. */
 let voiceId: string | null = null;
 
@@ -60,25 +62,46 @@ export { speakableReading } from './speechText';
 
 /**
  * Speaks Japanese text with the chosen (or most natural installed) Japanese voice, interrupting
- * anything already playing. `slower` (e.g. 0.6) scales the learner's speed down, for the listening
+ * anything already playing. `slower` (e.g. 0.5) scales the learner's speed down, for the listening
  * drill's slow replay.
  */
 export async function speakJapanese(text: string, { slower = 1 }: { slower?: number } = {}): Promise<void> {
-  const utterance = text.trim();
-  if (!utterance) return;
+  await speakJapaneseParts([text], { slower });
+}
+
+/** Pause between parts, ms: at the learner's speed, and on a slower replay. */
+const PART_GAP = 300;
+const SLOW_PART_GAP = 700;
+
+/**
+ * Speaks parts one after another, each its own utterance, a short pause apart (longer when `slower` is under 1):
+ * for number listening, where one long kana string runs together (utils/numberListening.ts `spokenChunks`).
+ */
+export async function speakJapaneseParts(parts: readonly string[], { slower = 1 }: { slower?: number } = {}): Promise<void> {
+  const utterances = parts.map((part) => part.trim()).filter((part) => part !== '');
+  const mine = (turn += 1);
+  if (utterances.length === 0) return;
   await ensurePlaybackAudioMode();
+  if (mine !== turn) return;
   // Stopping an idle synthesizer right before speaking can clip the start of the next word.
   if (await Speech.isSpeakingAsync()) Speech.stop();
-  Speech.speak(utterance, {
-    language: 'ja-JP',
-    voice: voiceId ?? undefined,
-    rate: speechOptions.rate * slower,
-    pitch: speechOptions.pitch,
-  });
+  const gap = slower < 1 ? SLOW_PART_GAP : PART_GAP;
+  const say = (i: number) => {
+    if (mine !== turn) return;
+    Speech.speak(utterances[i], {
+      language: 'ja-JP',
+      voice: voiceId ?? undefined,
+      rate: speechOptions.rate * slower,
+      pitch: speechOptions.pitch,
+      onDone: i + 1 < utterances.length ? () => void setTimeout(() => say(i + 1), gap) : undefined,
+    });
+  };
+  say(0);
 }
 
 /** Stops the voice if it is speaking (before recording: the model never plays while the learner speaks). */
 export async function stopSpeaking(): Promise<void> {
+  turn += 1;
   if (await Speech.isSpeakingAsync().catch(() => false)) Speech.stop();
 }
 

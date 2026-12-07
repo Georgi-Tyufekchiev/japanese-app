@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, Volume2, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DrillSummary, type SummaryMiss } from '@/components/DrillSummary';
@@ -19,6 +19,8 @@ import {
   checkNumberAnswer,
   NUMBER_LISTENING_KINDS,
   NUMBER_SIZES,
+  NUMBER_SLOWER,
+  spokenChunks,
   type AnswerField,
   type ChoiceGroup,
   type DigitField,
@@ -29,14 +31,12 @@ import {
   type NumberSize,
 } from '@/utils/numberListening';
 import { deleteDigit, expectedAnswer, focusField, typeDigit, type PadState } from '@/utils/numberPadInput';
-import { speakJapanese } from '@/utils/speech';
+import { speakJapaneseParts, stopSpeaking } from '@/utils/speech';
 
 type Kind = NumberListeningKind | 'mix';
 type Phase = 'pick' | 'asking' | 'done';
 
 const COUNT = 10;
-/** Speed factor for "Slower" replays. */
-const SLOW = 0.6;
 /** Session screens keep to a phone-like column on an iPad. */
 const MAX_WIDTH = 520;
 
@@ -54,7 +54,22 @@ const FIELD_NAMES: Record<string, string> = {
   minute: 'Minutes',
 };
 
+/** What each kind sounds like, written: the picker shows it instead of explaining. */
+const SAMPLES: Record<Kind, string> = {
+  numbers: '365',
+  prices: '1,480円',
+  time: '午後4時半',
+  dates: '12月7日',
+  counters: '3本',
+  durations: '2週間',
+  mix: '365 · 3本',
+};
+
 const isDigits = (field: AnswerField): field is DigitField => field.type === 'digits';
+
+/** Says an item part by part, so the hour doesn't run into the minutes. */
+const say = (spoken: string, slower = false) =>
+  void speakJapaneseParts(spokenChunks(spoken), { slower: slower ? NUMBER_SLOWER : 1 });
 
 /** The answer fields in runs: neighbouring digit fields share a line, a choice group has its own. */
 function layout(fields: readonly AnswerField[]): (DigitField[] | ChoiceGroup)[] {
@@ -77,6 +92,9 @@ export default function NumberListeningScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  /** Three kinds a row when the column is wide (iPad), else two. */
+  const wide = Math.min(width - Spacing.md * 2, MAX_WIDTH) >= 460;
 
   const [phase, setPhase] = useState<Phase>('pick');
   const [kind, setKind] = useState<Kind>(isKind(kindParam) ? kindParam : 'numbers');
@@ -112,8 +130,10 @@ export default function NumberListeningScreen() {
   // Each item is spoken once as it appears.
   const spokenItem = phase === 'asking' ? item : undefined;
   useEffect(() => {
-    if (spokenItem) void speakJapanese(spokenItem.spoken);
+    if (spokenItem) say(spokenItem.spoken);
   }, [spokenItem]);
+  // Closing mid-item drops the parts still waiting to be said.
+  useEffect(() => () => void stopSpeaking(), []);
 
   const close = () => router.back();
 
@@ -157,10 +177,41 @@ export default function NumberListeningScreen() {
             </Text>
           </View>
           <ScrollView contentContainerStyle={styles.pick}>
-            <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Kind">
-              {NUMBER_LISTENING_KINDS.map((k) => (
-                <FilterChip key={k.key} label={k.label} selected={kind === k.key} onPress={() => setKind(k.key)} />
-              ))}
+            <View style={styles.kinds} accessibilityRole="radiogroup" accessibilityLabel="Kind">
+              {NUMBER_LISTENING_KINDS.map((k) => {
+                const selected = kind === k.key;
+                return (
+                  <Pressable
+                    key={k.key}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setKind(k.key);
+                    }}
+                    accessibilityRole="radio"
+                    accessibilityLabel={k.label}
+                    accessibilityState={{ selected }}
+                    style={({ pressed }) => [
+                      styles.kind,
+                      { flexBasis: wide ? '30%' : '45%' },
+                      {
+                        backgroundColor: selected ? colors.indigoSoft : colors.surface,
+                        borderColor: selected ? colors.indigo : colors.border,
+                        opacity: pressed ? PRESSED_OPACITY : 1,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.kindSample, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+                      {SAMPLES[k.key]}
+                    </Text>
+                    <Text
+                      style={[styles.kindLabel, { color: selected ? colors.indigoText : colors.textSecondary }]}
+                      maxFontSizeMultiplier={MaxScale.label}
+                    >
+                      {k.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
             {kind === 'numbers' ? (
               <View style={styles.group}>
@@ -186,7 +237,7 @@ export default function NumberListeningScreen() {
       key: m.id,
       label: m.written,
       detail: m.spoken,
-      onPress: () => void speakJapanese(m.spoken),
+      onPress: () => say(m.spoken),
     }));
     return (
       <DrillSummary
@@ -314,7 +365,7 @@ export default function NumberListeningScreen() {
           <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             {check ? (
               <Pressable
-                onPress={() => void speakJapanese(item.spoken)}
+                onPress={() => say(item.spoken)}
                 accessibilityRole="button"
                 accessibilityLabel={`${item.written}, ${item.spoken}. Play`}
                 accessibilityLiveRegion="polite"
@@ -335,7 +386,7 @@ export default function NumberListeningScreen() {
             ) : (
               <>
                 <SquishPressable
-                  onPress={() => void speakJapanese(item.spoken)}
+                  onPress={() => say(item.spoken)}
                   accessibilityRole="button"
                   accessibilityLabel="Play again"
                   style={[styles.play, { backgroundColor: colors.indigoSoft }]}
@@ -343,7 +394,7 @@ export default function NumberListeningScreen() {
                   <Volume2 color={colors.indigo} size={IconSize.lg} />
                 </SquishPressable>
                 <Pressable
-                  onPress={() => void speakJapanese(item.spoken, { slower: SLOW })}
+                  onPress={() => say(item.spoken, true)}
                   accessibilityRole="button"
                   accessibilityLabel="Play slower"
                   style={({ pressed }) => [styles.slow, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
@@ -414,8 +465,38 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   pick: {
+    flexGrow: 1,
+    justifyContent: 'center',
     paddingVertical: Spacing.md,
     gap: Spacing.lg,
+  },
+  kinds: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  kind: {
+    flexGrow: 1,
+    minHeight: 88,
+    padding: Spacing.md,
+    gap: Spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  kindSample: {
+    fontFamily: Fonts.kanji,
+    fontSize: Type.xl,
+    lineHeight: 30,
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+  },
+  kindLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
+    lineHeight: 18,
+    fontWeight: '600',
   },
   group: {
     gap: Spacing.sm,

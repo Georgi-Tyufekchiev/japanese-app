@@ -263,6 +263,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.21.1 | audit fixes: AI English in grammar examples marked ✦ (phone and PC), practice screen no longer spins on a missing kanji, VoiceOver announces feedback, note Save on the first tap, deletes and their tombstones in one transaction | built, to install; rebuild Onigi Reader |
 | KanjiApp 2.22.0 | reference pages: Making questions and Connectors expanded (か / も / でも table, Answering, endings by job, Which one? tables, new starters); new Particles, Giving & receiving, Sentence endings and Verb forms pages (your own verb); each item shows its lesson, dimmed past yours; the breakdown links question words and starters to their page; Counters & numbers expanded | built, to install; rebuild Onigi Reader |
 | KanjiApp 2.23.0 | Number listening: Listen on Counters & numbers (numbers, prices, times, whole dates, counters, how long; typed on a keypad; nothing logged) | built, to install; rebuild Onigi Reader |
+| KanjiApp 2.24.1 | Number listening: each part said on its own, a pause apart (longer and slower on Slower); Listen is a card at the top of Counters & numbers; the kinds are tiles with an example | built, to install; rebuild Onigi Reader |
 | KanjiApp 2.24.0 | grammar diagrams on pattern pages and sheets, and on the こそあど, Particles and Sentence endings pages; は and へ are said わ and え on Particles | built, to install; rebuild Onigi Reader |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
@@ -272,6 +273,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | Onigi Reader 0.12.1 | audit fixes: switching the overlay off stops a read in progress, a late AI answer only lands on its own line, Shift retries after a failed message, the breakdown cache retries a failed open, no leaked port, "1 day" singulars, small coloured text in the `*-text` shades | built, to rebuild |
 | Onigi Reader 0.13.0 | the same reference pages and lesson labels as KanjiApp 2.22.0; a word card links question words and starters to their page | built, to rebuild |
 | Onigi Reader 0.14.0 | Number listening, as KanjiApp 2.23.0 | built, to rebuild |
+| Onigi Reader 0.15.1 | Number listening said part by part, as KanjiApp 2.24.1 | built, to rebuild |
 | Onigi Reader 0.15.0 | the same grammar diagrams as KanjiApp 2.24.0 | built, to rebuild |
 
 To release:

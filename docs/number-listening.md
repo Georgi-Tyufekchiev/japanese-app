@@ -7,17 +7,21 @@ own.
 
 ## 1. What it is
 
-- **Where**: a **Listen** button on Counters & numbers (phone: `app/(tabs)/lessons/numbers.tsx`; reader:
+- **Where**: **Listen** on Counters & numbers, a card at the top of the page on the phone (`app/(tabs)/lessons/numbers.tsx`; reader:
   `reader/src/study/grammar/NumbersTables.tsx`). Not a Practice format and not in the Practice sheet.
 - **Nothing is saved**: no `practice_log`, no FSRS, no streak, no journey, nothing in `user.db`, nothing in backups or
   sync. A round lives only on the screen.
-- **A round** is 10 items of one kind (or Mix). Each item is spoken once when it appears; Play again and Slower (0.6)
+- **A round** is 10 items of one kind (or Mix). Each item is spoken once when it appears; Play again and Slower (`NUMBER_SLOWER`, 0.5)
   replay it. The learner types the numbers and picks the parts that are not numbers, then Check shows the written form
   and its reading, with the wrong parts in Vermilion. The summary lists the misses (a tap says them); Again starts a
   new round with a new seed.
 - **Readings** come only from `utils/numbers.ts` (the page's own tables, which are backed by the learner's lesson
   notes). Nothing is typed in by hand and no AI text is involved. The voice speaks the **kana reading**, never the
   written form, so it can't choose its own reading (ついたち, はつか, よじ, さんぼん).
+- **Said part by part**: Japanese voices ignore spaces, so a whole `spoken` sent at once ran together (the hour took
+  half the minutes). `spokenChunks` splits it at its spaces and after おく and まん (never leaving えん alone), and
+  `speakJapaneseParts` (`utils/speech.ts`, `reader/src/speech.ts`) says each chunk as its own utterance, 300 ms apart,
+  or 700 ms apart and at half speed on Slower. Leaving the screen stops the parts still waiting.
 
 ## 2. Kinds
 
@@ -107,7 +111,8 @@ digits). Mix uses to 99,999.
 - `app/number-listening.tsx`, a `fullScreenModal` (registered in `app/_layout.tsx` like `grammar-drill`), opened
   with `?kind=` preset from the chip chosen on the page (a counter means Counters, a length of time How long, a topic
   its kind, In a sentence Mix).
-- First the picker: the kind chips, the size chips under Numbers, and one filled button **Start · 10**. Then the
+- First the picker: the kinds as tiles, each with a written example (365, 午後4時半, 3本), three a row on an iPad and
+  two on an iPhone; the size chips under Numbers; one filled button **Start · 10**. Then the
   items (the `PracticeHeader` with n / N and ✕), then `DrillSummary` (accent Indigo).
 - The answer uses an **on-screen keypad** (`components/NumberPad.tsx`: 0-9 and ⌫, 44 pt keys, tabular digits), not
   the system keyboard: the number pad has no Done key, covers the screen and can't move between fields. A tap on a

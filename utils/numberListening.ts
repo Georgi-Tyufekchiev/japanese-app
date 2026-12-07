@@ -41,6 +41,25 @@ export const NUMBER_SIZES: readonly { key: NumberSize; label: string }[] = [
   { key: 'large', label: '10万 and up' },
 ];
 
+/** Speed factor for the Slower replay (both apps). */
+export const NUMBER_SLOWER = 0.5;
+
+/**
+ * What the voice says as separate utterances, a short pause apart. Japanese voices ignore spaces, so 'ごご よじ
+ * にじゅっぷん' sent whole runs together and the hour swallows the minutes. The parts of `spoken`, and a long number
+ * also after its おく and まん ('さんじゅうにまん よんせん'), except before a lone えん.
+ */
+export function spokenChunks(spoken: string): string[] {
+  return spoken
+    .split(' ')
+    .filter((part) => part !== '')
+    .flatMap((part) => part.split(/(?<=おく|まん)(?=.)/).reduce<string[]>((out, piece) => {
+      if (piece === 'えん' && out.length > 0) out[out.length - 1] += piece;
+      else out.push(piece);
+      return out;
+    }, []));
+}
+
 export type NumberExpected =
   | { type: 'number'; value: number }
   | { type: 'time'; half: 'am' | 'pm'; hour: number; minute: number | 'half' | null }

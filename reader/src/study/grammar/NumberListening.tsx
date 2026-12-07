@@ -6,6 +6,8 @@ import {
   checkNumberAnswer,
   NUMBER_LISTENING_KINDS,
   NUMBER_SIZES,
+  NUMBER_SLOWER,
+  spokenChunks,
   type AnswerField,
   type NumberAnswer,
   type NumberCheck,
@@ -14,8 +16,12 @@ import {
   type NumberSize,
 } from '@/utils/numberListening';
 
-import { speakJapanese } from '../../speech';
+import { speakJapaneseParts, stopSpeaking } from '../../speech';
 import { cleanDigits, isAnswerComplete, isTyping, listenKeyAction, rightLabel } from './numberListeningInput';
+
+/** Says an item part by part, so the hour doesn't run into the minutes. */
+const say = (spoken: string, slower = false) =>
+  void speakJapaneseParts(spokenChunks(spoken), { slower: slower ? NUMBER_SLOWER : 1 });
 
 type Kind = NumberListeningKind | 'mix';
 
@@ -31,7 +37,7 @@ interface Settings {
 /** The written form with its reading under it; a click says it. */
 function Heard({ item }: { item: NumberItem }) {
   return (
-    <button type="button" className="nl-heard" title="Hear it" onClick={() => void speakJapanese(item.spoken)}>
+    <button type="button" className="nl-heard" title="Hear it" onClick={() => say(item.spoken)}>
       <span className="nl-written" lang="ja">
         {item.written}
       </span>
@@ -155,8 +161,10 @@ export function NumberListening({ onClose }: { onClose: () => void }) {
 
   // Each item is said once as it appears.
   useEffect(() => {
-    if (item) void speakJapanese(item.spoken);
+    if (item) say(item.spoken);
   }, [item]);
+  // Closing mid-item drops the parts still waiting to be said.
+  useEffect(() => () => stopSpeaking(), []);
 
   const doCheck = useCallback(() => {
     if (!item) return;
@@ -195,7 +203,7 @@ export function NumberListening({ onClose }: { onClose: () => void }) {
       if (action === 'close') onClose();
       else if (action === 'check') doCheck();
       else if (action === 'next') next();
-      else if (item) void speakJapanese(item.spoken, action === 'slower' ? { slower: 0.6 } : undefined);
+      else if (item) say(item.spoken, action === 'slower');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -291,10 +299,10 @@ export function NumberListening({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <div className="nl-play">
-        <button className="button outline indigo" onClick={() => void speakJapanese(item.spoken)}>
+        <button className="button outline indigo" onClick={() => say(item.spoken)}>
           <SpeakIcon /> Play again <kbd>R</kbd>
         </button>
-        <button className="button outline indigo" onClick={() => void speakJapanese(item.spoken, { slower: 0.6 })}>
+        <button className="button outline indigo" onClick={() => say(item.spoken, true)}>
           Slower <kbd>S</kbd>
         </button>
       </div>

@@ -46,18 +46,47 @@ export async function loadSpeechSettings(): Promise<void> {
   options = await getSpeechSettings();
 }
 
+/** Bumped by every speak, so parts still waiting their turn (speakJapaneseParts) are dropped. */
+let turn = 0;
+
+/** Pause between parts, ms: at the learner's speed, and on a slower replay. */
+const PART_GAP = 300;
+const SLOW_PART_GAP = 700;
+
 /** Speaks Japanese with the chosen or most natural voice, interrupting anything playing. `slower` scales the rate down. */
 export async function speakJapanese(text: string, { slower = 1 }: { slower?: number } = {}): Promise<void> {
-  const utterance = text.trim();
-  if (!utterance || typeof speechSynthesis === 'undefined') return;
+  await speakJapaneseParts([text], { slower });
+}
+
+/**
+ * Speaks parts one after another, each its own utterance, a short pause apart (longer when `slower` is under 1):
+ * for number listening, where one long kana string runs together (utils/numberListening.ts `spokenChunks`).
+ */
+export async function speakJapaneseParts(parts: readonly string[], { slower = 1 }: { slower?: number } = {}): Promise<void> {
+  const utterances = parts.map((part) => part.trim()).filter((part) => part !== '');
+  const mine = (turn += 1);
+  if (utterances.length === 0 || typeof speechSynthesis === 'undefined') return;
   const japanese = japaneseVoices(await loadVoices());
-  const speech = new SpeechSynthesisUtterance(utterance);
-  speech.lang = 'ja-JP';
-  speech.voice = japanese.find((v) => v.voiceURI === options.voice) ?? japanese[0] ?? null;
-  speech.rate = options.rate * slower;
-  speech.pitch = options.pitch;
+  if (mine !== turn) return;
+  const gap = slower < 1 ? SLOW_PART_GAP : PART_GAP;
+  const say = (i: number) => {
+    if (mine !== turn) return;
+    const speech = new SpeechSynthesisUtterance(utterances[i]);
+    speech.lang = 'ja-JP';
+    speech.voice = japanese.find((v) => v.voiceURI === options.voice) ?? japanese[0] ?? null;
+    speech.rate = options.rate * slower;
+    speech.pitch = options.pitch;
+    if (i + 1 < utterances.length) speech.onend = () => setTimeout(() => say(i + 1), gap);
+    speechSynthesis.speak(speech);
+  };
   speechSynthesis.cancel();
-  speechSynthesis.speak(speech);
+  say(0);
+}
+
+/** Stops the voice and any parts still waiting. */
+export function stopSpeaking(): void {
+  turn += 1;
+  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
 }
 
 /** Speaks a reading unless auto-play is off; for card backs and prompts. */

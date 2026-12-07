@@ -5,6 +5,7 @@ import {
   distractorCounters,
   NUMBER_LISTENING_KINDS,
   NUMBER_SIZES,
+  spokenChunks,
   type NumberItem,
   type NumberListeningKind,
   type NumberSize,
@@ -261,6 +262,28 @@ describe('mix', () => {
   it('covers every kind', () => {
     const kinds = new Set(draw('mix', 'large', 500).map((i) => i.kind));
     expect(kinds).toEqual(new Set(KINDS));
+  });
+});
+
+describe('spokenChunks', () => {
+  it('speaks each part on its own', () => {
+    expect(spokenChunks('ごご よじ にじゅっぷん')).toEqual(['ごご', 'よじ', 'にじゅっぷん']);
+    expect(spokenChunks('さんぼん')).toEqual(['さんぼん']);
+  });
+
+  it('pauses after おく and まん, but keeps えん with the number', () => {
+    expect(spokenChunks(numberReading(324_500))).toEqual(['さんじゅうにまん', 'よんせんごひゃく']);
+    expect(spokenChunks(numberReading(120_000_000))).toEqual(['いちおく', 'にせんまん']);
+    expect(spokenChunks(yenReading(30_000))).toEqual(['さんまんえん']);
+    expect(spokenChunks(yenReading(31_480))).toEqual(['さんまん', 'せんよんひゃくはちじゅうえん']);
+  });
+
+  it('says every item whole: the chunks join back to its reading', () => {
+    for (const kind of KINDS) {
+      for (const item of draw(kind, 'large', 500)) {
+        expect(spokenChunks(item.spoken).join('')).toBe(item.spoken.replace(/ /g, ''));
+      }
+    }
   });
 });
 

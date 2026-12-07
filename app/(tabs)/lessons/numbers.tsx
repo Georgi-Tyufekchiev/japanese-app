@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
-import { Stack, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { ChevronRight, Headphones } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { FilterChip } from '@/components/FilterSheet';
 import { InfoButton } from '@/components/InfoButton';
+import { SquishPressable } from '@/components/Motion';
 import { forPattern } from '@/components/referenceLoaders';
 import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyNote } from '@/components/RubyNote';
@@ -26,7 +27,7 @@ import {
   type NumberTable,
   type NumberTopic,
 } from '@/utils/numbers';
-import type { NumberListeningKind } from '@/utils/numberListening';
+import { NUMBER_LISTENING_KINDS, type NumberListeningKind } from '@/utils/numberListening';
 import { NUMBER_USES } from '@/utils/numberUsage';
 import { parseRubyText, rubySpokenText, stripRuby } from '@/utils/ruby';
 import { speakJapanese } from '@/utils/speech';
@@ -251,29 +252,31 @@ export default function NumbersScreen() {
     : usage
       ? 'mix'
       : (LISTEN_KIND[(topic ?? NUMBER_TOPICS[0]).key] ?? 'numbers');
+  const listenLabel = NUMBER_LISTENING_KINDS.find((k) => k.key === listenKind)?.label ?? '';
 
   const info = <InfoButton title="Counters & numbers" text={ABOUT} />;
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable
-              onPress={() => router.push({ pathname: '/number-listening', params: { kind: listenKind } })}
-              hitSlop={Spacing.sm}
-              accessibilityRole="button"
-              accessibilityLabel="Listen"
-              style={({ pressed }) => [styles.listen, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-            >
-              <Headphones color={colors.indigo} size={IconSize.md} />
-              <Text style={[styles.listenLabel, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
-                Listen
-              </Text>
-            </Pressable>
-          ),
-        }}
-      />
+      <SquishPressable
+        onPress={() => router.push({ pathname: '/number-listening', params: { kind: listenKind } })}
+        accessibilityRole="button"
+        accessibilityLabel={`Listen, ${listenLabel}`}
+        style={[styles.listen, { backgroundColor: colors.indigoSoft, borderColor: colors.border }]}
+      >
+        <View style={[styles.listenIcon, { backgroundColor: colors.indigoFill }]}>
+          <Headphones color={colors.onSolid} size={IconSize.lg} />
+        </View>
+        <View style={styles.listenText}>
+          <Text style={[styles.listenTitle, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+            Listen
+          </Text>
+          <Text style={[styles.listenDetail, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
+            {listenLabel}
+          </Text>
+        </View>
+        <ChevronRight color={colors.textSecondary} size={IconSize.md} />
+      </SquishPressable>
       <View style={styles.picker}>
         <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Counters">
           {COUNTERS.map((c) => (
@@ -384,14 +387,32 @@ const styles = StyleSheet.create({
   listen: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
-    minHeight: 44,
-    paddingHorizontal: Spacing.xs,
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  listenLabel: {
+  listenIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listenText: {
+    flex: 1,
+    gap: 2,
+  },
+  listenTitle: {
     fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    fontSize: Type.lg,
+    lineHeight: 25,
     fontWeight: '600',
+  },
+  listenDetail: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
+    lineHeight: 18,
   },
   content: {
     padding: Spacing.md,
