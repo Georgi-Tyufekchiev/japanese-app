@@ -5,6 +5,7 @@ import { NUMBER_USES } from '@/utils/numberUsage';
 
 import { speakJapanese } from '../../speech';
 import { RubyText } from '../../ui/RubyText';
+import { NumberListening } from './NumberListening';
 import { forPattern, ReferencePane, ReferenceRow } from './ReferencePane';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -148,13 +149,26 @@ function InSentence() {
  * click says the reading; amber marks the exceptions to learn.
  */
 export function NumbersTables() {
+  const [listening, setListening] = useState(false);
   const tables = NUMBER_TOPICS.flatMap((topic) => topic.tables);
+  if (listening) {
+    return (
+      <div className="numbers-page">
+        <NumberListening onClose={() => setListening(false)} />
+      </div>
+    );
+  }
   return (
     <div className="numbers-page">
-      <p className="muted numbers-intro">
-        Most readings are just number + counter; the ones in <span className="amber-text">amber</span> change. Click a reading to
-        hear it.
-      </p>
+      <div className="numbers-top">
+        <p className="muted numbers-intro">
+          Most readings are just number + counter; the ones in <span className="amber-text">amber</span> change. Click a reading to
+          hear it.
+        </p>
+        <button className="button outline indigo" onClick={() => setListening(true)}>
+          Listen
+        </button>
+      </div>
       <CounterTable title="Counters" counters={COUNTERS} />
       <CounterTable title="How long" counters={DURATIONS} />
       <InSentence />

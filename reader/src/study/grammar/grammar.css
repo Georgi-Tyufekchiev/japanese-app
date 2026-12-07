@@ -320,6 +320,167 @@
   margin: 0;
 }
 
+.numbers-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+/* Listen (number listening): one card that takes the place of the tables. */
+.nl-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.nl-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nl-chips,
+.nl-play,
+.nl-answer,
+.nl-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.nl-answer {
+  gap: var(--space-md) var(--space-lg);
+  padding: var(--space-md) 0;
+}
+
+.nl-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.nl-digits {
+  --digits: 4;
+  box-sizing: content-box;
+  width: calc(var(--digits) * 1ch);
+  max-width: 12ch;
+  min-width: 3ch;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.nl-digits:focus-visible {
+  border-color: var(--indigo);
+}
+
+.nl-suffix {
+  font-size: var(--text-lg);
+  color: var(--text-secondary);
+}
+
+.nl-choice {
+  min-width: 40px;
+  min-height: 40px;
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-lg);
+  cursor: pointer;
+  transition-property: background-color, border-color, color;
+  transition-duration: 120ms;
+}
+
+.nl-choice:hover:not(:disabled) {
+  border-color: var(--indigo);
+}
+
+.nl-choice.on {
+  border-color: var(--indigo);
+  background: var(--indigo-soft);
+  color: var(--indigo-text);
+  font-weight: 600;
+}
+
+.nl-choice:disabled {
+  cursor: default;
+}
+
+.nl-field.miss .nl-digits,
+.nl-field.miss .nl-choice.on {
+  border-color: var(--vermilion);
+  background: var(--vermilion-soft);
+  color: var(--vermilion-text);
+}
+
+.nl-right {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--vermilion-text);
+}
+
+.nl-heard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nl-written {
+  font-size: var(--text-display);
+  line-height: 1.2;
+}
+
+.nl-reading {
+  font-size: var(--text-lg);
+}
+
+.nl-next,
+.nl-card .keep-going {
+  display: flex;
+  gap: var(--space-sm);
+  min-height: 40px;
+}
+
+.nl-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.nl-score {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.2;
+}
+
+.nl-misses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .counters-card {
   display: flex;
   flex-direction: column;
