@@ -9,6 +9,7 @@ import { FilterSheet } from '@/components/FilterSheet';
 import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
 import { KanjiProgress } from '@/components/KanjiProgress';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
+import { SectionTitle } from '@/components/SectionTitle';
 import {
   Fonts,
   IconSize,
@@ -30,7 +31,6 @@ import {
   countTroubleKanji,
   createCustomList,
   getCustomLists,
-  getListedKanjiIds,
   searchKanji,
   setLeitnerStatusMany,
 } from '@/services/db';
@@ -137,8 +137,6 @@ export default function KanjiBrowserScreen() {
   const [error, setError] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [lists, setLists] = useState<CustomList[]>([]);
-  // Kanji in at least one list, marked on their cards.
-  const [listed, setListed] = useState<ReadonlySet<number>>(new Set());
   // Multi-select mode: the selected kanji ids, or null when not selecting.
   const [selection, setSelection] = useState<Set<number> | null>(null);
   const [pickingList, setPickingList] = useState(false);
@@ -209,11 +207,6 @@ export default function KanjiBrowserScreen() {
       countTroubleKanji()
         .then((n) => {
           if (active) setTroubleCount(n);
-        })
-        .catch(() => undefined);
-      getListedKanjiIds()
-        .then((ids) => {
-          if (active) setListed(ids);
         })
         .catch(() => undefined);
       return () => {
@@ -292,10 +285,10 @@ export default function KanjiBrowserScreen() {
         onPress={selection ? toggleSelected : openKanji}
         onLongPress={selection ? undefined : startSelecting}
         selected={selection ? selection.has(item.id) : undefined}
-        inList={listed.has(item.id)}
+        showLevel={filters.jlpt === 'all'}
       />
     ),
-    [selection, listed, toggleSelected, openKanji, startSelecting],
+    [selection, filters.jlpt, toggleSelected, openKanji, startSelecting],
   );
 
   const addSelectionTo = async (listId: number, name: string) => {
@@ -311,7 +304,6 @@ export default function KanjiBrowserScreen() {
       setSelection(null);
       setListRevision((r) => r + 1);
       setLists(await getCustomLists());
-      setListed(await getListedKanjiIds());
     } catch (e) {
       Alert.alert('Could not add to list', e instanceof Error ? e.message : String(e));
     }
@@ -472,19 +464,30 @@ export default function KanjiBrowserScreen() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
           stats && !isSearching ? (
-            <View
-              onLayout={(event) => {
-                overviewHeight.current = event.nativeEvent.layout.height;
-              }}
-            >
-              <KanjiProgress
-                stats={stats}
-                onPressLevel={(level) => showFiltered('jlpt', level)}
-                onPressBox={(box) => showFiltered('box', box)}
-                troubleCount={troubleCount}
-                onPressTrouble={() => router.push('/kanji/trouble')}
-              />
-            </View>
+            <>
+              <View
+                onLayout={(event) => {
+                  overviewHeight.current = event.nativeEvent.layout.height;
+                }}
+              >
+                <KanjiProgress
+                  stats={stats}
+                  onPressLevel={(level) => showFiltered('jlpt', level)}
+                  onPressBox={(box) => showFiltered('box', box)}
+                  troubleCount={troubleCount}
+                  onPressTrouble={() => router.push('/kanji/trouble')}
+                />
+              </View>
+              {/* Where the grid starts; a ring or a bar scrolls here. */}
+              <View style={styles.gridHeading}>
+                <SectionTitle>{activeFilters.length > 0 ? 'Matching kanji' : 'All kanji'}</SectionTitle>
+                {activeFilters.length === 0 ? (
+                  <Text style={[styles.gridCount, { color: colors.textSecondary }]}>
+                    {stats.totalKanji.toLocaleString()}
+                  </Text>
+                ) : null}
+              </View>
+            </>
           ) : undefined
         }
         ListEmptyComponent={
@@ -666,6 +669,18 @@ const styles = StyleSheet.create({
   grid: {
     paddingHorizontal: Spacing.md - Spacing.xs,
     paddingBottom: Spacing.xl,
+  },
+  gridHeading: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.xs,
+    paddingBottom: Spacing.sm,
+  },
+  gridCount: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
+    fontVariant: ['tabular-nums'],
   },
   gridSelecting: {
     paddingBottom: 96,

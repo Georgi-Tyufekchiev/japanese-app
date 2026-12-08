@@ -59,12 +59,12 @@ describe('text shades of the meaning colours', () => {
   });
 
   it('the dark ink on the mid-tone fills passes where white did not', () => {
-    // White on Strong's teal (3.07) and on N5 / Mastered sage (3.16), light theme (unchanged by the warm ramp).
-    for (const fill of [leitnerColor(4, false), jlptColor(4, false), jlptColor(5, false), leitnerColor(5, false)]) {
+    // White on Strong's teal (3.07), Mastered sage (3.16) and the N5 blue (3.26), light theme.
+    for (const fill of [leitnerColor(4, false), jlptColor(5, false), leitnerColor(5, false)]) {
       expect(contrast(Colors.light.onAccent, fill)).toBeLessThan(MIN);
       expect(contrast(Colors.light.onMidtone, fill)).toBeGreaterThanOrEqual(MIN);
     }
-    for (const fill of [leitnerColor(4, true), jlptColor(4, true), jlptColor(5, true), leitnerColor(5, true)]) {
+    for (const fill of [leitnerColor(4, true), jlptColor(5, true), leitnerColor(5, true)]) {
       expect(contrast(Colors.dark.onMidtone, fill)).toBeGreaterThanOrEqual(MIN);
     }
   });
@@ -152,6 +152,28 @@ describe('the writing-status ramp', () => {
   it('keeps every status distinct', () => {
     for (const isDark of [false, true]) {
       const all = STATUSES.map((status) => leitnerColor(status, isDark));
+      expect(new Set(all).size).toBe(all.length);
+    }
+  });
+});
+
+describe('the JLPT ramp', () => {
+  it('has no red and never shares a colour with a writing box', () => {
+    for (const isDark of [false, true]) {
+      const c = Colors[isDark ? 'dark' : 'light'];
+      const boxes = new Set(STATUSES.flatMap((status) => [leitnerColor(status, isDark), leitnerTextColor(status, isDark)]));
+      for (const level of LEVELS) {
+        for (const color of [jlptColor(level, isDark), jlptTextColor(level, isDark)]) {
+          expect([c.vermilion, c.vermilionText, c.sage, c.sageText, c.amber]).not.toContain(color);
+          expect(boxes.has(color)).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('keeps every level distinct', () => {
+    for (const isDark of [false, true]) {
+      const all = LEVELS.map((level) => jlptColor(level, isDark));
       expect(new Set(all).size).toBe(all.length);
     }
   });

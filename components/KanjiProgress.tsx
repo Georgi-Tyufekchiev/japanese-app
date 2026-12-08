@@ -21,8 +21,8 @@ interface KanjiProgressProps {
 }
 
 /**
- * The top of the Kanji tab: how many kanji are started, the JLPT rings (started per level) and the writing box
- * ladder. Tapping a ring or a step filters the grid below.
+ * The top of the Kanji tab: how many kanji are started, the JLPT rings (started per level) and the writing boxes
+ * as bars. Tapping a ring or a bar filters the grid below.
  */
 export function KanjiProgress({ stats, onPressLevel, onPressBox, troubleCount = 0, onPressTrouble }: KanjiProgressProps) {
   const { colors } = useTheme();
@@ -47,9 +47,8 @@ export function KanjiProgress({ stats, onPressLevel, onPressBox, troubleCount = 
         levels={stats.byJlpt.flatMap(({ level, count, started: n }) => (level ? [{ level, count, started: n }] : []))}
         onPress={onPressLevel}
       />
-      <Text style={[styles.detail, { color: colors.textSecondary }]}>Started per level</Text>
       <View style={styles.ladder}>
-        <BoxLadder byBox={stats.byLeitnerBox} newCount={stats.newCount} onPressBox={onPressBox} />
+        <BoxLadder byBox={stats.byLeitnerBox} onPressBox={onPressBox} />
       </View>
       {troubleCount > 0 && onPressTrouble ? (
         <View style={styles.trouble}>
@@ -91,14 +90,9 @@ const styles = StyleSheet.create({
     fontSize: Type.sm,
   },
   ladder: {
-    gap: Spacing.sm,
-    marginTop: Spacing.md,
+    marginTop: Spacing.lg,
   },
   trouble: {
     marginTop: Spacing.sm,
-  },
-  detail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
   },
 });

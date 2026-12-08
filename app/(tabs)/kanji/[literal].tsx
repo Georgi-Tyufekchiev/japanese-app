@@ -98,6 +98,12 @@ export default function KanjiDetailScreen() {
   const [showStrokeNumbers, setShowStrokeNumbers] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const progressY = useRef(0);
+  // Where "Readings in words" starts and where each of its groups sits in it, for the hero's readings to jump to.
+  const readingsY = useRef(0);
+  const groupY = useRef(new Map<string, number>());
+  // The header shows the kanji only once the big glyph has scrolled away (it would say the same thing twice).
+  const glyphBottom = useRef(0);
+  const [titleShown, setTitleShown] = useState(false);
 
   // Reload on every focus: returning from the sentence editor or list sheet must show their changes.
   useFocusEffect(
@@ -147,6 +153,14 @@ export default function KanjiDetailScreen() {
   const scrollToProgress = useCallback(() => {
     scrollRef.current?.scrollTo({ y: Math.max(0, progressY.current - Spacing.md), animated: !reducedMotion });
   }, [reducedMotion]);
+  const scrollToReading = useCallback(
+    (key: string) => {
+      const y = groupY.current.get(key);
+      if (y === undefined) return;
+      scrollRef.current?.scrollTo({ y: Math.max(0, readingsY.current + y - Spacing.md), animated: !reducedMotion });
+    },
+    [reducedMotion],
+  );
 
   if (!current || !details) {
     return (
@@ -162,9 +176,8 @@ export default function KanjiDetailScreen() {
     );
   }
 
-  const { rows: readingGroups, alsoRead } = splitReadingGroups(
-    groupWordsByReading(details.onyomi, details.kunyomi, details.words, WORDS_PER_READING),
-  );
+  const allReadingGroups = groupWordsByReading(details.onyomi, details.kunyomi, details.words, WORDS_PER_READING);
+  const { rows: readingGroups, alsoRead } = splitReadingGroups(allReadingGroups);
   const kanjiId = String(details.id);
   const stackHero = fontScale > STACK_HERO_FONT_SCALE;
 
@@ -187,7 +200,14 @@ export default function KanjiDetailScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen
         options={{
+          // `title` stays the kanji, so a page opened from here still says ‹ 国.
           title: details.literal,
+          headerTitle: ({ children }) =>
+            titleShown ? (
+              <Text style={[styles.headerTitle, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.label}>
+                {children}
+              </Text>
+            ) : null,
           headerRight: () => (
             <Pressable
               onPress={scrollToProgress}
@@ -201,10 +221,25 @@ export default function KanjiDetailScreen() {
           ),
         }}
       />
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          const shown = event.nativeEvent.contentOffset.y > glyphBottom.current;
+          setTitleShown((was) => (was === shown ? was : shown));
+        }}
+      >
         {/* Hero: the kanji, what it means, how it is read */}
         <FadeIn style={[styles.hero, stackHero && styles.heroStacked]}>
-          <View style={[styles.glyphBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View
+            style={[styles.glyphBox, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onLayout={(event) => {
+              const { y, height } = event.nativeEvent.layout;
+              glyphBottom.current = Spacing.md + y + height;
+            }}
+          >
             {showStrokeNumbers ? (
               <KanjiGlyph strokePaths={details.strokePaths} strokeStarts={details.strokeStarts} size={156} />
             ) : (
@@ -226,9 +261,9 @@ export default function KanjiDetailScreen() {
             <Text style={[styles.meanings, { color: colors.text }]} lineBreakStrategyIOS="push-out">
               {details.meanings.join(', ')}
             </Text>
-            <View style={styles.heroReadings}>
-              <HeroReadings type="on" readings={details.onyomi} />
-              <HeroReadings type="kun" readings={details.kunyomi} />
+            <View>
+              <HeroReadings type="on" groups={allReadingGroups} onJump={scrollToReading} />
+              <HeroReadings type="kun" groups={allReadingGroups} onJump={scrollToReading} />
             </View>
             <View style={styles.heroChips}>
               {details.jlpt ? (
@@ -284,17 +319,25 @@ export default function KanjiDetailScreen() {
           </View>
         ) : null}
 
-        <Section title="Readings in words">
-          {readingGroups.map((group) => (
-            <ReadingRow
-              key={`${group.type}:${group.reading ?? ''}`}
-              group={group}
-              literal={details.literal}
-              onOpenWord={openWord}
-            />
-          ))}
-          <AlsoRead groups={alsoRead} />
-        </Section>
+        <View
+          onLayout={(event) => {
+            readingsY.current = event.nativeEvent.layout.y;
+          }}
+        >
+          <Section title="Readings in words">
+            {readingGroups.map((group) => (
+              <View
+                key={groupKey(group)}
+                onLayout={(event) => {
+                  groupY.current.set(groupKey(group), event.nativeEvent.layout.y);
+                }}
+              >
+                <ReadingRow group={group} literal={details.literal} onOpenWord={openWord} />
+              </View>
+            ))}
+            <AlsoRead groups={alsoRead} />
+          </Section>
+        </View>
 
         {details.lookalikes.length > 0 ? (
           <Section title="Lookalikes">
@@ -497,25 +540,63 @@ function Chip({ label, color, textColor }: { label: string; color: string; textC
   );
 }
 
+/** A reading group's key: its row in "Readings in words" and the hero's link to it. */
+function groupKey(group: ReadingGroup): string {
+  return `${group.type}:${group.reading ?? ''}`;
+}
+
 /**
- * On or kun readings beside the glyph, in their own colours (on blue, kun green) so the two are easy
- * to tell apart; kun okurigana (after the dot) is dimmed.
+ * On or kun readings beside the glyph, for a glance: the same readings as "Readings in words" (one per reading, in its
+ * notation there), in their own colours (on blue, kun green); kun okurigana (after the dot) is dimmed. A reading with
+ * example words jumps to them; one with none (the "Also read" line) is quiet and not a link.
  */
-function HeroReadings({ type, readings }: { type: 'on' | 'kun'; readings: string[] }) {
+function HeroReadings({
+  type,
+  groups,
+  onJump,
+}: {
+  type: 'on' | 'kun';
+  groups: ReadingGroup[];
+  onJump: (key: string) => void;
+}) {
   const { colors } = useTheme();
   const accent = type === 'on' ? colors.indigoText : colors.sageText;
+  const readings = groups.filter((group) => group.type === type && group.reading);
   return (
     <View style={styles.heroReadingRow}>
-      <Text style={[styles.heroReadingType, { color: accent }]}>{READING_TYPE_LABELS[type]}</Text>
+      <View style={styles.heroReadingSlot}>
+        <Text style={[styles.heroReadingType, { color: accent }]}>{READING_TYPE_LABELS[type]}</Text>
+      </View>
       <View style={styles.heroReadingList}>
-        {readings.length === 0 ? <Text style={[styles.heroReading, { color: colors.textSecondary }]}>—</Text> : null}
-        {readings.map((reading) => {
+        {readings.length === 0 ? (
+          <View style={styles.heroReadingSlot}>
+            <Text style={[styles.heroReading, { color: colors.textSecondary }]}>—</Text>
+          </View>
+        ) : null}
+        {readings.map((group) => {
+          const reading = group.reading ?? '';
           const [stem, okurigana] = reading.replace(/-/g, '〜').split('.');
-          return (
-            <Text key={reading} style={[styles.heroReading, { color: accent }]}>
+          const linked = group.words.length > 0;
+          const text = (
+            <Text style={[styles.heroReading, { color: linked ? accent : colors.textSecondary }]}>
               {stem}
               {okurigana ? <Text style={{ color: colors.textSecondary }}>{okurigana}</Text> : null}
             </Text>
+          );
+          return linked ? (
+            <Pressable
+              key={groupKey(group)}
+              onPress={() => onJump(groupKey(group))}
+              accessibilityRole="button"
+              accessibilityLabel={`${readingLabel(reading)}, show its words`}
+              style={({ pressed }) => [styles.heroReadingSlot, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            >
+              {text}
+            </Pressable>
+          ) : (
+            <View key={groupKey(group)} style={styles.heroReadingSlot}>
+              {text}
+            </View>
           );
         })}
       </View>
@@ -564,6 +645,7 @@ function ReadingRow({ group, literal, onOpenWord }: ReadingRowProps) {
               conjugation={word.conjugation}
               fontSize={Type.lg}
               highlight={literal}
+              highlightColor={group.type === 'special' ? undefined : accent}
               style={styles.wordRuby}
             />
             <Text style={[styles.wordMeaning, { color: colors.textSecondary }]} numberOfLines={2}>
@@ -619,6 +701,10 @@ const styles = StyleSheet.create({
     gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
+  headerTitle: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.button,
+  },
   headerButton: {
     width: 44,
     height: 44,
@@ -659,9 +745,6 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontWeight: '600',
   },
-  heroReadings: {
-    gap: Spacing.xs,
-  },
   heroChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -682,17 +765,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.sm,
   },
+  // Each reading is a 44 pt row, so the links are full-size targets that never overlap.
+  heroReadingSlot: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   heroReadingType: {
     fontFamily: Fonts.kanji,
     fontSize: Type.sm,
-    paddingTop: Spacing.xs,
   },
   heroReadingList: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     columnGap: Spacing.md,
-    rowGap: 2,
   },
   heroReading: {
     fontFamily: Fonts.ui,

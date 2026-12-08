@@ -22,6 +22,21 @@ What has never been checked at all is listed in work-plan.md section 4.
       holds only lesson notes (or is empty), so restoring would erase your data, and changes nothing (the Today counts are the same afterwards)
       and takes no safety copy; cancelling the file picker takes none either (the safety copy is made only once a file is accepted, just before it is applied).
 
+**2.25.0** (8 December 2026; Kanji tab and kanji page polish)
+- [ ] JLPT colours: N5 blue, N4 indigo, N3 violet, N2 plum, N1 pink, in the rings, the card strips, the filter chips and
+      the kanji page's chip; none looks like a box colour (orange, amber, gold, teal, green) or red. Light and dark.
+- [ ] Your progress: one "N kanji started" line (no "on the stairs" row, no "Started per level"); the boxes are bars,
+      the fullest box the tallest, no digits inside; an empty box is a thin line and still opens its kanji.
+- [ ] Under Tricky kanji, an **All kanji · 2 780** heading starts the grid ("Matching kanji" with a filter); tapping a
+      ring or a bar scrolls to it.
+- [ ] Cards: readings read おおきい, ひとつ, でる (no dot); no bookmark; with a JLPT filter on, no strip on top.
+- [ ] Kanji page: the readings beside the glyph are the same as the sections below; one with words jumps to them, one
+      without is grey. 音 (C) / 訓 (J) unchanged.
+- [ ] Example words: the kanji is blue under 音, green under 訓; the toggle is an empty circle, a green check once known
+      (also on the breakdown's cards).
+- [ ] The header is empty at the top of a kanji page and shows the kanji once the glyph scrolls away; a word opened
+      from the page still has ‹ 国 as its back button.
+
 **2.19.0** (30 November 2026; speaking reduced to cards answered aloud, Swift pruned, so look at the IPA workflow first)
 - [ ] The navigation panel has no Speak row; Settings → Speech has **Answer cards aloud** and no Speaking test.
 - [ ] A word page, a kanji page's example words, a saved line and the breakdown show only the speaker, no mic.
@@ -94,7 +109,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **Study** runs the writing review, then **Continue to flashcards**.
 - [ ] Quiet rows only when they have something: Tricky kanji · N (opens Tricky kanji), Back up. No lesson block,
       grammar reminder, saved-lines row or breakdown row.
-- [ ] Filled buttons (the Today card's Study, the Kanji tab's chips, the box staircase) look as before:
+- [ ] Filled buttons (the Today card's Study, the Kanji tab's chips, the box bars) look as before:
       white text on indigo, sage and vermilion.
 
 **Tama's journey** (`docs/journey.md`)
@@ -121,9 +136,8 @@ What has never been checked at all is listed in work-plan.md section 4.
       Lessons, `/kanji/lists` opens Lists).
 
 **Kanji tab**
-- [ ] Search by kanji, kana, romaji and English; **Filter** chips update the grid; bookmarks mark kanji in
-      a list. There is no Lists button (Lists are under Words); **Tricky kanji · N** is a quiet amber row under the box
-      ladder when there are any.
+- [ ] Search by kanji, kana, romaji and English; **Filter** chips update the grid. There is no Lists button (Lists are under Words); **Tricky kanji · N** is a quiet amber row under the box
+      bars when there are any.
 - [ ] **Select** → several kanji → **Add to list** → **＋ New list…**: the keyboard comes up and the list is
       created.
 - [ ] Kanji page: readings, words, note, lists; **Practice Stroke Order** draws smoothly.
@@ -295,7 +309,7 @@ What has never been checked at all is listed in work-plan.md section 4.
       end (box, I know this kanji, lists). The word page's sections have no boxes.
 - [ ] Buttons: Pass / Fail / Reveal and the four flashcard ratings read easily; **Hard** has dark text on amber.
       Small coloured text (errors, readings, chips, links) reads easily in light mode.
-- [ ] The box staircase and chips: Starting is orange, Familiar amber, Confident olive gold; no box looks red. The
+- [ ] The box bars and chips: Starting is orange, Familiar amber, Confident olive gold; no box looks red. The
       same colours in Onigi Reader's chips.
 - [ ] Writing tools: Grid, Ghost and Pencil show "on" with a filled pill, not only a colour.
 - [ ] Settings → Larger Text at the largest size: a writing review still shows Reveal, then Pass / Fail, below the
