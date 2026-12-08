@@ -315,8 +315,8 @@ Like the lyrics view in Spotify or Apple Music, next to the video:
 Tried in the learner's Chrome, signed in, on YOASOBI 夜に駆ける (catalog id 1490256995). Apple Music comes before
 LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API the player uses.
 
-- **Storefront**: use the account's storefront (`MusicKit.getInstance().storefrontCountryCode`, `bg` for this
-  learner), not the one in the URL. On `music.apple.com/jp/…` the player plays 90-second previews
+- **Storefront**: use the account's storefront (`MusicKit.getInstance().storefrontCountryCode`, the
+  learner's country), not the one in the URL. On `music.apple.com/jp/…` the player plays 90-second previews
   (`previewOnly: true`) and every lyrics request fails. The adapter warns the learner when the two differ.
 - **What the player fetches** (amp-api, the page's own fetch, seen by a MAIN-world `fetch` hook as for YouTube's
   timedtext):

@@ -82,26 +82,86 @@ Onigi Reader is a WXT / React extension in [`reader/`](reader/) that runs KanjiA
   the shared breakdown. It can also use an optional local AI (Ollama, off by default) that only translates lines
   that have no English, and marks those translations ✦.
 
-## Running it
+## Installing
 
-You need Node.js 22.5 or later (the tests use `node:sqlite`).
+There is no App Store or Chrome Web Store version: you build both apps yourself, for free.
 
-**KanjiApp** is meant to be installed.
-- A GitHub Actions workflow ([`.github/workflows/ios-unsigned-ipa.yml`](.github/workflows/ios-unsigned-ipa.yml),
-  run by hand) builds an unsigned `.ipa` on a cloud Mac, so no Mac is needed.
-- You sign and install it with a free Apple ID through [SideStore](https://sidestore.io).
-- [docs/ios-sideload.md](docs/ios-sideload.md) walks through it.
+### KanjiApp on the iPhone or iPad
 
-**Onigi Reader**:
+You need a GitHub account, a free Apple ID, and a Windows or Mac computer once, to set up SideStore. No Mac is
+needed for the build.
+
+1. **Fork** this repository on GitHub. The build runs in your fork, and a public fork gets its build minutes free.
+2. **Build.** In your fork, open **Actions → iOS unsigned IPA → Run workflow** on `main`. It builds an unsigned
+   `.ipa` on a cloud Mac in about 20–30 minutes.
+3. **Download.** On the iPhone, open the finished run in Safari (signed in to GitHub), download the
+   `KanjiApp-<version>-build-<N>` artifact, and unzip it in the Files app.
+4. **Install SideStore** once from the computer, following [docs.sidestore.io](https://docs.sidestore.io). Turn on
+   **Developer Mode** on the iPhone (Settings → Privacy & Security).
+5. **Install KanjiApp.** In SideStore, go to **My Apps → +** and pick the `.ipa`. If it asks about extensions,
+   choose **Keep**: they are the widgets.
+6. **Every 7 days**, open SideStore and tap **Refresh All**. If you miss a refresh, the app won't open until you
+   refresh it, but your data is kept.
+
+To update, run the workflow again and install the new `.ipa` over the old one; your data is kept. A free Apple ID
+allows three sideloaded apps, and SideStore, KanjiApp and its widgets use all three.
+
+The full walk-through, with troubleshooting, is in [docs/ios-sideload.md](docs/ios-sideload.md). Widgets:
+[docs/widgets.md](docs/widgets.md).
+
+### Onigi Reader in Chrome
+
+You need [Node.js](https://nodejs.org) 22.5 or later, [Git](https://git-scm.com) and Google Chrome.
 
 ```sh
+git clone https://github.com/Georgi-Tyufekchiev/japanese-app.git
+cd japanese-app
 npm install
 npm --prefix reader install
-npm run reader:build            # then load reader/.output/chrome-mv3 as an unpacked extension
+npm run reader:build
 ```
 
-**The dictionary.** `assets/dict.db` is committed, so you only need to rebuild it to change the dictionary. The build
-downloads its sources (cached in `.etl-cache/`) and takes a few minutes:
+1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose
+   `reader/.output/chrome-mv3`.
+2. Study opens by itself the first time. After that, click the extension's toolbar icon to open it. On YouTube and
+   Netflix, the overlay appears over Japanese subtitles.
+3. **To update**, run `git pull` and `npm run reader:build`, then press the reload arrow on the extension's card.
+
+Removing the extension deletes its data, so keep backups: Study's **Data** page can copy one to a folder every day.
+
+**Optional extras** (they make the build larger):
+
+- **A better breakdown:** UniDic's morphological analysis, and people's and place names. This downloads a few
+  hundred MB into `.etl-cache/`:
+
+  ```sh
+  npm run parser:fetch -- --only=2.1.2
+  npm run parser:load -- 2.1.2
+  npm run parser:build
+  npm run names:build
+  npm run reader:build
+  ```
+
+- **AI translations** for lines that have no English: install [Ollama](https://ollama.com), run
+  `ollama pull gemma4:e4b` (or `gemma4:26b` if you have the memory), and set the `OLLAMA_ORIGINS` environment
+  variable to the address shown in the Reader's **Settings → Set up Ollama**. Then restart Ollama and turn the AI on
+  in Settings. Lines it translates are marked ✦.
+
+### Moving your data between devices
+
+- **iPhone and iPad:** turn on **Settings → Sync** on both. They sync whenever both apps are open on the same Wi-Fi
+  ([docs/sync.md](docs/sync.md)).
+- **Phone and PC, over Wi-Fi:** in KanjiApp, turn on **Settings → Onigi Reader**. It shows an address such as
+  `192.168.1.23:8765`. Type that address once into Onigi Reader under **Data → Link with KanjiApp**, and allow
+  Chrome's local-network prompt. They sync whenever KanjiApp is open at home. The link has no pairing and no
+  encryption, so use it only on a network you trust.
+- **With files:** export a backup on one device and **Merge** it on the other (KanjiApp: Settings → Backup). Merging
+  combines the data; **Restore** replaces it.
+
+## Building the dictionary
+
+`assets/dict.db` is committed, so you only need to rebuild it to change the dictionary. The build downloads its
+sources (cached in `.etl-cache/`) and takes a few minutes:
 
 ```sh
 npm run db:build

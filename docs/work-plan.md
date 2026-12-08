@@ -14,8 +14,7 @@ Consolidated on 18 November 2026.
   the tag `reader-final`). Shared code is changed in place, and KanjiApp never imports from `reader/`.
 - **A plan of several steps** is run by a managing Fable session that hands one step at a time to a subagent, with the
   step's model and effort. The manager checks each step and reports; it doesn't build. Independent steps may run in parallel (the learner, 19 November 2026); steps touching the same files run in sequence, and each commits only its own files.
-- **A single step** can start from its key: `.\scripts\session.ps1 -List` (`scripts\sessions.psd1`, the source steps
-  of `docs/later.md` 5). Otherwise: "Step <X>. Read docs/work-plan.md and the step's doc; work in this folder; follow
+- **A single step** starts with: "Step <X>. Read docs/work-plan.md and the step's doc; work in this folder; follow
   the token rules."
 - **Models**: Opus 5.5 for spikes, design docs, security and AI work; Sonnet 5.5 for building to a written design;
   Haiku 5.5 for version bumps and doc lines.

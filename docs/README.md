@@ -53,7 +53,8 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 
 ## Files, not docs
 
-- `pc-garden-art/`: painted plates and HTML sheets the PC art (Tama, Yuki, the old garden scene) was drawn from.
+- `pc-garden-art/`: the HTML sheets the PC art was drawn from (`tama.dc.html`: Tama and Yuki; `scene.dc.html`: the
+  scene's palette, time of day and weather).
 - `vocabulary/`: the learner's Minna no Nihongo word lists (Japanese and JMdict English only), used by the course
   presets and read by `queries.integration.test.js`. Leave them in place. The annotated notes version is local only.
 - Local and gitignored: `pics/`, `pc-design-review/` (the review's screenshots), backup files.
