@@ -10,6 +10,7 @@ import { addMarked, addTrack, isUnread, UNREAD_MAX_LINES, unreadCount, unreadFil
 const unknown = (text: string, name?: boolean): Piece => ({ kind: 'unknown', text, start: 0, furigana: [], ...(name ? { name: { readings: [], kinds: [] } } : {}) }) as Piece;
 const sound = (text: string): Piece => ({ kind: 'unknown', text, start: 0, furigana: [], sound: true }) as Piece;
 const word = (cut?: true): Piece => ({ kind: 'word', text: '夜', start: 0, furigana: [], match: { word: { id: 1 }, steps: [] }, alternatives: [], ...(cut ? { cut } : {}) }) as unknown as Piece;
+const at = (piece: Piece, start: number): Piece => ({ ...piece, start }) as Piece;
 const line = (text: string, ...pieces: Piece[]) => ({ text, kanji: {}, pieces }) as SentenceBreakdown;
 
 describe('the lines the breakdown could not read (Study → Data)', () => {
@@ -21,6 +22,26 @@ describe('the lines the breakdown could not read (Study → Data)', () => {
     expect(isUnread(line('a', sound('うっ')))).toBe(false);
     expect(isUnread(line('a', word()))).toBe(false);
     expect(isUnread(null)).toBe(false);
+  });
+
+  it('does not list the words of the show (terms), and still lists the same text where it is not one', () => {
+    const terms = new Set(['ヒョンニム', '羂索']);
+    expect(isUnread(line('a', unknown('ヒョンニム')), terms)).toBe(false);
+    expect(isUnread(line('a', unknown('ヒョンニム')))).toBe(true);
+    expect(isUnread(line('a', unknown('ユンギョル')), terms)).toBe(true);
+    // A name the breakdown split into two unknown pieces is one term.
+    expect(isUnread(line('a', at(unknown('羂'), 0), at(unknown('索'), 1)), terms)).toBe(false);
+    expect(isUnread(line('a', at(unknown('羂'), 0), at(unknown('索'), 3)), terms)).toBe(true);
+    // A cut word still counts, and the reason leaves the term out.
+    expect(isUnread(line('a', unknown('ヒョンニム'), word(true)), terms)).toBe(true);
+    expect(unreadReason(line('a', at(unknown('ヒョンニム'), 0), at(unknown('あいう'), 6)), terms)).toBe('unknown あいう');
+  });
+
+  it('keeps a track lines without its terms when given them', () => {
+    const terms = new Set(['ヒョンニム']);
+    const lines = [line('一', unknown('ヒョンニム')), line('二', unknown('ヒョンニム')), line('三', unknown('あいう'))];
+    expect(addTrack({}, 'a', lines, terms)['a'].found).toEqual(['三']);
+    expect(addTrack({}, 'a', lines)['a'].found).toEqual(['一', '二', '三']);
   });
 
   it('keeps one entry per line per source, and a track read again replaces its own but not the marked lines', () => {

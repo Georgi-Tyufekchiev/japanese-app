@@ -1,11 +1,12 @@
 import { browser } from 'wxt/browser';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
+import { termPieceIndexes } from '@/utils/showTerms';
 
 /**
  * The lines the breakdown could not read, from what the learner watched (docs/breakdown.md 7.6): a worklist for the
  * next round of spoken-line fixes. Per source ("site:video id"), the lines with a Japanese piece no dictionary word
- * covers (not a name or a sound, 7.6.1) or a word whose edge falls inside a morpheme (`cut`), each with why, plus the
+ * covers (not a name, a sound or a term of the show, 7.6.1, 7.6.5) or a word whose edge falls inside a morpheme (`cut`), each with why, plus the
  * lines the learner marked with "Looks wrong".
  * Subtitle text, so it stays on this PC (a cache in pcStorage.ts, never in the PC file) and is capped.
  */
@@ -32,15 +33,24 @@ type LinePiece = SentenceBreakdown['pieces'][number];
 const unread = (piece: LinePiece) => piece.kind === 'unknown' && !piece.name && !piece.sound && JAPANESE.test(piece.text);
 const cut = (piece: LinePiece) => piece.kind === 'word' && piece.cut === true;
 
-/** Whether the breakdown fell short on this line: an unknown piece of Japanese (a name or a sound is not one) or a cut word. */
-export function isUnread(line: SentenceBreakdown | null): boolean {
+/** The pieces of a line that are unread, less those that make up a term of the show (ヒョンニム, 羂索; 7.6.5). */
+function unreadPieces(line: SentenceBreakdown, terms?: ReadonlySet<string>): LinePiece[] {
+  const termed = termPieceIndexes(line.pieces, terms);
+  return line.pieces.filter((piece, i) => unread(piece) && !termed.has(i));
+}
+
+/**
+ * Whether the breakdown fell short on this line: an unknown piece of Japanese (a name, a sound or a term of the show,
+ * `terms`, is not one) or a cut word.
+ */
+export function isUnread(line: SentenceBreakdown | null, terms?: ReadonlySet<string>): boolean {
   if (!line) return false;
-  return line.pieces.some((piece) => unread(piece) || cut(piece));
+  return line.pieces.some(cut) || unreadPieces(line, terms).length > 0;
 }
 
 /** Why a line is unread, as the download writes it: "unknown 結 界; cut 術". */
-export function unreadReason(line: SentenceBreakdown): string {
-  const unknown = line.pieces.filter(unread).map((piece) => piece.text);
+export function unreadReason(line: SentenceBreakdown, terms?: ReadonlySet<string>): string {
+  const unknown = unreadPieces(line, terms).map((piece) => piece.text);
   const cuts = line.pieces.filter(cut).map((piece) => piece.text);
   return [unknown.length > 0 ? `unknown ${unknown.join(' ')}` : '', cuts.length > 0 ? `cut ${cuts.join(' ')}` : ''].filter(Boolean).join('; ');
 }
@@ -68,11 +78,11 @@ const without = (store: UnreadLines, source: string): UnreadLines => Object.from
 const touched = (store: UnreadLines, source: string, value: UnreadSource): UnreadLines => ({ ...without(store, source), [source]: value });
 
 /** The store with one track's unreadable lines found (a track read again replaces its own; the marked ones stay). */
-export function addTrack(store: UnreadLines, source: string, lines: readonly (SentenceBreakdown | null)[]): UnreadLines {
+export function addTrack(store: UnreadLines, source: string, lines: readonly (SentenceBreakdown | null)[], terms?: ReadonlySet<string>): UnreadLines {
   const reasons = new Map<string, string>();
   for (const line of lines) {
     const text = line?.text.trim();
-    if (line && text && isUnread(line) && !reasons.has(text)) reasons.set(text, unreadReason(line));
+    if (line && text && isUnread(line, terms) && !reasons.has(text)) reasons.set(text, unreadReason(line, terms));
   }
   const found = [...reasons.keys()];
   const why = Object.fromEntries(reasons);
@@ -134,9 +144,9 @@ export async function readUnread(): Promise<UnreadLines> {
 }
 
 /** Notes a broken-down track's unreadable lines for `source`; storage failures are ignored (it is a convenience). */
-export async function recordUnread(source: string, lines: readonly (SentenceBreakdown | null)[]): Promise<void> {
+export async function recordUnread(source: string, lines: readonly (SentenceBreakdown | null)[], terms?: ReadonlySet<string>): Promise<void> {
   try {
-    await browser.storage.local.set({ [UNREAD_KEY]: addTrack(await readUnread(), source, lines) });
+    await browser.storage.local.set({ [UNREAD_KEY]: addTrack(await readUnread(), source, lines, terms) });
   } catch {
     // Nothing to do: the list just doesn't learn from this track.
   }

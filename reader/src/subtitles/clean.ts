@@ -1,8 +1,11 @@
+import { spokenText } from '@/utils/subtitleText';
+
 import type { Cue } from './types';
 
 /**
  * Subtitle text made ready for the breakdown (docs/pc-reader.md 6.5), the same for every site and file format:
- * - a speaker label at the start of a line, （太郎）, becomes a label, not text
+ * - a speaker label at the start of a line, （太郎）, becomes a label, not text; so do the tags after a dialogue dash,
+ *   -（部員）うわぁ-（新崎）ほな, and a row that is only a bracket, （携帯電話のバイブレーター), is a sound (utils/subtitleText.ts)
  * - sound descriptions, ［拍手］ 〔笑〕 （笑） (ドアの音), and ♪ marks are left out of the breakdown but kept to show
  * - a reading in brackets right after kanji, 漢字(かんじ), becomes a reading hint (and leaves the text)
  * - line breaks inside a cue are joined (with a space only between two Latin letters or digits)
@@ -84,7 +87,14 @@ export function cleanLine(raw: string, ruby: Cue['ruby'] = []): CleanLine {
     sounds.push(match[0]);
     return '';
   });
-  let label: string | null = null;
+  // Speaker tags after a dialogue dash and rows of nothing but a bracket (utils/subtitleText.ts, breakdown.md 7.6.5).
+  const spoken = spokenText(t.text);
+  if (spoken.text !== t.text) {
+    const kept = t.from;
+    t = { text: spoken.text, from: spoken.from.map((at) => kept[at]) };
+    sounds.push(...spoken.captions);
+  }
+  let label: string | null = spoken.tags.length > 0 ? spoken.tags.join('・') : null;
   // Only at the start of a row: （おかあさん） right after kanji is a reading, but a row that opens with brackets names
   // its speaker (closed captions give each row its own, and a sound taken out above can leave the label on row 2). A
   // name has Japanese in it; (door slams) is a description. The first speaker is the line's label.

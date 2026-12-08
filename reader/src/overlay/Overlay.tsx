@@ -6,12 +6,13 @@ import { patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
 import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names';
 import { stripRuby } from '@/utils/ruby';
 import type { Piece } from '@/utils/sentence';
+import { termPieceIndexes } from '@/utils/showTerms';
 
 import { useFollowMusic } from '../lyrics/follow';
 import { lineOnVideoShown } from '../lyrics/onVideo';
 import { useLyrics } from '../lyrics/store';
 import { useSongsUi } from '../lyrics/ui';
-import { gloss } from '../ui/gloss';
+import { gloss, TERM_LABEL } from '../ui/gloss';
 import { ShortcutList } from '../ui/ShortcutList';
 import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
 import { RubyText } from '../ui/RubyText';
@@ -133,6 +134,8 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
   // The line's grammar, under the word's card; one opens in its place (← back), for this word only.
   const [grammar, setGrammar] = useState<{ piece: number; pattern: GrammarPattern } | null>(null);
   const patterns = useMemo(() => patternsInLine(line.pieces), [line]);
+  const terms = useOverlay((s) => s.terms);
+  const isTerm = useMemo(() => termPieceIndexes(line.pieces, terms).has(pieceIndex), [line, terms, pieceIndex]);
   // The line's own English (the video's track or the song's translation, never the AI's), when it is shown: the sense
   // it shows comes first (Q11, docs/breakdown.md 7.8).
   const english = useOverlay((s) => (s.englishShown && s.popup ? (s.english[s.popup.cue] ?? null) : null));
@@ -189,6 +192,13 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
           <p className="popup-head">{piece.text}</p>
           <p className="popup-meaning" lang="en">
             sound
+          </p>
+        </>
+      ) : isTerm ? (
+        <>
+          <p className="popup-head">{piece.text}</p>
+          <p className="popup-meaning" lang="en">
+            {TERM_LABEL}
           </p>
         </>
       ) : (

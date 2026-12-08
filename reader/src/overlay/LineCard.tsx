@@ -3,10 +3,13 @@ import { useEffect, useMemo, useState } from 'react';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import { patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
+import { termPieceIndexes } from '@/utils/showTerms';
 
 import { LineTranslation } from '../ai/LineTranslation';
+import { TERM_LABEL } from '../ui/gloss';
 import { GrammarCard, GrammarRow } from './GrammarCard';
 import { player } from './player';
+import { useOverlay } from './store';
 import { markUnread, UNREAD_OTHER } from './unreadLines';
 import type { LineJoin } from './useLineJoin';
 
@@ -117,7 +120,15 @@ export function LineCard({ line: own, english: ownEnglish, song, join }: { line:
   const whole = join?.shown ? join.joined : null;
   const line = whole ?? own;
   const english = whole && join ? join.english : ownEnglish;
-  const cards = useMemo(() => sentenceCards(line.pieces, { song, phrases: line.phrases }), [line, song]);
+  const terms = useOverlay((s) => s.terms);
+  const cards = useMemo(() => {
+    // A phrase headed by one of the show's own words says so, in place of "not in the dictionary".
+    const termAt = termPieceIndexes(line.pieces, terms);
+    return sentenceCards(line.pieces, { song, phrases: line.phrases }).map((card) => ({
+      ...card,
+      phrases: card.phrases.map((phrase) => (termAt.has(phrase.first) && line.pieces[phrase.first].kind === 'unknown' ? { ...phrase, label: TERM_LABEL } : phrase)),
+    }));
+  }, [line, song, terms]);
   const patterns = useMemo(() => patternsInLine(line.pieces), [line]);
   const [open, setOpen] = useState<GrammarPattern | null>(null);
   if (cards.length === 0) return null;

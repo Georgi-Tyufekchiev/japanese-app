@@ -751,6 +751,53 @@ references, waiting for the learner's check, `docs/work-plan.md`).
 - **Left**: ん for の (部屋ん中), んじゃなく, こっから (ここから), あんかけ (in kana, no corpus use), names UniDic doesn't
   tag (レジィ, 羂索, 漏瑚), kanji outside the app's set (沐, 祓, 鵺, 髙), and katakana shouting (ヲ殺ス).
 
+### 7.6.5 Captions and the show's own words (8 December 2026)
+
+From the third `watched-lines.txt` (313 lines of a drama) and the second (anime): two caption problems that are not the
+breakdown's fault.
+- **Speaker tags and caption rows** (`utils/subtitleText.ts`, shared code, `spokenText(raw)`):
+  - A tag is a bracket holding Japanese right after a dialogue dash (`-（部員）うわぁ-（新崎）ほな`; dashes - ‐ – — ― － ─).
+    It leaves the text, the dash stays, and the names are `tags`; `parts` is the speech split at the tagged dashes and
+    line breaks. 秋紀 was 秋 + 紀=?, 新崎 was cut.
+  - A row of nothing but brackets with Japanese (`（携帯電話のバイブレーター）`, `-（大河）-（リン）`) is a caption: it
+    leaves the text and is listed in `captions`. A cue with nothing spoken left is `captionOnly`.
+  - Not touched: 〈…〉 (text on a screen or a phone, spoken), brackets without Japanese (`(door slams)`, the cleaning's
+    sounds), a bracket inside speech, a row's first bracket with no dash (`（大河）うん`, the reader's label).
+  - `from` gives each kept unit's offset in the raw text, so readings follow (`clean.ts`).
+  - Used in `reader/src/subtitles/clean.ts` (`cleanLine`, so every site and file): the tags become the card's label
+    (`新崎・秋紀`), the caption rows `sounds` (shown dimmed); the breakdown never sees either, and a caption-only cue
+    is an empty text, never an unread line. Before, a caption row of 12 characters or fewer became a speaker label.
+- **The show's own words** (`utils/showTerms.ts`, shared code, `showTerms(lines)`): over one track (or one source), an
+  unread stretch (neighbouring `unknown` pieces with no name or sound, so 羂 + 索 is one) of kanji, or of two or more
+  katakana, met in at least 2 different cues is a term.
+  - Never: a katakana stretch that starts with ー or a small kana (ッス of ウイッス), one that repeats (ハハハハッ,
+    ジャジャ, チャッチャッ), or one touching a kanji or katakana word piece (元 + カノ, バケット + リスト). A single
+    kana is no term. Kanji of any length count (堯, 髙, 沐).
+  - `isUnread(line, terms)` (`reader/src/overlay/unreadLines.ts`) skips a term; `addTrack` and `recordUnread` take
+    `terms`. The reader keeps them in the overlay store (`terms`, made after each batch of `readTrack`, no new field
+    on `Piece`).
+  - Labelled "show word", like "name" and "sound": the word popup (`Popup`, `Overlay.tsx`) and the line card's phrase
+    label (`LineCard.tsx`, in place of "not in the dictionary (a name?)"); `gloss(piece, isTerm)`. Study's pieces do
+    not know the track's terms and read as before.
+- **`lyrics.parser-eval.js`**: cleans each line with `spokenText` first (caption-only lines are skipped, counted), treats
+  each `lyrics*.txt` / `watched*.txt` as one source for terms, lists them apart (`TERMS:`; `=term` with `SHOW_ALL`; `CAPTIONS:` and
+  one `UNREAD file: n of m lines, k only a cut word` line per file are new). `LYRICS_EVAL_OUT=name.txt` writes beside
+  `.etl-cache/lyrics-eval.txt` instead of over it.
+- **Measured** (77 speaker tags and 2 caption-only lines taken out over all files; 32 terms; unread lines of the six files, D2's work in the tree as it was):
+  | file | before (8 Dec, start) | the tree then, no 7.6.5 | tags and captions | with terms |
+  |---|---|---|---|---|
+  | watched-lines (3) | 304 of 313 | 247 of 313 | 236 of 310 | 206 of 310 (43 only a cut word) |
+  | watched-lines (2) | 148 of 435 | 140 of 435 | 123 of 435 | 80 of 435 (41 only a cut word) |
+  | watched-lines | - | 9 of 52 | - | 9 of 52 |
+  Top terms: 沐×9 羂索×8 ヒョンニム×8 レジィ×6 ケータリング×6 髙×5 満×5 ドルゥヴ×5 タッコムタン×5 ファイティン×4 堯×3
+  鵺×3 彌×3 ユンギョル×3 ムルケ×3.
+- **Doubtful** (real words a dictionary lacks, now hidden as terms): ケータリング ×6, カルパッチョ, プレゼン, アメ, ウチ;
+  single kanji that are parts of names (満 of 満象, 契 of 再契象, 条 悟 of 五条 悟, 黄 of 黄鶴洞, 耶 of 香耶). A pure
+  function can't tell a loanword the dictionary lacks from a Korean word; a word that is wrongly hidden still reads
+  "show word" in the popup, so it is seen, and only a show that says it twice hides it.
+- Left: the lines of (3) with an unread Japanese piece are mostly laughs and breaths (ハァハァハァ, え～っと, ウ～ン)
+  and cut words, for 7.6.1 and the analysis.
+
 ### 7.7 The whole sentence across lines (Q10)
 
 A lyric line or a Netflix cue is often half a sentence.

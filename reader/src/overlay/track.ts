@@ -7,6 +7,7 @@ import { apiClient } from '../db/apiClient';
 import { applyReadingHints } from '../subtitles/hints';
 import type { Cue } from '../subtitles/types';
 import { patternsInLine } from '@/utils/grammarPatterns';
+import { showTerms } from '@/utils/showTerms';
 import { recordGrammarTrack } from './grammarTally';
 import { loadMined } from './mine';
 import { player } from './player';
@@ -33,7 +34,7 @@ function counts(knowledge: Record<number, string>, ids: number[]) {
 
 /** Breaks down a newly loaded track; `isCurrent` says whether the video is still the same when each answer comes. */
 export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => boolean): Promise<void> {
-  useOverlay.setState({ status: { kind: 'reading', lines: cues.length, asr }, lines: cues.map(() => null), knowledge: {}, popup: null, explained: null });
+  useOverlay.setState({ status: { kind: 'reading', lines: cues.length, asr }, lines: cues.map(() => null), knowledge: {}, terms: new Set<string>(), popup: null, explained: null });
   // The lines of this video mined before show ✓ (one request, beside the breakdown); without them ＋ still works.
   void loadMined(isCurrent).catch(() => undefined);
   try {
@@ -45,7 +46,8 @@ export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => bool
         const lines = [...s.lines];
         // The file's own readings (漢字(かんじ), ruby) win over the dictionary's guesses (breakdown.md 2).
         broken.forEach((line, i) => (lines[start + i] = applyReadingHints(line, cues[start + i].ruby)));
-        return { lines };
+        // The show's own words (docs/breakdown.md 7.6.5): what the track so far says again and again, unread.
+        return { lines, terms: showTerms(lines) };
       });
     }
     const ids = wordIdsOf(useOverlay.getState().lines);
@@ -59,7 +61,7 @@ export async function readTrack(cues: Cue[], asr: boolean, isCurrent: () => bool
       const lines = useOverlay.getState().lines;
       void recordTrack(key, lines);
       // The lines the breakdown could not read go to Study → Data's list (breakdown.md 7.6).
-      void recordUnread(key, lines);
+      void recordUnread(key, lines, useOverlay.getState().terms);
       // The grammar met is worked out in idle slices, so reading a long track never holds the video.
       void recordGrammarTrack(key, lines, patternsInLine);
     }

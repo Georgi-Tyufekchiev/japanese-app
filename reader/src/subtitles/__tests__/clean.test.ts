@@ -37,6 +37,23 @@ describe('cleanLine (pc-reader.md 6.5)', () => {
     expect(cleanLine('足音(あしおと)がした')).toMatchObject({ text: '足音がした', sounds: [] });
   });
 
+  it('takes the speaker tags after a dialogue dash out, to show them as the label (utils/subtitleText.ts)', () => {
+    expect(cleanLine('-（部員）うわぁ キッツ～-（部員）かわいそう')).toMatchObject({ text: '-うわぁ キッツ～-かわいそう', label: '部員', sounds: [] });
+    expect(cleanLine('-（新崎）ほな 行くわ-（秋紀）あっ ウイッス')).toMatchObject({ text: '-ほな 行くわ-あっ ウイッス', label: '新崎・秋紀' });
+    expect(cleanLine('-（男性）へえ～\n-（伊藤）なっ？')).toMatchObject({ text: '-へえ～-なっ？', label: '男性・伊藤' });
+  });
+
+  it('keeps a row of only a bracket out of the text, as a sound to show', () => {
+    expect(cleanLine('（携帯電話のバイブレーター）')).toEqual({ text: '', label: null, sounds: ['（携帯電話のバイブレーター）'], ruby: [] });
+    expect(cleanLine('（クローゼットの開閉音）\n誰だ？')).toMatchObject({ text: '誰だ？', label: null, sounds: ['（クローゼットの開閉音）'] });
+    expect(cleanLine('〈それってユンギョルの見解でしょ〉')).toMatchObject({ text: '〈それってユンギョルの見解でしょ〉', label: null });
+  });
+
+  it('moves the readings with the text when a tag comes out', () => {
+    expect(cleanLine('-（秋紀）漢字(かんじ)', [])).toMatchObject({ text: '-漢字', ruby: [{ start: 1, end: 3, reading: 'かんじ' }] });
+    expect(cleanLine('-（秋紀）漢字', [{ start: 5, end: 7, reading: 'かんじ' }])).toMatchObject({ ruby: [{ start: 1, end: 3, reading: 'かんじ' }] });
+  });
+
   it('takes a katakana reading in round brackets as a hint too', () => {
     expect(cleanLine('本気(マジ)だよ')).toMatchObject({ text: '本気だよ', ruby: [{ start: 0, end: 2, reading: 'マジ' }] });
   });

@@ -28,6 +28,8 @@ interface OverlayState {
   lines: (SentenceBreakdown | null)[];
   /** The learner's knowledge of every word in the track (KanjiApp's new / learning / known). */
   knowledge: Record<number, WordKnowledge>;
+  /** The show's own words in this track (utils/showTerms.ts): unread katakana or kanji met in two or more lines. */
+  terms: ReadonlySet<string>;
   furigana: FuriganaMode;
   /** The subtitle file the learner gave for this video, with its timing correction in ms (positive: later); null = the site's own track. */
   file: { name: string; offsetMs: number } | null;
@@ -76,6 +78,7 @@ export const useOverlay = create<OverlayState>(() => ({
   cues: [],
   lines: [],
   knowledge: {},
+  terms: new Set<string>(),
   furigana: 'unknown',
   file: null,
   index: -1,
