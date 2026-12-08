@@ -1,6 +1,6 @@
 {
   "name": "kanjiapp",
-  "version": "2.26.1",
+  "version": "2.26.2",
   "license": "GPL-3.0-or-later",
   "main": "expo-router/entry",
   "dependencies": {
