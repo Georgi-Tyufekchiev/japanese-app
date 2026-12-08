@@ -22,7 +22,7 @@ What has never been checked at all is listed in work-plan.md section 4.
       holds only lesson notes (or is empty), so restoring would erase your data, and changes nothing (the Today counts are the same afterwards)
       and takes no safety copy; cancelling the file picker takes none either (the safety copy is made only once a file is accepted, just before it is applied).
 
-**2.25.0** (8 December 2026; Kanji tab and kanji page polish)
+**2.26.0** (8 December 2026; Kanji tab and kanji page polish)
 - [ ] JLPT colours: N5 blue, N4 indigo, N3 violet, N2 plum, N1 pink, in the rings, the card strips, the filter chips and
       the kanji page's chip; none looks like a box colour (orange, amber, gold, teal, green) or red. Light and dark.
 - [ ] Your progress: one "N kanji started" line (no "on the stairs" row, no "Started per level"); the boxes are bars,

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { BottomTabBar, Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
 import { Pressable, type ColorValue } from 'react-native';
-import { BookOpen, GraduationCap, House, Languages, RefreshCcw, Settings, type LucideIcon } from 'lucide-react-native';
+import { BookOpen, ChartColumn, GraduationCap, House, Languages, RefreshCcw, Settings, type LucideIcon } from 'lucide-react-native';
 
 import { MenuButton } from '@/components/navigation/MenuButton';
 import { NavDrawer } from '@/components/navigation/NavDrawer';
@@ -33,6 +33,13 @@ function renderTabBar(props: BottomTabBarProps) {
     </>
   );
 }
+
+/**
+ * The bottom bar's VoiceOver label ("Review, tab, 5 of 5"). The navigator counts every route, and Stats sits in the
+ * panel only (its bar item is collapsed), so the position is told here; the panel's own rows have their labels.
+ */
+const BAR_TABS = 5;
+const barLabel = (name: string, position: number) => `${name}, tab, ${position} of ${BAR_TABS}`;
 
 /** The menu button, on each tab's first page (pages further in have their back button there). */
 const menuButton = () => <MenuButton />;
@@ -69,6 +76,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Today',
+          tabBarAccessibilityLabel: barLabel('Today', 1),
           tabBarIcon: tabIcon(House),
           headerLeft: menuButton,
           headerRight: () => (
@@ -95,6 +103,7 @@ export default function TabLayout() {
         name="lessons"
         options={{
           title: 'Lessons',
+          tabBarAccessibilityLabel: barLabel('Lessons', 2),
           headerShown: false,
           tabBarIcon: tabIcon(GraduationCap),
         }}
@@ -103,6 +112,7 @@ export default function TabLayout() {
         name="kanji"
         options={{
           title: 'Kanji',
+          tabBarAccessibilityLabel: barLabel('Kanji', 3),
           headerShown: false,
           tabBarIcon: tabIcon(BookOpen),
         }}
@@ -111,13 +121,33 @@ export default function TabLayout() {
         name="words"
         options={{
           title: 'Words',
+          tabBarAccessibilityLabel: barLabel('Words', 4),
           headerShown: false,
           tabBarIcon: tabIcon(Languages),
         }}
       />
       <Tabs.Screen
         name="review/index"
-        options={{ title: 'Review', tabBarIcon: tabIcon(RefreshCcw), headerLeft: menuButton }}
+        options={{
+          title: 'Review',
+          tabBarAccessibilityLabel: barLabel('Review', 5),
+          tabBarIcon: tabIcon(RefreshCcw),
+          headerLeft: menuButton,
+        }}
+      />
+      {/*
+        Stats is in the side panel (iPad column, iPhone drawer) but not the iPhone's bottom bar. `href: null` would
+        hide it from the panel too (the navigator drops hidden routes from the tab bar's state and redirects away from
+        one), so the bar's item is collapsed instead; the route stays in the state the panel navigates by.
+      */}
+      <Tabs.Screen
+        name="stats"
+        options={{
+          title: 'Stats',
+          tabBarIcon: tabIcon(ChartColumn),
+          headerLeft: menuButton,
+          tabBarItemStyle: { display: 'none' },
+        }}
       />
     </Tabs>
   );

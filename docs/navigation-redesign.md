@@ -141,6 +141,8 @@ and label in `indigoText` (the uikit column filled the whole row solid indigo, t
   screen edge (swipe-back keeps it). A tab opens at once; a page opens once the drawer has gone. The case against a
   drawer above still holds; this one only adds a second way in, and the learner judges it on the IPA.
 
+**Stats (2.25.0).** The panel's Study group has a sixth row, Stats (`app/(tabs)/stats.tsx`, after Review), in the iPad column and the iPhone drawer only: the iPhone's bottom bar keeps its five tabs (the Stats item is collapsed with `tabBarItemStyle: { display: 'none' }`; `href: null` would also drop the route from the state the panel navigates by). See `stats.md`.
+
 ## 6. What did not change
 
 Review, the sessions, drills, writing surfaces and the journey; Onigi Reader (it talks to the phone over the link

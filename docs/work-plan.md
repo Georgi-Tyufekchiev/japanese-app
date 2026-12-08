@@ -45,7 +45,7 @@ Consolidated on 18 November 2026.
 
 ## 2. Built
 
-**KanjiApp** (2.23.0 built, to install; 2.14.0 is the last recorded as installed):
+**KanjiApp** (2.25.0 built, to install; 2.14.0 is the last recorded as installed):
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
   the practice sheet (docs/rules.md 5).
 - **Flashcards**: FSRS-6, queues Writing / Kanji / Words, card styles, English → Japanese cards for My words with their own memory,
@@ -264,7 +264,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.22.0 | reference pages: Making questions and Connectors expanded (か / も / でも table, Answering, endings by job, Which one? tables, new starters); new Particles, Giving & receiving, Sentence endings and Verb forms pages (your own verb); each item shows its lesson, dimmed past yours; the breakdown links question words and starters to their page; Counters & numbers expanded | built, to install; rebuild Onigi Reader |
 | KanjiApp 2.23.0 | Number listening: Listen on Counters & numbers (numbers, prices, times, whole dates, counters, how long; typed on a keypad; nothing logged) | built, to install; rebuild Onigi Reader |
 | KanjiApp 2.24.0 | grammar diagrams on pattern pages and sheets, and on the こそあど, Particles and Sentence endings pages; は and へ are said わ and え on Particles | built, to install; rebuild Onigi Reader |
-| KanjiApp 2.25.0 | Kanji tab and kanji page polish: JLPT levels in a cool ramp (no green, teal or red, so a level never looks like a box or a miss), the boxes as bars by count, no repeated totals, an All kanji heading, readings without KANJIDIC's dot, no list bookmarks on cards, the hero's readings jump to their words, the known toggle an empty circle until known, the header's kanji once the glyph scrolls away | to build |
+| KanjiApp 2.25.0 | Stats page in the side panel: keeping up (study calendar), next 14 days, is it sticking, where it slips | built |
+| KanjiApp 2.26.0 | Kanji tab and kanji page polish: JLPT levels in a cool ramp (no green, teal or red, so a level never looks like a box or a miss), the boxes as bars by count, no repeated totals, an All kanji heading, readings without KANJIDIC's dot, no list bookmarks on cards, the hero's readings jump to their words, the known toggle an empty circle until known, the header's kanji once the glyph scrolls away | to build |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
@@ -274,7 +275,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | Onigi Reader 0.13.0 | the same reference pages and lesson labels as KanjiApp 2.22.0; a word card links question words and starters to their page | built, to rebuild |
 | Onigi Reader 0.14.0 | Number listening, as KanjiApp 2.23.0 | built, to rebuild |
 | Onigi Reader 0.15.0 | the same grammar diagrams as KanjiApp 2.24.0 | built, to rebuild |
-| Onigi Reader 0.16.0 | the JLPT colours of KanjiApp 2.25.0 (N4 chips now white text, N5 dark ink) | to rebuild |
+| Onigi Reader 0.16.0 | the JLPT colours of KanjiApp 2.26.0 (N4 chips now white text, N5 dark ink) | to rebuild |
 
 To release:
 - **Onigi Reader**: bump `reader/package.json`.
