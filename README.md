@@ -36,7 +36,8 @@ Onigi Reader is a WXT / React extension in [`reader/`](reader/) that runs KanjiA
 
 **Dictionary.**
 - The 2,780 Jōyō and Jinmeiyō kanji: readings, meanings, stroke order, radicals, components and lookalikes.
-- About 40,000 JMdict words with furigana, example sentences, pitch accent, synonyms and antonyms.
+- About 103,000 JMdict words with furigana, example sentences, pitch accent, synonyms and antonyms. The
+  23,000 common ones are drilled; the rest are there for search, lists and the breakdown.
 - Search accepts kanji, kana, romaji and English.
 
 **Words and grammar.**
