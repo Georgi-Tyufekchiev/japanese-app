@@ -725,6 +725,35 @@ describe('JMdict words', () => {
     ]);
   });
 
+  it('adds unranked words written only in kana: loanwords of three letters or more, interjections, ほな', () => {
+    const kana = (seq, reb, pos, misc = '') => entry(seq, '', `<r_ele><reb>${reb}</reb></r_ele>`, `<sense><pos>&${pos};</pos>${misc}<gloss>x</gloss></sense>`);
+    const xml = [
+      kana(40, 'バケット', 'n'), // a loanword: kept
+      kana(41, 'プレゼン', 'n', '<misc>&abbr;</misc>').replace('<gloss>x</gloss>', '<pos>&vs;</pos><gloss>x</gloss>'),
+      kana(42, 'ファイティン', 'int'),
+      entry(43, '', '<r_ele><reb>よいしょ</reb></r_ele><r_ele><reb>ヨイショ</reb></r_ele>', '<sense><pos>&int;</pos><gloss>x</gloss></sense>'),
+      kana(44, 'さてさて', 'int'),
+      kana(45, 'ほな', 'conj'),
+      kana(46, 'ミル', 'n'), // two letters: would swallow pieces of other words
+      kana(47, 'セ', 'n'),
+      kana(48, 'これ', 'int'),
+      kana(49, 'んじゃ', 'int'), // starts with ん: そんなんじゃ keeps its pieces
+      kana(50, 'もういい', 'int'), // ends like a phrase
+      kana(51, 'ほなな', 'conj'), // only ほな itself, and an interjection
+      kana(52, 'バレット', 'n', '<misc>&obs;</misc>'), // obsolete
+      kana(53, 'ノーカット', 'exp'), // an expression
+    ].join('\n');
+    const kept = parseJmdictWords(xml, () => false, new Map(), undefined, new Set());
+    expect(kept.map((w) => [w.id, w.word, w.common])).toEqual([
+      [4099, 'バケット', false],
+      [4199, 'プレゼン', false],
+      [4299, 'ファイティン', false],
+      [4399, 'よいしょ', false],
+      [4499, 'さてさて', false],
+      [4599, 'ほな', false],
+    ]);
+  });
+
   it('adds common words written in kana, with id ent_seq * 100 + 99', () => {
     expect(common.map((w) => [w.id, w.word, w.conjugation])).toEqual([
       [100, '開く', 'v5k'],

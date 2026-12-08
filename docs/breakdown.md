@@ -842,6 +842,37 @@ breakdown's fault.
 - Left: the lines of (3) with an unread Japanese piece are mostly laughs and breaths (ハァハァハァ, え～っと, ウ～ン)
   and cut words, for 7.6.1 and the analysis.
 
+### 7.6.6 Kana-only words (8 December 2026)
+
+Subtitle lines still failed on JMdict entries written only in kana that no gate let in (no keb, so `isOpenEntry` never saw
+them; no rank, no corpus use, no inflection): loanwords (バケット ×13 lines, ケータリング ×6, ラムネ ×4, バゲット,
+カルパッチョ, ビーツ, プレゼン, バイブレーター) and spoken words (よいしょ, ファイティン, うっす, ほな). The reader showed an
+unknown katakana run as a "show word" (7.6.5); these are real words.
+- **`isKanaOnlyOpen`** (`scripts/etl/jmdict.js`): a kana-only entry whose first sense is not archaic, obsolete, rare or an
+  expression is kept when it has
+  - a katakana reading of three or more letters and a first sense that is a noun (also する-noun, adjectival noun) or an
+    interjection; or
+  - a hiragana interjection of three or more letters, not starting with ん (んじゃ took a piece from そんなんじゃ) and not
+    ending like a phrase (a sentence-final particle, past た, です, ます: もういい, やるな, そうなんです stay their
+    pieces); or ほな (the one two-letter spoken word, a conjunction).
+  Shorter ones stay out (ミ, ド, セ, カブ, これ, それ, つ, ても would swallow pieces of other words; 322 katakana nouns of
+  two letters or fewer).
+- **Tried** (words added, dict.db, `breakdown:eval` recall / precision / complete from 92.6 / 84.9 / 58.9%; the
+  base 103,338 words, 82.0 MB):
+  - a, katakana nouns and interjections of any length, no hiragana: +31,482, 93.0 MB, 92.7 / 84.9 / 59.1;
+  - b, a plus hiragana interjections and conjunctions of any length: +31,681, 93.1 MB, 92.7 / 84.9 / 59.1;
+  - c1, a with katakana only when listed by Kanjium or four letters or more: +30,402, 92.7 MB, same; c2, four letters or
+    more: +29,555, 92.4 MB, same (both leave ビーツ and ウッス out);
+  - kept: three letters or more, interjections only in hiragana, with the ん and phrase-ending cuts: +31,151, 92.9 MB,
+    92.7 / 84.9 / 59.1. Every figure is the same, so the cuts were chosen on what they swallow, not on the eval.
+- **Measured**: every listed word is now in `words` (バケット is a spelling of バゲット's entry and of its own;
+  よいしょ, うっす via おいっす's entry). `qualityBaseline.json` unchanged. `card-parse`: 79 of 7,279 sentences changed;
+  of the 35 whose pieces changed, 34 right (ハヤシライス, スウェットシャツ, ちんこ, アイライナー, バイバイ, シカトする),
+  1 wrong (アインシュタイン → アイ + ン + シュタイン: the new word シュタイン cuts a katakana run that was whole before);
+  44 label-only, 8 read, all better (カマンベール, イグアナ, スキルを were "not in the dictionary"; ペリー, アラン lose
+  their name label and read as a topic). Watched lines unread: (3) 174 → 132 of 310, (2) 66 → 63 of 435; the show terms
+  ケータリング, ファイティン, カルパッチョ, プレゼン, グラニテブラスト, スンデクッパ are no longer terms.
+
 ### 7.7 The whole sentence across lines (Q10)
 
 A lyric line or a Netflix cue is often half a sentence.
