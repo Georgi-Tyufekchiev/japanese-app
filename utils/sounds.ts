@@ -14,6 +14,18 @@ const BIG_VOWELS = 'あいうえおアイウエオ';
 const SMALL = /[ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ]/;
 /** Where a stutter breaks off before the word starts again (ど… どうして, わ、わたし). */
 const STUTTER_BREAK = /^[…‥、,\s]+$/u;
+/** Two hiragana that can be a cry standing alone: the second a vowel, わ or a small kana (ぐわ, へえ, ぎゃ, うぉ). */
+const CRY_OF_TWO = /^[ぁ-ゖ][あいうえおわぁぃぅぇぉゃゅょゎ]$/;
+
+/**
+ * A sound's shape (`isSoundShape`, or up to three morae ending as one does: あちゃー), or one kana, or two with a cry's
+ * second kana (`CRY_OF_TWO`; ギャ, ぐわ).
+ */
+const cryShaped = (text: string) =>
+  isSoundShape(text) ||
+  (ALL_KANA.test(text) && morae(text) <= 3 && /[っッーんンぁぃぅぇぉァィゥェォ]$/.test(text)) ||
+  /^[ぁ-ゖァ-ヺ]$/.test(text) ||
+  CRY_OF_TWO.test(text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)));
 
 const big = (text: string) => text.replace(/[ぁぃぅぇぉァィゥェォ]/g, (c) => BIG_VOWELS[SMALL_VOWELS.indexOf(c)]);
 /** Morae: the characters that are not small kana (ちょっ is two, ギャ one). */
@@ -22,7 +34,8 @@ const morae = (text: string) => Array.from(text).filter((c) => !SMALL.test(c)).l
 /**
  * Whether the text looks like a sound on its own (without where it stands): ん or っ alone or repeated (ん, っっ, んー);
  * one to three kana ending in っ, ー, ん or a small vowel (うっ, くうっ, げほっ, ちょっ, どぉ); one vowel or ん repeated (うう,
- * ううっ, うぅ, んん); katakana with a vowel or ー three times over (ギャアアア).
+ * ううっ, うぅ, んん); laughter, one kana said over and over (ハハハハッ, うほほ); katakana with a vowel or ー three times
+ * over (ギャアアア).
  */
 export function isSoundShape(text: string): boolean {
   if (!ALL_KANA.test(text)) return false;
@@ -30,6 +43,8 @@ export function isSoundShape(text: string): boolean {
   if (/^[んン]+[ーっッ]*$/.test(text) || /^[っッ]+$/.test(text)) return true;
   if (chars.length <= 3 && /[っッーんンぁぃぅぇぉァィゥェォ]$/.test(text)) return true;
   if (/^([あいうえおアイウエオんン])\1+[ーっッ]*$/.test(big(text))) return true;
+  // Laughter: a kana (with its small kana) said over and over, perhaps after another (ハハハハッ, フフフフッ, フゥフゥフゥ, うほほ).
+  if (chars.length >= 3 && /^[ぁ-ゖァ-ヺ]?([ぁ-ゖァ-ヺ][ぁぃぅぇぉゃゅょァィゥェォャュョ]?)\1+[ーっッぁぃぅぇぉァィゥェォ]*$/.test(text)) return true;
   return /^[ァ-ヺー]+$/.test(text) && /([アイウエオー])\1{2,}/.test(big(text));
 }
 
@@ -53,7 +68,8 @@ function taggedInterjection(piece: Unknown, morphemes: readonly Morpheme[]): boo
 /** Whether an unknown piece at `at` is a sound, judged with the pieces around it. */
 function isSound(pieces: readonly Piece[], at: number, morphemes: readonly Morpheme[] | undefined): boolean {
   const piece = pieces[at] as Unknown;
-  if (morphemes && taggedInterjection(piece, morphemes)) return true;
+  // UniDic's interjections that are words (ほな "well then", さあ) are not sounds: only those with a sound's shape.
+  if (morphemes && taggedInterjection(piece, morphemes) && cryShaped(piece.text)) return true;
   if (!ALL_KANA.test(piece.text)) return false;
   const before = pieces[at - 1];
   const after = pieces[at + 1];
@@ -70,8 +86,9 @@ function isSound(pieces: readonly Piece[], at: number, morphemes: readonly Morph
   const length = Array.from(piece.text).length;
   const fits = length < 3 || (isEdge(before) && !/[ぁぃぅぇぉァィゥェォ]$/.test(piece.text));
   if (apart && fits && isSoundShape(piece.text)) return true;
-  // One or two hiragana standing alone (う!!, ぐわ!!, ぎゃ！); katakana alone is more often a name (レジィ!!).
-  if (isEdge(before) && isEdge(after) && length <= 2 && /^[ぁ-ゖ]+$/.test(piece.text)) return true;
+  // One or two hiragana standing alone (う!!, ぐわ!!, ぎゃ！, へえ); katakana alone is more often a name (レジィ!!). Two only
+  // with a cry's second kana, a vowel, わ or a small kana: ほな ("well then", Kansai) and other words cut short are not.
+  if (isEdge(before) && isEdge(after) && (length === 1 ? /^[ぁ-ゖ]$/ : CRY_OF_TWO).test(piece.text)) return true;
   // A stutter: ど… どうして.
   if (morae(piece.text) <= 2 && after?.kind === 'punctuation' && STUTTER_BREAK.test(after.text)) {
     let next = at + 1;

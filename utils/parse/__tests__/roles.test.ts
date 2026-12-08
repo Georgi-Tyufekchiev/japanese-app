@@ -34,3 +34,22 @@ describe('annotatePieces: cut words (docs/breakdown.md 7.6)', () => {
     expect(annotatePieces([{ ...word('夜', 3), kind: 'unknown' }], morphemes)[0].cut).toBeUndefined();
   });
 });
+
+describe('annotatePieces: a split the morpheme agrees with (docs/breakdown.md 7.6.4)', () => {
+  it('leaves uncut what splitAgrees excuses, and only that morpheme', () => {
+    const morphemes = [morpheme('仕事帰り', 0, ['名詞', '普通名詞']), morpheme('夜空', 4, ['名詞'])];
+    const pieces = [word('仕事', 0), word('帰り', 2), word('夜', 4)];
+    const agrees = (m: Morpheme) => m.surface === '仕事帰り';
+    expect(annotatePieces(pieces, morphemes, agrees).map((p) => p.cut)).toEqual([undefined, undefined, true]);
+    expect(annotatePieces(pieces, morphemes).map((p) => p.cut)).toEqual([true, true, true]);
+  });
+
+  it('hands splitAgrees the pieces inside the morpheme', () => {
+    const seen: string[][] = [];
+    annotatePieces([word('仕事', 0), word('帰り', 2)], [morpheme('仕事帰り', 0, ['名詞'])], (_, inside) => {
+      seen.push(inside.map((p) => p.text));
+      return true;
+    });
+    expect(seen[0]).toEqual(['仕事', '帰り']);
+  });
+});

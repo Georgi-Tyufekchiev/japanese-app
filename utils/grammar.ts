@@ -3,7 +3,7 @@
  * gloss of は or でしょう says little to a learner. Entries are matched as written in the sentence.
  */
 
-export type GrammarKind = 'particle' | 'copula' | 'ending' | 'conjunction';
+export type GrammarKind = 'particle' | 'copula' | 'ending' | 'conjunction' | 'greeting';
 
 export interface GrammarEntry {
   text: string;
@@ -84,6 +84,7 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('copula', 'なら', 'if it is / as for', 'Conditional after nouns (明日[あした]なら: if it is tomorrow).'),
   entry('copula', 'である', 'is (written)', 'Literary だ, used in essays and newspapers.'),
   entry('copula', 'っす', 'is (casual です)', 'Clipped です, said by younger speakers, often to seniors (そうっす: yes, that is right).'),
+  entry('copula', 'ッス', 'is (casual です)', 'Clipped です written in katakana, said by younger speakers, often to seniors (いいッスね: nice!).'),
   entry('copula', 'じゃん', '…, right? / you know', 'Casual じゃないか: points something out (言[い]ったじゃん: I told you!).'),
   entry('copula', 'じゃないか', "isn't it? / come on", "Points something out or reproaches (約束[やくそく]したじゃないか: you promised, didn't you!)."),
   // Sentence endings and explanations
@@ -95,10 +96,16 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('ending', 'んでしょ', 'it is that, isn’t it (casual)', 'Casual んでしょう (好[す]きなんでしょ).'),
   entry('ending', 'んだろう', 'it must be that', 'Plain んでしょう: a guess about the reason (忙[いそが]しいんだろう: he must be busy).'),
   entry('ending', 'んだろ', 'it must be that (casual)', 'Casual んだろう, often checking (分[わ]かってんだろ: you know that, right?).'),
+  entry('ending', 'んす', 'explanation (casual んです)', 'Clipped んです, said by younger speakers (そうなんすね: so that is how it is).'),
+  entry('ending', 'んス', 'explanation (casual んです)', 'Clipped んです in katakana, said by younger speakers (思[おも]ってたんスか: you thought that?).'),
   entry('ending', 'んじゃない', 'isn’t it that', 'Casual んじゃないですか: suggests or softly asks (行[い]くんじゃない?: aren’t you going?).'),
   entry('ending', 'ましょう', "let's", "Let's … (polite volitional), after a verb stem."),
   entry('ending', 'ください', 'please (give)', 'After a noun + を: please give me (水[みず]をください). After a て-form: please do.'),
   entry('ending', 'もん', 'because (casual)', 'Gives a reason, often like an excuse (だって眠[ねむ]いもん: but I am sleepy!).'),
+  // Greetings
+  ...['うっす', 'ういっす', 'おっす', 'おいっす', 'ウッス', 'ウイッス', 'オッス', 'オイッス'].map((text) =>
+    entry('greeting', text, 'hey / yes, sir (rough)', 'A rough greeting, mostly between young men (hey, yo); also the answer "yes, sir, understood" (押忍[おす], in martial-arts clubs).'),
+  ),
   // Conjunctions at the start of a clause
   entry('conjunction', 'そして', 'and then', 'Joins sentences in sequence.'),
   entry('conjunction', 'それから', 'after that', 'And then / besides.'),

@@ -67,6 +67,9 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
     ['乙骨憂太の心を解かす', '乙=乙 骨=骨 憂太=name: の 心=心 を 解かす=解かす'],
     ['私ハ!!鉄ノ味ガ好キダ!!', '私=私 ハ=? 鉄=鉄 ノ=? 味=味 ガ=? 好=好 キダ=?'],
     ['ケンは去年アメリカに行った', 'ケン=name: は 去年=去年 アメリカ=アメリカ に 行った=行く'],
+    // 7.6.4: an interjection UniDic tags needs a sound's shape (ほな is "well then"); laughter is a sound.
+    ['ほな 俺ら行くわ', 'ほな=? 俺ら=俺ら 行く=行く わ=わ'],
+    ['ハハハハッ…', 'ハハハハッ=sound'],
   ])('sounds and names: %s', async (text, expected) => {
     const [line] = await breakDownTexts([text], hybrid);
     const shown = line.pieces
@@ -74,6 +77,24 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
       .map((p) => p.text + (p.kind === 'word' ? `=${p.match.word.word}` : p.kind === 'unknown' ? (p.name ? `=name:${p.name.readings[0] ?? ''}` : p.sound ? '=sound' : '=?') : ''))
       .join(' ');
     expect(shown).toBe(expected);
+  });
+
+  // A split the morpheme agrees with is not cut (docs/breakdown.md 7.6.4): a compound UniDic has and the dictionary hasn't,
+  // the last word running on with its ending; a command and its よ; the past and its って; a proper noun. A wrong split
+  // stays cut (変 + わん for 変わん).
+  it.each([
+    ['いえ 仕事帰りだったんで', '仕事 帰り'],
+    ['俺は ゴミ捨ててから帰るんで', 'ゴミ 捨てて'],
+    ['褒め言葉', '褒め 言葉'],
+    ['〈それなら 頑張れよ〉', '頑張れ'],
+    ['〈もう分かったって！〉', '分かった って'],
+  ])('does not cut %s', async (text, words) => {
+    const [line] = await breakDownTexts([text], hybrid);
+    for (const word of words.split(' ')) expect([word, line.pieces.find((p) => p.text === word)?.cut]).toEqual([word, undefined]);
+  });
+  it('still cuts a wrong split', async () => {
+    const [line] = await breakDownTexts(['変わんのに金は必要だろう！'], hybrid);
+    expect(line.pieces.find((p) => p.text === 'わん')?.cut).toBe(true);
   });
 
   // Spoken forms (docs/breakdown.md 7.4) with the analysis too: it read 分かんない as its own word and っ as unknown.

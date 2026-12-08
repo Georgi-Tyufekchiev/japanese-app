@@ -221,7 +221,7 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
       (term) => byTerm.get(term) ?? [],
       (kanji) => guesses.get(kanji) ?? null,
       (prev, next) => pairs.get(`${prev} ${next}`) ?? 0,
-      morphemes ? { morphemes, weights: options.weights } : undefined,
+      morphemes && analyse ? { morphemes, weights: options.weights, analyse } : undefined,
       names.size > 0 ? (term) => names.get(term) : undefined,
     );
     const kanji: Record<string, BreakdownKanji> = {};

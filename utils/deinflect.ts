@@ -94,8 +94,11 @@ const MASU_STEM: [string, FormType, string][] = [
   ['そう', 'adj-na', 'そう: looks like it will'],
 ];
 
-/** "Must": after the plain negative (起きない -> 起きなければならない), as [ending, label]. */
-const MUST: string[] = [
+/**
+ * "Must": after the plain negative (起きない -> 起きなければならない). The ones ending in ない inflect as it does
+ * (戻らないといけなくて, 行かなければならなかった); the polite ones end the form.
+ */
+const MUST_ENDINGS: string[] = [
   'なければならない',
   'なければなりません',
   'なければいけない',
@@ -105,7 +108,18 @@ const MUST: string[] = [
   'なくてはならない',
   'なきゃいけない',
   'なくちゃいけない',
+  'なきゃならない',
+  'なくちゃならない',
+  // ないと + いけない / ならない / だめ: the spoken "must" (戻らないといけない, 行かないとだめ).
+  'ないといけない',
+  'ないといけません',
+  'ないとならない',
+  'ないとだめ',
+  'ないとダメ',
 ];
+
+/** The step of "must" (起きなければならない, 戻らないといけない). */
+const MUST = 'なければならない: must';
 
 /** The step of ざる, ず's form before a noun (〜ざるを得ない). */
 export const ZARU = 'ざる: not (written style, before a noun)';
@@ -329,6 +343,11 @@ function buildRules(): Rule[] {
     }
     // Past + ろう, the past's own "probably", and its clipped ろ in speech: 分かったろ, 殺してたろ, 高かったろう (= ただろう).
     const anyPast = past ?? forms.find((f) => f.key === 'katta')?.written;
+    // An い-adjective's past + り, and so every negative's (見てなかったり, 使わなかったり, 高かったり).
+    if (!past && anyPast) {
+      const change = suffixRule(word, `${anyPast}り`);
+      if (change) add({ ...change, inType: 'final', outType: code, label: 'たり: things like …ing' });
+    }
     for (const end of anyPast ? ['ろう', 'ろ'] : []) {
       const change = suffixRule(word, `${anyPast}${end}`);
       if (change) add({ ...change, inType: 'final', outType: code, label: TARO });
@@ -378,7 +397,9 @@ function buildRules(): Rule[] {
     add({ from: afterTe, to: 'て', inType, outType: 'te', label });
     add({ from: afterDe, to: 'で', inType, outType: 'te', label });
   }
-  for (const must of MUST) add({ from: must, to: 'ない', inType: 'final', outType: 'adj-i', label: 'なければならない: must' });
+  for (const must of MUST_ENDINGS) {
+    add({ from: must, to: 'ない', inType: must.endsWith('ない') ? 'adj-i' : 'final', outType: 'adj-i', label: MUST });
+  }
   // Rough spoken negative: 知らねえ, 分かんねー (= 知らない, 分からない).
   for (const rough of ['ねえ', 'ねー', 'ねぇ']) {
     add({ from: rough, to: 'ない', inType: 'final', outType: 'adj-i', label: 'ねえ: not (rough ない)' });
@@ -453,6 +474,8 @@ export function deinflect(text: string): Deinflection[] {
       const term = current.term.slice(0, current.term.length - rule.from.length) + rule.to;
       // ある's negative is ない: あらない is never a word (あんない is あんな + い…, not ある + んない).
       if (/[あ有在]らない$/.test(term)) continue;
+      // "Must" needs a verb before it: なければならなかった alone is not ある's.
+      if (rule.label === MUST && term === 'ない') continue;
       // じゃん is "isn't it?" (静かじゃん), not じゃない's negative; くん is 君 (田中くん).
       if (rule.label === NN_NEGATIVE && /(じゃ|く)な(い|かった)$/.test(term)) continue;
       const key = `${term}|${rule.outType}`;

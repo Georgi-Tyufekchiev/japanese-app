@@ -108,6 +108,12 @@ describe('deinflect', () => {
     ['行かざる', '行く', 'v5k-s', ['ざる: not (written style, before a noun)']],
     ['行かざるをえなかった', '行く', 'v5k-s', ["ざるを得ない: can't help but … (written style)", 'Past']],
     ['せざるを得ない', 'する', 'vs-i', ["ざるを得ない: can't help but … (written style)"]],
+    // 7.6.4: ないといけない inflects as ない does; たり after any past, the negative's too.
+    ['戻らないといけなくて', '戻る', 'v5r', ['Negative', 'なければならない: must', 'て-form']],
+    ['しないといけません', 'する', 'vs-i', ['Negative', 'なければならない: must']],
+    ['行かなければならなかった', '行く', 'v5k-s', ['Negative', 'なければならない: must', 'Past']],
+    ['使わなかったり', '使う', 'v5u', ['Negative', 'たり: things like …ing']],
+    ['高かったり', '高い', 'adj-i', ['たり: things like …ing']],
   ])('%s -> %s', (text, term, code, steps) => {
     expect(stepsTo(text, term, code)).toEqual(steps);
   });

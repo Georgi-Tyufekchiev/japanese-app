@@ -751,6 +751,50 @@ references, waiting for the learner's check, `docs/work-plan.md`).
 - **Left**: ん for の (部屋ん中), んじゃなく, こっから (ここから), あんかけ (in kana, no corpus use), names UniDic doesn't
   tag (レジィ, 羂索, 漏瑚), kanji outside the app's set (沐, 祓, 鵺, 髙), and katakana shouting (ヲ殺ス).
 
+### 7.6.4 A second show's lines (8 December 2026)
+
+The third `watched-lines.txt` (313 lines of a drama set partly among Koreans): 304 unread after 7.6.1–7.6.3. Shared code;
+claims from standard references, waiting for the learner's check (`docs/work-plan.md`).
+- **Must** (`utils/deinflect.ts`): ないといけない / ないといけません / ないとならない / ないとだめ (ダメ), なきゃならない,
+  なくちゃならない join the "must" endings after the plain negative; those ending in ない inflect as ない does
+  (戻らないといけなくて, 行かなければならなかった). Before, the dictionary's expression ないといけない took the ない and left
+  戻 + ら unread. "Must" alone is never ある's (`なければならなかった` needs a verb before it).
+- **たり after any past**: an い-adjective's past + り, so every negative's too (見てなかったり, 使わなかったり, 高かったり).
+- **A sound needs a sound's shape** (`utils/sounds.ts`): two hiragana alone only with a vowel, わ or a small kana second
+  (ぐわ, へえ, ぎゃ; `CRY_OF_TWO`); an interjection UniDic tags only with that shape or up to three morae ending as a cry
+  does (あちゃー). ほな (Kansai "well then", JMdict 2113470) is no longer a sound; it, うっす and へえ are JMdict words
+  dict.db leaves out (next ETL step, with よいしょ). Laughter is a sound shape: one kana said over and over, perhaps after
+  another (ハハハハッ, フフフフッ, うほほ).
+- **The wave dash as a long mark** (`withLongMarks`, `utils/sentence.ts`): subtitles write ー as ～ (U+FF5E) or 〜 (U+301C).
+  Between kana it is matched as ー, and only there may `saidWithEmphasis` drop it (katakana: before a vowel or ン,
+  サプラ～イズ → サプライズ; hiragana: before any kana, で～す, いきま～す, すご～く, ず～っと). After kana before punctuation or
+  the end it is joined to the piece before (`joinClosingWaves`: へえ～, かな～, まっせ〜). The text is shown as written. A
+  closing ～ matched as ー (or a genuine ー dropped before any kana) was tried and dropped: かな～ became 仮名, ゆーか 床.
+- **っす** (grammar table, `utils/grammar.ts`): ッス beside っす (is, casual です), んす / んス (explanation, casual んです),
+  and a new kind `greeting`: うっす, ういっす, おっす, おいっす and their katakana (hey / yes, sir; JMdict 2262630, 1180540).
+  The card notes a table piece whose meaning says "(casual …)" as a spoken form: "Spoken form: ッス = です (is)."
+- **Speech written in katakana** (`spokenInKatakana`, `readsAsSpeech`): an unread katakana run, not loanword-shaped (ー
+  inside, ヴ, a small vowel that is not the kana before it drawn out: ティ, ファ, ウィ), not a word said twice (バテバテ),
+  three katakana or more, with ヲ, or after a kanji (殺ス), is tried in hiragana (`breakdownTerms` asks for those terms too;
+  with the analysis, UniDic reads the hiragana text, `HybridOptions.analyse`). Kept only if the runs then have no unknown
+  piece, no piece taking kana outside them, no one-mora word, a one-mora particle only inside a run or ヲ (and one piece in
+  three at most), no less common kanji word and no katakana word, some grammar (a particle, an inflection, kana after a
+  kanji), and fewer unread pieces in the line. ナニイッテルンダソンナワケナイダロウ, ヲ殺ス, ヲスル read; ヒョンニム,
+  タッコムタン, カムサハムニダ, バルカン, タリバン, ワンギリ, バテバテ stay as they were. キッツ stays unknown.
+- **Cut words** (`annotatePieces(pieces, morphemes, splitAgrees)`, `utils/parse/roles.ts`; the rule in `utils/sentence.ts`):
+  no `cut` from a morpheme the breakdown splits rightly: a proper noun (乙骨, 新崎); a compound UniDic has whose lemma is no
+  dictionary word, split into words each spelt as the dictionary does or inflected, the last perhaps running on with its
+  ending (仕事 + 帰り, ゴミ + 捨てて, 褒め + 言葉 for 誉め言葉, 結び + 直します; not あん + かけ read あの + かく); a command
+  and its よ (頑張れよ, UniDic's 命令形 頑張れよ); the past and its って (分か|ったって). 変 + わん, いら + してる stay cut.
+- **Measured** (watched lines as written, with the analysis): unread (unknown or cut) in the third file 304 → 239 of 313,
+  in the second 148 → 120 of 435; cut-only lines 38 → 20 and 39 → 17 (7 of the 20 are よいしょ). Sounds in the second file
+  194 → 194, none lost; in the third 27 → 21 (ほな, and ウ～ン / チャ～ン now read as ウーン / チャン; laughter gained). With
+  7.6.5's speaker tags and show terms as well: 174 of 310 and 66 of 435. `breakdown:eval` 92.6 / 84.8 / 58.6% →
+  92.6 / 84.9 / 58.9%. `card-parse`: 18 of 7,279 sentences changed, all read: 15 right (切り上げなければならなかった,
+  働かないといけない, 乗らなきゃならない, しゃべらなくてはならなかった, 覆わないとダメだ, 借りたりしなければいけなくなる),
+  3 label only (かな～ and まっせ〜 with their dash; 大目にみ + なくてはならない "main predicate").
+- Still wrong: へえ～ is へ + え～ (へえ is no dict.db word), よいしょ, デメェ, ハァハァハァ, ひと声, だし巻き.
+
 ### 7.6.5 Captions and the show's own words (8 December 2026)
 
 From the third `watched-lines.txt` (313 lines of a drama) and the second (anime): two caption problems that are not the

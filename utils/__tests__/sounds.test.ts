@@ -73,6 +73,16 @@ describe('sounds in spoken lines (docs/breakdown.md 7.6.1)', () => {
     expect(markSounds(list, [morpheme('あちゃ', 0, ['感動詞', 'フィラー'])])[0]).not.toHaveProperty('sound');
   });
 
+  it('wants a sound’s shape: ほな is a word cut short, laughter is a sound (7.6.4)', () => {
+    expect(sounds(pieces('ほな:u', ' :p', '俺:w'))).toBe('ほな   俺');
+    expect(sounds(pieces('へえ:u', '！:p'))).toBe('へえ! ！');
+    expect(sounds(pieces('ぎゃ:u', '！:p'))).toBe('ぎゃ! ！');
+    const list = pieces('ほな:u', ' :p');
+    expect(markSounds(list, [morpheme('ほな', 0, ['感動詞', '一般'])])[0]).not.toHaveProperty('sound');
+    for (const text of ['ハハハハッ', 'フフフフッ', 'うほほ', 'アタタタ']) expect([text, isSoundShape(text)]).toEqual([text, true]);
+    expect(sounds(pieces('ハハハハッ:u', '…:p'))).toBe('ハハハハッ! …');
+  });
+
   it('leaves names alone', () => {
     const [name] = pieces('うっ:u');
     expect(markSounds([{ ...name, name: { readings: [], kinds: [] } } as Piece])[0]).not.toHaveProperty('sound');

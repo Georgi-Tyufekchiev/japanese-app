@@ -840,6 +840,11 @@ export function sentenceNotes(
     });
     if (old.length > 0) notes.push(`Old form: ${piece.text} → ${old.join('; ')}.`);
   }
+  // Grammar-table pieces that are a clipped spoken form (っす, ッス, んス: docs/breakdown.md 7.6.4).
+  for (const piece of pieces) {
+    const casual = piece.kind === 'grammar' ? /^(.+?) \(casual (.+?)\)$/.exec(piece.grammar.meaning) : null;
+    if (casual) notes.push(`Spoken form: ${piece.text} = ${casual[2]} (${casual[1]}).`);
+  }
 
   // ちゃ / じゃ before ダメ / いけない: the spoken ては / では.
   for (const piece of words) {

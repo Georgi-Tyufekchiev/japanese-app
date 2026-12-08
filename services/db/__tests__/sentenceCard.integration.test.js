@@ -123,6 +123,16 @@ describeIfBuilt('sentence card', () => {
     expect(old.notes).toContain('Old form: 近う → う = old く (adverb).');
   });
 
+  // docs/breakdown.md 7.6.4.
+  it('explains ッス and んス, and ないといけない as must', async () => {
+    const [desu] = await cardsOf('いいッスね');
+    expect(desu.notes).toContain('Spoken form: ッス = です (is).');
+    const [nndesu] = await cardsOf('そう思ってたんスか');
+    expect(nndesu.notes).toContain('Spoken form: んス = んです (explanation).');
+    const [must] = await cardsOf('急に戻らないといけなくて');
+    expect(must.phrases.some((p) => p.text.startsWith('戻らないといけなくて'))).toBe(true);
+  });
+
   // docs/breakdown.md 7.4.
   it('explains past + って, rough い-adjectives and んない, and sees the negative in わかんない', async () => {
     const [even] = await cardsOf('そんなこと言ったって、しょうがないじゃん。');

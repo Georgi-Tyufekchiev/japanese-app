@@ -171,11 +171,18 @@ const FULL_KANA = 'あいうえおか-ぢつ-もやゆよ-ろわ-ゔ';
  * stays a quote), and a long mark or small vowel after an お- or え-row kana as the う / い it stands for (どーして, どー,
  * せんせー, どぉも). Tried only where the text as written is no word.
  */
-function saidWithEmphasis(text: string, closing = false): string[] {
+function saidWithEmphasis(text: string, closing = false, wave = false): string[] {
+  // A wave dash read as ー (`withLongMarks`, `wave`): in katakana dropped before a vowel or ン (サプラ～イズ), in hiragana
+  // before any kana (で～す, いきま～す).
+  if (/^[ァ-ヺー]+$/.test(text)) {
+    const plain = wave ? text.replace(/(?<=[ァ-ヺ])ー+(?=[アイウエオン])/g, '') : text;
+    return plain !== text && plain.length > 0 ? [plain] : [];
+  }
   if (!/[ぁ-ゖ][ーっぁぃぅぇぉ]/.test(text)) return [];
   // A mark at the end, or before a closing っ, is the emphasis the breakdown joins to the word before (おおーっ).
   const plain = text.replace(new RegExp(`(?<=[ぁ-ゖ])[ーぁぃぅぇぉ]+(?=[あいうえおん]|っ[${FULL_KANA}])`, 'g'), '');
   const unstressed = plain.replace(new RegExp(`(?<=[ぁ-ゖ])っ(?=[${FULL_KANA}])(?![たてと])`, 'g'), '');
+  const dropped = wave ? text.replace(new RegExp(`(?<=[ぁ-ゖ])ー+(?=[${FULL_KANA}])`, 'g'), '') : text;
   // Not a long mark that closes the line or comes before a っ: that is a cry drawn out (おおーっ, おおー！). A small ぉ / ぅ
   // after an お-row kana and ぇ / ぃ after an え-row one are that long vowel too (どぉも).
   const long = text.replace(/(?<=[ぁ-ゖ])[ーぁぃぅぇぉ](?!っ)/g, (mark: string, at: number) => {
@@ -183,7 +190,7 @@ function saidWithEmphasis(text: string, closing = false): string[] {
     if (O_ROW.includes(text[at - 1]) && 'ーぉぅ'.includes(mark)) return 'う';
     return E_ROW.includes(text[at - 1]) && 'ーぇぃ'.includes(mark) ? 'い' : mark;
   });
-  return [...new Set([plain, unstressed, long])].filter((t) => t !== text && t.length > 0);
+  return [...new Set([plain, unstressed, long, dropped])].filter((t) => t !== text && t.length > 0);
 }
 
 /** How a dictionary word was matched: as written, by its reading (or that drawn out), or by another of its readings. */
@@ -205,13 +212,77 @@ const TATTE_PARTICLES = new Set(['たって', 'だって']);
 /** The nouns of noun + する verbs: 勉強する -> 勉強. */
 const suruNoun = (term: string) => (term.endsWith('する') && term.length > 2 ? term.slice(0, -2) : null);
 
+const WAVE_DASH = /[～〜]/;
+const KANA = /[ぁ-ゖァ-ヺー]/;
+/**
+ * Subtitles write a long vowel with a wave dash (～ U+FF5E, 〜 U+301C): え～っと, サプラ～イズ, へえ～. Between kana it is
+ * matched as ー (`waves`: the characters, for `saidWithEmphasis`); one character for one, so the pieces keep the text as
+ * written. After kana before punctuation or the end it is joined to the piece before (`joinClosingWaves`).
+ */
+function withLongMarks(text: string): { text: string; waves: Set<number> } {
+  const chars = Array.from(text);
+  const waves = new Set<number>();
+  for (let at = 1; at + 1 < chars.length; at += 1) {
+    if (!WAVE_DASH.test(chars[at]) || !KANA.test(chars[at - 1])) continue;
+    let next = at + 1;
+    while (next < chars.length && WAVE_DASH.test(chars[next])) next += 1;
+    if (next === chars.length || !KANA.test(chars[next])) continue;
+    for (let mark = at; mark < next; mark += 1) {
+      chars[mark] = 'ー';
+      waves.add(mark);
+    }
+  }
+  return { text: chars.join(''), waves };
+}
+
+/** A wave dash after kana, closing a phrase (へえ～, かな～!), joined to the piece before as a long mark is. */
+function joinClosingWaves(pieces: Piece[]): Piece[] {
+  const out: Piece[] = [];
+  for (const piece of pieces) {
+    const before = out[out.length - 1];
+    if (piece.kind === 'punctuation' && WAVE_DASH.test(piece.text) && before && before.kind !== 'punctuation' && KANA.test(before.text.slice(-1))) {
+      out[out.length - 1] = { ...before, text: before.text + piece.text, furigana: [...before.furigana, { text: piece.text }] };
+    } else out.push(piece);
+  }
+  return out;
+}
+
+const SMALL_VOWEL_OF: Record<string, string> = { ァ: 'あ', ィ: 'い', ゥ: 'う', ェ: 'え', ォ: 'お' };
+/**
+ * Katakana shaped like a loanword or a foreign name, never read as speech written in katakana: a long mark inside it, ヴ,
+ * or a small vowel that is not the kana before it drawn out (ティ, ファ, ウィ; ハァ is drawn out).
+ */
+function loanwordShaped(run: string): boolean {
+  if (/[ヴヵヶヷ-ヺ]/.test(run) || /ー(?!ー*$)/.test(run)) return true;
+  const chars = Array.from(run);
+  return chars.some((ch, at) => ch in SMALL_VOWEL_OF && (at === 0 || vowelOf(toHiragana(chars[at - 1])) !== SMALL_VOWEL_OF[ch]));
+}
+/** Runs of katakana, with where they start and end in UTF-16 units. */
+const katakanaRuns = (text: string) => Array.from(text.matchAll(/[ァ-ヺー]+/g), (m) => ({ start: m.index, end: m.index + m[0].length, run: m[0] }));
+/** The text with these runs of katakana in hiragana (the same length). */
+function runsInHiragana(text: string, runs: readonly { start: number; end: number }[]): string {
+  let out = text;
+  for (const { start, end } of runs) out = out.slice(0, start) + toHiragana(out.slice(start, end)) + out.slice(end);
+  return out;
+}
+
 /** Every spelling or reading the dictionary should be asked about for this text. */
 export function breakdownTerms(text: string): string[] {
-  const chars = Array.from(text.normalize('NFC'));
-  const cache = new Map<string, ReturnType<typeof deinflect>>();
+  const { text: written, waves } = withLongMarks(text.normalize('NFC'));
   const terms = new Set<string>();
-  for (const { text: piece } of substrings(chars)) {
-    for (const source of [piece, stylisedKana(piece), ...saidWithEmphasis(piece)]) {
+  // Katakana that may be speech written in katakana (`spokenInKatakana`) is also asked about in hiragana.
+  const spoken = runsInHiragana(written, katakanaRuns(written).filter(({ run }) => !loanwordShaped(run)));
+  for (const line of spoken === written ? [written] : [written, spoken]) addTerms(line, waves, terms);
+  return [...terms];
+}
+
+const hasWave = (waves: ReadonlySet<number>, start: number, end: number) => [...waves].some((at) => at >= start && at < end);
+
+function addTerms(text: string, waves: ReadonlySet<number>, terms: Set<string>): void {
+  const chars = Array.from(text);
+  const cache = new Map<string, ReturnType<typeof deinflect>>();
+  for (const { text: piece, start, end } of substrings(chars)) {
+    for (const source of [piece, stylisedKana(piece), ...saidWithEmphasis(piece, false, hasWave(waves, start, end))]) {
       if (source === null) continue;
       for (const { term } of forms(source, cache)) {
         terms.add(term);
@@ -220,7 +291,6 @@ export function breakdownTerms(text: string): string[] {
       }
     }
   }
-  return [...terms];
 }
 
 interface Candidate {
@@ -333,6 +403,8 @@ export const DEFAULT_HYBRID_WEIGHTS: HybridWeights = {
 export interface HybridOptions {
   morphemes: readonly Morpheme[];
   weights?: Partial<HybridWeights>;
+  /** The analysis of other text: the line with katakana read as hiragana (`spokenInKatakana`). */
+  analyse?: (text: string) => readonly Morpheme[];
 }
 
 /** JMdict part-of-speech tags (prefixes) that fit each UniDic top-level part of speech. */
@@ -510,6 +582,76 @@ export function lineFurigana(text: string, pieces: readonly Piece[]): FuriganaSe
   return out;
 }
 
+/** Whether a piece is one the breakdown could not read (not a name, not a sound) and has Japanese in it. */
+const unread = (piece: Piece) => piece.kind === 'unknown' && !piece.name && !piece.sound && /[ぁ-ゖァ-ヺ\p{Script=Han}]/u.test(piece.text);
+const overlaps = (piece: Piece, start: number, end: number) => piece.start < end && piece.start + piece.text.length > start;
+
+/**
+ * Speech written in katakana for effect (ナニイッテルンダ, ヲ殺ス, ヲスル): the runs of katakana that hold text the breakdown
+ * could not read, unless they are shaped like a loanword (`loanwordShaped`), to be tried in hiragana. Null when there are none.
+ */
+function spokenInKatakana(text: string, pieces: readonly Piece[]): { text: string; runs: { start: number; end: number }[] } | null {
+  // Three katakana or more, or after a kanji as its kana (殺ス), or with ヲ: two alone are mostly slang cut short (ギリ, ガタ).
+  const runs = katakanaRuns(text).filter(
+    ({ start, run }) =>
+      !loanwordShaped(run) &&
+      // A word said twice is a mimetic word (バテバテ, ガンガン), not speech.
+      !/^(.+)\1$/.test(run) &&
+      (run.length >= 3 || run.includes('ヲ') || isKanji(text[start - 1] ?? '')) &&
+      pieces.some((p) => unread(p) && overlaps(p, start, start + run.length)),
+  );
+  return runs.length > 0 ? { text: runsInHiragana(text, runs), runs } : null;
+}
+
+/**
+ * Whether the line read with its katakana runs in hiragana reads them, without shredding a Korean word or a loanword into
+ * kana words (カム + サ + ハ + ムニ + ダ): no unknown piece (or sound) over them, no piece taking kana from outside them,
+ * one-mora pieces few, no word spelt in katakana or less common in kanji, some grammar; and fewer unknown pieces in the line.
+ */
+function readsAsSpeech(as: readonly Piece[], before: readonly Piece[], runs: readonly { start: number; end: number }[], text: string): boolean {
+  const inRuns = as.filter((p) => p.kind !== 'punctuation' && runs.some((r) => overlaps(p, r.start, r.end)));
+  if (inRuns.some((p) => p.kind === 'unknown')) return false;
+  // A piece may reach past a run only over kanji (殺ス), not take kana outside it (受け止めたレジィ is not たれ + じぃ).
+  const inRun = (at: number) => runs.some((r) => r.start <= at && at < r.end);
+  for (const p of inRuns) {
+    for (let at = p.start; at < p.start + p.text.length; at += 1) if (!inRun(at) && !isKanji(text[at])) return false;
+  }
+  // One-mora pieces (チャ is one): never a word, and a particle only inside a run or ヲ; no less common word spelt in kanji
+  // (not ジャンジョリム as ジャン + ジョ + リム 吏務, ヤッバ as 矢場, ネバネ as ネ + バネ), none spelt in katakana.
+  const mora = (p: Piece) => Array.from(p.text).filter((ch) => !/[ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ]/.test(ch)).length;
+  const single = inRuns.filter((p) => mora(p) === 1);
+  const atEdge = (p: Piece) => runs.some((r) => p.start === r.start || p.start + p.text.length === r.end);
+  if (single.some((p) => p.kind === 'word' || (atEdge(p) && !/^[ヲを]$/.test(p.text))) || single.length > Math.max(1, inRuns.length / 3)) return false;
+  if (inRuns.some((p) => p.kind === 'word' && p.match.word.common === false && hasKanji(p.match.word.word))) return false;
+  // A word spelt in katakana means the run was katakana words after all (タリバン is not タリ + バン, ワンギリ not ワン + ぎり).
+  if (inRuns.some((p) => p.kind === 'word' && /[ァ-ヺ]/.test(p.match.word.word))) return false;
+  // Speech has grammar in it: a particle or ending, an inflected word, or kana after a kanji (殺ス); bare nouns are a name or
+  // a loanword (バルカン is not ばる + かん).
+  const grammatical = (p: Piece) =>
+    p.kind === 'grammar' || (p.kind === 'word' && (p.match.steps.length > 0 || runs.some((r) => p.start < r.start && overlaps(p, r.start, r.end))));
+  if (!inRuns.some(grammatical)) return false;
+  return as.filter(unread).length < before.filter(unread).length;
+}
+
+/**
+ * The pieces with the text `written` has at their places (the same length): the wave dash read as ー and the katakana
+ * read as hiragana are shown as written again.
+ */
+function asWritten(pieces: Piece[], written: string): Piece[] {
+  return pieces.map((piece) => {
+    const text = written.slice(piece.start, piece.start + piece.text.length);
+    if (text === piece.text) return piece;
+    if (piece.kind === 'punctuation') return { ...piece, text };
+    let at = 0;
+    const furigana = piece.furigana.map((segment) => {
+      const part = text.slice(at, at + segment.text.length);
+      at += segment.text.length;
+      return { ...segment, text: part };
+    });
+    return { ...piece, text, furigana: at === text.length ? furigana : [{ text }] };
+  });
+}
+
 /**
  * Breaks a sentence into pieces. `lookup` returns the dictionary words whose spelling or reading is
  * exactly the given term; `guessReading` gives a likely reading for a kanji the breakdown could not
@@ -523,7 +665,29 @@ export function breakDownSentence(
   hybrid?: HybridOptions,
   names?: (term: string) => NameInfo | undefined,
 ): Piece[] {
-  const chars = Array.from(input.normalize('NFC'));
+  const written = input.normalize('NFC');
+  const { text, waves } = withLongMarks(written);
+  const pieces = breakDownLine(text, waves, lookup, guessReading, pairScore, hybrid, names);
+  // Speech written in katakana, read in hiragana where that reads it (with the analysis of that text, when there is one).
+  const spoken = spokenInKatakana(text, pieces);
+  if (spoken) {
+    const again = hybrid?.analyse ? { ...hybrid, morphemes: hybrid.analyse(spoken.text) } : undefined;
+    const as = breakDownLine(spoken.text, waves, lookup, guessReading, pairScore, again, names);
+    if (readsAsSpeech(as, pieces, spoken.runs, text)) return joinClosingWaves(asWritten(as, written));
+  }
+  return joinClosingWaves(text === written ? pieces : asWritten(pieces, written));
+}
+
+function breakDownLine(
+  input: string,
+  waves: ReadonlySet<number>,
+  lookup: (term: string) => readonly Word[],
+  guessReading: (kanji: string) => string | null,
+  pairScore: (prev: string, next: string) => number,
+  hybrid: HybridOptions | undefined,
+  names: ((term: string) => NameInfo | undefined) | undefined,
+): Piece[] {
+  const chars = Array.from(input);
   // The search goes by character; pieces say where they start in UTF-16 units (𠮟 and emoji are two).
   const offsets = [0];
   for (const ch of chars) offsets.push(offsets[offsets.length - 1] + ch.length);
@@ -605,7 +769,7 @@ export function breakDownSentence(
     // Emphasis inside a word (なーい, はぁい, いっつも, どー), only where the text as written is no word.
     if (matches.length === 0) {
       const closing = end === chars.length || /[\s\p{P}\p{S}っッーぁぃぅぇぉ]/u.test(chars[end]);
-      for (const plain of saidWithEmphasis(text, closing)) collect(plain, true);
+      for (const plain of saidWithEmphasis(text, closing, hasWave(waves, start, end))) collect(plain, true);
     }
     const grammar = length <= GRAMMAR_MAX_LENGTH ? GRAMMAR_BY_TEXT.get(text) : undefined;
     spans.push({ start, end, text, matches, grammar });
@@ -959,5 +1123,35 @@ export function breakDownSentence(
     merged.splice(i - 1, 2, { ...before, text: before.text + piece.text, furigana: [...before.furigana, { text: piece.text }] });
   }
   const marked = markSounds(hybrid ? withUnidicNames(merged, hybrid.morphemes) : merged, hybrid?.morphemes);
-  return hybrid ? annotatePieces(marked, hybrid.morphemes) : marked;
+  return hybrid ? annotatePieces(marked, hybrid.morphemes, (m, inside) => splitAgrees(m, inside, lookup)) : marked;
+}
+
+/**
+ * Whether the breakdown's pieces inside a morpheme are a right split of it, so its words are not `cut` (docs/breakdown.md
+ * 7.6.4): a proper noun (新崎); a compound UniDic has as one word and the dictionary hasn't, split into dictionary words
+ * (仕事 + 帰り, ゴミ + 捨てて; 褒め + 言葉, filed under 誉め言葉), the last word perhaps running on with its ending; a command with its よ (頑張れよ: 頑張れ + よ); the past
+ * and the って after it (分かっ|たって: 分かった + って).
+ */
+function splitAgrees(m: Morpheme, inside: readonly Piece[], lookup: (term: string) => readonly Word[]): boolean {
+  if (m.pos[1] === '固有名詞') return true;
+  const end = m.start + m.surface.length;
+  const last = (piece: Piece | undefined) => (piece?.kind === 'word' ? piece.match.steps[piece.match.steps.length - 1] : undefined);
+  const within = inside.every((p) => p.start >= m.start && p.start + p.text.length <= end);
+  // The last word may run on with its own ending (ゴミ捨て + て: ゴミ + 捨てて; 結び直し + ます).
+  const ending = inside.every((p, at) => p.start >= m.start && (p.start + p.text.length <= end || (at === inside.length - 1 && last(p) !== undefined)));
+  // Each word as the dictionary spells it or a form of it (not あん + かけ read as あの + かく).
+  const asSpelled = (p: Piece) => p.kind === 'word' && (p.match.steps.length > 0 || p.text === p.match.word.word);
+  if (ending && inside.length >= 2 && inside.every(asSpelled)) {
+    const lemma = m.lemma.split('-')[0];
+    if (!lemma || !lookup(lemma).some((w) => modernSpelling(w.word) === modernSpelling(lemma))) return true;
+  }
+  if (within && inside.length === 2 && m.cForm.startsWith('命令形') && last(inside[0]) === 'Command' && inside[1].text === 'よ') return true;
+  return (
+    m.pos[0] === '助詞' &&
+    /^[ただ]って$/.test(m.surface) &&
+    inside.length === 2 &&
+    last(inside[0]) === 'Past' &&
+    inside[1].start === m.start + 1 &&
+    inside[1].text === 'って'
+  );
 }

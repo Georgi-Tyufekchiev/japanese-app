@@ -118,26 +118,38 @@ interface Annotatable {
   cut?: true;
 }
 
-/** Whether a piece's start or end falls inside a morpheme (not on the edge between two), so the analysers disagree. */
-function isCut(piece: { start: number; text: string }, morphemes: readonly Morpheme[]): boolean {
+/**
+ * Whether a piece's start or end falls inside a morpheme (not on the edge between two), so the analysers disagree;
+ * `agrees` excuses a morpheme the breakdown splits without being wrong.
+ */
+function isCut(piece: { start: number; text: string }, morphemes: readonly Morpheme[], agrees: (m: Morpheme) => boolean): boolean {
   const end = piece.start + piece.text.length;
   const inside = (at: number) => {
     const m = morphemes.find((x) => x.start <= at && at < x.start + x.surface.length);
-    return m !== undefined && m.start !== at;
+    return m !== undefined && m.start !== at && !agrees(m);
   };
   if (inside(piece.start)) return true;
   // The end is cut when the morpheme holding the piece's last character goes on past it.
   const last = morphemes.find((x) => x.start <= end - 1 && end - 1 < x.start + x.surface.length);
-  return last !== undefined && last.start + last.surface.length > end;
+  return last !== undefined && last.start + last.surface.length > end && !agrees(last);
 }
 
 /**
  * Gives every piece the part of speech of its head morpheme: the first one in it, passing over a prefix when something
  * follows inside the piece (お茶 is a noun, 真最中 too). For words and grammar pieces whose head is a particle or the
  * copula it also gives the role. A piece that begins inside a morpheme takes the one it begins in. A word piece whose
- * start or end falls inside a morpheme gets `cut` (7.6). Punctuation and pieces no morpheme covers are left as they are.
+ * start or end falls inside a morpheme gets `cut` (7.6), unless `splitAgrees` says that morpheme's pieces are a right
+ * split of it (7.6.4). Punctuation and pieces no morpheme covers are left as they are.
  */
-export function annotatePieces<T extends Annotatable>(pieces: readonly T[], morphemes: readonly Morpheme[]): T[] {
+export function annotatePieces<T extends Annotatable>(
+  pieces: readonly T[],
+  morphemes: readonly Morpheme[],
+  splitAgrees: (morpheme: Morpheme, inside: readonly T[]) => boolean = () => false,
+): T[] {
+  const agrees = (m: Morpheme) => {
+    const end = m.start + m.surface.length;
+    return splitAgrees(m, pieces.filter((p) => p.kind !== 'punctuation' && p.start < end && p.start + p.text.length > m.start));
+  };
   return pieces.map((piece) => {
     if (piece.kind === 'punctuation') return piece;
     const end = piece.start + piece.text.length;
@@ -156,6 +168,6 @@ export function annotatePieces<T extends Annotatable>(pieces: readonly T[], morp
     for (let i = at; i + 1 < morphemes.length && head.pos[0] === '接頭辞' && morphemes[i + 1].start < end; i += 1) head = morphemes[i + 1];
     const role = piece.kind === 'unknown' ? undefined : particleRole(head);
     const analysed = role ? { ...piece, pos: coarsePos(head.pos), role } : { ...piece, pos: coarsePos(head.pos) };
-    return piece.kind === 'word' && isCut(piece, morphemes) ? { ...analysed, cut: true as const } : analysed;
+    return piece.kind === 'word' && isCut(piece, morphemes, agrees) ? { ...analysed, cut: true as const } : analysed;
   });
 }
