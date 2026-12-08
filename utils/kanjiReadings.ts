@@ -36,6 +36,15 @@ function pick(list: string[], type: ReadingType, words: readonly ReadingUse[] | 
 }
 
 /**
+ * A reading written as the learner says it, for a short line with no room to mark the okurigana: KANJIDIC's dot goes
+ * (おお.きい -> おおきい) and an affix's hyphen becomes a wave dash (-ゆき -> 〜ゆき). Pages with room keep the
+ * okurigana visible (the kanji page's readings).
+ */
+export function spokenReading(reading: string): string {
+  return reading.replace(/\./g, '').replace(/-/g, '〜');
+}
+
+/**
  * The on'yomi and kun'yomi to show for a kanji where there is room for one of each: skips prefix and suffix
  * entries (大 lists おお- before おお.きい) and prefers a reading its example words really use.
  */

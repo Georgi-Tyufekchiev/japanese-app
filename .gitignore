@@ -54,9 +54,10 @@ targets/widget/Assets.xcassets/
 /backups/
 fsrs-parameters.json
 kanjiapp-backup-*.json
-docs/Grammatical NotesBG-part1 FINAL (1).pdf
-docs/Grammatical NotesBG-part2 FINAL.pdf
+# Course material (the learner's own copies; not ours to share)
+docs/*.pdf
 docs/agora1-1.txt
+docs/vocabulary/*.md
 
 # Learner data copied in for local checks (backups); never committed.
 .private/

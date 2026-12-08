@@ -12,6 +12,8 @@ interface RubyWordProps {
   conjugation: string | null;
   fontSize?: number;
   highlight?: string;
+  /** The highlighted kanji's colour (a `*Text` shade); RubyText's indigo when omitted. */
+  highlightColor?: string;
   hideReadings?: boolean;
   /** Passed to RubyText and to the な. */
   maxFontSizeMultiplier?: number;
@@ -23,15 +25,41 @@ interface RubyWordProps {
  * added before a noun and is not part of the word), a の-adjective its の in the quiet secondary colour
  * (普通の), an い-adjective already ends in its い.
  */
-export function RubyWord({ segments, conjugation, fontSize = Type.lg, highlight, hideReadings, style, maxFontSizeMultiplier }: RubyWordProps) {
+export function RubyWord({
+  segments,
+  conjugation,
+  fontSize = Type.lg,
+  highlight,
+  highlightColor,
+  hideReadings,
+  style,
+  maxFontSizeMultiplier,
+}: RubyWordProps) {
   const { colors } = useTheme();
   const linker = adjectiveLinker(conjugation);
   if (!linker) {
-    return <RubyText segments={segments} fontSize={fontSize} highlight={highlight} hideReadings={hideReadings} style={style} maxFontSizeMultiplier={maxFontSizeMultiplier} />;
+    return (
+      <RubyText
+        segments={segments}
+        fontSize={fontSize}
+        highlight={highlight}
+        highlightColor={highlightColor}
+        hideReadings={hideReadings}
+        style={style}
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+      />
+    );
   }
   return (
     <View style={[styles.row, style]}>
-      <RubyText segments={segments} fontSize={fontSize} highlight={highlight} hideReadings={hideReadings} maxFontSizeMultiplier={maxFontSizeMultiplier} />
+      <RubyText
+        segments={segments}
+        fontSize={fontSize}
+        highlight={highlight}
+        highlightColor={highlightColor}
+        hideReadings={hideReadings}
+        maxFontSizeMultiplier={maxFontSizeMultiplier}
+      />
       <Text
         maxFontSizeMultiplier={maxFontSizeMultiplier}
         style={[styles.na, { color: linker === 'な' ? colors.amberText : colors.textSecondary, fontSize, lineHeight: Math.round(fontSize * 1.3) }]}

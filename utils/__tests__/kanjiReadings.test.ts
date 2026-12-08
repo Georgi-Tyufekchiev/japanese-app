@@ -1,4 +1,4 @@
-import { boundReading, isAffixReading, listedReadings, shownReadings } from '../kanjiReadings';
+import { boundReading, isAffixReading, listedReadings, shownReadings, spokenReading } from '../kanjiReadings';
 
 // Readings as KANJIDIC lists them (the built dict.db).
 const KANJI = {
@@ -62,5 +62,15 @@ describe('listedReadings', () => {
     expect(listedReadings(KANJI.大, 'kun', 3)).toEqual(['おお.きい', 'おお-', '-おお.いに']);
     expect(listedReadings(KANJI.行, 'kun', 3)).toEqual(['い.く', 'ゆ.く', 'おこな.う']);
     expect(listedReadings(KANJI.新, 'on', 3)).toEqual(['シン']);
+  });
+});
+
+describe('spokenReading', () => {
+  it('drops the okurigana dot and turns an affix hyphen into a wave dash', () => {
+    expect(spokenReading('おお.きい')).toBe('おおきい');
+    expect(spokenReading('ひと.つ')).toBe('ひとつ');
+    expect(spokenReading('くに')).toBe('くに');
+    expect(spokenReading('-ゆき')).toBe('〜ゆき');
+    expect(spokenReading('ニチ')).toBe('ニチ');
   });
 });

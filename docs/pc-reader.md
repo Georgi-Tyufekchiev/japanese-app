@@ -315,8 +315,8 @@ Like the lyrics view in Spotify or Apple Music, next to the video:
 Tried in the learner's Chrome, signed in, on YOASOBI 夜に駆ける (catalog id 1490256995). Apple Music comes before
 LRCLIB: its lyrics are timed **word by word**, with romaji, from the same API the player uses.
 
-- **Storefront**: use the account's storefront (`MusicKit.getInstance().storefrontCountryCode`, `bg` for this
-  learner), not the one in the URL. On `music.apple.com/jp/…` the player plays 90-second previews
+- **Storefront**: use the account's storefront (`MusicKit.getInstance().storefrontCountryCode`, the
+  learner's country), not the one in the URL. On `music.apple.com/jp/…` the player plays 90-second previews
   (`previewOnly: true`) and every lyrics request fails. The adapter warns the learner when the two differ.
 - **What the player fetches** (amp-api, the page's own fetch, seen by a MAIN-world `fetch` hook as for YouTube's
   timedtext):
@@ -536,7 +536,8 @@ known), is it sticking, am I keeping up (pc-redesign.md 5, P7). Below, the graph
   memory age (under a week … over 3 months), after a review that needed the outline versus one that didn't
   (writing), and by JLPT level, stroke count (kanji) or part of speech (words), naming the groups remembered 8 points
   below the rest. From the same replay as the calibration; shown from 100 reviews, groups from 20.
-- **Phone**: Review settings adds one sentence to "Remembered over the last 90 days" when the schedule is off by 5
+- **Shared with the phone** (`utils/statsAnswers.ts`, `docs/stats.md`): `keepingUpAnswer`, `stickingAnswer`, `percentOf`, `minutesPhrase`, the kinds' names and `forecastMinutes` live in shared code; `stats/answers.ts` and `stats/insights.ts` re-export them. `knowAnswer` (watch coverage) stays here.
+- **Phone**: the Stats page (`docs/stats.md`) shows the same answers; Review settings adds one sentence to "Remembered over the last 90 days" when the schedule is off by 5
   points or more (a higher or lower target would help).
 
 Cannot be measured from the log: the introduction step (not graded, so not logged). A flashcard review records the

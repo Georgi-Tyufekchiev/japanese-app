@@ -13,21 +13,15 @@ import {
 import { getWordKnowledge } from '@/services/db/wordStates';
 import type { Calibration } from '@/services/srs/calibration';
 import type { Word, WordRow } from '@/types/kanji';
+import { KINDS } from '@/utils/statsAnswers';
 
 import { readTally } from '../overlay/wordTally';
 import { computeCoverage, type Coverage } from './coverage';
 import { loadWatchLog } from './watchStore';
 import { entryLabel, watchKey } from './watchLog';
 
-/** The kinds of review Stats reports on, in the order it shows them. */
-export const KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
-
-export const KIND_NAMES: Record<RetentionKind, string> = {
-  writing: 'Writing',
-  kanji: 'Kanji cards',
-  word: 'Word cards',
-  production: 'English → Japanese',
-};
+// Shared with the phone's Stats (docs/stats.md).
+export { KIND_NAMES, KINDS } from '@/utils/statsAnswers';
 
 /** How many top unknown words the page lists. */
 export const TOP_WORDS = 12;
@@ -84,20 +78,4 @@ export async function loadInsights(now: Date = new Date()): Promise<Insights> {
   };
 }
 
-/**
- * Minutes the already-scheduled reviews of the next days will take, at the median time per review of each kind
- * (null when neither kind has a median yet). Card reviews use the kanji and word cards' medians, weighted evenly.
- */
-export function forecastMinutes(
-  forecast: Insights['forecast'],
-  time: Insights['time'],
-): { date: string; minutes: number }[] | null {
-  const cardSeconds = [time.kanji.medianSeconds, time.word.medianSeconds].filter((s): s is number => s !== null);
-  const cardMedian = cardSeconds.length ? cardSeconds.reduce((a, b) => a + b, 0) / cardSeconds.length : null;
-  const writingMedian = time.writing.medianSeconds;
-  if (cardMedian === null && writingMedian === null) return null;
-  return forecast.map((day) => ({
-    date: day.date,
-    minutes: ((day.cards * (cardMedian ?? writingMedian ?? 0) + day.writing * (writingMedian ?? cardMedian ?? 0)) / 60),
-  }));
-}
+export { forecastMinutes } from '@/utils/statsAnswers';

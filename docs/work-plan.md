@@ -14,8 +14,7 @@ Consolidated on 18 November 2026.
   the tag `reader-final`). Shared code is changed in place, and KanjiApp never imports from `reader/`.
 - **A plan of several steps** is run by a managing Fable session that hands one step at a time to a subagent, with the
   step's model and effort. The manager checks each step and reports; it doesn't build. Independent steps may run in parallel (the learner, 19 November 2026); steps touching the same files run in sequence, and each commits only its own files.
-- **A single step** can start from its key: `.\scripts\session.ps1 -List` (`scripts\sessions.psd1`, the source steps
-  of `docs/later.md` 5). Otherwise: "Step <X>. Read docs/work-plan.md and the step's doc; work in this folder; follow
+- **A single step** starts with: "Step <X>. Read docs/work-plan.md and the step's doc; work in this folder; follow
   the token rules."
 - **Models**: Opus 5.5 for spikes, design docs, security and AI work; Sonnet 5.5 for building to a written design;
   Haiku 5.5 for version bumps and doc lines.
@@ -45,7 +44,7 @@ Consolidated on 18 November 2026.
 
 ## 2. Built
 
-**KanjiApp** (2.23.0 built, to install; 2.14.0 is the last recorded as installed):
+**KanjiApp** (2.25.0 built, to install; 2.14.0 is the last recorded as installed):
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
   the practice sheet (docs/rules.md 5).
 - **Flashcards**: FSRS-6, queues Writing / Kanji / Words, card styles, English → Japanese cards for My words with their own memory,
@@ -268,6 +267,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.23.0 | Number listening: Listen on Counters & numbers (numbers, prices, times, whole dates, counters, how long; typed on a keypad; nothing logged) | built, to install; rebuild Onigi Reader |
 | KanjiApp 2.24.1 | Number listening: each part said on its own, a pause apart (longer and slower on Slower); Listen is a card at the top of Counters & numbers; the kinds are tiles with an example | built, to install; rebuild Onigi Reader |
 | KanjiApp 2.24.0 | grammar diagrams on pattern pages and sheets, and on the こそあど, Particles and Sentence endings pages; は and へ are said わ and え on Particles | built, to install; rebuild Onigi Reader |
+| KanjiApp 2.25.0 | Stats page in the side panel: keeping up (study calendar), next 14 days, is it sticking, where it slips | built |
+| KanjiApp 2.26.0 | Kanji tab and kanji page polish: JLPT levels in a cool ramp (no green, teal or red, so a level never looks like a box or a miss), the boxes as bars by count, no repeated totals, an All kanji heading, readings without KANJIDIC's dot, no list bookmarks on cards, the hero's readings jump to their words, the known toggle an empty circle until known, the header's kanji once the glyph scrolls away | to build |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
@@ -278,6 +279,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | Onigi Reader 0.14.0 | Number listening, as KanjiApp 2.23.0 | built, to rebuild |
 | Onigi Reader 0.15.1 | Number listening said part by part, as KanjiApp 2.24.1 | built, to rebuild |
 | Onigi Reader 0.15.0 | the same grammar diagrams as KanjiApp 2.24.0 | built, to rebuild |
+| Onigi Reader 0.16.0 | the JLPT colours of KanjiApp 2.26.0 (N4 chips now white text, N5 dark ink) | to rebuild |
 
 To release:
 - **Onigi Reader**: bump `reader/package.json`.

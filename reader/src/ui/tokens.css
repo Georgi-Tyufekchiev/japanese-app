@@ -112,9 +112,8 @@ textarea {
   color: var(--on-accent);
 }
 
-/* White on the JLPT teal and green and the warm and mid-tone boxes (Starting through Mastered) is under 4.5:1 in light
+/* White on the N5 blue and the warm and mid-tone boxes (Starting through Mastered) is under 4.5:1 in light
    (T5, and the warm ramp of the phone's design pass): dark ink there. */
-.chip[style*='var(--jlpt-4)'],
 .chip[style*='var(--jlpt-5)'],
 .chip[style*='var(--box-1)'],
 .chip[style*='var(--box-2)'],

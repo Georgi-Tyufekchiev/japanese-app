@@ -704,14 +704,6 @@ export async function getCustomLists(): Promise<CustomList[]> {
   return rows.map(toCustomList);
 }
 
-/** Ids of the kanji in at least one list, for the browser's list mark. */
-export async function getListedKanjiIds(): Promise<Set<number>> {
-  const rows = await getDatabase().getAllAsync<{ kanji_id: number }>(
-    'SELECT DISTINCT kanji_id FROM kanji_list_items',
-  );
-  return new Set(rows.map((row) => row.kanji_id));
-}
-
 /** The lists each listed word is in (list ids, oldest first), for a table of words with a lists column. */
 export async function getWordListIds(): Promise<Map<number, number[]>> {
   const rows = await getDatabase().getAllAsync<{ word_id: number; list_id: number }>(

@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Check } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -47,13 +47,18 @@ export function KnownToggle({ wordId, knowledge, labelled = false, onChange }: K
         styles.chip,
         labelled && styles.labelled,
         {
-          borderColor: colors.sage,
+          borderColor: known ? colors.sage : colors.textSecondary,
           backgroundColor: known ? colors.sageSoft : 'transparent',
           opacity: pressed ? PRESSED_OPACITY : 1,
         },
       ]}
     >
-      <Check color={known ? colors.sage : colors.textSecondary} size={IconSize.sm} strokeWidth={known ? 3 : 2} />
+      {/* Not known yet: an empty circle, so only the known words carry a check. */}
+      {known || labelled ? (
+        <Check color={known ? colors.sage : colors.textSecondary} size={IconSize.sm} strokeWidth={known ? 3 : 2} />
+      ) : (
+        <View style={styles.empty} />
+      )}
       {labelled ? <Text style={[styles.label, { color: colors.sageText }]}>{known ? 'known' : 'I know it'}</Text> : null}
     </Pressable>
   );
@@ -67,6 +72,10 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: Radius.pill,
     padding: 5,
+  },
+  empty: {
+    width: IconSize.sm,
+    height: IconSize.sm,
   },
   labelled: {
     paddingHorizontal: Spacing.sm,

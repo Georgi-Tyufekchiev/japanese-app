@@ -22,7 +22,6 @@ export {
   getKanjiDetails,
   getKanjiInList,
   getKanjiSummaries,
-  getListedKanjiIds,
   getListsForKanji,
   getListsForWord,
   getSentencesForWord,

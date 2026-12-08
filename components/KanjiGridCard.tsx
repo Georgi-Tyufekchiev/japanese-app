@@ -1,4 +1,4 @@
-import { Bookmark, Check } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -6,7 +6,7 @@ import { SquishPressable } from '@/components/Motion';
 import { Fonts, jlptColor, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { KanjiSummary } from '@/types/kanji';
-import { shownReadings } from '@/utils/kanjiReadings';
+import { shownReadings, spokenReading } from '@/utils/kanjiReadings';
 
 import { LeitnerBadge, leitnerLabel } from './LeitnerBadge';
 
@@ -19,25 +19,25 @@ interface KanjiGridCardProps {
   onLongPress?: (kanji: KanjiSummary) => void;
   /** In multi-select mode: whether this card is selected (undefined outside select mode). */
   selected?: boolean;
-  /** Whether the kanji is in at least one list (a bookmark in the bottom corner). */
-  inList?: boolean;
+  /** Whether to draw the JLPT strip: off where every card has the same level (the grid filtered by level). */
+  showLevel?: boolean;
 }
 
 /**
- * Fixed-height grid cell: literal, primary meaning, primary on'yomi / kun'yomi and writing status, with
- * a strip in its JLPT level's colour. Squishes a little when pressed.
+ * Fixed-height grid cell: literal, primary meaning, primary on'yomi / kun'yomi (as said, okurigana joined) and writing
+ * status, with a strip in its JLPT level's colour. Squishes a little when pressed.
  */
 export const KanjiGridCard = memo(function KanjiGridCard({
   kanji,
   onPress,
   onLongPress,
   selected,
-  inList,
+  showLevel = true,
 }: KanjiGridCardProps) {
   const { colors, isDark } = useTheme();
   const meaning = kanji.meanings[0] ?? '';
   const { on, kun } = shownReadings(kanji);
-  const reading = [on, kun].filter(Boolean).join(' · ');
+  const reading = [on, kun].flatMap((r) => (r ? [spokenReading(r)] : [])).join(' · ');
 
   return (
     <View style={styles.cell}>
@@ -46,7 +46,7 @@ export const KanjiGridCard = memo(function KanjiGridCard({
         onLongPress={onLongPress ? () => onLongPress(kanji) : undefined}
         accessibilityRole={selected === undefined ? 'button' : 'checkbox'}
         accessibilityState={selected === undefined ? undefined : { checked: selected }}
-        accessibilityLabel={`${kanji.literal}, ${meaning}, ${reading}, ${leitnerLabel(kanji.leitnerBox)}${inList ? ', in a list' : ''}`}
+        accessibilityLabel={`${kanji.literal}, ${meaning}, ${reading}, ${leitnerLabel(kanji.leitnerBox)}`}
         style={[
           styles.card,
           { backgroundColor: colors.surface, borderColor: colors.border },
@@ -54,7 +54,7 @@ export const KanjiGridCard = memo(function KanjiGridCard({
       >
         {/* A ring drawn over the card, so selecting it does not thicken its border and nudge the glyph. */}
         {selected ? <View pointerEvents="none" style={[styles.selectedRing, { borderColor: colors.indigo }]} /> : null}
-        {kanji.jlpt ? <View style={[styles.strip, { backgroundColor: jlptColor(kanji.jlpt, isDark) }]} /> : null}
+        {kanji.jlpt && showLevel ? <View style={[styles.strip, { backgroundColor: jlptColor(kanji.jlpt, isDark) }]} /> : null}
         {selected !== undefined ? (
           <View
             style={[
@@ -69,11 +69,6 @@ export const KanjiGridCard = memo(function KanjiGridCard({
         <View style={styles.badge}>
           <LeitnerBadge status={kanji.leitnerBox} />
         </View>
-        {inList ? (
-          <View style={styles.listMark}>
-            <Bookmark color={colors.indigo} fill={colors.indigo} size={12} />
-          </View>
-        ) : null}
         <Text style={[styles.literal, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
           {kanji.literal}
         </Text>
@@ -133,11 +128,6 @@ const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
     top: 6,
-    right: 6,
-  },
-  listMark: {
-    position: 'absolute',
-    bottom: 6,
     right: 6,
   },
   literal: {

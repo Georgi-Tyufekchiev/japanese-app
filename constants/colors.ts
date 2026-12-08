@@ -29,7 +29,7 @@ export interface ThemeColors {
   sageText: string;
   vermilionText: string;
   amberText: string;
-  /** Dark ink for small text on the mid-tone fills (the JLPT teal and green, Strong and Mastered), where onAccent's white is under 4.5:1. */
+  /** Dark ink for small text on the mid-tone fills (the N5 blue, Strong and Mastered), where onAccent's white is under 4.5:1. */
   onMidtone: string;
   /** Text on a solid bright accent (JLPT and box colours, amber): white, or the background in dark mode. */
   onAccent: string;
@@ -111,12 +111,13 @@ export const Colors: Record<'light' | 'dark', ThemeColors> = {
 };
 
 /**
- * One colour per JLPT level (N5 first steps in green through N1 in vermilion), for rings, strips and
- * chips. Dark mode uses brighter variants so they stay readable on the dark background.
+ * One colour per JLPT level, a cool ramp from N5 blue through indigo, violet and plum to N1 pink, for rings, strips
+ * and chips. No green, teal, orange or gold (those are the writing boxes, so a level never looks like a box) and no red
+ * (vermilion is a miss). Dark mode uses brighter variants so they stay readable on the dark background.
  */
 const JLPT_COLORS = {
-  light: { 5: '#30A46C', 4: '#12A594', 3: '#3E63DD', 2: '#8E4EC6', 1: '#E5484D' },
-  dark: { 5: '#3DD68C', 4: '#0BD8B6', 3: '#7B93F5', 2: '#B78AF0', 1: '#FF6369' },
+  light: { 5: '#0090FF', 4: '#3E63DD', 3: '#8E4EC6', 2: '#AB4ABA', 1: '#C7368F' },
+  dark: { 5: '#70B8FF', 4: '#7B93F5', 3: '#B78AF0', 2: '#E796F3', 1: '#FF8DCC' },
 } as const;
 
 /**
@@ -134,7 +135,7 @@ const LEITNER_COLORS = {
  * dark mode keeps the bright colours, except New's grey, lifted a little.
  */
 const JLPT_TEXT_COLORS = {
-  light: { 5: '#22754D', 4: '#0C7267', 3: '#3158DB', 2: '#8742C2', 1: '#C51C21' },
+  light: { 5: '#0A63B5', 4: '#3158DB', 3: '#8742C2', 2: '#953EA3', 1: '#A92B74' },
   dark: JLPT_COLORS.dark,
 } as const;
 

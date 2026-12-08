@@ -13,8 +13,10 @@ type RubyTextProps = {
   highlight?: string;
   /** A span of the plain text to emphasise, in UTF-16 units (a grammar drill's blank, wherever its characters recur). */
   highlightRange?: { start: number; end: number };
-  /** The base text's colour; `colors.text` when omitted (an emphasised unit stays `indigoText`). */
+  /** The base text's colour; `colors.text` when omitted. */
   color?: string;
+  /** The emphasised units' colour (a `*Text` shade); `indigoText` when omitted. */
+  highlightColor?: string;
   /** What VoiceOver reads instead of the text with its readings (a blank read as "blank"). */
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
@@ -42,6 +44,7 @@ export function RubyText({
   highlight,
   highlightRange,
   color,
+  highlightColor,
   accessibilityLabel,
   style,
   maxFontSizeMultiplier,
@@ -82,7 +85,7 @@ export function RubyText({
               maxFontSizeMultiplier={maxFontSizeMultiplier}
               style={[
                 styles.base,
-                { fontSize, lineHeight: fontSize * 1.3, color: emphasised ? colors.indigoText : (color ?? colors.text) },
+                { fontSize, lineHeight: fontSize * 1.3, color: emphasised ? (highlightColor ?? colors.indigoText) : (color ?? colors.text) },
               ]}
             >
               {unit.base}
