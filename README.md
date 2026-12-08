@@ -139,9 +139,9 @@ WebAssembly. [docs/rules.md](docs/rules.md) is the detailed reference for the ar
 
 ## Status
 
-A personal project (KanjiApp 2.21.1, Onigi Reader 0.12.1), built for one learner's daily study and shared as is. KanjiApp targets iOS only (Android is not
-tested), and Onigi Reader targets desktop Chrome. Issues and suggestions are welcome, but there is no promise of
-support.
+A personal project, built for one learner's daily study and shared as is (versions in `app.json` and
+`reader/package.json`). KanjiApp targets iOS only (Android is not tested), and Onigi Reader targets desktop Chrome.
+Issues and suggestions are welcome, but there is no promise of support.
 
 ## Licence
 
@@ -153,4 +153,5 @@ or (at your option) any later version. In short: you may use, change and share t
 built from this code, its source code must be released under the same licence.
 
 The dictionary data and the prints come from other projects and keep their own licences (the built `dict.db` is
-CC BY-SA 4.0). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the full list and attributions.
+CC BY-SA 4.0, and Onigi Reader's build adds UniDic and JMnedict data). See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the full list and attributions.

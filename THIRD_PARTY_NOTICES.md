@@ -26,6 +26,18 @@ a database derived from it, keep these attributions and the share-alike licence.
 | [Kanjium](https://github.com/mifunetoshiro/kanjium) | Pitch accent | mifunetoshiro, CC BY-SA 4.0 |
 | [UnicodeData.txt](https://www.unicode.org/ucd/) | Kangxi radical names | © Unicode, Inc., [Unicode License v3](https://www.unicode.org/license.txt) |
 
+## Onigi Reader's build data (not in this repository)
+
+`npm run reader:build` bundles two more databases built on your own machine from the sources below (`npm run
+parser:build`, `npm run names:build`; cached in `.etl-cache/`, never committed). A Reader build you share carries
+them, so keep these attributions with it.
+
+| Source | What it gives the Reader | Copyright / licence |
+|---|---|---|
+| [UniDic](https://clrd.ninjal.ac.jp/unidic/) | The morphological dictionary in `morph.db` | © National Institute for Japanese Language and Linguistics (NINJAL); BSD 3-clause (also offered under GPL v2.0 and LGPL v2.1) |
+| [UD Japanese-GSD](https://github.com/UniversalDependencies/UD_Japanese-GSD) | Training data for the phrase-structure weights in `morph.db` | Universal Dependencies contributors, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| [JMnedict](https://www.edrdg.org/enamdict/enamdict_doc.html) | People's and place names in `names.db` | © EDRDG, [CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html) |
+
 ## Reference material (not distributed)
 
 These are used as references for the grammar notes. Nothing from them is included in the app or in this
@@ -35,7 +47,8 @@ repository: the notes are paraphrased in our own words, and no files of them are
   from The Japan Foundation. © The Japan Foundation. Used as a reference; paraphrased, never included; no files of it
   are distributed.
 - **Minna no Nihongo** (© 3A Corporation). The learner's own course notes follow it; used as a reference;
-  paraphrased, never included; no files of it are distributed.
+  paraphrased, never included; no files of it are distributed. The course lists (`utils/coursePresets.ts`,
+  `docs/vocabulary/`) name which dictionary words each lesson introduces; their readings and English come from JMdict.
 
 ## Images
 
