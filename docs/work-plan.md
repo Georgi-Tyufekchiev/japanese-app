@@ -142,6 +142,9 @@ In order. Each line names its model and effort.
    - **Reference pages of 6 December 2026** (Making questions and Connectors expanded; Particles, Giving & receiving, Sentence endings and Verb forms new):
      written from standard textbook knowledge (Irodori, Marugoto, Minna no Nihongo), not yet checked against the
      learner's notes; every new claim is listed in `.private/reference-claims/` for that check (the learner).
+   - **Breakdown labels of 8 December 2026** (`breakdown.md` 7.6.3: ちまう, りゃ / や, たろう, ざる / ざるを得ない, the old
+     き / う of い-adjectives, め, んだろ): written from standard references (デジタル大辞泉, JMdict), not yet checked
+     against the learner's sources; its claims are in `.private/reference-claims/spoken-forms-claims.md` (the learner checks them).
    - **Grammar diagrams of 7 December 2026**: diagrams like Giving & receiving's for こそあど, particles of place,
      how sure / based on what, てくる・ていく, time lines (ところ, 前に・後で・てから, ながら, ている, もう・まだ) and keigo
      (rules.md 8). No new claims: every label restates a refresher or reference-page line, pinned by each diagram's test.

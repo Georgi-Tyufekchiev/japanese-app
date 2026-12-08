@@ -111,6 +111,18 @@ describeIfBuilt('sentence card', () => {
     expect((await cardsOf('お前だけは絶対に許さない！'))[0].notes[0]).toMatch(/^絶対に: With a negative: never/);
   });
 
+  // docs/breakdown.md 7.6.3.
+  it('explains ちまう, ば said fast and the old forms of い-adjectives', async () => {
+    const [rough] = await cardsOf('潰れちまえよ!!');
+    expect(rough.type.politeness).toBe('rough');
+    expect(rough.notes).toContain('Spoken form: 潰れちまえ → ちまう = rough てしまう (completely).');
+    const [fast] = await cardsOf('見りゃわかるだろ。');
+    expect(fast.phrases.find((p) => p.text === '見りゃ')?.label).toBe('if …');
+    expect(fast.notes).toContain('Spoken form: 見りゃ → りゃ = れば (if).');
+    const [old] = await cardsOf('まあ 近う寄れ');
+    expect(old.notes).toContain('Old form: 近う → う = old く (adverb).');
+  });
+
   // docs/breakdown.md 7.4.
   it('explains past + って, rough い-adjectives and んない, and sees the negative in わかんない', async () => {
     const [even] = await cardsOf('そんなこと言ったって、しょうがないじゃん。');

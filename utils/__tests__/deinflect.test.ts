@@ -89,6 +89,25 @@ describe('deinflect', () => {
     ['せん', 'する', 'vs-i', ['Negative', 'ん: not (casual ない)']],
     ['こん', 'くる', 'vk', ['Negative', 'ん: not (casual ない)']],
     ['してらっしゃる', 'する', 'vs-i', ['て-form', 'てらっしゃる: is …ing, honorific (casual ていらっしゃる)']],
+    // Spoken and old forms from watched lines (docs/breakdown.md 7.6.3).
+    ['潰れちまえ', '潰れる', 'v1', ['て-form', 'ちまう: completely (rough てしまう)', 'Command']],
+    ['死んじまった', '死ぬ', 'v5n', ['て-form', 'ちまう: completely (rough てしまう)', 'Past']],
+    ['消えちゃあ', '消える', 'v1', ['て-form', 'ちゃ: if … (casual ては)']],
+    ['殺されてりゃ', '殺す', 'v5s', ['Passive', 'て-form', 'てる: is …ing (casual ている)', 'りゃ: if (casual れば)']],
+    ['すりゃ', 'する', 'vs-i', ['りゃ: if (casual れば)']],
+    ['見りゃあ', '見る', 'v1', ['りゃあ: if (casual れば)']],
+    ['高けりゃ', '高い', 'adj-i', ['りゃ: if (casual れば)']],
+    ['言やあ', '言う', 'v5u', ['やあ: if (casual えば)']],
+    ['分かったろ', '分かる', 'v5r', ['たろう: probably …, right? (casual ただろう)']],
+    ['読んだろう', '読む', 'v5m', ['たろう: probably …, right? (casual ただろう)']],
+    ['高かったろう', '高い', 'adj-i', ['たろう: probably …, right? (casual ただろう)']],
+    ['思しき', '思しい', 'adj-i', ['き: before a noun (old い)']],
+    ['近う', '近い', 'adj-i', ['う: adverb (old く)']],
+    ['美しゅう', '美しい', 'adj-i', ['う: adverb (old く)']],
+    ['せざる', 'する', 'vs-i', ['ざる: not (written style, before a noun)']],
+    ['行かざる', '行く', 'v5k-s', ['ざる: not (written style, before a noun)']],
+    ['行かざるをえなかった', '行く', 'v5k-s', ["ざるを得ない: can't help but … (written style)", 'Past']],
+    ['せざるを得ない', 'する', 'vs-i', ["ざるを得ない: can't help but … (written style)"]],
   ])('%s -> %s', (text, term, code, steps) => {
     expect(stepsTo(text, term, code)).toEqual(steps);
   });

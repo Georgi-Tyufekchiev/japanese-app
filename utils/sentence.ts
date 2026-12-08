@@ -1,5 +1,16 @@
 import type { FuriganaSegment, Word } from '@/types/kanji';
-import { deinflect, matchesConjugation, NN_NEGATIVE, NNAI, RANUKI, TATTE, TERASSHARU } from '@/utils/deinflect';
+import {
+  BA_SAID_FAST,
+  deinflect,
+  matchesConjugation,
+  NN_NEGATIVE,
+  NNAI,
+  OLD_ADVERB,
+  OLD_ATTRIBUTIVE,
+  RANUKI,
+  TATTE,
+  TERASSHARU,
+} from '@/utils/deinflect';
 import { GRAMMAR, GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KE_COUNTER, KE_OF, type GrammarEntry } from '@/utils/grammar';
 import { usuallyKana } from '@/utils/grammarNotes';
 import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
@@ -150,6 +161,31 @@ function drawnOut(text: string, reading: string): boolean {
   return extends_(text, reading) || (text.length > reading.length && extends_(plain(text), plain(reading)));
 }
 
+const O_ROW = 'おこごそぞとどのほぼぽもよろょ';
+const E_ROW = 'えけげせぜてでねへべぺめれ';
+/** Hiragana that are a full mora of their own (not small, not っ). */
+const FULL_KANA = 'あいうえおか-ぢつ-もやゆよ-ろわ-ゔ';
+/**
+ * Text said with emphasis inside a word, as it may be written plainly: a long mark or a small vowel before a vowel, ん or
+ * っ dropped (なーい, 危なーい, はぁい, なーんにも, いーっぱい), then a っ as well, not before た, て or と (いっつも; 払えって
+ * stays a quote), and a long mark or small vowel after an お- or え-row kana as the う / い it stands for (どーして, どー,
+ * せんせー, どぉも). Tried only where the text as written is no word.
+ */
+function saidWithEmphasis(text: string, closing = false): string[] {
+  if (!/[ぁ-ゖ][ーっぁぃぅぇぉ]/.test(text)) return [];
+  // A mark at the end, or before a closing っ, is the emphasis the breakdown joins to the word before (おおーっ).
+  const plain = text.replace(new RegExp(`(?<=[ぁ-ゖ])[ーぁぃぅぇぉ]+(?=[あいうえおん]|っ[${FULL_KANA}])`, 'g'), '');
+  const unstressed = plain.replace(new RegExp(`(?<=[ぁ-ゖ])っ(?=[${FULL_KANA}])(?![たてと])`, 'g'), '');
+  // Not a long mark that closes the line or comes before a っ: that is a cry drawn out (おおーっ, おおー！). A small ぉ / ぅ
+  // after an お-row kana and ぇ / ぃ after an え-row one are that long vowel too (どぉも).
+  const long = text.replace(/(?<=[ぁ-ゖ])[ーぁぃぅぇぉ](?!っ)/g, (mark: string, at: number) => {
+    if (closing && at === text.length - 1) return mark;
+    if (O_ROW.includes(text[at - 1]) && 'ーぉぅ'.includes(mark)) return 'う';
+    return E_ROW.includes(text[at - 1]) && 'ーぇぃ'.includes(mark) ? 'い' : mark;
+  });
+  return [...new Set([plain, unstressed, long])].filter((t) => t !== text && t.length > 0);
+}
+
 /** How a dictionary word was matched: as written, by its reading (or that drawn out), or by another of its readings. */
 type MatchedBy = 'spelling' | 'reading' | 'other';
 
@@ -175,7 +211,7 @@ export function breakdownTerms(text: string): string[] {
   const cache = new Map<string, ReturnType<typeof deinflect>>();
   const terms = new Set<string>();
   for (const { text: piece } of substrings(chars)) {
-    for (const source of [piece, stylisedKana(piece)]) {
+    for (const source of [piece, stylisedKana(piece), ...saidWithEmphasis(piece)]) {
       if (source === null) continue;
       for (const { term } of forms(source, cache)) {
         terms.add(term);
@@ -449,6 +485,16 @@ export function surfaceFurigana(word: Pick<Word, 'word' | 'furigana' | 'conjugat
   return out;
 }
 
+const A_TO_O: Record<string, string> = { か: 'こ', が: 'ご', さ: 'そ', ざ: 'ぞ', た: 'と', だ: 'ど', な: 'の', は: 'ほ', ば: 'ぼ', ぱ: 'ぽ', ま: 'も', や: 'よ', ら: 'ろ' };
+/** An い-adjective's old adverb is read with its あ-row kana turned お-row before the う: 近う ちこう, 早う はよう. */
+function oldAdverbFurigana(segments: FuriganaSegment[], steps: readonly string[]): FuriganaSegment[] {
+  const at = segments.length - 2;
+  const stem = segments[at];
+  if (steps[steps.length - 1] !== OLD_ADVERB || !stem?.reading || segments[at + 1].text !== 'う') return segments;
+  const turned = A_TO_O[stem.reading.slice(-1)];
+  return turned ? [...segments.slice(0, at), { ...stem, reading: stem.reading.slice(0, -1) + turned }, segments[at + 1]] : segments;
+}
+
 /** A broken-down line as furigana segments: each piece's readings, any gap between pieces as plain text. */
 export function lineFurigana(text: string, pieces: readonly Piece[]): FuriganaSegment[] {
   const out: FuriganaSegment[] = [];
@@ -499,6 +545,13 @@ export function breakDownSentence(
   const add = (candidate: Candidate) => {
     if (!bound(candidate.start) && !bound(candidate.end)) byEnd[candidate.end - 1].push(candidate);
   };
+  /** A one-kana suffix (薄刃め "damn …", 私め) right after a kanji or katakana word and closing the phrase. */
+  const closingSuffix = (start: number, end: number, word: Word) =>
+    start > 0 &&
+    /[ぁ-ゖ]/.test(chars[start]) &&
+    (isKanji(chars[start - 1]) || isKatakana(chars[start - 1])) &&
+    (end === chars.length || PUNCTUATION.test(chars[end])) &&
+    word.senses.some((s) => s.pos.includes('suf'));
 
   // Dictionary words and grammar pieces, first collected per span.
   const spans: {
@@ -517,17 +570,19 @@ export function breakDownSentence(
       // A single kana read as a word written in kanji (ら as 等, く as 句) is almost never right, nor is a
       // single kana as a less common word (ト). A single kanji can be one (嘘).
       if (length === 1 && !bySpelling && hasKanji(word.word) && !isAffix(word)) return;
-      if (length === 1 && word.common === false && !hasKanji(text)) return;
+      if (length === 1 && word.common === false && !hasKanji(text) && !closingSuffix(start, end, word)) return;
       seen.add(word.id);
       matches.push({ match: { word, steps }, bySpelling, by });
     };
-    const collect = (source: string) => {
+    /** `emphasis`: text said with emphasis, read only as a word's own spelling or reading (べー is not 米 read べい). */
+    const collect = (source: string, emphasis = false) => {
       for (const { term, type, steps } of forms(source, cache)) {
         for (const word of lookup(term)) {
           const bySpelling = word.word === term;
           // Text with kanji must match a spelling; kana text may match a reading.
           if (!bySpelling && hasKanji(term)) continue;
           const by = bySpelling ? 'spelling' : drawnOut(term, word.reading) ? 'reading' : 'other';
+          if (emphasis && by === 'other') continue;
           // A noun + する that is also a な-adjective in its senses (心配) keeps its だ / じゃない forms.
           const alsoNa = type === 'adj-na' && word.conjugation === 'vs' && word.senses.some((s) => s.pos.includes('adj-na'));
           if (matchesConjugation(type, word.conjugation) || alsoNa) consider(word, bySpelling, steps, by);
@@ -547,6 +602,11 @@ export function breakDownSentence(
     // and only a whole run of katakana, or a name's fragment (カタリナ -> かたり + ナ) would turn into a word.
     const hiragana = matches.length === 0 && standsAlone(start, end) ? stylisedKana(text) : null;
     if (hiragana !== null) collect(hiragana);
+    // Emphasis inside a word (なーい, はぁい, いっつも, どー), only where the text as written is no word.
+    if (matches.length === 0) {
+      const closing = end === chars.length || /[\s\p{P}\p{S}っッーぁぃぅぇぉ]/u.test(chars[end]);
+      for (const plain of saidWithEmphasis(text, closing)) collect(plain, true);
+    }
     const grammar = length <= GRAMMAR_MAX_LENGTH ? GRAMMAR_BY_TEXT.get(text) : undefined;
     spans.push({ start, end, text, matches, grammar });
   }
@@ -611,6 +671,27 @@ export function breakDownSentence(
       span.matches = span.matches.filter(({ match }) => !match.steps.includes(TERASSHARU));
     }
   }
+  // ば said fast (見りゃ, 言や) and the い-adjectives' old き and う lose to a word of their own (そりゃ "that is", ありゃ,
+  // すき, おはよう). や only after a kanji (いや is "no"); き in kana only before a kanji or katakana, where a noun starts
+  // (おぼしき娘, 名もなき花; 危うきに); う only after a kanji (近う, 早う) or as 〜しゅう with one (美しゅう).
+  for (const span of spans) {
+    const odd = (steps: string[]) => {
+      const last = steps[steps.length - 1];
+      return last === OLD_ATTRIBUTIVE || last === OLD_ADVERB || BA_SAID_FAST.includes(last);
+    };
+    if (!span.matches.some(({ match }) => odd(match.steps))) continue;
+    const ownWord = span.matches.some(({ match: { steps } }) => steps.length === 0);
+    const next = chars[span.end] ?? '';
+    span.matches = span.matches.filter(({ match: { steps } }) => {
+      if (!odd(steps)) return true;
+      if (ownWord) return false;
+      const last = steps[steps.length - 1];
+      if (last === OLD_ATTRIBUTIVE) return hasKanji(span.text) || isKanji(next) || /[ァ-ヶ]/.test(next);
+      if (last === OLD_ADVERB) return span.text.endsWith('しゅう') ? hasKanji(span.text) : isKanji(chars[span.end - 2] ?? '');
+      const said = last.split(':')[0];
+      return said.startsWith('り') || isKanji(chars[span.end - said.length - 1] ?? '');
+    });
+  }
   for (const span of spans) {
     if (!span.matches.some(({ match }) => match.steps.includes(TATTE))) continue;
     if (QUOTED_AFTER.test(chars.slice(span.end).join('').trimStart()) || ownWordInside(span.start, span.end)) {
@@ -648,6 +729,28 @@ export function breakDownSentence(
     }
     return [...(reached.get(end) ?? [])].some((used) => !(used & SINGLE) || (used & GRAMMAR) !== 0);
   };
+  // In hiragana the known pieces tile almost anything with a one-kana piece among them (か + がん + で), so there a less common
+  // word written in kana as usual, which the corpus uses, may stand: かがんで (かがむ), かけがえ. Three kana or more, matched
+  // as itself, not an expression or interjection (により, としては stay the particles the grammar patterns read; なんだって),
+  // and not where longer known pieces tile it (これだけ is これ + だけ).
+  const tiledByLongerPieces = (start: number, end: number): boolean => {
+    const reached = new Set([start]);
+    for (let at = start; at < end; at += 1) {
+      if (!reached.has(at)) continue;
+      for (const piece of knownPieces.get(at) ?? []) {
+        if (piece.end - at >= 2 && piece.end <= end && !(at === start && piece.end === end)) reached.add(piece.end);
+      }
+    }
+    return reached.has(end);
+  };
+  const kanaAsWritten = (start: number, end: number, text: string, { word }: WordMatch, by: MatchedBy) =>
+    /^[ぁ-ゖー]+$/.test(text) &&
+    Array.from(text).length >= 3 &&
+    word.usage > 0 &&
+    by !== 'other' &&
+    (isKanaWord(word) || usuallyKana(word.senses)) &&
+    !word.senses.some((sense) => sense.pos.some((tag) => /^(exp|int|prt|conj|aux)/.test(tag))) &&
+    !tiledByLongerPieces(start, end);
   // A less common compound verb (撃ち抜く, 振り払う, 愛し合う in 愛しあう) whose text is exactly a common verb's ます-stem
   // followed by a common verb in the same form, the one its spelling ends with: one dictionary entry for what the two
   // parts say together, so it may stand in for them. Not on する's し (演奏し始めた is 演奏し + 始めた, not 演奏 + し始める), and
@@ -687,8 +790,11 @@ export function breakDownSentence(
     const matches =
       hasUncommon && tiledByKnownPieces(start, end)
         ? all.filter(
-            ({ match }) =>
-              match.word.common !== false || evidence?.lemmaIs(start, end, match.word.word) || compoundOfParts(start, end, match),
+            ({ match, by }) =>
+              match.word.common !== false ||
+              evidence?.lemmaIs(start, end, match.word.word) ||
+              compoundOfParts(start, end, match) ||
+              kanaAsWritten(start, end, text, match, by),
           )
         : all;
     const scored = matches
@@ -713,7 +819,7 @@ export function breakDownSentence(
           text,
           start: offsets[start],
           match: chosen.match,
-          furigana: surfaceFurigana(chosen.match.word, text),
+          furigana: oldAdverbFurigana(surfaceFurigana(chosen.match.word, text), chosen.match.steps),
           alternatives: scored.filter((_, i) => i !== rank).map((r) => r.match),
         },
       });

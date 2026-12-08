@@ -27,6 +27,8 @@ describe('checkExample', () => {
   });
   it('refuses unknown parts, a missing word and several new words', () => {
     expect(checkExample([word(kept), { kind: 'unknown' }], kept)).toMatchObject({ ok: false });
+    // A sound or a name is no gap in the breakdown (docs/breakdown.md 7.6.3).
+    expect(checkExample([{ kind: 'unknown', sound: true }, word(kept), { kind: 'unknown', name: true }], kept)).toEqual({ ok: true });
     expect(checkExample([word(7)], kept)).toMatchObject({ ok: false, reason: 'the word is not in it' });
     expect(checkExample([word(kept), word(2, 'new'), word(3, 'new')], kept)).toMatchObject({ ok: false });
   });

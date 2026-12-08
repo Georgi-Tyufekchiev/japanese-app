@@ -713,6 +713,44 @@ The rest of the second `watched-lines.txt` was mostly real JMdict nouns left out
 - `qualityBaseline.json` rose only by the new words (furigana and reading types not aligned: furiganaReadingScript
   165 → 215, fallbackWholeWord 45 → 53, kanjiReadingUntyped 575 → 759); no existing word got worse.
 
+### 7.6.3 Spoken and old forms in watched lines (8 December 2026)
+
+What the second `watched-lines.txt` still could not read after 7.6.1 and 7.6.2 (shared code; claims from standard
+references, waiting for the learner's check, `docs/work-plan.md`).
+- **Forms** (`utils/deinflect.ts`, labels in the style of 7.4, so the card's notes say them):
+  - `CHIMAU` `ちまう: completely (rough てしまう)`, a て-helper inflecting as a う-verb: 潰れちまえ, 死んじまった, しちまった.
+    ちゃあ / じゃあ are ちゃ drawn out (消えてもらっちゃあ).
+  - ば said fast (`BA_SAID_FAST`, `りゃ: if (casual れば)`): れば → りゃ / りゃあ on every class (見りゃ, すりゃ, 高けりゃ,
+    殺されてりゃ), a う-verb's えば → や / やあ (言やあ). Behind a word of its own (そりゃ, ありゃ); や only after a kanji.
+  - `TARO`: past + ろう / ろ (分かったろ, 殺してたろ, 失敗したろう), the casual ただろう.
+  - `ZARU` ざる and `ZARU_WO_ENAI` ざるを得ない after the negative stem (する: せざる): 行かざるをえなかった.
+  - Old い-adjective forms, only on adjectives the dictionary has and behind a word of its own: `OLD_ATTRIBUTIVE` き before a
+    noun (おぼしき娘, 危うきに; in kana only before a kanji or katakana), `OLD_ADVERB` う / しゅう after a kanji (近う,
+    早う, 美しゅう), read with the stem's あ-row kana turned お-row (近う ちこう). The card says "Old form: 近う → う = old
+    く (adverb)."
+- **In `utils/sentence.ts`**:
+  - A one-kana suffix (め "damn …") after a kanji or katakana word and before punctuation or the end (薄刃め…).
+  - Emphasis inside a word (`saidWithEmphasis`), tried only where the text as written is no word, and read only as a
+    word's own spelling or reading: ー or a small vowel before a vowel, ん or っ dropped (危なーい, はぁい, なーんにも,
+    いーっぱい); a っ dropped, not before た / て / と (いっつも; 払えって stays a quote); ー or a small vowel after an お- / え-row
+    kana as う / い (どー, どぉも), not at the end of the line (おおーっ stays a cry).
+  - **Kana words the tiling dropped** (`kanaAsWritten`): in hiragana the known pieces tile almost anything with a one-kana
+    piece (か + がん + で), so a less common word written in kana as usual that the corpus uses stands there: three kana or
+    more, matched as itself, not an expression, interjection or particle (により, なんだって), and not where pieces of two
+    or more kana tile it (これだけ). かがんでください is かがむ, not か + がん (or 河岸 read かがん) + で; かけがえ, いかだ,
+    やつれて, のしかかる, いかがわしい.
+  - `んだろ` (casual んだろう) in the grammar table.
+- **A spelling with kana mixed in** (`kanaMixedIn`, `services/db/breakdown.ts`): the main spelling with some kanji written
+  in their kana keeps the word's standing (見いだす for 見出す), only for kanji read with two kana or more (思いで is
+  思い + で).
+- **Onigi Reader**: an AI example sentence with a sound or a name in it is no longer refused (`checkExample`).
+- **Measured**: watched lines with an unknown piece 131 → 106 of 435, unknown pieces 151 → 124, unread with cut words
+  173 → 148. `breakdown:eval` 92.6 / 84.7 / 58.3% → 92.6 / 84.8 / 58.6%. `card-parse`: 44 of 7,279 sentences changed, all
+  read: 30 right (見いだした, やつれて, とやかく, いかだ, 行かざるをえなかった, 失敗したろう, 古くさい, 濃厚じゃなーい),
+  12 label-only (いつか / どれも / まともに read as adverbs), 2 wrong (よっくん as よっく + ん; あっかんべー's べー as べい).
+- **Left**: ん for の (部屋ん中), んじゃなく, こっから (ここから), あんかけ (in kana, no corpus use), names UniDic doesn't
+  tag (レジィ, 羂索, 漏瑚), kanji outside the app's set (沐, 祓, 鵺, 髙), and katakana shouting (ヲ殺ス).
+
 ### 7.7 The whole sentence across lines (Q10)
 
 A lyric line or a Netflix cue is often half a sentence.

@@ -1,4 +1,4 @@
-import { TATTE } from './deinflect';
+import { BA_SAID_FAST, TATTE } from './deinflect';
 import type { Piece } from './sentence';
 
 /**
@@ -16,6 +16,7 @@ const OPEN_STEPS: ReadonlySet<string> = new Set([
   'たり: things like …ing',
   'たら: if / when',
   'ば: if',
+  ...BA_SAID_FAST,
   'なら: if',
   'ても: even if …',
   TATTE,

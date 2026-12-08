@@ -94,6 +94,7 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('ending', 'んでしょう', 'it is that, isn’t it', 'んです + でしょう: checks or guesses an explanation (好[す]きなんでしょう: you like it, don’t you?).'),
   entry('ending', 'んでしょ', 'it is that, isn’t it (casual)', 'Casual んでしょう (好[す]きなんでしょ).'),
   entry('ending', 'んだろう', 'it must be that', 'Plain んでしょう: a guess about the reason (忙[いそが]しいんだろう: he must be busy).'),
+  entry('ending', 'んだろ', 'it must be that (casual)', 'Casual んだろう, often checking (分[わ]かってんだろ: you know that, right?).'),
   entry('ending', 'んじゃない', 'isn’t it that', 'Casual んじゃないですか: suggests or softly asks (行[い]くんじゃない?: aren’t you going?).'),
   entry('ending', 'ましょう', "let's", "Let's … (polite volitional), after a verb stem."),
   entry('ending', 'ください', 'please (give)', 'After a noun + を: please give me (水[みず]をください). After a て-form: please do.'),

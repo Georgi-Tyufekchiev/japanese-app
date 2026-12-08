@@ -143,7 +143,7 @@ export function baseGloss(gloss: string, verb: boolean): string {
 }
 
 /** Labels that only mark politeness or a spoken variant: they don't change the meaning. */
-const NO_CHANGE = new Set(['Polite', 'ねえ: not (rough ない)', 'ん: not (casual ない)', 'ます-stem', 'な: before a noun', 'だ: is']);
+const NO_CHANGE = new Set(['Polite', 'ねえ: not (rough ない)', 'ん: not (casual ない)', 'ます-stem', 'な: before a noun', 'だ: is', 'き: before a noun (old い)']);
 
 /**
  * `gloss` is the word's first gloss ("to eat", "difficult"); `verb` is whether the word is a verb (else an
@@ -170,11 +170,11 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
 
   for (const step of steps) {
     const label = step.includes(': ') && step !== 'ねえ: not (rough ない)' ? step.split(':')[0] : step;
-    if (step !== 'て-form' && te && !/^(て|で|ちゃ|じゃ|と|ど)/.test(label)) {
+    if (step !== 'て-form' && te && !/^(て|で|ちゃ|じゃ|ちま|じま|と|ど)/.test(label)) {
       // The て-form was followed by something that isn't a helper.
       return null;
     }
-    if (te && /^(て|で|ちゃ|じゃ|と|ど)/.test(label)) te = false;
+    if (te && /^(て|で|ちゃ|じゃ|ちま|じま|と|ど)/.test(label)) te = false;
     if (NO_CHANGE.has(step)) continue;
     switch (label) {
       case 'Polite negative':
@@ -236,7 +236,8 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         break;
       }
       case 'てしまう':
-      case 'ちゃう': {
+      case 'ちゃう':
+      case 'ちまう': {
         const ing = headIng();
         if (!ing) return null;
         chain = [{ verb: 'end up' }, { verb: ing }];
@@ -298,6 +299,7 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         break;
       case 'ず':
       case 'ぬ':
+      case 'ざる':
         negative = true;
         break;
       case 'ながら':
@@ -332,6 +334,10 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         break;
       case 'たら':
       case 'ば':
+      case 'りゃ':
+      case 'りゃあ':
+      case 'や':
+      case 'やあ':
       case 'なら':
         wrap.push((s) => `if … ${s}`);
         break;

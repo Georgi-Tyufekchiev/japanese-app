@@ -718,8 +718,9 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'u-verb: 行[い]く → 行[い]けば; ru-verb: 食[た]べれば; い-adj: 高[たか]ければ',
     note: 'Focuses on the condition. 〜ばよかった: I should have ….',
     example: { ja: 'もっと勉強[べんきょう]すればよかった。', en: 'I should have studied more.' },
-    detect: { steps: ['ば: if'] },
-    search: ['ば'],
+    // ば said fast: 見りゃ, 言やあ.
+    detect: { steps: ['ば: if', 'りゃ: if (casual れば)', 'りゃあ: if (casual れば)', 'や: if (casual えば)', 'やあ: if (casual えば)'] },
+    search: ['ば', 'りゃ', 'やあ'],
   }),
   p({
     id: 'nara',
@@ -742,8 +743,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'て-form + しまう (casual 〜ちゃう)',
     note: 'Completion (全部[ぜんぶ]食[た]べてしまった) or regret (財布[さいふ]を忘[わす]れてしまった).',
     example: { ja: '電車[でんしゃ]に乗[の]り遅[おく]れてしまいました。', en: 'I missed the train.' },
-    detect: { steps: ['てしまう: completely / regrettably', 'ちゃう: completely (casual てしまう)'] },
-    search: ['てしま', 'でしま', 'ちゃ', 'じゃっ', 'じゃう'],
+    detect: { steps: ['てしまう: completely / regrettably', 'ちゃう: completely (casual てしまう)', 'ちまう: completely (rough てしまう)'] },
+    search: ['てしま', 'でしま', 'ちゃ', 'じゃっ', 'じゃう', 'ちま', 'じまう', 'じまっ', 'じまえ'],
   }),
   p({
     id: 'te-miru',
@@ -828,8 +829,9 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     note: 'A guess, or seeking agreement with a rising tone (close people only). 〜てもいいでしょうか asks permission politely.',
     example: { ja: '明日[あした]は晴[は]れるでしょう。', en: 'It will probably be sunny tomorrow.' },
     // でしょうか is a dictionary word of its own in the breakdown.
-    detect: { grammar: ['でしょう', 'だろう'], words: ['でしょうか'] },
-    search: ['でしょう', 'だろう'],
+    // 分かったろ: the past's own ろう, clipped (casual ただろう).
+    detect: { grammar: ['でしょう', 'だろう'], words: ['でしょうか'], steps: ['たろう: probably …, right? (casual ただろう)'] },
+    search: ['でしょう', 'だろう', 'たろ', 'だろ'],
   }),
   p({
     id: 'kamoshirenai',
@@ -1938,7 +1940,12 @@ const NOT_PLAIN = new Set([
   'Command',
   'たら: if / when',
   'ば: if',
+  'りゃ: if (casual れば)',
+  'りゃあ: if (casual れば)',
+  'や: if (casual えば)',
+  'やあ: if (casual えば)',
   'Adverb (く)',
+  'う: adverb (old く)',
 ]);
 
 /**

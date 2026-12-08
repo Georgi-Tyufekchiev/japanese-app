@@ -179,6 +179,21 @@ describeIfBuilt('sentence breakdown', () => {
     ['雨がやんだら外出するかもしれない', '雨=雨 が やんだら=止む 外出する=外出 かもしれない=かも知れない'],
     ['ラジオをつけてもかまいませんか', 'ラジオ=ラジオ を つけても=付ける かまいません=構う か'],
     ['この花、すごくきれいだよ', 'この=この 花=花 すごく=凄い きれいだ=綺麗 よ'],
+    // Spoken and old forms from watched lines (docs/breakdown.md 7.6.3): ちまう; ば said fast, behind a word of its own
+    // (そりゃ); past + ろ; ざるを得ない; the old き and う of い-adjectives; め after a noun; emphasis inside a word; a kana
+    // word the corpus uses where known pieces would tile the kana (か + がん + で); a spelling with kana mixed in (見いだす).
+    ['潰れちまえよ!!', '潰れちまえ=潰れる よ'],
+    ['術式 出す前に殺されてりゃ世話ないよ', '術式=術式 出す=出す 前=前 に 殺されてりゃ=殺す 世話=世話 ない=無い よ'],
+    ['そりゃそうだ', 'そりゃ=それは そうだ=そうだ'],
+    ['これで分かったろ', 'これで=これで 分かったろ=分かる'],
+    ['併用せざるを得なくなってる', '併用=併用 せざるを得なくなってる=する'],
+    ['薄刃とおぼしき娘が現れました', '薄刃=薄刃 と おぼしき=思しい 娘=娘 が 現れました=現れる'],
+    ['ああ 薄刃め…', 'ああ=ああ 薄刃=薄刃 め=め'],
+    ['危なーい!!', '危なーい=危ない'],
+    ['いっつも狼さん!!', 'いっつも=何時も 狼=狼 さん=さん'],
+    ['結び直しますからかがんでください', '結び=結び 直します=直す から かがんでください=かがむ'],
+    ['私にとってかけがえのない宝物です', '私=私 にとって=に取って かけがえ=かけがえ の ない=有る 宝物=宝物 です'],
+    ['２人で見いだしていこう', '２人=２人 で 見いだしていこう=見いだす'],
   ])('%s', async (sentence, expected) => {
     expect(summary(await breakdown.breakDownText(sentence))).toBe(expected);
   });
@@ -191,7 +206,7 @@ describeIfBuilt('sentence breakdown', () => {
     ['ハッ…フフフッ', 'ハッ=sound フフフッ=フフフッ'],
     ['あの… 旦那様ん？', 'あの=あの 旦那様=旦那様 ん=sound'],
     ['部屋ん中', '部屋=部屋 ん=? 中=中'],
-    ['まあ 近う寄れ', 'まあ=まあ 近う=? 寄れ=寄る'],
+    ['まあ 近う寄れ', 'まあ=まあ 近う=近い 寄れ=寄る'],
     ['レジィと同じ', 'レジィ=? と 同じ=同じ'],
     ['ちょっとぉ!!', 'ちょっとぉ=ちょっと'],
     ['うう… う…', 'うう=sound う=sound'],
@@ -237,6 +252,11 @@ describeIfBuilt('sentence breakdown', () => {
     expect(alive.sung).toBeUndefined();
     // A bracket with no kanji before it stays text.
     expect(summary(await breakdown.breakDownText('[Chorus] 君が好き'))).toContain('君=君');
+  });
+
+  it('reads the old adverb 近う as ちこう', async () => {
+    const { pieces } = await breakdown.breakDownText('近う寄れ');
+    expect(pieces[0].furigana).toEqual([{ text: '近', reading: 'ちこ' }, { text: 'う' }]);
   });
 
   it('explains particles from the grammar table', async () => {

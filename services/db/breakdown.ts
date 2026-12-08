@@ -59,6 +59,27 @@ function guessFrom(kunyomi: string, onyomi: string): string | null {
 const KANJI = /[\p{Script=Han}々〆]/u;
 
 /**
+ * Whether `form` is the word's spelling with some of its kanji written in their kana (見いだす for 見出す), keeping one.
+ * Only kanji read with two kana or more: one kana is too often a particle (思いで is mostly 思い + で, not 思い出).
+ */
+export function kanaMixedIn(form: string, word: Pick<Word, 'word' | 'furigana'>): boolean {
+  if (form === word.word || !KANJI.test(form) || word.furigana.length === 0) return false;
+  // Positions in `form` reachable after each segment, written as itself or as its reading.
+  let reached = new Set([0]);
+  for (const segment of word.furigana) {
+    const next = new Set<number>();
+    for (const at of reached) {
+      const kana = segment.reading && Array.from(segment.reading).length >= 2 ? [segment.reading] : [];
+      for (const written of [segment.text, ...kana]) {
+        if (form.startsWith(written, at)) next.add(at + written.length);
+      }
+    }
+    reached = next;
+  }
+  return reached.has(form.length);
+}
+
+/**
  * Furigana for another spelling of a word (嘘 for うそ, 行なう for 行う): the reading over the kanji, found by
  * setting aside the kana the spelling and the reading share at either end. No reading when they don't line up.
  */
@@ -178,8 +199,10 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
       file(row.form, word);
     } else {
       // Another spelling (嘘, ダメ): matched as written, shown as written. It counts as less common, so it only
-      // explains text the main spellings can't: 彼の is far more often 彼 + の than あの.
-      file(row.form, { ...word, word: row.form, furigana: spellingFurigana(row.form, word.reading), common: false });
+      // explains text the main spellings can't: 彼の is far more often 彼 + の than あの. The main spelling with some
+      // kanji written in kana (見いだす for 見出す) is the same word as written and keeps its standing.
+      const common = kanaMixedIn(row.form, word) ? word.common : false;
+      file(row.form, { ...word, word: row.form, furigana: spellingFurigana(row.form, word.reading), common });
     }
   }
   const analyse = options.analyse ?? (await (options.prepareAnalysis ?? defaultAnalysis)?.(cleaned)) ?? null;

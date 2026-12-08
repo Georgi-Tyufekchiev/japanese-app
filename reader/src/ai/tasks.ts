@@ -76,6 +76,9 @@ export const exampleKey = (model: string, r: ExampleRequest) =>
 /** What the code check needs to know of each piece of the sentence once it is broken down. */
 export interface CheckPiece {
   kind: 'word' | 'grammar' | 'punctuation' | 'unknown';
+  /** An unknown piece that is a sound (a gasp, a stutter) or a person's name: not a word, but nothing the breakdown missed. */
+  sound?: true;
+  name?: true;
   wordId?: number;
   known?: 'new' | 'learning' | 'known';
 }
@@ -84,11 +87,12 @@ export interface CheckPiece {
 const entry = (id: number) => Math.floor(id / 100);
 
 /**
- * Whether a written sentence may be shown (R8b): the breakdown covers all of it, it holds the word, and no more than
- * one other word is new to the learner (the i+1 rule of R3: one thing to learn from it, not three).
+ * Whether a written sentence may be shown (R8b): the breakdown covers all of it (a sound or a name is no gap), it holds
+ * the word, and no more than one other word is new to the learner (the i+1 rule of R3: one thing to learn from it, not
+ * three).
  */
 export function checkExample(pieces: readonly CheckPiece[], wordId: number): { ok: true } | { ok: false; reason: string } {
-  if (pieces.some((p) => p.kind === 'unknown')) return { ok: false, reason: 'part of it is not a word the dictionary knows' };
+  if (pieces.some((p) => p.kind === 'unknown' && !p.sound && !p.name)) return { ok: false, reason: 'part of it is not a word the dictionary knows' };
   const words = pieces.filter((p) => p.kind === 'word' && p.wordId !== undefined);
   if (!words.some((p) => entry(p.wordId!) === entry(wordId))) return { ok: false, reason: 'the word is not in it' };
   const fresh = words.filter((p) => entry(p.wordId!) !== entry(wordId) && (p.known ?? 'new') === 'new').length;

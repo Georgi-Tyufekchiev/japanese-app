@@ -54,14 +54,15 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
   });
 
   // Sounds and names in watched lines (docs/breakdown.md 7.6.1): a sound stays apart from the kanji after it (はっ|薄), real
-  // misses stay unknown, an interjection UniDic tags is one (あちゃー); UniDic's people's names of two or more characters
-  // are names, with a reading only when one morpheme covers the name (憂太 is ゆう + ふとし to it); 好キダ (好きだ) is not one.
+  // misses stay unknown (こっ; おぼしき and ちまえ are read since 7.6.3), an interjection UniDic tags is one (あちゃー);
+  // UniDic's people's names of two or more characters are names, with a reading only when one morpheme covers the name
+  // (憂太 is ゆう + ふとし to it); 好キダ (好きだ) is not one.
   it.each([
     ['うおおーっ！', 'う=sound おおーっ=おお'],
     ['ギャアアアアアアアア', 'ギャアアアアアアアア=sound'],
-    ['はっ薄刃とおぼしき娘が現れました', 'はっ=sound 薄刃=薄刃 と お=御 ぼ=? し き=鬼 娘=娘 が 現れました=現れる'],
+    ['はっ薄刃とおぼしき娘が現れました', 'はっ=sound 薄刃=薄刃 と おぼしき=思しい 娘=娘 が 現れました=現れる'],
     ['分かってんだろもう こっからは', '分かってん=分かる だろ=だろう もう=もう こっ=? から は'],
-    ['潰れちまえよ!!', '潰れ=潰れる ちまえ=? よ'],
+    ['潰れちまえよ!!', '潰れちまえ=潰れる よ'],
     ['あちゃーこいつは', 'あちゃー=sound こいつ=こいつ は'],
     ['乙骨憂太の心を解かす', '乙=乙 骨=骨 憂太=name: の 心=心 を 解かす=解かす'],
     ['私ハ!!鉄ノ味ガ好キダ!!', '私=私 ハ=? 鉄=鉄 ノ=? 味=味 ガ=? 好=好 キダ=?'],

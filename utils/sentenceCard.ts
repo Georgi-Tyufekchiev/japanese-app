@@ -1,6 +1,6 @@
 import type { Word } from '@/types/kanji';
 import { adverbPartner } from '@/utils/adverbs';
-import { RANUKI } from '@/utils/deinflect';
+import { BA_SAID_FAST, OLD_ADVERB, RANUKI, ZARU } from '@/utils/deinflect';
 import { baseGloss, englishForm } from '@/utils/formEnglish';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
 import { findPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
@@ -184,7 +184,7 @@ const BECAUSE = new Set(['だから', 'ですから', 'んだから', 'なんだ
 const COPULA_BEFORE_KARA = new Set(['だ', 'です', 'んだ', 'んです', 'のだ', 'のです', 'なんだ', 'だった', 'でした']);
 
 /** Steps that make an adjective an adverb. */
-const ADVERB_STEPS = new Set(['Adverb (く)', 'に: adverb']);
+const ADVERB_STEPS = new Set(['Adverb (く)', 'に: adverb', OLD_ADVERB]);
 
 /** Steps that make a verb a condition or a link to what follows. */
 const CONDITION_STEPS: Record<string, string> = {
@@ -194,6 +194,7 @@ const CONDITION_STEPS: Record<string, string> = {
   'ても: even if …': 'even if …',
   'ちゃ: if … (casual ては)': 'if …',
   'たって: even if … (casual ても)': 'even if …',
+  ...Object.fromEntries(BA_SAID_FAST.map((step) => [step, 'if …'])),
   'ながら: while …ing': 'while …',
   'ずに: without …ing': 'without …',
 };
@@ -727,7 +728,7 @@ export function sentenceType(text: string, pieces: readonly Piece[], phrases?: r
   return { kind, politeness, label: `${KIND_LABELS[kind]} · ${politeness}` };
 }
 
-const NEGATIVE_STEPS = ['Negative', 'Polite negative', 'Polite past negative', 'ねえ: not (rough ない)', 'ず: not (written style)', 'ぬ: not (older style, songs)'];
+const NEGATIVE_STEPS = ['Negative', 'Polite negative', 'Polite past negative', 'ねえ: not (rough ない)', 'ず: not (written style)', 'ぬ: not (older style, songs)', ZARU];
 
 const isNegativePiece = (p: Piece): boolean =>
   (p.kind === 'word' && p.match.steps.some((s) => NEGATIVE_STEPS.includes(s))) || (p.kind === 'grammar' && /ない|ません|じゃない/.test(p.grammar.text));
@@ -832,6 +833,12 @@ export function sentenceNotes(
       return [];
     });
     if (parts.length > 0) notes.push(`Spoken form: ${piece.text} → ${parts.join('; ')}.`);
+    // An い-adjective's old forms (思しき, 近う): "き = old い (before a noun)".
+    const old = piece.match.steps.flatMap((step) => {
+      const found = /^(.+?): (.+?) \(old (.+?)\)$/.exec(step);
+      return found ? [`${found[1]} = old ${found[3]} (${found[2]})`] : [];
+    });
+    if (old.length > 0) notes.push(`Old form: ${piece.text} → ${old.join('; ')}.`);
   }
 
   // ちゃ / じゃ before ダメ / いけない: the spoken ては / では.

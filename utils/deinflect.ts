@@ -107,6 +107,11 @@ const MUST: string[] = [
   'なくちゃいけない',
 ];
 
+/** The step of ざる, ず's form before a noun (〜ざるを得ない). */
+export const ZARU = 'ざる: not (written style, before a noun)';
+/** The step of 〜ざるを得ない (行かざるを得ない). */
+export const ZARU_WO_ENAI = "ざるを得ない: can't help but … (written style)";
+
 /** Patterns after the negative stem (書か + ずに). */
 const NAI_STEM: [string, FormType, string][] = [
   ['ずに', 'final', 'ずに: without …ing'],
@@ -114,6 +119,10 @@ const NAI_STEM: [string, FormType, string][] = [
   ['ぬ', 'final', 'ぬ: not (older style, songs)'],
   ['なきゃ', 'final', 'なきゃ: must (casual)'],
   ['なくちゃ', 'final', 'なくちゃ: must (casual)'],
+  // ず before a noun, written style (見ざる), and in 〜ざるを得ない "can't help but" (行かざるをえなかった).
+  ['ざる', 'final', ZARU],
+  ['ざるを得ない', 'adj-i', ZARU_WO_ENAI],
+  ['ざるをえない', 'adj-i', ZARU_WO_ENAI],
 ];
 
 /** The step of ん for ない (思わん, 知らん, 見ん, せん): the older or western negative. */
@@ -122,6 +131,9 @@ export const NN_NEGATIVE = 'ん: not (casual ない)';
 export const RANUKI = 'Potential (can, ら dropped)';
 /** The step of ていらっしゃる with the い dropped (してらっしゃる). */
 export const TERASSHARU = 'てらっしゃる: is …ing, honorific (casual ていらっしゃる)';
+
+/** The step of ちまう, the rough てしまう (潰れちまえ). */
+export const CHIMAU = 'ちまう: completely (rough てしまう)';
 
 /** Helpers after the て-form, as [after て, after で, inflects like, label]. */
 const TE_HELPERS: [string, string, FormType, string][] = [
@@ -133,6 +145,8 @@ const TE_HELPERS: [string, string, FormType, string][] = [
   ['てらっしゃる', 'でらっしゃる', 'v5aru', TERASSHARU],
   ['てしまう', 'でしまう', 'v5u', 'てしまう: completely / regrettably'],
   ['ちゃう', 'じゃう', 'v5u', 'ちゃう: completely (casual てしまう)'],
+  // The rougher ちまう: 潰れちまえ, 死んじまった, しちまう.
+  ['ちまう', 'じまう', 'v5u', CHIMAU],
   ['ておく', 'でおく', 'v5k', 'ておく: in advance'],
   ['とく', 'どく', 'v5k', 'とく: in advance (casual ておく)'],
   ['てある', 'である', 'v5r-i', 'てある: has been done'],
@@ -153,6 +167,7 @@ const TE_HELPERS: [string, string, FormType, string][] = [
   ['ちゃダメ', 'じゃダメ', 'final', 'てはいけない: must not …'],
   // ては in speech: 逃げちゃ (ダメだ), 飲んじゃ.
   ['ちゃ', 'じゃ', 'final', 'ちゃ: if … (casual ては)'],
+  ['ちゃあ', 'じゃあ', 'final', 'ちゃ: if … (casual ては)'],
   ['ても', 'でも', 'final', 'ても: even if …'],
 ];
 
@@ -221,6 +236,16 @@ function suffixRule(base: string, form: string): { from: string; to: string } | 
 export const TATTE = 'たって: even if … (casual ても)';
 /** The step of んない for らない (わかんない). */
 export const NNAI = 'んない: not (casual らない)';
+/** The step of past + ろう or ろ (分かったろ): the casual ただろう. */
+export const TARO = 'たろう: probably …, right? (casual ただろう)';
+/** The step of an い-adjective's old き before a noun (思しき, 良き). */
+export const OLD_ATTRIBUTIVE = 'き: before a noun (old い)';
+/** The step of an い-adjective's old adverb (近う, 早う, 美しゅう). */
+export const OLD_ADVERB = 'う: adverb (old く)';
+/** The step of ば said fast: `said` for `long` (見りゃ for 見れば, 言や for 言えば). */
+export const baSaidFast = (said: string, long: string) => `${said}: if (casual ${long})`;
+/** Every label of ば said fast. */
+export const BA_SAID_FAST: readonly string[] = ['りゃ', 'りゃあ'].map((s) => baSaidFast(s, 'れば')).concat(['や', 'やあ'].map((s) => baSaidFast(s, 'えば')));
 
 function buildRules(): Rule[] {
   const rules = new Map<string, Rule>();
@@ -239,6 +264,17 @@ function buildRules(): Rule[] {
       if (!label || skip.includes(form.key)) continue;
       const change = suffixRule(word, form.written);
       if (change) add({ ...change, inType: FORM_TYPES[form.key] ?? 'final', outType: code, label });
+      // ば said fast: れば as りゃ (見りゃ, すりゃ, 高けりゃ, 殺されてりゃ), and a う-verb's えば as や (言や), each also drawn out
+      // with あ (見りゃあ, 言やあ). utils/sentence.ts keeps や to a kanji stem and both behind a word of their own (そりゃ).
+      if (form.key === 'ba' || form.key === 'kereba') {
+        for (const [long, short] of [['れば', 'りゃ'], ['えば', 'や']]) {
+          if (!form.written.endsWith(long) || (short === 'や' && code !== 'v5u')) continue;
+          for (const said of [short, `${short}あ`]) {
+            const fast = suffixRule(word, form.written.slice(0, -long.length) + said);
+            if (fast) add({ ...fast, inType: 'final', outType: code, label: baSaidFast(said, long) });
+          }
+        }
+      }
     }
     const stemOf = (key: string, ending: string) => {
       const found = forms.find((f) => f.key === key)?.written;
@@ -253,8 +289,8 @@ function buildRules(): Rule[] {
     for (const [stem, endings] of patterns) {
       if (stem === null) continue;
       for (const [ending, inType, label] of endings) {
-        // する takes せ before ず / ぬ: せず, せぬ (not しず). ずる verbs take ぜ, and じ as じる verbs do: 信ぜず, 信じず.
-        const before = /^[ずぬ]/.test(ending) && stem.endsWith(code === 'vz' ? 'じ' : 'し') && (code === 'vz' || code.startsWith('vs'));
+        // する takes せ before ず / ぬ / ざる: せず, せぬ, せざる (not しず). ずる verbs take ぜ, and じ as じる verbs do: 信ぜず, 信じず.
+        const before = /^[ずぬざ]/.test(ending) && stem.endsWith(code === 'vz' ? 'じ' : 'し') && (code === 'vz' || code.startsWith('vs'));
         const written = before ? [`${stem.slice(0, -1)}${code === 'vz' ? 'ぜ' : 'せ'}`, ...(code === 'vz' ? [stem] : [])] : [stem];
         for (const w of written) {
           const change = suffixRule(word, w + ending);
@@ -290,6 +326,20 @@ function buildRules(): Rule[] {
       // past quoted; utils/sentence.ts keeps that split (`quotedPast`).
       const tatte = suffixRule(word, `${past}って`);
       if (tatte) add({ ...tatte, inType: 'final', outType: code, label: TATTE });
+    }
+    // Past + ろう, the past's own "probably", and its clipped ろ in speech: 分かったろ, 殺してたろ, 高かったろう (= ただろう).
+    const anyPast = past ?? forms.find((f) => f.key === 'katta')?.written;
+    for (const end of anyPast ? ['ろう', 'ろ'] : []) {
+      const change = suffixRule(word, `${anyPast}${end}`);
+      if (change) add({ ...change, inType: 'final', outType: code, label: TARO });
+    }
+    // い-adjectives' old forms, still met in set phrases and period speech: き before a noun (思しき, 良き, 亡き), and the
+    // adverb's く as う (近う寄れ, 早う, 美しゅう; also before ございます). utils/sentence.ts keeps both to spans a word
+    // of its own doesn't explain, き before a noun or a kanji and う after a kanji.
+    if (code === 'adj-i') {
+      add({ from: 'き', to: 'い', inType: 'final', outType: code, label: OLD_ATTRIBUTIVE });
+      add({ from: 'う', to: 'い', inType: 'final', outType: code, label: OLD_ADVERB });
+      add({ from: 'しゅう', to: 'しい', inType: 'final', outType: code, label: OLD_ADVERB });
     }
     // The potential with ら dropped (ら抜き): 信じれる, 見れない, 来れる, inflecting like an ichidan verb. Only ichidan
     // verbs and 来る in kanji: これ in kana is "this", and くれる is a word of its own.

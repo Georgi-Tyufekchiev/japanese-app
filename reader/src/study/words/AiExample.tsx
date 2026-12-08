@@ -25,7 +25,11 @@ async function analyse(japanese: string) {
   const ids = detail.pieces.flatMap((p) => (p.kind === 'word' ? [p.match.word.id] : []));
   const knowledge = await getWordKnowledge(ids);
   const pieces: CheckPiece[] = detail.pieces.map((p) =>
-    p.kind === 'word' ? { kind: 'word', wordId: p.match.word.id, known: knowledge.get(p.match.word.id) ?? 'new' } : { kind: p.kind },
+    p.kind === 'word'
+      ? { kind: 'word', wordId: p.match.word.id, known: knowledge.get(p.match.word.id) ?? 'new' }
+      : p.kind === 'unknown'
+        ? { kind: 'unknown', ...(p.sound ? { sound: true as const } : {}), ...(p.name ? { name: true as const } : {}) }
+        : { kind: p.kind },
   );
   return { pieces, detail };
 }
