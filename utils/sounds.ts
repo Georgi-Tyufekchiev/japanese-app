@@ -27,6 +27,9 @@ const cryShaped = (text: string) =>
   /^[ぁ-ゖァ-ヺ]$/.test(text) ||
   CRY_OF_TWO.test(text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)));
 
+/** A short laugh: a laughing kana twice or more, perhaps with っ between (ハハ, へへ, ふふっ, ハッハ, アッハハッ). */
+const LAUGH = /^(?:[あア][っッ]?)?([はひふへほハヒフヘホ])(?:[っッ]?\1)+[ーっッ]?$/;
+
 const big = (text: string) => text.replace(/[ぁぃぅぇぉァィゥェォ]/g, (c) => BIG_VOWELS[SMALL_VOWELS.indexOf(c)]);
 /** Morae: the characters that are not small kana (ちょっ is two, ギャ one). */
 const morae = (text: string) => Array.from(text).filter((c) => !SMALL.test(c)).length;
@@ -44,9 +47,10 @@ export function isSoundShape(text: string): boolean {
   if (chars.length <= 3 && /[っッーんンぁぃぅぇぉァィゥェォ]$/.test(text)) return true;
   if (/^([あいうえおアイウエオんン])\1+[ーっッ]*$/.test(big(text))) return true;
   // Laughter: a kana (with its small kana) said over and over, perhaps after another (ハハハハッ, フフフフッ, フゥフゥフゥ, うほほ).
-  if (chars.length >= 3 && /^[ぁ-ゖァ-ヺ]?([ぁ-ゖァ-ヺ][ぁぃぅぇぉゃゅょァィゥェォャュョー]?)\1+[ーっッぁぃぅぇぉァィゥェォ]*$/.test(text)) return true;
-  // A short laugh: a laughing kana twice (ハハ, へへ, ふふっ).
-  if (/^([はひふへほハヒフヘホ])\1[ーっッ]?$/.test(text)) return true;
+  // The kana before may come with its small kana, and each time may end in っ (ドゥルルルルル, うっうっ; docs/breakdown.md 7.6.8).
+  if (chars.length >= 3 && /^(?:[ぁ-ゖァ-ヺ][ぁぃぅぇぉゃゅょァィゥェォャュョ]?)?([ぁ-ゖァ-ヺ][ぁぃぅぇぉゃゅょァィゥェォャュョーっッ]?)\1+[ーっッぁぃぅぇぉァィゥェォ]*$/.test(text)) return true;
+  // A short laugh: a laughing kana twice, perhaps with っ between (ハハ, へへ, ふふっ, ハッハ, アッハハッ).
+  if (LAUGH.test(text)) return true;
   return /^[ァ-ヺー]+$/.test(text) && /([アイウエオー])\1{2,}/.test(big(text));
 }
 
@@ -82,7 +86,10 @@ function isSound(pieces: readonly Piece[], at: number, morphemes: readonly Morph
   }
   // A sound stands apart: before punctuation or the end, or at the start of the line (or after punctuation) when no
   // word follows it straight away (はっ薄刃 is one, こっから is not; 部屋ん中 and いかないんだろ keep their ん unknown).
-  const apart = isEdge(after) || (isEdge(before) && (after.kind === 'unknown' || isKanji(after.text)));
+  // A laugh in katakana opening a line before hiragana stands apart too (ハハッいってらっしゃい).
+  const apart =
+    isEdge(after) ||
+    (isEdge(before) && (after.kind === 'unknown' || isKanji(after.text) || (LAUGH.test(piece.text) && /^[ァ-ヺー]+$/.test(piece.text) && /^[ぁ-ゖ]/.test(after.text))));
   // Three kana only at the start (げほっ, ハハッ喜んで), and a small vowel only after one kana (どぉ): レジィ, るせぇ and
   // 好キダッ are not sounds.
   const length = Array.from(piece.text).length;
@@ -91,6 +98,8 @@ function isSound(pieces: readonly Piece[], at: number, morphemes: readonly Morph
   // One or two hiragana standing alone (う!!, ぐわ!!, ぎゃ！, へえ); katakana alone is more often a name (レジィ!!). Two only
   // with a cry's second kana, a vowel, わ or a small kana: ほな ("well then", Kansai) and other words cut short are not.
   if (isEdge(before) && isEdge(after) && (length === 1 ? /^[ぁ-ゖ]$/ : CRY_OF_TWO).test(piece.text)) return true;
+  // A katakana mora with its small kana alone (ギョ？, ギャ！) is a cry too.
+  if (isEdge(before) && isEdge(after) && /^[ァ-ヺ][ャュョァィゥェォ]$/.test(piece.text)) return true;
   // A stutter: ど… どうして.
   if (morae(piece.text) <= 2 && after?.kind === 'punctuation' && STUTTER_BREAK.test(after.text)) {
     let next = at + 1;

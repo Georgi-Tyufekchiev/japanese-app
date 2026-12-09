@@ -23,8 +23,8 @@ describe('the show\'s own words (docs/breakdown.md 7.6.5)', () => {
     expect(showTerms([line('ユンギョル:u'), null]).size).toBe(0);
   });
 
-  it('never counts names, sounds, words, or a single kana', () => {
-    const lines = [line('ウイッス:n'), line('ウイッス:n'), line('ギャア:s'), line('ギャア:s'), line('ニ:u'), line('ニ:u'), line('う:u'), line('う:u'), line('ほし:w'), line('ほし:w')];
+  it('never counts sounds, words, or a single kana', () => {
+    const lines = [line('ギャア:s'), line('ギャア:s'), line('ニ:u'), line('ニ:u'), line('う:u'), line('う:u'), line('ほし:w'), line('ほし:w')];
     expect(showTerms(lines).size).toBe(0);
   });
 
@@ -45,6 +45,15 @@ describe('the show\'s own words (docs/breakdown.md 7.6.5)', () => {
     expect(showTerms(lines).size).toBe(0);
     // Apart from a word, the same text is a term.
     expect(showTerms([line('カノ:u', 'が:w'), line('の:w', 'カノ:u')]).has('カノ')).toBe(true);
+  });
+
+  it('takes a name met once, and finds a term stuck to a word in another cue (7.6.8)', () => {
+    const lines = [line('エルヴィス:n', '・:p', 'プレスリー:n'), line('エルヴィス:u', 'サンド:w')];
+    const terms = showTerms(lines);
+    expect([...terms].sort()).toEqual(['エルヴィス', 'プレスリー'].sort());
+    expect([...termPieceIndexes(lines[1]!.pieces, terms)]).toEqual([0]);
+    // A name not of a term's shape (hiragana) is no term.
+    expect(showTerms([line('みゆ:n')]).size).toBe(0);
   });
 
   it('gives the pieces of a line that are terms, a stretch of neighbours as one', () => {

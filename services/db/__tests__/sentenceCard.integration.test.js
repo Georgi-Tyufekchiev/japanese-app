@@ -138,6 +138,15 @@ describeIfBuilt('sentence card', () => {
     expect((await cardsOf('観客席に席を予約したわ。'))[0].phrases.find((p) => p.text === 'わ')?.label).toBe('emphasis (sentence end)');
   });
 
+  // docs/breakdown.md 7.6.8.
+  it('explains the Kansai よる, あかん, せやったら and へんく', async () => {
+    const notes = async (text) => (await cardsOf(text)).flatMap((card) => card.notes);
+    expect(await notes('何しよるん')).toContain('Kansai: しよる → よる = ている (is …ing).');
+    expect(await notes('寝たらあかん')).toContain('Kansai: あかん = だめ (no good / must not).');
+    expect(await notes('せやったら行こ')).toContain('Kansai: せやったら = そうだったら (in that case).');
+    expect(await notes('見えへんくなる')).toContain('Kansai: 見えへんくなる → へん = ない (not).');
+  });
+
   // docs/breakdown.md 7.6.4.
   it('explains ッス and んス, and ないといけない as must', async () => {
     const [desu] = await cardsOf('いいッスね');

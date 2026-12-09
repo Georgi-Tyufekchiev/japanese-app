@@ -944,6 +944,63 @@ fix is a rule or a grammar-table entry for a form, never for a line.
   ギリ, ちげえ, ウゼえ, マジヤベえ, きめえ, むずい); emphasis っ inside a word, 5 (ほんっと ×3, こっから ×2); an adjective's bare
   stem (すご, あぶな, おもろ, かわい); ん for ない or る in other places (投げんな, 思ってんな, 引き寄せれんし, 子どもん時).
 
+#### 7.6.8 A fifth show (9 December 2026)
+
+The fifth `watched-lines.txt` (155 lines of a cooking drama, mostly standard Japanese with some Kansai): 141 unread after
+7.6.1–7.6.7. Shared code; claims from standard references, waiting for the learner's check (`docs/work-plan.md`). Each
+fix is a rule or a grammar-table entry for a form, never for a line.
+- **Kanji names split into single kanji** (`joinSplitNames`, `utils/sentence.ts`; `unidicProperNoun`,
+  `utils/parse/unidicNames.ts`): a run of one-kanji word pieces or kanji unknown pieces (honorifics left out) joins into a
+  name where one UniDic proper noun (人名 or 地名, two kanji or more) covers it (礼史, 真柴, 那須塩原, 崎陽, 山田, 軽井沢), or
+  where JMnedict knows it (four characters at most) and it stands before an honorific, right after a name, or over an
+  unread piece. A 地名 is labelled "place" (`nameLabel`). The honorific after a name is no cut word with 様, さま and 氏
+  too (香耶様). The lyrics eval now attaches `.etl-cache/names.db` as the reader does, so JMnedict names count there.
+- **Emphasis っ and ー inside a word** (`saidWithEmphasis` / `stressedInside`): ッ after the first katakana mora (ウッソ,
+  ヤッバい), ー before イ in a whole katakana run (ヤバーい), っ between kanji (最っ高), っ moved to the end of a hiragana
+  word (すっご → すごっ), a run said twice with ッ between (コリッコリ), and a kanji + え-row kana + っ as the rough
+  adjective (危ねっ). Tried also when every reading of the span is a placed spoken form (おおっ lost to 多い's stem + っ).
+- **Mimetics with ッ** (`mimeticTerms`): katakana ending ッ before と or て is the dictionary's mimetic adverb in kana
+  (ピリッと, チャッチャッと: ちゃっちゃと, only an `on-mim` word), else one sound; the quote て after it (ガーッて) is って.
+  っぱ + なし (やりっぱなし) is tried whole.
+- **Cries and stretched kana** (`utils/sounds.ts`, `utils/sentence.ts`): a cry the dictionary knows as an interjection
+  with ッ / ー / ～ after it (おおっ, あらっ, いや～っ, わあーっ); a vowel said again after a word, drawn out (もう～う～っ,
+  気い); two or more pieces between punctuation that UniDic reads as one interjection, of a sound's shape or two kana
+  (へえ～, うわぁ stays a word), are one sound; laughter with っ between (ハッハ, アッハハッ, あはは), a stutter with small
+  kana or っ (ドゥルルルルル, うっうっ), a katakana laugh opening a line before hiragana (ハハッいってらっしゃい), a lone
+  katakana mora with small kana (ギョ？).
+- **Words kept whole** (`wholeCompound`, `counterAfterNumber` and UniDic's one morpheme in the less-common filter): a
+  less common word the known pieces only cut up stands when it is said twice (そこそこ, ついつい), katakana of four or more
+  (ミートボール, ワンタン, ルームメート, マウンテンバイク), a noun or adjective of four characters or more mixing kanji and
+  kana written as the dictionary spells it (だし巻き卵, もの悲しい, なし崩し, おまんまの食い上げ), a counter right after a digit
+  (２か月), or a kana word of three or more that is UniDic's one morpheme there (あんかけ, さいなら). Not an expression or
+  interjection (unless said twice), not an `adj-f` phrase or nouns joined by の (広々とした, 先週の今日 stay in pieces), and
+  not a verb's ます-stem where a verb goes on (閉め出して, 貼り出した stay verbs; 働き過ぎで, かき揚げが are the nouns).
+- **Spoken and Kansai forms** (`utils/deinflect.ts`, `utils/grammar.ts`): Kansai よる after the ます-stem (`KANSAI_YORU`,
+  しよる; as よん before ねん: しよんねん); へんく / んく as ない's く (見えへんくなる, 分からんくて); grammar-table あかん,
+  せやったら, そやったら with "Kansai: …" card notes; といで (帰っといで, ておいで); the rough adjective with え after its
+  kanji (`ROUGH_KANJI_E`, 痛え) and -うい as -いい (`ROUGH_UI`, わりい, closing a phrase only), both `PLACED_SPOKEN`;
+  かろう (高かろう), くって (早くって); っと after the volitional (`VOLITIONAL_TTO`, 行こうっと); っぷり, っつったら; てく
+  kept where UniDic reads てく (持ってってくれる).
+- **Splits UniDic agrees with**: two identical word pieces (テスト + テスト), and a command + よ even when the command
+  starts before UniDic's morpheme.
+- **Foreign katakana found elsewhere in the track** (`utils/showTerms.ts`): a name of a term's shape met in one cue is a
+  term of the whole track (エルヴィス・プレスリー → エルヴィスサンド), and a known term counts even stuck to a word.
+  Unknown katakana is never taken as read by itself.
+- **Measured** (watched lines as written, with the analysis; the eval now with names.db): unread in the fifth file 141 →
+  59 of 155 (only a cut word 42 → 6); the fourth 156 → 115 of 430 (31 → 22); the third 91 → 73 of 310 (15 → 10); the
+  second 57 → 46 of 435 (22 → 17); the first 7 → 2 of 52; lyrics 0. With names.db on both sides: 138 → 59, 156 → 115,
+  87 → 73, 54 → 46, 6 → 2. Names 127 → 138, sounds 256 → 279, terms 116 → 126. `breakdown:eval` 92.7 / 85.0 / 59.1% →
+  92.8 / 85.4 / 59.7%. `card-parse`: 250 of 7,313 sentences changed, all read: about 111 katakana compounds whole
+  (ドライクリーニング, キャッチセールス, カップラーメン), 39 names and 9 places from UniDic (山田, 鈴木, 大西 + 幸治, 美羽,
+  軽井沢, 高円寺; doubtful: 生麦 as a place, 由希 + 恵 for 由希恵), 8 words said twice, compounds (芝刈り機, 甲乙つけがたい
+  as つけ + がたい, もう一人, 何でもかんでも), ２か月; doubtful roles: 一歩一歩 and よちよち歩きし labelled "(particle left
+  out)".
+- Still unread in the fifth file (59): foreign katakana dict.db lacks, 35 pieces in 34 lines (アサード, トゥルーチャ,
+  コンフィタード, ボカディージョ, ウフィツィ, ビルバオ, アメリケーヌ, モンゴウ, タマキガイ, アカザエビ; slang バツイチ,
+  イエーイ, グッナーイ); only a cut word 6 (さきイカ ×2, 張りきって ×2, 選びぬいた, お届けもの); UniDic misparses of
+  Kansai lines (ちゃうの, やっていかなあかん, 出さへんかって, よう分からんくて); one-kanji names (澤屋, 駿, 明石鯛's 明);
+  the nickname みゆ without an honorific; 若いっしょ, 社外秘, お待ちどおさま, お百度.
+
 ### 7.7 The whole sentence across lines (Q10)
 
 A lyric line or a Netflix cue is often half a sentence.

@@ -42,6 +42,9 @@ describeIf('lyrics', () => {
     const { showTerms, termPieceIndexes, unreadStretches } = require('../../../utils/showTerms');
     const { openMorphDictionary } = require('../nodeDictionary');
     mockDb = createNodeDatabase();
+    // People's names (JMnedict), as Onigi Reader has them, when names.db is built (npm run names:build; breakdown.md 7.6.8).
+    const NAMES = path.join(CACHE, 'names.db');
+    if (fs.existsSync(NAMES)) await mockDb.runAsync('ATTACH DATABASE ? AS names', NAMES);
     const morph = openMorphDictionary('2.1.2');
     // One entry per line: its file, as written, and what is spoken (speaker tags and caption rows off).
     const entries = files.flatMap((file) =>

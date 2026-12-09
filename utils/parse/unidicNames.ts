@@ -32,6 +32,17 @@ export function unidicName(text: string, start: number, morphemes: readonly Morp
 }
 
 /**
+ * The name or place UniDic reads as one proper noun (固有名詞 人名 or 地名) of two kanji or more from `start` to `end`, if
+ * one morpheme covers exactly that (那須塩原, 崎陽, 河口): a place is kind `place` (docs/breakdown.md 7.6.8).
+ */
+export function unidicProperNoun(start: number, end: number, morphemes: readonly Morpheme[]): NameInfo | undefined {
+  const m = morphemes.find((x) => x.start === start && x.start + x.surface.length === end);
+  if (!m || m.unknown || m.pos[1] !== '固有名詞' || !['人名', '地名'].includes(m.pos[2]) || !ALL_KANJI.test(m.surface) || Array.from(m.surface).length < 2) return undefined;
+  const reading = m.reading ? [toHiragana(m.reading)] : [];
+  return { readings: reading, kinds: m.pos[2] === '地名' ? ['place'] : kinds([m]) };
+}
+
+/**
  * The pieces with every unknown one that UniDic knows as a person's name given that name. Katakana must be a whole run
  * and not follow a kanji (好キダ is 好きだ written in katakana). A katakana run of three letters or more read as a less common
  * kana-only word (ペリー, アラン: docs/breakdown.md 7.6.6) is that name too (7.6.7); not ナン, nor クマ or タチ (熊, 質).

@@ -108,6 +108,7 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('particle', 'っつって', 'saying (casual っていって)', 'Clipped って言[い]って, quoting what someone said or thought (行[い]けよっつって: saying "go on!").'),
   entry('particle', 'っつった', 'said (casual っていった)', 'Clipped って言[い]った (やめろっつった: I said stop).'),
   entry('particle', 'っつってた', 'was saying (casual っていってた)', 'Clipped って言[い]ってた (止[と]まるっつってた: they said it would stop).'),
+  entry('particle', 'っつったら', 'speaking of (casual っていったら)', 'Clipped って言[い]ったら: "speaking of …, when you say …" (バッグっつったら: speaking of bags).'),
   // Kansai speech (Osaka, Kyoto, Kobe): や is its だ.
   entry('copula', 'やん', '…, right? (Kansai じゃん)', 'Kansai じゃん: points something out (ええやん: that is nice, isn’t it!).'),
   entry('copula', 'やんか', "…, isn't it? (Kansai じゃないか)", 'Kansai じゃないか: points something out (言[い]うたやんか: I told you!).'),
@@ -129,6 +130,10 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('conjunction', 'そやから', 'so (Kansai だから)', 'Kansai だから, as せやから.'),
   entry('copula', 'そやな', 'right (Kansai そうだな)', 'Kansai そうだな, as せやな.'),
   entry('copula', 'そやろ', 'right? (Kansai そうだろう)', 'Kansai そうだろう, as せやろ.'),
+  entry('conjunction', 'せやったら', 'in that case (Kansai そうだったら)', 'Kansai そうだったら / それなら: "if so, then".'),
+  entry('conjunction', 'そやったら', 'in that case (Kansai そうだったら)', 'Kansai そうだったら, as せやったら.'),
+  entry('ending', 'あかん', 'no good / must not (Kansai だめ)', 'Kansai だめ / いけない: "no good, you must not" (寝[ね]たらあかん: you must not sleep).'),
+  entry('ending', 'っぷり', 'the way of …ing (casual ぶり)', 'After a verb stem or a noun, how someone does it, often with gusto (食[く]いっぷり: the way he eats).'),
   // Greetings
   entry('greeting', 'ありがと', 'thanks (casual ありがとう)', 'ありがとう with its last う dropped, between friends.'),
   ...['うっす', 'ういっす', 'おっす', 'おいっす', 'ウッス', 'ウイッス', 'オッス', 'オイッス'].map((text) =>
@@ -183,4 +188,11 @@ export const FINAL_WA: GrammarEntry = entry(
   'わ',
   'emphasis (sentence end)',
   'Ends a sentence with emphasis: in Kansai said by everyone (帰[かえ]るわ: I am off home), elsewhere soft, mostly women (素敵[すてき]だわ).',
+);
+/** っと after the volitional, deciding to oneself (行こうっと), placed by utils/sentence.ts (docs/breakdown.md 7.6.8). */
+export const VOLITIONAL_TTO: GrammarEntry = entry(
+  'particle',
+  'っと',
+  "I think I'll … (to oneself)",
+  'After the volitional, deciding something to yourself (買[か]いに行[い]こうっと: I think I will go and buy some).',
 );

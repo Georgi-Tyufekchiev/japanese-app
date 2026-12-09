@@ -1,5 +1,5 @@
 import type { Morpheme } from '@/utils/parse/lattice';
-import { unidicName, withUnidicNames } from '@/utils/parse/unidicNames';
+import { unidicName, unidicProperNoun, withUnidicNames } from '@/utils/parse/unidicNames';
 import type { Piece } from '@/utils/sentence';
 import { isSoundShape, markSounds } from '@/utils/sounds';
 
@@ -90,6 +90,13 @@ describe('sounds in spoken lines (docs/breakdown.md 7.6.1)', () => {
     expect(sounds(pieces('ハハ:u', '…:p'))).toBe('ハハ! …');
   });
 
+  it('hears a laugh with っ, a stutter with っ or small kana, and a lone cry mora (7.6.8)', () => {
+    for (const text of ['ハッハ', 'アッハハッ', 'あはは', 'うっうっ', 'ドゥルルルルル']) expect([text, isSoundShape(text)]).toEqual([text, true]);
+    expect(sounds(pieces('ハハッ:u', 'いってらっしゃい:w'))).toBe('ハハッ! いってらっしゃい');
+    expect(sounds(pieces('ギュー:u', 'いって:w'))).toBe('ギュー いって');
+    expect(sounds(pieces('ギョ:u', '？:p'))).toBe('ギョ! ？');
+  });
+
   it('leaves names alone', () => {
     const [name] = pieces('うっ:u');
     expect(markSounds([{ ...name, name: { readings: [], kinds: [] } } as Piece])[0]).not.toHaveProperty('sound');
@@ -110,6 +117,14 @@ describe('names from UniDic (Onigi Reader)', () => {
     expect(unidicName('タヒチ', 0, [morpheme('タヒチ', 0, ['名詞', '固有名詞', '地名', '国'])])).toBeUndefined();
     expect(unidicName('佐藤', 0, [{ ...person('佐藤', 0, '姓'), unknown: true }])).toBeUndefined();
     expect(unidicName('佐藤', 0, [person('佐藤さ', 0, '姓')])).toBeUndefined();
+  });
+
+  it('reads one proper noun of two kanji or more as a name or a place (7.6.8)', () => {
+    expect(unidicProperNoun(0, 3, [morpheme('軽井沢', 0, ['名詞', '固有名詞', '地名', '一般'], 'カルイザワ')])).toEqual({ readings: ['かるいざわ'], kinds: ['place'] });
+    expect(unidicProperNoun(0, 2, [person('山田', 0, '姓', 'ヤマダ')])).toEqual({ readings: ['やまだ'], kinds: ['surname'] });
+    expect(unidicProperNoun(0, 1, [person('駿', 0, '名', 'シュン')])).toBeUndefined();
+    expect(unidicProperNoun(0, 2, [person('山', 0, '姓'), person('田', 1, '名')])).toBeUndefined();
+    expect(unidicProperNoun(0, 2, [morpheme('山田', 0, ['名詞', '普通名詞', '一般', ''])])).toBeUndefined();
   });
 
   it('wants katakana to be a whole run, not after a kanji', () => {

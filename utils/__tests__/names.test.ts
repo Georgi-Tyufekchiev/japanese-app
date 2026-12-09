@@ -8,6 +8,7 @@ describe('nameLabel', () => {
     [['given'], 'given name'],
     [['person'], 'full name'],
     [[], 'name'],
+    [['place'], 'place'],
   ])('%j -> %s', (kinds, expected) => {
     expect(nameLabel(kinds)).toBe(expected);
   });

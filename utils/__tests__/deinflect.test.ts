@@ -6,7 +6,10 @@ import {
   KANSAI_NEGATIVE,
   KANSAI_TORU,
   KANSAI_TOU,
+  KANSAI_YORU,
   matchesConjugation,
+  ROUGH_KANJI_E,
+  ROUGH_UI,
   RU_AS_N,
   SHORT_CAUSATIVE,
   TE_KU,
@@ -207,5 +210,19 @@ describe('deinflect', () => {
     expect(stepsTo('行かんとあかん', '行く', 'v5k-s')).toEqual(['Negative', 'なければならない: must']);
     expect(stepsTo('行かへんかったら', '行く', 'v5k-s')).toEqual(['Negative', KANSAI_NEGATIVE, 'たら: if / when']);
     expect(deinflect('すいませんでした').some((d) => d.term === 'すいません')).toBe(true);
+  });
+
+  it('reads the spoken and Kansai forms of a fifth show (docs/breakdown.md 7.6.8)', () => {
+    // The western よる after the ます-stem, ておいで said といで.
+    expect(stepsTo('しよる', 'する', 'vs-i')).toEqual([KANSAI_YORU]);
+    expect(stepsTo('帰っといで', '帰る', 'v5r')).toEqual(['て-form', 'といで: come … (casual ておいで)']);
+    // The old かろう, the て-form with っ, the rough え after a kanji and -うい said -いい.
+    expect(stepsTo('高かろう', '高い', 'adj-i')).toEqual(['かろう: surely … (old だろう)']);
+    expect(stepsTo('早くって', '早い', 'adj-i')).toEqual(['くって: and / because (casual くて)']);
+    expect(stepsTo('痛え', '痛い', 'adj-i')).toEqual([ROUGH_KANJI_E]);
+    expect(stepsTo('わりい', 'わるい', 'adj-i')).toEqual([ROUGH_UI]);
+    // The Kansai negative and ん, as ない, take ない's く (見えへんくなる, 分からんくて).
+    expect(stepsTo('見えへんくて', '見える', 'v1')).toEqual(['Negative', KANSAI_NEGATIVE, 'て-form']);
+    expect(stepsTo('分からんくて', '分かる', 'v5r')).toEqual(['Negative', 'ん: not (casual ない)', 'て-form']);
   });
 });

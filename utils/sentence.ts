@@ -6,6 +6,7 @@ import {
   KANSAI_HARU,
   KANSAI_NEGATIVE,
   KANSAI_TOU,
+  KANSAI_YORU,
   matchesConjugation,
   NN_NEGATIVE,
   NNAI,
@@ -13,6 +14,8 @@ import {
   OLD_ATTRIBUTIVE,
   PLACED_SPOKEN,
   RANUKI,
+  ROUGH_KANJI_E,
+  ROUGH_UI,
   RU_AS_N,
   SHORT_CAUSATIVE,
   TATTE,
@@ -21,11 +24,11 @@ import {
   TERASSHARU,
   VOLITIONAL_CLIPPED,
 } from '@/utils/deinflect';
-import { EASTERN_BE, FINAL_WA, GRAMMAR, GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KANSAI_YA, KE_COUNTER, KE_OF, NN_NO, type GrammarEntry } from '@/utils/grammar';
+import { EASTERN_BE, FINAL_WA, GRAMMAR, GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KANSAI_YA, KE_COUNTER, KE_OF, NN_NO, VOLITIONAL_TTO, type GrammarEntry } from '@/utils/grammar';
 import { usuallyKana } from '@/utils/grammarNotes';
 import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
 import { annotatePieces, type CoarsePos, type ParticleRole } from '@/utils/parse/roles';
-import { withUnidicNames } from '@/utils/parse/unidicNames';
+import { unidicProperNoun, withUnidicNames } from '@/utils/parse/unidicNames';
 import { isSoundShape, markSounds } from '@/utils/sounds';
 
 /**
@@ -183,14 +186,16 @@ const FULL_KANA = 'あいうえおか-ぢつ-もやゆよ-ろわ-ゔ';
  * stays a quote), and a long mark or small vowel after an お- or え-row kana as the う / い it stands for (どーして, どー,
  * せんせー, どぉも). Tried only where the text as written is no word.
  */
-function saidWithEmphasis(text: string, closing = false, wave = false): string[] {
+function saidWithEmphasis(text: string, closing = false, wave = false, whole = true): string[] {
+  const stressed = stressedInside(text);
   // A wave dash read as ー (`withLongMarks`, `wave`): in katakana dropped before a vowel or ン (サプラ～イズ), in hiragana
-  // before any kana (で～す, いきま～す).
+  // before any kana (で～す, いきま～す). A ー before イ draws out a whole katakana word with or without one (バイバーイ,
+  // サプラーイズ; `whole`: not パーイ of カンパーイ).
   if (/^[ァ-ヺー]+$/.test(text)) {
-    const plain = wave ? text.replace(/(?<=[ァ-ヺ])ー+(?=[アイウエオン])/g, '') : text;
-    return plain !== text && plain.length > 0 ? [plain] : [];
+    const plain = wave ? text.replace(/(?<=[ァ-ヺ])ー+(?=[アイウエオン])/g, '') : whole ? text.replace(/(?<=[ァ-ヺ])ー+(?=イ)/g, '') : text;
+    return [...new Set([plain, ...stressed])].filter((t) => t !== text && t.length > 0);
   }
-  if (!/[ぁ-ゖ][ーっぁぃぅぇぉ]/.test(text)) return [];
+  if (!/[ぁ-ゖ][ーっぁぃぅぇぉ]/.test(text)) return stressed;
   // A mark at the end, or before a closing っ, is the emphasis the breakdown joins to the word before (おおーっ).
   const plain = text.replace(new RegExp(`(?<=[ぁ-ゖ])[ーぁぃぅぇぉ]+(?=[あいうえおん]|っ[${FULL_KANA}])`, 'g'), '');
   const unstressed = plain.replace(new RegExp(`(?<=[ぁ-ゖ])っ(?=[${FULL_KANA}])(?![たてと])`, 'g'), '');
@@ -202,7 +207,26 @@ function saidWithEmphasis(text: string, closing = false, wave = false): string[]
     if (O_ROW.includes(text[at - 1]) && 'ーぉぅ'.includes(mark)) return 'う';
     return E_ROW.includes(text[at - 1]) && 'ーぇぃ'.includes(mark) ? 'い' : mark;
   });
-  return [...new Set([plain, unstressed, long, dropped])].filter((t) => t !== text && t.length > 0);
+  return [...new Set([plain, unstressed, long, dropped, ...stressed])].filter((t) => t !== text && t.length > 0);
+}
+
+/**
+ * A っ of emphasis inside a word, as the word is written plainly (docs/breakdown.md 7.6.8): after the first katakana (ウッソ,
+ * ヤッバい: ウソ, ヤバい), between kanji (最っ高: 最高), between a katakana word said twice (コリッコリ: コリコリ); after the
+ * first hiragana of an adjective's stem, which is that stem cut off with っ (すっご: すごっ); and a rough adjective's え said
+ * short after a kanji (危ねっ: 危ねえ).
+ */
+function stressedInside(text: string): string[] {
+  const out: string[] = [];
+  if (/^[ァ-ヺ]ッ[ァ-ヺ]/.test(text)) out.push(text[0] + text.slice(2));
+  // A ー before イ in katakana drawing out a word that goes on in hiragana (ヤバーい: ヤバい).
+  if (/[ァ-ヺ]ー+い/.test(text)) out.push(text.replace(/(?<=[ァ-ヺ])ー+(?=い)/g, ''));
+  if (/\p{Script=Han}っ\p{Script=Han}/u.test(text)) out.push(text.replace(/(?<=\p{Script=Han})っ(?=\p{Script=Han})/gu, ''));
+  const twice = /^([ァ-ヺ]{2,})ッ\1$/.exec(text);
+  if (twice) out.push(twice[1] + twice[1]);
+  if (new RegExp(`^[ぁ-ゖ]っ[${FULL_KANA}][ぁ-ゖ]*$`).test(text) && !/^.っ[たてと]/.test(text)) out.push(text[0] + text.slice(2) + 'っ');
+  if (/^\p{Script=Han}+[けげせぜてでねべぺめれ]っ$/u.test(text)) out.push(`${text.slice(0, -1)}え`);
+  return out;
 }
 
 /** The rough めえ of まえ (おめえ, てめー: お前, 手前), or null. */
@@ -305,8 +329,14 @@ function addTerms(text: string, waves: ReadonlySet<number>, terms: Set<string>):
         if (noun) terms.add(noun);
       }
     }
+    // A mimetic word cut off with ッ (パッて) is looked up with its と (パッと, ぱっと); っぱ with its なし (つけっぱなし).
+    if (/^[ァ-ヺー]+ッ$/.test(piece)) for (const term of mimeticTerms(piece)) terms.add(term);
+    if (piece.endsWith('っぱ')) terms.add(`${piece}なし`);
   }
 }
+
+/** The dictionary spellings a katakana mimetic cut off with ッ may have, with its と (パッ: パッと, ぱっと). */
+const mimeticTerms = (text: string): string[] => [`${text}と`, toHiragana(`${text}と`)];
 
 interface Candidate {
   start: number;
@@ -478,6 +508,12 @@ function morphemeEvidence(morphemes: readonly Morpheme[], toChar: Map<number, nu
     const first = starts.get(start);
     return first !== undefined && ends.has(end) && namesLemma(morphemes[first], spelling) && hasKanji(spelling);
   };
+  /** Whether the analysis reads exactly this text as one morpheme (さいなら; docs/breakdown.md 7.6.8). */
+  const oneMorpheme = (start: number, end: number): boolean => {
+    if (!starts.has(start) || !ends.has(end)) return false;
+    for (let at = start + 1; at < end; at += 1) if (starts.has(at)) return false;
+    return true;
+  };
   /** `span` moves the candidate's score; `rank` only orders the words that fit the same text (readings, lemmas). */
   const judge = (start: number, end: number, match: WordMatch | null, bySpelling: boolean): { span: number; rank: number } => {
     const length = end - start;
@@ -517,7 +553,7 @@ function morphemeEvidence(morphemes: readonly Morpheme[], toChar: Map<number, nu
     }
     return { span: bonus, rank };
   };
-  return Object.assign(judge, { lemmaIs });
+  return Object.assign(judge, { lemmaIs, oneMorpheme });
 }
 
 const GRAMMAR_WEIGHT = 1.25;
@@ -792,13 +828,30 @@ function breakDownLine(
     // and only a whole run of katakana, or a name's fragment (カタリナ -> かたり + ナ) would turn into a word.
     const hiragana = matches.length === 0 && standsAlone(start, end) ? stylisedKana(text) : null;
     if (hiragana !== null) collect(hiragana);
-    // Emphasis inside a word (なーい, はぁい, いっつも, どー), only where the text as written is no word; and the rough めえ of
-    // まえ (おめえ, てめー: お前, 手前).
-    if (matches.length === 0) {
+    // Emphasis inside a word (なーい, はぁい, いっつも, どー), only where the text as written is no word (a spoken form kept to
+    // some places, おおっ as 多い's stem cut off, does not count); and the rough めえ of まえ (おめえ, てめー: お前, 手前).
+    if (matches.every(({ match: { steps } }) => steps.some((step) => PLACED_SPOKEN.has(step)))) {
       const rough = roughMae(text);
       if (rough) collect(rough, true);
       const closing = end === chars.length || /[\s\p{P}\p{S}っッーぁぃぅぇぉ]/u.test(chars[end]);
-      for (const plain of saidWithEmphasis(text, closing, hasWave(waves, start, end))) collect(plain, true);
+      for (const plain of saidWithEmphasis(text, closing, hasWave(waves, start, end), standsAlone(start, end))) collect(plain, true);
+      // A katakana word said twice with ッ between is only a mimetic word (コリッコリ: コリコリ; not チャッチャ as チャチャ).
+      if (/^([ァ-ヺ]{2,})ッ\1$/.test(text)) {
+        for (let k = matches.length - 1; k >= 0; k -= 1) if (!matches[k].match.word.senses.some((sense) => sense.misc.includes('on-mim'))) matches.splice(k, 1);
+      }
+      // An interjection of two kana or more with a っ or ー of emphasis after it, wherever it stands (おおっ, あらっこんな,
+      // いや～っ最高, わあーっ; docs/breakdown.md 7.6.8).
+      // っぱなし cut short to っぱ (つけっぱ: つけっぱなし; docs/breakdown.md 7.6.8).
+      if (text.endsWith('っぱ') && length >= 3) collect(`${text}なし`, true);
+      // A katakana mimetic with its と, as the dictionary writes it in hiragana (フラッと: ふらっと).
+      if (/^[ァ-ヺー]+ッと$/.test(text)) collect(toHiragana(text), true);
+      const cry = /^([ぁ-ゖァ-ヺ]{2,}?)[っッー]+$/.exec(text);
+      if (cry) {
+        for (const word of lookup(cry[1])) {
+          const bySpelling = word.word === cry[1];
+          if ((bySpelling || word.reading === cry[1]) && word.senses.some((s) => s.pos.includes('int'))) consider(word, bySpelling, [], bySpelling ? 'spelling' : 'reading');
+        }
+      }
     }
     const grammar = length <= GRAMMAR_MAX_LENGTH ? GRAMMAR_BY_TEXT.get(text) : undefined;
     spans.push({ start, end, text, matches, grammar });
@@ -904,9 +957,16 @@ function breakDownLine(
     span.matches = span.matches.filter(({ match: { word, steps } }) => {
       if (!spoken(steps)) return true;
       if (steps.includes(RU_AS_N)) {
-        if ((plain && span.text !== 'すん') || !/^(?:の|な|じゃ|ねん|や)/.test(after) || after.startsWith('なさい')) return false;
-        if (!hasKanji(span.text) && span.text !== 'すん') return false;
+        // In kana only on する or the western よる (しよんねん: docs/breakdown.md 7.6.8).
+        const kanaOk = span.text === 'すん' || (steps.includes(KANSAI_YORU) && span.text.endsWith('よん'));
+        if ((plain && !kanaOk) || !/^(?:の|な|じゃ|ねん|や)/.test(after) || after.startsWith('なさい')) return false;
+        if (!hasKanji(span.text) && !kanaOk) return false;
       }
+      // The western よる and the rough adjectives of 7.6.8 lose to any other reading; 痛え only with its え right after the kanji,
+      // わりい only closing a phrase.
+      if ((steps.includes(KANSAI_YORU) || steps.includes(ROUGH_KANJI_E) || steps.includes(ROUGH_UI)) && plain) return false;
+      if (steps.includes(ROUGH_KANJI_E) && !(span.text.endsWith('え') && isKanji(chars[span.end - 2] ?? ''))) return false;
+      if (steps.includes(ROUGH_UI) && !closes) return false;
       if (steps.includes(KANSAI_TOU) && !closes) return false;
       // てる as てっ only before から (待ってっから).
       if (steps.includes(TE_TTE) && !after.startsWith('から')) return false;
@@ -916,7 +976,9 @@ function breakDownLine(
       // 腹立たしげ is 腹立たしい's, 弱りきらせ the plain causative's).
       if (steps.includes(SHORT_CAUSATIVE) && (!hasKanji(span.text) || !['て-form', 'Past'].includes(steps[steps.indexOf(SHORT_CAUSATIVE) + 1] ?? ''))) return false;
       // てく's て-form ていって as てって is a quote before saying or at the end (待ってって言った: 待って + って).
-      if (steps.includes(TE_KU) && span.text.endsWith('って') && QUOTED_AFTER.test(after.trimStart())) return false;
+      // Not where the analysis reads てく there itself (泊まってって: 泊まっ + てっ + て; docs/breakdown.md 7.6.8).
+      const teku = hybrid?.morphemes.some((m) => m.lemma === 'てく' && m.start >= offsets[span.start] && m.start < offsets[span.end]);
+      if (steps.includes(TE_KU) && span.text.endsWith('って') && QUOTED_AFTER.test(after.trimStart()) && !teku) return false;
       // The volitional's う as っ only before か (しよっか); dropped on a godan verb's kanji stem (行こ), on another verb only
       // closing the phrase (乾杯しよ).
       if (steps.includes(VOLITIONAL_CLIPPED)) {
@@ -997,6 +1059,34 @@ function breakDownLine(
     (isKanaWord(word) || usuallyKana(word.senses)) &&
     !word.senses.some((sense) => sense.pos.some((tag) => /^(exp|int|prt|conj|aux)/.test(tag))) &&
     !tiledByLongerPieces(start, end);
+  // One dictionary word where the known pieces only cut it up (docs/breakdown.md 7.6.8), matched as written or by its
+  // reading, never as an inflected form: a word said twice (そこそこ, ついつい, どうどう: not そこ + そこ); a loanword of four
+  // katakana or more (ワンタン, ミートボール, ルームメート: not ワン + タン); a noun or adjective of four characters or more mixing
+  // kanji and kana, written as the dictionary spells it (だし巻き卵, もの悲しい, なし崩し), and not a verb's ます-stem
+  // where the verb goes on (閉め出して stays the verb, not the noun 閉め出し + て; 働き過ぎで is the noun). Only a word said twice may be an expression or
+  // interjection.
+  const stemOfVerb = (start: number, end: number): boolean =>
+    spans.some(
+      (span) =>
+        span.start === start &&
+        span.end === end &&
+        span.matches.some(({ match: m }) => /^v/.test(m.word.conjugation ?? '') && m.steps.length === 1 && m.steps[0] === 'ます-stem'),
+    );
+  const verbGoesOn = (start: number, end: number): boolean =>
+    spans.some((span) => span.start === start && span.end > end && span.matches.some(({ match: m }) => /^v/.test(m.word.conjugation ?? '')));
+  const wholeCompound = (text: string, start: number, end: number, { word, steps }: WordMatch, by: MatchedBy): boolean => {
+    if (by === 'other' || steps.length > 0) return false;
+    if (/^(.+)\1$/.test(text)) return true;
+    if (word.senses.some((sense) => sense.pos.some((tag) => /^(exp|int)/.test(tag)))) return false;
+    if (/^[ァ-ヺー]{4,}$/.test(text)) return true;
+    // Not a phrase the pieces already say: a noun-modifying form (広々とした, 一風変わった) or nouns joined by の (先週の今日).
+    if (word.senses.some((sense) => sense.pos.includes('adj-f')) || /\p{Script=Han}の\p{Script=Han}/u.test(text)) return false;
+    return Array.from(text).length >= 4 && hasKanji(text) && /[ぁ-ゖ]/.test(text) && !/^v/.test(word.conjugation ?? '') && by === 'spelling' &&
+      !(stemOfVerb(start, end) && verbGoesOn(start, end));
+  };
+  // A counter right after a number keeps its standing in another spelling (２か月, ３カ月: ヶ月, not か + 月; 7.6.8).
+  const counterAfterNumber = (start: number, { word, steps }: WordMatch): boolean =>
+    start > 0 && /\p{N}/u.test(chars[start - 1]) && steps.length === 0 && word.senses.some((sense) => sense.pos.includes('ctr'));
   // A less common compound verb (撃ち抜く, 振り払う, 愛し合う in 愛しあう) whose text is exactly a common verb's ます-stem
   // followed by a common verb in the same form, the one its spelling ends with: one dictionary entry for what the two
   // parts say together, so it may stand in for them. Not on する's し (演奏し始めた is 演奏し + 始めた, not 演奏 + し始める), and
@@ -1039,8 +1129,13 @@ function breakDownLine(
             ({ match, by }) =>
               match.word.common !== false ||
               evidence?.lemmaIs(start, end, match.word.word) ||
+              // or one of three kana or more written as the analysis's one morpheme there, as the dictionary spells it (さいなら,
+              // not さ + い + なら).
+              (evidence?.oneMorpheme(start, end) && length >= 3 && !hasKanji(text) && by === 'spelling' && match.steps.length === 0) ||
               compoundOfParts(start, end, match) ||
-              kanaAsWritten(start, end, text, match, by),
+              kanaAsWritten(start, end, text, match, by) ||
+              wholeCompound(text, start, end, match, by) ||
+              counterAfterNumber(start, match),
           )
         : all;
     const scored = matches
@@ -1088,6 +1183,15 @@ function breakDownLine(
         piece: { kind: 'grammar', text, start: offsets[start], grammar, furigana: [{ text }] },
       });
     }
+    // A mimetic word in katakana cut off with ッ before と or て (フラッと, パッて, ガンッて; docs/breakdown.md 7.6.8): the
+    // dictionary's word with と when there is one (パッと), else a sound, ahead of the words that would take its letters (ガン).
+    if (/^[ァ-ヺー]+ッ$/.test(text) && length >= 2 && standsAlone(start, end) && /[とて]/.test(chars[end] ?? '') && scored.length === 0) {
+      const mimetic = mimeticTerms(text).flatMap((term) => lookup(term).filter((w) => w.word === term && w.senses.some((s) => s.pos.includes('adv'))));
+      const piece: Piece = mimetic[0]
+        ? { kind: 'word', text, start: offsets[start], match: { word: mimetic[0], steps: [] }, furigana: [{ text }], alternatives: mimetic.slice(1).map((word) => ({ word, steps: [] })) }
+        : { kind: 'unknown', text, start: offsets[start], furigana: [{ text }], sound: true };
+      add({ start, end, score: length * length * 0.5, piece });
+    }
     // A person's name (Onigi Reader's names dictionary): behind any dictionary word that fits, ahead of single kanji
     // and unknown runs. Katakana names must be a whole run (マユ|コ is not マユコ).
     const name = names && length >= 2 && (!isKatakana(text[0]) || standsAlone(start, end)) ? names(text) : undefined;
@@ -1111,6 +1215,20 @@ function breakDownLine(
     if (!KE.test(chars[at]) || !(isKanji(chars[at - 1]) || /\p{N}/u.test(chars[at - 1])) || !isKanji(chars[at + 1])) continue;
     const grammar = { ...(NUMBER.test(chars[at - 1]) ? KE_COUNTER : KE_OF), text: chars[at] };
     add({ start: at, end: at + 1, score: GRAMMAR_WEIGHT, piece: { kind: 'grammar', text: chars[at], start: offsets[at], grammar, furigana: [{ text: chars[at] }] } });
+  }
+
+  // The quoting って with its っ written as the ッ that cuts off the katakana before it (ガンッて, スンッて; docs/breakdown.md
+  // 7.6.8): て alone, with no evidence against it (UniDic's ッて starts a character earlier).
+  const quote = GRAMMAR_BY_TEXT.get('って');
+  for (let at = 2; quote && at < chars.length; at += 1) {
+    if (chars[at] !== 'て' || chars[at - 1] !== 'ッ' || !isKatakana(chars[at - 2])) continue;
+    add({ start: at, end: at + 1, score: GRAMMAR_WEIGHT, piece: { kind: 'grammar', text: 'て', start: offsets[at], grammar: { ...quote, text: 'て' }, furigana: [{ text: 'て' }] } });
+  }
+
+  // っと after a volitional's う (行こうっと, 帰ろうっと), deciding to oneself (7.6.8).
+  for (let at = 1; at + 1 < chars.length; at += 1) {
+    if (chars[at] !== 'っ' || chars[at + 1] !== 'と' || chars[at - 1] !== 'う') continue;
+    add({ start: at, end: at + 2, score: 4 * GRAMMAR_WEIGHT * 1.01, piece: { kind: 'grammar', text: 'っと', start: offsets[at], grammar: VOLITIONAL_TTO, furigana: [{ text: 'っと' }] } });
   }
 
   // Spoken endings (docs/breakdown.md 7.6.7), each scored as a one-character table piece just ahead of the table's own, so a
@@ -1237,7 +1355,17 @@ function breakDownLine(
     while (j + 1 < merged.length && merged[j + 1].kind !== 'punctuation') j += 1;
     const run = merged.slice(i, j + 1);
     const text = run.map((p) => p.text).join('');
-    if (run.length >= 2 && /^([はひふへほ])\1+[っー]*$/.test(text)) merged.splice(i, run.length, { kind: 'unknown', text, start: run[0].start, furigana: [{ text }] });
+    // A cry standing alone that UniDic reads as one interjection with a sound's shape, which the words leave partly unread
+    // (う + おっ: うおっ, へ + えー: へえ～; docs/breakdown.md 7.6.8), is one piece too: a sound.
+    const end = run[run.length - 1].start + run[run.length - 1].text.length;
+    const cry =
+      hybrid !== undefined &&
+      // Not where only a mark of emphasis is unread (うわ + ぁ stays うわぁ), unless the words are single kana (お + ぉ).
+      run.some((p) => p.kind === 'unknown' && !p.name && (!(DRAWN_OUT.test(p.text) || EMPHASIS.test(p.text)) || run.every((q) => q.kind === 'unknown' || Array.from(q.text).length === 1))) &&
+      // A cry of two kana before a closing ～ (へえ～, おわ～) has a sound's shape once drawn out.
+      (isSoundShape(text) || /^[ぁ-ゖ][あいうえおわぁぃぅぇぉゃゅょゎ]$/.test(text)) &&
+      oneInterjection(hybrid.morphemes, run[0].start, end);
+    if (run.length >= 2 && (/^([はひふへほ])\1+[っー]*$/.test(text) || cry)) merged.splice(i, run.length, { kind: 'unknown', text, start: run[0].start, furigana: [{ text }] });
   }
   for (let i = 0; i < merged.length; i += 1) {
     if (!/^[ァ-ヺー]+$/.test(merged[i].text) || (i > 0 && /[ァ-ヺー]$/.test(merged[i - 1].text))) continue;
@@ -1264,7 +1392,14 @@ function breakDownLine(
     if (piece.kind !== 'unknown' || piece.name) continue;
     if (before.kind !== 'word' && before.kind !== 'grammar') continue;
     // A small vowel after hiragana draws the word out wherever it stands (ちょっとぉ, がぁああ); never a piece of its own.
-    const drawnOut = (DRAWN_OUT.test(piece.text) || /^ー+$/.test(piece.text)) && /[ぁ-ゖ]/.test(before.text.slice(-1));
+    // So does the word's last vowel said again, drawn out (もう～う～っ; docs/breakdown.md 7.6.8).
+    const again = /^[ー～〜]*([あいうえお])(?:[ー～〜]|\1)*っ*$/.exec(piece.text);
+    // A one-kanji word of one mora says its own vowel drawn out (気い, 目え: Kansai; 7.6.8).
+    const oneMora = before.kind === 'word' && /^\p{Script=Han}$/u.test(before.text) && /^[ぁ-ゖ]$/.test(before.match.word.reading);
+    const lastKana = oneMora && before.kind === 'word' ? before.match.word.reading : before.text.replace(/[ー～〜っ]+$/, '').slice(-1);
+    const drawnOut =
+      ((DRAWN_OUT.test(piece.text) || /^ー+$/.test(piece.text)) && /[ぁ-ゖ]/.test(before.text.slice(-1))) ||
+      (again !== null && before.kind === 'word' && (oneMora || /[ー～〜っ]/.test(piece.text)) && /[ぁ-ゖ]/.test(lastKana) && again[1] === vowelOf(lastKana));
     if (!drawnOut && !EMPHASIS.test(piece.text)) continue;
     if (!drawnOut && next !== undefined && next.kind !== 'punctuation') continue;
     // After katakana a ー is the word's own long vowel (ハリー, メアリー), which the dictionary did not have.
@@ -1272,6 +1407,7 @@ function breakDownLine(
     merged.splice(i - 1, 2, { ...before, text: before.text + piece.text, furigana: [...before.furigana, { text: piece.text }] });
   }
   if (hybrid) merged = withUnidicNames(merged, hybrid.morphemes);
+  merged = joinSplitNames(merged, names, hybrid?.morphemes);
   // A nickname before an honorific (つーちゃん, あもちゃん): right before ちゃん, くん, さん, 君, たん or っち, a stretch of at
   // most four kana the breakdown can't read (from its first unknown piece) or reads only as two one-kana pieces, not
   // both grammar, is a name. A word of two characters or more stops it, so お母さん, 赤ちゃん and 皆さん stay words; a kanji
@@ -1303,10 +1439,84 @@ function breakDownLine(
   // An honorific after a name is no cut word, wherever the analysis puts the name's edge (あも|ちゃん, UniDic もちゃん).
   return annotatePieces(marked, hybrid.morphemes, (m, inside) => splitAgrees(m, inside, lookup)).map((piece, at, all) => {
     const before = all[at - 1];
-    if (piece.kind !== 'word' || !piece.cut || !HONORIFICS.has(piece.text) || before?.kind !== 'unknown' || !before.name) return piece;
+    if (piece.kind !== 'word' || !piece.cut || !NAME_HONORIFICS.has(piece.text) || before?.kind !== 'unknown' || !before.name) return piece;
     const { cut: _cut, ...rest } = piece;
     return rest;
   });
+}
+
+/** Whether UniDic reads the text from `start` to `end` as one interjection, perhaps drawn out with ～ (うおっ, へえ～). */
+function oneInterjection(morphemes: readonly Morpheme[], start: number, end: number): boolean {
+  const inside = morphemes.filter((m) => m.start < end && m.start + m.surface.length > start);
+  return (
+    inside.length > 0 &&
+    inside[0].start === start &&
+    inside[inside.length - 1].start + inside[inside.length - 1].surface.length === end &&
+    inside[0].pos[0] === '感動詞' &&
+    inside.slice(1).every((m) => m.pos[0] === '補助記号' && /^[～〜ー]+$/.test(m.surface))
+  );
+}
+
+/** Honorifics after a name, kanji names included (礼史さん, 真柴様). */
+const NAME_HONORIFICS = new Set([...HONORIFICS, '様', 'さま', '氏']);
+const ALL_KANJI_TEXT = /^[\p{Script=Han}々]+$/u;
+
+/**
+ * Kanji names the words split into single kanji (docs/breakdown.md 7.6.8). A piece of the split is a one-kanji word as
+ * written, an unknown run of kanji, or a name. Where one proper noun of UniDic's (a person or a place, two kanji or more)
+ * covers two or more such pieces exactly, they are that name (那須 + 塩原: 那須塩原, 崎 + 陽: 崎陽). Where the names
+ * dictionary has two to four kanji of single-kanji pieces as a name, they are one when an honorific follows (礼 + 史 +
+ * さん), when a name comes just before (小林 + 礼 + 史: a given name after the surname), or when one of them is unread.
+ */
+function joinSplitNames(pieces: Piece[], names: ((term: string) => NameInfo | undefined) | undefined, morphemes: readonly Morpheme[] | undefined): Piece[] {
+  const bit = (p: Piece | undefined) =>
+    p !== undefined &&
+    !NAME_HONORIFICS.has(p.text) &&
+    ((p.kind === 'word' && Array.from(p.text).length === 1 && ALL_KANJI_TEXT.test(p.text) && p.match.steps.length === 0) ||
+      (p.kind === 'unknown' && !p.sound && ALL_KANJI_TEXT.test(p.text)));
+  const named = (p: Piece | undefined) => p?.kind === 'unknown' && p.name !== undefined;
+  const nameOf = (from: number, to: number, name: NameInfo): Piece => {
+    const text = pieces.slice(from, to).map((p) => p.text).join('');
+    return { kind: 'unknown', text, start: pieces[from].start, furigana: name.readings[0] ? [{ text, reading: name.readings[0] }] : [{ text }], name };
+  };
+  const out: Piece[] = [];
+  for (let i = 0; i < pieces.length; ) {
+    if (!bit(pieces[i])) {
+      out.push(pieces[i]);
+      i += 1;
+      continue;
+    }
+    let j = i;
+    while (bit(pieces[j + 1])) j += 1;
+    // The longest stretch of whole pieces (two or more) that is a name, by UniDic's proper nouns, then by the names dictionary.
+    let found: { from: number; to: number; name: NameInfo } | null = null;
+    for (let from = i; from <= j && !found; from += 1) {
+      for (let to = j + 1; to >= from + 2 && !found; to -= 1) {
+        const text = pieces.slice(from, to).map((p) => p.text).join('');
+        const start = pieces[from].start;
+        const proper = morphemes ? unidicProperNoun(start, start + text.length, morphemes) : undefined;
+        if (proper) {
+          found = { from, to, name: names?.(text) ?? proper };
+          continue;
+        }
+        const length = Array.from(text).length;
+        const name = length <= 4 && pieces.slice(from, to).every((p) => !named(p)) ? names?.(text) : undefined;
+        if (!name) continue;
+        const honorific = to === j + 1 && NAME_HONORIFICS.has(pieces[to]?.text ?? '') && pieces[to].kind !== 'punctuation';
+        const afterName = named(pieces[from - 1]);
+        const unread = pieces.slice(from, to).some((p) => p.kind === 'unknown' && !p.name);
+        if (honorific || afterName || unread) found = { from, to, name };
+      }
+    }
+    if (!found) {
+      out.push(...pieces.slice(i, j + 1));
+      i = j + 1;
+      continue;
+    }
+    out.push(...pieces.slice(i, found.from), nameOf(found.from, found.to, found.name));
+    i = found.to;
+  }
+  return out;
 }
 
 /**
@@ -1317,9 +1527,10 @@ function breakDownLine(
  */
 function splitAgrees(m: Morpheme, inside: readonly Piece[], lookup: (term: string) => readonly Word[]): boolean {
   if (m.pos[1] === '固有名詞') return true;
+  // A word said twice, which the dictionary lacks as one (ちょっ + ちょっ, なあ + なあ: docs/breakdown.md 7.6.8).
+  if (inside.length === 2 && inside[0].kind === 'word' && inside[1].kind === 'word' && inside[0].text === inside[1].text && inside[0].match.word.id === inside[1].match.word.id) return true;
   const end = m.start + m.surface.length;
   const last = (piece: Piece | undefined) => (piece?.kind === 'word' ? piece.match.steps[piece.match.steps.length - 1] : undefined);
-  const within = inside.every((p) => p.start >= m.start && p.start + p.text.length <= end);
   // The last word may run on with its own ending (ゴミ捨て + て: ゴミ + 捨てて; 結び直し + ます).
   const ending = inside.every((p, at) => p.start >= m.start && (p.start + p.text.length <= end || (at === inside.length - 1 && last(p) !== undefined)));
   // Each word as the dictionary spells it or a form of it (not あん + かけ read as あの + かく).
@@ -1328,7 +1539,9 @@ function splitAgrees(m: Morpheme, inside: readonly Piece[], lookup: (term: strin
     const lemma = m.lemma.split('-')[0];
     if (!lemma || !lookup(lemma).some((w) => modernSpelling(w.word) === modernSpelling(lemma))) return true;
   }
-  if (within && inside.length === 2 && m.cForm.startsWith('命令形') && last(inside[0]) === 'Command' && inside[1].text === 'よ') return true;
+  // The command may start before the morpheme (持っていけ + よ: UniDic's いけよ; docs/breakdown.md 7.6.8).
+  const endsWithin = inside.every((p) => p.start + p.text.length <= end);
+  if (endsWithin && inside.length === 2 && m.cForm.startsWith('命令形') && last(inside[0]) === 'Command' && inside[1].text === 'よ') return true;
   return (
     m.pos[0] === '助詞' &&
     /^[ただ]って$/.test(m.surface) &&

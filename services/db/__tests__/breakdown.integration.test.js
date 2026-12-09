@@ -154,7 +154,8 @@ describeIfBuilt('sentence breakdown', () => {
     ['雨が降り出した。', '雨=雨 が 降り=降る 出した=出す'],
     ['曲を演奏し始めた。', '曲=曲 を 演奏し=演奏 始めた=始める'],
     // Another reading of a kana word counts as less common (おまんま, not お + まんま = まま); drawn out it is the word (ねー, ねえ).
-    ['奴はおまんま食い上げだよ', '奴=奴 は おまんま=おまんま 食い=食う 上げ=上げる だ よ'],
+    // おまんまの食い上げ is the idiom's noun (7.6.8: a dictionary noun mixing kanji and kana is not cut).
+    ['奴はおまんま食い上げだよ', '奴=奴 は おまんま=おまんま 食い上げ=食い上げ だ よ'],
     ['そうだねー', 'そうだ=そうだ ねー=ね'],
     ['好きですねえ。', '好きです=好き ねえ=ね'],
     ['彼女とっても機嫌がいいですよ。', '彼女=彼女 とっても=とても 機嫌=機嫌 が いいです=いい よ'],
@@ -251,6 +252,36 @@ describeIfBuilt('sentence breakdown', () => {
     ['そうやで', 'そう=そう やで'],
     // The eastern べ only after a verb's or adjective's kana or だ.
     ['指べ', '指=指 べ=?'],
+    // A fifth show (docs/breakdown.md 7.6.8): emphasis っ and ー inside a word; mimetics with ッ; a word said twice, a long
+    // loanword and a mixed noun kept whole; a counter after a digit; Kansai よる, あかん, せやったら, へんく; といで, rough え and
+    // -いい, かろう, くって, volitional + っと, っぷり, っつったら; a cry the dictionary knows with its っ or a vowel drawn out.
+    ['ウッソ', 'ウッソ=ウソ'],
+    ['ヤッバいな', 'ヤッバい=ヤバい な=な'],
+    ['最っ高', '最っ高=最高'],
+    ['危ねっ', '危ねっ=危ない'],
+    ['ピリッとして', 'ピリッとして=ピリッと'],
+    ['チャッチャッと', 'チャッチャッと=ちゃっちゃと'],
+    ['ついつい食べた', 'ついつい=ついつい 食べた=食べる'],
+    ['そこそこいい', 'そこそこ=そこそこ いい=いい'],
+    ['ミートボールとワンタン', 'ミートボール=ミートボール と ワンタン=ワンタン'],
+    ['だし巻き卵', 'だし巻き卵=だし巻き卵'],
+    ['２か月前', '２=? か月=か月 前=前'],
+    ['時間しよるやん', '時間=時間 しよる=する やん'],
+    ['寝たらあかん', '寝たら=寝る あかん'],
+    ['せやったら行こ', 'せやったら 行こ=行く'],
+    ['見えへんくなる', '見えへんくなる=見える'],
+    ['分からんくて', '分からんくて=分かる'],
+    ['帰っといで', '帰っといで=帰る'],
+    ['痛えな', '痛え=痛い な=な'],
+    ['わりい！', 'わりい=悪い'],
+    ['高かろう', '高かろう=高い'],
+    ['買いに行こうっと', '買い=買う に 行こう=行く っと'],
+    ['いい食べっぷり', 'いい=いい 食べ=食べる っぷり'],
+    ['バッグっつったら', 'バッグ=バッグ っつったら'],
+    ['早くって', '早くって=早い'],
+    ['おおっ', 'おおっ=おお'],
+    ['あらっ', 'あらっ=あら'],
+    ['もう～う～っ', 'もう～う～っ=もう'],
   ])('%s', async (sentence, expected) => {
     expect(summary(await breakdown.breakDownText(sentence))).toBe(expected);
   });
@@ -271,6 +302,12 @@ describeIfBuilt('sentence breakdown', () => {
     ['ちょっとぉ!!', 'ちょっとぉ=ちょっと'],
     ['うう… う…', 'うう=sound う=sound'],
     ['ぎゃ！', 'ぎゃ=sound'],
+    // 7.6.8: a laugh with っ, a stutter with small kana or っ, a katakana laugh before hiragana, a lone cry mora.
+    ['ハッハ', 'ハッハ=sound'],
+    ['ドゥルルルルル', 'ドゥルルルルル=sound'],
+    ['うっうっ', 'うっうっ=sound'],
+    ['ハハッいってらっしゃい', 'ハハッ=sound いってらっしゃい=行ってらっしゃい'],
+    ['ギョ？', 'ギョ=sound'],
   ])('sounds: %s', async (sentence, expected) => {
     const { pieces } = await breakdown.breakDownText(sentence);
     const shown = pieces

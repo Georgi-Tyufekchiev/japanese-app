@@ -106,6 +106,12 @@ export const TE_TTE = 'てっ: is …ing (casual てる)';
 export const SHORT_CAUSATIVE = 'す: make / let (casual せる)';
 /** The volitional with its う dropped (行こ, 帰ろ, 行こか). */
 export const VOLITIONAL_CLIPPED = "Let's / I'll, う dropped (casual)";
+/** The western よる after the ます-stem, an action going on (しよる, しよんねん: している), docs/breakdown.md 7.6.8. */
+export const KANSAI_YORU = 'よる: is …ing (Kansai ている)';
+/** A rough い-adjective whose い is said え after its kanji (痛え: 痛い), kept to some places by utils/sentence.ts. */
+export const ROUGH_KANJI_E = 'え: an い-adjective (rough い)';
+/** A rough い-adjective whose -ui is said -ii (わりい: 悪い, さみい: 寒い), kept to some places by utils/sentence.ts. */
+export const ROUGH_UI = 'いい: an い-adjective (rough うい)';
 
 /** Patterns after a verb's ます-stem (書き + ながら), as [ending, inflects like, label]. */
 const MASU_STEM: [string, FormType, string][] = [
@@ -119,6 +125,7 @@ const MASU_STEM: [string, FormType, string][] = [
   ['やがる', 'v5r', 'やがる: dares to … (rough, contempt)'],
   // The light Kansai honorific (行きはる; also after the negative stem, below).
   ['はる', 'v5r', KANSAI_HARU],
+  ['よる', 'v5r', KANSAI_YORU],
 ];
 
 /**
@@ -169,6 +176,7 @@ const NAI_STEM: [string, FormType, string][] = [
   ['ざるをえない', 'adj-i', ZARU_WO_ENAI],
   // Kyoto's はる after the negative stem (行かはる, 言わはる).
   ['はる', 'v5r', KANSAI_HARU],
+  ['よる', 'v5r', KANSAI_YORU],
 ];
 
 /** The step of ん for ない (思わん, 知らん, 見ん, せん): the older or western negative. */
@@ -198,6 +206,8 @@ const TE_HELPERS: [string, string, FormType, string][] = [
   ['ちまう', 'じまう', 'v5u', CHIMAU],
   ['ておく', 'でおく', 'v5k', 'ておく: in advance'],
   ['とく', 'どく', 'v5k', 'とく: in advance (casual ておく)'],
+  // ておいで "come …" said fast: 帰っといで (docs/breakdown.md 7.6.8).
+  ['といで', 'どいで', 'final', 'といで: come … (casual ておいで)'],
   ['てある', 'である', 'v5r-i', 'てある: has been done'],
   ['てみる', 'でみる', 'v1', 'てみる: try …ing'],
   ['てくる', 'でくる', 'vk', 'てくる: … and come / starts to'],
@@ -411,6 +421,14 @@ function buildRules(): Rule[] {
       add({ from: 'っ', to: 'い', inType: 'final', outType: code, label: ADJECTIVE_CUT });
       add({ from: 'き', to: 'い', inType: 'final', outType: code, label: OLD_ATTRIBUTIVE });
       add({ from: 'う', to: 'い', inType: 'final', outType: code, label: OLD_ADVERB });
+      // The old presumptive かろう (高かろう, うまかろう: surely …), and the て-form with っ (届かなくって, 早くって; 7.6.8).
+      add({ from: 'かろう', to: 'い', inType: 'final', outType: code, label: 'かろう: surely … (old だろう)' });
+      add({ from: 'くって', to: 'い', inType: 'final', outType: code, label: 'くって: and / because (casual くて)' });
+      // Rough: 痛え (痛い), the い said え after the kanji; わりい (悪い), -うい said -いい (7.6.8). utils/sentence.ts places both.
+      add({ from: 'え', to: 'い', inType: 'final', outType: code, label: ROUGH_KANJI_E });
+      for (const [said, plain] of [['りい', 'るい'], ['みい', 'むい'], ['じい', 'ずい'], ['ちい', 'つい']]) {
+        add({ from: said, to: plain, inType: 'final', outType: code, label: ROUGH_UI });
+      }
       add({ from: 'しゅう', to: 'しい', inType: 'final', outType: code, label: OLD_ADVERB });
     }
     // The potential with ら dropped (ら抜き): 信じれる, 見れない, 来れる, inflecting like an ichidan verb. Only ichidan
@@ -477,6 +495,10 @@ function buildRules(): Rule[] {
     for (const neg of ['こーへん', 'こえへん', 'けえへん', 'けーへん', 'きいひん', 'きーひん']) add({ from: neg, to: 'こない', inType, outType: 'adj-i', label: KANSAI_NEGATIVE });
     for (const neg of ['来えへん', '来ぇへん', '来ーへん', '来へん', '来いひん']) add({ from: neg, to: '来ない', inType, outType: 'adj-i', label: KANSAI_NEGATIVE });
   }
+  // The Kansai negative's く and ん's, as ない's (見えへんくなる, 分からんくて: 見えなくなる, 分からなくて; 7.6.8): the adjective's own
+  // rules leave 見えへんい, 分からんい.
+  for (const neg of ['へんい', 'ひんい']) add({ from: neg, to: 'ない', inType: 'adj-i', outType: 'adj-i', label: KANSAI_NEGATIVE });
+  add({ from: 'んい', to: 'ない', inType: 'adj-i', outType: 'adj-i', label: NN_NEGATIVE });
   // The Kansai past that explains: かってん for かったんだ (ぶれへんかってん, よかってん).
   add({ from: 'んかってん', to: 'ん', inType: 'final', outType: 'nn', label: KANSAI_KATTEN });
   add({ from: 'かってん', to: 'い', inType: 'final', outType: 'adj-i', label: KANSAI_KATTEN });
@@ -537,6 +559,9 @@ export const PLACED_SPOKEN: ReadonlySet<string> = new Set([
   TE_KU,
   ADJECTIVE_CUT,
   SHORT_CAUSATIVE,
+  KANSAI_YORU,
+  ROUGH_KANJI_E,
+  ROUGH_UI,
   TE_TTE,
 ]);
 /** Steps made from a verb's ます-stem. */

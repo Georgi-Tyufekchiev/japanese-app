@@ -12,6 +12,7 @@ export function nameLabel(kinds: readonly string[]): string {
   else if (kinds.includes('masc')) parts.push('given name (male)');
   else if (kinds.includes('given')) parts.push('given name');
   if (kinds.includes('person') && parts.length === 0) parts.push('full name');
+  if (kinds.includes('place') && parts.length === 0) parts.push('place');
   return parts.length > 0 ? parts.join(' or ') : 'name';
 }
 

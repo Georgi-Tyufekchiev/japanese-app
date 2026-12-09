@@ -85,17 +85,21 @@ function termStretches(pieces: readonly TermPiece[]): { text: string; indexes: n
  */
 export function showTerms(lines: readonly (TermLine | null)[], min: number = TERM_MIN_CUES): Set<string> {
   const cues = new Map<string, number>();
+  // A name in one cue (エルヴィス･プレスリー) is that name in the others too (エルヴィスサンド; docs/breakdown.md 7.6.8).
+  const named = new Set<string>();
   for (const line of lines) {
     if (!line) continue;
     for (const text of new Set(termStretches(line.pieces).map((s) => s.text))) cues.set(text, (cues.get(text) ?? 0) + 1);
+    for (const piece of line.pieces) if (piece.kind === 'unknown' && piece.name && isTermShape(piece.text)) named.add(piece.text);
   }
-  return new Set([...cues].filter(([, n]) => n >= min).map(([text]) => text));
+  return new Set([...[...cues].filter(([, n]) => n >= min).map(([text]) => text), ...named]);
 }
 
 /** The indexes of a line's pieces that belong to a term of the show. */
 export function termPieceIndexes(pieces: readonly TermPiece[], terms: ReadonlySet<string> | undefined): Set<number> {
   const covered = new Set<number>();
   if (!terms || terms.size === 0) return covered;
-  for (const stretch of termStretches(pieces)) if (terms.has(stretch.text)) stretch.indexes.forEach((i) => covered.add(i));
+  // A term found elsewhere in the track counts here even stuck to a word (時 + メイフェン, エルヴィス + サンド; 7.6.8).
+  for (const stretch of unreadStretches(pieces)) if (terms.has(stretch.text)) stretch.indexes.forEach((i) => covered.add(i));
   return covered;
 }

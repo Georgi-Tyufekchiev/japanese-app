@@ -64,7 +64,8 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
     ['分かってんだろもう こっからは', '分かってん=分かる だろ=だろう もう=もう こっ=? から は'],
     ['潰れちまえよ!!', '潰れちまえ=潰れる よ'],
     ['あちゃーこいつは', 'あちゃー=あっちゃ こいつ=こいつ は'],
-    ['乙骨憂太の心を解かす', '乙=乙 骨=骨 憂太=name: の 心=心 を 解かす=解かす'],
+    // UniDic's one proper noun of two kanji is a name (7.6.8), no longer 乙 + 骨.
+    ['乙骨憂太の心を解かす', '乙骨=name:おっこつ 憂太=name: の 心=心 を 解かす=解かす'],
     ['私ハ!!鉄ノ味ガ好キダ!!', '私=私 ハ=? 鉄=鉄 ノ=? 味=味 ガ=? 好=好 キダ=?'],
     ['ケンは去年アメリカに行った', 'ケン=name: は 去年=去年 アメリカ=アメリカ に 行った=行く'],
     // 7.6.4: an interjection UniDic tags needs a sound's shape (ほな is "well then"); laughter is a sound.
@@ -79,6 +80,19 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
     // An ending opening katakana read as hiragana is no grammar: ヤンボー is not やん + 棒.
     ['ヤンボーのことは', 'ヤンボー=? の こと=事 は'],
     ['ハハハハッ…', 'ハハハハッ=sound'],
+    // 7.6.8: one UniDic proper noun of two kanji or more is a name or a place, not single kanji; a cry the dictionary knows
+    // with a long vowel and っ; a verb's ます-stem compound noun never stops the verb going on; Kansai よる as よん; てって.
+    ['山田君との対戦', '山田=name:やまだ 君=君 と の 対戦=対戦'],
+    ['軽井沢に行った', '軽井沢=name:かるいざわ に 行った=行く'],
+    ['鈴木さんと田中さん', '鈴木=name:すずき さん=さん と 田中=name:たなか さん=さん'],
+    ['へえ～', 'へえ～=sound'],
+    ['わあーっ！', 'わあーっ=わあ'],
+    ['いや～っ', 'いや～っ=いや'],
+    ['うわぁ', 'うわぁ=うわ'],
+    ['おいしい～', 'おいしい～=美味しい'],
+    ['聴聞会は報道関係者を閉め出して', '聴聞会=聴聞会 は 報道=報道 関係者=関係者 を 閉め=閉める 出して=出す'],
+    ['何しよんねん', '何=何 しよん=する ねん'],
+    ['持ってってくれる', '持ってってくれる=持つ'],
   ])('sounds and names: %s', async (text, expected) => {
     const [line] = await breakDownTexts([text], hybrid);
     const shown = line.pieces
@@ -101,9 +115,12 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
     const [line] = await breakDownTexts([text], hybrid);
     for (const word of words.split(' ')) expect([word, line.pieces.find((p) => p.text === word)?.cut]).toEqual([word, undefined]);
   });
+  // あんかけ is no longer split (7.6.8: a kana word that is the analysis's one morpheme, as the dictionary spells it).
   it('still cuts a wrong split', async () => {
-    const [line] = await breakDownTexts(['あんかけかもよ？'], hybrid);
-    expect(line.pieces.find((p) => p.text === 'あん')?.cut).toBe(true);
+    const [line] = await breakDownTexts(['嘘泣きはたまーにやるから'], hybrid);
+    expect(line.pieces.find((p) => p.text === 'たまー')?.cut).toBe(true);
+    const [whole] = await breakDownTexts(['あんかけかもよ？'], hybrid);
+    expect(whole.pieces.map((p) => p.text)).toContain('あんかけ');
   });
 
   // 7.6.7: UniDic's particle たって after a verb is the past and its って (言った + って, not 言 + っ + たって); 変わん is 変わる.
