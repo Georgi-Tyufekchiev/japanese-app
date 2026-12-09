@@ -1,5 +1,5 @@
 # Builds Onigi Reader (the Chrome extension) and attaches it to a GitHub Release as a zip, so installing needs no
-# Node, Git or build: download, unzip, chrome://extensions -> Load unpacked. Run it by hand from the Actions tab.
+# Node, Git or build (it includes the UniDic and names data; AI translations through Ollama stay a local setup): download, unzip, chrome://extensions -> Load unpacked. Run it by hand from the Actions tab.
 # The release is tagged reader-v<version> from reader/package.json; running it again for the same version replaces the zip.
 name: Onigi Reader release
 
@@ -12,7 +12,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -36,6 +36,18 @@ jobs:
         run: |
           npm run reader:typecheck
           npm run reader:test
+
+      # The optional breakdown data (UniDic's morphological dictionary, people's and place names). Not committed;
+      # reader/scripts/copy-dict.mjs copies them into the extension when they exist. Ollama is not part of the build.
+      - name: Build the breakdown dictionaries
+        run: |
+          npm run parser:fetch -- --only=2.1.2
+          npm run parser:load -- 2.1.2
+          npm run parser:build
+          mkdir -p .etl-cache
+          curl -fsSL --retry 3 -o .etl-cache/JMdict_e.gz http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz
+          npm run names:build
+          ls -l .etl-cache/parser/morph.db .etl-cache/names.db
 
       - name: Build the extension
         run: npm --prefix reader run build

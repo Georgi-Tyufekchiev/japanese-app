@@ -1292,7 +1292,7 @@ reader/                    Onigi Reader (own package.json and lockfile; not an n
 - Loading the build by hand: `chrome://extensions` → Developer mode → Load unpacked → `reader/.output/chrome-mv3`.
 - Prebuilt install: the `Onigi Reader release` workflow (`.github/workflows/reader-release.yml`, run by hand) zips
   `chrome-mv3` onto a `reader-v<version>` GitHub Release; the learner unzips it and loads it unpacked, no Node or Git.
-  Base build only (no UniDic or names, which are not committed).
+  The workflow builds `morph.db` (UniDic) and `names.db` first, so the release has the full breakdown; Ollama stays local.
 - Verification for reader work: the root checks (`npm test`, `npm run typecheck`, `npx expo lint --max-warnings
   0`) plus `npm run reader:test`, `npm run reader:typecheck`, `npm run reader:lint`, and `npm run e2e`.
 

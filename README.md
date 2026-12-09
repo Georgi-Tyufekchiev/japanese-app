@@ -113,10 +113,10 @@ The full walk-through, with troubleshooting, is in [docs/ios-sideload.md](docs/i
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose that folder.
 3. **To update**, download the new zip, unzip it over the same folder, and press the reload arrow on the extension's card.
 
-The release is built by the **Onigi Reader release** workflow (Actions tab → Run workflow). It ships the base build,
-without the optional extras below.
+The release is built by the **Onigi Reader release** workflow (Actions tab → Run workflow). It already includes the
+better breakdown (UniDic and names) below; only the AI translations through Ollama are left to set up.
 
-**Build it yourself** (for the optional extras, or to change the code). You need
+**Build it yourself** (to change the code). You need
 [Node.js](https://nodejs.org) 22.5 or later, [Git](https://git-scm.com) and Google Chrome.
 
 ```sh
