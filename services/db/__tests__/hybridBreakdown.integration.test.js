@@ -68,7 +68,16 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
     ['私ハ!!鉄ノ味ガ好キダ!!', '私=私 ハ=? 鉄=鉄 ノ=? 味=味 ガ=? 好=好 キダ=?'],
     ['ケンは去年アメリカに行った', 'ケン=name: は 去年=去年 アメリカ=アメリカ に 行った=行く'],
     // 7.6.4: an interjection UniDic tags needs a sound's shape (ほな is "well then"); laughter is a sound.
-    ['ほな 俺ら行くわ', 'ほな=ほな 俺ら=俺ら 行く=行く わ=わ'],
+    ['ほな 俺ら行くわ', 'ほな=ほな 俺ら=俺ら 行く=行く わ'],
+    // 7.6.7: a nickname before ちゃん is a name and the ちゃん no cut word; laughter UniDic cuts is one sound.
+    ['あの あもちゃんっていう…', 'あの=あの あも=name: ちゃん=ちゃん っていう=っていう'],
+    ['ハハハハハ…', 'ハハハハハ=sound'],
+    ['アインシュタインにとって', 'アインシュタイン=name: にとって=に取って'],
+    ['本当に すいませんでした', '本当に=本当 すいませんでした=すいません'],
+    // A whole katakana run read only as a less common word is UniDic's person's name (7.6.6 took the label away).
+    ['ペリーは来航した', 'ペリー=name: は 来航した=来航'],
+    // An ending opening katakana read as hiragana is no grammar: ヤンボー is not やん + 棒.
+    ['ヤンボーのことは', 'ヤンボー=? の こと=事 は'],
     ['ハハハハッ…', 'ハハハハッ=sound'],
   ])('sounds and names: %s', async (text, expected) => {
     const [line] = await breakDownTexts([text], hybrid);
@@ -93,8 +102,23 @@ describeIfBuilt('breakdown with the morphological analysis', () => {
     for (const word of words.split(' ')) expect([word, line.pieces.find((p) => p.text === word)?.cut]).toEqual([word, undefined]);
   });
   it('still cuts a wrong split', async () => {
-    const [line] = await breakDownTexts(['変わんのに金は必要だろう！'], hybrid);
-    expect(line.pieces.find((p) => p.text === 'わん')?.cut).toBe(true);
+    const [line] = await breakDownTexts(['あんかけかもよ？'], hybrid);
+    expect(line.pieces.find((p) => p.text === 'あん')?.cut).toBe(true);
+  });
+
+  // 7.6.7: UniDic's particle たって after a verb is the past and its って (言った + って, not 言 + っ + たって); 変わん is 変わる.
+  it.each([
+    ['ああだこうだ 言ったって', 'ああ=ああ だ こう=こう だ 言った=言う って'],
+    ['変わんのに金は必要だろう！', '変わん=変わる のに 金=金 は 必要=必要 だろう'],
+    // A long ー after hiragana is the piece before's, never a piece of its own (UniDic still cuts たま there).
+    ['嘘泣きはたまーにやるから', '嘘泣き=嘘泣き は たまー=たま✂ に やる=やる から'],
+  ])('reads %s', async (text, expected) => {
+    const [line] = await breakDownTexts([text], hybrid);
+    const shown = line.pieces
+      .filter((p) => p.kind !== 'punctuation')
+      .map((p) => p.text + (p.kind === 'word' ? `=${p.match.word.word}${p.cut ? '✂' : ''}` : p.kind === 'unknown' ? '=?' : ''))
+      .join(' ');
+    expect(shown).toBe(expected);
   });
 
   // Spoken forms (docs/breakdown.md 7.4) with the analysis too: it read 分かんない as its own word and っ as unknown.

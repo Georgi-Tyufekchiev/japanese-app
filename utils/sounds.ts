@@ -44,7 +44,9 @@ export function isSoundShape(text: string): boolean {
   if (chars.length <= 3 && /[っッーんンぁぃぅぇぉァィゥェォ]$/.test(text)) return true;
   if (/^([あいうえおアイウエオんン])\1+[ーっッ]*$/.test(big(text))) return true;
   // Laughter: a kana (with its small kana) said over and over, perhaps after another (ハハハハッ, フフフフッ, フゥフゥフゥ, うほほ).
-  if (chars.length >= 3 && /^[ぁ-ゖァ-ヺ]?([ぁ-ゖァ-ヺ][ぁぃぅぇぉゃゅょァィゥェォャュョ]?)\1+[ーっッぁぃぅぇぉァィゥェォ]*$/.test(text)) return true;
+  if (chars.length >= 3 && /^[ぁ-ゖァ-ヺ]?([ぁ-ゖァ-ヺ][ぁぃぅぇぉゃゅょァィゥェォャュョー]?)\1+[ーっッぁぃぅぇぉァィゥェォ]*$/.test(text)) return true;
+  // A short laugh: a laughing kana twice (ハハ, へへ, ふふっ).
+  if (/^([はひふへほハヒフヘホ])\1[ーっッ]?$/.test(text)) return true;
   return /^[ァ-ヺー]+$/.test(text) && /([アイウエオー])\1{2,}/.test(big(text));
 }
 

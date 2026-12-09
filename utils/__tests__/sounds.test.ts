@@ -83,6 +83,13 @@ describe('sounds in spoken lines (docs/breakdown.md 7.6.1)', () => {
     expect(sounds(pieces('ハハハハッ:u', '…:p'))).toBe('ハハハハッ! …');
   });
 
+  it('hears a short laugh and a laugh drawn out (7.6.7)', () => {
+    for (const text of ['ハハ', 'へへ', 'ふふっ', 'フーフーフー', 'ハハハハハ']) expect([text, isSoundShape(text)]).toEqual([text, true]);
+    // Two of a kana that is no laugh is no sound shape (ここ, ママ are words when the dictionary has them).
+    for (const text of ['ここ', 'ママ', 'はひ']) expect([text, isSoundShape(text)]).toEqual([text, false]);
+    expect(sounds(pieces('ハハ:u', '…:p'))).toBe('ハハ! …');
+  });
+
   it('leaves names alone', () => {
     const [name] = pieces('うっ:u');
     expect(markSounds([{ ...name, name: { readings: [], kinds: [] } } as Piece])[0]).not.toHaveProperty('sound');

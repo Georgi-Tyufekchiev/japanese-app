@@ -33,16 +33,24 @@ export function unidicName(text: string, start: number, morphemes: readonly Morp
 
 /**
  * The pieces with every unknown one that UniDic knows as a person's name given that name. Katakana must be a whole run
- * and not follow a kanji (好キダ is 好きだ written in katakana).
+ * and not follow a kanji (好キダ is 好きだ written in katakana). A katakana run of three letters or more read as a less common
+ * kana-only word (ペリー, アラン: docs/breakdown.md 7.6.6) is that name too (7.6.7); not ナン, nor クマ or タチ (熊, 質).
  */
 export function withUnidicNames(pieces: readonly Piece[], morphemes: readonly Morpheme[]): Piece[] {
   return pieces.map((piece, at) => {
-    if (piece.kind !== 'unknown' || piece.name) return piece;
+    const lessCommon =
+      piece.kind === 'word' &&
+      piece.match.word.common === false &&
+      piece.match.steps.length === 0 &&
+      piece.match.word.word === piece.text &&
+      ALL_KATAKANA.test(piece.text) &&
+      Array.from(piece.text).length >= 3;
+    if ((piece.kind !== 'unknown' && !lessCommon) || (piece.kind === 'unknown' && piece.name)) return piece;
     const before = pieces[at - 1]?.text.slice(-1) ?? '';
     const after = pieces[at + 1]?.text[0] ?? '';
     if (ALL_KATAKANA.test(piece.text) && (/[ァ-ヺー\p{Script=Han}々]/u.test(before) || /[ァ-ヺー]/.test(after))) return piece;
     const name = unidicName(piece.text, piece.start, morphemes);
     if (!name) return piece;
-    return { ...piece, name, furigana: name.readings[0] ? [{ text: piece.text, reading: name.readings[0] }] : [{ text: piece.text }] };
+    return { kind: 'unknown', text: piece.text, start: piece.start, name, furigana: name.readings[0] ? [{ text: piece.text, reading: name.readings[0] }] : [{ text: piece.text }] };
   });
 }

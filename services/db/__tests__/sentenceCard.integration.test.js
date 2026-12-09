@@ -123,6 +123,21 @@ describeIfBuilt('sentence card', () => {
     expect(old.notes).toContain('Old form: 近う → う = old く (adverb).');
   });
 
+  // docs/breakdown.md 7.6.7.
+  it('explains Kansai forms and the spoken ん', async () => {
+    const [pointing] = await cardsOf('それ分からんやんか');
+    expect(pointing.type.kind).toBe('pointing out');
+    expect(pointing.type.politeness).toBe('casual');
+    expect(pointing.notes).toContain("Kansai: やんか = じゃないか (…, isn't it?).");
+    const [negative] = await cardsOf('そんなん行かへん');
+    expect(negative.notes).toContain('Kansai: 行かへん → へん = ない (not).');
+    expect(negative.notes).toContain('Spoken form: ん = の (explanation / one).');
+    // A suffix adjective with no class in the dictionary is a predicate when inflected (らしいです, っぽくて).
+    expect((await cardsOf('お土産が良いらしいですよ'))[0].phrases.find((p) => p.text === 'らしいです')?.label).toBe('main predicate');
+    // The sentence-final わ: emphasis, and the verb before it the main one.
+    expect((await cardsOf('観客席に席を予約したわ。'))[0].phrases.find((p) => p.text === 'わ')?.label).toBe('emphasis (sentence end)');
+  });
+
   // docs/breakdown.md 7.6.4.
   it('explains ッス and んス, and ないといけない as must', async () => {
     const [desu] = await cardsOf('いいッスね');

@@ -1,4 +1,18 @@
-import { deinflect, matchesConjugation } from '@/utils/deinflect';
+import {
+  ADJECTIVE_CUT,
+  deinflect,
+  KANSAI_HARU,
+  KANSAI_KATTEN,
+  KANSAI_NEGATIVE,
+  KANSAI_TORU,
+  KANSAI_TOU,
+  matchesConjugation,
+  RU_AS_N,
+  SHORT_CAUSATIVE,
+  TE_KU,
+  TE_TTE,
+  VOLITIONAL_CLIPPED,
+} from '@/utils/deinflect';
 
 /** The steps that lead from `term` (of a class matching `code`) to `text`, or null if not found. */
 function stepsTo(text: string, term: string, code: string): string[] | null {
@@ -85,7 +99,7 @@ describe('deinflect', () => {
     ['思わん', '思う', 'v5u', ['Negative', 'ん: not (casual ない)']],
     ['分からん', '分かる', 'v5r', ['Negative', 'ん: not (casual ない)']],
     ['知らんかった', '知る', 'v5r', ['Negative', 'ん: not (casual ない)', 'Past']],
-    ['見ん', '見る', 'v1', ['Negative', 'ん: not (casual ない)']],
+    ['見んかった', '見る', 'v1', ['Negative', 'ん: not (casual ない)', 'Past']],
     ['せん', 'する', 'vs-i', ['Negative', 'ん: not (casual ない)']],
     ['こん', 'くる', 'vk', ['Negative', 'ん: not (casual ない)']],
     ['してらっしゃる', 'する', 'vs-i', ['て-form', 'てらっしゃる: is …ing, honorific (casual ていらっしゃる)']],
@@ -157,5 +171,41 @@ describe('deinflect', () => {
     expect(gozaimasen?.steps).toEqual(['Polite negative']);
     expect(matchesConjugation(gozaimasen?.type ?? null, null)).toBe(true);
     expect(matchesConjugation(gozaimasen?.type ?? null, 'v5r')).toBe(false);
+  });
+
+  it('reads the Kansai and spoken forms of a Kansai show (docs/breakdown.md 7.6.7)', () => {
+    // The Kansai negative へん / ひん, its past and its explaining かってん; へん alone is no negative.
+    expect(stepsTo('行かへん', '行く', 'v5k-s')).toEqual(['Negative', KANSAI_NEGATIVE]);
+    expect(stepsTo('見いひん', '見る', 'v1')).toEqual(['Negative', KANSAI_NEGATIVE]);
+    expect(stepsTo('せえへん', 'する', 'vs-i')).toEqual(['Negative', KANSAI_NEGATIVE]);
+    expect(stepsTo('来えへん', '来る', 'vk')).toEqual(['Negative', KANSAI_NEGATIVE]);
+    expect(stepsTo('行かへんかった', '行く', 'v5k-s')).toEqual(['Negative', KANSAI_NEGATIVE, 'Past']);
+    expect(stepsTo('ぶれへんかってん', 'ぶれる', 'v1')).toEqual(['Negative', KANSAI_NEGATIVE, KANSAI_KATTEN]);
+    expect(deinflect('へん').some((d) => d.term === 'ない')).toBe(false);
+    // ておる as とる, the honorific はる, "must" as なあかん.
+    expect(stepsTo('しとる', 'する', 'vs-i')).toEqual(['て-form', KANSAI_TORU]);
+    expect(stepsTo('言わはる', '言う', 'v5u')).toEqual([KANSAI_HARU]);
+    expect(stepsTo('言わなあかん', '言う', 'v5u')).toEqual(['Negative', 'なければならない: must']);
+    // る said as ん, the clipped volitional, the short causative, てく, the adjective's stem with っ.
+    expect(stepsTo('分かん', '分かる', 'v5r')).toEqual([RU_AS_N]);
+    // 見ん is both: 見るの said 見んの, and the negative 見ない (utils/sentence.ts picks by what follows).
+    const min = deinflect('見ん').filter((d) => d.term === '見る').map((d) => d.steps.join(' > '));
+    expect(min).toEqual(expect.arrayContaining([RU_AS_N, 'Negative > ん: not (casual ない)']));
+    expect(stepsTo('行こ', '行く', 'v5k-s')).toEqual([VOLITIONAL_CLIPPED]);
+    expect(stepsTo('しよっ', 'する', 'vs-i')).toEqual([VOLITIONAL_CLIPPED]);
+    expect(stepsTo('書かして', '書く', 'v5k')).toEqual([SHORT_CAUSATIVE, 'て-form']);
+    // A spoken path never hides the standard one: 流し込ませ is also the causative's ます-stem.
+    expect(deinflect('流し込ませ').filter((d) => d.term === '流し込む').map((d) => d.steps.join(' > '))).toContain('Causative (make / let) > ます-stem');
+    expect(stepsTo('持ってった', '持つ', 'v5t')).toEqual(['て-form', TE_KU, 'Past']);
+    // てく's ます-stem is てくる's: 言ってきやがって comes, it doesn't go.
+    expect(stepsTo('言ってきやがって', '言う', 'v5u')).toEqual(['て-form', 'てくる: … and come / starts to', 'やがる: dares to … (rough, contempt)', 'て-form']);
+    expect(stepsTo('暗っ', '暗い', 'adj-i')).toEqual([ADJECTIVE_CUT]);
+    // Kobe's とう, てる as てっ, the honorific てはる, the Kansai "must" with と, ん's past + ら, すいません's past.
+    expect(stepsTo('しとう', 'する', 'vs-i')).toEqual(['て-form', KANSAI_TOU]);
+    expect(stepsTo('待ってっ', '待つ', 'v5t')).toEqual(['て-form', TE_TTE]);
+    expect(stepsTo('言うてはる', '言う', 'v5u')).toEqual(['て-form', 'てはる: is …ing, honorific (Kansai ていらっしゃる)']);
+    expect(stepsTo('行かんとあかん', '行く', 'v5k-s')).toEqual(['Negative', 'なければならない: must']);
+    expect(stepsTo('行かへんかったら', '行く', 'v5k-s')).toEqual(['Negative', KANSAI_NEGATIVE, 'たら: if / when']);
+    expect(deinflect('すいませんでした').some((d) => d.term === 'すいません')).toBe(true);
   });
 });

@@ -873,6 +873,77 @@ unknown katakana run as a "show word" (7.6.5); these are real words.
   their name label and read as a topic). Watched lines unread: (3) 174 → 132 of 310, (2) 66 → 63 of 435; the show terms
   ケータリング, ファイティン, カルパッチョ, プレゼン, グラニテブラスト, スンデクッパ are no longer terms.
 
+#### 7.6.7 A Kansai show (8 December 2026)
+
+The fourth `watched-lines.txt` (430 lines of a Kansai reality show, the reader's own unread download): 423 unread after
+7.6.1–7.6.6. Shared code; claims from standard references, waiting for the learner's check (`docs/work-plan.md`). Each
+fix is a rule or a grammar-table entry for a form, never for a line.
+- **ん for の** (`NN_NO`, `utils/grammar.ts`; placed in `utils/sentence.ts`): after a verb's or adjective's last kana, the
+  past or な (怒るん？, 洗濯してるん, 食べないんだったら, そんなん, 好きなん), or after a kanji before 中 / なか / 家 / ち /
+  とこ (部屋ん中, 俺んち); not before だから or じゃないか (言うんだから is んだ + から). Scored as a one-character table piece
+  just above the table's own (`GRAMMAR_WEIGHT` × 1.01), so a word that holds the kana still wins. The card notes it:
+  "Spoken form: ん = の (explanation / one)."
+- **る said as ん** (`RU_AS_N`, `utils/deinflect.ts`): before の, な, じゃ, ねん or や (分かんの, 触んな, 頑張んな, 変わんのに,
+  渋んなら), on a kanji stem or する (どうすんの), and only where no other reading of the span stands (来ん "won't come",
+  すすんで). 見ん is both: the negative and 見るの.
+- **Kansai forms, labelled "Kansai: …"**:
+  - deinflection: the negative へん / ひん (行かへん, 見いひん, 見ーひん; する and 来る's own: せえへん, こーへん, けえへん,
+    来えへん) and its past through ん (行かへんかった); かってん, the past that explains (ぶれへんかってん); ておる as とる
+    (しとる), Kobe's とう (しとう, only closing a phrase: きっとうまく is きっと + うまく); はる, the light honorific, after the
+    ます-stem and (Kyoto) the negative stem (言わはる), and てはる; "must" as なあかん / んとあかん (言わなあかん); へん alone is
+    no negative (変, 辺).
+  - grammar table: や for だ (`KANSAI_YA`: closing a phrase or before a sentence-final particle, ほんまや, 誰選ぶんや; not
+    after い or な: いいや, 生まれるやいなや; not before しない: できやしない), やん, やんか, やんな, やろ, やねん, やで, ねん, んや,
+    んやろ, んやったら, せや / そや and their けど, から, な, ろ.
+  - the sentence-final わ (`FINAL_WA`, emphasis; every speaker in Kansai) and the eastern べ (`EASTERN_BE`, after a verb's
+    or adjective's last kana or だ: いいべ, 分かんねえべ; not 指べ). わ, べ and や never after one kana opening the line (ぐわ!!).
+  - the card (`utils/sentenceCard.ts`): "Kansai: 行かへん → へん = ない (not).", "Kansai: やんか = じゃないか (…, isn't it?)."; a
+    Kansai step or table piece makes the line casual; やん / やんか are "pointing out", やろ / んやろ a guess, んや / ねん /
+    やねん an explanation; these endings and わ, べ, っしょ form their own phrase.
+- **Other spoken forms** (`utils/deinflect.ts`, kept to their places in `utils/sentence.ts`): the volitional with its う
+  dropped (行こか, 乾杯しよ, しゃべろか: on the verb itself, in kana only on a word written in kana, three kana or more, and
+  never over a command or て-form + よ: 入れよ, 頑張れよ, 笑ってよ) or as っ before か (行ってあげよっか, 入ろっか); the short
+  causative す on a kanji stem before て or た (書かして, 笑わしてんの, 預からしてもらう; not 腹立たし of 腹立たしげ); ていく as
+  てく on a kanji or five kana (持ってった, 染められてく, 食ってくか; never on a ます-stem: 言ってきやがって is てくる's), not
+  before a quote (待ってって言った); てる as てっ before から (待ってっから); an い-adjective's stem with っ closing a phrase or
+  before って (暗っ, うまっ, 危なっ; in kana three kana or more, not vowels: よっ, おおっ); やがる after the ます-stem (書きやがって,
+  見やがる); おめえ / てめー read as お前 / 手前; a suffix inflecting as an い-adjective with no class in the dictionary
+  (らしくて, っぽくて; the card calls 良いらしいです a predicate); すいませんでした; grammar-table っしょ, ばっか, っつって,
+  っつった, っつってた, でーす, ありがと.
+- **A spoken form never hides the standard one**: `deinflect` keeps a way through a form placed by `utils/sentence.ts`
+  (`PLACED_SPOKEN`) apart from the standard way to the same word, and the breakdown considers a word once each way. Without
+  it 書かせ (also 書かす's command) lost the causative's ます-stem, and 流し込ませ, 弱りきらせ fell apart.
+- **ー after hiragana** is the piece before's long vowel wherever it stands, not only at the end (たまーに, 見ーひん).
+- **Nicknames before an honorific**: right before ちゃん, くん, さん, 君, たん or っち, a stretch of at most four kana the
+  breakdown can't read (from its first unknown piece), or reads only as two one-kana pieces not both grammar, is a name
+  (つーちゃん, あもちゃん, まさくん, ザキさん); the honorific after it is no cut word. A word of two characters stops it
+  (お母さん, 赤ちゃん, 皆さん), and so does a kanji (泣くん, read 泣 + くん by UniDic; kanji names are JMnedict's).
+- **Laughter** (`utils/sounds.ts`): a laughing kana twice is a sound (ハハ, へへ, ふふっ), and laughter may draw its kana
+  out (フーフーフー). A whole stretch of katakana the words cut (ハハハ + ハハ) or a hiragana laugh standing alone (はは + は)
+  is one unknown piece, so a sound.
+- **っ split off a word**: UniDic's particle たって / だって after a verb is the past and its って to the breakdown
+  (言った + って, 入った + って, `morphemeEvidence`); with てく, てっ and っつって above, 持ってった, 待ってっから and 行くっつってんだろう read.
+- **7.6.6's side effects**: a whole katakana run the words tile only by leaving one kana unknown beside less common words
+  is one unknown piece (アインシュタイン, not アイ + ン + シュタイン; also アイムソーリー); a name from JMnedict beats a
+  reading as a less common word only (ペリー, アラン); with the analysis alone, a katakana run of three letters or more
+  read as a less common kana-only word that UniDic tags as a person's name is that name (ペリー, アラン, ロビン, シーザー;
+  not ナン, クマ, タチ).
+- **Katakana read as speech** (`readsAsSpeech`): an ending opening a run is no grammar, so ヤンボー is not やん + 棒 and 元ヤン
+  stays unread.
+- **Measured** (watched lines as written, with the analysis): unread (unknown or cut) in the fourth file 423 → 156 of 430
+  (only a cut word 54 → 31), the third 132 → 91 of 310 (19 → 15), the second 63 → 57 of 435 (25 → 22), the first 7 → 7 of
+  52; lyrics 0. Names 10 → 72 (つー ×35, あも ×23), sounds 230 → 245, terms 111 → 117. `breakdown:eval` 92.7 / 84.9 /
+  59.1% → 92.7 / 85.0 / 59.1%. `card-parse`: 39 of 7,313 sentences changed, all read: 11 わ now "emphasis (sentence end)"
+  with the verb before it the main one; 8 ん = の (ないんよ, 洗濯してるん, 食べないんだったら, 掃除したいんやけど); 12 names
+  from UniDic (ブッシュ, シェークスピア, ペリー, ディーン, シーザー, アインシュタイン, アラン ×2, ロビン; doubtful: ハムレット
+  ×2, a play, and ハリファ of ブルジュ・ハリファ, a building); 3 suffix adjectives (良いらしいです, 秋らしく, リキッドっぽくて);
+  見ーひんから, たまーに, よっくんの, 書きやがって, 追い抜いてく.
+- Still unread in the fourth file (156): only a cut word 31 (うち + ら ×3, いけ + よ, お + おっ); mimetic words with ッ or ー
+  that dict.db lacks, about 19 (ポロッと, ガーッて, サーッて, コソッと, ビビッと, プシュー, キーキー); the show's nicknames without
+  an honorific, about 13 (てかりん ×7, おと, あも, つー); slang dict.db lacks, about 24 (メンズ ×2, マブ, エモ, ツーショ, ヤキ,
+  ギリ, ちげえ, ウゼえ, マジヤベえ, きめえ, むずい); emphasis っ inside a word, 5 (ほんっと ×3, こっから ×2); an adjective's bare
+  stem (すご, あぶな, おもろ, かわい); ん for ない or る in other places (投げんな, 思ってんな, 引き寄せれんし, 子どもん時).
+
 ### 7.7 The whole sentence across lines (Q10)
 
 A lyric line or a Netflix cue is often half a sentence.

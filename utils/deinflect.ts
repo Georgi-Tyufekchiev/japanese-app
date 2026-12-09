@@ -84,6 +84,29 @@ const FORM_TYPES: Record<string, FormType> = {
   de: 'te',
 };
 
+/** Kansai and western ておる as とる (しとる: is doing). */
+export const KANSAI_TORU = 'とる: is …ing (Kansai ている)';
+/** Kobe's とう for ている (しとう), kept to the end of a phrase in utils/sentence.ts. */
+export const KANSAI_TOU = 'とう: is …ing (Kansai ている)';
+/** The Kansai negative へん / ひん (行かへん, 見いひん, せえへん). */
+export const KANSAI_NEGATIVE = 'へん: not (Kansai ない)';
+/** The light Kansai honorific はる after the negative or ます-stem (行かはる, 言わはる). */
+export const KANSAI_HARU = 'はる: does, honorific (Kansai なさる)';
+/** The る of a verb said as ん before の / な / だ (分かんの, 触んな, 何すんだ). */
+export const RU_AS_N = 'ん: dictionary form (casual る)';
+/** ていく with the い dropped (持ってく, 持ってった). */
+export const TE_KU = 'てく: … and go (casual ていく)';
+/** The Kansai past that explains, かったんだ said かってん (ぶれへんかってん, よかってん). */
+export const KANSAI_KATTEN = 'かってん: was, explaining (Kansai かったんだ)';
+/** An い-adjective's stem cut off with っ, exclaiming (暗っ, すごっ, 若っ). */
+export const ADJECTIVE_CUT = 'っ: how …! (the stem, exclaiming)';
+/** てる said てっ before から (待ってっから). */
+export const TE_TTE = 'てっ: is …ing (casual てる)';
+/** A godan verb's short causative す in speech (書かして, 笑わす: 書かせて, 笑わせる). */
+export const SHORT_CAUSATIVE = 'す: make / let (casual せる)';
+/** The volitional with its う dropped (行こ, 帰ろ, 行こか). */
+export const VOLITIONAL_CLIPPED = "Let's / I'll, う dropped (casual)";
+
 /** Patterns after a verb's ます-stem (書き + ながら), as [ending, inflects like, label]. */
 const MASU_STEM: [string, FormType, string][] = [
   ['ながら', 'final', 'ながら: while …ing'],
@@ -92,6 +115,10 @@ const MASU_STEM: [string, FormType, string][] = [
   ['やすい', 'adj-i', 'やすい: easy to'],
   ['にくい', 'adj-i', 'にくい: hard to'],
   ['そう', 'adj-na', 'そう: looks like it will'],
+  // Rough contempt for what someone does (言ってきやがって, 舐めやがって).
+  ['やがる', 'v5r', 'やがる: dares to … (rough, contempt)'],
+  // The light Kansai honorific (行きはる; also after the negative stem, below).
+  ['はる', 'v5r', KANSAI_HARU],
 ];
 
 /**
@@ -116,6 +143,9 @@ const MUST_ENDINGS: string[] = [
   'ないとならない',
   'ないとだめ',
   'ないとダメ',
+  // Kansai: 言わなあかん, 行かんとあかん (あかん: no good).
+  'なあかん',
+  'んとあかん',
 ];
 
 /** The step of "must" (起きなければならない, 戻らないといけない). */
@@ -137,6 +167,8 @@ const NAI_STEM: [string, FormType, string][] = [
   ['ざる', 'final', ZARU],
   ['ざるを得ない', 'adj-i', ZARU_WO_ENAI],
   ['ざるをえない', 'adj-i', ZARU_WO_ENAI],
+  // Kyoto's はる after the negative stem (行かはる, 言わはる).
+  ['はる', 'v5r', KANSAI_HARU],
 ];
 
 /** The step of ん for ない (思わん, 知らん, 見ん, せん): the older or western negative. */
@@ -149,12 +181,15 @@ export const TERASSHARU = 'てらっしゃる: is …ing, honorific (casual て�
 /** The step of ちまう, the rough てしまう (潰れちまえ). */
 export const CHIMAU = 'ちまう: completely (rough てしまう)';
 
+
 /** Helpers after the て-form, as [after て, after で, inflects like, label]. */
 const TE_HELPERS: [string, string, FormType, string][] = [
   ['ている', 'でいる', 'v1', 'ている: is …ing / has …'],
   ['てる', 'でる', 'v1', 'てる: is …ing (casual ている)'],
   // てる before の / だ in fast speech: 何してんの.
   ['てん', 'でん', 'final', 'てる: is …ing (casual ている)'],
+  // and before から: 待ってっから, なめてっから (utils/sentence.ts keeps it there).
+  ['てっ', 'でっ', 'final', TE_TTE],
   // ていらっしゃる with the い dropped, as ている -> てる: 何をしてらっしゃるの, してらっしゃい.
   ['てらっしゃる', 'でらっしゃる', 'v5aru', TERASSHARU],
   ['てしまう', 'でしまう', 'v5u', 'てしまう: completely / regrettably'],
@@ -179,6 +214,13 @@ const TE_HELPERS: [string, string, FormType, string][] = [
   ['ちゃいけない', 'じゃいけない', 'final', 'てはいけない: must not …'],
   ['ちゃだめ', 'じゃだめ', 'final', 'てはいけない: must not …'],
   ['ちゃダメ', 'じゃダメ', 'final', 'てはいけない: must not …'],
+  // ていく with the い dropped: 持ってく, 持ってった (casual).
+  ['てく', 'でく', 'v5k-s', TE_KU],
+  // Kansai and western speech: ておる as とる (しとる, 待っとる), in Kobe とう (しとう); utils/sentence.ts keeps とう to the end
+  // of a phrase. てはる: is …ing, the light Kansai honorific (言うてはる).
+  ['とる', 'どる', 'v5r', KANSAI_TORU],
+  ['とう', 'どう', 'final', KANSAI_TOU],
+  ['てはる', 'ではる', 'v5r', 'てはる: is …ing, honorific (Kansai ていらっしゃる)'],
   // ては in speech: 逃げちゃ (ダメだ), 飲んじゃ.
   ['ちゃ', 'じゃ', 'final', 'ちゃ: if … (casual ては)'],
   ['ちゃあ', 'じゃあ', 'final', 'ちゃ: if … (casual ては)'],
@@ -341,6 +383,15 @@ function buildRules(): Rule[] {
       const tatte = suffixRule(word, `${past}って`);
       if (tatte) add({ ...tatte, inType: 'final', outType: code, label: TATTE });
     }
+    // The volitional with its う dropped (行こ, 帰ろ, 行こか, 乾杯しよ) or said as っ before か (しよっか, 行こっか, 行ってこよっかな);
+    // utils/sentence.ts keeps each to its place.
+    const volitional = forms.find((f) => f.key === 'volitional')?.written;
+    if (volitional?.endsWith('う') && !code.startsWith('adj')) {
+      for (const clipped of ['', 'っ']) {
+        const change = suffixRule(word, volitional.slice(0, -1) + clipped);
+        if (change) add({ ...change, inType: 'final', outType: code, label: VOLITIONAL_CLIPPED });
+      }
+    }
     // Past + ろう, the past's own "probably", and its clipped ろ in speech: 分かったろ, 殺してたろ, 高かったろう (= ただろう).
     const anyPast = past ?? forms.find((f) => f.key === 'katta')?.written;
     // An い-adjective's past + り, and so every negative's (見てなかったり, 使わなかったり, 高かったり).
@@ -356,6 +407,8 @@ function buildRules(): Rule[] {
     // adverb's く as う (近う寄れ, 早う, 美しゅう; also before ございます). utils/sentence.ts keeps both to spans a word
     // of its own doesn't explain, き before a noun or a kanji and う after a kanji.
     if (code === 'adj-i') {
+      // The stem cut off with っ, exclaiming (暗っ, すごっ); utils/sentence.ts keeps it to the end of a phrase.
+      add({ from: 'っ', to: 'い', inType: 'final', outType: code, label: ADJECTIVE_CUT });
       add({ from: 'き', to: 'い', inType: 'final', outType: code, label: OLD_ATTRIBUTIVE });
       add({ from: 'う', to: 'い', inType: 'final', outType: code, label: OLD_ADVERB });
       add({ from: 'しゅう', to: 'しい', inType: 'final', outType: code, label: OLD_ADVERB });
@@ -382,6 +435,9 @@ function buildRules(): Rule[] {
     if (code.startsWith('v5') && naiStem !== null && code !== 'v5r-i') {
       const change = suffixRule(word, `${naiStem}される`);
       if (change) add({ ...change, inType: 'v1', outType: code, label: 'Made to (causative passive)' });
+      // The short causative in speech, inflecting as a す-verb: 書かして, 笑わしてんの, 謝らしてもらって (書かせて).
+      const short = suffixRule(word, `${naiStem}す`);
+      if (short) add({ ...short, inType: 'v5s', outType: code, label: SHORT_CAUSATIVE });
     }
   }
   // The godan-leaning vs-s verbs' own forms, for these verbs alone (utils/conjugation.ts): 愛そう, and the godan
@@ -414,7 +470,22 @@ function buildRules(): Rule[] {
   for (const inType of ['final', 'nn']) {
     add({ from: 'ん', to: 'ない', inType, outType: 'adj-i', label: NN_NEGATIVE });
     add({ from: 'せん', to: 'しない', inType, outType: 'adj-i', label: NN_NEGATIVE });
+    // The Kansai negative: へん after the negative stem (行かへん, 食べへん, 分からへん), ひん after an い-row one (見いひん,
+    // いーひん), and する / 来る's own (せえへん, こーへん, けえへん, 来えへん); its past through the ん form (行かへんかった).
+    for (const neg of ['へん', 'ひん', 'いひん', 'ぃひん', 'ーひん']) add({ from: neg, to: 'ない', inType, outType: 'adj-i', label: KANSAI_NEGATIVE });
+    for (const neg of ['せえへん', 'せーへん', 'せぇへん', 'しいひん', 'しーひん']) add({ from: neg, to: 'しない', inType, outType: 'adj-i', label: KANSAI_NEGATIVE });
+    for (const neg of ['こーへん', 'こえへん', 'けえへん', 'けーへん', 'きいひん', 'きーひん']) add({ from: neg, to: 'こない', inType, outType: 'adj-i', label: KANSAI_NEGATIVE });
+    for (const neg of ['来えへん', '来ぇへん', '来ーへん', '来へん', '来いひん']) add({ from: neg, to: '来ない', inType, outType: 'adj-i', label: KANSAI_NEGATIVE });
   }
+  // The Kansai past that explains: かってん for かったんだ (ぶれへんかってん, よかってん).
+  add({ from: 'んかってん', to: 'ん', inType: 'final', outType: 'nn', label: KANSAI_KATTEN });
+  add({ from: 'かってん', to: 'い', inType: 'final', outType: 'adj-i', label: KANSAI_KATTEN });
+  // すいません's past, as すみません's (すいませんでした).
+  add({ from: 'いませんでした', to: 'いません', inType: 'final', outType: 'exp', label: STEP_LABELS.masendeshita });
+  // ん's past + ら: if not (応えられんかったら, 行かへんかったら).
+  add({ from: 'んかったら', to: 'ん', inType: 'final', outType: 'nn', label: STEP_LABELS.tara });
+  // A verb's る said as ん before の, な, だ (分かんの, 触んな, 何すんだ, やめんの); utils/sentence.ts keeps it to those places.
+  for (const outType of ['v1', 'v5r', 'vk', 'vs-i']) add({ from: 'ん', to: 'る', inType: 'final', outType, label: RU_AS_N });
   // Rough い-adjectives: うるせえ (うるさい), すげー (すごい), やべえ (やばい), 食いてえ (食いたい). The ending's vowels run
   // together into a long え. ね is left to the ねえ rule above: negatives are known by its label. え itself is left out
   // (ええ is "yes"), and so are kanji stems (凄え, 痛え): no kana to read the vowel from. もい is left out: おめー is お前.
@@ -456,6 +527,24 @@ for (const rule of RULES) {
 }
 
 const MAX_STEPS = 7;
+/** Spoken forms that utils/sentence.ts keeps to some places only (docs/breakdown.md 7.6.7). */
+export const PLACED_SPOKEN: ReadonlySet<string> = new Set([
+  RU_AS_N,
+  KANSAI_TOU,
+  KANSAI_NEGATIVE,
+  KANSAI_HARU,
+  VOLITIONAL_CLIPPED,
+  TE_KU,
+  ADJECTIVE_CUT,
+  SHORT_CAUSATIVE,
+  TE_TTE,
+]);
+/** Steps made from a verb's ます-stem. */
+const MASU_BASED: ReadonlySet<string | undefined> = new Set([
+  'ます-stem',
+  ...MASU_STEM.map(([, , label]) => label),
+  ...['masu', 'masen', 'mashita', 'masendeshita', 'mashou'].map((key) => STEP_LABELS[key]),
+]);
 
 /**
  * Every way `text` could be a conjugated form: candidate dictionary forms with their class and the
@@ -478,10 +567,17 @@ export function deinflect(text: string): Deinflection[] {
       if (rule.label === MUST && term === 'ない') continue;
       // じゃん is "isn't it?" (静かじゃん), not じゃない's negative; くん is 君 (田中くん).
       if (rule.label === NN_NEGATIVE && /(じゃ|く)な(い|かった)$/.test(term)) continue;
-      const key = `${term}|${rule.outType}`;
+      // てく's ます-stem is てくる's (言ってきやがって, 持ってきます: come, not go); とる's is a word's (もんどり, not もんで + とる).
+      if ((rule.label === TE_KU || rule.label === KANSAI_TORU) && MASU_BASED.has(current.steps[0])) continue;
+      // へん / ひん alone are no negative (変, 辺, 品): it needs a verb's stem before it.
+      if (rule.label === KANSAI_NEGATIVE && term === 'ない') continue;
+      const steps = [rule.label, ...current.steps];
+      // A spoken form kept only in some places (utils/sentence.ts) never hides the standard way to the same word (書かせ is
+      // the causative's stem as well as 書かす's command).
+      const key = `${term}|${rule.outType}${steps.some((step) => PLACED_SPOKEN.has(step)) ? '|spoken' : ''}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      results.push({ term, type: rule.outType, steps: [rule.label, ...current.steps] });
+      results.push({ term, type: rule.outType, steps });
     }
   }
   return results;

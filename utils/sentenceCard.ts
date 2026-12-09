@@ -111,6 +111,8 @@ function isPredicate(piece: Piece | null): boolean {
   const c = piece.match.word.conjugation;
   if (isVerbClass(c)) return true;
   if (c === 'adj-i' || c === 'adj-ix') return true;
+  // A suffix that inflects as an い-adjective though the dictionary gives it no class, when inflected (らしいです, っぽくて).
+  if (c === null && piece.match.steps.length > 0 && piece.match.word.senses.some((s) => s.pos.includes('adj-i'))) return true;
   // な-adjectives and nouns + する only when conjugated (静かだ, 勉強した): bare, they are like nouns. A noun written with
   // its する (電話する: the breakdown folds する into the noun) is a verb.
   if ((c === 'adj-na' || c === 'adj-no' || c === 'vs') && piece.match.steps.length > 0) return true;
@@ -123,6 +125,8 @@ function isPredicate(piece: Piece | null): boolean {
 const FINAL = new Set([
   'ね', 'よ', 'よね', 'よな', 'か', 'かな', 'の', 'ぞ', 'ぜ', 'さ', 'っけ', 'じゃん', 'じゃないか',
   'んだ', 'んです', 'のだ', 'のです', 'もん', 'でしょう', 'だろう',
+  // Spoken and Kansai endings (docs/breakdown.md 7.6.7).
+  'わ', 'べ', 'っしょ', 'やん', 'やんか', 'やんな', 'やろ', 'やで', 'やねん', 'ねん', 'んや', 'んやろ', 'せやな', 'せやろ', 'そやな', 'そやろ',
 ]);
 
 /** Labels for particles that mean something else at the very end. */
@@ -364,7 +368,7 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
         } else {
           phrase.role = 'predicate';
           phrase.label = index === lastContent ? 'main verb' : 'verb';
-          if (isAdjectiveClass(word.conjugation)) phrase.label = index === lastContent ? 'main predicate' : 'predicate';
+          if (isAdjectiveClass(word.conjugation) || (word.conjugation === null && word.senses.some((s) => s.pos.includes('adj-i')))) phrase.label = index === lastContent ? 'main predicate' : 'predicate';
         }
       }
       return phrase;
@@ -672,10 +676,10 @@ export function sentenceType(text: string, pieces: readonly Piece[], phrases?: r
   else if (main.hasStep('なければならない') || main.hasStep('なきゃ') || main.hasStep('なくちゃ')) kind = 'obligation';
   else if (main.endsWith('かな')) kind = 'wondering';
   else if (main.endsWith('か', 'ですか', 'っけ') || /[?？]$/.test(clean)) kind = 'question';
-  else if (main.endsWith('じゃん', 'じゃないか')) kind = 'pointing out';
+  else if (main.endsWith('じゃん', 'じゃないか', 'やん', 'やんか')) kind = 'pointing out';
   else if (wish.hasStep('Want to') && !wish.hasWord(...WAKE_JANAI)) kind = 'wish';
-  else if (main.endsWith('でしょう', 'だろう')) kind = 'guess';
-  else if (main.grammar.some((g) => ['んだ', 'んです', 'のだ', 'のです'].includes(g))) kind = 'explanation';
+  else if (main.endsWith('でしょう', 'だろう', 'やろ', 'んやろ')) kind = 'guess';
+  else if (main.grammar.some((g) => ['んだ', 'んです', 'のだ', 'のです', 'んや', 'ねん', 'やねん'].includes(g))) kind = 'explanation';
   else if (main.endsWith('ぞ', 'ぜ')) kind = 'declaration';
 
   // No question mark (songs never have one, many subtitles don't): a question ending said as a word (でしょうか, かい), or a
@@ -721,7 +725,8 @@ export function sentenceType(text: string, pieces: readonly Piece[], phrases?: r
     hasWord('ごめんなさい', 'すみません', '済みません', '下さい');
   const rough = steps.some((s) => s.includes('(rough')) || grammar.some((g) => g === 'ぞ' || g === 'ぜ') || hasWord('お前', '手前', 'てめえ');
   const casual =
-    steps.some((s) => s.includes('(casual')) ||
+    steps.some((s) => s.includes('(casual') || s.includes('(Kansai')) ||
+    pieces.some((p) => p.kind === 'grammar' && p.grammar.meaning.includes('(Kansai ')) ||
     grammar.some((g) => ['じゃん', 'さ', 'っけ', 'よな', 'って', 'もん', 'だって', 'っす'].includes(g)) ||
     hasWord('ごめん', 'ご免');
   const politeness: Politeness = rough ? 'rough' : polite ? 'polite' : casual ? 'casual' : 'plain';
@@ -833,6 +838,12 @@ export function sentenceNotes(
       return [];
     });
     if (parts.length > 0) notes.push(`Spoken form: ${piece.text} → ${parts.join('; ')}.`);
+    // Kansai forms (行かへん, しとる, 言わはる): "Kansai: 行かへん → へん = ない (not)."
+    const kansai = piece.match.steps.flatMap((step) => {
+      const found = /^(.+?): (.+?) \(Kansai (.+?)\)$/.exec(step);
+      return found ? [`${found[1]} = ${found[3]} (${found[2]})`] : [];
+    });
+    if (kansai.length > 0) notes.push(`Kansai: ${piece.text} → ${kansai.join('; ')}.`);
     // An い-adjective's old forms (思しき, 近う): "き = old い (before a noun)".
     const old = piece.match.steps.flatMap((step) => {
       const found = /^(.+?): (.+?) \(old (.+?)\)$/.exec(step);
@@ -844,6 +855,8 @@ export function sentenceNotes(
   for (const piece of pieces) {
     const casual = piece.kind === 'grammar' ? /^(.+?) \(casual (.+?)\)$/.exec(piece.grammar.meaning) : null;
     if (casual) notes.push(`Spoken form: ${piece.text} = ${casual[2]} (${casual[1]}).`);
+    const kansai = piece.kind === 'grammar' ? /^(.+?) \(Kansai (.+?)\)$/.exec(piece.grammar.meaning) : null;
+    if (kansai) notes.push(`Kansai: ${piece.text} = ${kansai[2]} (${kansai[1]}).`);
   }
 
   // ちゃ / じゃ before ダメ / いけない: the spoken ては / では.

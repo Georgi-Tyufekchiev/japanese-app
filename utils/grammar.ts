@@ -102,7 +102,35 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('ending', 'ましょう', "let's", "Let's … (polite volitional), after a verb stem."),
   entry('ending', 'ください', 'please (give)', 'After a noun + を: please give me (水[みず]をください). After a て-form: please do.'),
   entry('ending', 'もん', 'because (casual)', 'Gives a reason, often like an excuse (だって眠[ねむ]いもん: but I am sleepy!).'),
+  entry('copula', 'っしょ', '…, right? (casual でしょ)', 'Clipped でしょ: checks or insists (いいっしょ: it is fine, right?).'),
+  entry('copula', 'でーす', 'is (polite です, drawn out)', 'です drawn out, a cheerful way to introduce yourself or announce (塚原[つかはら]でーす).'),
+  entry('particle', 'ばっか', 'nothing but (casual ばかり)', 'Clipped ばかり: only that, often too much of it (そんなんばっか: nothing but that).'),
+  entry('particle', 'っつって', 'saying (casual っていって)', 'Clipped って言[い]って, quoting what someone said or thought (行[い]けよっつって: saying "go on!").'),
+  entry('particle', 'っつった', 'said (casual っていった)', 'Clipped って言[い]った (やめろっつった: I said stop).'),
+  entry('particle', 'っつってた', 'was saying (casual っていってた)', 'Clipped って言[い]ってた (止[と]まるっつってた: they said it would stop).'),
+  // Kansai speech (Osaka, Kyoto, Kobe): や is its だ.
+  entry('copula', 'やん', '…, right? (Kansai じゃん)', 'Kansai じゃん: points something out (ええやん: that is nice, isn’t it!).'),
+  entry('copula', 'やんか', "…, isn't it? (Kansai じゃないか)", 'Kansai じゃないか: points something out (言[い]うたやんか: I told you!).'),
+  entry('copula', 'やんな', '…, right? (Kansai だよね)', 'Kansai だよね: checks something you think is true (そうやんな: that is right, isn’t it?).'),
+  entry('copula', 'やろ', 'probably / right? (Kansai だろう)', 'Kansai だろう / でしょ: a guess, or asking for agreement (そうやろ: right?).'),
+  entry('copula', 'やねん', 'it is that (Kansai なんだ)', 'Kansai なんだ: explains (好[す]きやねん: I like it, you see).'),
+  entry('copula', 'やで', 'is, I tell you (Kansai だよ)', 'Kansai だよ: gives new information (ほんまやで: it is true!).'),
+  entry('ending', 'ねん', 'explanation (Kansai のだ)', 'Kansai んだ / のだ after a verb or adjective: explains (知[し]ってるねん: I know, you see).'),
+  entry('ending', 'んや', 'explanation (Kansai んだ)', 'Kansai んだ: explains or asks for an explanation (どうしたんや: what happened?).'),
+  entry('ending', 'んやろ', 'it must be that (Kansai んだろう)', 'Kansai んだろう: a guess about the reason, often checking (分[わ]かってんやろ: you know, right?).'),
+  entry('ending', 'んやったら', 'if it is that (Kansai んだったら)', 'Kansai んだったら: if that is the case (行[い]くんやったら: if you are going).'),
+  entry('conjunction', 'せや', 'right / yes (Kansai そうだ)', 'Kansai そうだ: agreeing (せや: right).'),
+  entry('conjunction', 'せやけど', 'but (Kansai そうだけど)', 'Kansai そうだけど: "but" at the start of a sentence.'),
+  entry('conjunction', 'せやから', 'so (Kansai だから)', 'Kansai だから: "so, that is why".'),
+  entry('copula', 'せやな', 'right (Kansai そうだな)', 'Kansai そうだな: agreeing, thinking it over.'),
+  entry('copula', 'せやろ', 'right? (Kansai そうだろう)', 'Kansai そうだろう: "see, I told you", asking for agreement.'),
+  entry('conjunction', 'そや', 'right / yes (Kansai そうだ)', 'Kansai そうだ, as せや: agreeing (そや: right).'),
+  entry('conjunction', 'そやけど', 'but (Kansai そうだけど)', 'Kansai そうだけど, as せやけど.'),
+  entry('conjunction', 'そやから', 'so (Kansai だから)', 'Kansai だから, as せやから.'),
+  entry('copula', 'そやな', 'right (Kansai そうだな)', 'Kansai そうだな, as せやな.'),
+  entry('copula', 'そやろ', 'right? (Kansai そうだろう)', 'Kansai そうだろう, as せやろ.'),
   // Greetings
+  entry('greeting', 'ありがと', 'thanks (casual ありがとう)', 'ありがとう with its last う dropped, between friends.'),
   ...['うっす', 'ういっす', 'おっす', 'おいっす', 'ウッス', 'ウイッス', 'オッス', 'オイッス'].map((text) =>
     entry('greeting', text, 'hey / yes, sir (rough)', 'A rough greeting, mostly between young men (hey, yo); also the answer "yes, sir, understood" (押忍[おす], in martial-arts clubs).'),
   ),
@@ -131,3 +159,28 @@ export const GRAMMAR_MAX_LENGTH = Math.max(...GRAMMAR.map((g) => g.text.length))
  */
 export const KE_OF: GrammarEntry = entry('particle', 'ヶ', "of (in names)", 'The old が "of", kept in place names (霞ヶ関). Read が.', 'が');
 export const KE_COUNTER: GrammarEntry = entry('particle', 'ヶ', 'counter', 'Counts things after a number (三ヶ所: three places). Read か.', 'か');
+
+/**
+ * Spoken endings outside the table because they only stand in some places (utils/sentence.ts, "Spoken endings"): ん for の
+ * (after a verb, an adjective, な or before 中), Kansai や for だ (before the end or a sentence-final particle), the eastern
+ * べ and the sentence-final わ.
+ */
+export const NN_NO: GrammarEntry = entry(
+  'particle',
+  'ん',
+  'explanation / one (casual の)',
+  'Spoken の: explains or asks (怒[おこ]るん？: are you angry?), "one, thing" (そんなん: that sort of thing), or "of" before 中[なか] (頭[あたま]ん中[なか]).',
+);
+export const KANSAI_YA: GrammarEntry = entry('copula', 'や', 'is (Kansai だ)', 'Kansai だ (ほんまや: it is true; 誰[だれ]や: who is it?).');
+export const EASTERN_BE: GrammarEntry = entry(
+  'copula',
+  'べ',
+  "right? / let's (eastern べ: だろう / しよう)",
+  'The べ of Kanto and Tohoku speech (from べし): a guess or "right?" (いいべ: it is fine, right?), or "let us" after a verb (行[い]くべ).',
+);
+export const FINAL_WA: GrammarEntry = entry(
+  'particle',
+  'わ',
+  'emphasis (sentence end)',
+  'Ends a sentence with emphasis: in Kansai said by everyone (帰[かえ]るわ: I am off home), elsewhere soft, mostly women (素敵[すてき]だわ).',
+);
