@@ -18,7 +18,7 @@ const SOURCES = [
   { key: '3.1.1', file: 'unidic-cwj-3.1.1-full.zip', url: 'https://clrd.ninjal.ac.jp/unidic_archive/cwj/3.1.1/unidic-cwj-3.1.1-full.zip', extract: 'unidic-3.1.1' },
   ...['train', 'dev', 'test'].map((s) => ({ key: 'gsd', file: `ja_gsd-ud-${s}.conllu`, url: `${GSD}${s}.conllu` })),
 ];
-// Windows' own bsdtar reads zip; Git Bash's GNU tar does not.
+// Windows' own bsdtar reads zip; Git Bash's GNU tar does not (elsewhere `unzip` is used).
 const TAR = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\Windows', 'System32', 'tar.exe') : 'tar';
 
 async function download(url, target) {
@@ -30,7 +30,11 @@ async function download(url, target) {
 function extract(zip, into) {
   if (fs.existsSync(into) && fs.readdirSync(into).length > 0) return console.log(`  extracted   ${path.basename(into)}`);
   fs.mkdirSync(into, { recursive: true });
-  const result = spawnSync(TAR, ['-xf', zip, '-C', into], { stdio: 'inherit' });
+  // GNU tar (Linux, the release workflow) cannot read zip either, so `unzip` there.
+  const result =
+    process.platform === 'win32'
+      ? spawnSync(TAR, ['-xf', zip, '-C', into], { stdio: 'inherit' })
+      : spawnSync('unzip', ['-q', '-o', zip, '-d', into], { stdio: 'inherit' });
   if (result.status !== 0) throw new Error(`tar failed on ${zip}`);
 }
 
