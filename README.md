@@ -106,7 +106,18 @@ The full walk-through, with troubleshooting, is in [docs/ios-sideload.md](docs/i
 
 ### Onigi Reader in Chrome
 
-You need [Node.js](https://nodejs.org) 22.5 or later, [Git](https://git-scm.com) and Google Chrome.
+**Quick install (Google Chrome only):**
+
+1. Download `onigi-reader-<version>.zip` from the latest `reader-v…` release under the repository's **Releases**
+   and unzip it to a folder you will keep (Chrome reads the extension from there).
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose that folder.
+3. **To update**, download the new zip, unzip it over the same folder, and press the reload arrow on the extension's card.
+
+The release is built by the **Onigi Reader release** workflow (Actions tab → Run workflow). It ships the base build,
+without the optional extras below.
+
+**Build it yourself** (for the optional extras, or to change the code). You need
+[Node.js](https://nodejs.org) 22.5 or later, [Git](https://git-scm.com) and Google Chrome.
 
 ```sh
 git clone https://github.com/Georgi-Tyufekchiev/japanese-app.git

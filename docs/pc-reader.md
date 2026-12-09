@@ -1290,6 +1290,9 @@ reader/                    Onigi Reader (own package.json and lockfile; not an n
   `reader/.output/chrome-mv3-dev` once and it reloads on change), `reader:build`, `reader:test`, `reader:typecheck`,
   `reader:lint`. In `reader/`, `npm run e2e` after a build.
 - Loading the build by hand: `chrome://extensions` → Developer mode → Load unpacked → `reader/.output/chrome-mv3`.
+- Prebuilt install: the `Onigi Reader release` workflow (`.github/workflows/reader-release.yml`, run by hand) zips
+  `chrome-mv3` onto a `reader-v<version>` GitHub Release; the learner unzips it and loads it unpacked, no Node or Git.
+  Base build only (no UniDic or names, which are not committed).
 - Verification for reader work: the root checks (`npm test`, `npm run typecheck`, `npx expo lint --max-warnings
   0`) plus `npm run reader:test`, `npm run reader:typecheck`, `npm run reader:lint`, and `npm run e2e`.
 

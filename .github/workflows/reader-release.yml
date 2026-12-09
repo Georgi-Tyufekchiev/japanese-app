@@ -1,0 +1,62 @@
+# Builds Onigi Reader (the Chrome extension) and attaches it to a GitHub Release as a zip, so installing needs no
+# Node, Git or build: download, unzip, chrome://extensions -> Load unpacked. Run it by hand from the Actions tab.
+# The release is tagged reader-v<version> from reader/package.json; running it again for the same version replaces the zip.
+name: Onigi Reader release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            reader/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix reader ci
+
+      - name: Check the bundled dictionary is committed
+        run: test -s assets/dict.db && test -s assets/dict-version.json
+
+      - name: Test and type-check
+        run: |
+          npm run reader:typecheck
+          npm run reader:test
+
+      - name: Build the extension
+        run: npm --prefix reader run build
+
+      - name: Zip the build
+        run: |
+          VERSION=$(node -p "require('./reader/package.json').version")
+          echo "READER_VERSION=$VERSION" >> "$GITHUB_ENV"
+          cd reader/.output/chrome-mv3
+          zip -r -q "$GITHUB_WORKSPACE/onigi-reader-$VERSION.zip" .
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="reader-v$READER_VERSION"
+          ZIP="onigi-reader-$READER_VERSION.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" \
+              --title "Onigi Reader $READER_VERSION" \
+              --notes "Unzip, then chrome://extensions -> Developer mode -> Load unpacked -> the unzipped folder."
+          fi
