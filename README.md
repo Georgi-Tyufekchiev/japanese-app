@@ -14,74 +14,68 @@ Onigi Reader is a WXT / React extension in [`reader/`](reader/) that runs KanjiA
 
 ## KanjiApp
 
-**Writing.**
-- You write each kanji with a finger or Apple Pencil on a gridded canvas, and the stroke order plays as an animation.
-- After you reveal the answer, the app points out strokes written backwards or out of order.
-- Reviews are scheduled with [FSRS](https://github.com/open-spaced-repetition/fsrs4anki/wiki), and each kanji moves
-  through five stages from Starting to Mastered.
-- New kanji are introduced and traced before they are tested.
-- A practice sheet with large squares is made for the iPad and Pencil. Once the Pencil has been used, fingers don't
-  draw.
-
-**Flashcards.**
-- Kanji and word cards on FSRS-6, with your own target retention and parameters optimized from your history.
-- Word cards can be read, heard, or shown in the line you saved them from.
-- English → Japanese cards have a memory of their own.
-- Two decks: the main one and My words (words you pick, import from Shirabe Jisho, or read from a photo of a
-  lesson's word table).
-- Three review queues: Writing, Kanji and Words. A word card exists only for a word in My words; list words join it,
-  and the app adds no words by itself.
-- Daily workload limits, and cards that keep slipping marked in amber.
-- Reading and English → Japanese cards can be answered aloud.
-
-**Dictionary.**
-- The 2,780 Jōyō and Jinmeiyō kanji: readings, meanings, stroke order, radicals, components and lookalikes.
-- About 103,000 JMdict words with furigana, example sentences, pitch accent, synonyms and antonyms. The
-  23,000 common ones are drilled; the rest are there for search, lists and the breakdown.
-- Search accepts kanji, kana, romaji and English.
-
-**Words and grammar.**
-- Conjugation tables generated in code, transitive and intransitive pairs, adverbs, and known-word tracking.
-- Grammar patterns from N5 to N3, each with its Minna no Nihongo lesson, short reminders, "Good to know" notes backed
-  by the course books, real sentences, and furigana on every kanji.
-- Reference pages for making questions, connectors, こそあど, and counters and numbers.
-- A grammar line on word cards, and the grammar met in a sentence listed in its breakdown.
-
-**Sentence breakdown.**
-- Paste a sentence, or read one from a photo. The app splits it into words, undoes the conjugations step by step
-  (食べられなかった → 食べる → potential → negative → past), explains the particles and adds furigana.
-- A sentence card explains the structure in plain English.
-- No machine learning: every split is scored against the dictionary and statistics from an example corpus, so it is
+- **Writing.** Write each kanji with a finger or Apple Pencil on a gridded canvas, with the stroke order animated and
+  feedback on strokes written backwards or out of order. New kanji are traced before they are tested, and a large-square
+  practice sheet is made for the iPad and Pencil.
+- **Reviews.** Writing, Kanji and Words queues scheduled with
+  [FSRS](https://github.com/open-spaced-repetition/fsrs4anki/wiki), with your own target retention and parameters
+  optimized from your history. Word cards can be read, heard or shown in the line you saved them from, and Reading and
+  English → Japanese cards can be answered aloud. Words come from My words (picked, imported from Shirabe Jisho, or read
+  from a photo of a lesson's word table); the app adds none by itself.
+- **Dictionary.** The 2,780 Jōyō and Jinmeiyō kanji with readings, stroke order, radicals and lookalikes, and about
+  103,000 JMdict words with furigana, example sentences, pitch accent, synonyms and antonyms. Search accepts kanji, kana,
+  romaji and English.
+- **Grammar and lessons.** One page per Minna no Nihongo lesson (its grammar, words, your kanji and saved lines, and your
+  own notes). Grammar patterns from N5 to N3 with short reminders and furigana on every kanji, plus reference pages for
+  questions, connectors, こそあど, and counters and numbers. Conjugation tables are generated in code.
+- **Sentence breakdown.** Paste a sentence or read one from a photo. The app splits it into words, undoes the
+  conjugations step by step (食べられなかった → 食べる → potential → negative → past), explains the particles and adds
+  furigana. There is no machine learning: every split is scored against the dictionary and an example corpus, so it is
   fast, repeatable and offline.
-
-**Lessons.**
-- One page per Minna no Nihongo lesson: its grammar, words, the kanji you have started and saved lines, with Review
-  these words, Practise writing, and your own lesson notes.
-- A lesson's word table can be read from a photo.
-- A grammar drill (particles and forms) opens only from a lesson page, using offline sentences from the corpus.
-
-**Practice and the rest.**
-- Practice is one shuffled session of six formats (compounds, fill the gap, readings, listening and more).
-- Lists, including Minna no Nihongo course lists and a 1,500-word core vocabulary, with a search across them.
-- Notes on any kanji or word, and saved lines from what you watch on the PC.
-- Five tabs: Today, Lessons, Kanji, Words, Review (a left column on iPad). Today holds the plan and the kanji of
-  the day; Settings is the gear on Today.
-- A streak, and Home Screen and Lock Screen widgets.
-- Tama the cat (with Yuki, a Shiba) walks the Tōkaidō road, one station per study day, and sends Hiroshige's prints
-  home as postcards.
+- **Practice and the rest.** A shuffled practice session of six formats, lists (including course lists and a 1,500-word
+  core vocabulary), notes on any kanji or word, a streak, and Home Screen and Lock Screen widgets. Tama the cat (with
+  Yuki, a Shiba) walks the Tōkaidō road, one station per study day, and sends Hiroshige's prints home as postcards.
 
 ## Onigi Reader (the PC)
 
-- **The overlay.** Japanese subtitles on YouTube and Netflix become clickable lines with furigana, a word popup,
-  known-word underlines and a comprehension %. The same overlay runs on local video (including MKV subtitles), the
-  text reader, EPUB books and, with your permission, any web page.
+Onigi Reader is for learning from what you already watch and read. It runs KanjiApp's own breakdown, dictionary and
+scheduling code, so a word means the same thing on both devices.
+
+**Reading and watching**
+- **The overlay.** Japanese subtitles on YouTube and Netflix become clickable lines with furigana. The same overlay runs
+  on local video (including subtitles inside MKV files), the text reader, EPUB books and, with your permission, any web
+  page.
+- **Subtitle files.** Where a site has no Japanese track, drop an `.srt`, `.vtt` or `.ass` file on the video; timing
+  tools are built in.
+- **The word popup.** Click a word for its furigana, pitch accent, meanings (the one that fits the line's English
+  first), how it was conjugated, the grammar in the line, and its kanji with your writing stage. From there you can mark
+  it known, save it or hear it.
+- **Known words.** Underlines show new, learning and known words, and a badge shows how much of the video you
+  understand. The first run offers a starting point (words you already hold cards for, up to N5 or N4, or the core
+  1,500) so day one isn't all underlines.
+- **The panel beside the video.** The whole transcript with per-line comprehension, lines with exactly one new word
+  marked as the best to save, and the new words in the episode, which you can mark or save before you watch it. A line's
+  sentence card shows its structure, conjugations and grammar without pausing the video.
 - **Songs.** A lyrics panel for Apple Music and YouTube music videos.
-- **Saving.** Save a word or a whole line in one click. It arrives on the phone as a flashcard or a saved line.
-- **Study.** Pages made for a wide screen, keyboard and pen tablet: review, words, kanji, grammar, lists, the
-  breakdown, stats, six daily puzzles, and Tama's journey map.
-- **More analysis.** The PC adds a morphological parser (UniDic), people's names (JMnedict) and phrase structure to
-  the shared breakdown. It can also use an optional local AI (Ollama, off by default) that only translates lines
-  that have no English, and marks those translations ✦.
+
+**Saving**
+- Save a word or a whole line in one click. It arrives on the phone as a flashcard or a saved line, and Mined lines in
+  Study lists everything you have collected, by source.
+
+**Study.** Pages made for a wide screen, keyboard and pen tablet, over the same data as the phone:
+- **Review and practice:** flashcards and kanji writing with the pen (shortcuts for every grade), plus compounds,
+  readings, listening and fill-the-gap drills.
+- **Words, kanji, grammar and lists:** a sortable table of the words you have met with a pane beside it, a kanji grid
+  with the full-screen practice sheet, grammar patterns and the reference pages, and lists, including Shirabe Jisho
+  imports.
+- **Breakdown:** the sentence as an interlinear gloss, with the patterns it uses.
+- **Stats, six daily puzzles and Tama's journey map.**
+- **Ctrl+K** opens a palette for any page, kanji, word, list or grammar pattern; hovering a kanji anywhere shows its
+  preview.
+
+**More analysis.** The PC adds a morphological parser (UniDic), people's names (JMnedict) and phrase structure to the
+shared breakdown. It can also use an optional local AI (Ollama, off by default) that only translates lines that have no
+English, and marks those translations ✦.
 
 ## Installing
 
