@@ -32,8 +32,11 @@ jobs:
       - name: Check the bundled dictionary is committed
         run: test -s assets/dict.db && test -s assets/dict-version.json
 
+      # The tests and the type-check import the generated theme CSS (reader/src/ui/*.css, gitignored), which the build's
+      # prebuild step writes; write it first.
       - name: Test and type-check
         run: |
+          npm --prefix reader run theme
           npm run reader:typecheck
           npm run reader:test
 
