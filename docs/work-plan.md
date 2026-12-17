@@ -208,6 +208,22 @@ In order. Each line names its model and effort.
    - Lyrics: a listening check of about 20 songs (YouTube captions vs LRCLIB, matching, timing), spike S7, if wanted.
    - Two old overlay notes ("romaji on its own faint line", "a dark transcript panel following the page theme") need a
      fresh screenshot from the learner.
+6a. **Breakdown audit fixes** (three audits, 16 December 2026; a manager plans, Sonnet builds, Haiku searches; one
+   step at a time, one check cycle per step). The audits found about 455 tests that pin one example line against about 105
+   that test a rule; 13 of 25 deliberate breakages of the spoken-form conditions went uncaught; of 102 real cards 47 were
+   right, 22 partly wrong, 33 wrong (the errors are in which word is picked: そうやったんや → やる, オカン → 悪寒,
+   宿題はすんだ → はす + んだ; "(particle left out)" is false about 40 of 66 times); the breakdown is about 1.7× slower
+   than on 30 November (deinflection runs twice per stretch). In order:
+   1. Which word a kana form is read as; the missing Kansai やった forms; a held-out check for wrong readings.
+   2. The spoken-form conditions as data, with tests that they do not fire where they shouldn't.
+   3. Card labels and meanings, starting with "(particle left out)"; furigana on `grammar.ts` lines 56, 165, 166.
+   4. Stop counting relabelled pieces as fixes in the unread numbers.
+   5. `npm test` before pushes (CI runs only the typecheck); the crosswords tests (red); dictionary rebuilds checked by how
+      the breakdown changes.
+   6. Deinflection once per stretch; one shared list of the words to fetch.
+   7. Code structure and docs; `rules.md` item 13 back from a changelog into rules.
+   Left for the learner: the grammar claims of the audit (`.private/reference-claims/`), a version bump when the steps are
+   pushed.
 7. **Ultra reviews** (`/code-review ultra`, started by the learner): the order across areas is the learner's to set.
 8. **Later, designed** (`later.md`):
    - Tama and Yuki in the Dynamic Island (1);
