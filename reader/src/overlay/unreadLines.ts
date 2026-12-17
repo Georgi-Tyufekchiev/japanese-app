@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
-import { termPieceIndexes } from '@/utils/showTerms';
+import { lineStandings, unreadFigures, type UnreadFigures } from '@/utils/unreadFigures';
 
 /**
  * The lines the breakdown could not read, from what the learner watched (docs/breakdown.md 7.6): a worklist for the
@@ -26,18 +26,24 @@ export const UNREAD_MAX_LINES = 500;
 /** The source of a marked line when no video is known (the text reader, a local file). */
 export const UNREAD_OTHER = 'other';
 
-const JAPANESE = /[぀-ヿ一-鿿々]/;
-
 type LinePiece = SentenceBreakdown['pieces'][number];
-/** An unknown piece of Japanese that is neither a name nor a sound (うっ, んー; docs/breakdown.md 7.6.1). */
-const unread = (piece: LinePiece) => piece.kind === 'unknown' && !piece.name && !piece.sound && JAPANESE.test(piece.text);
 const cut = (piece: LinePiece) => piece.kind === 'word' && piece.cut === true;
 
-/** The pieces of a line that are unread, less those that make up a term of the show (ヒョンニム, 羂索; 7.6.5). */
+/**
+ * The pieces of a line that are unread: an unknown piece of Japanese that is neither a name nor a sound (うっ, んー;
+ * docs/breakdown.md 7.6.1), less those that make up a term of the show (ヒョンニム, 羂索; 7.6.5). The standing of each
+ * piece is `utils/unreadFigures.ts`, which also tells a piece only carrying a label from one read with a word.
+ */
 function unreadPieces(line: SentenceBreakdown, terms?: ReadonlySet<string>): LinePiece[] {
-  const termed = termPieceIndexes(line.pieces, terms);
-  return line.pieces.filter((piece, i) => unread(piece) && !termed.has(i));
+  const standings = lineStandings(line, terms);
+  return line.pieces.filter((_, i) => standings[i] === 'unread');
 }
+
+/**
+ * The honest figures for lines: `unread` is what the list holds, `labelledOnly` the lines left with only a sound, term or
+ * guessed name, and `noWord` their sum, which relabelling a piece cannot lower (docs/breakdown.md 7.6).
+ */
+export const lineFigures = (lines: readonly (SentenceBreakdown | null)[], terms?: ReadonlySet<string>): UnreadFigures => unreadFigures(lines, terms);
 
 /**
  * Whether the breakdown fell short on this line: an unknown piece of Japanese (a name, a sound or a term of the show,

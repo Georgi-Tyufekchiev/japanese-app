@@ -657,6 +657,10 @@ A worklist from the learner's own watching.
   (桜吹雪, 秋雲 still split; widened in 7.6.2). 17,567 → 39,976 less common words, dict.db 42.4 → 55.6 MB; eval recall 91.8 → 91.9%,
   precision 82.8 → 83.1%, complete sentences 55.1 → 55.5%; Japanese unknown pieces on the lyric lines 28 → 19.
 - **The sentence card** (`LineCard.tsx`) has a quiet "Looks wrong" button.
+- **Honest figures** (`utils/unreadFigures.ts`): the list holds lines with an unread piece or a cut word; a piece that only
+  carries a label (a sound, a term of the show, a guessed name) leaves it but is still no word, so the figures also give
+  `labelledOnly` and `noWord` (their sum, which relabelling can't lower). Printed as `NO WORD` by `lyrics.parser-eval.js`;
+  tests in `utils/__tests__/unreadFigures.test.ts` and `reader/src/overlay/__tests__/unreadLines.honest.test.ts`.
 
 ### 7.6.1 Sounds and names in watched lines (6 December 2026)
 

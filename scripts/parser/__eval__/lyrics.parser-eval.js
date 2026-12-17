@@ -40,6 +40,7 @@ describeIf('lyrics', () => {
     const { analyse } = require('../../../utils/parse/lattice');
     const { spokenText } = require('../../../utils/subtitleText');
     const { showTerms, termPieceIndexes, unreadStretches } = require('../../../utils/showTerms');
+    const { unreadFigures } = require('../../../utils/unreadFigures');
     const { openMorphDictionary } = require('../nodeDictionary');
     mockDb = createNodeDatabase();
     // People's names (JMnedict), as Onigi Reader has them, when names.db is built (npm run names:build; breakdown.md 7.6.8).
@@ -109,6 +110,11 @@ describeIf('lyrics', () => {
       'TERMS: ' + ranked(terms),
       `CAPTIONS: ${tally.tags} speaker tags and ${tally.captionLines} caption-only lines taken out`,
       ...[...unread].map(([f, r]) => `UNREAD ${f}: ${r.unread} of ${r.lines} lines, ${r.cutOnly} only a cut word (${entries.filter((e) => e.file === f).length} in the file)`),
+      // The honest figure (utils/unreadFigures.ts): lines left with only a sound, term or guessed name still have no word.
+      ...files.map((f) => {
+        const g = unreadFigures(better.filter((_, i) => spoken[i].file === f), termsOf.get(f));
+        return `NO WORD ${f}: ${g.noWord} of ${g.lines} lines (${g.unread} unread + ${g.labelledOnly} only labelled), ${g.read} read with a word`;
+      }),
     ];
     if (process.env.SHOW_DIFF) {
       lines.forEach((l, i) => {
