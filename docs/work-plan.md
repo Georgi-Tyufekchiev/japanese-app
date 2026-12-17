@@ -213,17 +213,30 @@ In order. Each line names its model and effort.
    that test a rule; 13 of 25 deliberate breakages of the spoken-form conditions went uncaught; of 102 real cards 47 were
    right, 22 partly wrong, 33 wrong (the errors are in which word is picked: そうやったんや → やる, オカン → 悪寒,
    宿題はすんだ → はす + んだ; "(particle left out)" is false about 40 of 66 times); the breakdown is about 1.7× slower
-   than on 30 November (deinflection runs twice per stretch). In order:
-   1. Which word a kana form is read as; the missing Kansai やった forms; a held-out check for wrong readings.
-   2. The spoken-form conditions as data, with tests that they do not fire where they shouldn't.
-   3. Card labels and meanings, starting with "(particle left out)"; furigana on `grammar.ts` lines 56, 165, 166.
-   4. Stop counting relabelled pieces as fixes in the unread numbers.
-   5. `npm test` before pushes (CI runs only the typecheck); the crosswords tests (red); dictionary rebuilds checked by how
-      the breakdown changes.
-   6. Deinflection once per stretch; one shared list of the words to fetch.
-   7. Code structure and docs; `rules.md` item 13 back from a changelog into rules.
-   Left for the learner: the grammar claims of the audit (`.private/reference-claims/`), a version bump when the steps are
-   pushed.
+   than on 30 November (deinflection runs twice per stretch). In order, all done and committed, nothing pushed (details:
+   `breakdown.md` 7.4.2):
+   1. Done. Kansai やった, オカン / オトン, kana homograph weights; held-out readings check 4 → 7 of 34 (now contaminated);
+      とった → 摂る still wrong, needs context.
+   2. Done. Spoken-form conditions as data (`utils/spokenForms.ts`): 84 conditions, 95 tests; source mutation pass 340 of
+      345 caught.
+   3. Done. Card labels: "(particle left out)" 783 → 32 of 2,067 phrases, and the "was" label for a past copula; furigana
+      on `grammar.ts` 56, 165, 166, and the furigana check no longer excuses ヶ and 時間.
+   4. Done. Unread figures: a no-word count beside unread. Show 2: 249 of 435 lines have no word, 46 unread and 203
+      labelled only.
+   5. Done. CI `checks.yml` runs `npm test`, typecheck and lint; crossword grids regenerated for the 8 December
+      dictionary; `npm run breakdown:snapshot` / `breakdown:diff` to compare a rebuild.
+   6. Done. `deinflect` calls per 400 lines 127,401 → 52,964, 2.02 → 1.71 s.
+   7. Done. `rules.md` item 13 is rules again; the detail is in `breakdown.md` 7.4.2.
+   Left, for the learner or a next step:
+   - the learner checks the readings 霞ヶ関 かすみがせき and 三ヶ所 さんかしょ;
+   - the grammar claims of the audit (`.private/reference-claims/`);
+   - とった / 摂る;
+   - the 5 surviving source mutants (3 scoring constants on the ending piece, 1 equivalent, 1 `unread && overlaps` filter);
+   - the card's other wrong labels: "ends the sentence" on wrong words, "exclamation" on あら / はい / ごらん / そうだ, "set
+     expression" on について / ように (needs reviewed wording);
+   - only Tatoeba lines were sampled for labels, not subtitle cards;
+   - a fresh clean held-out set for readings (the header of `readings.eval.js` does not yet say the set is contaminated);
+   - a version bump (KanjiApp and Onigi Reader) when the learner pushes; nothing is pushed.
 7. **Ultra reviews** (`/code-review ultra`, started by the learner): the order across areas is the learner's to set.
 8. **Later, designed** (`later.md`):
    - Tama and Yuki in the Dynamic Island (1);

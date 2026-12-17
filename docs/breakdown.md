@@ -24,6 +24,8 @@ docs/rules.md 13 has the rules for changing it.
   - Compare `npm run breakdown:eval` before and after (3). Its held-out sample (every 50th sentence, `EVAL_EVERY`) is
     never used to learn `word_bigrams`.
   - With the PC's analysis, also run `npm run parser:eval` (6, 7).
+  - After a dictionary rebuild, run `npm run breakdown:snapshot -- <out.json>` before and after, and read
+    `npm run breakdown:diff -- <before.json> <after.json>` (how real lines break down) as well as `npm run db:diff`.
 - **Speed**: about 2.5 ms a sentence on the PC (about 4 ms with the analysis), so a 500-line episode takes about a second.
   Onigi Reader also caches each batch's breakdown (pc-reader.md 6.5).
 
@@ -570,6 +572,41 @@ Lines from the learner's lyrics and videos (`lyrics.parser-eval.js`), all in `ut
 - **Left**: どうにかなりそう is right on the phone, but UniDic reads かなり there, so with the analysis it is どう + に +
   かなりそう. Changed but no better: 着たがらない (着 + た + がら, was 着 + たが + ら), じゃなくて's じゃ. Garbled lines, names,
   Latin words and interjections were not chased.
+
+### 7.4.2 Spoken forms as data, kana readings, speed (16 and 17 December 2026, shared code)
+
+From the audit of real cards (`docs/work-plan.md` 6a). `utils/sentence.ts` reads the tables below; it holds no spoken-form
+condition of its own.
+- **Conditions as data** (`utils/spokenForms.ts`): each spoken form is an entry plus conditions on the text round it
+  (`before`, `notBefore`, `after`, `notAfter`, over `BEFORE_LENGTH` characters; ending, stress, katakana-run and
+  Kansai-copula tables). `utils/__tests__/spokenForms.rules.test.ts` gives every condition a context where all hold and one
+  where only it fails, and neutralises each in turn (always true, always false) to prove the context catches it; its
+  completeness check (`every condition has a context where only it fails`) fails on a new condition without one. 84
+  conditions, 95 tests. Before this, 13 of 25 deliberate breakages of these conditions went uncaught. A mutation pass over
+  the source caught 340 of 345; the survivors are 3 scoring constants on the ending piece, 1 equivalent change and the
+  `unread && overlaps` filter.
+- **Kansai だった** (`KANSAI_COPULA_FORMS`: やった, やったら, やったり): only after a word said before だ (`COPULA_PREDICATES`,
+  an adjectival noun) and never after an object's を, so やった stays やる's in 宿題をやった, よくやった, 見てやった; そうやって
+  is "like that". Card: a past copula (だった, でした, Kansai やった) says "… was". Tests: `sentenceCard.kansai.test.ts`.
+- **Spoken nouns in katakana** (`SPOKEN_NOUNS`, `utils/deinflect.ts`): オカン (お母さん), オトン (お父さん), only as a whole
+  katakana run; in hiragana おかん is also 悪寒.
+- **Which word kana text is** (`utils/sentence.ts`): a word JMdict marks "usually kana" counts in full only where the corpus
+  writes it in kana (`UK_BACKING_FLOOR` 0.4 of the weight with no kana uses, the whole at `UK_BACKING_USES` 4 or more): 蓮 is
+  not the はす of 宿題はすんだ, 摂る and 要る are not the とった and いった of 取った and 行った. Among words that fit the same
+  kana text in the same form, one whose kana uses are under `HOMOGRAPH_SHARE` (0.07) of the most used one's keeps
+  `HOMOGRAPH_PENALTY` (0.5) of its score; the leader needs `HOMOGRAPH_MIN_LEADER` (20) uses. Not higher: 吐く (18) beside 付く
+  (158) must still win 嘘をついた.
+- **Held-out check for readings** (`services/db/__eval__/readings.eval.js`, run by `npm run breakdown:eval`;
+  `readings.heldout.json`: hand-judged "this piece is that dictionary word"; `__testSupport__/readingsCheck.js`,
+  `breakdown.readings.integration.test.js`, `utils/__tests__/sentence.readings.test.ts`). The "dev" lines may be tuned on; the
+  "heldout" lines come from `breakdown:eval`'s held-out sample and are not tuned on. The 34 held-out lines have been read
+  (the audit's), so the set is contaminated and a fresh one is needed; they pass 4 → 7 of 34. とった as 摂る is still wrong
+  and needs context.
+- **Card label** (`droppedParticleLabel`, 4): "(particle left out)" on 783 of 2,067 phrases before, 32 after.
+- **Deinflection once per call** (`LookupCache`, `lookups()` in `utils/sentence.ts`): one list of what the dictionary is asked
+  about a text, used by `breakdownTerms` (the fetch) and `breakDownLine` (the candidates), so the fetch cannot miss a
+  candidate; `breakDownTexts` passes one cache to both. `utils/__tests__/sentence.terms.test.ts`. `deinflect` calls per 400
+  lines 127,401 → 52,964, 2.02 → 1.71 s.
 
 ### 7.5 Card rules for spoken lines (Q8, shared code)
 
