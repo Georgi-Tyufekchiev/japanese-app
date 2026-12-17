@@ -61,6 +61,8 @@
     "parser:train": "jest --testMatch \"**/__eval__/*.parser-train.js\"",
     "parser:eval": "jest --testMatch \"**/__eval__/*.parser-eval.js\"",
     "breakdown:eval": "jest --testMatch \"**/__eval__/*.eval.js\"",
+    "breakdown:snapshot": "node scripts/breakdownSnapshot.js",
+    "breakdown:diff": "node scripts/breakdownDiff.js",
     "examples:eval": "jest --testMatch \"**/scripts/examples-eval.js\"",
     "grammar:furigana": "jest --testMatch \"**/scripts/grammar-furigana.js\"",
     "db:bench": "node scripts/db-bench.js",
