@@ -135,11 +135,26 @@ function* substrings(chars: string[]): Generator<{ start: number; end: number; t
   }
 }
 
-/** Candidate dictionary forms of a piece (a ru-verb's stem can end in kanji: 見 -> 見る). */
-function forms(text: string, cache: Map<string, ReturnType<typeof deinflect>>) {
+/** What the dictionary is asked about a text: a candidate dictionary form, how it inflects, and the noun of a noun + する verb. */
+export interface Lookup {
+  term: string;
+  type: ReturnType<typeof deinflect>[number]['type'];
+  steps: string[];
+  noun: string | null;
+}
+/**
+ * The lookups of the texts met so far in one go: a text is deinflected once, whichever step asks (the fetch for all the lines, the
+ * candidates of each, the second pass over katakana). The caller of both steps passes the same cache and drops it after.
+ */
+export type LookupCache = Map<string, readonly Lookup[]>;
+/**
+ * The one list of what the dictionary is asked about a text (a ru-verb's stem can end in kanji: 見 -> 見る): `breakdownTerms`
+ * fetches exactly these words, and `breakDownLine` looks exactly these up, so the fetch cannot miss one.
+ */
+function lookups(text: string, cache: LookupCache): readonly Lookup[] {
   let found = cache.get(text);
   if (!found) {
-    found = deinflect(text);
+    found = deinflect(text).map(({ term, type, steps }) => ({ term, type, steps, noun: type === 'vs-i' || type === null ? suruNoun(term) : null }));
     cache.set(text, found);
   }
   return found;
@@ -255,32 +270,39 @@ function runsInHiragana(text: string, runs: readonly { start: number; end: numbe
 }
 
 /** Every spelling or reading the dictionary should be asked about for this text. */
-export function breakdownTerms(text: string): string[] {
+export function breakdownTerms(text: string, cache: LookupCache = new Map()): string[] {
   const { text: written, waves } = withLongMarks(text.normalize('NFC'));
   const terms = new Set<string>();
-  // Katakana that may be speech written in katakana (`spokenInKatakana`) is also asked about in hiragana.
-  const spoken = runsInHiragana(written, katakanaRuns(written).filter(({ run }) => !loanwordShaped(run)));
-  for (const line of spoken === written ? [written] : [written, spoken]) addTerms(line, waves, terms);
+  // Katakana that may be speech written in katakana (`spokenInKatakana`) is also asked about in hiragana: the second pass reads
+  // the runs that hold unread text, any choice of the runs that are not loanwords (all of them, and each alone, when many).
+  const runs = katakanaRuns(written).filter(({ run }) => !loanwordShaped(run));
+  const lines = new Set([written]);
+  if (runs.length <= 4) {
+    for (let chosen = 1; chosen < 1 << runs.length; chosen += 1) lines.add(runsInHiragana(written, runs.filter((_, at) => chosen & (1 << at))));
+  } else {
+    lines.add(runsInHiragana(written, runs));
+    for (const run of runs) lines.add(runsInHiragana(written, [run]));
+  }
+  for (const line of lines) addTerms(line, waves, terms, cache);
   return [...terms];
 }
 
 const hasWave = (waves: ReadonlySet<number>, start: number, end: number) => [...waves].some((at) => at >= start && at < end);
 
-function addTerms(text: string, waves: ReadonlySet<number>, terms: Set<string>): void {
+function addTerms(text: string, waves: ReadonlySet<number>, terms: Set<string>, cache: LookupCache): void {
   const chars = Array.from(text);
-  const cache = new Map<string, ReturnType<typeof deinflect>>();
   for (const { text: piece, start, end } of substrings(chars)) {
-    for (const source of [piece, stylisedKana(piece), roughMae(piece), ...saidWithEmphasis(piece, false, hasWave(waves, start, end))]) {
+    // A mimetic word cut off with ッ (パッて) is looked up with its と (パッと, ぱっと); っぱ with its なし (つけっぱなし).
+    const cutOff = /^[ァ-ヺー]+ッ$/.test(piece) ? mimeticTerms(piece) : [];
+    const sources = [piece, stylisedKana(piece), roughMae(piece), ...saidWithEmphasis(piece, false, hasWave(waves, start, end)), ...cutOff];
+    if (piece.endsWith('っぱ')) sources.push(`${piece}なし`);
+    for (const source of sources) {
       if (source === null) continue;
-      for (const { term } of forms(source, cache)) {
+      for (const { term, noun } of lookups(source, cache)) {
         terms.add(term);
-        const noun = suruNoun(term);
         if (noun) terms.add(noun);
       }
     }
-    // A mimetic word cut off with ッ (パッて) is looked up with its と (パッと, ぱっと); っぱ with its なし (つけっぱなし).
-    if (/^[ァ-ヺー]+ッ$/.test(piece)) for (const term of mimeticTerms(piece)) terms.add(term);
-    if (piece.endsWith('っぱ')) terms.add(`${piece}なし`);
   }
 }
 
@@ -663,15 +685,16 @@ export function breakDownSentence(
   pairScore: (prev: string, next: string) => number = () => 0,
   hybrid?: HybridOptions,
   names?: (term: string) => NameInfo | undefined,
+  cache: LookupCache = new Map(),
 ): Piece[] {
   const written = input.normalize('NFC');
   const { text, waves } = withLongMarks(written);
-  const pieces = breakDownLine(text, waves, lookup, guessReading, pairScore, hybrid, names);
+  const pieces = breakDownLine(text, waves, lookup, guessReading, pairScore, hybrid, names, cache);
   // Speech written in katakana, read in hiragana where that reads it (with the analysis of that text, when there is one).
   const spoken = spokenInKatakana(text, pieces);
   if (spoken) {
     const again = hybrid?.analyse ? { ...hybrid, morphemes: hybrid.analyse(spoken.text) } : undefined;
-    const as = breakDownLine(spoken.text, waves, lookup, guessReading, pairScore, again, names);
+    const as = breakDownLine(spoken.text, waves, lookup, guessReading, pairScore, again, names, cache);
     if (readsAsSpeech(as, pieces, spoken.runs, text)) return joinClosingWaves(asWritten(as, written));
   }
   return joinClosingWaves(text === written ? pieces : asWritten(pieces, written));
@@ -685,6 +708,7 @@ function breakDownLine(
   pairScore: (prev: string, next: string) => number,
   hybrid: HybridOptions | undefined,
   names: ((term: string) => NameInfo | undefined) | undefined,
+  cache: LookupCache,
 ): Piece[] {
   const chars = Array.from(input);
   // The search goes by character; pieces say where they start in UTF-16 units (𠮟 and emoji are two).
@@ -696,7 +720,6 @@ function breakDownLine(
         ...hybrid.weights,
       })
     : null;
-  const cache = new Map<string, ReturnType<typeof deinflect>>();
   /** Whether the text from start to end is a whole run of katakana, not a piece of a longer one. */
   const standsAlone = (start: number, end: number) => !isKatakana(chars[start - 1]) && !isKatakana(chars[end]);
   const byEnd: Candidate[][] = chars.map(() => []);
@@ -742,7 +765,7 @@ function breakDownLine(
     };
     /** `emphasis`: text said with emphasis, read only as a word's own spelling or reading (べー is not 米 read べい). */
     const collect = (source: string, emphasis = false) => {
-      for (const { term, type, steps } of forms(source, cache)) {
+      for (const { term, type, steps, noun } of lookups(source, cache)) {
         for (const word of lookup(term)) {
           const bySpelling = word.word === term;
           // Text with kanji must match a spelling; kana text may match a reading.
@@ -755,7 +778,6 @@ function breakDownLine(
           const suffixAdjective = type === 'adj-i' && word.conjugation === null && word.senses.some((s) => s.pos.includes('suf') && s.pos.includes('adj-i'));
           if (matchesConjugation(type, word.conjugation) || alsoNa || suffixAdjective) consider(word, bySpelling, steps, by);
         }
-        const noun = type === 'vs-i' || type === null ? suruNoun(term) : null;
         if (noun) {
           for (const word of lookup(noun)) {
             const bySpelling = word.word === noun;

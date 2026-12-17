@@ -5,7 +5,7 @@ import { katakanaToHiragana } from '@/utils/kana';
 import { applyReadingHints, extractBracketReadings } from '@/utils/readingHints';
 import { parsePhrases, phrasesForPieces, type SentencePhrase, type StructureWeights } from '@/utils/parse/dependency';
 import type { Morpheme } from '@/utils/parse/lattice';
-import { breakDownSentence, breakdownTerms, type HybridWeights, type Piece } from '@/utils/sentence';
+import { breakDownSentence, breakdownTerms, type HybridWeights, type LookupCache, type Piece } from '@/utils/sentence';
 
 import { BREAKDOWN_HISTORY_LIMIT } from './backupFormat';
 import { getDatabase } from './connection';
@@ -151,7 +151,9 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
   // Readings given in brackets (運命[さだめ]) leave the text and come back as hints on the pieces.
   const parsed = texts.map((t) => extractBracketReadings(t.normalize('NFC')));
   const cleaned = parsed.map((p) => p.text);
-  const termList = [...new Set(cleaned.flatMap(breakdownTerms))];
+  // What the dictionary is asked about each stretch of text is worked out once, for the fetch and for the breakdowns below.
+  const lookupCache: LookupCache = new Map();
+  const termList = [...new Set(cleaned.flatMap((text) => breakdownTerms(text, lookupCache)))];
   const terms = JSON.stringify(termList);
   const literals = JSON.stringify([...new Set(cleaned.flatMap((t) => Array.from(t)))]);
   const [rows, kanjiRows, names] = await Promise.all([
@@ -223,6 +225,7 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
       (prev, next) => pairs.get(`${prev} ${next}`) ?? 0,
       morphemes && analyse ? { morphemes, weights: options.weights, analyse } : undefined,
       names.size > 0 ? (term) => names.get(term) : undefined,
+      lookupCache,
     );
     const kanji: Record<string, BreakdownKanji> = {};
     for (const ch of Array.from(text)) {
