@@ -2,6 +2,9 @@
  * `npm run breakdown:eval` (with breakdown.eval.js): how many hand-judged kana forms the breakdown reads as the right
  * dictionary word, services/db/__eval__/readings.heldout.json. The "dev" lines may be tuned on; the "heldout" lines come from
  * the held-out sample of breakdown.eval.js and must never be tuned on: compare their count before and after a change.
+ * CONTAMINATED (17 Dec 2026): the lines were chosen from the held-out sample by reading it, and the rare-homograph
+ * penalty (0.07) was picked while looking at it, so these "heldout" lines no longer measure unseen data. A clean
+ * set needs fresh lines the code has never been shown.
  * Needs the built dictionary (npm run db:build).
  *
  * @jest-environment node
