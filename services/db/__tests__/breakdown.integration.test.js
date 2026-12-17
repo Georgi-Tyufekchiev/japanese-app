@@ -207,7 +207,7 @@ describeIfBuilt('sentence breakdown', () => {
     ['いいッスね', 'いい=いい ッス ね'],
     ['ウイッス', 'ウイッス'],
     ['何故 我々ヲ殺ス？', '何故=何故 我々=我々 ヲ 殺ス=殺す'],
-    ['ナニイッテルンダソンナワケナイダロウ', 'ナニ=何 イッテル=要る ンダ ソンナ=そんな ワケナイ=わけない ダロウ'],
+    ['ナニイッテルンダソンナワケナイダロウ', 'ナニ=何 イッテル=言う ンダ ソンナ=そんな ワケナイ=わけない ダロウ'],
     ['ヒョンニム', 'ヒョンニム=?'],
     // A Kansai show (docs/breakdown.md 7.6.7): ん for の and る said as ん; Kansai や, へん, とる, はる, なあかん; the clipped
     // volitional, short causative and てく; っしょ, っつって, ばっか, らしい / っぽい as suffix adjectives; a nickname before

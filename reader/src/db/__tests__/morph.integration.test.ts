@@ -40,7 +40,8 @@ describe.skipIf(!existsSync(MORPH))('the morphological dictionary in the reader'
     const text = '彼は大きな家と車をもっている。';
     const [plain] = await breakDownTexts([text]);
     const [better] = await breakDownTexts([text], { prepareAnalysis: (texts) => prepareMorphAnalysis(db, texts) });
-    expect(words(plain.pieces)).toContain('もって=以て');
+    // The plain breakdown reads it right too (a kana form's rarely written homographs lose, utils/sentence.ts).
+    expect(words(plain.pieces)).toContain('もっている=持つ');
     expect(words(better.pieces)).toContain('もっている=持つ');
   });
 });

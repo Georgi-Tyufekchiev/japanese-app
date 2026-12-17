@@ -13,6 +13,7 @@ import {
   OLD_ADVERB,
   OLD_ATTRIBUTIVE,
   PLACED_SPOKEN,
+  SPOKEN_NOUN_LABELS,
   RANUKI,
   ROUGH_KANJI_E,
   ROUGH_UI,
@@ -26,6 +27,7 @@ import {
 } from '@/utils/deinflect';
 import { EASTERN_BE, FINAL_WA, GRAMMAR, GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KANSAI_YA, KE_COUNTER, KE_OF, NN_NO, VOLITIONAL_TTO, type GrammarEntry } from '@/utils/grammar';
 import { usuallyKana } from '@/utils/grammarNotes';
+import { copulaAfterPredicate, KANSAI_COPULA_FORMS, meetsCondition } from '@/utils/spokenForms';
 import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
 import { annotatePieces, type CoarsePos, type ParticleRole } from '@/utils/parse/roles';
 import { unidicProperNoun, withUnidicNames } from '@/utils/parse/unidicNames';
@@ -365,6 +367,25 @@ const isAffix = (word: Word) => word.senses.some((s) => s.pos.includes('pref') |
 
 const isKanaWord = (word: Word) => word.word === word.reading;
 
+/**
+ * A word JMdict marks "usually kana" (uk) counts as a full match for kana text in proportion to its kana uses in the corpus:
+ * none keeps this share of the weight, `UK_BACKING_USES` or more the whole of it.
+ */
+const UK_BACKING_FLOOR = 0.4;
+const UK_BACKING_USES = 4;
+/**
+ * Of the words that fit the same kana text, one whose kana uses in the corpus are less than this share of the most used one's
+ * keeps `HOMOGRAPH_PENALTY` of its score (要る, 43 uses, beside 行く, 787, and 言う, 1124, for いった). Not higher: 吐く, 18 beside 付く, 158, must still win
+ * 嘘をついた, which the counts alone cannot tell from 摂る beside 取る.
+ */
+const HOMOGRAPH_SHARE = 0.07;
+/** The most used word must have this many kana uses for the others to be judged against it (a few uses say little). */
+const HOMOGRAPH_MIN_LEADER = 20;
+const HOMOGRAPH_PENALTY = 0.5;
+
+/** How often the corpus writes this word as kana (a kana word: all its uses). */
+export const kanaTextUse = (word: Pick<Word, 'word' | 'reading' | 'usage' | 'kanaUsage'>): number => (word.word === word.reading ? word.usage : (word.kanaUsage ?? 0));
+
 /** Occurrences a word needs before its kana share counts in full (`kanaShare`): a few uses say little. */
 const KANA_SHARE_PRIOR = 5;
 
@@ -390,6 +411,9 @@ function wordScore(length: number, match: WordMatch, by: MatchedBy): number {
   // "usually kana" note is missing on many of them.
   const plainAdjective = word.conjugation === 'adj-i' && by === 'reading' && match.steps.length === 0;
   const kanaAsUsual = isKanaWord(word) || usuallyKana(word.senses) || FORMAL_NOUNS.has(word.word) || plainAdjective;
+  // "Usually kana" is JMdict's note on the word, not what the corpus shows: it counts in full only for a word the corpus does
+  // write in kana (蓮 はす, uk, is not the はす of 宿題はすんだ; 摂る, 要る are not the とった, いった of 取った, 行った).
+  if (!bySpelling && !isKanaWord(word) && usuallyKana(word.senses) && !FORMAL_NOUNS.has(word.word)) weight *= UK_BACKING_FLOOR + (1 - UK_BACKING_FLOOR) * Math.min(1, (word.kanaUsage ?? 0) / UK_BACKING_USES);
   if (!bySpelling && !kanaAsUsual) {
     const weak = word.usage > 0 ? 0.3 : 0.15;
     weight *= by === 'reading' ? weak + (1 - weak) * kanaShare(word) : weak;
@@ -956,6 +980,8 @@ function breakDownLine(
     const plain = span.matches.some(({ match: { steps } }) => !spoken(steps));
     span.matches = span.matches.filter(({ match: { word, steps } }) => {
       if (!spoken(steps)) return true;
+      // A spoken noun in katakana (オカン) only as a whole run: not the end of ミオカン.
+      if (steps.some((step) => SPOKEN_NOUN_LABELS.has(step))) return standsAlone(span.start, span.end);
       if (steps.includes(RU_AS_N)) {
         // In kana only on する or the western よる (しよんねん: docs/breakdown.md 7.6.8).
         const kanaOk = span.text === 'すん' || (steps.includes(KANSAI_YORU) && span.text.endsWith('よん'));
@@ -1119,6 +1145,8 @@ function breakDownLine(
     return false;
   };
 
+  /** The score of the best dictionary word for each span, "start:end". */
+  const bestScoreAt = new Map<string, number>();
   for (const { start, end, text, matches: all, grammar } of spans) {
     const length = end - start;
     const hasUncommon = all.some(({ match }) => match.word.common === false);
@@ -1138,10 +1166,17 @@ function breakDownLine(
               counterAfterNumber(start, match),
           )
         : all;
+    // Of the words kana text could be, the one the corpus writes in kana far less than another keeps part of its score.
+    // Compared only among the same forms (いった as the past of 要る, 言う, 行く; not their ます-stems or a word of its own).
+    const formKey = (steps: string[]) => steps.join('|');
+    const mostKanaUse = (steps: string[]) =>
+      hasKanji(text) ? 0 : Math.max(0, ...matches.filter(({ match }) => formKey(match.steps) === formKey(steps)).map(({ match }) => kanaTextUse(match.word)));
     const scored = matches
       .map(({ match, bySpelling, by }) => {
         const seen = evidence ? evidence(start, end, match, bySpelling) : { span: 0, rank: 0 };
-        const score = wordScore(length, match, grammar && by === 'other' ? 'reading' : by) + seen.span;
+        const leader = mostKanaUse(match.steps);
+        const rareHomograph = leader >= HOMOGRAPH_MIN_LEADER && kanaTextUse(match.word) < HOMOGRAPH_SHARE * leader;
+        const score = wordScore(length, match, grammar && by === 'other' ? 'reading' : by) * (rareHomograph ? HOMOGRAPH_PENALTY : 1) + seen.span;
         return { match, score, rank: seen.rank, order: score + seen.rank };
       })
       .sort((a, b) => b.order - a.order || a.match.steps.length - b.match.steps.length);
@@ -1149,6 +1184,7 @@ function breakDownLine(
     // the difference, the best-liked keeps its score (so the span as a whole is not favoured over other splits).
     const bestRank = scored.reduce((best, r) => Math.max(best, r.rank), -Infinity);
     for (const r of scored) r.score += r.rank - bestRank;
+    bestScoreAt.set(`${start}:${end}`, scored[0]?.score ?? 0);
     // The best few words each get a candidate; the other words for the same text are its alternatives.
     scored.slice(0, MATCHES_PER_SPAN).forEach((chosen, rank) => {
       add({
@@ -1263,6 +1299,26 @@ function breakDownLine(
                 : null;
     if (grammar) {
       add({ start: at, end: at + 1, score: GRAMMAR_WEIGHT * 1.01 + (evidence ? evidence(at, at + 1, null, false).span : 0), piece: { kind: 'grammar', text: chars[at], start: offsets[at], grammar, furigana: [{ text: chars[at] }] } });
+    }
+  }
+
+  // The Kansai だった (やった, やったら, やったり; utils/spokenForms.ts): only after a word said before だ and never after an
+  // object's を, so やった stays やる's in 宿題をやった, よくやった, 見てやった, 宿題やった.
+  for (const form of KANSAI_COPULA_FORMS) {
+    const formChars = Array.from(form.entry.text);
+    for (let at = 1; at + formChars.length <= chars.length; at += 1) {
+      if (!formChars.every((ch, k) => chars[at + k] === ch)) continue;
+      const end = at + formChars.length;
+      const before = chars.slice(0, at).join('');
+      const adjectivalNoun = spans.some(
+        (s) =>
+          s.end === at &&
+          (s.text.length >= 2 || hasKanji(s.text)) &&
+          s.matches.some(({ match: { word, steps }, by }) => steps.length === 0 && (by === 'spelling' || isKanaWord(word)) && word.senses.some((sense) => sense.pos.includes('adj-na'))),
+      );
+      if (!copulaAfterPredicate(before, adjectivalNoun) || !meetsCondition(form.condition, before, chars.slice(end).join(''))) continue;
+      const score = Math.max(formChars.length ** 2 * GRAMMAR_WEIGHT, (bestScoreAt.get(`${at}:${end}`) ?? 0) * 1.01) + (evidence ? evidence(at, end, null, false).span : 0);
+      add({ start: at, end, score, piece: { kind: 'grammar', text: form.entry.text, start: offsets[at], grammar: form.entry, furigana: [{ text: form.entry.text }] } });
     }
   }
 

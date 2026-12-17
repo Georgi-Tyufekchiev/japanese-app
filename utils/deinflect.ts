@@ -113,6 +113,18 @@ export const ROUGH_KANJI_E = 'え: an い-adjective (rough い)';
 /** A rough い-adjective whose -ui is said -ii (わりい: 悪い, さみい: 寒い), kept to some places by utils/sentence.ts. */
 export const ROUGH_UI = 'いい: an い-adjective (rough うい)';
 
+/**
+ * Spoken nouns written in katakana whose dictionary word is another spelling (docs/breakdown.md 7.4): the text as written, the
+ * dictionary word it stands for and the label. They stand only as a whole run of katakana (`SPOKEN_NOUN_LABELS`, utils/sentence.ts),
+ * and only in katakana: in hiragana おかん is also 悪寒 "a chill".
+ */
+export const SPOKEN_NOUNS: readonly { written: string; term: string; label: string }[] = [
+  { written: 'オカン', term: 'お母さん', label: 'オカン: mom (Kansai お母さん)' },
+  { written: 'オトン', term: 'お父さん', label: 'オトン: dad (Kansai お父さん)' },
+];
+/** The labels of `SPOKEN_NOUNS`, for the places utils/sentence.ts keeps them to. */
+export const SPOKEN_NOUN_LABELS: ReadonlySet<string> = new Set(SPOKEN_NOUNS.map((noun) => noun.label));
+
 /** Patterns after a verb's ます-stem (書き + ながら), as [ending, inflects like, label]. */
 const MASU_STEM: [string, FormType, string][] = [
   ['ながら', 'final', 'ながら: while …ing'],
@@ -552,6 +564,7 @@ const MAX_STEPS = 7;
 /** Spoken forms that utils/sentence.ts keeps to some places only (docs/breakdown.md 7.6.7). */
 export const PLACED_SPOKEN: ReadonlySet<string> = new Set([
   RU_AS_N,
+  ...SPOKEN_NOUN_LABELS,
   KANSAI_TOU,
   KANSAI_NEGATIVE,
   KANSAI_HARU,
@@ -579,6 +592,8 @@ const MASU_BASED: ReadonlySet<string | undefined> = new Set([
 export function deinflect(text: string): Deinflection[] {
   const results: Deinflection[] = [{ term: text, type: null, steps: [] }];
   const seen = new Set([`${text}|`]);
+  const spokenNoun = SPOKEN_NOUNS.find((noun) => noun.written === text);
+  if (spokenNoun) results.push({ term: spokenNoun.term, type: 'any', steps: [spokenNoun.label] });
   for (let i = 0; i < results.length; i += 1) {
     const current = results[i];
     if (current.steps.length >= MAX_STEPS) continue;

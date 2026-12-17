@@ -79,7 +79,8 @@ const shape = (morphemes) => morphemes.map((m) => [m.surface, m.start, m.pos.joi
     const words = (result) => result.pieces.filter((p) => p.kind === 'word').map((p) => `${p.text}=${p.match.word.word}`);
     const [plain] = await breakDownTexts([text]);
     const [hybrid] = await breakDownTexts([text], { prepareAnalysis: (t) => prepareMorphAnalysis(mockDb, t) });
-    expect(words(plain)).toContain('もって=以て');
+    // The plain breakdown reads it right too since a kana form's rarely written homographs lose (utils/sentence.ts, `UK_BACKING_USES`).
+    expect(words(plain)).toContain('もっている=持つ');
     expect(words(hybrid)).toContain('もっている=持つ');
   });
 });
