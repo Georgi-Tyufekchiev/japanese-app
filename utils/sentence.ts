@@ -1,33 +1,31 @@
 import type { FuriganaSegment, Word } from '@/types/kanji';
-import {
-  ADJECTIVE_CUT,
-  BA_SAID_FAST,
-  deinflect,
-  KANSAI_HARU,
-  KANSAI_NEGATIVE,
-  KANSAI_TOU,
-  KANSAI_YORU,
-  matchesConjugation,
-  NN_NEGATIVE,
-  NNAI,
-  OLD_ADVERB,
-  OLD_ATTRIBUTIVE,
-  PLACED_SPOKEN,
-  SPOKEN_NOUN_LABELS,
-  RANUKI,
-  ROUGH_KANJI_E,
-  ROUGH_UI,
-  RU_AS_N,
-  SHORT_CAUSATIVE,
-  TATTE,
-  TE_TTE,
-  TE_KU,
-  TERASSHARU,
-  VOLITIONAL_CLIPPED,
-} from '@/utils/deinflect';
-import { EASTERN_BE, FINAL_WA, GRAMMAR, GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KANSAI_YA, KE_COUNTER, KE_OF, NN_NO, VOLITIONAL_TTO, type GrammarEntry } from '@/utils/grammar';
+import { deinflect, matchesConjugation, OLD_ADVERB, PLACED_SPOKEN } from '@/utils/deinflect';
+import { GRAMMAR, GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KE_COUNTER, KE_OF, VOLITIONAL_TTO, type GrammarEntry } from '@/utils/grammar';
 import { usuallyKana } from '@/utils/grammarNotes';
-import { copulaAfterPredicate, KANSAI_COPULA_FORMS, meetsCondition } from '@/utils/spokenForms';
+import {
+  copulaAfterPredicate,
+  fires,
+  FULL_KANA,
+  hasKanji,
+  isKanji,
+  KANSAI_COPULA_FORMS,
+  keepsMatch,
+  loanwordShaped,
+  mayEndSpoken,
+  meetsCondition,
+  overlaps,
+  PUNCTUATION,
+  READS_AS_SPEECH,
+  roughMae,
+  spokenEnding,
+  SPAN_PHASES,
+  SPEECH_IN_KATAKANA,
+  speechContext,
+  stressedInside,
+  unread,
+  vowelOf,
+  type FormContext,
+} from '@/utils/spokenForms';
 import { toHiragana, type Morpheme } from '@/utils/parse/lattice';
 import { annotatePieces, type CoarsePos, type ParticleRole } from '@/utils/parse/roles';
 import { unidicProperNoun, withUnidicNames } from '@/utils/parse/unidicNames';
@@ -109,10 +107,7 @@ export type Piece =
     } & PieceAnalysis)
   | { kind: 'punctuation'; text: string; start: number };
 
-const KANJI = /[\p{Script=Han}々〆]/u;
 const KATAKANA = /[ァ-ヺー・]/;
-/** Anything that is not part of a word: punctuation, brackets, spaces, symbols. */
-const PUNCTUATION = /[\s\p{P}\p{S}]/u;
 /** Kana that only lengthen or cut off the word before (ええっ, まじかー). */
 const EMPHASIS = /^[っッー]+$/;
 /** Small hiragana vowels that draw out the word before (ちょっとぉ, けどぉ, だぜぇ). */
@@ -126,8 +121,6 @@ const BOUND_HIRAGANA = /[ゃゅょゎ]/;
 /** Honorifics a nickname comes before (つーちゃん, あもちゃん). */
 const HONORIFICS = new Set(['ちゃん', 'くん', 'さん', '君', 'たん', 'っち']);
 
-const isKanji = (ch: string) => KANJI.test(ch);
-const hasKanji = (text: string) => Array.from(text).some(isKanji);
 
 /** Every substring that could be a word: no punctuation, at most MAX_PIECE characters. */
 function* substrings(chars: string[]): Generator<{ start: number; end: number; text: string }> {
@@ -158,8 +151,6 @@ function forms(text: string, cache: Map<string, ReturnType<typeof deinflect>>) {
  */
 const stylisedKana = (text: string): string | null => (/^[ァ-ヶ]{3,}$/.test(text) ? toHiragana(text) : null);
 const isKatakana = (ch: string | undefined) => ch !== undefined && /[ァ-ヶー]/.test(ch);
-const VOWEL_ROWS = ['あかさたなはまやらわがざだばぱぁゃ', 'いきしちにひみりぎじぢびぴぃ', 'うくすつぬふむゆるぐずづぶぷぅゅ', 'えけせてねへめれげぜでべぺぇ', 'おこそとのほもよろをごぞどぼぽぉょ'];
-const vowelOf = (kana: string | undefined) => (kana ? 'あいうえお'[VOWEL_ROWS.findIndex((row) => row.includes(kana))] : undefined);
 /**
  * Whether kana text is this reading, or it said with emphasis: drawn out, or with a small っ or ー added (ねー, ねえ, よぉ,
  * とっても for ね, よ, とても). Never with fewer marks than the reading (あ is not あっ), nor a っ in front (ったって).
@@ -180,8 +171,6 @@ function drawnOut(text: string, reading: string): boolean {
 
 const O_ROW = 'おこごそぞとどのほぼぽもよろょ';
 const E_ROW = 'えけげせぜてでねへべぺめれ';
-/** Hiragana that are a full mora of their own (not small, not っ). */
-const FULL_KANA = 'あいうえおか-ぢつ-もやゆよ-ろわ-ゔ';
 /**
  * Text said with emphasis inside a word, as it may be written plainly: a long mark or a small vowel before a vowel, ん or
  * っ dropped (なーい, 危なーい, はぁい, なーんにも, いーっぱい), then a っ as well, not before た, て or と (いっつも; 払えって
@@ -212,41 +201,9 @@ function saidWithEmphasis(text: string, closing = false, wave = false, whole = t
   return [...new Set([plain, unstressed, long, dropped, ...stressed])].filter((t) => t !== text && t.length > 0);
 }
 
-/**
- * A っ of emphasis inside a word, as the word is written plainly (docs/breakdown.md 7.6.8): after the first katakana (ウッソ,
- * ヤッバい: ウソ, ヤバい), between kanji (最っ高: 最高), between a katakana word said twice (コリッコリ: コリコリ); after the
- * first hiragana of an adjective's stem, which is that stem cut off with っ (すっご: すごっ); and a rough adjective's え said
- * short after a kanji (危ねっ: 危ねえ).
- */
-function stressedInside(text: string): string[] {
-  const out: string[] = [];
-  if (/^[ァ-ヺ]ッ[ァ-ヺ]/.test(text)) out.push(text[0] + text.slice(2));
-  // A ー before イ in katakana drawing out a word that goes on in hiragana (ヤバーい: ヤバい).
-  if (/[ァ-ヺ]ー+い/.test(text)) out.push(text.replace(/(?<=[ァ-ヺ])ー+(?=い)/g, ''));
-  if (/\p{Script=Han}っ\p{Script=Han}/u.test(text)) out.push(text.replace(/(?<=\p{Script=Han})っ(?=\p{Script=Han})/gu, ''));
-  const twice = /^([ァ-ヺ]{2,})ッ\1$/.exec(text);
-  if (twice) out.push(twice[1] + twice[1]);
-  if (new RegExp(`^[ぁ-ゖ]っ[${FULL_KANA}][ぁ-ゖ]*$`).test(text) && !/^.っ[たてと]/.test(text)) out.push(text[0] + text.slice(2) + 'っ');
-  if (/^\p{Script=Han}+[けげせぜてでねべぺめれ]っ$/u.test(text)) out.push(`${text.slice(0, -1)}え`);
-  return out;
-}
-
-/** The rough めえ of まえ (おめえ, てめー: お前, 手前), or null. */
-const roughMae = (text: string): string | null => (/^[おて]め[えー]$/.test(text) ? `${text[0]}まえ` : null);
-
 /** How a dictionary word was matched: as written, by its reading (or that drawn out), or by another of its readings. */
 type MatchedBy = 'spelling' | 'reading' | 'other';
 
-/**
- * Past + って is "even if" (言ったって仕方ない) unless it is the past quoted: at the end of the sentence (越えたって。, hearsay
- * or a question back), before a verb of saying, thinking or hearing (取ったって言っていた, 間違っていたって思う), or 〜って感じ.
- * 〜ってこと / わけ / 本当, 〜ってんだ; and before いる (並んでたっている: 立っている in kana). A common word of its own that
- * ends there wins too (いたって = 至って, also inside はいたって, but not 泣いたって: a kanji before it is a verb's stem).
- * A comma is not the end (言ったって、しょうがない); ってば is insisting (言ったってば！). Spaces after it are skipped (lyrics
- * and subtitles put them between phrases). Then the split stays past + って.
- */
-const QUOTED_AFTER =
-  /^(?:ば?[よねなさわぞぜかの]*(?:[。！？!?…」』]|$)|言|云|い[うっわえるたまて]|ゆう|思|おも|聞|き[いく]|伝|つた|話|はな[すし]|感じ|かんじ|ん|こと|事|わけ|訳|本当|ほんと)/u;
 /** The particle たって / だって itself, which the rule replaces after a verb. */
 const TATTE_PARTICLES = new Set(['たって', 'だって']);
 
@@ -288,16 +245,6 @@ function joinClosingWaves(pieces: Piece[]): Piece[] {
   return out;
 }
 
-const SMALL_VOWEL_OF: Record<string, string> = { ァ: 'あ', ィ: 'い', ゥ: 'う', ェ: 'え', ォ: 'お' };
-/**
- * Katakana shaped like a loanword or a foreign name, never read as speech written in katakana: a long mark inside it, ヴ,
- * or a small vowel that is not the kana before it drawn out (ティ, ファ, ウィ; ハァ is drawn out).
- */
-function loanwordShaped(run: string): boolean {
-  if (/[ヴヵヶヷ-ヺ]/.test(run) || /ー(?!ー*$)/.test(run)) return true;
-  const chars = Array.from(run);
-  return chars.some((ch, at) => ch in SMALL_VOWEL_OF && (at === 0 || vowelOf(toHiragana(chars[at - 1])) !== SMALL_VOWEL_OF[ch]));
-}
 /** Runs of katakana, with where they start and end in UTF-16 units. */
 const katakanaRuns = (text: string) => Array.from(text.matchAll(/[ァ-ヺー]+/g), (m) => ({ start: m.index, end: m.index + m[0].length, run: m[0] }));
 /** The text with these runs of katakana in hiragana (the same length). */
@@ -662,57 +609,28 @@ export function lineFurigana(text: string, pieces: readonly Piece[]): FuriganaSe
   return out;
 }
 
-/** Whether a piece is one the breakdown could not read (not a name, not a sound) and has Japanese in it. */
-const unread = (piece: Piece) => piece.kind === 'unknown' && !piece.name && !piece.sound && /[ぁ-ゖァ-ヺ\p{Script=Han}]/u.test(piece.text);
-const overlaps = (piece: Piece, start: number, end: number) => piece.start < end && piece.start + piece.text.length > start;
 
 /**
  * Speech written in katakana for effect (ナニイッテルンダ, ヲ殺ス, ヲスル): the runs of katakana that hold text the breakdown
  * could not read, unless they are shaped like a loanword (`loanwordShaped`), to be tried in hiragana. Null when there are none.
  */
 function spokenInKatakana(text: string, pieces: readonly Piece[]): { text: string; runs: { start: number; end: number }[] } | null {
-  // Three katakana or more, or after a kanji as its kana (殺ス), or with ヲ: two alone are mostly slang cut short (ギリ, ガタ).
-  const runs = katakanaRuns(text).filter(
-    ({ start, run }) =>
-      !loanwordShaped(run) &&
-      // A word said twice is a mimetic word (バテバテ, ガンガン), not speech.
-      !/^(.+)\1$/.test(run) &&
-      (run.length >= 3 || run.includes('ヲ') || isKanji(text[start - 1] ?? '')) &&
-      pieces.some((p) => unread(p) && overlaps(p, start, start + run.length)),
+  const runs = katakanaRuns(text).filter(({ start, run }) =>
+    fires(SPEECH_IN_KATAKANA, {
+      run,
+      charBefore: text[start - 1] ?? '',
+      overUnreadText: () => pieces.some((p) => unread(p) && overlaps(p, start, start + run.length)),
+    }),
   );
   return runs.length > 0 ? { text: runsInHiragana(text, runs), runs } : null;
 }
 
 /**
- * Whether the line read with its katakana runs in hiragana reads them, without shredding a Korean word or a loanword into
- * kana words (カム + サ + ハ + ムニ + ダ): no unknown piece (or sound) over them, no piece taking kana from outside them,
- * one-mora pieces few, no word spelt in katakana or less common in kanji, some grammar; and fewer unknown pieces in the line.
+ * Whether the line read with its katakana runs in hiragana reads them, as a speech and not a loanword (the conditions are in
+ * `READS_AS_SPEECH`, utils/spokenForms.ts).
  */
-function readsAsSpeech(as: readonly Piece[], before: readonly Piece[], runs: readonly { start: number; end: number }[], text: string): boolean {
-  const inRuns = as.filter((p) => p.kind !== 'punctuation' && runs.some((r) => overlaps(p, r.start, r.end)));
-  if (inRuns.some((p) => p.kind === 'unknown')) return false;
-  // A piece may reach past a run only over kanji (殺ス), not take kana outside it (受け止めたレジィ is not たれ + じぃ).
-  const inRun = (at: number) => runs.some((r) => r.start <= at && at < r.end);
-  for (const p of inRuns) {
-    for (let at = p.start; at < p.start + p.text.length; at += 1) if (!inRun(at) && !isKanji(text[at])) return false;
-  }
-  // One-mora pieces (チャ is one): never a word, and a particle only inside a run or ヲ; no less common word spelt in kanji
-  // (not ジャンジョリム as ジャン + ジョ + リム 吏務, ヤッバ as 矢場, ネバネ as ネ + バネ), none spelt in katakana.
-  const mora = (p: Piece) => Array.from(p.text).filter((ch) => !/[ぁぃぅぇぉゃゅょゎァィゥェォャュョヮ]/.test(ch)).length;
-  const single = inRuns.filter((p) => mora(p) === 1);
-  const atEdge = (p: Piece) => runs.some((r) => p.start === r.start || p.start + p.text.length === r.end);
-  if (single.some((p) => p.kind === 'word' || (atEdge(p) && !/^[ヲを]$/.test(p.text))) || single.length > Math.max(1, inRuns.length / 3)) return false;
-  if (inRuns.some((p) => p.kind === 'word' && p.match.word.common === false && hasKanji(p.match.word.word))) return false;
-  // A word spelt in katakana means the run was katakana words after all (タリバン is not タリ + バン, ワンギリ not ワン + ぎり).
-  if (inRuns.some((p) => p.kind === 'word' && /[ァ-ヺ]/.test(p.match.word.word))) return false;
-  // Speech has grammar in it: a particle or ending, an inflected word, or kana after a kanji (殺ス); bare nouns are a name or
-  // a loanword (バルカン is not ばる + かん). An ending opening a run is none (ヤンボー is not やん + 棒).
-  const grammatical = (p: Piece) =>
-    (p.kind === 'grammar' && !(p.grammar.kind !== 'particle' && runs.some((r) => r.start === p.start))) ||
-    (p.kind === 'word' && (p.match.steps.length > 0 || runs.some((r) => p.start < r.start && overlaps(p, r.start, r.end))));
-  if (!inRuns.some(grammatical)) return false;
-  return as.filter(unread).length < before.filter(unread).length;
-}
+const readsAsSpeech = (as: readonly Piece[], before: readonly Piece[], runs: readonly { start: number; end: number }[], text: string): boolean =>
+  fires(READS_AS_SPEECH, speechContext(as, before, runs, text));
 
 /**
  * The pieces with the text `written` has at their places (the same length): the wave dash read as ー and the katakana
@@ -891,145 +809,40 @@ function breakDownLine(
   }
   const ownWordInside = (start: number, end: number) =>
     (ownWordsTo.get(end) ?? []).some((from) => from >= start && chars.slice(start, from).every((ch) => !hasKanji(ch)));
-  // A rough たい (てえ) only as an adjective with a kanji (痛い: いてえ) or as "want to" right after a godan verb's ます-stem
-  // (食いてえ, 帰りてえ). For ichidan verbs, する and 来る the stem + て is the て-form: 助けてー！, やめてー, してー, 待っててー
-  // are a request drawn out, not "want to" (見てえ and 食べてえ are lost).
-  for (const span of spans) {
-    span.matches = span.matches.filter(({ match: { word, steps } }) => {
-      const at = steps.findIndex((step) => /^て[えーぇ]: /.test(step));
-      if (at < 0) return true;
-      if (at === 0) return hasKanji(word.word);
-      return at === 1 && steps[0] === 'Want to' && /^v5/.test(word.conjugation ?? '');
-    });
-  }
-  // んない read as らない only where no common word is the text itself (なんなく is 難なく, つまんない stays a word).
-  for (const span of spans) {
-    if (!span.matches.some(({ match }) => match.steps.includes(NNAI))) continue;
-    if (span.matches.some(({ match: { word, steps } }) => steps.length === 0 && word.common !== false)) {
-      span.matches = span.matches.filter(({ match }) => !match.steps.includes(NNAI));
-    }
-  }
-  // The ら-less potential only where no common word reads the span without it (くれない, きれない = 切れない, いれない = 入れない).
-  for (const span of spans) {
-    if (!span.matches.some(({ match }) => match.steps.includes(RANUKI))) continue;
-    if (span.matches.some(({ match: { word, steps } }) => !steps.includes(RANUKI) && word.common !== false)) {
-      span.matches = span.matches.filter(({ match }) => !match.steps.includes(RANUKI));
-    }
-  }
-  // ん for ない (思わん, 知らん) only on verbs (はかん is not 儚い), not where a word is the text itself (やかん, 皆さん, 処方せん;
-  // but せん in kana is the negative, unless a kanji comes before it: 処方せん), not in 〜ません, not on two kana of an ichidan
-  // verb (いん, ねん, えん), and not before ばかり / とする, where ん is the old "will" (狂わんばかり, 言わんとする). An ichidan
-  // verb's ん before の / だ / です is the る said fast (やめんの, 何見んだ).
-  for (const span of spans) {
-    if (!span.matches.some(({ match }) => match.steps.includes(NN_NEGATIVE))) continue;
-    const kanaSen = span.text === 'せん' && !hasKanji(chars[span.start - 1] ?? '');
-    const ownWord = !kanaSen && span.matches.some(({ match: { steps } }) => steps.length === 0);
-    const after = chars.slice(span.end).join('');
-    const volitional = /^(?:ばかり|と[しす])/.test(after);
-    span.matches = span.matches.filter(({ match: { word, steps } }) => {
-      if (!steps.includes(NN_NEGATIVE)) return true;
-      if (ownWord || volitional || span.text.endsWith('ません') || !/^v/.test(word.conjugation ?? '')) return false;
-      const ichidan = /^v1/.test(word.conjugation ?? '');
-      if (ichidan && span.text.length <= 2 && !hasKanji(span.text)) return false;
-      return !(ichidan && /^(?:の|な[のん]|だ|です|じゃ)/.test(after));
-    });
-  }
-  // てらっしゃる loses to a word of its own (行ってらっしゃい stays the greeting).
-  for (const span of spans) {
-    if (!span.matches.some(({ match }) => match.steps.includes(TERASSHARU))) continue;
-    if (span.matches.some(({ match: { steps } }) => steps.length === 0)) {
-      span.matches = span.matches.filter(({ match }) => !match.steps.includes(TERASSHARU));
-    }
-  }
-  // ば said fast (見りゃ, 言や) and the い-adjectives' old き and う lose to a word of their own (そりゃ "that is", ありゃ,
-  // すき, おはよう). や only after a kanji (いや is "no"); き in kana only before a kanji or katakana, where a noun starts
-  // (おぼしき娘, 名もなき花; 危うきに); う only after a kanji (近う, 早う) or as 〜しゅう with one (美しゅう).
-  for (const span of spans) {
-    const odd = (steps: string[]) => {
-      const last = steps[steps.length - 1];
-      return last === OLD_ATTRIBUTIVE || last === OLD_ADVERB || BA_SAID_FAST.includes(last);
-    };
-    if (!span.matches.some(({ match }) => odd(match.steps))) continue;
-    const ownWord = span.matches.some(({ match: { steps } }) => steps.length === 0);
-    const next = chars[span.end] ?? '';
-    span.matches = span.matches.filter(({ match: { steps } }) => {
-      if (!odd(steps)) return true;
-      if (ownWord) return false;
-      const last = steps[steps.length - 1];
-      if (last === OLD_ATTRIBUTIVE) return hasKanji(span.text) || isKanji(next) || /[ァ-ヶ]/.test(next);
-      if (last === OLD_ADVERB) return span.text.endsWith('しゅう') ? hasKanji(span.text) : isKanji(chars[span.end - 2] ?? '');
-      const said = last.split(':')[0];
-      return said.startsWith('り') || isKanji(chars[span.end - said.length - 1] ?? '');
-    });
-  }
-  // Spoken and Kansai forms (docs/breakdown.md 7.6.7). る said as ん only before の, な, じゃ, ねん, や, on a kanji stem or
-  // する (分かんの, 触んな, 何すんの; not 来ん "won't come", nor すすんで, nor 追い抜いてく + んだ); てく on a kanji or five kana
-  // (持ってく, もってったら; どうして + こう, not どう + してこう); とう (しとう) only closing a phrase (きっとうまく is きっと + うまく); the
-  // Kansai negative, はる, てく, the short causative and the clipped volitional lose to any other reading of the span (大変,
-  // 言い張る, 言ってき as てくる's stem, 動かす).
   /** Whether the text from `start` to `end` reads as a word's command or て-form (入れ: 入る, 笑って: 笑う). */
   const commandOrTeTo = (start: number, end: number) =>
     spans.some(
       (s) => s.start === start && s.end === end && s.matches.some(({ match: { steps } }) => steps.length > 0 && ['Command', 'て-form'].includes(steps[steps.length - 1])),
     );
-  for (const span of spans) {
-    const spoken = (steps: string[]) => steps.some((s) => PLACED_SPOKEN.has(s));
-    if (!span.matches.some(({ match }) => spoken(match.steps))) continue;
-    const after = chars.slice(span.end).join('');
-    const closes = span.end === chars.length || PUNCTUATION.test(after[0]) || /^(?:[よねやんのでかわ]|けど|から)/.test(after);
-    const plain = span.matches.some(({ match: { steps } }) => !spoken(steps));
-    span.matches = span.matches.filter(({ match: { word, steps } }) => {
-      if (!spoken(steps)) return true;
-      // A spoken noun in katakana (オカン) only as a whole run: not the end of ミオカン.
-      if (steps.some((step) => SPOKEN_NOUN_LABELS.has(step))) return standsAlone(span.start, span.end);
-      if (steps.includes(RU_AS_N)) {
-        // In kana only on する or the western よる (しよんねん: docs/breakdown.md 7.6.8).
-        const kanaOk = span.text === 'すん' || (steps.includes(KANSAI_YORU) && span.text.endsWith('よん'));
-        if ((plain && !kanaOk) || !/^(?:の|な|じゃ|ねん|や)/.test(after) || after.startsWith('なさい')) return false;
-        if (!hasKanji(span.text) && !kanaOk) return false;
-      }
-      // The western よる and the rough adjectives of 7.6.8 lose to any other reading; 痛え only with its え right after the kanji,
-      // わりい only closing a phrase.
-      if ((steps.includes(KANSAI_YORU) || steps.includes(ROUGH_KANJI_E) || steps.includes(ROUGH_UI)) && plain) return false;
-      if (steps.includes(ROUGH_KANJI_E) && !(span.text.endsWith('え') && isKanji(chars[span.end - 2] ?? ''))) return false;
-      if (steps.includes(ROUGH_UI) && !closes) return false;
-      if (steps.includes(KANSAI_TOU) && !closes) return false;
-      // てる as てっ only before から (待ってっから).
-      if (steps.includes(TE_TTE) && !after.startsWith('から')) return false;
-      if ((steps.includes(KANSAI_NEGATIVE) || steps.includes(KANSAI_HARU) || steps.includes(TE_KU) || steps.includes(SHORT_CAUSATIVE)) && plain) return false;
-      if (steps.includes(TE_KU) && !hasKanji(span.text) && span.text.length < 5) return false;
-      // The short causative only on a kanji stem (書かして; いらして is いらっしゃる's) and before て or た (書かした; 腹立たし of
-      // 腹立たしげ is 腹立たしい's, 弱りきらせ the plain causative's).
-      if (steps.includes(SHORT_CAUSATIVE) && (!hasKanji(span.text) || !['て-form', 'Past'].includes(steps[steps.indexOf(SHORT_CAUSATIVE) + 1] ?? ''))) return false;
-      // てく's て-form ていって as てって is a quote before saying or at the end (待ってって言った: 待って + って).
-      // Not where the analysis reads てく there itself (泊まってって: 泊まっ + てっ + て; docs/breakdown.md 7.6.8).
-      const teku = hybrid?.morphemes.some((m) => m.lemma === 'てく' && m.start >= offsets[span.start] && m.start < offsets[span.end]);
-      if (steps.includes(TE_KU) && span.text.endsWith('って') && QUOTED_AFTER.test(after.trimStart()) && !teku) return false;
-      // The volitional's う as っ only before か (しよっか); dropped on a godan verb's kanji stem (行こ), on another verb only
-      // closing the phrase (乾杯しよ).
-      if (steps.includes(VOLITIONAL_CLIPPED)) {
-        if (plain) return false;
-        if (span.text.endsWith('っ')) return after.startsWith('か');
-        // Dropped only on the verb itself, not a form of it (潰れちまえよ is not ちまえる's, 磨けよ not 磨ける's); in kana only on
-        // a word of three kana or more written in kana (しゃべろか; not よお as 酔う, おもろ as 重る).
-        if (steps.length !== 1 || (!hasKanji(span.text) && (!(isKanaWord(word) || usuallyKana(word.senses)) || span.text.length < 3))) return false;
-        if (!((/^v5/.test(word.conjugation ?? '') && hasKanji(span.text)) || closes)) return false;
-        // A command or て-form + よ is that and よ (入れよ, 頑張れよ, 笑ってよ), not the volitional of 入れる, 頑張れる, 笑ってる.
-        if (span.text.endsWith('よ') && commandOrTeTo(span.start, span.end - 1)) return false;
-      }
-      // An adjective's stem with っ only closing a phrase or before って (暗っ, 若っって); in kana three kana or more, not vowels
-      // alone (すごっ; not よっ, おおっ).
-      if (steps.includes(ADJECTIVE_CUT)) {
-        if (plain || !(closes || after.startsWith('って'))) return false;
-        if (!hasKanji(span.text) && (span.text.length < 3 || /^[あいうえお]+っ$/.test(span.text))) return false;
-      }
-      return true;
-    });
-  }
-  for (const span of spans) {
-    if (!span.matches.some(({ match }) => match.steps.includes(TATTE))) continue;
-    if (QUOTED_AFTER.test(chars.slice(span.end).join('').trimStart()) || ownWordInside(span.start, span.end)) {
-      span.matches = span.matches.filter(({ match }) => !match.steps.includes(TATTE));
+  // The spoken, casual and old forms a stretch may be read as stand only where their rules say (SPAN_PHASES in
+  // utils/spokenForms.ts, docs/breakdown.md 7.6.7): each rule's conditions are data there, each phase sees what the one before left.
+  for (const phase of SPAN_PHASES) {
+    for (const span of spans) {
+      if (!span.matches.some(({ match }) => phase.rules.some((rule) => rule.applies(match.steps)))) continue;
+      const matches = span.matches;
+      const stretch = {
+        text: span.text,
+        after: chars.slice(span.end).join(''),
+        charBefore: chars[span.start - 1] ?? '',
+        charAfter: chars[span.end] ?? '',
+        charBeforeTail: (n: number) => chars[span.end - 1 - n] ?? '',
+        matches,
+        standsAlone: standsAlone(span.start, span.end),
+        analysisReadsTeku: () => hybrid?.morphemes.some((m) => m.lemma === 'てく' && m.start >= offsets[span.start] && m.start < offsets[span.end]) ?? false,
+        commandOrTeBeforeLast: () => commandOrTeTo(span.start, span.end - 1),
+        ownWordInside: () => ownWordInside(span.start, span.end),
+      };
+      span.matches = matches.filter(({ match: { word, steps } }) => {
+        const facts: FormContext['word'] = {
+          word: word.word,
+          conjugation: word.conjugation ?? '',
+          kana: isKanaWord(word),
+          get usuallyKana() {
+            return usuallyKana(word.senses);
+          },
+        };
+        return keepsMatch(phase.rules, { ...stretch, steps, word: facts });
+      });
     }
   }
 
@@ -1273,30 +1086,14 @@ function breakDownLine(
   // sentence-final particle (誰選ぶんや, 嫌やな; not after い: いいや, しょうがないや); わ and the eastern べ closing a sentence
   // (行くわ, そうやわ; いいべ, 分かんねえべ, after a verb's or adjective's last kana or だ: not 指べ). ん not before だから or じゃないか (言うんだから is んだ + から); や not after な
   // (生まれるやいなや) nor before しない (できやしない: は said や); や, わ, べ not after one kana opening the line (ぐわ!!).
-  const closesAt = (at: number) => at >= chars.length || PUNCTUATION.test(chars[at]) || /[ーっぁぃぅぇぉ]/.test(chars[at]);
   for (let at = 1; at < chars.length; at += 1) {
-    const before = chars[at - 1];
-    if (PUNCTUATION.test(before)) continue;
-    const rest = chars.slice(at + 1, at + 7).join('');
-    // Not after one kana opening the line (ぐわ!! is a cry).
-    const afterWord = !(at === 1 || PUNCTUATION.test(chars[at - 2])) || !/[ぁ-ゖァ-ヺ]/.test(before);
-    const grammar =
-      chars[at] === 'ん' &&
-      (/[うくぐすつぬぶむるいただな]/.test(before) || (isKanji(before) && /^(?:中|なか|家|ち|とこ)/.test(rest))) &&
-      !/^(?:だから|ですから|じゃないか|じゃないの)/.test(rest)
-        ? NN_NO
-        : !afterWord
-          ? null
-          : chars[at] === 'や' &&
-              !/[いぃな]/.test(before) &&
-              !/^(?:しな|しま|せ)/.test(rest) &&
-              (closesAt(at + 1) || /^(?:[なねでわろしかと]|けど|から|もん|って)/.test(rest))
-            ? KANSAI_YA
-            : chars[at] === 'わ' && (closesAt(at + 1) || /^(?:[ねなよ]|って)/.test(rest))
-              ? FINAL_WA
-              : chars[at] === 'べ' && /[うくぐすつぬぶむるいえだー]/.test(before) && (closesAt(at + 1) || /^(?:[ねなよさ]|って)/.test(rest))
-                ? EASTERN_BE
-                : null;
+    if (!mayEndSpoken(chars[at])) continue;
+    const grammar = spokenEnding(chars[at], {
+      before: chars[at - 1],
+      rest: chars.slice(at + 1, at + 7).join(''),
+      next: chars[at + 1] ?? '',
+      opensTheLine: at === 1 || PUNCTUATION.test(chars[at - 2]),
+    });
     if (grammar) {
       add({ start: at, end: at + 1, score: GRAMMAR_WEIGHT * 1.01 + (evidence ? evidence(at, at + 1, null, false).span : 0), piece: { kind: 'grammar', text: chars[at], start: offsets[at], grammar, furigana: [{ text: chars[at] }] } });
     }
