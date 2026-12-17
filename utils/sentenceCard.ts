@@ -129,6 +129,9 @@ const FINAL = new Set([
   'わ', 'べ', 'っしょ', 'やん', 'やんか', 'やんな', 'やろ', 'やで', 'やねん', 'ねん', 'んや', 'んやろ', 'せやな', 'せやろ', 'そやな', 'そやろ',
 ]);
 
+/** The past of the copula, plain, polite and Kansai (utils/spokenForms.ts): their phrase says "was". */
+const PAST_COPULA = new Set(['だった', 'でした', 'やった']);
+
 /** A conjugation step or grammar meaning that marks spoken speech. */
 const SPOKEN_STEP = /\((casual|rough|Kansai)/;
 
@@ -456,7 +459,8 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     const copula = particles.find((p) => p.grammar.kind === 'copula');
     if (copula) {
       phrase.role = 'predicate';
-      phrase.label = index === lastContent ? 'main predicate (… is)' : 'predicate (… is)';
+      const be = PAST_COPULA.has(copula.grammar.text) ? 'was' : 'is';
+      phrase.label = index === lastContent ? `main predicate (… ${be})` : `predicate (… ${be})`;
       return phrase;
     }
     const wordPos = pos(word);
