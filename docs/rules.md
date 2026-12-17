@@ -24,6 +24,8 @@ Databases (one connection):
 
 Windows: normalize `\r\n` -> `\n` in scripts and SVG paths; use `path.join` / `path.resolve`.
 
+Checks: `npm test`, `npm run typecheck` and `npx expo lint --max-warnings 0` must pass before a push; CI (`.github/workflows/checks.yml`) runs all three on every push and pull request to main, against the committed `assets/dict.db` (suites needing uncommitted data, such as the UniDic and names databases, skip themselves).
+
 ### 4. Data pipeline
 
 Data pipeline, no mock data: `npm run db:build` (`scripts/seed-kanji.js`, modules in `scripts/etl/`, tests in `scripts/etl/__tests__/`, downloads cached in `.etl-cache/`) builds `dict.db` from KANJIDIC2, KanjiVG, JMdict, JmdictFurigana, Tatoeba (the stored sentences: CC BY 2.0 FR, attribution in Settings and `THIRD_PARTY_NOTICES.md`; lines over 100 characters are not stored, and a word left with none gets an AI-written line from `scripts/etl/data/aiSentences.json`, flag 256, shown with a quiet amber ✦, never in drills, games, grammar or evals), the Tanaka corpus (the index: `usage`, `word_bigrams`, the evals), kanji-data (JLPT), UnicodeData (radical names), Japanese WordNet + CILI, Kanjium (pitch), Waller's word JLPT lists (`tanos.js`). Sentences carry `quality` and `flags` (score in `scripts/etl/sentenceScore.js`); words carry `learn_rank` (`scripts/etl/wordScore.js`) and `vocab_jlpt`.
