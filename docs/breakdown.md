@@ -176,7 +176,7 @@ NOTES
 
 - Pure, shared code, so **KanjiApp's breakdown screen has the same card** without the AI's translation.
 - Pinned in `sentenceCard.integration.test.js` (about 50 sentences with their phrases, roles, arrows and notes).
-- Spoken Japanese is loose. A phrase without a particle gets the role "?" rather than a guess, and a predicate said first
+- Spoken Japanese is loose. A phrase without a particle gets the role "?" rather than a guess, and the label "(particle left out)" or "topic (は left out)" only for one standalone noun in a spoken line before a verb, adjective or pause (`droppedParticleLabel`; parts of a compound, prefixes, numbers, time nouns and する-nouns get none), and a predicate said first
   is marked "turned around (said first)".
 - No translation on the phone. The phone shows a saved line's English (the video's, or the PC AI's with ✦).
 

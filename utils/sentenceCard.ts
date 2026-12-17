@@ -129,6 +129,15 @@ const FINAL = new Set([
   'わ', 'べ', 'っしょ', 'やん', 'やんか', 'やんな', 'やろ', 'やで', 'やねん', 'ねん', 'んや', 'んやろ', 'せやな', 'せやろ', 'そやな', 'そやろ',
 ]);
 
+/** A conjugation step or grammar meaning that marks spoken speech. */
+const SPOKEN_STEP = /\((casual|rough|Kansai)/;
+
+/** Parts of speech that are never a whole phrase alone: a part of a compound, a number, a particle. */
+const NOT_A_NOUN_ALONE = new Set(['pref', 'suf', 'n-suf', 'n-pref', 'ctr', 'num', 'cop', 'prt', 'aux', 'aux-v', 'aux-adj', 'n-adv', 'n-t']);
+
+/** Nouns that tie a clause to the next (地震の後, 知る限り, 予報通り): they are never a dropped-は topic. */
+const RELATIONAL_NOUNS = new Set(['後', '前', '通り', '限り', '以来', '結果', '中', '間', '内', '上', '下', '際', '末', '頃', '時', '為', '度', '分', 'こと', '事', 'もの', '物', 'ところ', '所', 'ほう', '方', '夕べ', '留守中', '今日', '昨日', '明日', '今', '毎日', '毎朝', '最近', '今朝', '昨夜', '今夜']);
+
 /** Labels for particles that mean something else at the very end. */
 const FINAL_LABELS: Record<string, string> = {
   の: 'soft question / explanation',
@@ -279,6 +288,42 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     (head.kind === 'unknown' ||
       (head.kind === 'word' && !isPredicate(head) && !['adv', 'adv-to', 'conj', 'adj-pn', 'int', 'exp', 'prt'].includes(pos(head.match.word)[0] ?? '')));
 
+  // A line the code already reads as spoken: a casual, rough or Kansai form, or a sentence-final particle or ？.
+  const spokenLine =
+    pieces.some((p) =>
+      p.kind === 'word'
+        ? p.match.steps.some((s) => SPOKEN_STEP.test(s))
+        : p.kind === 'grammar'
+          ? SPOKEN_STEP.test(p.grammar.meaning) || FINAL.has(p.grammar.text)
+          : p.kind === 'punctuation' && /[?？]/.test(p.text),
+    );
+  /**
+   * The label of a phrase with no particle and no other role. A particle is only said to be left out in a spoken line,
+   * for one standalone noun: before a verb or adjective (は/が/を dropped), or before a pause (は dropped). Everything
+   * else the parts of a compound (文法|形式), a prefix, suffix or number, a time or relational noun, a する-noun before
+   * its する, a noun before a postposition (について): gets no label.
+   */
+  const droppedParticleLabel = (index: number): string => {
+    const group = groups[index];
+    const head = group.head;
+    if (!spokenLine || !head || head.kind !== 'word' || group.pieces.length !== 1) return '';
+    const word = head.match.word;
+    const allPos = word.senses.flatMap((s) => s.pos);
+    const first = pos(word)[0] ?? '';
+    if (first !== 'n' && first !== 'pn') return '';
+    if (allPos.some((p) => NOT_A_NOUN_ALONE.has(p)) || RELATIONAL_NOUNS.has(word.word)) return '';
+    const before = groups[index - 1];
+    if (before && !before.pauseAfter && before.pieces.length === 1 && isNounHead(before.head)) return ''; // a chain of nouns: a compound
+    const after = groups[index + 1];
+    if (!after?.head || after.head.kind !== 'word') return '';
+    if (group.pauseAfter) return isNounHead(after.head) && after.pieces.length === 1 && after.pauseAfter ? '' : 'topic (は left out)';
+    if (!isPredicate(after.head)) return '';
+    const afterPos = after.head.match.word.senses.flatMap((s) => s.pos);
+    if (afterPos.some((p) => p.startsWith('vs')) && (afterPos.includes('vs-i') || afterPos.includes('vs-s') || allPos.includes('vs'))) return ''; // 湿布|しなさい
+    if (/^(では|じゃ)/.test(after.head.text)) return ''; // 私|ではなく: the negative of だ, not a verb
+    return '(particle left out)';
+  };
+
   // 2. Roles.
   const phrases: Phrase[] = groups.map((group, index) => {
     const head = group.head;
@@ -415,7 +460,7 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
       return phrase;
     }
     const wordPos = pos(word);
-    if (!lastParticle && ['時', 'とき', '頃', 'ころ', '間', 'うち'].includes(word.word)) {
+    if (!lastParticle && ['時', 'とき', '頃', 'ころ', '間', 'うち'].includes(word.word) && wordPos[0] !== 'suf') {
       phrase.role = 'adverb';
       phrase.label = 'when (time)';
       return phrase;
@@ -458,7 +503,7 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
       return phrase;
     }
     phrase.role = 'loose';
-    phrase.label = group.pauseAfter ? 'topic (は left out)' : '(particle left out)';
+    phrase.label = droppedParticleLabel(index);
     return phrase;
   });
 
