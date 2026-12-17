@@ -333,7 +333,7 @@ const excerpt = (value) => {
           if (field.where === 'WEEKDAY_NOTE' && run.text.length === 1 && WEEKDAY_KANJI.has(run.text)) {
             // A single weekday kanji in the note about the weekday names: read as in those names.
             entry.mode = 'weekday';
-          } else if ((entry.skip = readingStatedReason(before, after, run.text))) {
+          } else if ((entry.skip = readingStatedReason(before, after))) {
             entry.mode = 'skip';
           } else if (run.afterDigit) {
             const digits = /([0-9０-９]+)$/.exec(before)?.[1] ?? '';

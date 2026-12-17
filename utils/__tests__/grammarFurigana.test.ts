@@ -35,7 +35,7 @@ describe('unreadKanji', () => {
   it('lets a counter be that the note reads beside the number, or that utils/numbers.ts has no reading for', () => {
     expect(unreadKanji('4時 よじ, 3本 さんぼん')).toEqual([]);
     expect(unreadKanji('4時[とき]')).toEqual([]);
-    expect(unreadKanji('1時間ぐらい')).toEqual([]);
+    expect(unreadKanji('1時間[いちじかん]ぐらい')).toEqual([]);
     // The reading of 3本 is in utils/numbers.ts, so it is to be written; a kanji word after it is a miss too.
     expect(unreadKanji('3本の木')).toEqual(['本', '木']);
     expect(unreadKanji('|3本[さんぼん]の木')).toEqual(['木']);
@@ -44,7 +44,15 @@ describe('unreadKanji', () => {
   it('lets a note about a reading leave that kanji alone', () => {
     expect(unreadKanji('何も is read なにも')).toEqual([]);
     expect(unreadKanji('Irregular: the reading of 来 changes — こない')).toEqual([]);
-    expect(unreadKanji('The old が "of", kept in place names (霞ヶ関). Read が.')).toEqual([]);
+    expect(unreadKanji('The old が "of", kept in place names (霞[かすみ]ヶ関[せき]). Read が.')).toEqual([]);
+  });
+
+  it('wants a reading on the kanji around ヶ and on a number of hours, whatever the note says about them', () => {
+    expect(unreadKanji('place names (霞ヶ関). Read が.')).toEqual(['霞', '関']);
+    expect(unreadKanji('after a number (三ヶ所: three places). Read か.')).toEqual(['三', '所']);
+    expect(unreadKanji('三[さん]ヶ所[しょ]')).toEqual([]);
+    expect(unreadKanji('Approximately (1時間ぐらい).')).toEqual(['時', '間']);
+    expect(unreadKanji('1時間[いちじかん]ぐらい')).toEqual([]);
   });
 
   it('does not take literal parentheses for a reading', () => {

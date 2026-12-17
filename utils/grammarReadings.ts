@@ -72,20 +72,18 @@ const IS_READ = /^[ぁ-ゖー]*\s+(?:is|are)\s+read\s+[ぁ-ゖー]+/;
 
 /**
  * Why a run of Japanese is left without furigana though it has a kanji, or null: the note is about that kanji's reading
- * and says it, so a reading over it would only repeat the point (or, for ヶ, which is read が or か, contradict the
- * table). `before` and `after` are the plain text around the run.
+ * and says it, so a reading over it would only repeat the point. `before` and `after` are the plain text around the run.
  */
-export function readingStatedReason(before: string, after: string, run: string): string | null {
+export function readingStatedReason(before: string, after: string): string | null {
   if (READING_OF.test(before)) return 'the note is about this kanji’s reading';
   if (IS_READ.test(after)) return 'the note states the reading itself';
-  if (run.includes('ヶ')) return 'the note is about the reading of ヶ';
   return null;
 }
 
 /**
  * The kanji of a text (ruby bracket syntax) that have no reading and no excuse: not under a ruby base, not in a run the
  * note itself is about (`readingStatedReason`), and not a counter after a digit that utils/numbers.ts has no reading for
- * (3時間: the note or the page names it) or that the note reads beside it (4時 よじ).
+ * (a year, 13月, 11本) or that the note reads beside it (4時 よじ).
  */
 export function unreadKanji(text: string): string[] {
   const found: string[] = [];
@@ -97,20 +95,21 @@ export function unreadKanji(text: string): string[] {
       const at = m.index ?? 0;
       const before = segment.text.slice(0, at);
       const after = segment.text.slice(at + run.length);
-      if (readingStatedReason(before, after, run)) continue;
+      if (readingStatedReason(before, after)) continue;
       let excused = 0;
       const digits = /([0-9０-９]+)$/.exec(before)?.[1];
       if (digits) {
         const rest = run.slice(1);
         const reading = counterReading(digits, run[0], rest[0]);
-        if (reading === null) {
+        if (reading === null && rest[0] !== '間') {
           // Nothing in utils/numbers.ts for it: the counter (or unit, 時間) stays plain, up to the first kana.
           const lead = Array.from(run).findIndex((ch) => !KANJI.test(ch));
           excused = lead === -1 ? run.length : lead;
-        } else if (new RegExp(`^\\s?${reading}`).test(rest + after)) excused = 1;
+        } else if (reading !== null && new RegExp(`^\\s?${reading}`).test(rest + after)) excused = 1;
       }
       Array.from(run).forEach((ch, i) => {
-        if (i >= excused && KANJI.test(ch)) found.push(ch);
+        // ヶ itself is read が or か by the note beside it, so it stays plain; the kanji around it (霞ヶ関) are read.
+        if (i >= excused && ch !== 'ヶ' && KANJI.test(ch)) found.push(ch);
       });
     }
   }

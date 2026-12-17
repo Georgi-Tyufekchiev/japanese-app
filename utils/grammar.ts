@@ -53,7 +53,7 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('particle', 'ばかり', 'nothing but / just', 'Only that, often too much of it (遊[あそ]んでばかり).'),
   entry('particle', 'ほど', 'extent / not as … as', 'Degree; with a negative: "not as … as" (前[まえ]ほど寒[さむ]くない).'),
   entry('particle', 'くらい', 'about / to the extent', 'Approximately (|10分[じゅっぷん]くらい). Also ぐらい.'),
-  entry('particle', 'ぐらい', 'about', 'Approximately (1時間ぐらい).'),
+  entry('particle', 'ぐらい', 'about', 'Approximately (1時間[いちじかん]ぐらい).'),
   entry('particle', 'など', 'etc. / things like', 'And so on, or softens an example.'),
   entry('particle', 'とか', 'things like (casual)', 'Gives examples casually (映画[えいが]とか).'),
   entry('particle', 'ずつ', 'each / at a time', 'Same amount per unit (一[ひと]つずつ: one each).'),
@@ -162,8 +162,8 @@ export const GRAMMAR_MAX_LENGTH = Math.max(...GRAMMAR.map((g) => g.text.length))
  * ヶ (ケ, ヵ) between kanji, outside the table because it only stands there (utils/sentence.ts): the old が "of" in
  * names (霞ヶ関, 亀ヶ谷), or after a number the counter か (三ヶ所). Words that hold it (ヶ月, 一ヶ月) win.
  */
-export const KE_OF: GrammarEntry = entry('particle', 'ヶ', "of (in names)", 'The old が "of", kept in place names (霞ヶ関). Read が.', 'が');
-export const KE_COUNTER: GrammarEntry = entry('particle', 'ヶ', 'counter', 'Counts things after a number (三ヶ所: three places). Read か.', 'か');
+export const KE_OF: GrammarEntry = entry('particle', 'ヶ', "of (in names)", 'The old が "of", kept in place names (霞[かすみ]ヶ関[せき]). Read が.', 'が');
+export const KE_COUNTER: GrammarEntry = entry('particle', 'ヶ', 'counter', 'Counts things after a number (三[さん]ヶ所[しょ]: three places). Read か.', 'か');
 
 /**
  * Spoken endings outside the table because they only stand in some places (utils/sentence.ts, "Spoken endings"): ん for の
