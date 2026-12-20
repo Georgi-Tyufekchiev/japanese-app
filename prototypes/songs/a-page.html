@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Song page</title>
+<link rel="stylesheet" href="a-page.css">
+</head>
+<body>
+<header class="top" id="top">
+  <div class="hd">
+    <label class="pick"><span class="sr">Song</span><select id="pick"></select></label>
+    <div class="titlewrap">
+      <h1 class="title" id="title"></h1>
+      <div class="seal" id="seal" hidden lang="ja"><span>よくでき</span><span>ました</span></div>
+    </div>
+    <div class="tools">
+      <button type="button" class="tool" id="furi" aria-pressed="true">Furigana</button>
+      <button type="button" class="tool" id="snd" aria-pressed="true">Sound</button>
+      <button type="button" class="tool" id="vid" aria-pressed="false" hidden>Video</button>
+      <button type="button" class="linkish" id="reset">Reset</button>
+    </div>
+  </div>
+  <div class="meter" id="meter" hidden>
+    <div class="pct" aria-hidden="true"><span id="pctNum">0</span><span class="sign">%</span></div>
+    <div class="mid">
+      <div class="track" id="track" role="progressbar" aria-label="Lines open" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="fill" id="fill"></div>
+        <i class="tick"></i><i class="tick"></i><i class="tick"></i>
+      </div>
+      <div class="togo" id="togo"></div>
+    </div>
+    <button type="button" class="primary" id="next">Next best word</button>
+  </div>
+</header>
+
+<main id="stage" class="stage"></main>
+
+<aside class="video" id="videoPanel" hidden>
+  <div class="vbody" id="vbody"></div>
+</aside>
+
+<div class="banner" id="banner" role="status" aria-live="polite"></div>
+<div class="fx" id="fx" aria-hidden="true"></div>
+
+<script src="shared.js"></script>
+<script src="unlock.js"></script>
+<script src="player.js"></script>
+<script src="a-firstlook.js"></script>
+<script src="a-meter.js"></script>
+<script src="a-page.js"></script>
+</body>
+</html>

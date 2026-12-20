@@ -1,0 +1,230 @@
+# Songs and Scroll (plan, not built)
+
+Status: **plan**, 20 December 2026. Nothing here is built. Rules that stay: CLAUDE.md, rules.md 13 / 15, `ui-standard-phone.md`.
+
+## 1. Why
+
+The app teaches kanji and words well and feels like homework. The learner's day is music (TWICE), anime and scrolling.
+The one thing that is fun in language learning is **reading a line you already love**. This feature points the whole
+study loop at that: pick songs you like, and every swipe is a word that opens lines of them.
+
+Not wanted (the learner's words): "some shit songs". No bundled sample songs, no folk songs, no "starter pack". Every
+song is one the learner chose.
+
+## 2. The idea in one paragraph
+
+A **song** is a page of lyrics. A word you don't know yet is a **black bar** over its place in the line; a line is
+**open** when none of its words is barred. **Scroll** is a vertical feed of cards; each card is one word that would open
+lines of your songs (the word that opens the most lines, chorus first). You answer, the bars over that word lift, and
+the line you have sung along to becomes readable. The page of the song *is* the progress: no bar, count or percentage.
+
+## 3. Where songs come from (copyright)
+
+- **Not bundled, never committed.** Lyrics are fetched on the learner's own request from **LRCLIB** (lrclib.net: free,
+  open, no account; the reader uses it too, docs/pc-reader.md 4.6) and cached on the device, like the reader's cache.
+- Checked 20 Dec 2026 (metadata only, no lyrics read): LRCLIB has TWICE "Candy Pop", "Wake Me Up", "Fanfare",
+  "Perfect World", "Doughnut" with synced lyrics. Coverage of any one song is not guaranteed, so two fallbacks:
+  **paste** the lyrics, or **photograph** them (`PhotoTextButton`, the Words-from-a-photo path).
+- Songs are **device-local**: a table in `user.db` like `device_state` (never backed up, never synced, not in
+  `mergeSnapshots`). Backup format, sync and `MEMORY_RULE` are untouched. Losing them costs a re-search; what the learner
+  *learned* (My words, known marks, cards) is ordinary data and travels as usual.
+- Only the song's artist, title and LRCLIB id are ever stored beside the text; lyrics never appear in an export.
+- Mixed-language songs (TWICE has Korean and English lines): only lines with kana or kanji take part; others are shown
+  quietly and never barred.
+
+## 4. How it is fun (the design)
+
+1. **A goal you feel.** Pin a song ("Now learning"). Scroll leans on it. The song page shows it as lyrics, not a score.
+2. **The hook first.** Repeated lines (the chorus) count by how often they repeat, so the first words you learn open the
+   part you already sing. A line with exactly one barred word ("one word away") is the best card: learn it, line opens.
+3. **Instant payoff, honest memory.** A word counts as readable the moment it is *learning* (kept to My words, so
+   flashcards take over) or *known*. Learning words are drawn with a dotted underline ("wet ink"); the dots turn solid
+   when the word is really held (`KNOWN_STABILITY`). The line opens now; the page tells the truth over the weeks.
+4. **One moment per screen** (ui-standard 11): when a line opens, its bars lift in one 420 ms fade, one Success haptic.
+   Nothing else on the screen moves. Reduce Motion: shown open at once.
+5. **Not one card type.** The feed mixes (a) *Key card*: the word, the song line around it with other bars; (b) *Close
+   call*: a one-bar line, pick the missing word from three of the song's own words; (c) *Read it*: an open line, clear
+   with furigana, tap to hear it (`utils/speech.ts`); (d) *Kanji in this song*: a started kanji, its reading as used
+   in the line. When songs run out, Tatoeba sentences and saved lines (anime, from the reader) fill in. No AI text ever
+   (CLAUDE.md); no translation on the phone, so meanings are word glosses, never a translated line.
+6. **No pressure.** No streak, timer, count-down or "you missed". The feed never ends; stopping costs nothing.
+7. **Sing along (phase 3).** LRCLIB lyrics are time-synced. Start the song in Apple Music, tap Start at the same
+   moment; lines scroll on the clock, open lines clear with furigana, barred lines barred. Nudge ±0.5 s, or tap a line
+   when the song reaches it (the reader has the same tools, `reader/src/lyrics/offset.ts`). No audio plays in the app.
+8. **Anime.** Opening songs go through the same path. Lines saved from episodes (`mined_sentences`, source kinds in
+   `utils/savedLines.ts`) can open lines of a "show page" the same way (phase 4).
+
+## 5. Flow and UI
+
+- **Words → Yours → Songs** (a row beside My words, Lists, Saved lines). Empty state: one line and a search field.
+- **Add a song**: search "artist title" → LRCLIB results (length shown, synced ones first) → pick → fetched, split into
+  lines, broken down (rules.md 13: sung readings, poetic forms), cached. Fallbacks "Paste lyrics" and "From a photo".
+- **Song page** (`app/(tabs)/words/songs/[id].tsx`): the lyrics, one line per row, furigana per the learner's setting,
+  open lines clear, barred words as ink-grey bars the width of the word, learning words dotted. Tap a bar = word sheet;
+  a **Scroll** button (the one filled primary) starts the feed on this song; pin lives in the header menu.
+- **Scroll** (`app/scroll.tsx`, started from the Review tab's quiet row and from a song): full-screen cards, swipe up =
+  next. Every gesture has a button (ui-standard 10): under the card **Know it** / **Show me**; on Show me the card
+  reveals reading and gloss, with **Keep** (adds to My words and to a list named "Artist · Title", so Practice can take
+  "this song") and **Skip**. Know it sets the learner's own known mark (`setWordKnown`).
+- Copy: labels name ("Songs", "Scroll", "Know it", "Show me", "Keep"), no intros, how it works behind a `?`.
+  Colour: indigo for the screen's kind (audio/active); vermilion only for a miss (a wrong Close call), as everywhere.
+- **Music on the phone** (decide after the prototypes): the official video can play inside the app through a YouTube
+  embed in a web view (`react-native-webview`, no native code of ours), which gives real playback time, so B's line
+  clips and C's game work on the phone too. Without it the phone is text-only and the PC reader is the place to listen.
+- Today: optionally one quiet row "Candy Pop · 2 lines to open" that opens Scroll (a count of what to do, not praise).
+
+## 6. Logic (all pure, tested)
+
+- `utils/lrc.ts`: parse LRC and plain lyrics. `reader/src/lyrics/lrc.ts` exists; if it is pure it moves to `utils/`
+  and the reader imports it back (KanjiApp never imports from `reader/`). Keep the reader's tests green.
+- `utils/songLines.ts`: lines → pieces (word ids, readings, `sung` hints) from the existing breakdown; Japanese-line test.
+- `utils/songUnlock.ts` (pure; knowledge map in, plan out):
+  - line state: `open` (all words known or learning), `near` (one barred word), `locked`;
+  - repeats merged: a line's weight is its repeat count;
+  - word score = Σ over lines it bars: `weight / (barredWordsInLine)`, so one-word-away and chorus lines win;
+  - `rankKeyWords(songs, knowledge)` returns the feed's key cards; deterministic (a seed, never `Math.random` in utils).
+- `services/db/songs.ts`: table `songs` (id, lrclib_id, artist, title, duration, plain, synced, lines_json, added_at,
+  pinned), created on demand like `device_state`; `getSongKnowledge` through `getWordKnowledge`.
+- `services/lrclib.ts` (network, installed app): search and get by id; generic client name, nothing about the learner sent.
+- The feed builder `utils/scrollFeed.ts` interleaves card types from the plan, then fills from sentences and saved lines.
+
+## 7. Steps (each ends with `npm test`, typecheck, lint; one commit each)
+
+| # | Step | Done when |
+|---|---|---|
+| S1 | `utils/lrc.ts` (shared with the reader), `songLines.ts`, `songUnlock.ts` + tests | rule-level tests: positives and negatives for open / near / locked, repeats, mixed-language lines; fixtures are invented lines, never real lyrics |
+| S2 | `songs` table, `services/db/songs.ts`, `services/lrclib.ts`, integration test against the built `dict.db` | a pasted song breaks down; a restore and a backup round trip leave `songs` alone (`backupRoundTrip` stays green) |
+| S3 | Songs row, add flow, song page with bars and dotted words | the learner pastes or searches a TWICE song and sees bars |
+| S4 | Scroll: key cards, Know it / Show me / Keep, the opening moment | one chorus line opens in one session |
+| S5 | Close call, Read it, Kanji cards; filler from sentences / saved lines | feed never runs dry |
+| S6 | Sing along | lines follow a song started by hand |
+| S7 | Show pages from saved lines (anime) | |
+
+Each step bumps nothing until a build is installed; then `expo.version` in `app.json` and `package.json` (2.26.2 now,
+so 2.27.0 for S3-S4). Doc follow-ups when built: a rules.md item, README row, work-plan line.
+
+## 8. Open questions for the learner
+
+1. Is **Know it** trusted as said, or should it ask the meaning first (slower, honest)? Plan: trusted, and a wrong Close
+   call takes the mark back.
+2. A **sound** for a line opening (the app has none today)? Plan: none in S4; decide after trying it.
+3. Does a Scroll session count as a **study day** for Tama's journey? Plan: no (nothing is logged); Keep's flashcards do.
+
+## 9. Three PC prototypes (to judge before S1)
+
+Goal: the learner sees three *different* ways to make this fun, in their own Chrome on the PC, and says which one (or
+which parts) to build for the phone. They are **throwaway**: plain HTML, CSS and JS, no framework, no app code changed,
+nothing shipped. Planner: the main session (this plan and the briefs). Builder: Sonnet subagents, one step each, with a
+full brief (memory: subagent thrift). No agent runs a Chrome (memory: no agent Chrome runs); the builder checks with
+`node --check`, a Node test of the pure logic, and a file-size look; **the learner opens the pages and judges**.
+
+**Reviewed and changed, 20 Dec 2026** (before any page was built): the first C (a clock started by hand) was a worse copy
+of what Onigi Reader already does beside Apple Music and YouTube, and none of the three played music. Now the songs
+**play**: the official video through the YouTube embed, whose player gives the real time, so nothing is synced by hand
+(only an offset for a video's intro). B became content first (a line playing, with its bars) instead of self-report
+cards, C became a game, and A got a first look that clears the words the learner already knows.
+
+**Fun pass, 20 Dec 2026** (the learner: "FUN", twice). In the prototypes the phone's calm rules (no score, no combo, no
+progress meter, no sound, one quiet moment) are **deliberately off**: opening a line plays that line from the video and
+breaks its bars into ink; A has a song meter with milestones and a chorus unlock; B has song rings, "+1 line" and a
+timed Close call (with Relax); C scores like a rhythm game (Perfect / Great / Good, combo, Fever, rank, best per song).
+Sounds are synthesised (WebAudio), quiet under the music, with a toggle. What the learner likes here decides which
+calm rules (ui-standard-phone 1, 9, 11; "no combo badge") change for the phone. What stays: no coins, shops or plants,
+no AI text, Reduce Motion, everything works without a video.
+
+### 9.1 Shared ground
+
+- Folder `prototypes/songs/` (ignored by lint, typecheck and Jest; plain `.js` + `.html`). `prototypes/songs/data/` is
+  in `.gitignore`: **lyrics never enter git**.
+- **P0, the data builder** `scripts/prototypes/songsData.js`: `node scripts/prototypes/songsData.js "TWICE Candy Pop"
+  [--pick N] [--backup <backup.json>]`. It searches LRCLIB (the plan's 3, no account, generic client name), takes the
+  synced lyrics, runs each Japanese line through the project's breakdown against the built `dict.db` (the way the
+  integration tests open it), and writes `data/<slug>.js` as `window.SONGS[slug] = {...}`: lines with time, pieces
+  (surface, reading, word id, a short gloss, `sung` hint) and a repeat count. The learner's known words come from their
+  own backup file (known = card stability at least `KNOWN_STABILITY`, My words = learning, marks from `word_states`);
+  with no `--backup` nothing is known. `.js`, not `.json`, so the pages open from `file://` without a server.
+- **Shared state** `shared.js`: `localStorage` holds the learner's taps (Know it / Keep), so a word learned in one
+  prototype is open in the other two. A "Reset" link clears it. The unlock rules are **one** pure module
+  `unlock.js` (open / near / locked, repeats, key-word score, section 6), with a Node test, used by all three.
+- Real lines only: no invented lyrics in data; test fixtures are invented lines, never real lyrics.
+- Look: paper and ink like the app (`constants/colors.ts` values copied, Mincho headword), no sparkles, one moment per
+  screen, Reduce Motion honoured (`prefers-reduced-motion`). They must still *feel* like something: judged on feel.
+
+### 9.2 Music in the prototypes
+
+- **Served, not opened from a file**: `npm run proto:songs-serve` (a tiny Node static server, no dependency) serves
+  `prototypes/songs/` on `http://localhost:5178`; the YouTube embed refuses `file://`.
+- **`player.js`** wraps the YouTube IFrame API: the learner pastes the official video's link once per song (kept in
+  `localStorage`); the player's own time drives everything. One **offset** per song (the video's intro against the
+  audio release the LRC was timed to), set with ± 0.5 s or "this line is now". Without a link every page still works
+  as text.
+
+### 9.3 The three
+
+**A. The song page** (`a-page.html`). *Bet: the fun is the page of a song you love revealing itself.*
+- **First look** (once per song): the song's barred words as a grid of chips; tap the ones you already know, Done.
+  This is the cold start: the learner knows many basic words that have no flashcard.
+- Then the lyrics: barred words as ink bars the width of the word, learning words dotted, open lines clear with
+  furigana; the chorus marked by a thin rule at the left. Tap a bar: a small card (reading, gloss, Know it, Keep).
+  When a line opens, its bars lift in one ink-fade. Tap a line's time to play that line from the video.
+- Judge: does opening lines feel good? Is the first look quick enough?
+
+**B. Scroll** (`b-scroll.html`). *Bet: doomscrolling, but every card is a line of your songs.*
+- A phone-shaped column; one **line** per card, best lines first (one word away, then chorus). The card plays its
+  line from the video (a 4-8 s clip) as it comes in, text large, bars over the words you don't know. Tap a bar to
+  see the word and Keep it. Swipe or ↓ for the next. Every few cards one **Close call** (a one-bar line: pick the
+  missing word from three of the song's words) and now and then a **Read it** card (an open line, nothing to do).
+- No end, no count, no streak. Judge: does it hold you? With sound, is it better than without?
+
+**C. Gap game** (`c-game.html`). *Bet: a real game, with the song playing.* Like LyricsTraining:
+- The video plays with the lyrics under it. In each line one word is a gap: a word you are learning or nearly know,
+  from the plan. Pick it from four of the song's words (keys 1-4) before the line ends.
+- **Wait for me** (on by default): the video pauses at the end of a line until you answer, so there is no timer you
+  cannot turn off. A miss shows the word in vermilion and the song goes on.
+- Levels are just how many gaps per line (one; every barred word). At the end: the seal, then the words you missed,
+  each with Keep. No points, no combo (the learner's rules; ask in judging whether a game wants a score).
+- Judge: is it fun? Is it too hard with TWICE's speed?
+
+All three share `unlock.js` (the rules) and `shared.js` (taps in `localStorage`, so a word kept in one is open in all).
+
+### 9.4 Steps for Sonnet (P0, P0b, P0c first or alongside; P1-P3 in parallel, different files; P4 last)
+
+| # | Step | Check |
+|---|---|---|
+| P0 | `scripts/prototypes/songsData.js` (LRCLIB + the breakdown in a Jest eval, `known.js` from the backup) | runs for three TWICE songs; summaries printed |
+| P0b | `unlock.js`, `shared.js`, their `*.nodetest.js`; `prototypes/` out of lint and Jest | `npm run proto:songs-test` |
+| P0c | `player.js`, `scripts/prototypes/serve.js`, `npm run proto:songs-serve` | Node test of the offset and clip maths |
+| P1 | `a-page.html` / `.js` / `.css` | `node --check`; first-look logic in a Node test |
+| P2 | `b-scroll.html` / `.js` / `.css`, `b-feed.js` | feed order and card mix in a Node test |
+| P3 | `c-game.html` / `.js` / `.css`, `c-gaps.js` | gap choice and distractors in a Node test |
+| P4 | `index.html`: the three, the songs, video links, Reset, the judging questions | the learner opens it |
+
+After P4 the **learner judges** (a few minutes each, with the music on). Outcomes: keep one, merge (A's page with
+B's feed and C as its game is likely), or drop the idea. Then S1 of section 7 starts, with the winner as its brief.
+If the winner needs the music, it may be built **in Onigi Reader first** (the PC already plays the songs), and the
+phone follows with the web-view embed (section 5).
+
+### 9.5 Risks to watch
+
+- The breakdown on song lines is rough (sung readings, fragments, dropped particles; rules.md 13): the prototypes show
+  how rough, which is itself a result. Unknown pieces (names, English, misreads) are never barred: they never block a
+  line, and P0 prints how many there are.
+- LRCLIB may have no entry, or only a Korean version, for a song: P0 reports it and the learner pastes lyrics.
+- An official video can forbid embedding: the page says so and stays text-only.
+- Known words come from the learner's backup; it is read, never written back, and never printed.
+
+## 10. Decisions after the prototypes (20 Dec 2026)
+
+- **A (the song page) is dropped** as its own screen: the learner found no purpose in it. Its good parts live on in B
+  (saved words, the line opening up) and C (readable % on the end screen).
+- **B (lyric reels) and C (gap game) are both built, on the phone first.** B is the one the learner is most excited
+  about. Both play the official video through a YouTube embed in a web view; both share one pool of saved words
+  (saved = learning = My words, so flashcards take over).
+- **FUN is the motto for this feature, and the app as a whole should be livelier.** The calm rules of
+  `ui-standard-phone.md` (no score, no combo, one quiet moment, no sound, no progress praise) are to be rewritten for
+  this, not just bent for Songs: a separate step that proposes the new rules to the learner before any screen changes.
+  What stays: no coins, shops or plants; no AI text in drills or games; Reduce Motion; vermilion for a miss.
+- **Video link on the phone:** not decided yet; the default is a one-tap "Use the copied link" when adding a song
+  (YouTube app → Share → Copy link), automatic search later if pasting is a chore.
+- **Known rough edges to fix in the real build:** slang and sung forms in the breakdown (それな glossed as "that / don't"),
+  YouTube's own pause badge inside the embed, music-video intro offsets.

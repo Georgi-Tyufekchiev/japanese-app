@@ -66,3 +66,4 @@ docs/vocabulary/*.md
 .agents/
 .claude/skills/
 skills-lock.json
+prototypes/songs/data/

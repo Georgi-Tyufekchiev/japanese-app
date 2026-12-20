@@ -7,7 +7,7 @@ module.exports = defineConfig([
   expoConfig,
   {
     // Onigi Reader has its own ESLint run (reader/eslint.config.js).
-    ignores: ['dist/*', '.expo/*', '.etl-cache/*', 'reader/*'],
+    ignores: ['dist/*', '.expo/*', '.etl-cache/*', 'reader/*', 'prototypes/*'],
   },
   {
     files: ['**/__tests__/**'],

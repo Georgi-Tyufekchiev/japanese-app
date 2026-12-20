@@ -63,6 +63,7 @@
     "breakdown:eval": "jest --testMatch \"**/__eval__/*.eval.js\"",
     "breakdown:snapshot": "node scripts/breakdownSnapshot.js",
     "breakdown:diff": "node scripts/breakdownDiff.js",
+    "proto:songs-data": "node scripts/prototypes/songsData.js",
     "examples:eval": "jest --testMatch \"**/scripts/examples-eval.js\"",
     "grammar:furigana": "jest --testMatch \"**/scripts/grammar-furigana.js\"",
     "db:bench": "node scripts/db-bench.js",
@@ -72,6 +73,8 @@
     "grammar:drill-pool": "node scripts/grammar-drill-pool.js",
     "grammar:drill-eval": "node scripts/grammar-drill-eval.js",
     "test": "jest",
+    "proto:songs-test": "node --test \"prototypes/songs/*.nodetest.js\"",
+    "proto:songs-serve": "node scripts/prototypes/serve.js",
     "reader:dev": "npm --prefix reader run dev",
     "reader:build": "npm --prefix reader run build",
     "reader:test": "npm --prefix reader run test",
@@ -85,7 +88,8 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "<rootDir>/reader/",
-      "<rootDir>/.private/"
+      "<rootDir>/.private/",
+      "<rootDir>/prototypes/"
     ],
     "modulePathIgnorePatterns": [
       "<rootDir>/reader/"

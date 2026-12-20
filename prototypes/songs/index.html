@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Songs</title>
+<link rel="stylesheet" href="index.css">
+</head>
+<body>
+<main class="hub">
+  <header class="hub-head">
+    <h1 class="hub-title">Songs</h1>
+    <p class="hub-sub">Two ways to make a song fun. Open each, then say what you felt.</p>
+  </header>
+
+  <section class="cards" aria-label="The prototypes">
+    <article class="proto proto-b">
+      <a class="proto-link" href="b-scroll.html" id="link-b">
+        <span class="proto-mark" aria-hidden="true">B</span>
+        <span class="proto-name">B <span class="dot">&middot;</span> Scroll</span>
+        <span class="proto-bet">Lyric reels: watch a line, read it, tap what you do not understand.</span>
+      </a>
+      <ul class="proto-qs">
+        <li>Does it hold you?</li>
+        <li>Is tapping a word to save it useful?</li>
+        <li>Is the quiz fun with the video?</li>
+      </ul>
+      <label class="note-label" for="note-b">Notes on B</label>
+      <textarea class="note" id="note-b" rows="3" data-key="b"></textarea>
+    </article>
+
+    <article class="proto proto-c">
+      <a class="proto-link" href="c-game.html" id="link-c">
+        <span class="proto-mark" aria-hidden="true">C</span>
+        <span class="proto-name">C <span class="dot">&middot;</span> Gap game</span>
+        <span class="proto-bet">A real game, with the song playing.</span>
+      </a>
+      <ul class="proto-qs">
+        <li>Is it fun with the music?</li>
+        <li>Too fast?</li>
+        <li>Does a game want a score?</li>
+      </ul>
+      <label class="note-label" for="note-c">Notes on C</label>
+      <textarea class="note" id="note-c" rows="3" data-key="c"></textarea>
+    </article>
+  </section>
+
+  <div class="actions">
+    <button type="button" class="btn btn-main" id="copy-notes">Copy notes</button>
+    <span class="copy-status" id="copy-status" role="status" aria-live="polite"></span>
+  </div>
+
+  <section class="songs" aria-labelledby="songs-h">
+    <h2 id="songs-h" class="section-h">Your songs</h2>
+    <div id="songs-body"></div>
+    <p class="quiet">Add a song: <code>npm run proto:songs-data -- "TWICE Candy Pop"</code></p>
+  </section>
+
+  <footer class="hub-foot">
+    <button type="button" class="btn btn-quiet" id="reset">Reset</button>
+  </footer>
+</main>
+
+<script src="shared.js"></script>
+<script src="unlock.js"></script>
+<script src="player.js"></script>
+<script src="index.js"></script>
+</body>
+</html>
