@@ -7,7 +7,7 @@ Read the item for the area you change before changing it. Numbered items are cit
 
 ### 1. Native code
 
-Native code: only the local modules `modules/kanji-widget`, `modules/kanji-input`, `modules/kanji-sync` and the widget extension `targets/widget`, loaded with `requireOptionalNativeModule`; the code must still load and run without them (the tests and Onigi Reader's shared code), but the installed app is the one that matters. Native code only collects input or shows output; logic stays in TypeScript (the PC reader shares it). No new app extensions: SideStore + app + widget fill the free account's 3 slots. `expo prebuild` output is never committed.
+Native code: only the local modules `modules/kanji-widget`, `modules/kanji-input`, `modules/kanji-sync`, `modules/kanji-translate` (Apple on-device translation of song lines, docs/songs.md 14) and the widget extension `targets/widget`, loaded with `requireOptionalNativeModule`; the code must still load and run without them (the tests and Onigi Reader's shared code), but the installed app is the one that matters. Native code only collects input or shows output; logic stays in TypeScript (the PC reader shares it). No new app extensions: SideStore + app + widget fill the free account's 3 slots. `expo prebuild` output is never committed.
 
 ### 2. Databases
 

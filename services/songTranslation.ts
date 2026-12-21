@@ -1,17 +1,19 @@
 /**
  * Getting a song's line translation (docs/songs.md 14): LyricsTranslate first, Color Coded Lyrics as the fallback, or a
  * pasted page. Each one's pairs are fitted to the song's lines (`alignTranslation`) and kept in `song_translations`.
- * The learner's request starts every fetch; nothing about the learner is sent.
+ * The learner's request starts every fetch; nothing about the learner is sent. A song with no human translation gets
+ * Apple's on-device one instead when the phone has it (`source: 'machine'`, marked ✦); a human one found later replaces it.
  */
 import { alignTranslation, parsePastedTranslation, pairsFromColumns, type Alignment, type AlignSongLine, type LinePair, type PasteShape } from '../utils/lyricTranslation';
 import { getSong, type Song } from './db/songs';
 import { loadReelSong } from './db/songImport';
-import { setSongTranslation, type TranslationSource } from './db/songTranslations';
+import { getSongTranslation, setSongTranslation, type TranslationSource } from './db/songTranslations';
 import { findCclCandidates, getCclPost, type CclOptions } from './ccl';
 import { findLyricsTranslateSongs, getLyricsTranslatePage, getTranslationLinks } from './lyricstranslate';
 import { SourceError, type SourceErrorCode } from './lyricSources';
+import { machineTranslate, machineTranslationAvailability } from '../modules/kanji-translate/src';
 
-export type FetchSource = 'lyricstranslate' | 'ccl';
+export type FetchSource = 'lyricstranslate' | 'ccl' | 'machine';
 
 /** `ref` picks a page: a LyricsTranslate translation page address, or a Color Coded Lyrics post id. */
 export interface TranslationChoice {
@@ -21,7 +23,14 @@ export interface TranslationChoice {
 
 export type TranslationResult =
   | { status: 'ok'; source: TranslationSource; matched: number; total: number; url: string | null; title: string | null; shape?: PasteShape }
-  | { status: 'no-song' | 'no-match' | Exclude<SourceErrorCode, 'not-found'> };
+  | { status: 'no-song' | 'no-match' | Exclude<SourceErrorCode, 'not-found'> }
+  /** No human translation, and Apple's Japanese and English are not on the phone yet (Settings, to download them). */
+  | { status: 'machine-not-downloaded' }
+  /** Machine translation was asked for and cannot be done here (iOS before 26, or it failed). */
+  | { status: 'machine-unavailable' };
+
+/** The statuses of a human lookup that found nothing (so a machine translation may stand in), not a failure to reach the site. */
+const NOTHING_FOUND: readonly string[] = ['no-match', 'no-translation'];
 
 /** A page is good enough to stop looking when this share of the song's Japanese lines got a translation. */
 const GOOD_SHARE = 0.5;
@@ -111,17 +120,66 @@ const errorStatus = (error: unknown): Exclude<SourceErrorCode, 'not-found'> | 'n
   return 'bad-response';
 };
 
+/** The credit stored with a machine translation. */
+export const MACHINE_TITLE = 'Apple Translation';
+
+/** The English of the song's distinct Japanese lines (repeats share one), by Apple on the device. */
+async function machineAlignment(loaded: Loaded): Promise<Alignment | null> {
+  const japanese = loaded.lines.filter((l) => l.jp);
+  if (japanese.length === 0) return null;
+  const texts = new Map<number, string>();
+  for (const line of japanese) if (!texts.has(line.firstIndex)) texts.set(line.firstIndex, line.text);
+  const keys = [...texts.keys()];
+  const english = await machineTranslate(keys.map((k) => texts.get(k) ?? ''));
+  const byKey = new Map<number, string>();
+  keys.forEach((k, n) => {
+    const text = english[n]?.trim();
+    if (text) byKey.set(k, text);
+  });
+  const byLine = new Map<number, string>();
+  for (const line of japanese) {
+    const text = byKey.get(line.firstIndex);
+    if (text) byLine.set(line.i, text);
+  }
+  return { byLine, matched: byLine.size, total: japanese.length };
+}
+
+/**
+ * Apple's on-device translation of the song, stored as `machine`; 'unsupported' when the phone cannot (no iOS 26, or it
+ * failed), 'machine-not-downloaded' when Japanese and English are not on the phone yet.
+ */
+async function tryMachine(loaded: Loaded, songId: number): Promise<TranslationResult | { status: 'unsupported' }> {
+  const availability = await machineTranslationAvailability();
+  if (availability === 'unsupported') return { status: 'unsupported' };
+  if (availability === 'supported') return { status: 'machine-not-downloaded' };
+  try {
+    const alignment = await machineAlignment(loaded);
+    if (!alignment || alignment.matched === 0) return { status: 'unsupported' };
+    await store(songId, 'machine', null, MACHINE_TITLE, alignment);
+    return { status: 'ok', source: 'machine', matched: alignment.matched, total: alignment.total, url: null, title: MACHINE_TITLE };
+  } catch {
+    return { status: 'unsupported' };
+  }
+}
+
 /**
  * Finds and stores the translation of a song. Without a `choice` LyricsTranslate is tried first and Color Coded Lyrics
  * when that finds nothing good (the better of the two is kept); a `choice` uses that source only, and its `ref` that
- * one page (another English version, or the other site).
+ * one page (another English version, or the other site). When both find nothing (not when a site could not be reached)
+ * and the song has no translation yet, Apple's on-device one stands in; `{ source: 'machine' }` asks for it directly.
+ * A machine translation never replaces a human one, and a human one found later replaces a machine one.
  */
 export async function fetchTranslationForSong(songId: number, choice?: TranslationChoice, options: CclOptions = {}): Promise<TranslationResult> {
   const loaded = await load(songId);
   if (!loaded) return { status: 'no-song' };
-  const order: FetchSource[] = choice ? [choice.source] : ['lyricstranslate', 'ccl'];
+  if (choice?.source === 'machine') {
+    const machine = await tryMachine(loaded, songId);
+    return machine.status === 'unsupported' ? { status: 'machine-unavailable' } : machine;
+  }
+  const order: Exclude<FetchSource, 'machine'>[] = choice ? [choice.source] : ['lyricstranslate', 'ccl'];
   let best: Found | null = null;
   let failure: unknown = null;
+  let unreachable = false;
   for (const source of order) {
     try {
       const found = source === 'lyricstranslate' ? await tryLyricsTranslate(loaded, choice?.ref, options) : await tryCcl(loaded, choice?.ref, options);
@@ -129,12 +187,19 @@ export async function fetchTranslationForSong(songId: number, choice?: Translati
       if (share(found) >= GOOD_SHARE) break;
     } catch (error) {
       failure = error;
+      if (error instanceof SourceError && error.code !== 'not-found' && error.code !== 'no-translation') unreachable = true;
       if (error instanceof SourceError && error.code === 'offline') break;
     }
   }
   if (!best || best.alignment.matched === 0) {
     // A source that answered with a page that matches no line is a miss, not "no translation" of the song.
-    return { status: best ? 'no-match' : failure ? errorStatus(failure) : 'no-match' };
+    const missed: TranslationResult = { status: best ? 'no-match' : failure ? errorStatus(failure) : 'no-match' };
+    if (choice || unreachable || !NOTHING_FOUND.includes(missed.status)) return missed;
+    // Both sites knew nothing of the song. Without any translation yet, Apple's stands in (an earlier one of either kind stays).
+    const earlier = await getSongTranslation(songId).catch(() => null);
+    if (earlier) return missed;
+    const machine = await tryMachine(loaded, songId);
+    return machine.status === 'unsupported' ? missed : machine;
   }
   await store(songId, best.source, best.url, best.title, best.alignment);
   return { status: 'ok', source: best.source, matched: best.alignment.matched, total: best.alignment.total, url: best.url, title: best.title };

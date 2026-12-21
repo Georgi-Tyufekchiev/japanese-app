@@ -80,7 +80,8 @@ async function loadBoot(songId: number | undefined): Promise<Loaded> {
   const found = await Promise.all(songs.map((s) => getSongTranslation(s.songId).catch(() => null)));
   songs.forEach((s, n) => {
     const t = found[n];
-    if (t && Object.keys(t.lines).length > 0) translations.set(s.songId, t.lines);
+    // A machine translation (✦) never reaches the game (docs/songs.md 14).
+    if (t && t.source !== 'machine' && Object.keys(t.lines).length > 0) translations.set(s.songId, t.lines);
   });
   const has = (id: number | null | undefined): id is number => id != null && songs.some((s) => s.songId === id);
   const selectedId = has(songId) ? songId : has(last) ? last : songs[0].songId;

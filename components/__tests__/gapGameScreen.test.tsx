@@ -584,6 +584,24 @@ describe('Gap game translations', () => {
     expect(card.props.accessibilityLabel).toContain('Invented sky line');
   });
 
+  it('a machine translation never reaches the game', async () => {
+    translations.getSongTranslation.mockImplementation(async (id: number) =>
+      id === 1
+        ? { songId: 1, source: 'machine', url: null, title: 'Apple Translation', lines: { 0: 'Invented sky line' }, matched: 1, total: 1, fetchedAt: '2026-12-21T00:00:00.000Z' }
+        : null,
+    );
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    await press(root, 'あおぞら');
+    now += 1000;
+    await wait(420);
+    const [card] = all(root, (n) => n.props.accessibilityHint === 'Closes the word');
+    expect(texts(card)).toContain('blue sky');
+    expect(texts(card)).not.toContain('Invented sky line');
+    expect(card.props.accessibilityLabel).not.toContain('Invented sky line');
+  });
+
   it('a song without a translation has a word card as before', async () => {
     const root = await mount();
     await press(root, 'Play');

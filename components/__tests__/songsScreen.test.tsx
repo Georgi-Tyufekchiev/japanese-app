@@ -50,13 +50,15 @@ jest.mock('@/services/db/songImport', () => ({
   },
 }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
-jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), getSongTranslation: jest.fn(), deleteSongTranslation: jest.fn() }));
+jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), getSongTranslation: jest.fn(), deleteSongTranslation: jest.fn() }));
+jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
 jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn(), listTranslationOptions: jest.fn(), pasteTranslationForSong: jest.fn() }));
 jest.mock('@/services/songStarter', () => ({ loadStarter: jest.fn() }));
 
 const songs = jest.requireMock('@/services/db/songs') as { listSongs: jest.Mock; deleteSong: jest.Mock; setSongVideo: jest.Mock };
 const imports = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock; importSong: jest.Mock; SongImportError: new () => Error };
-const stored = jest.requireMock('@/services/db/songTranslations') as Record<'songsWithTranslation' | 'getSongTranslation' | 'deleteSongTranslation', jest.Mock>;
+const stored = jest.requireMock('@/services/db/songTranslations') as Record<'songsWithTranslation' | 'songsWithMachineTranslation' | 'getSongTranslation' | 'deleteSongTranslation', jest.Mock>;
+const machine = jest.requireMock('../../modules/kanji-translate/src') as { machineTranslationAvailability: jest.Mock };
 const translation = jest.requireMock('@/services/songTranslation') as Record<'fetchTranslationForSong' | 'listTranslationOptions' | 'pasteTranslationForSong', jest.Mock>;
 const starterModule = jest.requireMock('@/services/songStarter') as { loadStarter: jest.Mock };
 const Clipboard = jest.requireMock('expo-clipboard') as { getStringAsync: jest.Mock };
@@ -128,6 +130,8 @@ beforeEach(() => {
   songs.setSongVideo.mockReset().mockResolvedValue(undefined);
   states.getWordKnowledge.mockReset().mockResolvedValue(new Map());
   stored.songsWithTranslation.mockReset().mockResolvedValue(new Set());
+  stored.songsWithMachineTranslation.mockReset().mockResolvedValue(new Set());
+  machine.machineTranslationAvailability.mockReset().mockResolvedValue('unsupported');
   stored.getSongTranslation.mockReset().mockResolvedValue(null);
   stored.deleteSongTranslation.mockReset().mockResolvedValue(undefined);
   translation.fetchTranslationForSong.mockReset();
@@ -239,6 +243,46 @@ describe('Songs: the EN tag', () => {
     expect(texts(root)).toContain('0 new words · EN');
     expect(texts(root)).toContain('0 new words');
     expect(button(root, 'Candy Pop, TWICE, 0 new words, English translation')).toBeDefined();
+  });
+});
+
+describe('Songs: machine translations', () => {
+  it('a machine translation shows EN with an amber ✦, and the song is looked up again by Find translations', async () => {
+    songs.listSongs.mockResolvedValue([song({})]);
+    stored.songsWithTranslation.mockResolvedValue(new Set([1]));
+    stored.songsWithMachineTranslation.mockResolvedValue(new Set([1]));
+    const root = await mount();
+    expect(texts(root)).toEqual(expect.arrayContaining(['0 new words · EN', ' ✦']));
+    expect(button(root, 'Candy Pop, TWICE, 0 new words, English machine translation')).toBeDefined();
+    expect(button(root, 'Find translations, 1 without')).toBeDefined();
+  });
+
+  async function openSheet() {
+    songs.listSongs.mockResolvedValue([song({})]);
+    const root = await mount();
+    await press(root, 'Candy Pop menu');
+    await press(root, 'Translation');
+    return root;
+  }
+
+  it('offers Machine translation only when the phone has it and no translation exists', async () => {
+    const without = await openSheet();
+    expect(texts(without)).not.toContain('Machine translation');
+    machine.machineTranslationAvailability.mockResolvedValue('supported');
+    const offered = await openSheet();
+    expect(texts(offered)).toContain('Machine translation');
+    translation.fetchTranslationForSong.mockResolvedValue({ status: 'machine-not-downloaded' });
+    await pressAsync(offered, 'Machine translation');
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledWith(1, { source: 'machine' });
+    expect(texts(offered)).toContain('For a machine translation, download Japanese and English in Settings › Apps › Translate');
+  });
+
+  it('the sheet marks a stored machine translation ✦ and leaves the button out', async () => {
+    machine.machineTranslationAvailability.mockResolvedValue('installed');
+    stored.getSongTranslation.mockResolvedValue(row(3, 4, { source: 'machine', url: null, title: 'Apple Translation' }));
+    const root = await openSheet();
+    expect(texts(root)).toEqual(expect.arrayContaining(['Machine translation ', '✦', 'Apple · 3 / 4 lines']));
+    expect(button(root, 'Find')).toBeDefined();
   });
 });
 

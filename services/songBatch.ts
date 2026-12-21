@@ -16,6 +16,8 @@ export const TRANSLATION_GAP_MS = 3000;
 export const LYRICS_GAP_MS = 500;
 
 export const BUSY_MESSAGE = 'LyricsTranslate is busy — try again later';
+/** Apple's translation needs its languages on the phone (docs/songs.md 14). */
+export const MACHINE_DOWNLOAD_MESSAGE = 'For a machine translation, download Japanese and English in Settings › Apps › Translate';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -58,6 +60,8 @@ export interface FindReport {
   busy: boolean;
   offline: boolean;
   cancelled: boolean;
+  /** A song had no human translation, and Apple's Japanese and English are not on the phone. */
+  machineNotDownloaded: boolean;
 }
 
 export interface BatchHooks<P> {
@@ -66,9 +70,12 @@ export interface BatchHooks<P> {
   onProgress?: (progress: P) => void;
 }
 
-/** Finds a translation for each of the songs, one after another; stops when LyricsTranslate is busy or the phone is offline. */
+/**
+ * Finds a translation for each of the songs, one after another; stops when LyricsTranslate is busy or the phone is
+ * offline. A song that has only a machine translation is tried again for a human one (which replaces it).
+ */
 export async function findTranslations(songIds: readonly number[], hooks: BatchHooks<{ index: number; total: number }> = {}): Promise<FindReport> {
-  const report: FindReport = { done: 0, found: 0, busy: false, offline: false, cancelled: false };
+  const report: FindReport = { done: 0, found: 0, busy: false, offline: false, cancelled: false, machineNotDownloaded: false };
   for (let n = 0; n < songIds.length; n += 1) {
     if (hooks.isCancelled?.()) {
       report.cancelled = true;
@@ -90,7 +97,7 @@ export async function findTranslations(songIds: readonly number[], hooks: BatchH
     } else if (result.status === 'offline') {
       report.offline = true;
       break;
-    }
+    } else if (result.status === 'machine-not-downloaded') report.machineNotDownloaded = true;
   }
   return report;
 }

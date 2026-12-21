@@ -53,8 +53,10 @@ export interface ReelCardProps {
   /** The pips of this card's word just filled: they pulse. */
   pulse: boolean;
   onChoose: (index: number) => void;
-  /** The line's translation (a human one, no ✦); null: none, or switched off. A question not answered yet never gets one. */
+  /** The line's translation; null: none, or switched off. A question not answered yet never gets one. */
   translation: string | null;
+  /** The translation is Apple's on-device one: an amber ✦ before it, and never on a quiz or Remember card, even opened. */
+  machine?: boolean;
   /** The credit shown with the translation (in Explain); null: not shown. */
   credit: TranslationCredit | null;
 }
@@ -72,11 +74,11 @@ function ResultTag({ tag }: { tag: 'right' | 'again' }) {
 }
 
 function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | 'again' | null }) {
-  const { card, song, width, height, bottomInset, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse, translation, credit } = props;
+  const { card, song, width, height, bottomInset, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse, translation, credit, machine } = props;
   const status = lineStatus(card.line, knowledge);
   const parts = statusParts(status);
   const name = `${song.artist ? `${song.artist} · ` : ''}${songTitleOnly(song.artist, song.title)}`;
-  const spoken = `${card.line.text}. ${translation ? `${translation}. ` : ''}${name}. ${parts.map((p) => p.text).join(', ')}`;
+  const spoken = `${card.line.text}. ${translation ? `${machine ? 'Machine translation: ' : ''}${translation}. ` : ''}${name}. ${parts.map((p) => p.text).join(', ')}`;
   const onAction = (event: AccessibilityActionEvent) => {
     switch (event.nativeEvent.actionName) {
       case 'next':
@@ -93,6 +95,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
   const translationView = translation ? (
     <View style={[styles.translation, explain && styles.translationAbove]} pointerEvents="box-none">
       <Text style={styles.translationText} maxFontSizeMultiplier={1.3}>
+        {machine ? <Text style={styles.machineMark}>✦ </Text> : null}
         {translation}
       </Text>
       {credit ? (
@@ -174,8 +177,10 @@ function OpenedCardView(props: ReelCardProps & { card: Exclude<FeedCard, LineCar
 export const ReelCard = memo(function ReelCard(props: ReelCardProps) {
   const card = props.card;
   if (card.type === 'line') return <LineCardView {...props} card={card} />;
-  if (props.ui.open) return <OpenedCardView {...props} card={card} />;
-  return <QuestionCardView {...props} card={card} />;
+  // A machine translation is never shown on a quiz or Remember card (docs/songs.md 14), even once it is open.
+  const shown = props.machine && props.translation ? { ...props, translation: null, credit: null } : props;
+  if (props.ui.open) return <OpenedCardView {...shown} card={card} />;
+  return <QuestionCardView {...shown} card={card} />;
 });
 
 const styles = StyleSheet.create({
@@ -223,6 +228,9 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: TRANSLATION_TEXT,
     ...TEXT_SHADOW,
+  },
+  machineMark: {
+    color: R.amberText,
   },
   credit: {
     fontFamily: Fonts.ui,

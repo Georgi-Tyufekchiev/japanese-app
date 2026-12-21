@@ -108,7 +108,7 @@ interface Boot {
   showTranslation: boolean;
 }
 
-const SOURCE_LABEL = { lyricstranslate: 'LyricsTranslate', ccl: 'Color Coded Lyrics', paste: 'pasted' } as const;
+const SOURCE_LABEL = { lyricstranslate: 'LyricsTranslate', ccl: 'Color Coded Lyrics', paste: 'pasted', machine: 'Apple (machine)' } as const;
 
 /** The credit shown with a translation: "Translation: LyricsTranslate", a link when the page is known. */
 const creditOf = (t: SongTranslation): TranslationCredit => ({ label: `Translation: ${SOURCE_LABEL[t.source]}`, url: t.url });
@@ -987,7 +987,10 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     const answerId = item.type !== 'line' ? item.answerPiece.wordId : null;
     // A question not answered yet never shows its line's translation (it would give the answer away).
     const opened = item.type === 'line' || !!ui.get(item)?.open;
-    const translated = opened && (showEn || explain) ? (boot.translations.get(item.slug)?.lines[item.line.i] ?? null) : null;
+    // A machine translation (✦) is for line cards only, never a quiz or Remember card.
+    const own = boot.translations.get(item.slug);
+    const machine = own?.source === 'machine';
+    const translated = opened && (showEn || explain) && !(machine && item.type !== 'line') ? (own?.lines[item.line.i] ?? null) : null;
     const saved = answerId != null && knowledgeOf(knowledge, answerId) === 'learning';
     return (
       <ReelCard
@@ -1028,6 +1031,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   return (
     <View style={styles.root} onLayout={onLayout}>
       <StatusBar style="light" />
+        machine={machine}
       {initialVideoId ? (
         <View style={styles.playerLayer} pointerEvents="none">
           <YouTubePlayer

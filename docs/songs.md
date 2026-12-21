@@ -439,7 +439,8 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
 - **Same rule as the lyrics:** fetched on the phone on the learner's request, cached in a device-local table, never
   bundled, committed or backed up; the source is credited with a link ("Translation: Color Coded Lyrics"). It is a
   human translation, so no ✦. This changes the learner's "no translation on the phone" rule for song lines only,
-  at the learner's request (21 Dec 2026); machine translation stays out.
+  at the learner's request (21 Dec 2026). A machine translation is only the backup below.
+- **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in Explain only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates; unverified until built on a device.
 - **Find:** the artist's category, then its posts matched to the title (Japanese Ver. preferred for a Japanese
   song); the learner confirms the page. On adding a song it is tried at once; **Find translations** on Songs does all
   songs without one. A page without a translation column says so.

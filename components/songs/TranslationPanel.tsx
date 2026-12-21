@@ -7,8 +7,9 @@ import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, 
 import { FilledButton } from '@/components/FilledButton';
 import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { machineTranslationAvailability, type MachineAvailability } from '../../modules/kanji-translate/src';
 import { deleteSongTranslation, getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
-import { BUSY_MESSAGE } from '@/services/songBatch';
+import { BUSY_MESSAGE, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
 import {
   fetchTranslationForSong,
   listTranslationOptions,
@@ -31,14 +32,18 @@ export function translationErrorMessage(status: Exclude<TranslationResult['statu
       return 'Song not found';
     case 'no-translation':
       return 'No English translation found';
+    case 'machine-not-downloaded':
+      return MACHINE_DOWNLOAD_MESSAGE;
+    case 'machine-unavailable':
+      return 'Machine translation needs iOS 26';
     default:
       return 'No translation matched this song';
   }
 }
 
-const SOURCE_NAME = { lyricstranslate: 'LyricsTranslate', ccl: 'Color Coded Lyrics', paste: 'Pasted' } as const;
+const SOURCE_NAME = { lyricstranslate: 'LyricsTranslate', ccl: 'Color Coded Lyrics', paste: 'Pasted', machine: 'Apple' } as const;
 
-/** "LyricsTranslate · 46 / 56 lines". */
+/** "LyricsTranslate · 46 / 56 lines" ("Apple · 46 / 56 lines" for a machine translation, which the sheet marks ✦). */
 export function translationSummary(t: Pick<SongTranslation, 'source' | 'matched' | 'total'>): string {
   return `${SOURCE_NAME[t.source]} · ${t.matched} / ${t.total} lines`;
 }
@@ -61,12 +66,26 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [options, setOptions] = useState<TranslationOptions | null>(null);
   const [text, setText] = useState('');
+  // Apple's on-device translation: offered when the phone has it (or could have it) and no translation exists yet.
+  const [machine, setMachine] = useState<MachineAvailability>('unsupported');
   const alive = useRef(true);
 
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    machineTranslationAvailability()
+      .then((status) => {
+        if (active) setMachine(status);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
     };
   }, []);
 
@@ -243,6 +262,11 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
           accessibilityRole={current.url ? 'link' : 'text'}
           style={({ pressed }) => ({ opacity: pressed ? PRESSED_OPACITY : 1 })}
         >
+          {current.source === 'machine' ? (
+            <Text style={[styles.current, { color: colors.text }]}>
+              Machine translation <Text style={{ color: colors.amberText }}>✦</Text>
+            </Text>
+          ) : null}
           <Text style={[styles.current, { color: colors.text }]}>{translationSummary(current)}</Text>
           {translator || page ? (
             <Text style={[styles.credit, { color: current.url ? colors.indigoText : colors.textSecondary }]} numberOfLines={2}>
@@ -253,10 +277,13 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       ) : (
         <Text style={[styles.current, { color: colors.textSecondary }]}>None</Text>
       )}
-      {busy === 'find' ? <ActivityIndicator color={colors.indigo} accessibilityLabel="Finding" /> : null}
+      {busy === 'find' || (busy === 'pick' && view === 'main') ? <ActivityIndicator color={colors.indigo} accessibilityLabel="Finding" /> : null}
       {note}
       <FilledButton label="Find" disabled={busy !== null} onPress={find} />
       <FilledButton label="Other versions" variant="outline" disabled={busy !== null} onPress={showVersions} />
+      {!current && current !== undefined && machine !== 'unsupported' ? (
+        <FilledButton label="Machine translation" variant="outline" disabled={busy !== null} onPress={() => pick({ source: 'machine' })} />
+      ) : null}
       <FilledButton
         label="Paste a translation"
         variant="outline"

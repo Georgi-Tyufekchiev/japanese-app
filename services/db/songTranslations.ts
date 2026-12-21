@@ -21,7 +21,8 @@ async function ensureTable(): Promise<void> {
   );
 }
 
-export type TranslationSource = 'lyricstranslate' | 'ccl' | 'paste';
+/** 'machine' is Apple's on-device translation (docs/songs.md 14): marked ✦, never in a quiz or the gap game. */
+export type TranslationSource = 'lyricstranslate' | 'ccl' | 'paste' | 'machine';
 
 export interface SongTranslation {
   songId: number;
@@ -58,7 +59,7 @@ interface Row {
   fetched_at: string;
 }
 
-const SOURCES: readonly string[] = ['lyricstranslate', 'ccl', 'paste'];
+const SOURCES: readonly string[] = ['lyricstranslate', 'ccl', 'paste', 'machine'];
 
 function parseLines(json: string): Record<number, string> {
   try {
@@ -122,5 +123,12 @@ export async function deleteSongTranslation(songId: number): Promise<void> {
 export async function songsWithTranslation(): Promise<Set<number>> {
   await ensureTable();
   const rows = await getDatabase().getAllAsync<{ song_id: number }>('SELECT song_id FROM song_translations');
+  return new Set(rows.map((r) => r.song_id));
+}
+
+/** The ids of the songs whose translation is a machine one (a human one found later replaces it). */
+export async function songsWithMachineTranslation(): Promise<Set<number>> {
+  await ensureTable();
+  const rows = await getDatabase().getAllAsync<{ song_id: number }>("SELECT song_id FROM song_translations WHERE source = 'machine'");
   return new Set(rows.map((r) => r.song_id));
 }

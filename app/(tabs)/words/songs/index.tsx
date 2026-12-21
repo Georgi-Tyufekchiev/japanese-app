@@ -12,9 +12,9 @@ import { Fonts, IconSize, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type }
 import { useTheme } from '@/hooks/useTheme';
 import { loadReelSong } from '@/services/db/songImport';
 import { deleteSong, listSongs, type Song } from '@/services/db/songs';
-import { songsWithTranslation } from '@/services/db/songTranslations';
+import { songsWithMachineTranslation, songsWithTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
-import { BUSY_MESSAGE, findTranslations } from '@/services/songBatch';
+import { BUSY_MESSAGE, findTranslations, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
 import { loadStarter } from '@/services/songStarter';
 import { newTrackCount } from '@/utils/songStarter';
 
@@ -38,6 +38,13 @@ async function countNewWords(songId: number): Promise<number | null> {
 type SheetMode = 'menu' | 'remove' | 'translation';
 
 /** The songs added for lyric reels (docs/songs.md 11.1): play them, add one, change a song's video, remove one. */
+/** The songs that have a translation, and which of those have only a machine one. */
+async function readTranslated(): Promise<{ all: Set<number>; machine: Set<number> }> {
+  const all = await songsWithTranslation();
+  const machine = await songsWithMachineTranslation().catch(() => new Set<number>());
+  return { all, machine };
+}
+
 export default function SongsScreen() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
@@ -49,6 +56,11 @@ export default function SongsScreen() {
   const [mode, setMode] = useState<SheetMode>('menu');
   const [removing, setRemoving] = useState(false);
   const [translated, setTranslated] = useState<ReadonlySet<number>>(new Set());
+  const [machineOnly, setMachineOnly] = useState<ReadonlySet<number>>(new Set());
+  const setTranslations = (found: { all: Set<number>; machine: Set<number> }) => {
+    setTranslated(found.all);
+    setMachineOnly(found.machine);
+  };
   const [starterOpen, setStarterOpen] = useState(false);
   // "Find translations" for every song without one: where it is ("3 / 12"), and how it ended.
   const [finding, setFinding] = useState<{ index: number; total: number } | null>(null);
@@ -79,9 +91,9 @@ export default function SongsScreen() {
         if (!active) return;
         setSongs(rows);
         setError(null);
-        songsWithTranslation()
-          .then((ids) => {
-            if (active) setTranslated(ids);
+        readTranslated()
+          .then((found) => {
+            if (active) setTranslations(found);
           })
           .catch(() => undefined);
         // The counts follow the rows: the first load may redo a song's breakdown after a dictionary change.
@@ -135,7 +147,8 @@ export default function SongsScreen() {
   const none = songs !== null && songs.length === 0;
   const addedIds = useMemo(() => new Set((songs ?? []).map((s) => s.lrclibId)), [songs]);
   const toAdd = newTrackCount(starter, addedIds);
-  const withoutTranslation = (songs ?? []).filter((s) => !translated.has(s.id));
+  // A song with only a machine translation is looked up again for a human one.
+  const withoutTranslation = (songs ?? []).filter((s) => !translated.has(s.id) || machineOnly.has(s.id));
 
   const findAll = () => {
     if (finding) {
@@ -161,12 +174,14 @@ export default function SongsScreen() {
             ? BUSY_MESSAGE
             : report.offline
               ? 'No connection. Try again when you’re online.'
-              : report.found < report.done
-                ? `${report.found} of ${report.done} had a translation`
-                : null,
+              : report.machineNotDownloaded
+                ? MACHINE_DOWNLOAD_MESSAGE
+                : report.found < report.done
+                  ? `${report.found} of ${report.done} had a translation`
+                  : null,
         );
-        return songsWithTranslation().then((found) => {
-          if (alive.current) setTranslated(found);
+        return readTranslated().then((found) => {
+          if (alive.current) setTranslations(found);
         });
       })
       .catch(() => {
@@ -242,6 +257,7 @@ export default function SongsScreen() {
               song={item}
               newWords={newWords.get(item.id)}
               translated={translated.has(item.id)}
+              machine={machineOnly.has(item.id)}
               isDark={isDark}
               onPlay={() => router.push({ pathname: '/reels', params: { songId: String(item.id) } })}
               onMenu={() => openMenu(item)}
@@ -273,8 +289,8 @@ export default function SongsScreen() {
             key={menuSong.id}
             songId={menuSong.id}
             onChanged={() =>
-              songsWithTranslation()
-                .then((ids) => setTranslated(ids))
+              readTranslated()
+                .then(setTranslations)
                 .catch(() => undefined)
             }
           />
@@ -313,6 +329,7 @@ function SongRow({
   song,
   newWords,
   translated,
+  machine,
   isDark,
   onPlay,
   onMenu,
@@ -320,6 +337,8 @@ function SongRow({
   song: Song;
   newWords: number | undefined;
   translated: boolean;
+  /** The translation is a machine one: EN carries the amber ✦. */
+  machine: boolean;
   isDark: boolean;
   onPlay: () => void;
   onMenu: () => void;
@@ -330,7 +349,7 @@ function SongRow({
     song.videoId ? null : 'No video',
     translated ? 'EN' : null,
   ].filter((fact): fact is string => fact !== null);
-  const label = [song.title, song.artist, ...facts.map((f) => (f === 'EN' ? 'English translation' : f))].filter(Boolean).join(', ');
+  const label = [song.title, song.artist, ...facts.map((f) => (f === 'EN' ? (machine ? 'English machine translation' : 'English translation') : f))].filter(Boolean).join(', ');
   return (
     <View style={[styles.row, { borderBottomColor: colors.border }]}>
       <Pressable
@@ -364,6 +383,7 @@ function SongRow({
           {facts.length > 0 ? (
             <Text style={[styles.detail, styles.numbers, { color: colors.textSecondary }]} numberOfLines={1}>
               {facts.join(' · ')}
+              {translated && machine ? <Text style={{ color: colors.amberText }}> ✦</Text> : null}
             </Text>
           ) : null}
         </View>

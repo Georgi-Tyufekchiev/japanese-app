@@ -12,7 +12,7 @@ code is, and the rules the code doesn't make obvious); feature detail is in `doc
   `reader:dev|build|test|typecheck|lint`. KanjiApp never imports from `reader/`.
 
 ## Hard constraints (rules.md 1-4)
-- Native code: only `modules/kanji-widget`, `modules/kanji-input`, `modules/kanji-sync`, `targets/widget`, loaded with
+- Native code: only `modules/kanji-widget`, `modules/kanji-input`, `modules/kanji-sync`, `modules/kanji-translate` (Apple on-device translation of song lines, docs/songs.md 14), `targets/widget`, loaded with
   `requireOptionalNativeModule`; everything must run without them (tests, reader). Native code only collects input or
   shows output; logic stays in TypeScript. No new app extensions (3 free-account slots full). Never commit `expo prebuild` output.
 - Shared code (`utils/`, `services/srs/`, `services/db/`, `types/`) imports no React, React Native, Expo or `reader/` (lint rule).

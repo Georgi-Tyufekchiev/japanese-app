@@ -68,6 +68,16 @@ describeIfBuilt('song translations', () => {
     expect([...(await store.songsWithTranslation())]).toEqual([2]);
   });
 
+  it('keeps a machine translation as its own source, listed by songsWithMachineTranslation', async () => {
+    await store.setSongTranslation({ songId: 1, source: 'machine', title: 'Apple Translation', lines: { 0: 'a' }, matched: 1, total: 1 });
+    await store.setSongTranslation({ songId: 2, source: 'ccl', lines: { 0: 'a' }, matched: 1, total: 1 });
+    expect(await store.getSongTranslation(1)).toMatchObject({ source: 'machine', url: null, title: 'Apple Translation' });
+    expect([...(await store.songsWithMachineTranslation())]).toEqual([1]);
+    // a human translation replaces it
+    await store.setSongTranslation({ songId: 1, source: 'lyricstranslate', lines: { 0: 'b' }, matched: 1, total: 1 });
+    expect([...(await store.songsWithMachineTranslation())]).toEqual([]);
+  });
+
   it('is not part of a backup or a sync: no tombstones are written', async () => {
     await store.setSongTranslation({ songId: 1, source: 'paste', lines: { 0: 'a' }, matched: 1, total: 1 });
     await store.deleteSongTranslation(1);

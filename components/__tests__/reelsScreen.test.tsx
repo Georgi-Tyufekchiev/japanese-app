@@ -1108,4 +1108,24 @@ describe('Reels translation (EN)', () => {
     await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
     expect(texts(root)).toContain(line);
   });
+
+  it('a machine translation carries an amber ✦ and the Apple credit in Explain', async () => {
+    translations.getSongTranslation.mockResolvedValue({ ...translationOf([0, 1, 2]), source: 'machine', url: null, title: 'Apple Translation' });
+    const root = await mount({ songId: 1 });
+    expect(texts(root)).toEqual(expect.arrayContaining(['✦ ', 'Invented English line 0']));
+    await press(root, 'Explain');
+    expect(texts(root)).toContain('Translation: Apple (machine)');
+  });
+
+  it('a machine translation is never on a quiz card, not even the opened one', async () => {
+    const song = bigSong(VIDEO);
+    songImport.loadReelSong.mockResolvedValue(song);
+    translations.getSongTranslation.mockResolvedValue({ ...translationOf(bigLines.map((l) => l.i)), source: 'machine', url: null, title: 'Apple Translation' });
+    const card = feedOf(song, new Map(), true).find((c) => c.type === 'quiz') as QuizCard;
+    const at = feedOf(song, new Map(), true).findIndex((c) => c.type === 'quiz');
+    const root = await mount({ songId: 1 });
+    await scrollTo(root, at);
+    await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
+    expect(texts(root)).not.toContain(`Invented English line ${card.line.i}`);
+  });
 });
