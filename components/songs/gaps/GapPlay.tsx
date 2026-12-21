@@ -53,7 +53,7 @@ import {
   type RoundStep,
 } from '@/utils/gapRound';
 import { lyricTimeMs, videoTimeMs, type SongPiece, type WordKnowledge } from '@/utils/reelsFeed';
-import { effectiveOffsetMs, nudgeOffsetMs, offsetForLineNow, sweepNeedsSync } from '@/utils/reelsPlay';
+import { effectiveOffsetMs, lyricSpan, nudgeOffsetMs, offsetForLineNow, pieceChars, reelClip, sweepNeedsSync, UNDO_MS } from '@/utils/reelsPlay';
 import { lyricFontSize, pieceWindows, songTitleOnly } from '@/utils/reelsView';
 
 import { Choices, WordCard, type Reveal } from './GapChoices';
@@ -187,11 +187,29 @@ export function GapPlay({ song, knowledge, refreshKnowledge, mode, level, settin
     return timer;
   };
 
-  const showToast = (text: string) => {
+  const showToast = (text: string, undo?: () => void) => {
     toastId.current += 1;
     const id = toastId.current;
-    setToast({ id, text });
-    later(() => setToast((t) => (t && t.id === id ? null : t)), 3000);
+    setToast({
+      id,
+      text,
+      undo: undo
+        ? () => {
+            setToast((t) => (t && t.id === id ? null : t));
+            undo();
+          }
+        : undefined,
+    });
+    later(() => setToast((t) => (t && t.id === id ? null : t)), undo ? UNDO_MS : 3000);
+  };
+
+  /** The times a word's line is kept with (Keep): the clip for a song with a video, else the line's own times, as Reels does. */
+  const savedSpan = (li: number): { startMs: number; endMs: number } => {
+    const line = song.lines[li];
+    const clip = song.videoId && line ? reelClip(song.lines, li, offsetMs, pieceChars(line.pieces)) : null;
+    if (clip) return { startMs: Math.round(clip.startMs), endMs: Math.round(clip.endMs) };
+    const span = lyricSpan(song.lines, li);
+    return span ? { startMs: Math.round(span.startMs), endMs: Math.round(span.endMs) } : { startMs: 0, endMs: 0 };
   };
 
   // ---- the player ----
@@ -335,7 +353,7 @@ export function GapPlay({ song, knowledge, refreshKnowledge, mode, level, settin
           playEcho();
           popUp(`Echo +${e.points}`, 'echo');
           break;
-        case 'finished':
+        case 'ended':
           playClear();
           break;
         default:
@@ -730,7 +748,7 @@ export function GapPlay({ song, knowledge, refreshKnowledge, mode, level, settin
       </View>
 
       {hasVideo && song.videoId ? (
-        <View style={[styles.video, { height: videoHeight }]}>
+        <View style={[styles.video, { height: videoHeight }, !running && styles.videoAway]}>
           <YouTubePlayer
             ref={player}
             videoId={song.videoId}
@@ -848,6 +866,13 @@ export function GapPlay({ song, knowledge, refreshKnowledge, mode, level, settin
         ) : (
           <GapEnd
             round={round}
+            songId={song.songId}
+            knowledge={knowledge}
+            refreshKnowledge={refreshKnowledge}
+            reduceMotion={reduceMotion}
+            spanOf={savedSpan}
+            showToast={showToast}
+            onStep={commit}
             onAgain={() => void startNew(null, true)}
             onRetry={() => {
               const plan = retryPlan(round);
@@ -989,6 +1014,9 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: 96,
     color: R.text,
+  },
+  videoAway: {
+    display: 'none',
   },
   stage: {
     flex: 1,

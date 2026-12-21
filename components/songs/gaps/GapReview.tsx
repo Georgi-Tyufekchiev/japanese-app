@@ -1,0 +1,159 @@
+import { useEffect, useRef } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { playHit, playMiss } from '@/services/sfx';
+import { shortGlossMax } from '@/utils/gapGame';
+import {
+  REVIEW_HOLD_MISS_MS,
+  REVIEW_HOLD_OK_MS,
+  reviewAnswer,
+  reviewNext,
+  reviewPiece,
+  skipReview,
+  type RoundState,
+  type RoundStep,
+} from '@/utils/gapRound';
+
+import { Choices, type Reveal } from './GapChoices';
+import { Game, R } from './palette';
+
+interface ReviewProps {
+  round: RoundState;
+  /** Applies a step of the round (the screen owns the state). */
+  onStep: (step: RoundStep) => void;
+}
+
+/**
+ * The quick review (docs/songs.md 12.1): the words missed or answered slowly, one at a time, Meaning style. The clue is
+ * the gloss, the buttons are three words; no timer, no audio. The answer shows right or wrong, then the next word
+ * comes on its own after a short hold (Next does not wait). Nothing is logged: it only decides the review tick.
+ */
+export function GapReview({ round, onStep }: ReviewProps) {
+  const review = round.review;
+  const piece = reviewPiece(round);
+  const latest = useRef({ round, onStep });
+  useEffect(() => {
+    latest.current = { round, onStep };
+  });
+  const picked = review?.picked ?? null;
+  const pos = review?.pos ?? -1;
+  const ok = review?.ok ?? false;
+
+  // After an answer the next question comes by itself.
+  useEffect(() => {
+    if (picked === null) return;
+    const timer = setTimeout(() => {
+      const { round: current, onStep: apply } = latest.current;
+      apply(reviewNext(current));
+    }, ok ? REVIEW_HOLD_OK_MS : REVIEW_HOLD_MISS_MS);
+    return () => clearTimeout(timer);
+  }, [picked, pos, ok]);
+
+  if (!review || !piece) return null;
+
+  const pick = (n: number) => {
+    const step = reviewAnswer(round, n);
+    if (step.state === round) return;
+    if (step.state.review?.ok) playHit(1, false);
+    else playMiss();
+    onStep(step);
+  };
+  const reveal: Reveal | null = picked === null ? null : { choices: review.choices, picked, correct: review.correct, ok };
+  const clue = shortGlossMax(piece.gloss, 40);
+
+  return (
+    <View style={styles.root}>
+      <View style={styles.head}>
+        <Text style={styles.title}>Quick review</Text>
+        <Text style={styles.count} accessibilityLabel={`${review.pos + 1} of ${review.ids.length}`}>
+          {`${review.pos + 1} / ${review.ids.length}`}
+        </Text>
+      </View>
+      <Text style={styles.clue} accessibilityLiveRegion="polite">
+        {clue}
+      </Text>
+      <Choices choices={review.choices} reveal={reveal} onPick={pick} />
+      <View style={styles.actions}>
+        {picked !== null ? (
+          <Pressable
+            onPress={() => onStep(reviewNext(round))}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.next, pressed && styles.pressed]}
+          >
+            <Text style={styles.nextLabel}>Next</Text>
+          </Pressable>
+        ) : null}
+        <Pressable onPress={() => onStep(skipReview(round))} accessibilityRole="button" style={({ pressed }) => [styles.skip, pressed && styles.pressed]}>
+          <Text style={styles.skipLabel}>Skip review</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: Spacing.md,
+  },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+  },
+  title: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.md,
+    color: R.textSecondary,
+  },
+  count: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.md,
+    color: R.textSecondary,
+    fontVariant: ['tabular-nums'],
+  },
+  clue: {
+    textAlign: 'center',
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.xxl,
+    lineHeight: Math.round(Type.xxl * 1.3),
+    color: R.amberText,
+  },
+  actions: {
+    minHeight: 96,
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  next: {
+    alignSelf: 'stretch',
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Game.choiceBorder,
+    backgroundColor: Game.choice,
+  },
+  nextLabel: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.lg,
+    color: R.text,
+  },
+  skip: {
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  skipLabel: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.md,
+    color: R.textSecondary,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+});

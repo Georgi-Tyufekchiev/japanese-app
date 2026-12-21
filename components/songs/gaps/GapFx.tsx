@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { Fonts, Radius, Type } from '@/constants/theme';
 
@@ -134,6 +134,56 @@ export function ScoreText({ score, reduceMotion }: { score: number; reduceMotion
   );
 }
 
+/**
+ * A number counting from `from` to `to` (the end screen's score and readable share). It follows the frame clock, not the
+ * wall clock, and is set at once with Reduce Motion or when there is nothing to count. `label` is what a screen reader says.
+ */
+export function CountUp({
+  from,
+  to,
+  ms,
+  reduceMotion,
+  suffix = '',
+  style,
+  label,
+}: {
+  from: number;
+  to: number;
+  ms: number;
+  reduceMotion: boolean;
+  suffix?: string;
+  style?: TextStyle;
+  label: string;
+}) {
+  const [shown, setShown] = useState(reduceMotion ? to : from);
+  const at = useRef(reduceMotion ? to : from);
+  useEffect(() => {
+    if (reduceMotion || to === at.current) {
+      at.current = to;
+      setShown(to);
+      return;
+    }
+    const base = at.current;
+    let t0: number | null = null;
+    let frame = 0;
+    const step = (now: number) => {
+      if (t0 === null) t0 = now;
+      const k = Math.min(1, (now - t0) / ms);
+      const value = Math.round(base + (to - base) * k);
+      at.current = value;
+      setShown(value);
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [to, ms, reduceMotion]);
+  return (
+    <Text maxFontSizeMultiplier={1.2} style={[styles.count, style]} accessibilityLabel={label}>
+      {(suffix ? String(shown) : shown.toLocaleString('en-US')) + suffix}
+    </Text>
+  );
+}
+
 const styles = StyleSheet.create({
   pop: {
     position: 'absolute',
@@ -172,6 +222,11 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: Radius.pill,
     backgroundColor: R.amberFill,
+  },
+  count: {
+    fontFamily: Fonts.uiBold,
+    color: R.text,
+    fontVariant: ['tabular-nums'],
   },
   score: {
     minWidth: 54,

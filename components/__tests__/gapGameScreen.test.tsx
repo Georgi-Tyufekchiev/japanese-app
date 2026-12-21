@@ -4,7 +4,7 @@ import { createRoot, type TestInstance } from 'test-renderer';
 
 import { GapGameScreen } from '@/components/songs/gaps/GapGameScreen';
 import type { ReelSong } from '@/services/db/songImport';
-import type { FeedLine, SongPiece } from '@/utils/reelsFeed';
+import type { FeedLine, SongPiece, WordKnowledge } from '@/utils/reelsFeed';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
 jest.mock('@/services/sfx', () => ({
@@ -18,7 +18,17 @@ jest.mock('@/services/sfx', () => ({
   playEcho: jest.fn(),
 }));
 jest.mock('@/services/db/songImport', () => ({ loadReelSong: jest.fn() }));
-jest.mock('@/services/db/songs', () => ({ listSongs: jest.fn(), getBests: jest.fn(), setSongOffset: jest.fn() }));
+jest.mock('@/services/db/songs', () => ({
+  listSongs: jest.fn(),
+  getBests: jest.fn(),
+  getBest: jest.fn(),
+  recordBest: jest.fn(),
+  bumpMeet: jest.fn(),
+  saveSongWord: jest.fn(),
+  undoSongWord: jest.fn(),
+  setSongOffset: jest.fn(),
+}));
+jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({
   getGapLevel: jest.fn(),
@@ -38,7 +48,11 @@ jest.mock('@/services/db/deviceState', () => ({
 }));
 
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
-const songsDb = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'getBests' | 'setSongOffset', jest.Mock>;
+const songsDb = jest.requireMock('@/services/db/songs') as Record<
+  'listSongs' | 'getBests' | 'getBest' | 'recordBest' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset',
+  jest.Mock
+>;
+const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
 const wordStates = jest.requireMock('@/services/db/wordStates') as { getWordKnowledge: jest.Mock };
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<string, jest.Mock>;
 const sfx = jest.requireMock('@/services/sfx') as Record<'playHit' | 'playMiss' | 'playClear' | 'playTick', jest.Mock>;
@@ -120,6 +134,7 @@ async function mount(props: { songId?: number; onBack?: () => void } = {}) {
 }
 
 let now = 1_000_000;
+let know = new Map<number, WordKnowledge>();
 afterEach(async () => {
   await act(async () => roots.splice(0).forEach((r) => r.unmount()));
 });
@@ -137,8 +152,21 @@ beforeEach(() => {
   songsDb.setSongOffset.mockResolvedValue(undefined);
   songImport.loadReelSong.mockReset();
   songImport.loadReelSong.mockImplementation(async (id: number) => (id === 1 ? reelSong(1, 'Invented - Night Text', null) : reelSong(2, 'Invented - Night Video', VIDEO)));
+  know = new Map<number, WordKnowledge>([[1, 'learning'], [2, 'known'], [3, 'learning'], [4, 'known'], [5, 'known'], [6, 'known']]);
   wordStates.getWordKnowledge.mockReset();
-  wordStates.getWordKnowledge.mockImplementation(async () => new Map([[1, 'learning'], [2, 'known'], [3, 'learning'], [4, 'known'], [5, 'known'], [6, 'known']]));
+  wordStates.getWordKnowledge.mockImplementation(async () => new Map(know));
+  songsDb.getBest.mockResolvedValue(null);
+  songsDb.recordBest.mockResolvedValue(true);
+  songsDb.bumpMeet.mockResolvedValue(1);
+  songsDb.saveSongWord.mockImplementation(async (save: { songId: number; wordId: number }) => {
+    know.set(save.wordId, 'learning');
+    return { songId: save.songId, wordId: save.wordId, listId: 7, addedToMyWords: true, addedToList: true, savedLineKey: `line-${save.wordId}` };
+  });
+  songsDb.undoSongWord.mockImplementation(async (receipt: { wordId: number }) => {
+    know.set(receipt.wordId, 'new');
+  });
+  myWords.myWordIdsAmong.mockReset();
+  myWords.myWordIdsAmong.mockResolvedValue(new Set<number>());
   deviceState.getGapLevel.mockResolvedValue('one');
   deviceState.getGapMode.mockResolvedValue('read');
   deviceState.getGapSong.mockResolvedValue(null);
@@ -267,8 +295,11 @@ describe('Gap game in text mode', () => {
       await press(root, 'Skip line');
       await press(root, 'Next line');
     }
+    // the missed words come first as a quick review; skipping it shows the end
+    expect(texts(root)).toContain('Quick review');
+    await press(root, 'Skip review');
     expect(find(root, 'Play again').length).toBe(1);
-    expect(find(root, 'Back').length).toBe(1);
+    expect(find(root, 'Back to songs').length).toBeGreaterThan(0);
     expect(labelled(root, 'Rank ').length).toBe(1);
   });
 });
@@ -324,4 +355,196 @@ describe('Gap game with a video', () => {
     expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
     expect(texts(root)).not.toContain('Your turn');
   }, 15_000);
+});
+
+// ---- the review and the end ----
+
+const SURFACE_OF: Record<string, string> = { 'blue sky': 'あおぞら', light: 'ひかり', cloudy: 'くもり', 'sea sound': 'うみなり' };
+const REVIEW_CLUES = Object.keys(SURFACE_OF);
+
+/** Plays the text song: the first gap right (when `first`), every other line skipped; stops at the review or the end. */
+async function playText(root: Root, first: boolean) {
+  await press(root, 'Play');
+  await wait(40);
+  for (let n = 0; n < 8 && find(root, 'Play again').length === 0 && !texts(root).includes('Quick review'); n += 1) {
+    if (find(root, 'Skip line').length > 0) {
+      if (first && n === 0) {
+        await press(root, 'あおぞら');
+        now += 1000;
+        await wait(700);
+      } else await press(root, 'Skip line');
+    }
+    if (find(root, 'Next line').length > 0) await press(root, 'Next line');
+  }
+}
+/** Answers the review right, a question at a time (the clue is the gloss, the buttons are the words). */
+async function reviewRight(root: Root) {
+  for (let n = 0; n < 12 && texts(root).includes('Quick review'); n += 1) {
+    const clue = REVIEW_CLUES.find((c) => texts(root).includes(c)) as string;
+    await press(root, SURFACE_OF[clue]);
+    await press(root, 'Next');
+  }
+}
+const disabled = (root: Root, label: string): boolean => {
+  const node = button(root, label);
+  return !!(node.props['aria-disabled'] ?? node.props.accessibilityState?.disabled);
+};
+
+describe('Gap game review and end', () => {
+  beforeEach(() => {
+    // the first two lines' words are new: they can be kept
+    know.set(1, 'new');
+    know.set(3, 'new');
+  });
+
+  it('a round with misses shows the quick review, then the end with the seal, rank, best and the counts', async () => {
+    const root = await mount();
+    await playText(root, true);
+    expect(texts(root)).toContain('Quick review');
+    const clears = sfx.playClear.mock.calls.length; // the line that was cleared
+    // the clue is a gloss, the buttons are the words: a right pick shows sage, Next goes on
+    await reviewRight(root);
+    expect(texts(root)).not.toContain('Quick review');
+    await wait(60);
+    expect(sfx.playClear).toHaveBeenCalledTimes(clears + 1); // the end
+    expect(texts(root).join('')).toContain('がんばりました');
+    expect(labelled(root, 'Stamp: Good effort').length).toBe(1);
+    expect(labelled(root, 'Rank ').length).toBe(1);
+    expect(scoreOf(root)).toBeGreaterThan(0);
+    expect(texts(root)).toContain('New best');
+    expect(texts(root)).toContain('Max combo');
+    expect(texts(root)).toContain('Accuracy');
+    expect(texts(root)).toContain('Readable');
+    expect(texts(root)).toContain('Perfect 1');
+    expect(texts(root)).toContain('Miss 2');
+    expect(find(root, 'Retry my misses').length).toBe(1);
+    expect(find(root, 'Play again').length).toBe(1);
+    expect(texts(root)).toContain('Words from this song');
+    // the missed words first, each with its mark; the right word is last and the reviewed ones are ticked
+    expect(labelled(root, 'Missed').length).toBe(2);
+    expect(labelled(root, 'Got it').length).toBe(1);
+    expect(labelled(root, 'Right in the review').length).toBe(2);
+    // best score kept once, with the song, level, mode, score and rank
+    expect(songsDb.recordBest).toHaveBeenCalledTimes(1);
+    const [songId, level, mode, score, rankLetter] = songsDb.recordBest.mock.calls[0];
+    expect([songId, level, mode]).toEqual([1, 'one', 'read']);
+    expect(score).toBe(scoreOf(root));
+    expect(['S', 'A', 'B', 'C']).toContain(rankLetter);
+  });
+
+  it('a wrong answer in the review shows the right one and logs nothing', async () => {
+    const root = await mount();
+    await playText(root, true);
+    const clue = REVIEW_CLUES.find((c) => texts(root).includes(c)) as string;
+    const wrong = Object.values(SURFACE_OF).find((surface) => surface !== SURFACE_OF[clue] && find(root, surface).length > 0) as string;
+    await press(root, wrong);
+    expect(sfx.playMiss).toHaveBeenCalled();
+    expect(find(root, 'Next').length).toBe(1);
+    await press(root, 'Next');
+    await press(root, 'Skip review');
+    expect(labelled(root, 'Right in the review').length).toBe(0);
+    expect(songsDb.saveSongWord).not.toHaveBeenCalled();
+  });
+
+  it('a perfect round skips the review and gets the other stamp', async () => {
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    for (let n = 0; n < 3; n += 1) {
+      const surface = lines[n].pieces.map((p) => p.surface).find((text) => find(root, text).length > 0) as string;
+      await press(root, surface);
+      now += 1000;
+      await wait(700);
+      await press(root, 'Next line');
+    }
+    await wait(60);
+    expect(texts(root)).not.toContain('Quick review');
+    expect(texts(root).join('')).toContain('よくできました');
+    expect(labelled(root, 'Stamp: Well done').length).toBe(1);
+    expect(find(root, 'Retry my misses').length).toBe(0);
+    expect(texts(root)).toContain('Miss 0');
+  });
+
+  it('Keep saves the word with the line it was gapped in, flips to Saved, and Undo takes it back', async () => {
+    const root = await mount();
+    await playText(root, true);
+    await press(root, 'Skip review');
+    await wait(60);
+    expect(find(root, 'Keep ひかり').length).toBe(1);
+    await press(root, 'Keep ひかり');
+    await wait(20);
+    expect(songsDb.saveSongWord).toHaveBeenCalledTimes(1);
+    const save = songsDb.saveSongWord.mock.calls[0][0];
+    expect(save).toMatchObject({ songId: 1, wordId: 3, lineText: 'ひかり ゆうやけ', startMs: 15_000 });
+    expect(save.endMs).toBeGreaterThan(save.startMs);
+    expect(find(root, 'Keep ひかり').length).toBe(0);
+    expect(labelled(root, 'ひかり: Saved').length).toBe(1);
+    expect(texts(root)).toContain('Saved');
+    await press(root, 'Undo');
+    await wait(20);
+    expect(songsDb.undoSongWord).toHaveBeenCalledWith(expect.objectContaining({ wordId: 3, savedLineKey: 'line-3' }));
+    expect(find(root, 'Keep ひかり').length).toBe(1);
+    expect(texts(root)).toContain('Taken back');
+  });
+
+  it('Keep all saves every new word in turn with one Undo, and is then disabled', async () => {
+    const root = await mount();
+    await playText(root, true);
+    await press(root, 'Skip review');
+    await wait(60);
+    expect(disabled(root, 'Keep all')).toBe(false);
+    await press(root, 'Keep all');
+    await wait(40);
+    expect(songsDb.saveSongWord.mock.calls.map((c) => c[0].wordId).sort()).toEqual([1, 3]);
+    expect(texts(root)).toContain('Saved 2 words');
+    expect(disabled(root, 'Keep all')).toBe(true);
+    await press(root, 'Undo');
+    await wait(40);
+    expect(songsDb.undoSongWord).toHaveBeenCalledTimes(2);
+    expect(disabled(root, 'Keep all')).toBe(false);
+  });
+
+  it('Keep all is disabled when nothing is new', async () => {
+    know.set(1, 'learning');
+    know.set(3, 'learning');
+    const root = await mount();
+    await playText(root, true);
+    await press(root, 'Skip review');
+    await wait(60);
+    expect(disabled(root, 'Keep all')).toBe(true);
+    expect(find(root, 'Keep ひかり').length).toBe(0);
+    expect(labelled(root, 'ひかり: Saved').length).toBe(1);
+  });
+
+  it('pips: only saved words answered right are met once', async () => {
+    myWords.myWordIdsAmong.mockResolvedValue(new Set([1, 3]));
+    const root = await mount();
+    await playText(root, true);
+    await press(root, 'Skip review');
+    await wait(60);
+    expect(myWords.myWordIdsAmong).toHaveBeenCalledWith([1]);
+    expect(songsDb.bumpMeet).toHaveBeenCalledTimes(1);
+    expect(songsDb.bumpMeet).toHaveBeenCalledWith(1);
+  });
+
+  it('Retry my misses plays only the misses and does not set a best; Play again does', async () => {
+    const root = await mount();
+    await playText(root, true);
+    await press(root, 'Skip review');
+    await wait(60);
+    expect(songsDb.recordBest).toHaveBeenCalledTimes(1);
+    songsDb.recordBest.mockClear();
+    await press(root, 'Retry my misses');
+    await wait(40);
+    for (let n = 0; n < 8 && find(root, 'Play again').length === 0 && !texts(root).includes('Quick review'); n += 1) {
+      if (find(root, 'Skip line').length > 0) await press(root, 'Skip line');
+      if (find(root, 'Next line').length > 0) await press(root, 'Next line');
+    }
+    if (texts(root).includes('Quick review')) await press(root, 'Skip review');
+    await wait(60);
+    expect(find(root, 'Play again').length).toBe(1);
+    expect(songsDb.recordBest).not.toHaveBeenCalled();
+    expect(texts(root).some((t) => t.startsWith('Best'))).toBe(false);
+    expect(texts(root)).not.toContain('New best');
+  });
 });
