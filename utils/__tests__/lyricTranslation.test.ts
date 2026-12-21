@@ -7,6 +7,7 @@ import {
   decodeEntities,
   looksLikeRomaji,
   matchCclPost,
+  matchSongTitles,
   normaliseForMatch,
   pairsFromColumns,
   pairStanzas,
@@ -324,5 +325,32 @@ describe('matching a song to a title', () => {
     expect(matchCclPost(posts, 'TWICE', "Don't Stop & Go", false).map((c) => c.item.id)).toEqual([5]);
     expect(matchCclPost(posts, 'TWICE', 'Something Else', false)).toEqual([]);
     expect(matchCclPost(posts, 'TWICE', '', false)).toEqual([]);
+  });
+});
+
+describe('title forms that should still match', () => {
+  const ids = (items: { title: string; alias?: string }[], title: string) =>
+    matchSongTitles(items, 'Test Band', title, true).map((c) => c.item.title);
+
+  it('full-width letters, a tilde version note, feat. outside brackets and "and"', () => {
+    expect(cleanSongTitle('Ｂｌｕｅ Ｍｏｏｎ　～Japanese ver.～', 'Test Band')).toEqual({ title: 'Blue Moon', japanese: true });
+    expect(cleanSongTitle('Blue Moon feat. Somebody', 'Test Band').title).toBe('Blue Moon');
+    expect(cleanSongTitle('Blue Moon -JPN ver.-', 'Test Band')).toEqual({ title: 'Blue Moon', japanese: true });
+    expect(ids([{ title: 'Sun & Rain' }], 'Sun and Rain')).toEqual(['Sun & Rain']);
+  });
+
+  it('a katakana title through its brackets or its address words', () => {
+    expect(ids([{ title: 'ブルームーン (Blue Moon)' }], 'Blue Moon')).toHaveLength(1);
+    expect(ids([{ title: 'ブルームーン', alias: 'blue moon' }, { title: 'ソーダ', alias: 'green soda' }], 'Blue Moon')).toEqual(['ブルームーン']);
+  });
+});
+
+describe('newer LyricsTranslate addresses without .html', () => {
+  it('lists songs and English translations', () => {
+    expect(artistSongLinks('<a href="/en/test-band-blue-moon-lyrics">Blue Moon</a>', 'test-band')).toEqual([
+      { title: 'Blue Moon', url: 'https://lyricstranslate.com/en/test-band-blue-moon-lyrics' },
+    ]);
+    const page = '<a href="/en/test-band-blue-moon-lyrics">English</a><a href="/en/blue-moon-blue-moon">English</a><a href="/en/translations">English</a>';
+    expect(translationLinks(page)).toEqual([{ url: 'https://lyricstranslate.com/en/blue-moon-blue-moon', label: 'English' }]);
   });
 });

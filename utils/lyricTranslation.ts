@@ -332,15 +332,24 @@ export interface TranslationLink {
   label: string;
 }
 
+const HTML_PAGE = /\.html(?:-\d+)?(?:[?#]|$)/i;
+/** Newer song pages have no ".html": `/en/<two-words-or-more>`, and not an original's "-lyrics" address. */
+const BARE_PAGE = /^(?:https?:\/\/(?:www\.)?lyricstranslate\.com)?\/en\/(?![^/?#]*-lyrics(?:[?#]|$))[^/?#.]+-[^/?#.]+(?:[?#]|$)/i;
+
 /**
  * The English translations a LyricsTranslate song page lists: links whose text is "English", and the "#2", "#3" links
- * that follow it. The first one is the site's own default.
+ * that follow it. The first one is the site's own default. Addresses without ".html" count only when none has it.
  */
 export function translationLinks(songPageHtml: string): TranslationLink[] {
+  const found = anchors(songPageHtml);
+  const html = englishLinks(found.filter((a) => HTML_PAGE.test(a.href)));
+  return html.length > 0 ? html : englishLinks(found.filter((a) => BARE_PAGE.test(a.href)));
+}
+
+function englishLinks(found: readonly Anchor[]): TranslationLink[] {
   const links: TranslationLink[] = [];
   let language = '';
-  for (const a of anchors(songPageHtml)) {
-    if (!/\.html(?:-\d+)?(?:[?#]|$)/i.test(a.href)) continue;
+  for (const a of found) {
     if (/^#\d+$/.test(a.text)) {
       if (language === 'english') {
         links.push({ url: absolute(a.href), label: `English ${a.text}` });
@@ -362,12 +371,12 @@ export interface ArtistSongLink {
   url: string;
 }
 
-/** The songs an artist page lists (`/en/<artist>-<song>-lyrics.html`); `artistSlug` narrows them to that artist. */
+/** The songs an artist page lists (`/en/<artist>-<song>-lyrics`, with or without ".html"); `artistSlug` narrows them. */
 export function artistSongLinks(artistPageHtml: string, artistSlug?: string): ArtistSongLink[] {
   const songs: ArtistSongLink[] = [];
   for (const a of anchors(artistPageHtml)) {
     const path = a.href.replace(/^https?:\/\/[^/]+/i, '');
-    const m = /^\/en\/([^/?#]+)-lyrics\.html$/i.exec(path);
+    const m = /^\/en\/([^/?#]+)-lyrics(?:\.html)?$/i.exec(path);
     if (!m || !a.text) continue;
     if (artistSlug && !m[1].toLowerCase().startsWith(`${artistSlug.toLowerCase()}-`)) continue;
     const url = absolute(path);
@@ -592,11 +601,13 @@ export interface TitleCandidate<T> {
   score: number;
 }
 
-const JAPANESE_VERSION = /[(（[]?\s*(?:japanese|japan)\s*(?:version|ver\.?)\s*[)）\]]?/i;
+const JAPANESE_VERSION = /[([~〜-]?\s*(?:(?:japanese|japan|jpn?)\b|日本語?)\s*(?:version\b|ver\b\.?|バージョン)\s*[)\]~〜-]?/i;
+const FEATURING = /\s*[([]\s*(?:feat\b|ft\.|featuring\b)[^)\]]*[)\]]|\s+(?:feat\.|ft\.|featuring\b).*$/gi;
 
 /** A page or post title cleaned for matching: decoded, without "ARTIST –", and whether it is the Japanese version. */
 export function cleanSongTitle(raw: string, artist: string): { title: string; japanese: boolean } {
-  let title = cleanLine(decodeEntities(raw.replace(/<[^>]*>/g, '')));
+  // NFKC first: full-width letters and brackets become the plain ones.
+  let title = cleanLine(decodeEntities(raw.replace(/<[^>]*>/g, '')).normalize('NFKC'));
   const split = /^(.*?)\s+[–—-]\s+(.+)$/.exec(title);
   if (split) {
     const head = normaliseForMatch(split[1]);
@@ -604,17 +615,27 @@ export function cleanSongTitle(raw: string, artist: string): { title: string; ja
     if (who !== '' && head !== '' && (head.includes(who) || who.includes(head))) title = split[2];
   }
   const japanese = JAPANESE_VERSION.test(title);
-  return { title: cleanLine(title.replace(JAPANESE_VERSION, ' ')), japanese };
+  if (japanese) title = title.replace(JAPANESE_VERSION, ' ').replace(/\s+[-–—~〜]*\s*$/, '');
+  return { title: cleanLine(title.replace(FEATURING, '')), japanese };
 }
 
 const withoutBrackets = (text: string): string => text.replace(/[(（[][^)）\]]*[)）\]]/g, ' ');
+const titleKey = (text: string): string => normaliseForMatch(text.replace(/&/g, ' and '));
+
+/** Other names a title carries: what stands in brackets ("ピーチソーダ (Peach Soda)"), or either side of a slash. */
+function titleAliases(title: string): string[] {
+  const inBrackets = [...title.matchAll(/[([]([^)\]]*)[)\]]/g)].map((m) => m[1]);
+  const sides = /[/|]/.test(title) ? title.split(/[/|]/) : [];
+  return [...inBrackets, ...sides].map(titleKey).filter(Boolean);
+}
 
 /**
  * Ranks titles (Color Coded Lyrics posts, LyricsTranslate song links) against a song: an equal title first, then one
- * that differs only by a bracketed note, then a close one. The Japanese version is preferred when `preferJapanese`
+ * that differs only by a bracketed note, then one of its other names (`alias`: a page address's words, for a title
+ * written in katakana), then a close one. The Japanese version is preferred when `preferJapanese`
  * (or when the song's own title says so), the original otherwise.
  */
-export function matchSongTitles<T extends { title: string }>(
+export function matchSongTitles<T extends { title: string; alias?: string }>(
   items: readonly T[],
   artist: string,
   songTitle: string,
@@ -622,24 +643,30 @@ export function matchSongTitles<T extends { title: string }>(
 ): TitleCandidate<T>[] {
   const own = cleanSongTitle(songTitle, artist);
   const wantJapanese = preferJapanese || own.japanese;
-  const key = normaliseForMatch(own.title);
-  const loose = normaliseForMatch(withoutBrackets(own.title));
+  const key = titleKey(own.title);
+  const loose = titleKey(withoutBrackets(own.title));
+  const ownNames = [key, loose].filter(Boolean);
+  const ownAliases = titleAliases(own.title);
   const ranked: TitleCandidate<T>[] = [];
   for (const item of items) {
     const c = cleanSongTitle(item.title, artist);
-    const ck = normaliseForMatch(c.title);
+    const ck = titleKey(c.title);
     if (ck === '' || key === '') continue;
-    const cl = normaliseForMatch(withoutBrackets(c.title));
+    const cl = titleKey(withoutBrackets(c.title));
+    const alias = item.alias ? cleanSongTitle(item.alias, artist) : null;
+    const aliases = [...titleAliases(c.title), ...(alias ? [titleKey(alias.title)] : [])];
+    const japanese = c.japanese || (alias?.japanese ?? false);
     let base = 0;
     if (ck === key) base = 1;
     else if (cl !== '' && cl === loose) base = 0.9;
+    else if (aliases.some((a) => ownNames.includes(a)) || ownAliases.some((a) => a === ck || a === cl)) base = 0.85;
     else {
       const d = bigramDice(ck, key);
       if (d >= 0.8) base = 0.7 * d;
     }
     if (base === 0) continue;
-    const score = base + (c.japanese === wantJapanese ? 0.2 : c.japanese ? -0.2 : 0);
-    ranked.push({ item, title: c.title, japanese: c.japanese, score });
+    const score = base + (japanese === wantJapanese ? 0.2 : japanese ? -0.2 : 0);
+    ranked.push({ item, title: c.title, japanese, score });
   }
   return ranked.map((r, n) => ({ r, n })).sort((a, b) => b.r.score - a.r.score || a.n - b.n).map(({ r }) => r);
 }

@@ -63,6 +63,8 @@ function fit(loaded: Loaded, pairs: readonly LinePair[], source: FetchSource, ur
   return { source, url, title, alignment: alignTranslation(loaded.lines, pairs) };
 }
 
+const isUnreachable = (error: unknown): boolean => error instanceof SourceError && error.code !== 'not-found' && error.code !== 'no-translation';
+
 async function tryLyricsTranslate(loaded: Loaded, ref: string | number | undefined, options: CclOptions): Promise<Found> {
   if (ref !== undefined) {
     const page = await getLyricsTranslatePage(String(ref), options);
@@ -81,7 +83,11 @@ async function tryLyricsTranslate(loaded: Loaded, ref: string | number | undefin
       if (share(found) >= GOOD_SHARE) break;
     } catch (error) {
       failure = error;
-      if (error instanceof SourceError && (error.code === 'offline' || error.code === 'timeout')) throw error;
+      // A site that is out of reach or turning requests away is not asked for the next candidate.
+      if (isUnreachable(error)) {
+        if (best) break;
+        throw error;
+      }
     }
   }
   if (best) return best;
@@ -104,7 +110,11 @@ async function tryCcl(loaded: Loaded, ref: string | number | undefined, options:
       if (share(found) >= GOOD_SHARE) break;
     } catch (error) {
       failure = error;
-      if (error instanceof SourceError && (error.code === 'offline' || error.code === 'timeout')) throw error;
+      // A site that is out of reach or turning requests away is not asked for the next candidate.
+      if (isUnreachable(error)) {
+        if (best) break;
+        throw error;
+      }
     }
   }
   if (best) return best;
@@ -179,7 +189,8 @@ export async function fetchTranslationForSong(songId: number, choice?: Translati
   const order: Exclude<FetchSource, 'machine'>[] = choice ? [choice.source] : ['lyricstranslate', 'ccl'];
   let best: Found | null = null;
   let failure: unknown = null;
-  let unreachable = false;
+  // The first "could not reach" wins over a later "does not know the song", so busy is not shown as not found.
+  let unreachable: unknown = null;
   for (const source of order) {
     try {
       const found = source === 'lyricstranslate' ? await tryLyricsTranslate(loaded, choice?.ref, options) : await tryCcl(loaded, choice?.ref, options);
@@ -187,13 +198,14 @@ export async function fetchTranslationForSong(songId: number, choice?: Translati
       if (share(found) >= GOOD_SHARE) break;
     } catch (error) {
       failure = error;
-      if (error instanceof SourceError && error.code !== 'not-found' && error.code !== 'no-translation') unreachable = true;
+      if (isUnreachable(error)) unreachable ??= error;
       if (error instanceof SourceError && error.code === 'offline') break;
     }
   }
   if (!best || best.alignment.matched === 0) {
     // A source that answered with a page that matches no line is a miss, not "no translation" of the song.
-    const missed: TranslationResult = { status: best ? 'no-match' : failure ? errorStatus(failure) : 'no-match' };
+    const why = unreachable ?? failure;
+    const missed: TranslationResult = { status: best ? 'no-match' : why ? errorStatus(why) : 'no-match' };
     if (choice || unreachable || !NOTHING_FOUND.includes(missed.status)) return missed;
     // Both sites knew nothing of the song. Without any translation yet, Apple's stands in (an earlier one of either kind stays).
     const earlier = await getSongTranslation(songId).catch(() => null);

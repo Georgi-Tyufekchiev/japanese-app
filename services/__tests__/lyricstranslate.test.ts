@@ -1,4 +1,4 @@
-import { artistSlug, clearLyricsTranslateCache, findLyricsTranslateSongs, getLyricsTranslatePage, getTranslationLinks, LyricsTranslateError } from '../lyricstranslate';
+import { artistSlug, clearLyricsTranslateCache, findLyricsTranslateSongs, getLyricsTranslatePage, getTranslationLinks, LyricsTranslateError, setLyricsTranslateGap } from '../lyricstranslate';
 
 // Invented pages only: no real lyric or translation is used anywhere.
 
@@ -18,7 +18,10 @@ const ARTIST_2 = `<a href="/en/test-band-blue-moon-road-japanese-version-lyrics.
 const SONG = `<a href="/en/blue-moon-road-test-band.html-1">English</a><a href="/en/blue-moon-road-test-band.html-2">#2</a><a href="/en/x-fr.html">French</a>`;
 const TRANSLATION = `<div class="ll-1-1">月が出た</div><div class="ll-1-2">海へ行こう</div><div class="ll-1-1">The moon came out</div><div class="ll-1-2">To the sea</div>`;
 
-beforeEach(() => clearLyricsTranslateCache());
+beforeEach(() => {
+  clearLyricsTranslateCache();
+  setLyricsTranslateGap(0);
+});
 
 describe('LyricsTranslate client', () => {
   it('makes the artist address part', () => {

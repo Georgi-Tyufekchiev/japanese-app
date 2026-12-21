@@ -48,6 +48,7 @@ describeIfBuilt('song translations', () => {
     mockDb = createNodeDatabase();
     ccl.clearCclCache();
     lt.clearLyricsTranslateCache();
+    lt.setLyricsTranslateGap(0);
   });
   afterAll(() => {
     global.fetch = realFetch;

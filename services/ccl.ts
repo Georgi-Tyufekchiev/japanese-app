@@ -2,7 +2,7 @@
  * Color Coded Lyrics (colorcodedlyrics.com) through its WordPress REST API: the artist's category, its posts, one
  * post's HTML (docs/songs.md 14). Fetched only on the learner's request; the parsing is in utils/lyricTranslation.ts.
  */
-import { decodeEntities, matchCclPost, parseCclContent, pairsFromColumns, normaliseForMatch, type CclColumns, type TitleCandidate, type CclPostRef } from '../utils/lyricTranslation';
+import { cleanSongTitle, decodeEntities, matchCclPost, parseCclContent, pairsFromColumns, normaliseForMatch, type CclColumns, type TitleCandidate, type CclPostRef } from '../utils/lyricTranslation';
 import { getJson, SourceError, type SourceOptions } from './lyricSources';
 
 const BASE_URL = 'https://colorcodedlyrics.com/wp-json/wp/v2';
@@ -104,11 +104,33 @@ export function clearCclCache(): void {
   postCache.clear();
 }
 
+/**
+ * The site's own search over all posts, for a song its artist's category does not hold; only posts headed by the
+ * artist ("ARTIST – Song") are kept.
+ */
+export async function searchArtistPosts(artist: string, title: string, options: CclOptions = {}): Promise<CclPost[]> {
+  const song = cleanSongTitle(title, artist).title.replace(/[(（[][^)）\]]*[)）\]]/g, ' ').trim();
+  const q = `${artist.trim()} ${song}`.trim();
+  const posts = parsePosts(await getJson(`${BASE_URL}/posts?search=${encodeURIComponent(q)}&per_page=20&_fields=id,title,link`, options));
+  const want = normaliseForMatch(artist);
+  return posts.filter((p) => {
+    const head = /^(.*?)\s+[–—-]\s+/.exec(decodeEntities(p.title));
+    return want !== '' && head !== null && normaliseForMatch(head[1]).includes(want);
+  });
+}
+
 /** The posts of the artist that could be this song, best first; empty when none look like it. */
 export async function findCclCandidates(artist: string, title: string, preferJapanese: boolean, options: CclOptions = {}): Promise<CclCandidate[]> {
-  const category = await findArtistCategory(artist, options);
-  const posts = await listArtistPosts(category.id, options);
-  const ranked: TitleCandidate<CclPost>[] = matchCclPost(posts, artist, title, preferJapanese) as TitleCandidate<CclPost>[];
+  let category: CclCategory | null = null;
+  try {
+    category = await findArtistCategory(artist, options);
+  } catch (error) {
+    if (!(error instanceof SourceError && error.code === 'not-found')) throw error;
+  }
+  const rank = (posts: CclPost[]) => matchCclPost(posts, artist, title, preferJapanese) as TitleCandidate<CclPost>[];
+  let ranked = category ? rank(await listArtistPosts(category.id, options)) : [];
+  if (ranked.length === 0) ranked = rank(await searchArtistPosts(artist, title, options));
+  if (!category && ranked.length === 0) throw new SourceError('not-found');
   return ranked.map((c) => ({ id: c.item.id, title: c.title, link: c.item.link, japanese: c.japanese, score: c.score }));
 }
 
