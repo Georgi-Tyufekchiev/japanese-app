@@ -1,6 +1,7 @@
-# Runs the checks CLAUDE.md names before a push: tests, type-check, lint. assets/dict.db is committed, so the
-# integration suites run against it. Suites that need data that is not committed (UniDic morph.db, names.db,
-# .private/) skip themselves when it is missing, as they do on a fresh checkout; nothing is mocked.
+# Runs scripts/check.sh (the same command the cloud Stop hook runs: KanjiApp and Onigi Reader tests, type-check and
+# lint), then the reader build, which is too slow for the hook. assets/dict.db is committed, so the integration suites
+# run against it. Suites that need data that is not committed (UniDic morph.db, names.db, .private/) skip themselves
+# when it is missing, as they do on a fresh checkout; nothing is mocked.
 name: Checks
 
 on:
@@ -8,6 +9,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   checks:
@@ -20,18 +24,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            reader/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Checks (scripts/check.sh)
+        run: bash scripts/check.sh
 
-      - name: Check the bundled dictionary is committed
-        run: test -s assets/dict.db && test -s assets/dict-version.json
-
-      - name: Test
-        run: npm test
-
-      - name: Type-check
-        run: npm run typecheck
-
-      - name: Lint
-        run: npx expo lint --max-warnings 0
+      - name: Build the reader
+        run: npm --prefix reader run build
