@@ -413,3 +413,33 @@ slow on the phone too.
 | B2-2 | Quiz and Remember UI (13.2, 13.3) in `QuizCards`, `ReelCard`, `ReelsScreen`; record results; the PC prototype plays a clip once like the app | screen tests; the loop as written |
 
 These go into 2.28.0 (not yet pushed) with the gap game.
+
+## 14. Line translations from Color Coded Lyrics (plan, 21 Dec 2026)
+
+The learner wants a translation of the whole line next to the word glosses ("songs can be abstract"), from the human
+translations online rather than a machine. Checked 21 Dec 2026: colorcodedlyrics.com has TWICE's Japanese songs with
+Romanization / Japanese / Translation side by side, line by line, in two layouts (an older `<table>` with one cell per
+column; newer block columns, a heading paragraph then stanza paragraphs with `<br>` lines). It is WordPress, so its
+REST API (`/wp-json/wp/v2/categories?search=<artist>`, `/wp-json/wp/v2/posts?categories=<id>&search=<title>`,
+`/wp-json/wp/v2/posts/<id>?_fields=content,link,title`) gives search and the page without scraping HTML pages.
+robots.txt allows general use (only AI training is refused); the terms claim copyright and forbid nothing for reading.
+
+- **Same rule as the lyrics:** fetched on the phone on the learner's request, cached in a device-local table, never
+  bundled, committed or backed up; the source is credited with a link ("Translation: Color Coded Lyrics"). It is a
+  human translation, so no ✦. This changes the learner's "no translation on the phone" rule for song lines only,
+  at the learner's request (21 Dec 2026); machine translation stays out.
+- **Find:** the artist's category, then its posts matched to the title (Japanese Ver. preferred for a Japanese
+  song); the learner confirms the page. On adding a song it is tried at once; **Find translations** on Songs does all
+  songs without one. A page without a translation column says so.
+- **Paste a translation** (any site: lyricstranslate, Genius, blogs): the learner copies the page (Japanese and
+  English) and pastes; the same aligner pairs the lines.
+- **Align:** the page's Japanese column paired with its translation stanza by stanza, line by line; then the pairs
+  matched to the song's LRC lines by normalised text (kana/kanji kept, spaces and punctuation dropped), in order;
+  repeats take the same translation. Lines left without one show nothing; a count shows how many matched.
+- **Shown:** in Reels under the line when the **EN** switch on the rail is on (remembered), and in Explain; in the gap
+  game on the word card's line and the end screen's review. Never in quizzes before they are answered.
+
+| # | Step | Done when |
+|---|---|---|
+| T1 | `services/ccl.ts` (REST client, 10 s timeout, generic client name), `utils/lyricTranslation.ts` (parse both layouts from HTML text with no DOM, paste parser, aligner), `services/db/songTranslations.ts` (device-local table) | tests with invented HTML fixtures of both layouts (never real lyrics); the aligner on invented songs |
+| T2 | UI: Songs (Find / Paste / Remove translation, Find translations for all), Reels EN switch + Explain, gap game card and review | screen tests; after B2-2 (both touch ReelsScreen) |
