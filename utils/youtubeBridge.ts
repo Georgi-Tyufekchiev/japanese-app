@@ -104,7 +104,7 @@ export const START_VOLUME = 20;
 export const ERROR_API_LOAD = -1;
 export const ERROR_WEBVIEW_LOAD = -2;
 /** The IFrame pages post `-2` / "no ready" when the player is not ready after this long. */
-export const READY_TIMEOUT_MS = 5000;
+export const READY_TIMEOUT_MS = 15000; // mobile data can be slow: a late player is not a failed one
 
 /** YouTube's player states. */
 export type PlayerState = 'unstarted' | 'ended' | 'playing' | 'paused' | 'buffering' | 'cued';
