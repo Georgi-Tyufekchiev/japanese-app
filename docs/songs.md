@@ -1,4 +1,4 @@
-# Songs and Scroll (B built as 2.27.0, section 11; C being built, section 12)
+# Songs and Scroll (B built as 2.27.0, section 11; C built as 2.28.0, section 12)
 
 Status: **plan**, 20 December 2026. Nothing here is built. Rules that stay: CLAUDE.md, rules.md 13 / 15, `ui-standard-phone.md`.
 
@@ -363,7 +363,7 @@ sweep; the score is set, not counted), `typeScaleGuard`, colours from the theme 
 
 | # | Step | Done when |
 |---|---|---|
-| G1 | `utils/gapGame.ts` + `utils/gapRound.ts` + tests | the ported prototype tests and the round tests pass |
-| G2 | `song_best` + `services/sfx.ts` + generated tones (parallel with G1: different files) | integration test for best scores; sfx mocked in Jest |
-| G3 | Start and play screens, text mode, entries from Songs | a song plays as the game, answers score, the word card shows |
-| G4 | Review, end screen, Keep / Keep all with Undo, pips, best; 2.28.0, rules.md 19, README, work plan | the prototype's loop is all there; the learner installs |
+| G1 | `utils/gapGame.ts` + `utils/gapRound.ts` + tests | the ported prototype tests and the round tests pass (done) |
+| G2 | `song_best` + `services/sfx.ts` + generated tones (parallel with G1: different files) | integration test for best scores; sfx mocked in Jest (done) |
+| G3 | Start and play screens, text mode, entries from Songs | a song plays as the game, answers score, the word card shows (done) |
+| G4 | Review, end screen, Keep / Keep all with Undo, pips, best; 2.28.0, rules.md 19, README, work plan | the prototype's loop is all there; the learner installs (done, 2.28.0) |

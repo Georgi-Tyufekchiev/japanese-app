@@ -125,10 +125,11 @@ Consolidated on 18 November 2026.
 
 In order. Each line names its model and effort.
 
-0. **Songs: install 2.27.0 and check lyric reels** (the learner): first Settings → Video test with a TWICE link, trying
-   each strategy, and say which one plays (the one risk: YouTube's embed rules in a web view); then Words → Songs → Add a
-   song, a video link, Play reels. Corrections become steps (docs/songs.md 11). After B: the gap game (C) on the phone,
-   and the "livelier app" rules proposal (docs/songs.md 10). Opus plans, Sonnet builds.
+0. **Songs: install 2.28.0 and check lyric reels and the gap game** (the learner): first Settings → Video test with a TWICE
+   link, trying each strategy, and say which one plays (the one risk: YouTube's embed rules in a web view); then Words →
+   Songs → Add a song, a video link, Play reels. Then Words → Songs → Gap game: the sound mixes with the video (no
+   cut-out), wait and replay timing, Listen, the review and end screen, Keep and Undo. Corrections become steps
+   (docs/songs.md 11, 12). Next: the "livelier app" rules proposal (docs/songs.md 10). Opus plans, Sonnet builds.
 
 1. **Install KanjiApp 2.22.0 and check** (the learner): build the IPA (`ios-sideload.md`), then go through the new lines of
    `testing-checklist.md` and the lesson grammar drill's checks (`grammar-drill.md` Verification). If the lesson notes are
@@ -304,6 +305,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.25.0 | Stats page in the side panel: keeping up (study calendar), next 14 days, is it sticking, where it slips | built |
 | KanjiApp 2.26.0 | Kanji tab and kanji page polish: JLPT levels in a cool ramp (no green, teal or red, so a level never looks like a box or a miss), the boxes as bars by count, no repeated totals, an All kanji heading, readings without KANJIDIC's dot, no list bookmarks on cards, the hero's readings jump to their words, the known toggle an empty circle until known, the header's kanji once the glyph scrolls away | to build |
 | KanjiApp 2.27.0 | Songs: Words → Songs (LRCLIB search, video link), lyric reels (video, karaoke, tap or double-tap to save into My words + the song's list + saved lines, quizzes, Remember, pips), Settings → Video test | built, to install |
+| KanjiApp 2.28.0 | Songs: the gap game (Read, Meaning, Listen, Mix over the video or as text; score, combo, Fever, Echo; quick review, rank and seal, best, Readable before → after; Keep / Keep all with Undo; quiet sounds) | built, to install |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |
