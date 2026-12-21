@@ -54,7 +54,16 @@ code is, and the rules the code doesn't make obvious); feature detail is in `doc
   and `package.json` for each installed build.
 
 ## Verification
-- `npm test` (includes integration suites against the built `dict.db`), `npm run typecheck`, `npx expo lint --max-warnings 0`.
-- Reader work also: `npm run reader:test`, `npm run reader:typecheck`, `npm run reader:lint` (from PowerShell), and
-  `npm run build` in `reader/`. `npm run e2e` and the look tool are the learner's to run.
+- `bash scripts/check.sh` runs every check (KanjiApp and reader tests, type-check, lint); CI runs it too, plus
+  `npm --prefix reader run build`. The verify skill says what else to run per area. It works from Git Bash too; run
+  `npm run reader:*` on its own from PowerShell (from Git Bash it breaks on a lower-case `c:` path).
+- `npm run e2e` and the look tool open Chrome: they are the learner's to run.
 - Many areas have pinned integration tests to keep passing; rules.md names them per item.
+
+## Cloud sessions
+- Done means: `scripts/check.sh` passes, the PR description lists anything only the learner can check (the installed
+  app, native code, Chrome), and nothing on REVIEW.md's "look hardest at" list changed without saying why in the PR.
+- Off limits, because they decide what passes or ship to the learner: `scripts/check.sh`, `.claude/`, `.github/`,
+  REVIEW.md, test or lint config, and version bumps in `app.json` / `package.json` (the learner bumps them per build).
+  If a check is wrong or something is unreachable, say so in the PR instead of working around it.
+- Work on a branch and open a PR; never push to `main`, which the learner installs from.
