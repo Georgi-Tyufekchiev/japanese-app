@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
+import { Spacing } from '@/constants/theme';
 import { MEETS_MAX } from '@/utils/reelsFeed';
 
 import { R } from './palette';
@@ -59,7 +60,7 @@ const styles = StyleSheet.create({
   },
   row: {
     flexDirection: 'row',
-    gap: 5,
+    gap: Spacing.xs,
   },
   glow: {
     shadowColor: R.sageText,

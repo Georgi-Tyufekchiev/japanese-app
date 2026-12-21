@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     // The two 44 pt buttons touch no hit slop, and sit 8 apart.
     gap: Spacing.sm,
-    paddingVertical: Spacing.sm + 2,
+    paddingVertical: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: Scrim.hairline,
   },

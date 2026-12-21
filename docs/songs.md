@@ -1,473 +1,944 @@
-# Songs and Scroll (B built as 2.27.0, section 11; C built as 2.28.0, section 12)
-
-Status: **plan**, 20 December 2026. Nothing here is built. Rules that stay: CLAUDE.md, rules.md 13 / 15, `ui-standard-phone.md`.
-
-## 1. Why
-
-The app teaches kanji and words well and feels like homework. The learner's day is music (TWICE), anime and scrolling.
-The one thing that is fun in language learning is **reading a line you already love**. This feature points the whole
-study loop at that: pick songs you like, and every swipe is a word that opens lines of them.
-
-Not wanted (the learner's words): "some shit songs". No bundled sample songs, no folk songs, no "starter pack". Every
-song is one the learner chose.
-
-## 2. The idea in one paragraph
-
-A **song** is a page of lyrics. A word you don't know yet is a **black bar** over its place in the line; a line is
-**open** when none of its words is barred. **Scroll** is a vertical feed of cards; each card is one word that would open
-lines of your songs (the word that opens the most lines, chorus first). You answer, the bars over that word lift, and
-the line you have sung along to becomes readable. The page of the song *is* the progress: no bar, count or percentage.
-
-## 3. Where songs come from (copyright)
-
-- **Not bundled, never committed.** Lyrics are fetched on the learner's own request from **LRCLIB** (lrclib.net: free,
-  open, no account; the reader uses it too, docs/pc-reader.md 4.6) and cached on the device, like the reader's cache.
-- Checked 20 Dec 2026 (metadata only, no lyrics read): LRCLIB has TWICE "Candy Pop", "Wake Me Up", "Fanfare",
-  "Perfect World", "Doughnut" with synced lyrics. Coverage of any one song is not guaranteed, so two fallbacks:
-  **paste** the lyrics, or **photograph** them (`PhotoTextButton`, the Words-from-a-photo path).
-- Songs are **device-local**: a table in `user.db` like `device_state` (never backed up, never synced, not in
-  `mergeSnapshots`). Backup format, sync and `MEMORY_RULE` are untouched. Losing them costs a re-search; what the learner
-  *learned* (My words, known marks, cards) is ordinary data and travels as usual.
-- Only the song's artist, title and LRCLIB id are ever stored beside the text; lyrics never appear in an export.
-- Mixed-language songs (TWICE has Korean and English lines): only lines with kana or kanji take part; others are shown
-  quietly and never barred.
-
-## 4. How it is fun (the design)
-
-1. **A goal you feel.** Pin a song ("Now learning"). Scroll leans on it. The song page shows it as lyrics, not a score.
-2. **The hook first.** Repeated lines (the chorus) count by how often they repeat, so the first words you learn open the
-   part you already sing. A line with exactly one barred word ("one word away") is the best card: learn it, line opens.
-3. **Instant payoff, honest memory.** A word counts as readable the moment it is *learning* (kept to My words, so
-   flashcards take over) or *known*. Learning words are drawn with a dotted underline ("wet ink"); the dots turn solid
-   when the word is really held (`KNOWN_STABILITY`). The line opens now; the page tells the truth over the weeks.
-4. **One moment per screen** (ui-standard 11): when a line opens, its bars lift in one 420 ms fade, one Success haptic.
-   Nothing else on the screen moves. Reduce Motion: shown open at once.
-5. **Not one card type.** The feed mixes (a) *Key card*: the word, the song line around it with other bars; (b) *Close
-   call*: a one-bar line, pick the missing word from three of the song's own words; (c) *Read it*: an open line, clear
-   with furigana, tap to hear it (`utils/speech.ts`); (d) *Kanji in this song*: a started kanji, its reading as used
-   in the line. When songs run out, Tatoeba sentences and saved lines (anime, from the reader) fill in. No AI text ever
-   (CLAUDE.md); no translation on the phone, so meanings are word glosses, never a translated line.
-6. **No pressure.** No streak, timer, count-down or "you missed". The feed never ends; stopping costs nothing.
-7. **Sing along (phase 3).** LRCLIB lyrics are time-synced. Start the song in Apple Music, tap Start at the same
-   moment; lines scroll on the clock, open lines clear with furigana, barred lines barred. Nudge ±0.5 s, or tap a line
-   when the song reaches it (the reader has the same tools, `reader/src/lyrics/offset.ts`). No audio plays in the app.
-8. **Anime.** Opening songs go through the same path. Lines saved from episodes (`mined_sentences`, source kinds in
-   `utils/savedLines.ts`) can open lines of a "show page" the same way (phase 4).
-
-## 5. Flow and UI
-
-- **Words → Yours → Songs** (a row beside My words, Lists, Saved lines). Empty state: one line and a search field.
-- **Add a song**: search "artist title" → LRCLIB results (length shown, synced ones first) → pick → fetched, split into
-  lines, broken down (rules.md 13: sung readings, poetic forms), cached. Fallbacks "Paste lyrics" and "From a photo".
-- **Song page** (`app/(tabs)/words/songs/[id].tsx`): the lyrics, one line per row, furigana per the learner's setting,
-  open lines clear, barred words as ink-grey bars the width of the word, learning words dotted. Tap a bar = word sheet;
-  a **Scroll** button (the one filled primary) starts the feed on this song; pin lives in the header menu.
-- **Scroll** (`app/scroll.tsx`, started from the Review tab's quiet row and from a song): full-screen cards, swipe up =
-  next. Every gesture has a button (ui-standard 10): under the card **Know it** / **Show me**; on Show me the card
-  reveals reading and gloss, with **Keep** (adds to My words and to a list named "Artist · Title", so Practice can take
-  "this song") and **Skip**. Know it sets the learner's own known mark (`setWordKnown`).
-- Copy: labels name ("Songs", "Scroll", "Know it", "Show me", "Keep"), no intros, how it works behind a `?`.
-  Colour: indigo for the screen's kind (audio/active); vermilion only for a miss (a wrong Close call), as everywhere.
-- **Music on the phone** (decide after the prototypes): the official video can play inside the app through a YouTube
-  embed in a web view (`react-native-webview`, no native code of ours), which gives real playback time, so B's line
-  clips and C's game work on the phone too. Without it the phone is text-only and the PC reader is the place to listen.
-- Today: optionally one quiet row "Candy Pop · 2 lines to open" that opens Scroll (a count of what to do, not praise).
-
-## 6. Logic (all pure, tested)
-
-- `utils/lrc.ts`: parse LRC and plain lyrics. `reader/src/lyrics/lrc.ts` exists; if it is pure it moves to `utils/`
-  and the reader imports it back (KanjiApp never imports from `reader/`). Keep the reader's tests green.
-- `utils/songLines.ts`: lines → pieces (word ids, readings, `sung` hints) from the existing breakdown; Japanese-line test.
-- `utils/songUnlock.ts` (pure; knowledge map in, plan out):
-  - line state: `open` (all words known or learning), `near` (one barred word), `locked`;
-  - repeats merged: a line's weight is its repeat count;
-  - word score = Σ over lines it bars: `weight / (barredWordsInLine)`, so one-word-away and chorus lines win;
-  - `rankKeyWords(songs, knowledge)` returns the feed's key cards; deterministic (a seed, never `Math.random` in utils).
-- `services/db/songs.ts`: table `songs` (id, lrclib_id, artist, title, duration, plain, synced, lines_json, added_at,
-  pinned), created on demand like `device_state`; `getSongKnowledge` through `getWordKnowledge`.
-- `services/lrclib.ts` (network, installed app): search and get by id; generic client name, nothing about the learner sent.
-- The feed builder `utils/scrollFeed.ts` interleaves card types from the plan, then fills from sentences and saved lines.
-
-## 7. Steps (each ends with `npm test`, typecheck, lint; one commit each)
-
-| # | Step | Done when |
-|---|---|---|
-| S1 | `utils/lrc.ts` (shared with the reader), `songLines.ts`, `songUnlock.ts` + tests | rule-level tests: positives and negatives for open / near / locked, repeats, mixed-language lines; fixtures are invented lines, never real lyrics |
-| S2 | `songs` table, `services/db/songs.ts`, `services/lrclib.ts`, integration test against the built `dict.db` | a pasted song breaks down; a restore and a backup round trip leave `songs` alone (`backupRoundTrip` stays green) |
-| S3 | Songs row, add flow, song page with bars and dotted words | the learner pastes or searches a TWICE song and sees bars |
-| S4 | Scroll: key cards, Know it / Show me / Keep, the opening moment | one chorus line opens in one session |
-| S5 | Close call, Read it, Kanji cards; filler from sentences / saved lines | feed never runs dry |
-| S6 | Sing along | lines follow a song started by hand |
-| S7 | Show pages from saved lines (anime) | |
-
-Each step bumps nothing until a build is installed; then `expo.version` in `app.json` and `package.json` (2.26.2 now,
-so 2.27.0 for S3-S4). Doc follow-ups when built: a rules.md item, README row, work-plan line.
-
-## 8. Open questions for the learner
-
-1. Is **Know it** trusted as said, or should it ask the meaning first (slower, honest)? Plan: trusted, and a wrong Close
-   call takes the mark back.
-2. A **sound** for a line opening (the app has none today)? Plan: none in S4; decide after trying it.
-3. Does a Scroll session count as a **study day** for Tama's journey? Plan: no (nothing is logged); Keep's flashcards do.
-
-## 9. Three PC prototypes (to judge before S1)
-
-Goal: the learner sees three *different* ways to make this fun, in their own Chrome on the PC, and says which one (or
-which parts) to build for the phone. They are **throwaway**: plain HTML, CSS and JS, no framework, no app code changed,
-nothing shipped. Planner: the main session (this plan and the briefs). Builder: Sonnet subagents, one step each, with a
-full brief (memory: subagent thrift). No agent runs a Chrome (memory: no agent Chrome runs); the builder checks with
-`node --check`, a Node test of the pure logic, and a file-size look; **the learner opens the pages and judges**.
-
-**Reviewed and changed, 20 Dec 2026** (before any page was built): the first C (a clock started by hand) was a worse copy
-of what Onigi Reader already does beside Apple Music and YouTube, and none of the three played music. Now the songs
-**play**: the official video through the YouTube embed, whose player gives the real time, so nothing is synced by hand
-(only an offset for a video's intro). B became content first (a line playing, with its bars) instead of self-report
-cards, C became a game, and A got a first look that clears the words the learner already knows.
-
-**Fun pass, 20 Dec 2026** (the learner: "FUN", twice). In the prototypes the phone's calm rules (no score, no combo, no
-progress meter, no sound, one quiet moment) are **deliberately off**: opening a line plays that line from the video and
-breaks its bars into ink; A has a song meter with milestones and a chorus unlock; B has song rings, "+1 line" and a
-timed Close call (with Relax); C scores like a rhythm game (Perfect / Great / Good, combo, Fever, rank, best per song).
-Sounds are synthesised (WebAudio), quiet under the music, with a toggle. What the learner likes here decides which
-calm rules (ui-standard-phone 1, 9, 11; "no combo badge") change for the phone. What stays: no coins, shops or plants,
-no AI text, Reduce Motion, everything works without a video.
-
-### 9.1 Shared ground
-
-- Folder `prototypes/songs/` (ignored by lint, typecheck and Jest; plain `.js` + `.html`). `prototypes/songs/data/` is
-  in `.gitignore`: **lyrics never enter git**.
-- **P0, the data builder** `scripts/prototypes/songsData.js`: `node scripts/prototypes/songsData.js "TWICE Candy Pop"
-  [--pick N] [--backup <backup.json>]`. It searches LRCLIB (the plan's 3, no account, generic client name), takes the
-  synced lyrics, runs each Japanese line through the project's breakdown against the built `dict.db` (the way the
-  integration tests open it), and writes `data/<slug>.js` as `window.SONGS[slug] = {...}`: lines with time, pieces
-  (surface, reading, word id, a short gloss, `sung` hint) and a repeat count. The learner's known words come from their
-  own backup file (known = card stability at least `KNOWN_STABILITY`, My words = learning, marks from `word_states`);
-  with no `--backup` nothing is known. `.js`, not `.json`, so the pages open from `file://` without a server.
-- **Shared state** `shared.js`: `localStorage` holds the learner's taps (Know it / Keep), so a word learned in one
-  prototype is open in the other two. A "Reset" link clears it. The unlock rules are **one** pure module
-  `unlock.js` (open / near / locked, repeats, key-word score, section 6), with a Node test, used by all three.
-- Real lines only: no invented lyrics in data; test fixtures are invented lines, never real lyrics.
-- Look: paper and ink like the app (`constants/colors.ts` values copied, Mincho headword), no sparkles, one moment per
-  screen, Reduce Motion honoured (`prefers-reduced-motion`). They must still *feel* like something: judged on feel.
-
-### 9.2 Music in the prototypes
-
-- **Served, not opened from a file**: `npm run proto:songs-serve` (a tiny Node static server, no dependency) serves
-  `prototypes/songs/` on `http://localhost:5178`; the YouTube embed refuses `file://`.
-- **`player.js`** wraps the YouTube IFrame API: the learner pastes the official video's link once per song (kept in
-  `localStorage`); the player's own time drives everything. One **offset** per song (the video's intro against the
-  audio release the LRC was timed to), set with ± 0.5 s or "this line is now". Without a link every page still works
-  as text.
-
-### 9.3 The three
-
-**A. The song page** (`a-page.html`). *Bet: the fun is the page of a song you love revealing itself.*
-- **First look** (once per song): the song's barred words as a grid of chips; tap the ones you already know, Done.
-  This is the cold start: the learner knows many basic words that have no flashcard.
-- Then the lyrics: barred words as ink bars the width of the word, learning words dotted, open lines clear with
-  furigana; the chorus marked by a thin rule at the left. Tap a bar: a small card (reading, gloss, Know it, Keep).
-  When a line opens, its bars lift in one ink-fade. Tap a line's time to play that line from the video.
-- Judge: does opening lines feel good? Is the first look quick enough?
-
-**B. Lyric reels** (`b-scroll.html`). *Bet: doomscrolling, but every card is a line of your songs.* (As built after
-three rounds of the learner's notes; the first "bars over unknown words" version confused.)
-- One **line** per full-screen card over its video clip, with furigana; new words underlined amber, saved ones dotted
-  sage. Tap a word for its meaning and Save; Explain glosses the whole line; the Words rail lists the saved pool.
-- Every few cards a quiz ("Which word did you hear?", or "What does this mean?" when there is no video), a
-  "Remember?" card for saved words, and saved words' lines come back. No end, no count.
-- Judge: does it hold you? Does saving a word feel worth it?
-
-**C. Gap game** (`c-game.html`). *Bet: a real game, with the song playing.* Like LyricsTraining:
-- The video plays with the lyrics under it, karaoke style. Gaps are words you don't know yet; pick from four (with
-  furigana) in Read, Meaning or Listen mode. Replay line is free; after a miss the line replays.
-- **Wait for me** (on by default) pauses at the end of a line until you answer. Scoring like a rhythm game (Perfect /
-  Great / Good, combo, Fever, rank); the learner asked for it ("FUN"). A miss is vermilion.
-- At the end: a quick review of missed words, then the seal, rank, readable % before → after and the words with Keep.
-- Judge: is it fun? Is it too hard with TWICE's speed?
-
-All three share `unlock.js` (the rules) and `shared.js` (taps in `localStorage`, so a word kept in one is open in all).
-
-### 9.4 Steps for Sonnet (P0, P0b, P0c first or alongside; P1-P3 in parallel, different files; P4 last)
-
-| # | Step | Check |
-|---|---|---|
-| P0 | `scripts/prototypes/songsData.js` (LRCLIB + the breakdown in a Jest eval, `known.js` from the backup) | runs for three TWICE songs; summaries printed |
-| P0b | `unlock.js`, `shared.js`, their `*.nodetest.js`; `prototypes/` out of lint and Jest | `npm run proto:songs-test` |
-| P0c | `player.js`, `scripts/prototypes/serve.js`, `npm run proto:songs-serve` | Node test of the offset and clip maths |
-| P1 | `a-page.html` / `.js` / `.css` | `node --check`; first-look logic in a Node test |
-| P2 | `b-scroll.html` / `.js` / `.css`, `b-feed.js` | feed order and card mix in a Node test |
-| P3 | `c-game.html` / `.js` / `.css`, `c-gaps.js` | gap choice and distractors in a Node test |
-| P4 | `index.html`: the three, the songs, video links, Reset, the judging questions | the learner opens it |
-
-After P4 the **learner judges** (a few minutes each, with the music on). Outcomes: keep one, merge (A's page with
-B's feed and C as its game is likely), or drop the idea. Then S1 of section 7 starts, with the winner as its brief.
-If the winner needs the music, it may be built **in Onigi Reader first** (the PC already plays the songs), and the
-phone follows with the web-view embed (section 5).
-
-### 9.5 Risks to watch
-
-- The breakdown on song lines is rough (sung readings, fragments, dropped particles; rules.md 13): the prototypes show
-  how rough, which is itself a result. Unknown pieces (names, English, misreads) are never barred: they never block a
-  line, and P0 prints how many there are.
-- LRCLIB may have no entry, or only a Korean version, for a song: P0 reports it and the learner pastes lyrics.
-- An official video can forbid embedding: the page says so and stays text-only.
-- Known words come from the learner's backup; it is read, never written back, and never printed.
-
-## 10. Decisions after the prototypes (20 Dec 2026)
-
-- **A (the song page) is dropped** as its own screen: the learner found no purpose in it. Its good parts live on in B
-  (saved words, the line opening up) and C (readable % on the end screen).
-- **B (lyric reels) and C (gap game) are both built, on the phone first.** B is the one the learner is most excited
-  about. Both play the official video through a YouTube embed in a web view; both share one pool of saved words
-  (saved = learning = My words, so flashcards take over).
-- **FUN is the motto for this feature, and the app as a whole should be livelier.** The calm rules of
-  `ui-standard-phone.md` (no score, no combo, one quiet moment, no sound, no progress praise) are to be rewritten for
-  this, not just bent for Songs: a separate step that proposes the new rules to the learner before any screen changes.
-  What stays: no coins, shops or plants; no AI text in drills or games; Reduce Motion; vermilion for a miss.
-- **Video link on the phone:** not decided yet; the default is a one-tap "Use the copied link" when adding a song
-  (YouTube app → Share → Copy link), automatic search later if pasting is a chore.
-- **Known rough edges to fix in the real build:** slang and sung forms in the breakdown (それな glossed as "that / don't"),
-  YouTube's own pause badge inside the embed, music-video intro offsets.
-
-## 11. Phone build of B, lyric reels (plan, 21 Dec 2026)
-
-This section replaces sections 4-7 for B: the bars, Know it / Show me and the song page there are the old, dropped
-design. The prototype (`prototypes/songs/b-*`, after the phone-polish round) is the spec for the look and the feel;
-where this section and the prototype disagree, this section wins. C comes after B, on the same pieces.
-
-### 11.1 What the learner gets
-
-- **Songs** (since 21 Dec 2026 the **Songs tab**, section 15; first built as `app/(tabs)/words/songs/index.tsx`, a row on the Words tab): the songs added, each with the video's
-  thumbnail, title, artist and "N new words". One filled button, **Play reels** (all songs mixed); a song's row plays
-  that song only. **Add a song**: search "artist title" on LRCLIB → results (synced first, with length) → pick →
-  **Video**: a field plus a **Paste** button (YouTube app → Share → Copy link), or **No video**. Saved on the device.
-- **Reels** (`app/reels.tsx`): full-screen, swipe up for the next line. Exactly the prototype: the line over its
-  clip with furigana and the karaoke sweep; new words amber-underlined, saved ones dotted sage; tap a word → bubble
-  (meaning, **Save**, **Hear it**); double-tap = save with the word flying into **Words**; the rail (Explain, Words,
-  Save all, Replay, Timing, Sound); quizzes ("Which word did you hear?", "What does this mean?"); **Remember?** cards;
-  saved words' lines come back; 3 pips per saved word. Sound starts at 20.
-- **Saved = the app's own data, nothing new to learn** (section 11.5 has the calls). Save does three things in one
-  transaction: the word joins **My words** (so the "mine" flashcard deck takes it), the **list** "Artist · Title"
-  (created on first save, so Practice and the Lists screen can take "this song"), and the line is kept as the word's
-  **saved line** (so the word page shows the lyric as its example, with a link back to the video at that moment).
-  Undo (4 s) takes all three back, with tombstones as usual. The Words sheet is My words ∩ the words of the learner's
-  songs; a word saved anywhere else in the app (reader, a list, C) shows as saved in Reels too.
-
-### 11.2 Rules this keeps (and the one it changes)
-
-- No translation: English lyric lines are the song's own text; meanings are word glosses. No AI text. No coins,
-  shops or plants. Vermilion only for a quiz miss. Reduce Motion: no sweep, flight or pulse. Furigana per the
-  learner's setting. `typeScaleGuard` holds (the lyric line uses `Type` or `// kanji size`).
-- **Changed for this screen, with the learner's yes (20 Dec):** Reels is dark, full-bleed and lively like the
-  prototype. The app-wide "livelier" rewrite of `ui-standard-phone.md` stays a separate step proposed first.
-- Lyrics are fetched on the phone on the learner's own request and cached in `user.db`; never bundled, never in a
-  backup (they can be fetched again), never committed. Fixtures are invented lines.
-
-### 11.3 Pieces and where they live
-
-| Piece | File | Notes |
-|---|---|---|
-| LRC parsing | `utils/lrc.ts` | moved from `reader/src/lyrics/lrc.ts` (it is pure apart from two imports of `reader/src/subtitles/types`; those limits move with it); the reader imports it back; reader tests stay green |
-| Lines | `utils/songLines.ts` | LRC → lines (time, text, Japanese or not, repeat groups) |
-| Feed logic | `utils/reelsFeed.ts` | the port of `b-feed.js` + `unlock.js` parts B uses: card order, clip spans and auto offset, quiz picks and choices, Remember cards, meets rules; tests port `b-feed.nodetest.js` (invented lines) |
-| Storage | `services/db/songs.ts` | tables `songs` (id, lrclib_id, artist, title, duration, synced, lines_json, video_id, offset_ms, list_id, added_at) and `song_meets` (word_id, n), created on demand like `device_state`: device-local, not in backups or sync, so `backupRoundTrip` and `mergeSnapshots` stay as they are |
-| Breakdown | `services/db/songs.ts` | lines go through `breakDownTexts` when a song is added; pieces (surface, reading, furigana, word id) are stored with the dictionary version and redone when `dict.db` changes. The phone has the plain breakdown, not UniDic: slang and sung forms are a known gap (section 10) |
-| LRCLIB | `services/lrclib.ts` | search and get by id, 10 s timeout, a generic client name, nothing about the learner sent; the app's first network call, so offline shows one line, not an error page |
-| Player | `components/songs/YouTubePlayer.tsx` | `react-native-webview` (Expo library, autolinked; none of our native code) holding the YouTube IFrame API page; one player behind the whole feed, cards scroll over it; bridge: ready, time every 250 ms, state, error (code and text); commands: cue, seek, play, pause, mute, volume. Jest mocks it. `allowsInlineMediaPlayback`, no user action needed for playback. **Strategies** (`utils/youtubeBridge.ts`, chosen in Settings > Video test with Try all, stored by `getVideoStrategy` in `device_state`, default `html-local`, the one that plays on the learner's iPhone: `html-youtube` gets error 152-4, `nocookie` a black screen): our own IFrame page with a given origin (`html-local`, `html-youtube`, `nocookie`, `html-app` with the app's own origin), or a YouTube page as the top-level page with `kp` injected over its `<video>` (`utils/youtubeTopPage.ts`: `app-referer` sends the app id as the Referer, `embed-top`, `watch-mobile`), or `hosted` (`player/index.html`, hidden until `HOSTED_PLAYER_URL` is set). Reels and the gap game take the stored one. A failed player (error, or not ready in 5 s) turns the cards into the no-video behaviour with one amber note |
-| Paste | `expo-clipboard` | the Paste button; parse the id with the prototype's `parseId` rules |
-| Screens | `app/(tabs)/songs/index.tsx` (the Songs tab, section 15), `…/songs/add.tsx`, `app/reels.tsx`, `components/songs/*` | Reels is a full-screen stack screen |
-
-### 11.5 How B links to the app's data (existing calls; no parallel copies)
-
-| Need | Use | Notes |
-|---|---|---|
-| new / learning / known per word | `knowledgeSql` / `getWordKnowledge` (`services/db/wordStates.ts`) | the same rule as everywhere: known = stability ≥ `KNOWN_STABILITY` or a known mark; learning = a card or in My words. Reels' underlines read this, never a local copy |
-| save to My words | `addMyWordsIn(txn, ids, now)` (`services/db/myWords.ts`) | inside one `runInTransactionAsync` with the next two |
-| the song's list | `createCustomList` once (id kept in `songs.list_id`), then `addWordsToListIn` (`services/db/queries.ts`) | list name "Artist · Title"; renaming the list in the app is fine, the id is what counts |
-| the lyric as the word's example | `saveLine` (`services/db/savedLines.ts`) with `word_id`, `start_ms`/`end_ms` = the clip | `source_kind` `youtube` + video id when the song has a video; otherwise `song` with `source_ref` `lrclib:<id>` (never bare digits: `utils/savedLines.ts` turns bare digits into an Apple Music link). Saved lines are in backups, as the reader's song lines already are |
-| Undo | `removeMyWord`, `setWordInList(…, false)`, `deleteSavedLine` | each records its tombstone already |
-| "I know this" (bubble, second button) | `setWordKnown` (word_states) | the learner's own mark, as in the word sheet |
-| glosses, readings, furigana | the dictionary rows the breakdown returns (`Piece.match`) and the furigana setting | no glosses stored in `songs`: a dictionary rebuild improves old songs |
-| hear a word | the clip; without a video `utils/speech.ts` | speech only through `utils/speech.ts` |
-| Practice "this song" | the list | no new drill code; C later uses the same list |
-
-Tests: an integration test saves a word from an invented song line and checks My words, the list, the saved line and
-`knowledgeSql` = learning; Undo leaves none of them and three tombstones. `backupRoundTrip` stays green.
-
-### 11.4 Steps (Opus plans and play-tests, Sonnet builds; each step: `npm test`, typecheck, lint, one commit)
-
-| # | Step | Done when |
-|---|---|---|
-| R1 | `utils/lrc.ts` (moved), `utils/songLines.ts`, `utils/reelsFeed.ts` + tests | the ported prototype tests pass in Jest; reader tests and typecheck green |
-| R2 | `services/db/songs.ts` (incl. `songs.list_id`), `services/lrclib.ts`, breakdown at add time, `saveSongWord` / `undoSongWord` per 11.5 | integration test against the built `dict.db` with invented lines: add, list, set video, set offset, delete; save / undo per 11.5; LRCLIB mocked |
-| R3 | `YouTubePlayer` (+ `react-native-webview`, `expo-clipboard` via `npx expo install`) | Jest mock in place; a dev-only screen plays a video id and logs time (the learner checks on the installed app: the one risk, YouTube's embed rules in a web view) |
-| R4 | Songs screen, Add a song, the Words tab row | the learner searches a TWICE song, pastes the link, sees it listed |
-| R5 | Reels: cards, player, sweep, bubble, Save / Hear it / double-tap, rail, Explain, status line | one song plays as reels, saving goes to My words and the list |
-| R6 | Quizzes, Remember cards, returning lines, pips, the Words sheet | the prototype's loop is all there |
-| R7 | 2.27.0: version bump, rules.md item, README row, work-plan line; the learner installs | the learner plays it on the phone |
-
-R1 and R3 touch different files and can run in parallel; R2 after R1; R4-R6 in order. Play-testing: the pure parts by
-tests; the screens on the installed app (the learner); the prototype stays the reference to compare against.
-
-## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
-
-The prototype (`prototypes/songs/c-game.*`, `c-gaps.js`, after the phone-polish round) is the spec for the look, the
-rules and the feel; where this section and the prototype disagree, this section wins. C stands on B's pieces: the same
-songs, breakdown, player, offset, furigana setting, saved pool and `saveSongWord`.
-
-### 12.1 What the learner gets
-
-- **Gap game** (`app/gaps.tsx`, full-screen, dark like Reels): from **Songs** (a second button next to Play reels,
-  and **Gap game** in a song's menu, which opens with that song picked).
-- **Start:** the songs as cards (thumbnail, title, best score), **Read / Meaning / Listen / Mix**, **One / All**, one
-  **Play** button, a gear for the settings sheet (Wait for me, Furigana, Sound effects, Video volume, Timing).
-  Listen (and Mix's listen lines) only with a video.
-- **Play:** the video on top (16:9), under it the lyrics karaoke-style with the gaps, and under them four choices
-  with furigana (Read: the word; Meaning: the gloss; Listen: the word, shown at the pause after the line was sung).
-  Replay line is free. Wait for me (on) pauses at the line's end. Score, combo, Fever at 10, the judgement pop
-  (Perfect / Great / Good), the word card after every answer (word, reading, gloss: every answer teaches), a missed
-  word comes back later in the round, Echo (+20) when an answered word is sung again. A countdown 3-2-1 at the start.
-  Without a video: text mode, a line at a time with Next.
-- **End:** a quick review of the missed and slow words (Meaning, 3 choices, no timer), then the seal
-  (よくできました / がんばりました), the rank, the score counting up, New best, max combo, accuracy, **Readable % before → after**, the
-  counts, **Play again**, **Retry my misses**, and **Words from this song** with **Keep** / **Keep all**.
-- **Sound:** short synthesised tones (hit, rising with the combo; miss; line clear; countdown), quiet, off with the
-  switch; haptics with them (light on a hit, an error buzz on a miss, success on the end).
-
-### 12.2 How C links to the app's data
-
-| Need | Use | Notes |
-|---|---|---|
-| which words are gaps | `knowledgeSql` via the same knowledge map Reels uses | learning (My words, cards) first, then new: C practises what B saved |
-| Keep / Keep all | `saveSongWord` (My words + the song's list + the line as saved line), `undoSongWord` for Undo | **a right answer does not save a word** (the prototype's auto-save was a stand-in): saving is the learner's Keep |
-| pips | `bumpMeet` once per round for a saved word answered right | the same pips as Reels |
-| best scores | new device-local table `song_best (song_id, level, mode, score, rank, at)` in `services/db/songs.ts`, created on demand | not in backups or sync, like `songs` |
-| timing | `songs.offset_ms` + `effectiveOffsetMs`, the Timing sheet | one offset for both games |
-| furigana | `getReelsFurigana` / `setReelsFurigana` | one setting for both games |
-| reviews | none | the game logs no reviews and touches no FSRS state; Keep hands words to flashcards |
-
-Rules kept: no AI text, no coins or shops, vermilion only for a miss, Reduce Motion (no pops, flights, bursts or
-sweep; the score is set, not counted), `typeScaleGuard`, colours from the theme (the Reels palette).
-
-### 12.3 Pieces
-
-| Piece | File | Notes |
-|---|---|---|
-| Gap rules | `utils/gapGame.ts` | the port of `c-gaps.js` (gaps, choices, distractors, retry, line end, pause point, replay range, judge, scoring, rank, Mix types, Echo, wrap units, readable share), times in ms, on `FeedSong`; tests port `c-gaps.nodetest.js` with invented lines |
-| Round | `utils/gapRound.ts` | a pure reducer for one round (start, tick(lyricMs) → commands pause / seek / finish, answer, replay, leave line, text-mode next, retry plan, end summary, review): the screen only renders and sends commands to the player |
-| Sound | `scripts/make-sfx.js` → `assets/sfx/*.wav` (generated tones, committed), `services/sfx.ts` (expo-audio players, mixing with the video, volume low) | risk: the audio session against the web view's video; haptics stay if sound has to go |
-| Best scores | `services/db/songs.ts` | `getBest`, `recordBest` |
-| Screens | `app/gaps.tsx`, `components/songs/gaps/*`; the Songs button and menu row | reuses `YouTubePlayer`, `TimingSheet`, `Sheet`, `palette` |
-
-### 12.4 Steps (Opus plans and audits, Sonnet builds; each step: tests, typecheck, lint, one commit)
-
-| # | Step | Done when |
-|---|---|---|
-| G1 | `utils/gapGame.ts` + `utils/gapRound.ts` + tests | the ported prototype tests and the round tests pass (done) |
-| G2 | `song_best` + `services/sfx.ts` + generated tones (parallel with G1: different files) | integration test for best scores; sfx mocked in Jest (done) |
-| G3 | Start and play screens, text mode, entries from Songs | a song plays as the game, answers score, the word card shows (done) |
-| G4 | Review, end screen, Keep / Keep all with Undo, pips, best; 2.28.0, rules.md 19, README, work plan | the prototype's loop is all there; the learner installs (done, 2.28.0) |
-
-## 13. B round 2, after the learner's first look (plan, 21 Dec 2026)
-
-The learner's notes on the B prototype: a quiz ends too flatly ("got it wrong, oh well, next"); the card logic and
-its replay loop needed thinking through (does a quiz use up a part of the song? does it come back?); "Not yet / Got it"
-on Remember is self-grading that means little. Pending, not in this round: a line translation (paste a translation /
-colorcodedlyrics / Apple's on-device translator, the learner decides), and a second, preloaded player if swipes are
-slow on the phone too.
-
-### 13.1 The card logic (how a song is used, and what comes back)
-
-- A song is its line **groups** (a line and its repeats, e.g. a chorus line, are one group). A card shows one group;
-  nothing is used up: a group shown (plain, quiz or Remember) only stays away for the next 20 cards (`GAP`).
-- **Memory across sessions** (new, device-local, like `songs`): per group the last time shown; per word the last
-  quiz result and time. Opening Reels again does not replay the same opening cards: the groups shown in the last
-  20 cards of the previous session stay away, and never-shown groups come before long-ago ones.
-- **A quiz picks its word by need**: in the chosen line, a word last answered wrong first, then one never asked, then
-  the one asked longest ago; so the same line asks different words over time.
-- **A miss comes back soon**: a quiz or Remember answered wrong (even if right on the second try) returns as the same
-  question 5-8 cards later; the next session starts its quiz slots with words last missed. A right answer goes back to
-  the normal rotation.
-
-### 13.2 A quiz is a learning moment, not a gate
-
-- **Wrong:** the chosen choice turns vermilion, the clip replays and the right word lights up amber as it is sung
-  (no video: the right gloss is shown with the word); the wrong choice is dimmed and the learner tries again. The
-  second try gives no pip; the question comes back (13.1).
-- **Answered (right, or right on the retry):** the card becomes a full line card: every word can be tapped (meaning,
-  Save, Hear it), Explain works, Replay plays the clip; swipe on when ready.
-
-### 13.3 Remember becomes a real test
-
-- "Remember this word?" with Not yet / Got it is gone. A saved word's card is a quiz on that word in one of its
-  lines: with a video, the clip plays with the word hidden and three choices ("Which word did you hear?"); without a
-  video, its meaning from three. The word's pips show on the card.
-- Right fills a pip (three pips: settled, it comes back rarely); wrong shows the answer, replays, and comes back 5-8
-  cards later. Then the card opens up like a quiz (13.2).
-
-### 13.4 Steps
-
-| # | Step | Done when |
-|---|---|---|
-| B2-1 | `utils/reelsMemory.ts` (pure rules 13.1) + `buildFeed` / session use it; device-local tables in `services/db/songs.ts` (`reel_group_seen`, `reel_word_quiz`); Remember cards carry choices | tests: across-session start, quiz word by need, a miss returns in 5-8 cards, nothing used up |
-| B2-2 | Quiz and Remember UI (13.2, 13.3) in `QuizCards`, `ReelCard`, `ReelsScreen`; record results; the PC prototype plays a clip once like the app | screen tests; the loop as written |
-
-B2-2 is built: `utils/reelsQuiz.ts` holds the picks (`tries`, `wrongPicks`, `open`; the FIRST pick decides the pip and the return); a wrong
-pick is dimmed and the answer shows (the word lit in the blank as the clip is sung, or the gloss under a meaning question), a
-right pick opens the card as a line card (tick or amber "Again soon"); a clip played to its end on a quiz, Remember or opened
-card gives no pip, only a right first answer does. The screen reads and writes the card memory (recent keys at start and at the
-end, groups seen when a card shows, the word's quiz result at the first answer).
-
-These go into 2.28.0 (not yet pushed) with the gap game.
-
-## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)
-
-The learner wants a translation of the whole line next to the word glosses ("songs can be abstract"), from the human
-translations online rather than a machine. Checked 21 Dec 2026: colorcodedlyrics.com has TWICE's Japanese songs with
-Romanization / Japanese / Translation side by side, line by line, in two layouts (an older `<table>` with one cell per
-column; newer block columns, a heading paragraph then stanza paragraphs with `<br>` lines). It is WordPress, so its
-REST API (`/wp-json/wp/v2/categories?search=<artist>`, `/wp-json/wp/v2/posts?categories=<id>&search=<title>`,
-`/wp-json/wp/v2/posts/<id>?_fields=content,link,title`) gives search and the page without scraping HTML pages.
-robots.txt allows general use (only AI training is refused); the terms claim copyright and forbid nothing for reading.
-
-- **LyricsTranslate first** (the learner finds its translations better; checked 21 Dec 2026): no API, and its
-  search pages are disallowed in robots.txt, so the app goes artist page (`/en/<artist>-lyrics.html`) → song page →
-  its English translation(s) → the translation page, where every line is a `ll-<stanza>-<line>` div, once in the
-  original and once in the translation: exact pairs, no guessing. Its rules only forbid re-posting translations on
-  other websites. Several English versions: the first by default, the others offered. Color Coded Lyrics is the
-  fallback.
-- **Same rule as the lyrics:** fetched on the phone on the learner's request, cached in a device-local table, never
-  bundled, committed or backed up; the source is credited with a link ("Translation: Color Coded Lyrics"). It is a
-  human translation, so no ✦. This changes the learner's "no translation on the phone" rule for song lines only,
-  at the learner's request (21 Dec 2026). A machine translation is only the backup below.
-- **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in Explain only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates; unverified until built on a device.
-- **Find:** the artist's category, then its posts matched to the title (Japanese Ver. preferred for a Japanese
-  song); the learner confirms the page. On adding a song it is tried at once; **Find translations** on Songs does all
-  songs without one. A page without a translation column says so.
-- **Paste a translation** (any site: lyricstranslate, Genius, blogs): the learner copies the page (Japanese and
-  English) and pastes; the same aligner pairs the lines.
-- **Align:** the page's Japanese column paired with its translation stanza by stanza, line by line (a stanza whose
-  line counts differ gives nothing); then the pairs matched to the song's LRC lines by the page's Japanese, as
-  normalised text (width and case folded, katakana as hiragana, spaces and punctuation dropped), in order. LRCLIB
-  splits and joins lines differently from the pages, so a step is 1:1, two LRC lines to one page line, or one LRC line
-  to two page lines (both translations, joined). **One page line over two LRC lines shows on the first only**: the
-  English is one sentence and cannot be cut honestly, and showing it twice reads as two lines. Repeats take the same
-  translation. Whatever is unsure shows nothing; a count shows how many matched. All of it is pure
-  (`utils/lyricTranslation.ts`).
-- **Stored rows carry the aligner's version** (`ALIGN_VERSION`, `services/db/songTranslations.ts`). A fetched or pasted
-  row from an older one is not shown; Find (or Find translations) fetches it again. An old paste is kept, and only the
-  learner replaces it. The page's own lines are not stored.
-- **Paste a link:** a LyricsTranslate translation page or a Color Coded Lyrics post. `https` and the exact host only
-  (`parseTranslationUrl`), one fetch, the same parser and aligner as Find.
-- **Shown:** in Reels under the line when the **EN** switch on the rail is on (remembered), and in Explain; in the gap
-  game on the word card's line and the end screen's review. Never in quizzes before they are answered.
-
-| # | Step | Done when |
-|---|---|---|
-| T1 | `services/ccl.ts` (REST client, 10 s timeout, generic client name), `utils/lyricTranslation.ts` (parse both layouts from HTML text with no DOM, paste parser, aligner), `services/db/songTranslations.ts` (device-local table) | tests with invented HTML fixtures of both layouts (never real lyrics); the aligner on invented songs |
-| T2 | UI: Songs (Find / Paste / Remove translation, Find translations for all), Reels EN switch + Explain, gap game card and review | screen tests; after B2-2 (both touch ReelsScreen) |
-
-T2 is built: Songs' menu has a **Translation** sheet (`components/songs/TranslationPanel.tsx`: the current one with its credit, Find, Other versions, Paste a translation, Paste a link, Remove); rows show an **EN** fact; **Find translations** runs the songs without one, one after another, 3 s apart (`services/songBatch.ts`), and stops on a busy answer; **Add TWICE albums** (`StarterPanel`, from `assets/songs-starter.json`) and **Paste a list** on Add a song (`ListImport`) add songs one after another (lyrics, video, translation) with Cancel; adding a song tries a translation once in the background. Reels has an **EN** switch (`getReelsTranslation`, default on), Explain shows the translation above the glosses with a credit link, an unanswered quiz never shows it; the gap game shows it on the word card and in the review.
+# Songs and Scroll (B built as 2.27.0, section 11; C built as 2.28.0, section 12)
+
+
+
+Status: **plan**, 20 December 2026. Nothing here is built. Rules that stay: CLAUDE.md, rules.md 13 / 15, `ui-standard-phone.md`.
+
+
+
+## 1. Why
+
+
+
+The app teaches kanji and words well and feels like homework. The learner's day is music (TWICE), anime and scrolling.
+
+The one thing that is fun in language learning is **reading a line you already love**. This feature points the whole
+
+study loop at that: pick songs you like, and every swipe is a word that opens lines of them.
+
+
+
+Not wanted (the learner's words): "some shit songs". No bundled sample songs, no folk songs, no "starter pack". Every
+
+song is one the learner chose.
+
+
+
+## 2. The idea in one paragraph
+
+
+
+A **song** is a page of lyrics. A word you don't know yet is a **black bar** over its place in the line; a line is
+
+**open** when none of its words is barred. **Scroll** is a vertical feed of cards; each card is one word that would open
+
+lines of your songs (the word that opens the most lines, chorus first). You answer, the bars over that word lift, and
+
+the line you have sung along to becomes readable. The page of the song *is* the progress: no bar, count or percentage.
+
+
+
+## 3. Where songs come from (copyright)
+
+
+
+- **Not bundled, never committed.** Lyrics are fetched on the learner's own request from **LRCLIB** (lrclib.net: free,
+
+  open, no account; the reader uses it too, docs/pc-reader.md 4.6) and cached on the device, like the reader's cache.
+
+- Checked 20 Dec 2026 (metadata only, no lyrics read): LRCLIB has TWICE "Candy Pop", "Wake Me Up", "Fanfare",
+
+  "Perfect World", "Doughnut" with synced lyrics. Coverage of any one song is not guaranteed, so two fallbacks:
+
+  **paste** the lyrics, or **photograph** them (`PhotoTextButton`, the Words-from-a-photo path).
+
+- Songs are **device-local**: a table in `user.db` like `device_state` (never backed up, never synced, not in
+
+  `mergeSnapshots`). Backup format, sync and `MEMORY_RULE` are untouched. Losing them costs a re-search; what the learner
+
+  *learned* (My words, known marks, cards) is ordinary data and travels as usual.
+
+- Only the song's artist, title and LRCLIB id are ever stored beside the text; lyrics never appear in an export.
+
+- Mixed-language songs (TWICE has Korean and English lines): only lines with kana or kanji take part; others are shown
+
+  quietly and never barred.
+
+
+
+## 4. How it is fun (the design)
+
+
+
+1. **A goal you feel.** Pin a song ("Now learning"). Scroll leans on it. The song page shows it as lyrics, not a score.
+
+2. **The hook first.** Repeated lines (the chorus) count by how often they repeat, so the first words you learn open the
+
+   part you already sing. A line with exactly one barred word ("one word away") is the best card: learn it, line opens.
+
+3. **Instant payoff, honest memory.** A word counts as readable the moment it is *learning* (kept to My words, so
+
+   flashcards take over) or *known*. Learning words are drawn with a dotted underline ("wet ink"); the dots turn solid
+
+   when the word is really held (`KNOWN_STABILITY`). The line opens now; the page tells the truth over the weeks.
+
+4. **One moment per screen** (ui-standard 11): when a line opens, its bars lift in one 420 ms fade, one Success haptic.
+
+   Nothing else on the screen moves. Reduce Motion: shown open at once.
+
+5. **Not one card type.** The feed mixes (a) *Key card*: the word, the song line around it with other bars; (b) *Close
+
+   call*: a one-bar line, pick the missing word from three of the song's own words; (c) *Read it*: an open line, clear
+
+   with furigana, tap to hear it (`utils/speech.ts`); (d) *Kanji in this song*: a started kanji, its reading as used
+
+   in the line. When songs run out, Tatoeba sentences and saved lines (anime, from the reader) fill in. No AI text ever
+
+   (CLAUDE.md); no translation on the phone, so meanings are word glosses, never a translated line.
+
+6. **No pressure.** No streak, timer, count-down or "you missed". The feed never ends; stopping costs nothing.
+
+7. **Sing along (phase 3).** LRCLIB lyrics are time-synced. Start the song in Apple Music, tap Start at the same
+
+   moment; lines scroll on the clock, open lines clear with furigana, barred lines barred. Nudge ±0.5 s, or tap a line
+
+   when the song reaches it (the reader has the same tools, `reader/src/lyrics/offset.ts`). No audio plays in the app.
+
+8. **Anime.** Opening songs go through the same path. Lines saved from episodes (`mined_sentences`, source kinds in
+
+   `utils/savedLines.ts`) can open lines of a "show page" the same way (phase 4).
+
+
+
+## 5. Flow and UI
+
+
+
+- **Words → Yours → Songs** (a row beside My words, Lists, Saved lines). Empty state: one line and a search field.
+
+- **Add a song**: search "artist title" → LRCLIB results (length shown, synced ones first) → pick → fetched, split into
+
+  lines, broken down (rules.md 13: sung readings, poetic forms), cached. Fallbacks "Paste lyrics" and "From a photo".
+
+- **Song page** (`app/(tabs)/words/songs/[id].tsx`): the lyrics, one line per row, furigana per the learner's setting,
+
+  open lines clear, barred words as ink-grey bars the width of the word, learning words dotted. Tap a bar = word sheet;
+
+  a **Scroll** button (the one filled primary) starts the feed on this song; pin lives in the header menu.
+
+- **Scroll** (`app/scroll.tsx`, started from the Review tab's quiet row and from a song): full-screen cards, swipe up =
+
+  next. Every gesture has a button (ui-standard 10): under the card **Know it** / **Show me**; on Show me the card
+
+  reveals reading and gloss, with **Keep** (adds to My words and to a list named "Artist · Title", so Practice can take
+
+  "this song") and **Skip**. Know it sets the learner's own known mark (`setWordKnown`).
+
+- Copy: labels name ("Songs", "Scroll", "Know it", "Show me", "Keep"), no intros, how it works behind a `?`.
+
+  Colour: indigo for the screen's kind (audio/active); vermilion only for a miss (a wrong Close call), as everywhere.
+
+- **Music on the phone** (decide after the prototypes): the official video can play inside the app through a YouTube
+
+  embed in a web view (`react-native-webview`, no native code of ours), which gives real playback time, so B's line
+
+  clips and C's game work on the phone too. Without it the phone is text-only and the PC reader is the place to listen.
+
+- Today: optionally one quiet row "Candy Pop · 2 lines to open" that opens Scroll (a count of what to do, not praise).
+
+
+
+## 6. Logic (all pure, tested)
+
+
+
+- `utils/lrc.ts`: parse LRC and plain lyrics. `reader/src/lyrics/lrc.ts` exists; if it is pure it moves to `utils/`
+
+  and the reader imports it back (KanjiApp never imports from `reader/`). Keep the reader's tests green.
+
+- `utils/songLines.ts`: lines → pieces (word ids, readings, `sung` hints) from the existing breakdown; Japanese-line test.
+
+- `utils/songUnlock.ts` (pure; knowledge map in, plan out):
+
+  - line state: `open` (all words known or learning), `near` (one barred word), `locked`;
+
+  - repeats merged: a line's weight is its repeat count;
+
+  - word score = Σ over lines it bars: `weight / (barredWordsInLine)`, so one-word-away and chorus lines win;
+
+  - `rankKeyWords(songs, knowledge)` returns the feed's key cards; deterministic (a seed, never `Math.random` in utils).
+
+- `services/db/songs.ts`: table `songs` (id, lrclib_id, artist, title, duration, plain, synced, lines_json, added_at,
+
+  pinned), created on demand like `device_state`; `getSongKnowledge` through `getWordKnowledge`.
+
+- `services/lrclib.ts` (network, installed app): search and get by id; generic client name, nothing about the learner sent.
+
+- The feed builder `utils/scrollFeed.ts` interleaves card types from the plan, then fills from sentences and saved lines.
+
+
+
+## 7. Steps (each ends with `npm test`, typecheck, lint; one commit each)
+
+
+
+| # | Step | Done when |
+
+|---|---|---|
+
+| S1 | `utils/lrc.ts` (shared with the reader), `songLines.ts`, `songUnlock.ts` + tests | rule-level tests: positives and negatives for open / near / locked, repeats, mixed-language lines; fixtures are invented lines, never real lyrics |
+
+| S2 | `songs` table, `services/db/songs.ts`, `services/lrclib.ts`, integration test against the built `dict.db` | a pasted song breaks down; a restore and a backup round trip leave `songs` alone (`backupRoundTrip` stays green) |
+
+| S3 | Songs row, add flow, song page with bars and dotted words | the learner pastes or searches a TWICE song and sees bars |
+
+| S4 | Scroll: key cards, Know it / Show me / Keep, the opening moment | one chorus line opens in one session |
+
+| S5 | Close call, Read it, Kanji cards; filler from sentences / saved lines | feed never runs dry |
+
+| S6 | Sing along | lines follow a song started by hand |
+
+| S7 | Show pages from saved lines (anime) | |
+
+
+
+Each step bumps nothing until a build is installed; then `expo.version` in `app.json` and `package.json` (2.26.2 now,
+
+so 2.27.0 for S3-S4). Doc follow-ups when built: a rules.md item, README row, work-plan line.
+
+
+
+## 8. Open questions for the learner
+
+
+
+1. Is **Know it** trusted as said, or should it ask the meaning first (slower, honest)? Plan: trusted, and a wrong Close
+
+   call takes the mark back.
+
+2. A **sound** for a line opening (the app has none today)? Plan: none in S4; decide after trying it.
+
+3. Does a Scroll session count as a **study day** for Tama's journey? Plan: no (nothing is logged); Keep's flashcards do.
+
+
+
+## 9. Three PC prototypes (to judge before S1)
+
+
+
+Goal: the learner sees three *different* ways to make this fun, in their own Chrome on the PC, and says which one (or
+
+which parts) to build for the phone. They are **throwaway**: plain HTML, CSS and JS, no framework, no app code changed,
+
+nothing shipped. Planner: the main session (this plan and the briefs). Builder: Sonnet subagents, one step each, with a
+
+full brief (memory: subagent thrift). No agent runs a Chrome (memory: no agent Chrome runs); the builder checks with
+
+`node --check`, a Node test of the pure logic, and a file-size look; **the learner opens the pages and judges**.
+
+
+
+**Reviewed and changed, 20 Dec 2026** (before any page was built): the first C (a clock started by hand) was a worse copy
+
+of what Onigi Reader already does beside Apple Music and YouTube, and none of the three played music. Now the songs
+
+**play**: the official video through the YouTube embed, whose player gives the real time, so nothing is synced by hand
+
+(only an offset for a video's intro). B became content first (a line playing, with its bars) instead of self-report
+
+cards, C became a game, and A got a first look that clears the words the learner already knows.
+
+
+
+**Fun pass, 20 Dec 2026** (the learner: "FUN", twice). In the prototypes the phone's calm rules (no score, no combo, no
+
+progress meter, no sound, one quiet moment) are **deliberately off**: opening a line plays that line from the video and
+
+breaks its bars into ink; A has a song meter with milestones and a chorus unlock; B has song rings, "+1 line" and a
+
+timed Close call (with Relax); C scores like a rhythm game (Perfect / Great / Good, combo, Fever, rank, best per song).
+
+Sounds are synthesised (WebAudio), quiet under the music, with a toggle. What the learner likes here decides which
+
+calm rules (ui-standard-phone 1, 9, 11; "no combo badge") change for the phone. What stays: no coins, shops or plants,
+
+no AI text, Reduce Motion, everything works without a video.
+
+
+
+### 9.1 Shared ground
+
+
+
+- Folder `prototypes/songs/` (ignored by lint, typecheck and Jest; plain `.js` + `.html`). `prototypes/songs/data/` is
+
+  in `.gitignore`: **lyrics never enter git**.
+
+- **P0, the data builder** `scripts/prototypes/songsData.js`: `node scripts/prototypes/songsData.js "TWICE Candy Pop"
+
+  [--pick N] [--backup <backup.json>]`. It searches LRCLIB (the plan's 3, no account, generic client name), takes the
+
+  synced lyrics, runs each Japanese line through the project's breakdown against the built `dict.db` (the way the
+
+  integration tests open it), and writes `data/<slug>.js` as `window.SONGS[slug] = {...}`: lines with time, pieces
+
+  (surface, reading, word id, a short gloss, `sung` hint) and a repeat count. The learner's known words come from their
+
+  own backup file (known = card stability at least `KNOWN_STABILITY`, My words = learning, marks from `word_states`);
+
+  with no `--backup` nothing is known. `.js`, not `.json`, so the pages open from `file://` without a server.
+
+- **Shared state** `shared.js`: `localStorage` holds the learner's taps (Know it / Keep), so a word learned in one
+
+  prototype is open in the other two. A "Reset" link clears it. The unlock rules are **one** pure module
+
+  `unlock.js` (open / near / locked, repeats, key-word score, section 6), with a Node test, used by all three.
+
+- Real lines only: no invented lyrics in data; test fixtures are invented lines, never real lyrics.
+
+- Look: paper and ink like the app (`constants/colors.ts` values copied, Mincho headword), no sparkles, one moment per
+
+  screen, Reduce Motion honoured (`prefers-reduced-motion`). They must still *feel* like something: judged on feel.
+
+
+
+### 9.2 Music in the prototypes
+
+
+
+- **Served, not opened from a file**: `npm run proto:songs-serve` (a tiny Node static server, no dependency) serves
+
+  `prototypes/songs/` on `http://localhost:5178`; the YouTube embed refuses `file://`.
+
+- **`player.js`** wraps the YouTube IFrame API: the learner pastes the official video's link once per song (kept in
+
+  `localStorage`); the player's own time drives everything. One **offset** per song (the video's intro against the
+
+  audio release the LRC was timed to), set with ± 0.5 s or "this line is now". Without a link every page still works
+
+  as text.
+
+
+
+### 9.3 The three
+
+
+
+**A. The song page** (`a-page.html`). *Bet: the fun is the page of a song you love revealing itself.*
+
+- **First look** (once per song): the song's barred words as a grid of chips; tap the ones you already know, Done.
+
+  This is the cold start: the learner knows many basic words that have no flashcard.
+
+- Then the lyrics: barred words as ink bars the width of the word, learning words dotted, open lines clear with
+
+  furigana; the chorus marked by a thin rule at the left. Tap a bar: a small card (reading, gloss, Know it, Keep).
+
+  When a line opens, its bars lift in one ink-fade. Tap a line's time to play that line from the video.
+
+- Judge: does opening lines feel good? Is the first look quick enough?
+
+
+
+**B. Lyric reels** (`b-scroll.html`). *Bet: doomscrolling, but every card is a line of your songs.* (As built after
+
+three rounds of the learner's notes; the first "bars over unknown words" version confused.)
+
+- One **line** per full-screen card over its video clip, with furigana; new words underlined amber, saved ones dotted
+
+  sage. Tap a word for its meaning and Save (the control beside it picks where); Explain glosses the line's words, not its
+  particles and endings; the gear's Underlines row says what the underlines mean; the Words rail lists the saved pool.
+
+- Every few cards a quiz ("Which word did you hear?", or "What does this mean?" when there is no video), a
+
+  "Remember?" card for saved words, and saved words' lines come back. No end, no count.
+
+- Judge: does it hold you? Does saving a word feel worth it?
+
+
+
+**C. Gap game** (`c-game.html`). *Bet: a real game, with the song playing.* Like LyricsTraining:
+
+- The video plays with the lyrics under it, karaoke style. Gaps are words you don't know yet; pick from four (with
+
+  furigana) in Read, Meaning or Listen mode. Replay line is free; after a miss the line replays.
+
+- **Wait for me** (on by default) pauses at the end of a line until you answer. Scoring like a rhythm game (Perfect /
+
+  Great / Good, combo, Fever, rank); the learner asked for it ("FUN"). A miss is vermilion.
+
+- At the end: a quick review of missed words, then the seal, rank, readable % before → after and the words with Keep.
+
+- Judge: is it fun? Is it too hard with TWICE's speed?
+
+
+
+All three share `unlock.js` (the rules) and `shared.js` (taps in `localStorage`, so a word kept in one is open in all).
+
+
+
+### 9.4 Steps for Sonnet (P0, P0b, P0c first or alongside; P1-P3 in parallel, different files; P4 last)
+
+
+
+| # | Step | Check |
+
+|---|---|---|
+
+| P0 | `scripts/prototypes/songsData.js` (LRCLIB + the breakdown in a Jest eval, `known.js` from the backup) | runs for three TWICE songs; summaries printed |
+
+| P0b | `unlock.js`, `shared.js`, their `*.nodetest.js`; `prototypes/` out of lint and Jest | `npm run proto:songs-test` |
+
+| P0c | `player.js`, `scripts/prototypes/serve.js`, `npm run proto:songs-serve` | Node test of the offset and clip maths |
+
+| P1 | `a-page.html` / `.js` / `.css` | `node --check`; first-look logic in a Node test |
+
+| P2 | `b-scroll.html` / `.js` / `.css`, `b-feed.js` | feed order and card mix in a Node test |
+
+| P3 | `c-game.html` / `.js` / `.css`, `c-gaps.js` | gap choice and distractors in a Node test |
+
+| P4 | `index.html`: the three, the songs, video links, Reset, the judging questions | the learner opens it |
+
+
+
+After P4 the **learner judges** (a few minutes each, with the music on). Outcomes: keep one, merge (A's page with
+
+B's feed and C as its game is likely), or drop the idea. Then S1 of section 7 starts, with the winner as its brief.
+
+If the winner needs the music, it may be built **in Onigi Reader first** (the PC already plays the songs), and the
+
+phone follows with the web-view embed (section 5).
+
+
+
+### 9.5 Risks to watch
+
+
+
+- The breakdown on song lines is rough (sung readings, fragments, dropped particles; rules.md 13): the prototypes show
+
+  how rough, which is itself a result. Unknown pieces (names, English, misreads) are never barred: they never block a
+
+  line, and P0 prints how many there are.
+
+- LRCLIB may have no entry, or only a Korean version, for a song: P0 reports it and the learner pastes lyrics.
+
+- An official video can forbid embedding: the page says so and stays text-only.
+
+- Known words come from the learner's backup; it is read, never written back, and never printed.
+
+
+
+## 10. Decisions after the prototypes (20 Dec 2026)
+
+
+
+- **A (the song page) is dropped** as its own screen: the learner found no purpose in it. Its good parts live on in B
+
+  (saved words, the line opening up) and C (readable % on the end screen).
+
+- **B (lyric reels) and C (gap game) are both built, on the phone first.** B is the one the learner is most excited
+
+  about. Both play the official video through a YouTube embed in a web view; both share one pool of saved words
+
+  (saved = learning = My words, so flashcards take over).
+
+- **FUN is the motto for this feature, and the app as a whole should be livelier.** The calm rules of
+
+  `ui-standard-phone.md` (no score, no combo, one quiet moment, no sound, no progress praise) are to be rewritten for
+
+  this, not just bent for Songs: a separate step that proposes the new rules to the learner before any screen changes.
+
+  What stays: no coins, shops or plants; no AI text in drills or games; Reduce Motion; vermilion for a miss.
+
+- **Video link on the phone:** not decided yet; the default is a one-tap "Use the copied link" when adding a song
+
+  (YouTube app → Share → Copy link), automatic search later if pasting is a chore.
+
+- **Known rough edges to fix in the real build:** slang and sung forms in the breakdown (それな glossed as "that / don't"),
+
+  YouTube's own pause badge inside the embed, music-video intro offsets.
+
+
+
+## 11. Phone build of B, lyric reels (plan, 21 Dec 2026)
+
+
+
+This section replaces sections 4-7 for B: the bars, Know it / Show me and the song page there are the old, dropped
+
+design. The prototype (`prototypes/songs/b-*`, after the phone-polish round) is the spec for the look and the feel;
+
+where this section and the prototype disagree, this section wins. C comes after B, on the same pieces.
+
+
+
+### 11.1 What the learner gets
+
+
+
+- **Songs** (since 21 Dec 2026 the **Songs tab**, section 15; first built as `app/(tabs)/words/songs/index.tsx`, a row on the Words tab): the songs added, each with the video's
+
+  thumbnail, title, artist and "N new words". One filled button, **Play reels** (all songs mixed); a song's row plays
+
+  that song only. **Add a song**: search "artist title" on LRCLIB → results (synced first, with length) → pick →
+
+  **Video**: a field plus a **Paste** button (YouTube app → Share → Copy link), or **No video**. Saved on the device.
+
+- **Reels** (`app/reels.tsx`): full-screen, swipe up for the next line. Exactly the prototype: the line over its
+
+  clip with furigana and the karaoke sweep; new words amber-underlined, saved ones dotted sage; tap a word → bubble
+
+  (meaning, **Save**, **Hear it**); double-tap = save with the word flying into **Words**; the rail (Explain, Words,
+
+  Save all, Replay, Timing, Sound); quizzes ("Which word did you hear?", "What does this mean?"); **Remember?** cards;
+
+  saved words' lines come back; 3 pips per saved word. Sound starts at 20.
+
+- **Saved = the app's own data, nothing new to learn** (section 11.5 has the calls). Save does three things in one
+
+  transaction: the word joins **My words** (so the "mine" flashcard deck takes it), the **list** "Artist · Title"
+
+  (created on first save, so Practice and the Lists screen can take "this song"), and the line is kept as the word's
+
+  **saved line** (so the word page shows the lyric as its example, with a link back to the video at that moment).
+
+  Undo (4 s) takes all three back, with tombstones as usual. The Words sheet is My words ∩ the words of the learner's
+
+  songs; a word saved anywhere else in the app (reader, a list, C) shows as saved in Reels too.
+
+
+
+### 11.2 Rules this keeps (and the one it changes)
+
+
+
+- No translation: English lyric lines are the song's own text; meanings are word glosses. No AI text. No coins,
+
+  shops or plants. Vermilion only for a quiz miss. Reduce Motion: no sweep, flight or pulse. Furigana per the
+
+  learner's setting. `typeScaleGuard` holds (the lyric line uses `Type` or `// kanji size`).
+
+- **Changed for this screen, with the learner's yes (20 Dec):** Reels is dark, full-bleed and lively like the
+
+  prototype. The app-wide "livelier" rewrite of `ui-standard-phone.md` stays a separate step proposed first.
+
+- Lyrics are fetched on the phone on the learner's own request and cached in `user.db`; never bundled, never in a
+
+  backup (they can be fetched again), never committed. Fixtures are invented lines.
+
+
+
+### 11.3 Pieces and where they live
+
+
+
+| Piece | File | Notes |
+
+|---|---|---|
+
+| LRC parsing | `utils/lrc.ts` | moved from `reader/src/lyrics/lrc.ts` (it is pure apart from two imports of `reader/src/subtitles/types`; those limits move with it); the reader imports it back; reader tests stay green |
+
+| Lines | `utils/songLines.ts` | LRC → lines (time, text, Japanese or not, repeat groups) |
+
+| Feed logic | `utils/reelsFeed.ts` | the port of `b-feed.js` + `unlock.js` parts B uses: card order, clip spans and auto offset, quiz picks and choices, Remember cards, meets rules; tests port `b-feed.nodetest.js` (invented lines) |
+
+| Storage | `services/db/songs.ts` | tables `songs` (id, lrclib_id, artist, title, duration, synced, lines_json, video_id, offset_ms, list_id, added_at) and `song_meets` (word_id, n), created on demand like `device_state`: device-local, not in backups or sync, so `backupRoundTrip` and `mergeSnapshots` stay as they are |
+
+| Breakdown | `services/db/songs.ts` | lines go through `breakDownTexts` when a song is added; pieces (surface, reading, furigana, word id) are stored with the dictionary version and redone when `dict.db` changes. The phone has the plain breakdown, not UniDic: slang and sung forms are a known gap (section 10) |
+
+| LRCLIB | `services/lrclib.ts` | search and get by id, 10 s timeout, a generic client name, nothing about the learner sent; the app's first network call, so offline shows one line, not an error page |
+
+| Player | `components/songs/YouTubePlayer.tsx` | `react-native-webview` (Expo library, autolinked; none of our native code) holding the YouTube IFrame API page; one player behind the whole feed, cards scroll over it; bridge: ready, time every 250 ms, state, error (code and text); commands: cue, seek, play, pause, mute, volume. Jest mocks it. `allowsInlineMediaPlayback`, no user action needed for playback. **Strategies** (`utils/youtubeBridge.ts`, chosen in Settings > Video test with Try all, stored by `getVideoStrategy` in `device_state`, default `html-local`, the one that plays on the learner's iPhone: `html-youtube` gets error 152-4, `nocookie` a black screen): our own IFrame page with a given origin (`html-local`, `html-youtube`, `nocookie`, `html-app` with the app's own origin), or a YouTube page as the top-level page with `kp` injected over its `<video>` (`utils/youtubeTopPage.ts`: `app-referer` sends the app id as the Referer, `embed-top`, `watch-mobile`), or `hosted` (`player/index.html`, hidden until `HOSTED_PLAYER_URL` is set). Reels and the gap game take the stored one. A failed player (error, or not ready in 5 s) turns the cards into the no-video behaviour with one amber note |
+
+| Paste | `expo-clipboard` | the Paste button; parse the id with the prototype's `parseId` rules |
+
+| Screens | `app/(tabs)/songs/index.tsx` (the Songs tab, section 15), `…/songs/add.tsx`, `app/reels.tsx`, `components/songs/*` | Reels is a full-screen stack screen |
+
+
+
+### 11.5 How B links to the app's data (existing calls; no parallel copies)
+
+
+
+| Need | Use | Notes |
+
+|---|---|---|
+
+| new / learning / known per word | `knowledgeSql` / `getWordKnowledge` (`services/db/wordStates.ts`) | the same rule as everywhere: known = stability ≥ `KNOWN_STABILITY` or a known mark; learning = a card or in My words. Reels' underlines read this, never a local copy |
+
+| save to My words | `addMyWordsIn(txn, ids, now)` (`services/db/myWords.ts`) | inside one `runInTransactionAsync` with the next two |
+
+| the song's list | `createCustomList` once (id kept in `songs.list_id`), then `addWordsToListIn` (`services/db/queries.ts`) | list name "Artist · Title"; renaming the list in the app is fine, the id is what counts |
+
+| the lyric as the word's example | `saveLine` (`services/db/savedLines.ts`) with `word_id`, `start_ms`/`end_ms` = the clip | `source_kind` `youtube` + video id when the song has a video; otherwise `song` with `source_ref` `lrclib:<id>` (never bare digits: `utils/savedLines.ts` turns bare digits into an Apple Music link). Saved lines are in backups, as the reader's song lines already are |
+
+| Undo | `removeMyWord`, `setWordInList(…, false)`, `deleteSavedLine` | each records its tombstone already |
+
+| "I know this" (bubble, second button) | `setWordKnown` (word_states) | the learner's own mark, as in the word sheet |
+
+| glosses, readings, furigana | the dictionary rows the breakdown returns (`Piece.match`) and the furigana setting | no glosses stored in `songs`: a dictionary rebuild improves old songs |
+
+| hear a word | the clip; without a video `utils/speech.ts` | speech only through `utils/speech.ts` |
+
+| Practice "this song" | the list | no new drill code; C later uses the same list |
+
+
+
+Tests: an integration test saves a word from an invented song line and checks My words, the list, the saved line and
+
+`knowledgeSql` = learning; Undo leaves none of them and three tombstones. `backupRoundTrip` stays green.
+
+
+
+### 11.4 Steps (Opus plans and play-tests, Sonnet builds; each step: `npm test`, typecheck, lint, one commit)
+
+
+
+| # | Step | Done when |
+
+|---|---|---|
+
+| R1 | `utils/lrc.ts` (moved), `utils/songLines.ts`, `utils/reelsFeed.ts` + tests | the ported prototype tests pass in Jest; reader tests and typecheck green |
+
+| R2 | `services/db/songs.ts` (incl. `songs.list_id`), `services/lrclib.ts`, breakdown at add time, `saveSongWord` / `undoSongWord` per 11.5 | integration test against the built `dict.db` with invented lines: add, list, set video, set offset, delete; save / undo per 11.5; LRCLIB mocked |
+
+| R3 | `YouTubePlayer` (+ `react-native-webview`, `expo-clipboard` via `npx expo install`) | Jest mock in place; a dev-only screen plays a video id and logs time (the learner checks on the installed app: the one risk, YouTube's embed rules in a web view) |
+
+| R4 | Songs screen, Add a song, the Words tab row | the learner searches a TWICE song, pastes the link, sees it listed |
+
+| R5 | Reels: cards, player, sweep, bubble, Save / Hear it / double-tap, rail, Explain, status line | one song plays as reels, saving goes to My words and the list |
+
+| R6 | Quizzes, Remember cards, returning lines, pips, the Words sheet | the prototype's loop is all there |
+
+| R7 | 2.27.0: version bump, rules.md item, README row, work-plan line; the learner installs | the learner plays it on the phone |
+
+
+
+R1 and R3 touch different files and can run in parallel; R2 after R1; R4-R6 in order. Play-testing: the pure parts by
+
+tests; the screens on the installed app (the learner); the prototype stays the reference to compare against.
+
+
+
+## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
+
+
+
+The prototype (`prototypes/songs/c-game.*`, `c-gaps.js`, after the phone-polish round) is the spec for the look, the
+
+rules and the feel; where this section and the prototype disagree, this section wins. C stands on B's pieces: the same
+
+songs, breakdown, player, offset, furigana setting, saved pool and `saveSongWord`.
+
+
+
+### 12.1 What the learner gets
+
+
+
+- **Gap game** (`app/gaps.tsx`, full-screen, dark like Reels): from **Songs** (a second button next to Play reels,
+
+  and **Gap game** in a song's menu, which opens with that song picked).
+
+- **Start:** the songs as cards (thumbnail, title, best score), **Read / Meaning / Listen / Mix**, **One / All**, one
+
+  **Play** button, a gear for the settings sheet (Wait for me, Furigana, Sound effects, Video volume, Timing).
+
+  Listen (and Mix's listen lines) only with a video.
+
+- **Play:** the video on top (16:9), under it the lyrics karaoke-style with the gaps, and under them four choices
+
+  with furigana (Read: the word; Meaning: the gloss; Listen: the word, shown at the pause after the line was sung).
+
+  Replay line is free. Wait for me (on) pauses at the line's end. Score, combo, Fever at 10, the judgement pop
+
+  (Perfect / Great / Good), the word card after every answer (word, reading, gloss: every answer teaches), a missed
+
+  word comes back later in the round, Echo (+20) when an answered word is sung again. A countdown 3-2-1 at the start.
+
+  Without a video: text mode, a line at a time with Next.
+
+- **End:** a quick review of the missed and slow words (Meaning, 3 choices, no timer), then the seal
+
+  (よくできました / がんばりました), the rank, the score counting up, New best, max combo, accuracy, **Readable % before → after**, the
+
+  counts, **Play again**, **Retry my misses**, and **Words from this song** with **Keep** / **Keep all**.
+
+- **Sound:** short synthesised tones (hit, rising with the combo; miss; line clear; countdown), quiet, off with the
+
+  switch; haptics with them (light on a hit, an error buzz on a miss, success on the end).
+
+
+
+### 12.2 How C links to the app's data
+
+
+
+| Need | Use | Notes |
+
+|---|---|---|
+
+| which words are gaps | `knowledgeSql` via the same knowledge map Reels uses | learning (My words, cards) first, then new: C practises what B saved |
+
+| Keep / Keep all | `saveSongWord` (My words + the song's list + the line as saved line), `undoSongWord` for Undo | **a right answer does not save a word** (the prototype's auto-save was a stand-in): saving is the learner's Keep |
+
+| pips | `bumpMeet` once per round for a saved word answered right | the same pips as Reels |
+
+| best scores | new device-local table `song_best (song_id, level, mode, score, rank, at)` in `services/db/songs.ts`, created on demand | not in backups or sync, like `songs` |
+
+| timing | `songs.offset_ms` + `effectiveOffsetMs`, the Timing sheet | one offset for both games |
+
+| furigana | `getReelsFurigana` / `setReelsFurigana` | one setting for both games |
+
+| reviews | none | the game logs no reviews and touches no FSRS state; Keep hands words to flashcards |
+
+
+
+Rules kept: no AI text, no coins or shops, vermilion only for a miss, Reduce Motion (no pops, flights, bursts or
+
+sweep; the score is set, not counted), `typeScaleGuard`, colours from the theme (the Reels palette).
+
+
+
+### 12.3 Pieces
+
+
+
+| Piece | File | Notes |
+
+|---|---|---|
+
+| Gap rules | `utils/gapGame.ts` | the port of `c-gaps.js` (gaps, choices, distractors, retry, line end, pause point, replay range, judge, scoring, rank, Mix types, Echo, wrap units, readable share), times in ms, on `FeedSong`; tests port `c-gaps.nodetest.js` with invented lines |
+
+| Round | `utils/gapRound.ts` | a pure reducer for one round (start, tick(lyricMs) → commands pause / seek / finish, answer, replay, leave line, text-mode next, retry plan, end summary, review): the screen only renders and sends commands to the player |
+
+| Sound | `scripts/make-sfx.js` → `assets/sfx/*.wav` (generated tones, committed), `services/sfx.ts` (expo-audio players, mixing with the video, volume low) | risk: the audio session against the web view's video; haptics stay if sound has to go |
+
+| Best scores | `services/db/songs.ts` | `getBest`, `recordBest` |
+
+| Screens | `app/gaps.tsx`, `components/songs/gaps/*`; the Songs button and menu row | reuses `YouTubePlayer`, `TimingSheet`, `Sheet`, `palette` |
+
+
+
+### 12.4 Steps (Opus plans and audits, Sonnet builds; each step: tests, typecheck, lint, one commit)
+
+
+
+| # | Step | Done when |
+
+|---|---|---|
+
+| G1 | `utils/gapGame.ts` + `utils/gapRound.ts` + tests | the ported prototype tests and the round tests pass (done) |
+
+| G2 | `song_best` + `services/sfx.ts` + generated tones (parallel with G1: different files) | integration test for best scores; sfx mocked in Jest (done) |
+
+| G3 | Start and play screens, text mode, entries from Songs | a song plays as the game, answers score, the word card shows (done) |
+
+| G4 | Review, end screen, Keep / Keep all with Undo, pips, best; 2.28.0, rules.md 19, README, work plan | the prototype's loop is all there; the learner installs (done, 2.28.0) |
+
+
+
+## 13. B round 2, after the learner's first look (plan, 21 Dec 2026)
+
+
+
+The learner's notes on the B prototype: a quiz ends too flatly ("got it wrong, oh well, next"); the card logic and
+
+its replay loop needed thinking through (does a quiz use up a part of the song? does it come back?); "Not yet / Got it"
+
+on Remember is self-grading that means little. Pending, not in this round: a line translation (paste a translation /
+
+colorcodedlyrics / Apple's on-device translator, the learner decides), and a second, preloaded player if swipes are
+
+slow on the phone too.
+
+
+
+### 13.1 The card logic (how a song is used, and what comes back)
+
+
+
+- A song is its line **groups** (a line and its repeats, e.g. a chorus line, are one group). A card shows one group;
+
+  nothing is used up: a group shown (plain, quiz or Remember) only stays away for the next 20 cards (`GAP`).
+
+- **Memory across sessions** (new, device-local, like `songs`): per group the last time shown; per word the last
+
+  quiz result and time. Opening Reels again does not replay the same opening cards: the groups shown in the last
+
+  20 cards of the previous session stay away, and never-shown groups come before long-ago ones.
+
+- **A quiz picks its word by need**: in the chosen line, a word last answered wrong first, then one never asked, then
+
+  the one asked longest ago; so the same line asks different words over time.
+
+- **A miss comes back soon**: a quiz or Remember answered wrong (even if right on the second try) returns as the same
+
+  question 5-8 cards later; the next session starts its quiz slots with words last missed. A right answer goes back to
+
+  the normal rotation.
+
+
+
+### 13.2 A quiz is a learning moment, not a gate
+
+
+
+- **Wrong:** the chosen choice turns vermilion, the clip replays and the right word lights up amber as it is sung
+
+  (no video: the right gloss is shown with the word); the wrong choice is dimmed and the learner tries again. The
+
+  second try gives no pip; the question comes back (13.1).
+
+- **Answered (right, or right on the retry):** the card becomes a full line card: every word can be tapped (meaning,
+
+  Save, Hear it), Explain works, Replay plays the clip; swipe on when ready.
+
+
+
+### 13.3 Remember becomes a real test
+
+
+
+- "Remember this word?" with Not yet / Got it is gone. A saved word's card is a quiz on that word in one of its
+
+  lines: with a video, the clip plays with the word hidden and three choices ("Which word did you hear?"); without a
+
+  video, its meaning from three. The word's pips show on the card.
+
+- Right fills a pip (three pips: settled, it comes back rarely); wrong shows the answer, replays, and comes back 5-8
+
+  cards later. Then the card opens up like a quiz (13.2).
+
+
+
+### 13.4 Steps
+
+
+
+| # | Step | Done when |
+
+|---|---|---|
+
+| B2-1 | `utils/reelsMemory.ts` (pure rules 13.1) + `buildFeed` / session use it; device-local tables in `services/db/songs.ts` (`reel_group_seen`, `reel_word_quiz`); Remember cards carry choices | tests: across-session start, quiz word by need, a miss returns in 5-8 cards, nothing used up |
+
+| B2-2 | Quiz and Remember UI (13.2, 13.3) in `QuizCards`, `ReelCard`, `ReelsScreen`; record results; the PC prototype plays a clip once like the app | screen tests; the loop as written |
+
+
+
+B2-2 is built: `utils/reelsQuiz.ts` holds the picks (`tries`, `wrongPicks`, `open`; the FIRST pick decides the pip and the return); a wrong
+
+pick is dimmed and the answer shows (the word lit in the blank as the clip is sung, or the gloss under a meaning question), a
+
+right pick opens the card as a line card (tick or amber "Again soon"); a clip played to its end on a quiz, Remember or opened
+
+card gives no pip, only a right first answer does. The screen reads and writes the card memory (recent keys at start and at the
+
+end, groups seen when a card shows, the word's quiz result at the first answer).
+
+
+
+These go into 2.28.0 (not yet pushed) with the gap game.
+
+
+
+## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)
+
+
+
+The learner wants a translation of the whole line next to the word glosses ("songs can be abstract"), from the human
+
+translations online rather than a machine. Checked 21 Dec 2026: colorcodedlyrics.com has TWICE's Japanese songs with
+
+Romanization / Japanese / Translation side by side, line by line, in two layouts (an older `<table>` with one cell per
+
+column; newer block columns, a heading paragraph then stanza paragraphs with `<br>` lines). It is WordPress, so its
+
+REST API (`/wp-json/wp/v2/categories?search=<artist>`, `/wp-json/wp/v2/posts?categories=<id>&search=<title>`,
+
+`/wp-json/wp/v2/posts/<id>?_fields=content,link,title`) gives search and the page without scraping HTML pages.
+
+robots.txt allows general use (only AI training is refused); the terms claim copyright and forbid nothing for reading.
+
+
+
+- **LyricsTranslate first** (the learner finds its translations better; checked 21 Dec 2026): no API, and its
+
+  search pages are disallowed in robots.txt, so the app goes artist page (`/en/<artist>-lyrics.html`) → song page →
+
+  its English translation(s) → the translation page, where every line is a `ll-<stanza>-<line>` div, once in the
+
+  original and once in the translation: exact pairs, no guessing. Its rules only forbid re-posting translations on
+
+  other websites. Several English versions: the first by default, the others offered. Color Coded Lyrics is the
+
+  fallback.
+
+- **Same rule as the lyrics:** fetched on the phone on the learner's request, cached in a device-local table, never
+
+  bundled, committed or backed up; the source is credited with a link ("Translation: Color Coded Lyrics"). It is a
+
+  human translation, so no ✦. This changes the learner's "no translation on the phone" rule for song lines only,
+
+  at the learner's request (21 Dec 2026). A machine translation is only the backup below.
+
+- **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in Explain only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates; unverified until built on a device.
+
+- **Find:** the artist's category, then its posts matched to the title (Japanese Ver. preferred for a Japanese
+
+  song); the learner confirms the page. On adding a song it is tried at once; **Find translations** on Songs does all
+
+  songs without one. A page without a translation column says so.
+
+- **Paste a translation** (any site: lyricstranslate, Genius, blogs): the learner copies the page (Japanese and
+
+  English) and pastes; the same aligner pairs the lines.
+
+- **Align:** the page's Japanese column paired with its translation stanza by stanza, line by line (a stanza whose
+
+  line counts differ gives nothing); then the pairs matched to the song's LRC lines by the page's Japanese, as
+
+  normalised text (width and case folded, katakana as hiragana, spaces and punctuation dropped), in order. LRCLIB
+
+  splits and joins lines differently from the pages, so a step is 1:1, two LRC lines to one page line, or one LRC line
+
+  to two page lines (both translations, joined). **One page line over two LRC lines shows on the first only**: the
+
+  English is one sentence and cannot be cut honestly, and showing it twice reads as two lines. Repeats take the same
+
+  translation. Whatever is unsure shows nothing; a count shows how many matched. All of it is pure
+
+  (`utils/lyricTranslation.ts`).
+
+- **Stored rows carry the aligner's version** (`ALIGN_VERSION`, `services/db/songTranslations.ts`). A fetched or pasted
+
+  row from an older one is not shown; Find (or Find translations) fetches it again. An old paste is kept, and only the
+
+  learner replaces it. The page's own lines are not stored.
+
+- **Paste a link:** a LyricsTranslate translation page or a Color Coded Lyrics post. `https` and the exact host only
+
+  (`parseTranslationUrl`), one fetch, the same parser and aligner as Find.
+
+- **Shown:** in Reels under the line when the **EN** switch on the rail is on (remembered), and in Explain; in the gap
+
+  game on the word card's line and the end screen's review. Never in quizzes before they are answered.
+
+
+
+| # | Step | Done when |
+
+|---|---|---|
+
+| T1 | `services/ccl.ts` (REST client, 10 s timeout, generic client name), `utils/lyricTranslation.ts` (parse both layouts from HTML text with no DOM, paste parser, aligner), `services/db/songTranslations.ts` (device-local table) | tests with invented HTML fixtures of both layouts (never real lyrics); the aligner on invented songs |
+
+| T2 | UI: Songs (Find / Paste / Remove translation, Find translations for all), Reels EN switch + Explain, gap game card and review | screen tests; after B2-2 (both touch ReelsScreen) |
+
+
+
+T2 is built: Songs' menu has a **Translation** sheet (`components/songs/TranslationPanel.tsx`: the current one with its credit, Find, Other versions, Paste a translation, Paste a link, Remove); rows show an **EN** fact; **Find translations** runs the songs without one, one after another, 3 s apart (`services/songBatch.ts`), and stops on a busy answer; **Add TWICE albums** (`StarterPanel`, from `assets/songs-starter.json`) and **Paste a list** on Add a song (`ListImport`) add songs one after another (lyrics, video, translation) with Cancel; adding a song tries a translation once in the background. Reels has an **EN** switch (`getReelsTranslation`, default on), Explain shows the translation above the glosses with a credit link, an unanswered quiz never shows it; the gap game shows it on the word card and in the review.
+
 
 ## 15. The Songs tab (21 Dec 2026)
 

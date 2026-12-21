@@ -1,6 +1,7 @@
+import { Check, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { Choice } from '@/utils/gapGame';
 import { shortGlossMax } from '@/utils/gapGame';
 import type { SongPiece } from '@/utils/reelsFeed';
@@ -51,6 +52,12 @@ export function Choices({ choices, reveal, onPick }: ChoicesProps) {
             ]}
           >
             <Ruby parts={rubyParts(choice)} size={long ? SIZE_LONG : SIZE} readings />
+            {state === 'right' || state === 'lit' || state === 'wrong' ? (
+              // a mark beside the colour
+              <View style={styles.mark}>
+                {state === 'wrong' ? <X size={IconSize.sm} color={R.text} strokeWidth={2} /> : <Check size={IconSize.sm} color={R.text} strokeWidth={2} />}
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
@@ -99,6 +106,11 @@ export function WordCard({ piece, ok, retry, line = null, onDismiss }: WordCardP
 }
 
 const styles = StyleSheet.create({
+  mark: {
+    position: 'absolute',
+    top: Spacing.sm,
+    right: Spacing.sm,
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

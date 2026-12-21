@@ -1,9 +1,12 @@
-import { ChevronLeft, Settings } from 'lucide-react-native';
+import { ChevronLeft, CircleHelp, Settings } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 
+import { UnderlineBar } from './LyricLine';
 import { R, Scrim } from './palette';
+import { SHARED } from './shared';
 
 interface GearMenuProps {
   open: boolean;
@@ -16,6 +19,8 @@ interface GearMenuProps {
 
 /** The gear in the top-left corner; it opens Furigana on / off and Back. */
 export function GearMenu({ open, onToggle, topInset, furigana, onFurigana, onBack }: GearMenuProps) {
+  // What the underlines of the lyric words mean, behind its own row.
+  const [legend, setLegend] = useState(false);
   return (
     <>
       {open ? <Pressable style={StyleSheet.absoluteFill} onPress={onToggle} accessibilityRole="button" accessibilityLabel="Close menu" /> : null}
@@ -24,14 +29,14 @@ export function GearMenu({ open, onToggle, topInset, furigana, onFurigana, onBac
         accessibilityRole="button"
         accessibilityLabel="Settings"
         accessibilityState={{ expanded: open }}
-        style={({ pressed }) => [styles.gear, { top: topInset + 8 }, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.gear, { top: topInset + Spacing.sm }, pressed && SHARED.pressed]}
       >
         <Settings size={IconSize.lg} color={R.text} />
       </Pressable>
       {open ? (
-        <View style={[styles.menu, { top: topInset + 8 + 48 }]}>
-          <View style={styles.row}>
-            <Text style={styles.label}>Furigana</Text>
+        <View style={[styles.menu, { top: topInset + Spacing.sm + 48 }]}>
+          <View style={SHARED.row}>
+            <Text style={SHARED.rowLabel}>Furigana</Text>
             <Switch
               value={furigana}
               onValueChange={onFurigana}
@@ -39,8 +44,36 @@ export function GearMenu({ open, onToggle, topInset, furigana, onFurigana, onBac
               accessibilityLabel="Furigana"
             />
           </View>
-          <Pressable onPress={onBack} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.label}>Back</Text>
+          <Pressable
+            onPress={() => setLegend((on) => !on)}
+            accessibilityRole="button"
+            accessibilityLabel="About underlines"
+            accessibilityState={{ expanded: legend }}
+            style={({ pressed }) => [SHARED.row, pressed && SHARED.pressed]}
+          >
+            <Text style={SHARED.rowLabel}>Underlines</Text>
+            <CircleHelp size={IconSize.md} color={R.textSecondary} />
+          </Pressable>
+          {legend ? (
+            <View style={styles.legend}>
+              {(
+                [
+                  ['new', 'New word'],
+                  ['saved', 'Saved, still learning'],
+                  ['none', 'No line: known'],
+                ] as const
+              ).map(([kind, label]) => (
+                <View key={kind} style={styles.legendRow} accessible accessibilityLabel={kind === 'new' ? 'Solid amber: new word' : kind === 'saved' ? 'Dotted sage: saved, still learning' : label}>
+                  <View style={styles.sample}>
+                    <UnderlineBar kind={kind} chars={2} fontSize={Type.md} />
+                  </View>
+                  <Text style={styles.legendLabel}>{label}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <Pressable onPress={onBack} accessibilityRole="button" style={({ pressed }) => [SHARED.row, pressed && SHARED.pressed]}>
+            <Text style={SHARED.rowLabel}>Back</Text>
             <ChevronLeft size={IconSize.md} color={R.textSecondary} />
           </Pressable>
         </View>
@@ -50,9 +83,26 @@ export function GearMenu({ open, onToggle, topInset, furigana, onFurigana, onBac
 }
 
 const styles = StyleSheet.create({
+  legend: {
+    gap: Spacing.sm,
+    paddingBottom: Spacing.sm,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  sample: {
+    width: Spacing.xl,
+  },
+  legendLabel: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.sm,
+    color: R.textSecondary,
+  },
   gear: {
     position: 'absolute',
-    left: Spacing.md - 4,
+    left: Spacing.sm,
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -64,27 +114,12 @@ const styles = StyleSheet.create({
   },
   menu: {
     position: 'absolute',
-    left: Spacing.md - 4,
+    left: Spacing.sm,
     minWidth: 200,
     paddingHorizontal: Spacing.md,
     backgroundColor: Scrim.glass,
     borderColor: Scrim.hairline,
     borderWidth: 1,
     borderRadius: Radius.lg,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 48,
-    gap: Spacing.md,
-  },
-  label: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.text,
-  },
-  pressed: {
-    opacity: PRESSED_OPACITY,
   },
 });

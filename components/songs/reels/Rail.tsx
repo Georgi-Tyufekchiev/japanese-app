@@ -2,7 +2,7 @@ import { BookMarked, Captions, Clock, Languages, ListPlus, RotateCcw, Volume2, V
 import { useEffect, useRef, useState, type ElementRef, type Ref } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 
 import { Gradient } from './Gradient';
 import { R, RAIL_ZONE, TEXT_SHADOW } from './palette';
@@ -104,8 +104,10 @@ export function Rail(props: RailProps) {
         from={[0, 0]}
         to={[1, 0]}
         stops={[
+          // Dark enough under the labels that white, amber and sage stay readable over a white frame.
           { offset: 0, color: '#000000', opacity: 0 },
-          { offset: 1, color: '#000000', opacity: 0.45 },
+          { offset: 0.35, color: '#000000', opacity: 0.62 },
+          { offset: 1, color: '#000000', opacity: 0.72 },
         ]}
         style={styles.scrim}
       />
@@ -155,7 +157,6 @@ export function Rail(props: RailProps) {
           Icon={props.muted ? VolumeX : Volume2}
           label={props.muted ? 'Muted' : 'Sound'}
           onPress={props.onSound}
-          tint={props.muted ? R.textSecondary : undefined}
           accessibilityLabel={props.muted ? 'Sound off, tap to turn on' : 'Sound on, tap to turn off'}
         />
       </View>
@@ -171,9 +172,9 @@ const styles = StyleSheet.create({
   },
   rail: {
     position: 'absolute',
-    right: 4,
+    right: Spacing.sm,
     alignItems: 'center',
-    gap: 6,
+    gap: Spacing.sm,
   },
   button: {
     alignItems: 'center',
@@ -204,7 +205,7 @@ const styles = StyleSheet.create({
     right: 2,
     minWidth: 18,
     height: 18,
-    paddingHorizontal: 5,
+    paddingHorizontal: Spacing.xs,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',

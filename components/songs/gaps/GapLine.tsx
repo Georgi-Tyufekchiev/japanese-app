@@ -209,13 +209,13 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
               sweep && w && !inGap
                 ? sweep.interpolate({ inputRange: [w.start, Math.max(w.end, w.start + 0.0001)], outputRange: [SWEEP_DIM, 1], extrapolate: 'clamp' })
                 : 1;
-            const gloss = complete && (p.kind === 'word' || p.kind === 'grammar') && p.gloss ? shortGlossMax(p.gloss, 16) : '';
+            const gloss = complete && p.kind === 'word' && p.gloss ? shortGlossMax(p.gloss, 16) : '';
             return (
               <Animated.View key={pi} style={[styles.piece, { opacity }]}>
                 {body(p, pi)}
                 {glossRow ? (
                   // In the piece's own column, so a gloss wider than its word makes the column wider instead of drawing over the next one.
-                  <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.gloss, p.kind === 'grammar' && styles.glossGrammar]}>
+                  <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.gloss}>
                     {gloss || ' '}
                   </Text>
                 ) : null}
@@ -310,8 +310,5 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.ui,
     fontSize: Type.xs,
     color: R.textSecondary,
-  },
-  glossGrammar: {
-    color: R.indigoText,
   },
 });

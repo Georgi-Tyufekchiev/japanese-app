@@ -24,7 +24,7 @@ interface LyricLineProps {
   text: string;
   knowledge: Knowledge;
   furigana: boolean;
-  /** A gloss in its own row under every word and grammar piece. */
+  /** A gloss in its own row under every word (particles and endings get none: the row was noise). */
   explain: boolean;
   fontSize: number;
   /** 0 → 1 over the line while the clip plays: the pieces brighten one by one. null: no sweep (every piece fully bright). */
@@ -95,7 +95,7 @@ interface PieceViewProps {
 function PieceView({ piece, index, kind, furigana, reserve, explain, fontSize, opacity, onWordPress }: PieceViewProps) {
   const node = useRef<MeasurableNode | null>(null);
   const isWord = piece.kind === 'word' && piece.wordId != null;
-  const gloss = explain && (piece.kind === 'word' || piece.kind === 'grammar') ? glossLabel(piece.gloss) : '';
+  const gloss = explain && piece.kind === 'word' ? glossLabel(piece.gloss) : '';
   const body = <PieceBody piece={piece} kind={kind} furigana={furigana} reserve={reserve} fontSize={fontSize} />;
   return (
     <Animated.View style={[styles.piece, { opacity }]}>
@@ -107,7 +107,7 @@ function PieceView({ piece, index, kind, furigana, reserve, explain, fontSize, o
           onPress={(event: GestureResponderEvent) =>
             onWordPress({ index, node: node.current, pageX: event.nativeEvent.pageX ?? 0, pageY: event.nativeEvent.pageY ?? 0 })
           }
-          style={styles.pad}
+          style={[styles.pad, styles.hit]}
           accessibilityRole="button"
           accessibilityLabel={`${piece.surface}${piece.gloss ? `, ${glossLabel(piece.gloss)}` : ''}`}
         >
@@ -120,7 +120,7 @@ function PieceView({ piece, index, kind, furigana, reserve, explain, fontSize, o
         <Text
           numberOfLines={2}
           maxFontSizeMultiplier={1.2}
-          style={[styles.gloss, piece.kind === 'grammar' && styles.glossGrammar, { maxWidth: Math.round(fontSize * 2.6) }]}
+          style={[styles.gloss, { maxWidth: Math.round(fontSize * 2.6) }]}
         >
           {gloss}
         </Text>
@@ -181,6 +181,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     paddingVertical: 3,
   },
+  // A one-kana word is narrower than a thumb.
+  hit: {
+    minWidth: 44,
+    alignItems: 'center',
+  },
   piece: {
     alignItems: 'center',
   },
@@ -236,8 +241,5 @@ const styles = StyleSheet.create({
     lineHeight: Math.round(Type.xs * 1.25),
     color: R.amberText,
     ...TEXT_SHADOW,
-  },
-  glossGrammar: {
-    color: R.indigoText,
   },
 });

@@ -358,6 +358,9 @@ describe('Reels screen', () => {
     const root = await mount({ songId: 1, onBack: back });
     await press(root, 'Settings');
     expect(texts(root)).toEqual(expect.arrayContaining(['Furigana', 'Back']));
+    expect(texts(root)).not.toContain('New word');
+    await press(root, 'About underlines');
+    expect(texts(root)).toEqual(expect.arrayContaining(['New word', 'Saved, still learning']));
     const [toggle] = all(root, (n) => n.props.accessibilityLabel === 'Furigana' && typeof n.props.onChange === 'function');
     await act(async () => toggle.props.onChange({ nativeEvent: { value: false } }));
     expect(deviceState.setReelsFurigana).toHaveBeenCalledWith(false);

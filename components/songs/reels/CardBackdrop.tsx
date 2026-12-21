@@ -80,8 +80,10 @@ export function Backdrop({ song, width, height, revealed, reduceMotion, shade, p
           shade === 'foot'
             ? [
                 { offset: 0, color: '#000000', opacity: 0 },
-                { offset: 0.56, color: '#000000', opacity: 0 },
-                { offset: 0.8, color: '#000000', opacity: 0.62 },
+                // the lyric itself starts about here
+                { offset: 0.42, color: '#000000', opacity: 0 },
+                { offset: 0.6, color: '#000000', opacity: 0.45 },
+                { offset: 0.8, color: '#000000', opacity: 0.7 },
                 { offset: 1, color: '#000000', opacity: 0.86 },
               ]
             : [

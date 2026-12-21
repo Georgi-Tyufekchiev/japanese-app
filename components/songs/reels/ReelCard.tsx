@@ -12,6 +12,7 @@ import { LyricLine, type WordTap } from './LyricLine';
 import { Pips } from './Pips';
 import { QuestionCardView } from './QuizCards';
 import { R, RAIL_ZONE, TEXT_SHADOW, TRANSLATION_TEXT, Tint } from './palette';
+import { SHARED } from './shared';
 
 export type { CardSong };
 
@@ -126,7 +127,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
       <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="foot" paused={current && paused} onPress={props.onBackgroundPress} />
-      <View style={[styles.foot, { paddingBottom: bottomInset + Spacing.md + 2 }]} pointerEvents="box-none">
+      <View style={[styles.foot, { paddingBottom: bottomInset + Spacing.md }]} pointerEvents="box-none">
         <View style={styles.body} pointerEvents="box-none">
           {explain ? translationView : null}
           <LyricLine
@@ -158,10 +159,10 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
           ]}
           onAccessibilityAction={onAction}
         >
-          <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          <Text style={SHARED.captionName} numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {name}
           </Text>
-          <Text style={styles.sub} maxFontSizeMultiplier={1.3}>
+          <Text style={SHARED.captionSub} maxFontSizeMultiplier={1.3}>
             {parts.map((part, n) => (
               <Text key={part.tone} style={part.tone === 'new' || part.tone === 'ending' ? styles.toneNew : styles.toneSaved}>
                 {n > 0 ? ' · ' : ''}
@@ -200,20 +201,7 @@ const styles = StyleSheet.create({
     paddingRight: RAIL_ZONE - 4,
   },
   body: {
-    marginBottom: Spacing.sm + 6,
-  },
-  name: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    color: R.text,
-    ...TEXT_SHADOW,
-  },
-  sub: {
-    marginTop: 2,
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.text,
-    ...TEXT_SHADOW,
+    marginBottom: Spacing.lg,
   },
   toneNew: {
     color: R.amberText,
@@ -256,7 +244,7 @@ const styles = StyleSheet.create({
   },
   tag: {
     minHeight: 28,
-    paddingHorizontal: Spacing.sm + 2,
+    paddingHorizontal: Spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.pill,
