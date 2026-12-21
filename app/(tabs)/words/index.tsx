@@ -2,6 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import {
   ChevronRight,
   Clapperboard,
+  EighthNote,
   ListFilter,
   ScanText,
   Search,
@@ -31,6 +32,7 @@ import {
 } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { countSavedLines, getCustomLists, searchWordsInGroup } from '@/services/db';
+import { listSongs } from '@/services/db/songs';
 import { useWordBrowserStore } from '@/store/wordBrowserStore';
 import { JLPT_LEVELS, type CustomList, type JlptFilter, type Word } from '@/types/kanji';
 import { wordKindOf, type WordFilters, type WordKanjiFilter, type WordKind, type WordKnownFilter } from '@/types/words';
@@ -91,6 +93,8 @@ export default function WordsBrowserScreen() {
   const [lists, setLists] = useState<CustomList[]>([]);
   // Lines saved from videos in Onigi Reader (merged in from the PC); the button shows once there are some.
   const [savedLines, setSavedLines] = useState(0);
+  // Songs added for lyric reels (device-local, docs/songs.md 11).
+  const [songCount, setSongCount] = useState(0);
 
   // Lists can be created or deleted elsewhere (word pages, the Kanji tab).
   useFocusEffect(
@@ -106,6 +110,11 @@ export default function WordsBrowserScreen() {
       countSavedLines()
         .then((count) => {
           if (active) setSavedLines(count);
+        })
+        .catch(() => undefined);
+      listSongs()
+        .then((rows) => {
+          if (active) setSongCount(rows.length);
         })
         .catch(() => undefined);
       return () => {
@@ -172,6 +181,13 @@ export default function WordsBrowserScreen() {
             label="Lists"
             detail="Course and your own"
             onPress={() => router.push('/words/lists')}
+            divider
+          />
+          <NavRow
+            icon={EighthNote}
+            label="Songs"
+            detail={songCount === 0 ? 'None yet' : `${songCount} ${songCount === 1 ? 'song' : 'songs'}`}
+            onPress={() => router.push('/words/songs')}
             divider
           />
           {savedLines > 0 ? (
