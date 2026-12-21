@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Player</title>
+<style>html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden}#player{position:absolute;inset:0;width:100%;height:100%}</style>
+</head><body><div id="player"></div>
+<!--
+  The IFrame API page of KanjiApp's "hosted" video strategy (utils/youtubeBridge.ts, buildPlayerHtml), served from a
+  real https origin so YouTube sees a real referrer. Read from the address: v (video id), start (seconds), vol (0-100).
+  Talks to the app only through window.ReactNativeWebView.postMessage; opens fine in a browser too (messages go nowhere).
+-->
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var videoId = q.get('v') || '';
+  var startSec = Math.max(0, Math.floor(Number(q.get('start')) || 0));
+  var startVolume = q.has('vol') ? Math.max(0, Math.min(100, Math.round(Number(q.get('vol')) || 0))) : null;
+  var yt = null, ready = false, state = -2, lastDuration = -1, timer = null, queue = [];
+  function post(o) {
+    try { window.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch (e) {}
+  }
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) { post({ t: 'error', code: -1, text: 'bad video id' }); return; }
+  function now() {
+    var t = 0;
+    try { t = yt.getCurrentTime(); } catch (e) {}
+    return isFinite(t) ? t : 0;
+  }
+  function postTime() { post({ t: 'time', ms: Math.round(now() * 1000) }); }
+  function postDuration() {
+    var d = 0;
+    try { d = yt.getDuration(); } catch (e) {}
+    if (isFinite(d) && d > 0 && d !== lastDuration) { lastDuration = d; post({ t: 'duration', sec: d }); }
+  }
+  function startPolling() { if (!timer) timer = setInterval(postTime, 250); }
+  function stopPolling() { if (timer) { clearInterval(timer); timer = null; } }
+  function run(fn) { if (ready) { try { fn(); } catch (e) {} } else queue.push(fn); }
+  window.kp = {
+    cue: function (id, s) { run(function () { yt.cueVideoById({ videoId: id, startSeconds: s }); }); },
+    load: function (id, s) { run(function () { yt.loadVideoById({ videoId: id, startSeconds: s }); }); },
+    seek: function (s) { run(function () { yt.seekTo(s, true); postTime(); }); },
+    play: function () { run(function () { yt.playVideo(); }); },
+    pause: function () { run(function () { yt.pauseVideo(); }); },
+    mute: function () { run(function () { yt.mute(); }); },
+    unmute: function () { run(function () { yt.unMute(); }); },
+    setVolume: function (n) { run(function () { yt.setVolume(n); }); },
+    volume: function (n) { run(function () { yt.setVolume(n); }); }
+  };
+  window.onYouTubeIframeAPIReady = function () {
+    yt = new YT.Player('player', {
+      videoId: videoId,
+      width: '100%',
+      height: '100%',
+      playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, start: startSec, origin: location.origin },
+      events: {
+        onReady: function () {
+          ready = true;
+          if (startVolume !== null) { try { yt.setVolume(startVolume); } catch (e) {} }
+          post({ t: 'ready' });
+          postDuration();
+          while (queue.length) { try { queue.shift()(); } catch (e) {} }
+        },
+        onStateChange: function (e) {
+          state = e.data;
+          post({ t: 'state', s: state });
+          postDuration();
+          if (state === 1) { postTime(); startPolling(); } else { stopPolling(); postTime(); }
+        },
+        onError: function (e) { post({ t: 'error', code: e.data, text: 'player error' }); }
+      }
+    });
+  };
+  var s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api';
+  s.async = true;
+  s.onerror = function () { post({ t: 'error', code: -1, text: 'api script blocked' }); };
+  document.head.appendChild(s);
+  setTimeout(function () { if (!ready) post({ t: 'error', code: -2, text: 'no ready' }); }, 5000);
+})();
+</script></body></html>

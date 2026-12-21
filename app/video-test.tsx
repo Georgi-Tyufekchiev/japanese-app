@@ -1,21 +1,18 @@
 import * as Clipboard from 'expo-clipboard';
 import { ClipboardPaste, Pause, Play, Volume2, VolumeX } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
-import { SegmentedControl, type Segment } from '@/components/SegmentedControl';
+import { FilterChip } from '@/components/FilterSheet';
 import { DEFAULT_EMBED_STRATEGY, YouTubePlayer, type EmbedStrategy, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { getVideoStrategy, setVideoStrategy } from '@/services/db/deviceState';
+import { formatTrial, judgeTrial, TRIAL_MS, TRIAL_SEEK_SEC, type TrialResult } from '@/utils/videoTrial';
+import { availableStrategies } from '@/utils/youtubeBridge';
 import { parseYouTubeId } from '@/utils/youtubeId';
-
-const STRATEGIES: readonly Segment<EmbedStrategy>[] = [
-  { key: 'html-youtube', label: 'YouTube' },
-  { key: 'html-local', label: 'Local' },
-  { key: 'nocookie', label: 'Nocookie' },
-];
 
 const SEEK_SEC = 10;
 
@@ -29,7 +26,35 @@ export default function VideoTestScreen() {
   const [state, setState] = useState('none');
   const [timeMs, setTimeMs] = useState(0);
   const [duration, setDuration] = useState<number | null>(null);
-  const [errorCode, setErrorCode] = useState<number | null>(null);
+  const [error, setError] = useState<{ code: number; text?: string } | null>(null);
+  const [readyMs, setReadyMs] = useState<number | null>(null);
+  const [page, setPage] = useState('–');
+  const [stored, setStored] = useState<EmbedStrategy | null>(null);
+  // Try all: the strategy being tried (an index into the list), and what the finished ones did.
+  const [trying, setTrying] = useState<number | null>(null);
+  const [run, setRun] = useState(0);
+  const [results, setResults] = useState<TrialResult[]>([]);
+  const loadedAt = useRef(0); // when the page was last (re)loaded; set by reset()
+  const trial = useRef<{ samples: number[]; error: { code: number; text?: string } | null; ready: boolean }>({
+    samples: [],
+    error: null,
+    ready: false,
+  });
+  const all = availableStrategies();
+  const shown: EmbedStrategy = trying === null ? strategy : all[trying];
+
+  useEffect(() => {
+    let alive = true;
+    Promise.resolve()
+      .then(() => getVideoStrategy())
+      .then(
+        (found) => alive && setStored(found),
+        () => undefined,
+      );
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const videoId = parseYouTubeId(text);
 
@@ -38,9 +63,40 @@ export default function VideoTestScreen() {
     setState('none');
     setTimeMs(0);
     setDuration(null);
-    setErrorCode(null);
+    setError(null);
+    setReadyMs(null);
+    setPage('–');
     setMuted(false);
+    loadedAt.current = Date.now();
   }, []);
+
+  // Each strategy of Try all: seek, play, wait, judge, next.
+  useEffect(() => {
+    if (trying === null) return;
+    trial.current = { samples: [], error: null, ready: false };
+    player.current?.seek(TRIAL_SEEK_SEC);
+    player.current?.play();
+    const timer = setTimeout(() => {
+      const result = judgeTrial({ strategy: all[trying], ...trial.current });
+      setResults((done) => [...done, result]);
+      reset();
+      setTrying(trying + 1 < all.length ? trying + 1 : null);
+    }, TRIAL_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trying, reset]);
+
+  const tryAll = () => {
+    setResults([]);
+    reset();
+    setRun((n) => n + 1); // a fresh page for the first one too
+    setTrying(0);
+  };
+
+  const saveChoice = async () => {
+    await setVideoStrategy(strategy).catch(() => undefined);
+    setStored(strategy);
+  };
 
   const changeText = useCallback(
     (next: string) => {
@@ -56,10 +112,12 @@ export default function VideoTestScreen() {
   }, [changeText]);
 
   const readout: [string, string][] = [
+    ['Ready', readyMs == null ? 'no' : `yes, ${readyMs.toLocaleString()} ms after load`],
     ['State', state],
     ['Time', `${timeMs.toLocaleString()} ms`],
     ['Duration', duration == null ? '–' : `${duration.toLocaleString()} s`],
-    ['Last error', errorCode == null ? 'none' : String(errorCode)],
+    ['Last error', error == null ? 'none' : `${error.code}${error.text ? ` ${error.text}` : ''}`],
+    ['Page', page],
   ];
 
   return (
@@ -88,28 +146,46 @@ export default function VideoTestScreen() {
         </Text>
       </Card>
 
-      <SegmentedControl
-        segments={STRATEGIES}
-        selected={strategy}
-        onSelect={(next) => {
-          setStrategy(next);
-          reset();
-        }}
-        accessibilityLabel="Embed strategy"
-      />
+      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Embed strategy">
+        {all.map((key) => (
+          <FilterChip
+            key={key}
+            label={key}
+            accessibilityLabel={key}
+            selected={key === shown}
+            disabled={trying !== null}
+            onPress={() => {
+              setStrategy(key);
+              reset();
+            }}
+          />
+        ))}
+      </View>
 
       <View style={[styles.stage, { borderColor: colors.border }]}>
         {videoId ? (
           <YouTubePlayer
+            key={`${shown}-${run}`}
             ref={player}
             videoId={videoId}
-            strategy={strategy}
+            strategy={shown}
             style={styles.player}
-            onReady={() => setState('ready')}
-            onTime={setTimeMs}
+            onReady={() => {
+              setState('ready');
+              setReadyMs(Date.now() - loadedAt.current);
+              trial.current.ready = true;
+            }}
+            onTime={(ms) => {
+              setTimeMs(ms);
+              trial.current.samples.push(ms);
+            }}
             onState={setState}
-            onError={setErrorCode}
+            onError={(code, text) => {
+              setError({ code, text });
+              trial.current.error = { code, text };
+            }}
             onDuration={setDuration}
+            onPage={setPage}
           />
         ) : null}
       </View>
@@ -154,6 +230,33 @@ export default function VideoTestScreen() {
         />
       </View>
 
+      <View style={styles.buttons}>
+        <FilledButton label="Try all" disabled={!videoId || trying !== null} onPress={tryAll} style={styles.button} />
+        <FilledButton
+          label="Use this one"
+          variant="outline"
+          disabled={trying !== null || stored === strategy}
+          onPress={() => void saveChoice()}
+          style={styles.button}
+        />
+      </View>
+      <Text style={[styles.note, { color: colors.textSecondary }]}>
+        {`Reels and the gap game use: ${stored ?? DEFAULT_EMBED_STRATEGY}`}
+      </Text>
+
+      {trying !== null || results.length > 0 ? (
+        <Card title="Results">
+          {results.map((r) => (
+            <Text key={r.strategy} style={[styles.infoValue, styles.result, { color: r.ok ? colors.sageText : colors.text }]}>
+              {formatTrial(r)}
+            </Text>
+          ))}
+          {trying !== null ? (
+            <Text style={[styles.note, { color: colors.textSecondary }]}>{`${all[trying]}: trying…`}</Text>
+          ) : null}
+        </Card>
+      ) : null}
+
       <Card title="Readout">
         {readout.map(([label, value]) => (
           <View key={label} style={styles.infoRow}>
@@ -185,6 +288,14 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     fontFamily: Fonts.ui,
     fontSize: Type.md,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  result: {
+    textAlign: 'left',
   },
   note: {
     fontFamily: Fonts.latin,

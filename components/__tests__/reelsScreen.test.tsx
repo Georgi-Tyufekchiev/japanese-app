@@ -1108,7 +1108,6 @@ describe('Reels translation (EN)', () => {
     await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
     expect(texts(root)).toContain(line);
   });
-
   it('a machine translation carries an amber ✦ and the Apple credit in Explain', async () => {
     translations.getSongTranslation.mockResolvedValue({ ...translationOf([0, 1, 2]), source: 'machine', url: null, title: 'Apple Translation' });
     const root = await mount({ songId: 1 });
@@ -1127,5 +1126,72 @@ describe('Reels translation (EN)', () => {
     await scrollTo(root, at);
     await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
     expect(texts(root)).not.toContain(`Invented English line ${card.line.i}`);
+  });
+});
+
+describe('Reels without a playable video', () => {
+  const NOTE = "Video can't play here. Settings › Video test";
+  /** Some word of the card's line is on screen (a quiz hides only the blank). */
+  const shows = (root: { container: TestInstance }, card: FeedCard) => card.line.pieces.some((p) => texts(root).includes(p.surface));
+
+  it('a feed of songs without a video shows its cards at once and advances', async () => {
+    songImport.loadReelSong.mockResolvedValue(bigSong(null));
+    const root = await mount({ songId: 1 });
+    expect(all(root, (n) => n.type === 'WebView')).toHaveLength(0);
+    const cards = dataOf(root);
+    expect(cards.length).toBeGreaterThan(3);
+    // the first card is on screen with its line (or its question), nothing waits for a player
+    expect(texts(root).length).toBeGreaterThan(5);
+    expect(shows(root, cards[0])).toBe(true);
+    await scrollTo(root, 2);
+    expect(texts(root)).toEqual(expect.arrayContaining(['Replay', 'Words']));
+    await scrollTo(root, 3);
+    expect(shows(root, cards[3])).toBe(true);
+    expect(injectJavaScript).not.toHaveBeenCalled();
+  });
+
+  it('a line without a video is read aloud by Replay and by a tap on the card', async () => {
+    songImport.loadReelSong.mockResolvedValue(reelSong(null));
+    const root = await mount({ songId: 1 });
+    speech.speakJapanese.mockClear();
+    const back = all(root, (n) => typeof n.props.onClick === 'function' && n.props.accessibilityElementsHidden === true && n.props.importantForAccessibility === 'no');
+    expect(back.length).toBeGreaterThan(0);
+    await act(async () => back[0].props.onClick(CLICK));
+    expect(speech.speakJapanese).toHaveBeenCalledWith('ほし ひかり うた');
+  });
+
+  it('when the player fails the cards go on as without a video, with one amber note', async () => {
+    const root = await mount({ songId: 1 });
+    await act(async () => web(root).props.onLoadEnd());
+    expect(sent().some((c) => c.includes('.play('))).toBe(true);
+    await send(root, { t: 'error', code: 152 });
+    expect(texts(root).filter((t) => t === NOTE)).toHaveLength(1);
+    await send(root, { t: 'error', code: -2, text: 'no ready' });
+    expect(texts(root).filter((t) => t === NOTE)).toHaveLength(1);
+    // the line is still there, the poster is back, and nothing is asked of the player any more
+    expect(texts(root)).toContain('ほし');
+    injectJavaScript.mockClear();
+    await press(root, 'Replay');
+    expect(speech.speakJapanese).toHaveBeenCalledWith('ほし ひかり うた');
+    expect(sent().some((c) => c.includes('.play(') || c.includes('.seek('))).toBe(false);
+    // and it advances
+    const before = dataOf(root);
+    await scrollTo(root, 1);
+    expect(shows(root, before[1])).toBe(true);
+    expect(sent().some((c) => c.includes('.play(') || c.includes('.seek('))).toBe(false);
+  });
+
+  it('a failing video of a song does not stop the others in a mixed feed', async () => {
+    const other: ReelSong = { ...reelSong(null), slug: '2', songId: 2, title: 'Invented - Dawn', lines: lines.map((l) => ({ ...l, pieces: l.pieces.map((p) => ({ ...p, wordId: (p.wordId ?? 0) + 10 })) })) };
+    songs.listSongs.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    songImport.loadReelSong.mockImplementation(async (id: number) => (id === 2 ? other : reelSong(VIDEO)));
+    const root = await mount();
+    await act(async () => web(root).props.onLoadEnd());
+    await send(root, { t: 'error', code: 153 });
+    const cards = dataOf(root);
+    expect(cards.some((c) => c.slug === '2')).toBe(true);
+    const k = cards.findIndex((c) => c.slug === '2');
+    await scrollTo(root, k);
+    expect(texts(root)).toEqual(expect.arrayContaining(['Replay']));
   });
 });

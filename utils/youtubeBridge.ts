@@ -1,4 +1,15 @@
 import { isYouTubeId } from './youtubeId';
+import {
+  APP_ORIGIN,
+  APP_REFERER,
+  appRefererUrl,
+  buildTopPageScript,
+  embedTopUrl,
+  HOSTED_PLAYER_URL,
+  hostedPlayerUrl,
+  SAFARI_USER_AGENT,
+  watchMobileUrl,
+} from './youtubeTopPage';
 
 /**
  * The YouTube IFrame API page that `components/songs/YouTubePlayer.tsx` shows in a web view, the messages it posts
@@ -6,12 +17,41 @@ import { isYouTubeId } from './youtubeId';
  */
 
 /** How the page is given an origin. YouTube can refuse an embed with no proper origin or referrer (errors 152/153). */
-export type EmbedStrategy = 'html-youtube' | 'html-local' | 'nocookie';
+export type HtmlEmbedStrategy = 'html-local' | 'html-app' | 'html-youtube' | 'nocookie';
 
-export const EMBED_STRATEGIES: readonly EmbedStrategy[] = ['html-youtube', 'html-local', 'nocookie'];
+/**
+ * The first four load our own HTML holding the IFrame API player (`html-local` plays on the learner's phone;
+ * `html-youtube` gets 152-4 and `nocookie` a black screen there; `html-app` uses the app's own https origin and an
+ * iframe we create). The others load a page as the top-level page, so there is no embedder to refuse: `app-referer`
+ * (youtube.com/embed sent with a Referer made from the app id, YouTube's guidance for apps), `embed-top`
+ * (youtube.com/embed), `watch-mobile` (m.youtube.com/watch, what Safari plays) and `hosted` (our `player/index.html`
+ * on a real https origin, once `HOSTED_PLAYER_URL` is set).
+ */
+export type EmbedStrategy = HtmlEmbedStrategy | 'app-referer' | 'embed-top' | 'watch-mobile' | 'hosted';
 
-/** The strategy the screens use; change it here after the learner's test on the phone. */
-export const DEFAULT_EMBED_STRATEGY: EmbedStrategy = 'html-youtube';
+export const EMBED_STRATEGIES: readonly EmbedStrategy[] = [
+  'html-local',
+  'app-referer',
+  'html-app',
+  'html-youtube',
+  'nocookie',
+  'embed-top',
+  'watch-mobile',
+  'hosted',
+];
+
+/** The strategies that can be chosen now: `hosted` only once its page has an address. */
+export function availableStrategies(hostedUrl: string = HOSTED_PLAYER_URL): readonly EmbedStrategy[] {
+  return EMBED_STRATEGIES.filter((s) => s !== 'hosted' || hostedUrl !== '');
+}
+
+/** A stored value read back: a known, available strategy, else null. */
+export function parseEmbedStrategy(value: unknown, hostedUrl: string = HOSTED_PLAYER_URL): EmbedStrategy | null {
+  return availableStrategies(hostedUrl).find((s) => s === value) ?? null;
+}
+
+/** The strategy the screens use until the learner picks another in the Video test: the one that played on their phone. */
+export const DEFAULT_EMBED_STRATEGY: EmbedStrategy = 'html-local';
 
 export interface EmbedConfig {
   /** The web view's `source.baseUrl`: the page's address, so the embed sees a real referrer. */
@@ -22,10 +62,20 @@ export interface EmbedConfig {
   apiHost: string;
 }
 
-export function embedConfig(strategy: EmbedStrategy): EmbedConfig {
+export function embedConfig(strategy: HtmlEmbedStrategy): EmbedConfig {
   switch (strategy) {
+    case 'html-app':
+      return {
+        baseUrl: APP_REFERER,
+        origin: APP_ORIGIN,
+        apiHost: 'https://www.youtube.com',
+      };
     case 'html-local':
-      return { baseUrl: 'https://localhost', origin: 'https://localhost', apiHost: 'https://www.youtube.com' };
+      return {
+        baseUrl: 'https://localhost',
+        origin: 'https://localhost',
+        apiHost: 'https://www.youtube.com',
+      };
     case 'nocookie':
       return {
         baseUrl: 'https://www.youtube-nocookie.com',
@@ -33,7 +83,11 @@ export function embedConfig(strategy: EmbedStrategy): EmbedConfig {
         apiHost: 'https://www.youtube-nocookie.com',
       };
     case 'html-youtube':
-      return { baseUrl: 'https://www.youtube.com', origin: 'https://www.youtube.com', apiHost: 'https://www.youtube.com' };
+      return {
+        baseUrl: 'https://www.youtube.com',
+        origin: 'https://www.youtube.com',
+        apiHost: 'https://www.youtube.com',
+      };
   }
 }
 
@@ -42,9 +96,15 @@ export const TIME_POLL_MS = 250;
 /** Sound starts quiet. */
 export const START_VOLUME = 20;
 
-/** Error codes the page itself invents (YouTube's own are 2, 5, 100, 101, 150, 152, 153). */
+/**
+ * Error codes the page itself invents (YouTube's own are 2, 5, 100, 101, 150, 152, 153). -1: the API script was
+ * blocked, or a top-level page showed an error text; -2: the web view failed to load, or the player was never ready
+ * within `READY_TIMEOUT_MS`.
+ */
 export const ERROR_API_LOAD = -1;
 export const ERROR_WEBVIEW_LOAD = -2;
+/** The IFrame pages post `-2` / "no ready" when the player is not ready after this long. */
+export const READY_TIMEOUT_MS = 5000;
 
 /** YouTube's player states. */
 export type PlayerState = 'unstarted' | 'ended' | 'playing' | 'paused' | 'buffering' | 'cued';
@@ -68,7 +128,7 @@ export type BridgeMessage =
   | { type: 'ready' }
   | { type: 'time'; ms: number }
   | { type: 'state'; state: PlayerState; code: number }
-  | { type: 'error'; code: number }
+  | { type: 'error'; code: number; text?: string }
   | { type: 'duration'; sec: number };
 
 /** One message the page posted (a JSON string), or null when it is not one of ours. */
@@ -93,7 +153,10 @@ export function parseBridgeMessage(raw: unknown): BridgeMessage | null {
       return state ? { type: 'state', state, code: m.s } : null;
     }
     case 'error':
-      return typeof m.code === 'number' && Number.isFinite(m.code) ? { type: 'error', code: m.code } : null;
+      if (typeof m.code !== 'number' || !Number.isFinite(m.code)) return null;
+      return typeof m.text === 'string' && m.text !== ''
+        ? { type: 'error', code: m.code, text: m.text.slice(0, 200) }
+        : { type: 'error', code: m.code };
     case 'duration':
       return typeof m.sec === 'number' && Number.isFinite(m.sec) && m.sec >= 0 ? { type: 'duration', sec: m.sec } : null;
     default:
@@ -105,7 +168,10 @@ export function parseBridgeMessage(raw: unknown): BridgeMessage | null {
 
 /** A string literal safe inside a `<script>` or an injected statement. */
 function jsString(value: string): string {
-  return JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
 }
 
 function assertId(id: string): string {
@@ -139,21 +205,25 @@ export const youtubeCommands = {
 
 export interface PlayerPageOptions {
   videoId: string;
-  strategy: EmbedStrategy;
+  strategy: HtmlEmbedStrategy;
   /** Volume set on ready; null leaves YouTube's own. Default `START_VOLUME`. */
   startVolume?: number | null;
+  startSec?: number;
 }
 
 /** The IFrame API page for one video. The id is validated; everything else comes from `embedConfig`. */
-export function buildPlayerHtml({ videoId, strategy, startVolume = START_VOLUME }: PlayerPageOptions): string {
+export function buildPlayerHtml({ videoId, strategy, startVolume = START_VOLUME, startSec = 0 }: PlayerPageOptions): string {
   const id = jsString(assertId(videoId));
   const cfg = embedConfig(strategy);
+  const own = strategy === 'html-app';
+  const start = Number.isFinite(startSec) && startSec > 0 ? Math.floor(startSec) : 0;
+  const iframeSrc = `${cfg.apiHost}/embed/${videoId}?enablejsapi=1&playsinline=1&controls=0&rel=0&modestbranding=1&origin=${encodeURIComponent(cfg.origin)}&start=${start}`;
   const volume = startVolume == null ? 'null' : String(Math.max(0, Math.min(100, Math.round(startVolume))));
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<style>html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden}#player{position:absolute;inset:0;width:100%;height:100%}</style>
-</head><body><div id="player"></div>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">${own ? '\n<meta name="referrer" content="strict-origin-when-cross-origin">' : ''}
+<style>html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden}#player,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}</style>
+</head><body>${own ? `<iframe id="yt" src="${iframeSrc}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media"></iframe>` : '<div id="player"></div>'}
 <script>
 (function () {
   var yt = null, ready = false, state = -2, lastDuration = -1, timer = null, queue = [], startVolume = ${volume};
@@ -182,15 +252,20 @@ export function buildPlayerHtml({ videoId, strategy, startVolume = START_VOLUME 
     pause: function () { run(function () { yt.pauseVideo(); }); },
     mute: function () { run(function () { yt.mute(); }); },
     unmute: function () { run(function () { yt.unMute(); }); },
-    setVolume: function (n) { run(function () { yt.setVolume(n); }); }
+    setVolume: function (n) { run(function () { yt.setVolume(n); }); },
+    volume: function (n) { run(function () { yt.setVolume(n); }); }
   };
   window.onYouTubeIframeAPIReady = function () {
-    yt = new YT.Player('player', {
+    yt = new YT.Player(${own ? "'yt'" : "'player'"}, {${
+      own
+        ? ''
+        : `
       videoId: ${id},
       host: ${jsString(cfg.apiHost)},
       width: '100%',
       height: '100%',
-      playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, origin: ${jsString(cfg.origin)} },
+      playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, origin: ${jsString(cfg.origin)} },`
+    }
       events: {
         onReady: function () {
           ready = true;
@@ -205,15 +280,84 @@ export function buildPlayerHtml({ videoId, strategy, startVolume = START_VOLUME 
           postDuration();
           if (state === 1) { postTime(); startPolling(); } else { stopPolling(); postTime(); }
         },
-        onError: function (e) { post({ t: 'error', code: e.data }); }
+        onError: function (e) { post({ t: 'error', code: e.data, text: 'player error' }); }
       }
     });
   };
   var s = document.createElement('script');
   s.src = ${jsString(`${cfg.apiHost}/iframe_api`)};
   s.async = true;
-  s.onerror = function () { post({ t: 'error', code: ${ERROR_API_LOAD} }); };
+  s.onerror = function () { post({ t: 'error', code: ${ERROR_API_LOAD}, text: 'api script blocked' }); };
   document.head.appendChild(s);
+  setTimeout(function () { if (!ready) post({ t: 'error', code: ${ERROR_WEBVIEW_LOAD}, text: 'no ready' }); }, ${READY_TIMEOUT_MS});
 })();
 </script></body></html>`;
+}
+
+// ---- what the web view loads -----------------------------------------------
+
+export interface PlayerSourceOptions {
+  videoId: string;
+  strategy: EmbedStrategy;
+  startVolume?: number | null;
+  startSec?: number;
+  /** `app-referer` only: start playing (the page's `autoplay=1`), for `load`. */
+  autoplay?: boolean;
+  hostedUrl?: string;
+}
+
+export type PlayerSource = { html: string; baseUrl: string } | { uri: string; headers?: Record<string, string> };
+
+export interface PlayerLoad {
+  source: PlayerSource;
+  /** Injected after the page loads (and before, see `injectedJavaScriptBeforeContentLoaded`); top-level strategies. */
+  script?: string;
+  userAgent?: string;
+}
+
+/** The source (and for the top-level strategies the injected `kp` and the Safari user agent) for one strategy. */
+export function buildPlayerLoad({
+  videoId,
+  strategy,
+  startVolume = START_VOLUME,
+  startSec = 0,
+  autoplay = false,
+  hostedUrl = HOSTED_PLAYER_URL,
+}: PlayerSourceOptions): PlayerLoad {
+  switch (strategy) {
+    case 'app-referer':
+      return {
+        source: {
+          uri: appRefererUrl(videoId, startSec, autoplay),
+          headers: { Referer: APP_REFERER },
+        },
+        script: buildTopPageScript({ kind: 'app-referer', startVolume }),
+        userAgent: SAFARI_USER_AGENT,
+      };
+    case 'embed-top':
+      return {
+        source: { uri: embedTopUrl(videoId, startSec) },
+        script: buildTopPageScript({ kind: 'embed-top', startVolume }),
+        userAgent: SAFARI_USER_AGENT,
+      };
+    case 'watch-mobile':
+      return {
+        source: { uri: watchMobileUrl(videoId, startSec) },
+        script: buildTopPageScript({ kind: 'watch-mobile', startVolume }),
+        userAgent: SAFARI_USER_AGENT,
+      };
+    case 'hosted':
+      return {
+        source: {
+          uri: hostedPlayerUrl(hostedUrl, videoId, startSec, startVolume ?? START_VOLUME),
+        },
+      };
+    default:
+      return {
+        source: {
+          html: buildPlayerHtml({ videoId, strategy, startVolume, startSec }),
+          baseUrl: embedConfig(strategy).baseUrl,
+        },
+      };
+  }
 }

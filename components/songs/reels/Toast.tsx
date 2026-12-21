@@ -9,6 +9,8 @@ export interface ToastData {
   text: string;
   /** The Undo button; the toast stays for `UNDO_MS` when there is one. */
   undo?: () => void;
+  /** 'amber': guidance (the video cannot play here), in the amber text shade. */
+  tone?: 'amber';
 }
 
 /** A small pill at the top of the screen, with an optional Undo. */
@@ -16,7 +18,7 @@ export function Toast({ toast, topInset }: { toast: ToastData; topInset: number 
   return (
     <View style={[styles.wrap, { top: topInset + 12 }]} pointerEvents="box-none" accessibilityLiveRegion="polite">
       <View style={styles.pill}>
-        <Text style={styles.text} numberOfLines={2}>
+        <Text style={[styles.text, toast.tone === 'amber' && styles.amber]} numberOfLines={2}>
           {toast.text}
         </Text>
         {toast.undo ? (
@@ -52,6 +54,9 @@ const styles = StyleSheet.create({
     fontSize: Type.md,
     color: R.text,
     paddingVertical: Spacing.sm,
+  },
+  amber: {
+    color: R.amberText,
   },
   undo: {
     minHeight: 32,

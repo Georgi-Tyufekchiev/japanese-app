@@ -1,5 +1,6 @@
 import { getDatabase } from './connection';
 import { readSettingObject } from './settings';
+import { DEFAULT_EMBED_STRATEGY, parseEmbedStrategy, type EmbedStrategy } from '@/utils/youtubeBridge';
 
 /**
  * Per-device interface state in user.db `device_state` (the table the memory rule keeps, created on demand): never
@@ -162,4 +163,18 @@ export async function getGapSong(): Promise<number | null> {
 
 export async function setGapSong(songId: number): Promise<void> {
   await setDeviceValue(GAP_SONG_KEY, String(songId));
+}
+
+const VIDEO_STRATEGY_KEY = 'videoStrategy';
+
+/** How Reels and the gap game embed the YouTube video on this phone (the Video test's "Use this one"); the default until chosen. */
+export async function getVideoStrategy(): Promise<EmbedStrategy> {
+  await ensureTable();
+  const row = await getDatabase().getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', VIDEO_STRATEGY_KEY);
+  return parseEmbedStrategy(row?.value) ?? DEFAULT_EMBED_STRATEGY;
+}
+
+export async function setVideoStrategy(strategy: EmbedStrategy): Promise<void> {
+  await ensureTable();
+  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', VIDEO_STRATEGY_KEY, strategy);
 }

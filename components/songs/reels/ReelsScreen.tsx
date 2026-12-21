@@ -312,6 +312,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   const player = useRef<YouTubePlayerHandle>(null);
   const loadedVideo = useRef<string | null>(initialVideoId);
   const failedVideos = useRef(new Set<string>());
+  const videoNote = useRef(false);
   const play = useRef<PlayState>(IDLE_PLAY);
   const clip = useRef<ReelClip | null>(null);
   const lastVideoMs = useRef(0);
@@ -354,11 +355,11 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     return reelClip(song.lines, card.line.i, offsetOf(song), pieceChars(card.line.pieces));
   };
 
-  const showToast = (text: string, undo?: () => void) => {
+  const showToast = (text: string, undo?: () => void, tone?: 'amber') => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastId.current += 1;
     const id = toastId.current;
-    setToast({ id, text, undo });
+    setToast({ id, text, undo, tone });
     toastTimer.current = setTimeout(() => setToast((t) => (t && t.id === id ? null : t)), undo ? UNDO_MS : 3000);
   };
 
@@ -741,7 +742,12 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
       }
       const i = live.current.index;
       const song = songOf(i);
-      if (!song?.videoId || !clipOf(i)) return;
+      if (!song?.videoId || !clipOf(i) || failedVideos.current.has(song.videoId)) {
+        // no video, or one that cannot play: a tap reads the line aloud
+        const card = live.current.cards[i];
+        if (card && (card.type === 'line' || live.current.ui.get(card)?.open)) void speakJapanese(speakableReading(card.line.text));
+        return;
+      }
       const phase = play.current.phase;
       if (phase === 'ended' || phase === 'idle' || (phase === 'seeking' && !play.current.playerPlaying)) {
         replay();
@@ -827,7 +833,12 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     clip.current = null;
     apply({ state: IDLE_PLAY, pause: false, meet: false });
     stopSweep(true);
-    showToast(code === 101 || code === 150 ? 'This video cannot be embedded' : 'The video could not play');
+    if (code === 101 || code === 150) showToast('This video cannot be embedded');
+    else if (!videoNote.current) {
+      // the cards go on without the video (a line is read aloud, a quiz is a meaning quiz); said once
+      videoNote.current = true;
+      showToast("Video can't play here. Settings › Video test", undefined, 'amber');
+    }
   };
   const onDuration = (sec: number) => {
     const id = loadedVideo.current;
@@ -1020,6 +1031,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         pulse={answerId != null && pulse.has(answerId)}
         onChoose={stable.onChoose}
         translation={translated}
+        machine={machine}
         credit={translated && explain ? (credits.get(item.slug) ?? null) : null}
       />
     );
@@ -1031,7 +1043,6 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   return (
     <View style={styles.root} onLayout={onLayout}>
       <StatusBar style="light" />
-        machine={machine}
       {initialVideoId ? (
         <View style={styles.playerLayer} pointerEvents="none">
           <YouTubePlayer

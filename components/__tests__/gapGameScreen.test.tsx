@@ -309,6 +309,20 @@ describe('Gap game in text mode', () => {
 });
 
 describe('Gap game with a video', () => {
+  it('a player that fails (or never gets ready) hands the song over as text at once, with a note', async () => {
+    deviceState.getGapSong.mockResolvedValue(2);
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    const web = all(root, (n) => n.type === 'WebView')[0];
+    await act(async () => web.props.onMessage({ nativeEvent: { data: JSON.stringify({ t: 'error', code: 152, text: 'player error' }) } }));
+    await wait(40);
+    // the player is gone, the round runs as text: the choices and a way to go on are there, nothing waits for a video
+    expect(all(root, (n) => n.type === 'WebView')).toHaveLength(0);
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Loading the video')).toHaveLength(0);
+    expect(texts(root)).toContain('The video could not play');
+    expect(find(root, 'Skip line').length + find(root, 'Next line').length).toBeGreaterThan(0);
+  });
   it('mounts the player, waits for it, counts 3-2-1 and starts the video from the top', async () => {
     deviceState.getGapSong.mockResolvedValue(2);
     const root = await mount();

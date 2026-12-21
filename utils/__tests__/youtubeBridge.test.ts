@@ -1,5 +1,9 @@
 import {
+  availableStrategies,
   buildPlayerHtml,
+  buildPlayerLoad,
+  parseEmbedStrategy,
+  READY_TIMEOUT_MS,
   DEFAULT_EMBED_STRATEGY,
   embedConfig,
   EMBED_STRATEGIES,
@@ -7,7 +11,7 @@ import {
   playerStateName,
   TIME_POLL_MS,
   youtubeCommands,
-  type EmbedStrategy,
+  type HtmlEmbedStrategy,
 } from '../youtubeBridge';
 
 const ID = 'dQw4w9WgXcQ';
@@ -20,8 +24,61 @@ describe('embedConfig', () => {
       baseUrl: 'https://www.youtube-nocookie.com',
       apiHost: 'https://www.youtube-nocookie.com',
     });
+    expect(embedConfig('html-app')).toMatchObject({
+      baseUrl: 'https://com.personal.kanjiapp/',
+      origin: 'https://com.personal.kanjiapp',
+      apiHost: 'https://www.youtube.com',
+    });
     expect(EMBED_STRATEGIES).toContain(DEFAULT_EMBED_STRATEGY);
-    expect(DEFAULT_EMBED_STRATEGY).toBe('html-youtube');
+    // the one that played on the learner's phone
+    expect(DEFAULT_EMBED_STRATEGY).toBe('html-local');
+  });
+
+  it('lists html-local first, the new ones after it, and hides hosted until it has an address', () => {
+    expect(EMBED_STRATEGIES[0]).toBe('html-local');
+    expect(EMBED_STRATEGIES).toEqual(
+      expect.arrayContaining(['app-referer', 'html-app', 'html-youtube', 'nocookie', 'embed-top', 'watch-mobile', 'hosted']),
+    );
+    expect(availableStrategies('')).not.toContain('hosted');
+    expect(availableStrategies('https://example.invalid/player/')).toContain('hosted');
+    expect(parseEmbedStrategy('embed-top', '')).toBe('embed-top');
+    expect(parseEmbedStrategy('hosted', '')).toBeNull();
+    expect(parseEmbedStrategy('nonsense', '')).toBeNull();
+    expect(parseEmbedStrategy(undefined, '')).toBeNull();
+  });
+});
+
+describe('buildPlayerLoad', () => {
+  it('gives the html strategies a page and a base url', () => {
+    const load = buildPlayerLoad({ videoId: ID, strategy: 'html-local' });
+    expect(load.source).toMatchObject({ baseUrl: 'https://localhost' });
+    expect(load.script).toBeUndefined();
+  });
+
+  it('gives embed-top and watch-mobile an address and the injected bridge', () => {
+    const top = buildPlayerLoad({ videoId: ID, strategy: 'embed-top', startSec: 12 });
+    expect(top.source).toEqual({ uri: expect.stringContaining(`https://www.youtube.com/embed/${ID}?`) });
+    expect((top.source as { uri: string }).uri).toContain('start=12');
+    expect(top.script).toContain('window.kp');
+    expect(top.userAgent).toContain('Safari');
+    const watch = buildPlayerLoad({ videoId: ID, strategy: 'watch-mobile', startSec: 30 });
+    expect(watch.source).toEqual({ uri: `https://m.youtube.com/watch?v=${ID}&t=30s` });
+    expect(watch.script).toContain('window.kp');
+  });
+
+  it('sends the app id as the Referer for app-referer', () => {
+    const load = buildPlayerLoad({ videoId: ID, strategy: 'app-referer', startSec: 5 });
+    const uri = (load.source as { uri: string }).uri;
+    expect(uri).toContain(`https://www.youtube.com/embed/${ID}?`);
+    expect(uri).toContain('start=5');
+    expect(uri).toContain('origin=https://com.personal.kanjiapp');
+    expect((load.source as { headers?: unknown }).headers).toEqual({ Referer: 'https://com.personal.kanjiapp/' });
+    expect((buildPlayerLoad({ videoId: ID, strategy: 'app-referer', autoplay: true }).source as { uri: string }).uri).toContain('autoplay=1');
+  });
+
+  it('points hosted at the page with the id, start and volume', () => {
+    const load = buildPlayerLoad({ videoId: ID, strategy: 'hosted', startSec: 7, startVolume: 40, hostedUrl: 'https://example.invalid/p/' });
+    expect(load.source).toEqual({ uri: `https://example.invalid/p/?v=${ID}&start=7&vol=40` });
   });
 });
 
@@ -32,6 +89,11 @@ describe('parseBridgeMessage', () => {
     expect(parseBridgeMessage('{"t":"state","s":1}')).toEqual({ type: 'state', state: 'playing', code: 1 });
     expect(parseBridgeMessage('{"t":"state","s":-1}')).toEqual({ type: 'state', state: 'unstarted', code: -1 });
     expect(parseBridgeMessage('{"t":"error","code":153}')).toEqual({ type: 'error', code: 153 });
+    expect(parseBridgeMessage('{"t":"error","code":-1,"text":"Video unavailable"}')).toEqual({
+      type: 'error',
+      code: -1,
+      text: 'Video unavailable',
+    });
     expect(parseBridgeMessage('{"t":"duration","sec":212.5}')).toEqual({ type: 'duration', sec: 212.5 });
   });
 
@@ -89,6 +151,15 @@ describe('buildPlayerHtml', () => {
     expect(html).toContain(`setInterval(postTime, ${TIME_POLL_MS})`);
   });
 
+  it('html-app makes its own iframe with the app origin and the referrer policy, and attaches the player to it', () => {
+    const html = buildPlayerHtml({ videoId: ID, strategy: 'html-app', startSec: 9 });
+    expect(html).toContain('<meta name="referrer" content="strict-origin-when-cross-origin">');
+    expect(html).toContain(`<iframe id="yt" src="https://www.youtube.com/embed/${ID}?enablejsapi=1&playsinline=1&controls=0&rel=0&modestbranding=1&origin=https%3A%2F%2Fcom.personal.kanjiapp&start=9"`);
+    expect(html).toContain('referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media"');
+    expect(html).toContain("new YT.Player('yt', {");
+    expect(buildPlayerHtml({ videoId: ID, strategy: 'html-local' })).not.toContain('<iframe');
+  });
+
   it('uses the nocookie host for that strategy and the local origin for the other', () => {
     const nc = buildPlayerHtml({ videoId: ID, strategy: 'nocookie' });
     expect(nc).toContain('src = "https://www.youtube-nocookie.com/iframe_api"');
@@ -104,7 +175,7 @@ describe('buildPlayerHtml', () => {
 });
 
 /** Runs the real page script against a fake window and a fake YT player. */
-function runPage(strategy: EmbedStrategy) {
+function runPage(strategy: HtmlEmbedStrategy) {
   const html = buildPlayerHtml({ videoId: ID, strategy });
   const script = /<script>([\s\S]*)<\/script>/.exec(html)![1];
   const posted: Record<string, unknown>[] = [];
@@ -198,6 +269,16 @@ describe('the page script', () => {
     expect(page.posted).toEqual([]);
   });
 
+  it('posts -2 "no ready" when the player is not ready in time, and nothing when it is', () => {
+    const late = runPage('html-local');
+    jest.advanceTimersByTime(READY_TIMEOUT_MS);
+    expect(late.posted).toContainEqual({ t: 'error', code: -2, text: 'no ready' });
+    const ok = runPage('html-local');
+    ok.events().onReady();
+    jest.advanceTimersByTime(READY_TIMEOUT_MS);
+    expect(ok.posted.filter((m) => m.t === 'error')).toEqual([]);
+  });
+
   it('runs injected commands and posts errors', () => {
     const page = runPage('html-youtube');
     page.events().onReady();
@@ -206,6 +287,6 @@ describe('the page script', () => {
     new Function('window', youtubeCommands.mute())(page.win);
     expect(page.calls).toEqual(expect.arrayContaining(['seek 12.5', `load ${ID} 3`, 'mute']));
     page.events().onError({ data: 153 });
-    expect(page.posted).toContainEqual({ t: 'error', code: 153 });
+    expect(page.posted).toContainEqual({ t: 'error', code: 153, text: 'player error' });
   });
 });
