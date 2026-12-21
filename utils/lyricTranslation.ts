@@ -414,6 +414,32 @@ export function artistNextPage(artistPageHtml: string): string | null {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// A pasted link
+
+export type TranslationUrl =
+  | { source: 'lyricstranslate'; url: string }
+  /** A Color Coded Lyrics page is read through the REST API: by its `?p=` number, else by the last part of its path. */
+  | { source: 'ccl'; postId: number }
+  | { source: 'ccl'; slug: string };
+
+/**
+ * A page address the learner pasted: https, and exactly one of the two sites' hosts (with or without "www."); null for
+ * anything else. Read with a pattern, not `URL`, which React Native only half has.
+ */
+export function parseTranslationUrl(input: string): TranslationUrl | null {
+  const m = /^https:\/\/([^/?#\s]+)(\/[^?#\s]*)?(\?[^#\s]*)?(?:#\S*)?$/i.exec(input.trim());
+  if (!m) return null;
+  const host = m[1].toLowerCase().replace(/^www\./, '');
+  const path = m[2] ?? '/';
+  if (host === 'lyricstranslate.com') return path.length > 1 ? { source: 'lyricstranslate', url: `https://lyricstranslate.com${path}` } : null;
+  if (host !== 'colorcodedlyrics.com') return null;
+  const id = /[?&]p=(\d+)(?:&|$)/.exec(m[3] ?? '');
+  if (id) return { source: 'ccl', postId: Number(id[1]) };
+  const slug = path.split('/').filter(Boolean).pop();
+  return slug && !/^(?:wp-json|category|tag|\d+)$/i.test(slug) ? { source: 'ccl', slug } : null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Pasted text
 
 const ROMAJI_WORD = /^(?:(?:kk|ss|tt|pp)?(?:(?:ky|gy|ny|hy|by|py|my|ry|sh|ch|ts|dz|[kgsztdnhbpmrwyfj])?[aiueoāīūēō]+)|n)+$/;

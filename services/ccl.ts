@@ -140,13 +140,25 @@ export interface CclPage {
   columns: CclColumns;
 }
 
-/** One post's columns. Throws 'no-translation' when the page has no Japanese and translation columns to pair. */
-export async function getCclPost(id: number, options: CclOptions = {}): Promise<CclPage> {
-  const json = record(await getJson(`${BASE_URL}/posts/${encodeURIComponent(String(id))}?_fields=content,link,title`, options));
+function readPost(value: unknown): CclPage {
+  const json = record(value);
   const content = record(json?.content)?.rendered;
   if (!json || typeof content !== 'string') throw new SourceError('bad-response', 'the post did not look like a post');
   const { columns } = parseCclContent(content);
   if (pairsFromColumns(columns).length === 0) throw new SourceError('no-translation');
   const title = record(json.title)?.rendered;
   return { link: typeof json.link === 'string' ? json.link : '', title: typeof title === 'string' ? decodeEntities(title) : '', columns };
+}
+
+/** One post's columns. Throws 'no-translation' when the page has no Japanese and translation columns to pair. */
+export async function getCclPost(id: number, options: CclOptions = {}): Promise<CclPage> {
+  return readPost(await getJson(`${BASE_URL}/posts/${encodeURIComponent(String(id))}?_fields=content,link,title`, options));
+}
+
+/** The same for the post a page address names (its last path part), in one request. */
+export async function getCclPostBySlug(slug: string, options: CclOptions = {}): Promise<CclPage> {
+  const json = await getJson(`${BASE_URL}/posts?slug=${encodeURIComponent(slug)}&_fields=content,link,title`, options);
+  if (!Array.isArray(json)) throw new SourceError('bad-response', 'posts did not return a list');
+  if (json.length === 0) throw new SourceError('not-found');
+  return readPost(json[0]);
 }

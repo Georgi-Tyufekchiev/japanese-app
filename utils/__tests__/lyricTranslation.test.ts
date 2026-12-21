@@ -14,6 +14,7 @@ import {
   parseCclContent,
   parseLyricsTranslatePage,
   parsePastedTranslation,
+  parseTranslationUrl,
   translationLinks,
 } from '../lyricTranslation';
 
@@ -397,5 +398,30 @@ describe('lines split or joined differently from the page', () => {
   it('a stanza with unequal line counts gives no pairs; the others do', () => {
     expect(pairsFromColumns({ japanese: [['あ', 'い'], ['う']], translation: [['A'], ['C']] })).toEqual([{ jp: 'う', en: 'C' }]);
     expect(pairsFromColumns({ japanese: [['あ'], ['い', 'う'], ['え']], translation: [['A'], ['B']] })).toEqual([{ jp: 'あ', en: 'A' }]);
+  });
+});
+
+describe('a pasted link', () => {
+  it('takes https pages of the two sites only', () => {
+    expect(parseTranslationUrl(' https://www.lyricstranslate.com/en/blue-moon-test-band.html#x ')).toEqual({
+      source: 'lyricstranslate',
+      url: 'https://lyricstranslate.com/en/blue-moon-test-band.html',
+    });
+    expect(parseTranslationUrl('https://colorcodedlyrics.com/2023/05/19/test-band-blue-moon/')).toEqual({ source: 'ccl', slug: 'test-band-blue-moon' });
+    expect(parseTranslationUrl('https://colorcodedlyrics.com/?p=123')).toEqual({ source: 'ccl', postId: 123 });
+  });
+
+  it.each([
+    'http://lyricstranslate.com/en/x',
+    'https://lyricstranslate.com.example.test/en/x',
+    'https://example.test/https://lyricstranslate.com/en/x',
+    'https://user@lyricstranslate.com/en/x',
+    'https://lyricstranslate.com:8443/en/x',
+    'https://lyricstranslate.com/',
+    'https://colorcodedlyrics.com/2023/05/',
+    'lyricstranslate.com/en/x',
+    'see https://lyricstranslate.com/en/x',
+  ])('refuses %s', (link) => {
+    expect(parseTranslationUrl(link)).toBeNull();
   });
 });

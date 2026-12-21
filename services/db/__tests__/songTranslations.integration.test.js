@@ -161,6 +161,17 @@ describeIfBuilt('song translations', () => {
     expect(await helper.pasteTranslationForSong(id, '全然違う言葉\nSomething else')).toEqual({ status: 'no-match' });
   });
 
+  it('takes a pasted link with one fetch, and says why it cannot', async () => {
+    const id = await songs.addSong(NEW_SONG);
+    installFetch({
+      'https://colorcodedlyrics.com/wp-json/wp/v2/posts?slug=blue-moon&*': [{ link: 'https://example.test/ccl', title: { rendered: 'T' }, content: { rendered: CCL_POST } }],
+    });
+    expect(await helper.linkTranslationForSong(id, 'https://colorcodedlyrics.com/2023/05/blue-moon/')).toMatchObject({ status: 'ok', source: 'ccl', matched: 4 });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect((await helper.linkTranslationForSong(id, 'https://example.test/x')).status).toBe('bad-link');
+    expect((await helper.linkTranslationForSong(id, 'https://lyricstranslate.com/en/gone-song')).status).toBe('no-page');
+  });
+
   it('deleting a song takes its translation with it, and only its own', async () => {
     const id = await songs.addSong(NEW_SONG);
     const other = await songs.addSong({ ...NEW_SONG, lrclibId: 4243, title: 'Second' });

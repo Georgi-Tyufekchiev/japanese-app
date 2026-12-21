@@ -4,11 +4,11 @@
  * The learner's request starts every fetch; nothing about the learner is sent. A song with no human translation gets
  * Apple's on-device one instead when the phone has it (`source: 'machine'`, marked ✦); a human one found later replaces it.
  */
-import { alignTranslation, parsePastedTranslation, pairsFromColumns, type Alignment, type AlignSongLine, type LinePair, type PasteShape } from '../utils/lyricTranslation';
+import { alignTranslation, parsePastedTranslation, parseTranslationUrl, pairsFromColumns, type Alignment, type AlignSongLine, type LinePair, type PasteShape } from '../utils/lyricTranslation';
 import { getSong, type Song } from './db/songs';
 import { loadReelSong } from './db/songImport';
 import { getSongTranslation, setSongTranslation, type TranslationSource } from './db/songTranslations';
-import { findCclCandidates, getCclPost, type CclOptions } from './ccl';
+import { findCclCandidates, getCclPost, getCclPostBySlug, type CclOptions } from './ccl';
 import { findLyricsTranslateSongs, getLyricsTranslatePage, getTranslationLinks } from './lyricstranslate';
 import { SourceError, type SourceErrorCode } from './lyricSources';
 import { machineTranslate, machineTranslationAvailability } from '../modules/kanji-translate/src';
@@ -24,6 +24,8 @@ export interface TranslationChoice {
 export type TranslationResult =
   | { status: 'ok'; source: TranslationSource; matched: number; total: number; url: string | null; title: string | null; shape?: PasteShape }
   | { status: 'no-song' | 'no-match' | Exclude<SourceErrorCode, 'not-found'> }
+  /** A pasted link: not one of the two sites' https pages, a page that is not there, or a Color Coded Lyrics error. */
+  | { status: 'bad-link' | 'no-page' | 'site-error' }
   /** No human translation, and Apple's Japanese and English are not on the phone yet (Settings, to download them). */
   | { status: 'machine-not-downloaded' }
   /** Machine translation was asked for and cannot be done here (iOS before 26, or it failed). */
@@ -252,4 +254,30 @@ export async function pasteTranslationForSong(songId: number, text: string): Pro
   if (alignment.matched === 0) return { status: 'no-match' };
   await store(songId, 'paste', null, null, alignment);
   return { status: 'ok', source: 'paste', matched: alignment.matched, total: alignment.total, url: null, title: null, shape };
+}
+
+/**
+ * The one page whose address the learner pasted: one fetch, the same parser and aligner as Find. Nothing else is looked
+ * up and no machine translation stands in.
+ */
+export async function linkTranslationForSong(songId: number, link: string, options: CclOptions = {}): Promise<TranslationResult> {
+  const target = parseTranslationUrl(link);
+  if (!target) return { status: 'bad-link' };
+  const loaded = await load(songId);
+  if (!loaded) return { status: 'no-song' };
+  try {
+    let found: Found;
+    if (target.source === 'lyricstranslate') found = await tryLyricsTranslate(loaded, target.url, options);
+    else {
+      const page = 'slug' in target ? await getCclPostBySlug(target.slug, options) : await getCclPost(target.postId, options);
+      found = fit(loaded, pairsFromColumns(page.columns), 'ccl', page.link || null, page.title || null);
+    }
+    if (found.alignment.matched === 0) return { status: 'no-match' };
+    await store(songId, found.source, found.url, found.title, found.alignment);
+    return { status: 'ok', source: found.source, matched: found.alignment.matched, total: found.alignment.total, url: found.url, title: found.title };
+  } catch (error) {
+    if (error instanceof SourceError && error.code === 'not-found') return { status: 'no-page' };
+    const status = errorStatus(error);
+    return { status: status === 'bad-response' && target.source === 'ccl' ? 'site-error' : status };
+  }
 }

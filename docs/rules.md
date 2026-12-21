@@ -147,7 +147,7 @@ device-local `song_translations` (`services/db/songTranslations.ts`; `deleteSong
 the repo). They are human translations: no ✦, a credit with a link in Explain. Reels shows one under the line when the rail's EN
 switch is on (`getReelsTranslation`, default on) and in Explain above the glosses, never on a quiz or Remember card until it
 is answered; the gap game shows it on the word card and in the quick review. Requests only on the learner's tap: on adding a
-song (once, a miss is silent), the Translation sheet on a song's menu (Find, Other versions, Paste a translation, Remove),
+song (once, a miss is silent), the Translation sheet on a song's menu (Find, Other versions, Paste a translation, Paste a link, Remove),
 **Find translations** and **Add TWICE albums** on Songs. LyricsTranslate answers a burst with 403, so every translation
 request goes through `services/songBatch.ts` (`takeTranslationSlot`, 3 s apart; a bad response stops a loop with "LyricsTranslate
 is busy — try again later"). **The starter list** `assets/songs-starter.json` (`utils/songStarter.ts`, read by

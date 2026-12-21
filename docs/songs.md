@@ -457,6 +457,8 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
 - **Stored rows carry the aligner's version** (`ALIGN_VERSION`, `services/db/songTranslations.ts`). A fetched or pasted
   row from an older one is not shown; Find (or Find translations) fetches it again. An old paste is kept, and only the
   learner replaces it. The page's own lines are not stored.
+- **Paste a link:** a LyricsTranslate translation page or a Color Coded Lyrics post. `https` and the exact host only
+  (`parseTranslationUrl`), one fetch, the same parser and aligner as Find.
 - **Shown:** in Reels under the line when the **EN** switch on the rail is on (remembered), and in Explain; in the gap
   game on the word card's line and the end screen's review. Never in quizzes before they are answered.
 
@@ -465,7 +467,7 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
 | T1 | `services/ccl.ts` (REST client, 10 s timeout, generic client name), `utils/lyricTranslation.ts` (parse both layouts from HTML text with no DOM, paste parser, aligner), `services/db/songTranslations.ts` (device-local table) | tests with invented HTML fixtures of both layouts (never real lyrics); the aligner on invented songs |
 | T2 | UI: Songs (Find / Paste / Remove translation, Find translations for all), Reels EN switch + Explain, gap game card and review | screen tests; after B2-2 (both touch ReelsScreen) |
 
-T2 is built: Songs' menu has a **Translation** sheet (`components/songs/TranslationPanel.tsx`: the current one with its credit, Find, Other versions, Paste a translation, Remove); rows show an **EN** fact; **Find translations** runs the songs without one, one after another, 3 s apart (`services/songBatch.ts`), and stops on a busy answer; **Add TWICE albums** (`StarterPanel`, from `assets/songs-starter.json`) and **Paste a list** on Add a song (`ListImport`) add songs one after another (lyrics, video, translation) with Cancel; adding a song tries a translation once in the background. Reels has an **EN** switch (`getReelsTranslation`, default on), Explain shows the translation above the glosses with a credit link, an unanswered quiz never shows it; the gap game shows it on the word card and in the review.
+T2 is built: Songs' menu has a **Translation** sheet (`components/songs/TranslationPanel.tsx`: the current one with its credit, Find, Other versions, Paste a translation, Paste a link, Remove); rows show an **EN** fact; **Find translations** runs the songs without one, one after another, 3 s apart (`services/songBatch.ts`), and stops on a busy answer; **Add TWICE albums** (`StarterPanel`, from `assets/songs-starter.json`) and **Paste a list** on Add a song (`ListImport`) add songs one after another (lyrics, video, translation) with Cancel; adding a song tries a translation once in the background. Reels has an **EN** switch (`getReelsTranslation`, default on), Explain shows the translation above the glosses with a credit link, an unanswered quiz never shows it; the gap game shows it on the word card and in the review.
 
 ## 15. The Songs tab (21 Dec 2026)
 
