@@ -1,0 +1,188 @@
+import { BookMarked, Clock, Languages, ListPlus, RotateCcw, Volume2, VolumeX, type LucideIcon } from 'lucide-react-native';
+import { useEffect, useRef, useState, type ElementRef, type Ref } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Fonts, Type } from '@/constants/theme';
+
+import { Gradient } from './Gradient';
+import { R, RAIL_ZONE, TEXT_SHADOW } from './palette';
+
+/** What a ref to a Pressable holds (React Native's own type for the host node). */
+export type PressableNode = ElementRef<typeof Pressable>;
+
+interface RailButtonProps {
+  Icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+  active?: boolean;
+  disabled?: boolean;
+  badge?: number;
+  /** Changes each time the badge should bump (a word landed). */
+  bumpKey?: number;
+  reduceMotion?: boolean;
+  /** What VoiceOver says; the label when omitted. */
+  accessibilityLabel?: string;
+  buttonRef?: Ref<PressableNode>;
+  tint?: string;
+}
+
+function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, reduceMotion, accessibilityLabel, buttonRef, tint }: RailButtonProps) {
+  const [scale] = useState(() => new Animated.Value(1));
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (reduceMotion) return;
+    scale.setValue(1);
+    Animated.sequence([
+      Animated.timing(scale, { toValue: 1.5, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1, duration: 220, easing: Easing.out(Easing.back(2)), useNativeDriver: true }),
+    ]).start();
+  }, [bumpKey, reduceMotion, scale]);
+  const color = tint ?? (active ? R.amberText : R.text);
+  return (
+    <Pressable
+      ref={buttonRef}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled: !!disabled, selected: !!active }}
+      style={({ pressed }) => [styles.button, (disabled || pressed) && styles.dim]}
+    >
+      <View style={styles.iconShadow}>
+        <Icon size={26} color={color} strokeWidth={2.2} />
+      </View>
+      <Text style={[styles.label, { color }]} maxFontSizeMultiplier={1.2}>
+        {label}
+      </Text>
+      {badge ? (
+        <Animated.View style={[styles.badge, { transform: [{ scale }] }]}>
+          <Text style={styles.badgeText}>{badge}</Text>
+        </Animated.View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+interface RailProps {
+  bottomInset: number;
+  explain: boolean;
+  onExplain: () => void;
+  wordsCount: number;
+  wordsBump: number;
+  wordsRef: Ref<PressableNode>;
+  onWords: () => void;
+  savedAll: boolean;
+  /** Nothing to save and nothing to take back on this line. */
+  saveAllDisabled: boolean;
+  onSaveAll: () => void;
+  onReplay: () => void;
+  onTiming: () => void;
+  muted: boolean;
+  onSound: () => void;
+  reduceMotion: boolean;
+}
+
+/** The right-hand column of buttons: white icons with a shadow, over a dark scrim on the right edge. */
+export function Rail(props: RailProps) {
+  return (
+    <>
+      <Gradient
+        id="rail-scrim"
+        from={[0, 0]}
+        to={[1, 0]}
+        stops={[
+          { offset: 0, color: '#000000', opacity: 0 },
+          { offset: 1, color: '#000000', opacity: 0.45 },
+        ]}
+        style={styles.scrim}
+      />
+      <View style={[styles.rail, { bottom: props.bottomInset + 76 }]} pointerEvents="box-none">
+        <RailButton Icon={Languages} label="Explain" onPress={props.onExplain} active={props.explain} accessibilityLabel={props.explain ? 'Explain, on' : 'Explain'} />
+        <RailButton
+          Icon={BookMarked}
+          label="Words"
+          onPress={props.onWords}
+          badge={props.wordsCount}
+          bumpKey={props.wordsBump}
+          reduceMotion={props.reduceMotion}
+          buttonRef={props.wordsRef}
+          accessibilityLabel={props.wordsCount > 0 ? `Words, ${props.wordsCount} saved` : 'Words'}
+        />
+        <RailButton
+          Icon={ListPlus}
+          label={props.savedAll ? 'Saved all' : 'Save all'}
+          onPress={props.onSaveAll}
+          active={false}
+          disabled={props.saveAllDisabled}
+          tint={props.savedAll ? R.sageText : undefined}
+          accessibilityLabel={props.savedAll ? 'Saved all, tap to take back' : 'Save all new words'}
+        />
+        <RailButton Icon={RotateCcw} label="Replay" onPress={props.onReplay} />
+        <RailButton Icon={Clock} label="Timing" onPress={props.onTiming} />
+        <RailButton
+          Icon={props.muted ? VolumeX : Volume2}
+          label={props.muted ? 'Muted' : 'Sound'}
+          onPress={props.onSound}
+          tint={props.muted ? R.textSecondary : undefined}
+          accessibilityLabel={props.muted ? 'Sound off, tap to turn on' : 'Sound on, tap to turn off'}
+        />
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrim: {
+    left: undefined,
+    right: 0,
+    width: RAIL_ZONE + 24,
+  },
+  rail: {
+    position: 'absolute',
+    right: 4,
+    alignItems: 'center',
+    gap: 6,
+  },
+  button: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 52,
+    minHeight: 48,
+  },
+  dim: {
+    opacity: 0.55,
+  },
+  iconShadow: {
+    shadowColor: '#000000',
+    shadowOpacity: 0.9,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  label: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.xs,
+    ...TEXT_SHADOW,
+  },
+  badge: {
+    position: 'absolute',
+    top: -2,
+    right: 2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 5,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: R.sageFill,
+  },
+  badgeText: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.xs,
+    lineHeight: 16,
+    color: R.onSolid,
+  },
+});

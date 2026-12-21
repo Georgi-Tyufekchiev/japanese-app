@@ -1,0 +1,236 @@
+import { memo, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+
+import { Fonts, Type } from '@/constants/theme';
+import type { Knowledge, SongPiece } from '@/utils/reelsFeed';
+import { glossLabel, pieceWindows, SWEEP_DIM, underlineOf, type Underline } from '@/utils/reelsView';
+
+import { LYRIC_SHADOW, R, TEXT_SHADOW } from './palette';
+
+/** What a tapped word gives the screen: its place in the line, a node to measure, and where the finger was. */
+export interface WordTap {
+  index: number;
+  node: MeasurableNode | null;
+  pageX: number;
+  pageY: number;
+}
+export interface MeasurableNode {
+  measureInWindow?: (callback: (x: number, y: number, width: number, height: number) => void) => void;
+}
+
+interface LyricLineProps {
+  pieces: readonly SongPiece[];
+  /** The line as plain text, for a line that has no pieces. */
+  text: string;
+  knowledge: Knowledge;
+  furigana: boolean;
+  /** A gloss in its own row under every word and grammar piece. */
+  explain: boolean;
+  fontSize: number;
+  /** 0 → 1 over the line while the clip plays: the pieces brighten one by one. null: no sweep (every piece fully bright). */
+  sweep: Animated.Value | null;
+  onWordPress: (tap: WordTap) => void;
+}
+
+const DOT = 3;
+const DOT_GAP = 3;
+
+/** The amber bar or the dotted sage line under a word (clipped to the word's width, so any word fits). */
+function UnderlineBar({ kind, chars, fontSize }: { kind: Underline; chars: number; fontSize: number }) {
+  if (kind === 'none') return <View style={styles.bar} />;
+  if (kind === 'new') return <View style={[styles.bar, styles.barNew]} />;
+  const count = Math.ceil((Math.max(1, chars) * fontSize) / (DOT + DOT_GAP)) + 2;
+  return (
+    <View style={[styles.bar, styles.barDots]}>
+      {Array.from({ length: count }, (_, n) => (
+        <View key={n} style={styles.dot} />
+      ))}
+    </View>
+  );
+}
+
+/** One piece: furigana over its base (per part), the underline under it. Never breaks inside. */
+function PieceBody({ piece, kind, furigana, fontSize }: { piece: SongPiece; kind: Underline; furigana: boolean; fontSize: number }) {
+  const readingSize = Math.max(Type.xs, Math.round(fontSize * 0.42));
+  const parts = piece.furigana.length > 0 ? piece.furigana : [{ text: piece.surface, reading: null }];
+  const anyReading = furigana && parts.some((p) => p.reading);
+  return (
+    <View style={styles.pieceBody}>
+      <View style={styles.units}>
+        {parts.map((part, n) => (
+          <View key={n} style={styles.unit}>
+            {anyReading ? (
+              <Text
+                maxFontSizeMultiplier={1.2}
+                style={[styles.reading, { fontSize: readingSize, lineHeight: Math.round(readingSize * 1.3) }]}
+              >
+                {furigana && part.reading ? part.reading : ' '}
+              </Text>
+            ) : null}
+            <Text maxFontSizeMultiplier={1.2} style={[styles.base, { fontSize, lineHeight: Math.round(fontSize * 1.3) }]}>
+              {part.text}
+            </Text>
+          </View>
+        ))}
+      </View>
+      <UnderlineBar kind={kind} chars={Array.from(piece.surface).length} fontSize={fontSize} />
+    </View>
+  );
+}
+
+interface PieceViewProps {
+  piece: SongPiece;
+  index: number;
+  kind: Underline;
+  furigana: boolean;
+  explain: boolean;
+  fontSize: number;
+  opacity: Animated.AnimatedInterpolation<number> | number;
+  onWordPress: (tap: WordTap) => void;
+}
+
+function PieceView({ piece, index, kind, furigana, explain, fontSize, opacity, onWordPress }: PieceViewProps) {
+  const node = useRef<MeasurableNode | null>(null);
+  const isWord = piece.kind === 'word' && piece.wordId != null;
+  const gloss = explain && (piece.kind === 'word' || piece.kind === 'grammar') ? glossLabel(piece.gloss) : '';
+  const body = <PieceBody piece={piece} kind={kind} furigana={furigana} fontSize={fontSize} />;
+  return (
+    <Animated.View style={[styles.piece, { opacity }]}>
+      {isWord ? (
+        <Pressable
+          ref={(ref) => {
+            node.current = ref as unknown as MeasurableNode | null;
+          }}
+          onPress={(event: GestureResponderEvent) =>
+            onWordPress({ index, node: node.current, pageX: event.nativeEvent.pageX ?? 0, pageY: event.nativeEvent.pageY ?? 0 })
+          }
+          hitSlop={{ top: 8, bottom: 8, left: 3, right: 3 }}
+          accessibilityRole="button"
+          accessibilityLabel={`${piece.surface}${piece.gloss ? `, ${glossLabel(piece.gloss)}` : ''}`}
+        >
+          {body}
+        </Pressable>
+      ) : (
+        body
+      )}
+      {explain ? (
+        <Text
+          numberOfLines={2}
+          maxFontSizeMultiplier={1.2}
+          style={[styles.gloss, piece.kind === 'grammar' && styles.glossGrammar, { maxWidth: Math.round(fontSize * 2.6) }]}
+        >
+          {gloss}
+        </Text>
+      ) : null}
+    </Animated.View>
+  );
+}
+
+/**
+ * The line, large, wrapping only between pieces. New words are underlined amber, saved ones dotted sage, known ones plain.
+ * While the clip plays the pieces brighten one by one (`sweep`): opacity 0.7 → 1, each over its share of the line.
+ */
+export const LyricLine = memo(function LyricLine({ pieces, text, knowledge, furigana, explain, fontSize, sweep, onWordPress }: LyricLineProps) {
+  if (pieces.length === 0) {
+    return (
+      <Text style={[styles.base, styles.plain, { fontSize, lineHeight: Math.round(fontSize * 1.5) }]}>
+        {text}
+      </Text>
+    );
+  }
+  const windows = pieceWindows(pieces);
+  return (
+    <View style={styles.line}>
+      {pieces.map((piece, n) => {
+        const w = windows[n];
+        const opacity = sweep
+          ? sweep.interpolate({ inputRange: [w.start, Math.max(w.end, w.start + 0.0001)], outputRange: [SWEEP_DIM, 1], extrapolate: 'clamp' })
+          : 1;
+        return (
+          <PieceView
+            key={n}
+            piece={piece}
+            index={n}
+            kind={underlineOf(piece, knowledge)}
+            furigana={furigana}
+            explain={explain}
+            fontSize={fontSize}
+            opacity={opacity}
+            onWordPress={onWordPress}
+          />
+        );
+      })}
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  line: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    rowGap: 4,
+    columnGap: 2,
+  },
+  piece: {
+    alignItems: 'center',
+  },
+  pieceBody: {
+    alignItems: 'stretch',
+  },
+  units: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  unit: {
+    alignItems: 'center',
+  },
+  reading: {
+    fontFamily: Fonts.ui,
+    color: R.text,
+    ...TEXT_SHADOW,
+  },
+  base: {
+    fontFamily: Fonts.uiBold,
+    color: R.text,
+    ...LYRIC_SHADOW,
+  },
+  plain: {
+    textAlign: 'center',
+  },
+  bar: {
+    height: 3,
+    marginTop: 4,
+    borderRadius: 2,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  barNew: {
+    backgroundColor: R.amberText,
+  },
+  barDots: {
+    backgroundColor: 'transparent',
+  },
+  dot: {
+    width: DOT,
+    height: DOT,
+    borderRadius: DOT / 2,
+    marginRight: DOT_GAP,
+    backgroundColor: R.sageText,
+  },
+  gloss: {
+    marginTop: 2,
+    textAlign: 'center',
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.xs,
+    lineHeight: Math.round(Type.xs * 1.25),
+    color: R.amberText,
+    ...TEXT_SHADOW,
+  },
+  glossGrammar: {
+    color: R.indigoText,
+  },
+});

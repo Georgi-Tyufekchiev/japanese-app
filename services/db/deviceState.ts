@@ -53,3 +53,17 @@ export async function setLastBackupAt(at: string): Promise<void> {
   await ensureTable();
   await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', LAST_BACKUP_KEY, at);
 }
+
+const REELS_FURIGANA_KEY = 'reelsFurigana';
+
+/** Whether the lyric reels show furigana over the lines (the gear on that screen); on until the learner turns it off. */
+export async function getReelsFurigana(): Promise<boolean> {
+  await ensureTable();
+  const row = await getDatabase().getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', REELS_FURIGANA_KEY);
+  return row?.value !== '0';
+}
+
+export async function setReelsFurigana(on: boolean): Promise<void> {
+  await ensureTable();
+  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', REELS_FURIGANA_KEY, on ? '1' : '0');
+}

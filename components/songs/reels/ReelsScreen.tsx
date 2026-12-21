@@ -1,0 +1,956 @@
+import * as Haptics from 'expo-haptics';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated,
+  AppState,
+  Easing,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useReducedMotion } from '@/components/Motion';
+import { YouTubePlayer, type PlayerState, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { getReelsFurigana, setReelsFurigana } from '@/services/db/deviceState';
+import { loadReelSong, type ReelSong } from '@/services/db/songImport';
+import { bumpMeet, getMeets, listSongs, saveSongWord, setSongOffset, undoSongWord, type SongWordReceipt } from '@/services/db/songs';
+import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
+import { knowledgeOf, meetIds, poolWords, type LineCard, type WordKnowledge } from '@/utils/reelsFeed';
+import {
+  classifyTap,
+  effectiveOffsetMs,
+  IDLE_PLAY,
+  lyricSpan,
+  nudgeOffsetMs,
+  offsetForLineNow,
+  pieceChars,
+  playStep,
+  posterGone,
+  reelClip,
+  sweepFractionAt,
+  sweepNeedsSync,
+  UNDO_MS,
+  type PlayState,
+  type PlayStep,
+  type ReelClip,
+  type SweepAnchor,
+  type TapRecord,
+} from '@/utils/reelsPlay';
+import { moreCards, needsMore, startSession, type FeedSession } from '@/utils/reelsSession';
+import { coverFrame, lyricFontSize, newWordIds, songTitleOnly, type Rect } from '@/utils/reelsView';
+import { speakJapanese, speakableReading, stopSpeaking } from '@/utils/speech';
+
+import { FlyingWord, type Flight } from './FlyingWord';
+import { GearMenu } from './GearMenu';
+import { type WordTap } from './LyricLine';
+import { R } from './palette';
+import { Rail, type PressableNode } from './Rail';
+import { ReelCard, type CardSong } from './ReelCard';
+import { TimingSheet } from './TimingSheet';
+import { Toast, type ToastData } from './Toast';
+import { WordBubble } from './WordBubble';
+import { WordsSheet } from './WordsSheet';
+
+// ---- loading ----
+
+interface Boot {
+  songs: ReelSong[];
+  knowledge: Map<number, WordKnowledge>;
+  meets: Map<number, number>;
+  furigana: boolean;
+  session: FeedSession;
+}
+
+type Loaded = { status: 'loading' } | { status: 'empty'; hasSongs: boolean } | { status: 'ready'; boot: Boot };
+
+function wordIdsOf(songs: readonly ReelSong[]): number[] {
+  const ids = new Set<number>();
+  for (const song of songs) {
+    for (const line of song.lines) {
+      for (const piece of line.pieces) if (piece.wordId != null) ids.add(piece.wordId);
+    }
+  }
+  return [...ids];
+}
+
+const learningIds = (knowledge: ReadonlyMap<number, WordKnowledge>): number[] => [...knowledge].filter(([, k]) => k === 'learning').map(([id]) => id);
+const videoSlugs = (songs: readonly ReelSong[]): string[] => songs.filter((s) => s.videoId).map((s) => s.slug);
+
+/** The songs (one, or all of them mixed), what the learner knows of their words, and the first cards. */
+async function loadBoot(songId: number | undefined): Promise<Loaded> {
+  let songs: ReelSong[];
+  if (songId !== undefined) {
+    const one = await loadReelSong(songId);
+    songs = one ? [one] : [];
+  } else {
+    const all = await listSongs();
+    songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
+  }
+  if (songs.length === 0) return { status: 'empty', hasSongs: false };
+  const [knowledge, furigana] = await Promise.all([getWordKnowledge(wordIdsOf(songs)), getReelsFurigana()]);
+  const meets = await getMeets(learningIds(knowledge));
+  const session = startSession(songs, { knowledge, video: videoSlugs(songs), savedFrom: {} }, Date.now());
+  if (session.cards.length === 0) return { status: 'empty', hasSongs: true };
+  return { status: 'ready', boot: { songs, knowledge, meets, furigana, session } };
+}
+
+// ---- the screen ----
+
+export interface ReelsScreenProps {
+  /** One song's reels; all the songs mixed when omitted. */
+  songId?: number;
+  /** False while another screen is over this one: the video pauses. */
+  focused: boolean;
+  /** Back to Songs. */
+  onBack: () => void;
+}
+
+/** Lyric reels (docs/songs.md 11): swipe up for the next line of your songs over their video; tap a word, save it. */
+export function ReelsScreen({ songId, focused, onBack }: ReelsScreenProps) {
+  const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
+  useEffect(() => {
+    let alive = true;
+    loadBoot(songId)
+      .then((result) => {
+        if (alive) setLoaded(result);
+      })
+      .catch(() => {
+        if (alive) setLoaded({ status: 'empty', hasSongs: false });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [songId]);
+
+  if (loaded.status === 'ready') return <ReelsPlayer boot={loaded.boot} focused={focused} onBack={onBack} />;
+  return (
+    <View style={styles.center}>
+      <StatusBar style="light" />
+      {loaded.status === 'loading' ? (
+        <ActivityIndicator color={R.textSecondary} accessibilityLabel="Loading" />
+      ) : (
+        <>
+          <Text style={styles.emptyText}>{loaded.hasSongs ? 'No lines to show' : 'No songs yet'}</Text>
+          <Pressable onPress={onBack} accessibilityRole="button" style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}>
+            <Text style={styles.emptyButtonLabel}>Back to Songs</Text>
+          </Pressable>
+        </>
+      )}
+    </View>
+  );
+}
+
+// ---- the player ----
+
+interface BubbleState {
+  index: number;
+  pieceIndex: number;
+  anchor: Rect;
+}
+
+/** What one card remembers while it is in the list. */
+interface CardMemory {
+  /** Words saved on this very card: this card is not "met again" for them. */
+  savedHere: Set<number>;
+  /** Words that already got their pip from this card. */
+  met: Set<number>;
+}
+
+interface PlayerProps {
+  boot: Boot;
+  focused: boolean;
+  onBack: () => void;
+}
+
+const ID_NONE = -1;
+/** A clip that has not started playing after this long waits for a tap. */
+const NEEDS_TAP_MS = 3200;
+
+/** What the screen does, read through a ref so every handler sees the latest state. */
+interface Actions {
+  clipEnded: () => Promise<void>;
+  onWordPress: (tap: WordTap) => void;
+  onBackgroundPress: () => void;
+  next: () => void;
+  previous: () => void;
+  saveAll: () => void;
+  toggleExplain: () => void;
+  replay: () => void;
+}
+
+function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
+  const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const [box, setBox] = useState({ width: window.width, height: window.height });
+  const { songs } = boot;
+  const songBySlug = useMemo(() => new Map(songs.map((s) => [s.slug, s])), [songs]);
+  const cardSongs = useMemo(() => {
+    const map = new Map<string, CardSong>();
+    for (const s of songs) map.set(s.slug, { slug: s.slug, artist: s.artist, title: s.title, videoId: s.videoId });
+    return map;
+  }, [songs]);
+  const initialVideoId = useMemo(() => songs.find((s) => s.videoId)?.videoId ?? null, [songs]);
+  const fontSize = lyricFontSize(box.width);
+
+  // What the screen shows
+  const [cards, setCards] = useState<LineCard[]>(boot.session.cards);
+  const [index, setIndex] = useState(0);
+  const [knowledge, setKnowledge] = useState(boot.knowledge);
+  const [meets, setMeets] = useState(boot.meets);
+  const [furigana, setFurigana] = useState(boot.furigana);
+  const [explain, setExplain] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const [bubble, setBubble] = useState<BubbleState | null>(null);
+  const [sheet, setSheet] = useState<'words' | 'timing' | null>(null);
+  const [gear, setGear] = useState(false);
+  const [toast, setToast] = useState<ToastData | null>(null);
+  const [flights, setFlights] = useState<Flight[]>([]);
+  const [wordsBump, setWordsBump] = useState(0);
+  const [savedAll, setSavedAll] = useState<Record<number, SongWordReceipt[]>>({});
+  const [offsets, setOffsets] = useState<Record<number, number>>(() => Object.fromEntries(songs.map((s) => [s.songId, s.offsetMs])));
+  const [durations, setDurations] = useState<Record<string, number>>({});
+  const [failed, setFailed] = useState<string[]>([]);
+  const [savedFromView, setSavedFromView] = useState<Record<number, string>>({});
+
+  // The same, for code that runs after an await or a timer
+  const live = useRef({ cards, index, knowledge, meets, offsets, durations, userPaused, bubble, furigana });
+  useEffect(() => {
+    live.current = { cards, index, knowledge, meets, offsets, durations, userPaused, bubble, furigana };
+  });
+  const session = useRef(boot.session);
+  const savedFrom = useRef<Record<number, string>>({});
+  const memory = useRef(new Map<number, CardMemory>());
+  const player = useRef<YouTubePlayerHandle>(null);
+  const loadedVideo = useRef<string | null>(initialVideoId);
+  const failedVideos = useRef(new Set<string>());
+  const play = useRef<PlayState>(IDLE_PLAY);
+  const clip = useRef<ReelClip | null>(null);
+  const lastVideoMs = useRef(0);
+  const lastTap = useRef<TapRecord | null>(null);
+  const tapToken = useRef(0);
+  const started = useRef(false);
+  const playToken = useRef(0);
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saving = useRef(new Set<number>());
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toastId = useRef(0);
+  const flightId = useRef(0);
+  const sweepAnchor = useRef<SweepAnchor | null>(null);
+  const [sweep] = useState(() => new Animated.Value(1));
+  const list = useRef<FlatList<LineCard>>(null);
+  const wordsButton = useRef<PressableNode>(null);
+  const alive = useRef(true);
+  const actions = useRef<Actions | null>(null);
+
+  // ---- small helpers ----
+
+  const memoryOf = (i: number): CardMemory => {
+    let m = memory.current.get(i);
+    if (!m) {
+      m = { savedHere: new Set(), met: new Set() };
+      memory.current.set(i, m);
+    }
+    return m;
+  };
+  const songOf = (i: number): ReelSong | null => {
+    const card = live.current.cards[i];
+    return card ? (songBySlug.get(card.slug) ?? null) : null;
+  };
+  const offsetOf = (song: ReelSong): number =>
+    effectiveOffsetMs(live.current.offsets[song.songId] ?? 0, song.videoId ? live.current.durations[song.videoId] : null, song.durationSec);
+  const clipOf = (i: number): ReelClip | null => {
+    const card = live.current.cards[i];
+    const song = songOf(i);
+    if (!card || !song || !song.videoId) return null;
+    return reelClip(song.lines, card.line.i, offsetOf(song), pieceChars(card.line.pieces));
+  };
+
+  const showToast = (text: string, undo?: () => void) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastId.current += 1;
+    const id = toastId.current;
+    setToast({ id, text, undo });
+    toastTimer.current = setTimeout(() => setToast((t) => (t && t.id === id ? null : t)), undo ? UNDO_MS : 3000);
+  };
+
+  const stopSweep = (full: boolean) => {
+    sweep.stopAnimation();
+    sweepAnchor.current = null;
+    if (full) sweep.setValue(1);
+  };
+
+  const apply = (step: PlayStep) => {
+    play.current = step.state;
+    const gone = posterGone(step.state);
+    setRevealed((was) => (was === gone ? was : gone));
+    if (step.pause) player.current?.pause();
+    if (step.state.phase === 'ended') stopSweep(true);
+    if (step.meet) void actions.current?.clipEnded();
+  };
+
+  /** Seek to the card's clip and play it (a new video is loaded when the card is from another song). */
+  const startPlay = (i: number, fresh: boolean) => {
+    const song = songOf(i);
+    stopSweep(true);
+    playToken.current += 1;
+    clip.current = clipOf(i);
+    const handle = player.current;
+    if (!song || !handle) {
+      apply({ state: IDLE_PLAY, pause: false, meet: false });
+      return;
+    }
+    const c = clip.current;
+    if (!song.videoId || !c || failedVideos.current.has(song.videoId)) {
+      handle.pause();
+      apply({ state: IDLE_PLAY, pause: false, meet: false });
+      return;
+    }
+    apply(playStep(play.current, { type: 'start', now: Date.now(), fresh }));
+    if (loadedVideo.current !== song.videoId) {
+      handle.load(song.videoId, c.startMs / 1000);
+      loadedVideo.current = song.videoId;
+    } else {
+      handle.seek(c.startMs / 1000);
+      handle.play();
+    }
+    if (!reduced) sweep.setValue(0); // the line waits dim until it is sung
+    // The phone may hold the video back until it is touched: the line must not stay dim, and a tap plays it.
+    playToken.current += 1;
+    const token = playToken.current;
+    if (tapTimer.current) clearTimeout(tapTimer.current);
+    tapTimer.current = setTimeout(() => {
+      if (!alive.current || token !== playToken.current || play.current.phase !== 'seeking') return;
+      stopSweep(true);
+      showToast('Tap the card to play');
+    }, NEEDS_TAP_MS);
+  };
+
+  const pauseNow = () => {
+    playToken.current += 1;
+    player.current?.pause();
+    setUserPaused(true);
+    sweep.stopAnimation();
+    sweepAnchor.current = null;
+  };
+
+  const closeBubble = () => {
+    tapToken.current += 1;
+    if (live.current.bubble) setBubble(null);
+  };
+
+  const refreshKnowledge = async (): Promise<Map<number, WordKnowledge>> => {
+    const next = await getWordKnowledge(wordIdsOf(songs));
+    if (!alive.current) return next;
+    live.current.knowledge = next;
+    setKnowledge(next);
+    const m = await getMeets(learningIds(next));
+    if (alive.current) setMeets(m);
+    return next;
+  };
+
+  const appendMore = () => {
+    const next = moreCards(session.current, { knowledge: live.current.knowledge, video: videoSlugs(songs), savedFrom: savedFrom.current });
+    if (next.cards.length === session.current.cards.length) return;
+    session.current = next;
+    live.current.cards = next.cards;
+    setCards(next.cards);
+  };
+
+  const settle = (i: number) => {
+    if (i < 0 || i >= live.current.cards.length) return;
+    if (started.current && i === live.current.index) return;
+    started.current = true;
+    live.current.index = i;
+    setIndex(i);
+    closeBubble();
+    setUserPaused(false);
+    startPlay(i, true);
+    if (needsMore(i, live.current.cards.length)) appendMore();
+  };
+
+  const measure = (tap: WordTap): Promise<Rect> =>
+    new Promise((resolve) => {
+      const fallback: Rect = { x: tap.pageX - 24, y: tap.pageY - 24, width: 48, height: 48 };
+      const node = tap.node;
+      if (!node || typeof node.measureInWindow !== 'function') {
+        resolve(fallback);
+        return;
+      }
+      const timer = setTimeout(() => resolve(fallback), 200);
+      node.measureInWindow((x, y, width, height) => {
+        clearTimeout(timer);
+        resolve(width > 0 || height > 0 ? { x, y, width, height } : fallback);
+      });
+    });
+
+  const measureWordsButton = (): Promise<{ x: number; y: number }> =>
+    new Promise((resolve) => {
+      const fallback = { x: box.width - 34, y: box.height - insets.bottom - 200 };
+      const node = wordsButton.current as unknown as { measureInWindow?: (cb: (x: number, y: number, w: number, h: number) => void) => void } | null;
+      if (!node || typeof node.measureInWindow !== 'function') {
+        resolve(fallback);
+        return;
+      }
+      const timer = setTimeout(() => resolve(fallback), 200);
+      node.measureInWindow((x, y, width, height) => {
+        clearTimeout(timer);
+        resolve(width > 0 ? { x: x + width / 2, y: y + height / 2 } : fallback);
+      });
+    });
+
+  // ---- saving ----
+
+  /** The clip's times as they are kept with the word: the video's for a song with a video, else the lyric's. */
+  const savedSpan = (i: number): { startMs: number; endMs: number } => {
+    const card = live.current.cards[i];
+    const song = songOf(i);
+    const c = clipOf(i);
+    if (c) return { startMs: Math.round(c.startMs), endMs: Math.round(c.endMs) };
+    const span = song && card ? lyricSpan(song.lines, card.line.i) : null;
+    return span ? { startMs: Math.round(span.startMs), endMs: Math.round(span.endMs) } : { startMs: 0, endMs: 0 };
+  };
+
+  const saveOnCard = async (wordIds: readonly number[]): Promise<SongWordReceipt[]> => {
+    const i = live.current.index;
+    const card = live.current.cards[i];
+    const song = songOf(i);
+    if (!card || !song) return [];
+    const span = savedSpan(i);
+    const receipts: SongWordReceipt[] = [];
+    for (const wordId of wordIds) {
+      if (saving.current.has(wordId)) continue;
+      saving.current.add(wordId);
+      try {
+        receipts.push(await saveSongWord({ songId: song.songId, wordId, lineText: card.line.text, startMs: span.startMs, endMs: span.endMs }));
+        savedFrom.current[wordId] = card.key;
+        setSavedFromView({ ...savedFrom.current });
+        memoryOf(i).savedHere.add(wordId);
+      } catch {
+        showToast('Could not save');
+      } finally {
+        saving.current.delete(wordId);
+      }
+    }
+    if (receipts.length > 0) await refreshKnowledge();
+    return receipts;
+  };
+
+  const takeBack = async (receipts: readonly SongWordReceipt[]) => {
+    for (const receipt of [...receipts].reverse()) await undoSongWord(receipt).catch(() => undefined);
+    await refreshKnowledge();
+  };
+
+  // ---- what the screen does (read through `actions`, so every handler sees the latest state) ----
+
+  const goTo = (i: number) => {
+    if (i < 0) return;
+    if (i >= live.current.cards.length) appendMore();
+    if (i >= live.current.cards.length) return;
+    list.current?.scrollToIndex({ index: i, animated: !reduced });
+    settle(i);
+  };
+
+  const replay = () => {
+    closeBubble();
+    const i = live.current.index;
+    const card = live.current.cards[i];
+    const song = songOf(i);
+    if (!card || !song) return;
+    if (song.videoId && clipOf(i) && !failedVideos.current.has(song.videoId)) {
+      setUserPaused(false);
+      startPlay(i, false);
+    } else {
+      void speakJapanese(speakableReading(card.line.text));
+    }
+  };
+
+  const hearWord = (pieceIndex: number) => {
+    const i = live.current.index;
+    const card = live.current.cards[i];
+    const song = songOf(i);
+    const piece = card?.line.pieces[pieceIndex];
+    if (!card || !song || !piece) return;
+    if (song.videoId && clipOf(i) && !failedVideos.current.has(song.videoId)) {
+      setUserPaused(false);
+      startPlay(i, false);
+    } else {
+      void speakJapanese(speakableReading(piece.reading ?? piece.surface));
+    }
+  };
+
+  const flyWord = async (text: string, anchor: Rect) => {
+    if (reduced) return;
+    const to = await measureWordsButton();
+    flightId.current += 1;
+    const flight: Flight = { id: flightId.current, text, from: { x: anchor.x + anchor.width / 2, y: anchor.y + anchor.height / 2 }, to };
+    setFlights((f) => [...f, flight]);
+  };
+
+  const saveWithToast = async (wordIds: readonly number[], label: string) => {
+    const receipts = await saveOnCard(wordIds);
+    if (receipts.length === 0) return;
+    void AccessibilityInfo.announceForAccessibility(receipts.length === 1 ? 'Word saved' : `${receipts.length} words saved`);
+    showToast(label, () => {
+      setToast(null);
+      void takeBack(receipts).then(() => showToast('Taken back'));
+    });
+    return receipts;
+  };
+
+  const nextActions: Actions = {
+    clipEnded: async () => {
+      const i = live.current.index;
+      const card = live.current.cards[i];
+      if (!card) return;
+      const mem = memoryOf(i);
+      const ids = meetIds(card, live.current.knowledge, { kind: 'play', skip: mem.savedHere, done: mem.met });
+      if (ids.length === 0) return;
+      for (const id of ids) mem.met.add(id);
+      for (const id of ids) await bumpMeet(id).catch(() => undefined);
+      const m = await getMeets(learningIds(live.current.knowledge)).catch(() => null);
+      if (m && alive.current) setMeets(m);
+    },
+    onWordPress: (tap) => {
+      const i = live.current.index;
+      const piece = live.current.cards[i]?.line.pieces[tap.index];
+      if (!piece || piece.wordId == null) return;
+      const wordId = piece.wordId;
+      const record: TapRecord = { card: i, piece: tap.index, at: Date.now() };
+      const kind = classifyTap(lastTap.current, record);
+      lastTap.current = kind === 'double' ? null : record;
+      tapToken.current += 1;
+      const token = tapToken.current;
+      void (async () => {
+        const anchor = await measure(tap);
+        if (token !== tapToken.current) return; // a later tap took over
+        const k = knowledgeOf(live.current.knowledge, wordId);
+        if (kind === 'double' && k === 'new') {
+          setBubble(null);
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
+          void flyWord(piece.surface, anchor);
+          await saveWithToast([wordId], 'Saved');
+          return;
+        }
+        const open = live.current.bubble;
+        if (open && open.index === i && open.pieceIndex === tap.index) setBubble(null);
+        else setBubble({ index: i, pieceIndex: tap.index, anchor });
+      })();
+    },
+    onBackgroundPress: () => {
+      if (live.current.bubble) {
+        closeBubble();
+        return;
+      }
+      if (gear) {
+        setGear(false);
+        return;
+      }
+      const i = live.current.index;
+      const song = songOf(i);
+      if (!song?.videoId || !clipOf(i)) return;
+      const phase = play.current.phase;
+      if (phase === 'ended' || phase === 'idle' || (phase === 'seeking' && !play.current.playerPlaying)) {
+        replay();
+      } else if (live.current.userPaused) {
+        player.current?.play();
+        setUserPaused(false);
+      } else {
+        pauseNow();
+      }
+    },
+    next: () => goTo(live.current.index + 1),
+    previous: () => goTo(live.current.index - 1),
+    saveAll: () => {
+      const i = live.current.index;
+      const card = live.current.cards[i];
+      if (!card) return;
+      closeBubble();
+      const prior = savedAll[i];
+      if (prior && prior.every((r) => knowledgeOf(live.current.knowledge, r.wordId) === 'learning')) {
+        setSavedAll((s) => Object.fromEntries(Object.entries(s).filter(([key]) => Number(key) !== i)));
+        void takeBack(prior).then(() => showToast('Taken back'));
+        return;
+      }
+      const ids = newWordIds(card.line, live.current.knowledge);
+      if (ids.length === 0) return;
+      void (async () => {
+        const receipts = await saveWithToast(ids, ids.length === 1 ? 'Saved 1 word' : `Saved ${ids.length} words`);
+        if (receipts && receipts.length > 0) setSavedAll((s) => ({ ...s, [i]: receipts }));
+      })();
+    },
+    toggleExplain: () => {
+      closeBubble();
+      setExplain((on) => !on);
+    },
+    replay,
+  };
+  useEffect(() => {
+    actions.current = nextActions;
+  });
+
+  // The handlers the cards get never change, so the cards are not drawn again for nothing.
+  const [stable] = useState(() => ({
+    onWordPress: (tap: WordTap) => actions.current?.onWordPress(tap),
+    onBackgroundPress: () => actions.current?.onBackgroundPress(),
+    onNext: () => actions.current?.next(),
+    onPrevious: () => actions.current?.previous(),
+    onSaveAll: () => actions.current?.saveAll(),
+    onExplain: () => actions.current?.toggleExplain(),
+  }));
+
+  // ---- the player's reports ----
+
+  const onTime = (ms: number) => {
+    lastVideoMs.current = ms;
+    const c = clip.current;
+    apply(playStep(play.current, { type: 'time', ms, now: Date.now(), clip: c }));
+    if (!c || reduced || play.current.phase !== 'playing' || live.current.userPaused) return;
+    const fraction = sweepFractionAt(ms, c);
+    const now = Date.now();
+    if (fraction >= 1) {
+      stopSweep(true);
+      return;
+    }
+    if (!sweepNeedsSync(sweepAnchor.current, fraction, now, c.sweepMs)) return;
+    sweepAnchor.current = { fraction, at: now };
+    sweep.stopAnimation();
+    sweep.setValue(fraction);
+    Animated.timing(sweep, { toValue: 1, duration: Math.max(1, (1 - fraction) * c.sweepMs), easing: Easing.linear, useNativeDriver: true }).start();
+  };
+  const onState = (state: PlayerState) => apply(playStep(play.current, { type: 'state', state }));
+  const onPlayerError = (code: number) => {
+    const id = loadedVideo.current;
+    if (id) {
+      failedVideos.current.add(id);
+      setFailed([...failedVideos.current]);
+    }
+    clip.current = null;
+    apply({ state: IDLE_PLAY, pause: false, meet: false });
+    stopSweep(true);
+    showToast(code === 101 || code === 150 ? 'This video cannot be embedded' : 'The video could not play');
+  };
+  const onDuration = (sec: number) => {
+    const id = loadedVideo.current;
+    if (!id) return;
+    setDurations((d) => (d[id] === sec ? d : { ...d, [id]: sec }));
+    live.current.durations = { ...live.current.durations, [id]: sec };
+    // The first time a video is known longer than the song by its intro: the lyrics are shifted by that (not stored).
+    const song = songs.find((x) => x.videoId === id && (live.current.offsets[x.songId] ?? 0) === 0);
+    if (!song) return;
+    const auto = effectiveOffsetMs(0, sec, song.durationSec);
+    if (auto === 0) return;
+    showToast(`Timing adjusted +${(auto / 1000).toFixed(1)} s. Fix it in Timing`);
+    if (songOf(live.current.index)?.slug === song.slug) startPlay(live.current.index, false);
+  };
+
+  // ---- timing ----
+
+  const setOffset = async (song: ReelSong, ms: number) => {
+    live.current.offsets = { ...live.current.offsets, [song.songId]: ms };
+    setOffsets(live.current.offsets);
+    await setSongOffset(song.songId, ms).catch(() => undefined);
+    startPlay(live.current.index, false);
+  };
+  const nudge = (deltaMs: number) => {
+    const song = songOf(live.current.index);
+    if (song) void setOffset(song, nudgeOffsetMs(offsetOf(song), deltaMs));
+  };
+  const lineNow = () => {
+    const i = live.current.index;
+    const card = live.current.cards[i];
+    const song = songOf(i);
+    if (!card || !song || card.line.tMs == null) return;
+    void setOffset(song, offsetForLineNow(lastVideoMs.current, card.line.tMs));
+  };
+
+  // ---- lifecycle ----
+
+  // The first card starts once the list is on screen.
+  useEffect(() => {
+    settle(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Leaving the screen, another screen over it, or the app going to the background pauses the video.
+  const [wasFocused, setWasFocused] = useState(focused);
+  if (focused !== wasFocused) {
+    setWasFocused(focused);
+    if (!focused) setUserPaused(true);
+  }
+  useEffect(() => {
+    if (focused) return;
+    player.current?.pause();
+    sweep.stopAnimation();
+  }, [focused, sweep]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') pauseNow();
+    });
+    return () => subscription.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    alive.current = true;
+    const handle = player;
+    return () => {
+      alive.current = false;
+      handle.current?.pause();
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      if (tapTimer.current) clearTimeout(tapTimer.current);
+      sweep.stopAnimation();
+      void stopSpeaking();
+    };
+  }, [sweep]);
+  useEffect(() => {
+    if (reduced) stopSweep(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced]);
+
+  // ---- rendering ----
+
+  const pool = useMemo(() => poolWords(songs, knowledge, savedFromView), [songs, knowledge, savedFromView]);
+  const songTitles = useMemo(() => Object.fromEntries(songs.map((s) => [s.slug, songTitleOnly(s.artist, s.title)])), [songs]);
+  const current = cards[index];
+  const currentSong = current ? songBySlug.get(current.slug) : undefined;
+  const currentNew = current ? newWordIds(current.line, knowledge) : [];
+  const savedAllNow = !!savedAll[index] && savedAll[index].every((r) => knowledgeOf(knowledge, r.wordId) === 'learning');
+  const frame = coverFrame(box);
+
+  const onLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setBox((b) => (b.width === width && b.height === height ? b : { width, height }));
+  };
+
+  const onScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    settle(Math.round(event.nativeEvent.contentOffset.y / Math.max(1, box.height)));
+  };
+
+  const renderItem = ({ item, index: i }: { item: LineCard; index: number }) => {
+    const song = cardSongs.get(item.slug);
+    if (!song) return null;
+    const here = i === index;
+    return (
+      <ReelCard
+        card={item}
+        song={song}
+        width={box.width}
+        height={box.height}
+        bottomInset={insets.bottom}
+        current={here}
+        revealed={here && revealed && !(song.videoId && failed.includes(song.videoId))}
+        paused={userPaused}
+        knowledge={knowledge}
+        furigana={furigana}
+        explain={explain}
+        fontSize={fontSize}
+        sweep={reduced ? null : sweep}
+        reduceMotion={reduced}
+        onWordPress={stable.onWordPress}
+        onBackgroundPress={stable.onBackgroundPress}
+        onNext={stable.onNext}
+        onPrevious={stable.onPrevious}
+        onSaveAll={stable.onSaveAll}
+        onExplain={stable.onExplain}
+      />
+    );
+  };
+
+  const bubblePiece = bubble ? cards[bubble.index]?.line.pieces[bubble.pieceIndex] : undefined;
+  const bubbleWordId = bubblePiece?.wordId ?? ID_NONE;
+
+  return (
+    <View style={styles.root} onLayout={onLayout}>
+      <StatusBar style="light" />
+      {initialVideoId ? (
+        <View style={styles.playerLayer} pointerEvents="none">
+          <YouTubePlayer
+            ref={player}
+            videoId={initialVideoId}
+            style={{ position: 'absolute', left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
+            onTime={onTime}
+            onState={onState}
+            onError={onPlayerError}
+            onDuration={onDuration}
+          />
+        </View>
+      ) : null}
+      <FlatList
+        ref={list}
+        data={cards}
+        extraData={{ index, knowledge, furigana, explain, revealed, userPaused, reduced, box, fontSize, failed }}
+        keyExtractor={(_, i) => String(i)}
+        renderItem={renderItem}
+        pagingEnabled
+        decelerationRate="fast"
+        showsVerticalScrollIndicator={false}
+        scrollEnabled={sheet === null && !gear}
+        getItemLayout={(_, i) => ({ length: box.height, offset: box.height * i, index: i })}
+        onMomentumScrollEnd={onScrollEnd}
+        onScrollBeginDrag={closeBubble}
+        windowSize={3}
+        initialNumToRender={2}
+        maxToRenderPerBatch={2}
+        removeClippedSubviews={false}
+      />
+
+      <Rail
+        bottomInset={insets.bottom}
+        explain={explain}
+        onExplain={() => actions.current?.toggleExplain()}
+        wordsCount={Math.max(0, pool.length - flights.length)}
+        wordsBump={wordsBump}
+        wordsRef={wordsButton}
+        onWords={() => {
+          closeBubble();
+          setSheet('words');
+        }}
+        savedAll={savedAllNow}
+        saveAllDisabled={currentNew.length === 0 && !savedAllNow}
+        onSaveAll={() => actions.current?.saveAll()}
+        onReplay={() => actions.current?.replay()}
+        onTiming={() => {
+          closeBubble();
+          setSheet('timing');
+        }}
+        muted={muted}
+        onSound={() => {
+          const next = !muted;
+          setMuted(next);
+          if (next) player.current?.mute();
+          else player.current?.unmute();
+          showToast(next ? 'Sound off' : 'Sound on');
+        }}
+        reduceMotion={reduced}
+      />
+
+      {bubble && bubblePiece && bubblePiece.wordId != null ? (
+        <WordBubble
+          key={`${bubble.index}:${bubble.pieceIndex}`}
+          piece={bubblePiece}
+          knowledge={knowledgeOf(knowledge, bubbleWordId)}
+          pips={meets.get(bubbleWordId) ?? 0}
+          anchor={bubble.anchor}
+          screen={box}
+          topInset={insets.top + 8 + 52}
+          bottomInset={insets.bottom + 8}
+          onSave={() => void saveWithToast([bubbleWordId], 'Saved')}
+          onHear={() => hearWord(bubble.pieceIndex)}
+          onKnow={() => {
+            const id = bubbleWordId;
+            setBubble(null);
+            void setWordKnown(id, true)
+              .then(() => refreshKnowledge())
+              .then(() =>
+                showToast('Marked known', () => {
+                  setToast(null);
+                  void setWordKnown(id, false).then(() => refreshKnowledge());
+                }),
+              )
+              .catch(() => showToast('Could not save'));
+          }}
+        />
+      ) : null}
+
+      {flights.map((flight) => (
+        <FlyingWord
+          key={flight.id}
+          flight={flight}
+          onDone={(id) => {
+            setFlights((all) => (all.some((f) => f.id === id) ? all.filter((f) => f.id !== id) : all));
+            setWordsBump((n) => n + 1);
+          }}
+        />
+      ))}
+
+      <GearMenu
+        open={gear}
+        onToggle={() => {
+          closeBubble();
+          setGear((g) => !g);
+        }}
+        topInset={insets.top}
+        furigana={furigana}
+        onFurigana={(on) => {
+          setFurigana(on);
+          closeBubble();
+          void setReelsFurigana(on).catch(() => undefined);
+        }}
+        onBack={onBack}
+      />
+
+      {toast ? <Toast toast={toast} topInset={insets.top} /> : null}
+
+      {sheet === 'words' ? (
+        <WordsSheet entries={pool} songTitles={songTitles} meets={meets} onClose={() => setSheet(null)} bottomInset={insets.bottom} reduceMotion={reduced} />
+      ) : null}
+      {sheet === 'timing' && currentSong ? (
+        <TimingSheet
+          songTitle={songTitleOnly(currentSong.artist, currentSong.title)}
+          offsetMs={effectiveOffsetMs(offsets[currentSong.songId] ?? 0, currentSong.videoId ? durations[currentSong.videoId] : null, currentSong.durationSec)}
+          hasVideo={!!currentSong.videoId}
+          onNudge={nudge}
+          onLineNow={lineNow}
+          onClose={() => setSheet(null)}
+          bottomInset={insets.bottom}
+          reduceMotion={reduced}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: R.background,
+  },
+  playerLayer: {
+    ...StyleSheet.absoluteFill as object,
+    overflow: 'hidden',
+    backgroundColor: R.background,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.md,
+    padding: Spacing.lg,
+    backgroundColor: R.background,
+  },
+  emptyText: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.md,
+    color: R.text,
+    textAlign: 'center',
+  },
+  emptyButton: {
+    minHeight: 48,
+    paddingHorizontal: Spacing.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+    backgroundColor: R.sageFill,
+  },
+  emptyButtonLabel: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.md,
+    color: R.onSolid,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+});
