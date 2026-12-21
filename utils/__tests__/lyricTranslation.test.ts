@@ -354,3 +354,48 @@ describe('newer LyricsTranslate addresses without .html', () => {
     expect(translationLinks(page)).toEqual([{ url: 'https://lyricstranslate.com/en/blue-moon-blue-moon', label: 'English' }]);
   });
 });
+
+describe('lines split or joined differently from the page', () => {
+  const lines = (...texts: string[]) => texts.map((text, i) => ({ i, text, jp: true, firstIndex: texts.indexOf(text) }));
+  const shown = (songLines: ReturnType<typeof lines>, pairs: { jp: string; en: string }[]) => [...alignTranslation(songLines, pairs).byLine].sort((a, b) => a[0] - b[0]);
+
+  it('one page line over two song lines shows on the first only', () => {
+    const pairs = [{ jp: '青い傘の形をした影がある', en: 'There is a shadow shaped like a blue umbrella' }, { jp: '窓を開ける', en: 'I open the window' }];
+    expect(shown(lines('青い傘の形をした', '影がある', '窓を開ける'), pairs)).toEqual([
+      [0, pairs[0].en],
+      [2, pairs[1].en],
+    ]);
+  });
+
+  it('two page lines in one song line show both', () => {
+    const pairs = [{ jp: '青い傘の形をした', en: 'Shaped like a blue umbrella' }, { jp: '影がある', en: 'there is a shadow' }];
+    expect(shown(lines('青い傘の形をした影がある'), pairs)).toEqual([[0, 'Shaped like a blue umbrella there is a shadow']]);
+  });
+
+  it('a repeat of the two lines takes it on its first again, and neither half takes it alone', () => {
+    const pairs = [{ jp: '青い傘の形をした影がある', en: 'A shadow' }];
+    const song = lines('青い傘の形をした', '影がある', '青い傘の形をした', '影がある', '青い傘の形をした');
+    expect(shown(song, pairs)).toEqual([
+      [0, 'A shadow'],
+      [2, 'A shadow'],
+    ]);
+  });
+
+  it('shows nothing for a part of a page line it cannot join', () => {
+    expect(shown(lines('青い傘の形をした', '遠い町へ行く'), [{ jp: '青い傘の形をした影がある', en: 'A shadow' }])).toEqual([]);
+  });
+
+  it('does not join lines with an English line between them', () => {
+    const song = [
+      { i: 0, text: '青い傘の形をした', jp: true, firstIndex: 0 },
+      { i: 1, text: 'la la', jp: false, firstIndex: 1 },
+      { i: 2, text: '影がある', jp: true, firstIndex: 2 },
+    ];
+    expect(alignTranslation(song, [{ jp: '青い傘の形をした影がある', en: 'A shadow' }]).matched).toBe(0);
+  });
+
+  it('a stanza with unequal line counts gives no pairs; the others do', () => {
+    expect(pairsFromColumns({ japanese: [['あ', 'い'], ['う']], translation: [['A'], ['C']] })).toEqual([{ jp: 'う', en: 'C' }]);
+    expect(pairsFromColumns({ japanese: [['あ'], ['い', 'う'], ['え']], translation: [['A'], ['B']] })).toEqual([{ jp: 'あ', en: 'A' }]);
+  });
+});

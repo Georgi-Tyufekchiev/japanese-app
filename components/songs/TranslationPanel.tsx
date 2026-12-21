@@ -91,7 +91,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
 
   const reload = useCallback(async () => {
     try {
-      const row = await getSongTranslation(songId);
+      const row = await getSongTranslation(songId, { includeStale: true });
       if (alive.current) setCurrent(row);
     } catch {
       if (alive.current) setCurrent(null);
@@ -99,7 +99,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
   }, [songId]);
   useEffect(() => {
     let active = true;
-    getSongTranslation(songId)
+    getSongTranslation(songId, { includeStale: true })
       .then((row) => {
         if (active) setCurrent(row);
       })
@@ -267,7 +267,9 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
               Machine translation <Text style={{ color: colors.amberText }}>✦</Text>
             </Text>
           ) : null}
-          <Text style={[styles.current, { color: colors.text }]}>{translationSummary(current)}</Text>
+          <Text style={[styles.current, { color: colors.text }]}>
+            {current.stale ? `${SOURCE_NAME[current.source]} · out of date` : translationSummary(current)}
+          </Text>
           {translator || page ? (
             <Text style={[styles.credit, { color: current.url ? colors.indigoText : colors.textSecondary }]} numberOfLines={2}>
               {translator ? `by ${translator}` : page}

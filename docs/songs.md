@@ -446,9 +446,17 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
   songs without one. A page without a translation column says so.
 - **Paste a translation** (any site: lyricstranslate, Genius, blogs): the learner copies the page (Japanese and
   English) and pastes; the same aligner pairs the lines.
-- **Align:** the page's Japanese column paired with its translation stanza by stanza, line by line; then the pairs
-  matched to the song's LRC lines by normalised text (kana/kanji kept, spaces and punctuation dropped), in order;
-  repeats take the same translation. Lines left without one show nothing; a count shows how many matched.
+- **Align:** the page's Japanese column paired with its translation stanza by stanza, line by line (a stanza whose
+  line counts differ gives nothing); then the pairs matched to the song's LRC lines by the page's Japanese, as
+  normalised text (width and case folded, katakana as hiragana, spaces and punctuation dropped), in order. LRCLIB
+  splits and joins lines differently from the pages, so a step is 1:1, two LRC lines to one page line, or one LRC line
+  to two page lines (both translations, joined). **One page line over two LRC lines shows on the first only**: the
+  English is one sentence and cannot be cut honestly, and showing it twice reads as two lines. Repeats take the same
+  translation. Whatever is unsure shows nothing; a count shows how many matched. All of it is pure
+  (`utils/lyricTranslation.ts`).
+- **Stored rows carry the aligner's version** (`ALIGN_VERSION`, `services/db/songTranslations.ts`). A fetched or pasted
+  row from an older one is not shown; Find (or Find translations) fetches it again. An old paste is kept, and only the
+  learner replaces it. The page's own lines are not stored.
 - **Shown:** in Reels under the line when the **EN** switch on the rail is on (remembered), and in Explain; in the gap
   game on the word card's line and the end screen's review. Never in quizzes before they are answered.
 

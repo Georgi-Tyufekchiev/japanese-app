@@ -69,6 +69,19 @@ describeIfBuilt('song translations', () => {
     expect([...(await store.songsWithTranslation())]).toEqual([2]);
   });
 
+  it('does not show a row an older aligner wrote, but keeps it; a machine one stays', async () => {
+    await mockDb.execAsync(
+      'CREATE TABLE song_translations (song_id INTEGER PRIMARY KEY, source TEXT NOT NULL, url TEXT, title TEXT, lines_json TEXT NOT NULL, matched INTEGER NOT NULL, total INTEGER NOT NULL, fetched_at TEXT NOT NULL)',
+    );
+    for (const [id, source] of [[1, 'paste'], [2, 'machine']]) {
+      await mockDb.runAsync('INSERT INTO song_translations VALUES (?, ?, NULL, NULL, ?, 1, 1, ?)', id, source, '{"0":"a"}', '2026-01-01');
+    }
+    expect(await store.getSongTranslation(1)).toBeNull();
+    expect(await store.getSongTranslation(1, { includeStale: true })).toMatchObject({ source: 'paste', lines: {}, stale: true });
+    expect(await store.getSongTranslation(2)).toMatchObject({ lines: { 0: 'a' } });
+    expect([...(await store.songsWithTranslation())]).toEqual([2]);
+  });
+
   it('keeps a machine translation as its own source, listed by songsWithMachineTranslation', async () => {
     await store.setSongTranslation({ songId: 1, source: 'machine', title: 'Apple Translation', lines: { 0: 'a' }, matched: 1, total: 1 });
     await store.setSongTranslation({ songId: 2, source: 'ccl', lines: { 0: 'a' }, matched: 1, total: 1 });

@@ -208,7 +208,7 @@ export async function fetchTranslationForSong(songId: number, choice?: Translati
     const missed: TranslationResult = { status: best ? 'no-match' : why ? errorStatus(why) : 'no-match' };
     if (choice || unreachable || !NOTHING_FOUND.includes(missed.status)) return missed;
     // Both sites knew nothing of the song. Without any translation yet, Apple's stands in (an earlier one of either kind stays).
-    const earlier = await getSongTranslation(songId).catch(() => null);
+    const earlier = await getSongTranslation(songId, { includeStale: true }).catch(() => null);
     if (earlier) return missed;
     const machine = await tryMachine(loaded, songId);
     return machine.status === 'unsupported' ? missed : machine;
