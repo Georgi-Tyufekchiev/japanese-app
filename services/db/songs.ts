@@ -1,0 +1,260 @@
+import { getDatabase } from './connection';
+import { addMyWordsIn, removeMyWord } from './myWords';
+import { createCustomList, getCustomList, addWordsToListIn, setWordInList } from './queries';
+import { deleteSavedLine, saveLineIn } from './savedLines';
+import { runInTransactionAsync } from './transaction';
+
+/**
+ * Songs (docs/songs.md 11): the songs the learner added for lyric reels, in two tables made on demand like
+ * `device_state` (not a migration): device-local, never in a backup or a sync, because the lyrics can be fetched again.
+ * What the learner saves from a song is theirs and lives in the app's own tables (My words, a list, saved lines).
+ */
+async function ensureTables(): Promise<void> {
+  await getDatabase().execAsync(
+    `CREATE TABLE IF NOT EXISTS songs (
+       id           INTEGER PRIMARY KEY AUTOINCREMENT,
+       lrclib_id    INTEGER NOT NULL,
+       artist       TEXT NOT NULL,
+       title        TEXT NOT NULL,
+       duration_sec INTEGER NOT NULL DEFAULT 0,
+       synced       INTEGER NOT NULL DEFAULT 0,
+       lrc          TEXT,
+       lines_json   TEXT,
+       dict_version TEXT,
+       video_id     TEXT,
+       offset_ms    INTEGER NOT NULL DEFAULT 0,
+       list_id      INTEGER,
+       added_at     TEXT NOT NULL
+     );
+     CREATE TABLE IF NOT EXISTS song_meets (word_id INTEGER PRIMARY KEY, n INTEGER NOT NULL);`,
+  );
+}
+
+interface SongRow {
+  id: number;
+  lrclib_id: number;
+  artist: string;
+  title: string;
+  duration_sec: number;
+  synced: number;
+  lrc: string | null;
+  lines_json: string | null;
+  dict_version: string | null;
+  video_id: string | null;
+  offset_ms: number;
+  list_id: number | null;
+  added_at: string;
+}
+
+export interface Song {
+  id: number;
+  lrclibId: number;
+  artist: string;
+  title: string;
+  durationSec: number;
+  synced: boolean;
+  /** The LRC text as LRCLIB gave it. */
+  lrc: string | null;
+  /** The song's lines broken down (`setSongLines`), tied to `dictVersion`. */
+  linesJson: string | null;
+  dictVersion: string | null;
+  /** The YouTube video id, or null for "No video". */
+  videoId: string | null;
+  offsetMs: number;
+  /** The list "Artist · Title" saved words go to; null until the first save. */
+  listId: number | null;
+  addedAt: string;
+}
+
+export interface NewSong {
+  lrclibId: number;
+  artist: string;
+  title: string;
+  durationSec?: number;
+  synced: boolean;
+  lrc: string | null;
+  videoId?: string | null;
+}
+
+const COLUMNS = 'id, lrclib_id, artist, title, duration_sec, synced, lrc, lines_json, dict_version, video_id, offset_ms, list_id, added_at';
+
+const toSong = (r: SongRow): Song => ({
+  id: r.id,
+  lrclibId: r.lrclib_id,
+  artist: r.artist,
+  title: r.title,
+  durationSec: r.duration_sec,
+  synced: r.synced === 1,
+  lrc: r.lrc,
+  linesJson: r.lines_json,
+  dictVersion: r.dict_version,
+  videoId: r.video_id,
+  offsetMs: r.offset_ms,
+  listId: r.list_id,
+  addedAt: r.added_at,
+});
+
+/** The song's list name, "Artist · Title" (just the title when LRCLIB gave no artist). */
+export const songListName = (song: Pick<Song, 'artist' | 'title'>): string =>
+  [song.artist.trim(), song.title.trim()].filter(Boolean).join(' · ');
+
+/** Adds a song and returns its id; a song LRCLIB already gave once is the same song (its id is returned, nothing changes). */
+export async function addSong(song: NewSong, now: Date = new Date()): Promise<number> {
+  await ensureTables();
+  const db = getDatabase();
+  const existing = await db.getFirstAsync<{ id: number }>('SELECT id FROM songs WHERE lrclib_id = ?', song.lrclibId);
+  if (existing) return existing.id;
+  const { lastInsertRowId } = await db.runAsync(
+    'INSERT INTO songs (lrclib_id, artist, title, duration_sec, synced, lrc, video_id, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    song.lrclibId,
+    song.artist.trim(),
+    song.title.trim(),
+    song.durationSec ?? 0,
+    song.synced ? 1 : 0,
+    song.lrc,
+    song.videoId ?? null,
+    now.toISOString(),
+  );
+  return lastInsertRowId;
+}
+
+/** The songs, newest first. */
+export async function listSongs(): Promise<Song[]> {
+  await ensureTables();
+  const rows = await getDatabase().getAllAsync<SongRow>(`SELECT ${COLUMNS} FROM songs ORDER BY added_at DESC, id DESC`);
+  return rows.map(toSong);
+}
+
+export async function getSong(id: number): Promise<Song | null> {
+  await ensureTables();
+  const row = await getDatabase().getFirstAsync<SongRow>(`SELECT ${COLUMNS} FROM songs WHERE id = ?`, id);
+  return row ? toSong(row) : null;
+}
+
+/** The video behind the song, or null for no video. */
+export async function setSongVideo(id: number, videoId: string | null): Promise<void> {
+  await ensureTables();
+  await getDatabase().runAsync('UPDATE songs SET video_id = ? WHERE id = ?', videoId, id);
+}
+
+/** How far the lyrics are shifted against the video (the Timing button), in milliseconds. */
+export async function setSongOffset(id: number, offsetMs: number): Promise<void> {
+  await ensureTables();
+  await getDatabase().runAsync('UPDATE songs SET offset_ms = ? WHERE id = ?', Math.round(offsetMs), id);
+}
+
+/** The broken-down lines, with the dictionary version they were made with (redone when `dict.db` changes). */
+export async function setSongLines(id: number, linesJson: string, dictVersion: string): Promise<void> {
+  await ensureTables();
+  await getDatabase().runAsync('UPDATE songs SET lines_json = ?, dict_version = ? WHERE id = ?', linesJson, dictVersion, id);
+}
+
+/** Deletes the song. Its list and the lines saved from it stay: they are the learner's. */
+export async function deleteSong(id: number): Promise<void> {
+  await ensureTables();
+  await getDatabase().runAsync('DELETE FROM songs WHERE id = ?', id);
+}
+
+/** How many times a word is shown before it counts as met (three pips). */
+export const MAX_MEETS = 3;
+
+/** How often each word has been met in reels (1-3); a word never met is absent. */
+export async function getMeets(wordIds: readonly number[]): Promise<Map<number, number>> {
+  await ensureTables();
+  const meets = new Map<number, number>();
+  if (wordIds.length === 0) return meets;
+  const rows = await getDatabase().getAllAsync<{ word_id: number; n: number }>(
+    'SELECT m.word_id, m.n FROM json_each(?) j JOIN song_meets m ON m.word_id = j.value',
+    JSON.stringify([...new Set(wordIds)]),
+  );
+  for (const row of rows) meets.set(row.word_id, row.n);
+  return meets;
+}
+
+/** One more meeting with the word, to at most `MAX_MEETS`. Returns the new count. */
+export async function bumpMeet(wordId: number): Promise<number> {
+  await ensureTables();
+  const db = getDatabase();
+  await db.runAsync(
+    `INSERT INTO song_meets (word_id, n) VALUES (?, 1)
+     ON CONFLICT (word_id) DO UPDATE SET n = MIN(?, n + 1)`,
+    wordId,
+    MAX_MEETS,
+  );
+  const row = await db.getFirstAsync<{ n: number }>('SELECT n FROM song_meets WHERE word_id = ?', wordId);
+  return row?.n ?? 1;
+}
+
+export interface SongWordSave {
+  songId: number;
+  wordId: number;
+  /** The lyric line, as shown. */
+  lineText: string;
+  startMs: number;
+  endMs: number;
+}
+
+/** What one save actually added, so Undo takes back only that. */
+export interface SongWordReceipt {
+  songId: number;
+  wordId: number;
+  listId: number;
+  addedToMyWords: boolean;
+  addedToList: boolean;
+  /** The key of the saved line this save created, or null when the same line was already saved. */
+  savedLineKey: string | null;
+}
+
+/**
+ * Save from a song (docs/songs.md 11.5), all in one transaction: the word joins My words and the song's list (made on
+ * the first save, made again if the learner deleted it), and the line is kept as the word's saved line, linked to the
+ * video when the song has one.
+ */
+export async function saveSongWord(save: SongWordSave, now: Date = new Date()): Promise<SongWordReceipt> {
+  await ensureTables();
+  const db = getDatabase();
+  const song = await getSong(save.songId);
+  if (!song) throw new Error(`Unknown song ${save.songId}`);
+  if (!(await db.getFirstAsync('SELECT id FROM words WHERE id = ?', save.wordId))) throw new Error(`Unknown word ${save.wordId}`);
+  return runInTransactionAsync(db, async (txn) => {
+    let listId = song.listId !== null && (await getCustomList(song.listId)) ? song.listId : null;
+    if (listId === null) {
+      listId = await createCustomList(songListName(song));
+      await txn.runAsync('UPDATE songs SET list_id = ? WHERE id = ?', listId, song.id);
+    }
+    const addedToMyWords = (await addMyWordsIn(txn, [save.wordId], now)) > 0;
+    const addedToList = (await addWordsToListIn(txn, listId, [save.wordId], now)) > 0;
+    const line = await saveLineIn(
+      txn,
+      {
+        text: save.lineText,
+        translation: '',
+        translationBy: null,
+        card: null,
+        wordId: save.wordId,
+        // A bare number would become an Apple Music link (utils/savedLines.ts), so the LRCLIB id is prefixed.
+        sourceKind: song.videoId ? 'youtube' : 'song',
+        sourceRef: song.videoId ?? `lrclib:${song.lrclibId}`,
+        sourceTitle: songListName(song),
+        startMs: save.startMs,
+        endMs: save.endMs,
+      },
+      now,
+    );
+    return {
+      songId: song.id,
+      wordId: save.wordId,
+      listId,
+      addedToMyWords,
+      addedToList,
+      savedLineKey: line.created ? line.key : null,
+    };
+  });
+}
+
+/** Undo of one `saveSongWord`: takes back only what that save added (a word already in My words stays there). */
+export async function undoSongWord(receipt: SongWordReceipt): Promise<void> {
+  if (receipt.savedLineKey) await deleteSavedLine(receipt.savedLineKey);
+  if (receipt.addedToList) await setWordInList(receipt.listId, receipt.wordId, false);
+  if (receipt.addedToMyWords) await removeMyWord(receipt.wordId);
+}

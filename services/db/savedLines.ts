@@ -2,6 +2,7 @@ import type { Word, WordRow } from '@/types/kanji';
 import { savedLineKey, type SavedLine, type SavedLineSource } from '@/utils/savedLines';
 
 import { getDatabase } from './connection';
+import type { Database } from './dbTypes';
 import { toWord } from './queries';
 import { recordDeletion } from './tombstones';
 import { runInTransactionAsync } from './transaction';
@@ -50,9 +51,13 @@ export type NewSavedLine = Omit<SavedLine, 'key' | 'createdAt' | 'updatedAt'>;
  * line is new, so an Undo takes back only a line this save made.
  */
 export async function saveLine(line: NewSavedLine, now: Date = new Date()): Promise<SavedLine & { created: boolean }> {
+  return saveLineIn(getDatabase(), line, now);
+}
+
+/** `saveLine` inside a transaction the caller runs (a song's Save puts the word, the list and the line in one). */
+export async function saveLineIn(db: Database, line: NewSavedLine, now: Date = new Date()): Promise<SavedLine & { created: boolean }> {
   const at = now.toISOString();
   const key = savedLineKey(line);
-  const db = getDatabase();
   const { changes } = await db.runAsync(
     `INSERT INTO mined_sentences (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (key) DO NOTHING`,
