@@ -121,13 +121,13 @@ const scoreOf = (root: Root): number => {
 };
 
 const roots: { unmount: () => void }[] = [];
-async function mount(props: { songId?: number; onBack?: () => void } = {}) {
+async function mount(props: Partial<React.ComponentProps<typeof GapGameScreen>> = {}) {
   const root = createRoot();
   roots.push(root);
   await act(async () => {
     root.render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <GapGameScreen songId={props.songId} focused onBack={props.onBack ?? (() => undefined)} />
+        <GapGameScreen focused onBack={() => undefined} {...props} />
       </SafeAreaProvider>,
     );
   });
@@ -217,6 +217,37 @@ describe('Gap game start', () => {
     const root = await mount({ onBack: back });
     expect(texts(root)).toContain('No songs yet');
     await press(root, 'Back to Songs');
+    expect(back).toHaveBeenCalled();
+  });
+
+  it('inside the Songs tab: no Close, no title, Play hands the picks on instead of starting', async () => {
+    const onPlay = jest.fn();
+    const root = await mount({ embedded: { onPlay, onAddSongs: () => undefined } });
+    expect(find(root, 'Close')).toHaveLength(0);
+    expect(texts(root)).not.toContain('Gap game');
+    expect(find(root, 'Settings').length).toBeGreaterThan(0);
+    await press(root, 'Night Video, Invented');
+    await press(root, 'Mix');
+    await press(root, 'All');
+    await press(root, 'Play');
+    expect(onPlay).toHaveBeenCalledWith({ songId: 2, mode: 'mix', level: 'all' });
+    expect(all(root, (n) => n.type === 'WebView')).toHaveLength(0);
+  });
+
+  it('inside the Songs tab with no songs: a button to add some', async () => {
+    songsDb.listSongs.mockResolvedValue([]);
+    const onAddSongs = jest.fn();
+    const root = await mount({ embedded: { onPlay: () => undefined, onAddSongs } });
+    await press(root, 'Add songs');
+    expect(onAddSongs).toHaveBeenCalled();
+  });
+
+  it('opened to play (from the tab): the round starts at once with the mode and level given; leaving goes back', async () => {
+    const back = jest.fn();
+    const root = await mount({ songId: 1, mode: 'meaning', level: 'all', autoPlay: true, onBack: back });
+    expect(find(root, 'Play')).toHaveLength(0);
+    expect(deviceState.setGapMode).not.toHaveBeenCalled();
+    await press(root, 'Back to songs');
     expect(back).toHaveBeenCalled();
   });
 

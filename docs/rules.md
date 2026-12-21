@@ -129,7 +129,7 @@ Onigi Reader, the PC app (`reader/`; as built: docs/pc-reader.md; its sources: d
 
 ### 19. Songs (lyric reels)
 
-Songs (docs/songs.md 11): songs the learner adds (LRCLIB search, `services/lrclib.ts`, the app's only network call besides
+Songs (docs/songs.md 11): **the Songs tab** (the sixth bottom tab, `app/(tabs)/songs/`: Reels | Gap game | Library as top tabs, docs/songs.md 15; `/reels` and `/gaps` stay full-screen stack routes; the Library is `components/songs/SongsLibrary.tsx`, Add a song `app/(tabs)/songs/add.tsx`). Songs the learner adds (LRCLIB search, `services/lrclib.ts`, the app's only network call besides
 what the learner opens) are broken down at import (`services/db/songImport.ts`) and played as **lyric reels**
 (`app/reels.tsx`, `components/songs/reels/`; logic in `utils/reelsFeed.ts`, `reelsPlay.ts`, `reelsView.ts`,
 `reelsSession.ts`; LRC parsing `utils/lrc.ts`, shared with the reader). The music is the official video in a web view
@@ -154,7 +154,7 @@ is busy — try again later"). **The starter list** `assets/songs-starter.json` 
 `services/songStarter.ts`) holds album titles, LRCLIB ids, video ids and source ids only, no lyrics; its sheet on Songs adds the
 ticked albums one song after another (import, video, translation; cancel; added songs are skipped by LRCLIB id). "Paste a list"
 on Add a song (`utils/songList.ts`) searches each line on LRCLIB, picks the best synced Japanese match and previews it before the same add.
-Pinned by `components/__tests__/songsScreen.test.tsx`, `songsAddScreen.test.tsx`, `reelsScreen.test.tsx`, `gapGameScreen.test.tsx`.
+Pinned by `components/__tests__/songsTab.test.tsx`, `songsScreen.test.tsx` (the Library), `songsAddScreen.test.tsx`, `reelsScreen.test.tsx`, `gapGameScreen.test.tsx`.
 
 **The gap game** (docs/songs.md 12; `app/gaps.tsx`, `components/songs/gaps/`): the rules are `utils/gapGame.ts` (a port of the
 prototype's `c-gaps.js`) and the round is the pure reducer `utils/gapRound.ts`; the screens only render it and send its

@@ -10,6 +10,7 @@ import {
   House,
   Languages,
   ListChecks,
+  Music,
   RefreshCcw,
   Settings,
   type LucideIcon,
@@ -23,7 +24,7 @@ import { navCall, stackHolds, stackTab } from '@/utils/navTargets';
 /** iPad: the panel is a column beside the tabs; iPhone: a drawer over them (docs/navigation-redesign.md 5). */
 export const ON_IPAD = Platform.OS === 'ios' && Platform.isPad;
 
-/** A place the panel leads to: one of the five tabs (by route name), or a page pushed over them. */
+/** A place the panel leads to: one of the six tabs (by route name), or a page pushed over them. */
 export type NavItem = { key: string; label: string; icon: LucideIcon } & ({ tab: string } | { href: Href });
 
 /** The panel's groups, in order: the tabs, then the top-level pages outside them. */
@@ -36,6 +37,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { key: 'kanji', label: 'Kanji', icon: BookOpen, tab: 'kanji' },
       { key: 'words', label: 'Words', icon: Languages, tab: 'words' },
       { key: 'lists', label: 'Lists', icon: ListChecks, href: '/words/lists' },
+      { key: 'songs', label: 'Songs', icon: Music, tab: 'songs' },
       { key: 'review', label: 'Review', icon: RefreshCcw, tab: 'review/index' },
       { key: 'stats', label: 'Stats', icon: ChartColumn, tab: 'stats' },
     ],

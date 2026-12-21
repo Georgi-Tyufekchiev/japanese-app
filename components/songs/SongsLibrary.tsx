@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { EighthNote, Ellipsis, Gamepad2, Languages, Link, Play, Plus, Trash, type LucideIcon } from 'lucide-react-native';
+import { EighthNote, Ellipsis, Gamepad2, Languages, Link, Plus, Trash, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -37,7 +37,6 @@ async function countNewWords(songId: number): Promise<number | null> {
 
 type SheetMode = 'menu' | 'remove' | 'translation';
 
-/** The songs added for lyric reels (docs/songs.md 11.1): play them, add one, change a song's video, remove one. */
 /** The songs that have a translation, and which of those have only a machine one. */
 async function readTranslated(): Promise<{ all: Set<number>; machine: Set<number> }> {
   const all = await songsWithTranslation();
@@ -45,7 +44,8 @@ async function readTranslated(): Promise<{ all: Set<number>; machine: Set<number
   return { all, machine };
 }
 
-export default function SongsScreen() {
+/** The Library tab of the Songs tab (docs/songs.md 15): add a song or albums, find translations, change a song's video, remove one. */
+export function SongsLibrary() {
   const router = useRouter();
   const { colors, isDark } = useTheme();
   const [songs, setSongs] = useState<Song[] | null>(null);
@@ -123,7 +123,7 @@ export default function SongsScreen() {
   const closeSheet = () => setSheetOpen(false);
 
   const editVideo = (song: Song) => {
-    afterClose.current = () => router.push({ pathname: '/words/songs/add', params: { songId: String(song.id) } });
+    afterClose.current = () => router.push({ pathname: '/songs/add', params: { songId: String(song.id) } });
     closeSheet();
   };
 
@@ -191,25 +191,7 @@ export default function SongsScreen() {
 
   const header = (
     <View style={styles.header}>
-      <FilledButton
-        label="Play reels"
-        icon={Play}
-        disabled={songs === null || songs.length === 0}
-        onPress={() => router.push('/reels')}
-      />
-      <FilledButton
-        label="Gap game"
-        icon={Gamepad2}
-        variant="outline"
-        disabled={songs === null || songs.length === 0}
-        onPress={() => router.push('/gaps')}
-      />
-      <FilledButton
-        label="Add a song"
-        icon={Plus}
-        variant="outline"
-        onPress={() => router.push('/words/songs/add')}
-      />
+      <FilledButton label="Add a song" icon={Plus} onPress={() => router.push('/songs/add')} />
       {toAdd > 0 ? (
         <TextAction
           label="Add TWICE albums"

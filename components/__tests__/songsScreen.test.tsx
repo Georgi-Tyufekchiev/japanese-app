@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
-import SongsScreen from '@/app/(tabs)/words/songs';
+import { SongsLibrary } from '@/components/songs/SongsLibrary';
 import type { Song } from '@/services/db/songs';
 import { resetTranslationThrottle } from '@/services/songBatch';
 import { Colors } from '@/constants/theme';
@@ -112,7 +112,7 @@ const piece = (wordId: number | null) => ({ surface: 'x', reading: null, kind: w
 async function mount() {
   const root = createRoot();
   await act(async () => {
-    root.render(<SongsScreen />);
+    root.render(<SongsLibrary />);
   });
   // The counts arrive after the rows, and the list's own timers settle.
   await act(async () => {
@@ -142,18 +142,18 @@ beforeEach(() => {
   resetTranslationThrottle();
 });
 
-describe('Songs screen', () => {
-  it('empty: one line, Play reels disabled, Add a song opens the search', async () => {
+describe('Songs library', () => {
+  it('empty: one line, no Play reels or Gap game buttons (their own tabs), Add a song opens the search', async () => {
     songs.listSongs.mockResolvedValue([]);
     const root = await mount();
     expect(texts(root)).toContain('No songs yet');
-    expect(button(root, 'Play reels').props.accessibilityState).toEqual({ disabled: true });
-    expect(button(root, 'Gap game').props.accessibilityState).toEqual({ disabled: true });
+    expect(() => button(root, 'Play reels')).toThrow();
+    expect(() => button(root, 'Gap game')).toThrow();
     await press(root, 'Add a song');
-    expect(mockPush).toHaveBeenCalledWith('/words/songs/add');
+    expect(mockPush).toHaveBeenCalledWith('/songs/add');
   });
 
-  it('filled: thumbnail, title, artist, new words, a note for no video; rows and Play reels open the reels', async () => {
+  it('filled: thumbnail, title, artist, new words, a note for no video; a row opens that song’s reels', async () => {
     songs.listSongs.mockResolvedValue([song({}), song({ id: 2, lrclibId: 11, title: 'Tokyo Night', artist: 'Yuki', videoId: null })]);
     imports.loadReelSong.mockImplementation(async (id: number) => ({
       lines: id === 1 ? [{ pieces: [piece(1), piece(2), piece(null)] }, { pieces: [piece(2), piece(3)] }] : [{ pieces: [piece(1)] }],
@@ -168,14 +168,9 @@ describe('Songs screen', () => {
     const images = all(root, (n) => n.type === 'Image');
     expect(images).toHaveLength(1);
     expect(images[0].props.source).toEqual({ uri: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg' });
-    expect(button(root, 'Play reels').props.accessibilityState).toEqual({ disabled: false });
 
     await press(root, 'Candy Pop, TWICE, 2 new words');
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/reels', params: { songId: '1' } });
-    await press(root, 'Play reels');
-    expect(mockPush).toHaveBeenLastCalledWith('/reels');
-    await press(root, 'Gap game');
-    expect(mockPush).toHaveBeenLastCalledWith('/gaps');
   });
 
   it('the menu offers Video link and Remove song; Remove asks first, then deletes the song', async () => {

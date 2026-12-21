@@ -246,7 +246,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Widgets (`docs/widgets.md`): Settings → Widgets says how to add them; Today and Kanji of the day
       show on the Home Screen and the Lock Screen. Their taps land where they did: the Today widget on Today, Review
       on the Review tab, the kanji of the day on its page, Tama on the journey or the postcard.
-- [ ] **iPad sidebar:** the five tabs (Today, Lessons, Kanji, Words, Review) are a column on the left with labels, the
+- [ ] **iPad sidebar:** the six tabs (Today, Lessons, Kanji, Words, Songs, Review) are a column on the left with labels, the
       gear on Today as on the phone; the column is narrow (about 220 pt) with larger labels; writing reviews and the practice sheet are full screen with no column beside the
       canvas; the Pencil draws there as before; the phone keeps its bottom bar. Note if the column looks wrong.
 - [ ] **Merge the lesson notes** (`kanjiapp-lesson-notes.json`, from `.private/lesson-notes/`): Settings → Backup →

@@ -126,8 +126,8 @@ Consolidated on 18 November 2026.
 In order. Each line names its model and effort.
 
 0. **Songs: install 2.28.0 and check lyric reels and the gap game** (the learner): first Settings → Video test with a TWICE
-   link, trying each strategy, and say which one plays (the one risk: YouTube's embed rules in a web view); then Words →
-   Songs → Add a song, a video link, Play reels. Then Words → Songs → Gap game: the sound mixes with the video (no
+   link, trying each strategy, and say which one plays (the one risk: YouTube's embed rules in a web view); then the new
+   Songs tab (bottom bar, between Words and Review) → Library → Add a song, a video link, then Reels → Play reels. Then Songs → Gap game: the sound mixes with the video (no
    cut-out), wait and replay timing, Listen, the review and end screen, Keep and Undo. Corrections become steps
    (docs/songs.md 11, 12). Next: the "livelier app" rules proposal (docs/songs.md 10). Opus plans, Sonnet builds.
 

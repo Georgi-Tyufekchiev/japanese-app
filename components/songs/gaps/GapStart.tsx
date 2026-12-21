@@ -117,7 +117,8 @@ interface StartProps {
   onLevel: (level: GapLevel) => void;
   onPlay: () => void;
   onSettings: () => void;
-  onClose: () => void;
+  /** The close button of the full-screen start; left out inside the Songs tab (no title, no X: only the gear). */
+  onClose?: () => void;
   topInset: number;
   bottomInset: number;
 }
@@ -131,12 +132,18 @@ export function GapStart({ songs, selectedId, bests, mode, level, gaps, onSelect
   return (
     <View style={[styles.root, { paddingTop: topInset }]}>
       <View style={styles.header}>
-        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-          <X size={IconSize.lg} color={R.text} />
-        </Pressable>
-        <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-          Gap game
-        </Text>
+        {onClose ? (
+          <>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
+              <X size={IconSize.lg} color={R.text} />
+            </Pressable>
+            <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+              Gap game
+            </Text>
+          </>
+        ) : (
+          <View style={styles.title} />
+        )}
         <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel="Settings" style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
           <Settings size={IconSize.lg} color={R.text} />
         </Pressable>

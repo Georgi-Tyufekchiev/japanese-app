@@ -61,11 +61,11 @@ function wordIdsOf(songs: readonly ReelSong[]): number[] {
 }
 
 /** The songs, what the learner knows of their words, the best scores and the settings left from last time. */
-async function loadBoot(songId: number | undefined): Promise<Loaded> {
+async function loadBoot(songId: number | undefined, picked: { mode?: GapMode; level?: GapLevel }): Promise<Loaded> {
   const all = await listSongs();
   const songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
   if (songs.length === 0) return { status: 'empty' };
-  const [knowledge, bests, mode, level, last, wait, furigana, sound, volume] = await Promise.all([
+  const [knowledge, bests, storedMode, storedLevel, last, wait, furigana, sound, volume] = await Promise.all([
     getWordKnowledge(wordIdsOf(songs)),
     getBests(songs.map((s) => s.songId)),
     getGapMode(),
@@ -85,12 +85,29 @@ async function loadBoot(songId: number | undefined): Promise<Loaded> {
   });
   const has = (id: number | null | undefined): id is number => id != null && songs.some((s) => s.songId === id);
   const selectedId = has(songId) ? songId : has(last) ? last : songs[0].songId;
+  const mode = picked.mode ?? storedMode;
+  const level = picked.level ?? storedLevel;
   return { status: 'ready', boot: { songs, knowledge, translations, bests, selectedId, mode, level, settings: { wait, furigana, sound, volume } } };
+}
+
+/** What the Songs tab's Gap game panel is given: it shows the start screen inline and hands Play to the full-screen route. */
+export interface GapEmbedded {
+  /** Play was pressed: the song, mode and level on the start screen. */
+  onPlay: (pick: { songId: number; mode: GapMode; level: GapLevel }) => void;
+  /** The empty state's button (the Library tab). */
+  onAddSongs: () => void;
 }
 
 export interface GapGameScreenProps {
   /** The song picked on the start screen (the one last played when omitted). */
   songId?: number;
+  /** The mode and level to start with (the stored ones when omitted). */
+  mode?: GapMode;
+  level?: GapLevel;
+  /** Start playing at once (the Songs tab's Play opened this screen): leaving the round goes back, not to the start screen. */
+  autoPlay?: boolean;
+  /** Inside the Songs tab: only the start screen, no header, Play handed on. */
+  embedded?: GapEmbedded;
   /** False while another screen is over this one: the video pauses. */
   focused: boolean;
   /** Back to Songs. */
@@ -98,11 +115,11 @@ export interface GapGameScreenProps {
 }
 
 /** The gap game (docs/songs.md 12): pick a song, a mode and a level, play it over its video (or as text), see the end. */
-export function GapGameScreen({ songId, focused, onBack }: GapGameScreenProps) {
+export function GapGameScreen({ songId, mode, level, autoPlay = false, embedded, focused, onBack }: GapGameScreenProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   useEffect(() => {
     let alive = true;
-    loadBoot(songId)
+    loadBoot(songId, { mode, level })
       .then((result) => {
         if (alive) setLoaded(result);
       })
@@ -112,24 +129,27 @@ export function GapGameScreen({ songId, focused, onBack }: GapGameScreenProps) {
     return () => {
       alive = false;
     };
-  }, [songId]);
+  }, [songId, mode, level]);
 
+  const inTab = !!embedded;
   useEffect(() => {
+    // The sounds are only for playing: the Songs tab's start screen makes none.
+    if (inTab) return;
     prepareSfx();
     return () => releaseSfx();
-  }, []);
+  }, [inTab]);
 
-  if (loaded.status === 'ready') return <GapGame boot={loaded.boot} focused={focused} onBack={onBack} />;
+  if (loaded.status === 'ready') return <GapGame boot={loaded.boot} autoPlay={autoPlay} embedded={embedded} focused={focused} onBack={onBack} />;
   return (
     <View style={styles.center}>
-      <StatusBar style="light" />
+      {embedded ? null : <StatusBar style="light" />}
       {loaded.status === 'loading' ? (
         <ActivityIndicator color={R.textSecondary} accessibilityLabel="Loading" />
       ) : (
         <>
           <Text style={styles.emptyText}>No songs yet</Text>
-          <Pressable onPress={onBack} accessibilityRole="button" style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}>
-            <Text style={styles.emptyButtonLabel}>Back to Songs</Text>
+          <Pressable onPress={embedded ? embedded.onAddSongs : onBack} accessibilityRole="button" style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}>
+            <Text style={styles.emptyButtonLabel}>{embedded ? 'Add songs' : 'Back to Songs'}</Text>
           </Pressable>
         </>
       )}
@@ -137,7 +157,7 @@ export function GapGameScreen({ songId, focused, onBack }: GapGameScreenProps) {
   );
 }
 
-function GapGame({ boot, focused, onBack }: { boot: Boot; focused: boolean; onBack: () => void }) {
+function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; autoPlay: boolean; embedded: GapEmbedded | undefined; focused: boolean; onBack: () => void }) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const settings = useGapSettings(boot.settings);
@@ -147,7 +167,7 @@ function GapGame({ boot, focused, onBack }: { boot: Boot; focused: boolean; onBa
   const [selectedId, setSelectedId] = useState(boot.selectedId);
   const [mode, setMode] = useState(boot.mode);
   const [level, setLevel] = useState(boot.level);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(autoPlay && !embedded);
   const [sheet, setSheet] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
@@ -157,10 +177,11 @@ function GapGame({ boot, focused, onBack }: { boot: Boot; focused: boolean; onBa
     };
   }, []);
 
-  // The best scores are read again whenever the start screen comes back (a round may have set one).
+  // The best scores are read again whenever the start screen comes back (a round may have set one), and when the
+  // Songs tab is shown again after a round on the full-screen route.
   const firstStart = useRef(true);
   useEffect(() => {
-    if (playing) return;
+    if (playing || !focused) return;
     if (firstStart.current) {
       firstStart.current = false;
       return;
@@ -170,7 +191,7 @@ function GapGame({ boot, focused, onBack }: { boot: Boot; focused: boolean; onBa
         if (alive.current) setBests(next);
       })
       .catch(() => undefined);
-  }, [playing, songs]);
+  }, [playing, songs, focused]);
 
   const song = songs.find((s) => s.songId === selectedId) ?? songs[0];
   const video = playsWithVideo(song);
@@ -198,6 +219,10 @@ function GapGame({ boot, focused, onBack }: { boot: Boot; focused: boolean; onBa
   };
 
   const play = () => {
+    if (embedded) {
+      embedded.onPlay({ songId: song.songId, mode: shownMode, level });
+      return;
+    }
     // what the learner knows now (a word kept in Reels since the screen opened) decides the gaps
     void refreshKnowledge()
       .catch(() => knowledge)
@@ -219,7 +244,7 @@ function GapGame({ boot, focused, onBack }: { boot: Boot; focused: boolean; onBa
         settings={settings}
         focused={focused}
         reduceMotion={reduceMotion}
-        onExit={() => setPlaying(false)}
+        onExit={() => (autoPlay ? onBack() : setPlaying(false))}
         onOffset={(id, offsetMs) => setSongs((list) => list.map((s) => (s.songId === id ? { ...s, offsetMs } : s)))}
       />
     );
@@ -227,7 +252,7 @@ function GapGame({ boot, focused, onBack }: { boot: Boot; focused: boolean; onBa
 
   return (
     <View style={styles.root}>
-      <StatusBar style="light" />
+      {embedded ? null : <StatusBar style="light" />}
       <GapStart
         songs={songs}
         selectedId={song.songId}
@@ -240,9 +265,9 @@ function GapGame({ boot, focused, onBack }: { boot: Boot; focused: boolean; onBa
         onLevel={pickLevel}
         onPlay={play}
         onSettings={() => setSheet(true)}
-        onClose={onBack}
-        topInset={insets.top}
-        bottomInset={insets.bottom}
+        onClose={embedded ? undefined : onBack}
+        topInset={embedded ? 0 : insets.top}
+        bottomInset={embedded ? 0 : insets.bottom}
       />
       {sheet ? (
         <GapSettingsSheet

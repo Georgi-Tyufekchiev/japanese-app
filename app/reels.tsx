@@ -12,7 +12,7 @@ export default function ReelsRoute() {
     <ReelsScreen
       songId={Number.isInteger(id) && id > 0 ? id : undefined}
       focused={focused}
-      onBack={() => (router.canGoBack() ? router.back() : router.replace('/words' as Href))}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/songs' as Href))}
     />
   );
 }

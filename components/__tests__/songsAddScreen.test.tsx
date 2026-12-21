@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
-import AddSongScreen from '@/app/(tabs)/words/songs/add';
+import AddSongScreen from '@/app/(tabs)/songs/add';
 import type { Song } from '@/services/db/songs';
 import { LrclibError, type SongSearchResult } from '@/services/lrclib';
 import { resetTranslationThrottle } from '@/services/songBatch';

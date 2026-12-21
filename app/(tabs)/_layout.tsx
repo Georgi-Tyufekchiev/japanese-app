@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { BottomTabBar, Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
 import { Pressable, type ColorValue } from 'react-native';
-import { BookOpen, ChartColumn, GraduationCap, House, Languages, RefreshCcw, Settings, type LucideIcon } from 'lucide-react-native';
+import { BookOpen, ChartColumn, GraduationCap, House, Languages, Music, RefreshCcw, Settings, type LucideIcon } from 'lucide-react-native';
 
 import { MenuButton } from '@/components/navigation/MenuButton';
 import { NavDrawer } from '@/components/navigation/NavDrawer';
@@ -35,10 +35,10 @@ function renderTabBar(props: BottomTabBarProps) {
 }
 
 /**
- * The bottom bar's VoiceOver label ("Review, tab, 5 of 5"). The navigator counts every route, and Stats sits in the
+ * The bottom bar's VoiceOver label ("Review, tab, 6 of 6"). The navigator counts every route, and Stats sits in the
  * panel only (its bar item is collapsed), so the position is told here; the panel's own rows have their labels.
  */
-const BAR_TABS = 5;
+const BAR_TABS = 6;
 const barLabel = (name: string, position: number) => `${name}, tab, ${position} of ${BAR_TABS}`;
 
 /** The menu button, on each tab's first page (pages further in have their back button there). */
@@ -127,10 +127,19 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="songs"
+        options={{
+          title: 'Songs',
+          tabBarAccessibilityLabel: barLabel('Songs', 5),
+          headerShown: false,
+          tabBarIcon: tabIcon(Music),
+        }}
+      />
+      <Tabs.Screen
         name="review/index"
         options={{
           title: 'Review',
-          tabBarAccessibilityLabel: barLabel('Review', 5),
+          tabBarAccessibilityLabel: barLabel('Review', 6),
           tabBarIcon: tabIcon(RefreshCcw),
           headerLeft: menuButton,
         }}
