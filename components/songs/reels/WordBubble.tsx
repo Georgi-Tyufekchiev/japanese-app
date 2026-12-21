@@ -1,4 +1,4 @@
-import { Check, Play } from 'lucide-react-native';
+import { Check, ChevronDown, Play } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
@@ -27,6 +27,9 @@ interface WordBubbleProps {
   topInset: number;
   bottomInset: number;
   onSave: () => void;
+  /** Where Save puts the word; null for the song's list (the default, not spelled out). */
+  saveName: string | null;
+  onChooseList: () => void;
   onHear: () => void;
   onKnow: () => void;
 }
@@ -35,7 +38,7 @@ interface WordBubbleProps {
  * The bubble over a tapped word: the word with furigana, its gloss, Save (or "Saved" with its three pips), Hear it and
  * "I know this". Placed above the word (below when there is no room), clear of the rail.
  */
-export function WordBubble({ piece, ending, knowledge, pips, pulse, reduceMotion, anchor, screen, topInset, bottomInset, onSave, onHear, onKnow }: WordBubbleProps) {
+export function WordBubble({ piece, ending, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, anchor, screen, topInset, bottomInset, onSave, onHear, onKnow }: WordBubbleProps) {
   const [size, setSize] = useState<Size | null>(null);
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -85,9 +88,19 @@ export function WordBubble({ piece, ending, knowledge, pips, pulse, reduceMotion
             <Text style={styles.savedLabel}>Saved</Text>
           </View>
         ) : (
-          <SquishPressable onPress={onSave} accessibilityRole="button" style={[styles.button, styles.saveButton]}>
-            <Text style={styles.saveLabel}>Save</Text>
-          </SquishPressable>
+          <View style={styles.saveGroup}>
+            <SquishPressable onPress={onSave} accessibilityRole="button" style={[styles.button, styles.saveButton]}>
+              <Text style={styles.saveLabel}>Save</Text>
+            </SquishPressable>
+            <Pressable
+              onPress={onChooseList}
+              accessibilityRole="button"
+              accessibilityLabel={`Choose where to save, now ${saveName ?? 'the song’s list'}`}
+              style={({ pressed }) => [styles.choose, pressed && styles.pressed]}
+            >
+              <ChevronDown size={IconSize.md} color={R.text} strokeWidth={2} />
+            </Pressable>
+          </View>
         )}
         <SquishPressable onPress={onHear} accessibilityRole="button" style={[styles.button, styles.hearButton]}>
           <Play size={IconSize.sm} color={R.indigoText} fill={R.indigoText} />
@@ -99,6 +112,11 @@ export function WordBubble({ piece, ending, knowledge, pips, pulse, reduceMotion
           </Pressable>
         )}
       </View>
+      {!known && !saved && saveName ? (
+        <Text style={styles.saveTo} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          to {saveName}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -174,6 +192,25 @@ const styles = StyleSheet.create({
   endingNew: {
     fontFamily: Fonts.uiBold,
     color: R.amberText,
+  },
+  saveGroup: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  choose: {
+    width: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Scrim.hairline,
+  },
+  saveTo: {
+    marginTop: Spacing.xs,
+    fontFamily: Fonts.ui,
+    fontSize: Type.xs,
+    color: R.textSecondary,
   },
   bubble: {
     position: 'absolute',

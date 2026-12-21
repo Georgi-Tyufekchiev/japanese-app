@@ -36,7 +36,8 @@ jest.mock('@/services/db/songs', () => ({
 }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), setWordKnown: jest.fn() }));
-jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn(), getReelsTranslation: jest.fn(), setReelsTranslation: jest.fn() }));
+jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn(), getReelsTranslation: jest.fn(), setReelsTranslation: jest.fn(), getSongSaveTo: jest.fn(async () => 'song'), setSongSaveTo: jest.fn(async () => undefined) }));
+jest.mock('@/services/db/queries', () => ({ getCustomList: jest.fn(async () => null), getCustomLists: jest.fn(async () => []), createCustomList: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 
 const Haptics = jest.requireMock('expo-haptics') as { impactAsync: jest.Mock; notificationAsync: jest.Mock };
@@ -291,7 +292,7 @@ describe('Reels screen', () => {
     await wait(230);
     await press(root, 'Save');
     await flush();
-    expect(songs.saveSongWord).toHaveBeenCalledWith({ songId: 1, wordId: 1, lineText: 'ほし ひかり うた', startMs: 9400, endMs: 15_800 });
+    expect(songs.saveSongWord).toHaveBeenCalledWith({ songId: 1, wordId: 1, lineText: 'ほし ひかり うた', startMs: 9400, endMs: 15_800, to: 'song' });
     expect(wordStates.getWordKnowledge.mock.calls.length).toBeGreaterThan(1); // knowledge was read again after the save
     expect(texts(root)).toEqual(expect.arrayContaining(['Saved', 'Undo']));
     await press(root, 'Undo');

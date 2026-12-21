@@ -146,6 +146,9 @@ adjective is its ending; a pattern past the learner's lesson (`grammarMet`) adds
 bubble's "Known". Meanings are the pattern's or the grammar table's, else only the form's name. The fields are stored with
 the song's pieces (`LINES_FORMAT` in `services/db/songImport.ts`).
 
+**Where Save goes**: `saveSongWord`'s `to` (the song's list, My words only, or a list), remembered in `device_state`
+(`songSaveTo`, never backed up); a deleted list falls back to the song's. The gap game's end screen keeps the song's list.
+
 **Line translations** (docs/songs.md 14): a song's English lines come from LyricsTranslate (first), Color Coded Lyrics or a pasted
 page (`services/songTranslation.ts`, parsers in `utils/lyricTranslation.ts`), fitted to the song's lines and kept in the
 device-local `song_translations` (`services/db/songTranslations.ts`; `deleteSong` takes it too; never in a backup, a sync or

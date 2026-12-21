@@ -233,6 +233,37 @@ describeIfBuilt('songs', () => {
     expect((await savedLines.getSavedLines()).length).toBe(2);
   });
 
+  it('saves to the chosen destination, and Undo takes back exactly that', async () => {
+    const tsuki = await find('月');
+    const umi = await find('海');
+    const id = await songs.addSong(NEW_SONG, at);
+    const line = { songId: id, lineText: '月の下で', startMs: 0, endMs: 1000 };
+
+    // My words only: no list is made.
+    const mine = await songs.saveSongWord({ ...line, wordId: tsuki.id, to: 'mine' }, at);
+    expect(mine).toMatchObject({ listId: null, addedToMyWords: true, addedToList: false });
+    expect(await mockDb.getAllAsync('SELECT * FROM custom_lists')).toEqual([]);
+    await songs.undoSongWord(mine);
+    expect(await myWords.isMyWord(tsuki.id)).toBe(false);
+
+    // A list of the learner's: the word goes there, the song gets no list of its own.
+    const own = await queries.createCustomList('Night words');
+    await queries.addWordsToList(own, [umi.id], at);
+    const listed = await songs.saveSongWord({ ...line, wordId: tsuki.id, to: own }, at);
+    expect(listed).toMatchObject({ listId: own, addedToList: true });
+    expect((await songs.getSong(id)).listId).toBeNull();
+    await songs.undoSongWord(listed);
+    expect((await queries.getWordsInList(own)).map((w) => w.id)).toEqual([umi.id]);
+    expect(await myWords.isMyWord(umi.id)).toBe(true);
+    expect(await tombstones()).toEqual(expect.arrayContaining(['listWord', 'myWord']));
+
+    // The list is gone: the song's list, as without a choice.
+    await queries.deleteCustomList(own);
+    const after = await songs.saveSongWord({ ...line, wordId: tsuki.id, to: own }, at);
+    expect(after.listId).toBe((await songs.getSong(id)).listId);
+    expect(await queries.getCustomList(after.listId)).toMatchObject({ name: 'Test Band · Blue Moon Road' });
+  });
+
   it('refuses a song or a word that does not exist, saving nothing', async () => {
     const tsuki = await find('月');
     await expect(songs.saveSongWord({ songId: 99, wordId: tsuki.id, lineText: 'x', startMs: 0, endMs: 1 }, at)).rejects.toThrow(/song/);
