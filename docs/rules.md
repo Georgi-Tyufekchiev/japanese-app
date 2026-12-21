@@ -141,6 +141,11 @@ back only what it added; a saved line's source is `youtube` + video id, or `song
 Underlines read `getWordKnowledge`. Reels is the one dark, lively screen (the learner's call, 20 Dec 2026); vermilion
 only for a wrong quiz pick; no coins; word glosses, plus a line's human translation when the song has one (below); Reduce Motion: no sweep, flight or pulse.
 
+**Endings** (`utils/songEndings.ts`): a conjugated word shows its dictionary form and form, the grammar after a verb or
+adjective is its ending; a pattern past the learner's lesson (`grammarMet`) adds "1 new ending" to the line and changes the
+bubble's "Known". Meanings are the pattern's or the grammar table's, else only the form's name. The fields are stored with
+the song's pieces (`LINES_FORMAT` in `services/db/songImport.ts`).
+
 **Line translations** (docs/songs.md 14): a song's English lines come from LyricsTranslate (first), Color Coded Lyrics or a pasted
 page (`services/songTranslation.ts`, parsers in `utils/lyricTranslation.ts`), fitted to the song's lines and kept in the
 device-local `song_translations` (`services/db/songTranslations.ts`; `deleteSong` takes it too; never in a backup, a sync or

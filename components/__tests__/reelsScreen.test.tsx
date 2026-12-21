@@ -18,6 +18,7 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
 jest.mock('@/utils/speech', () => ({ speakJapanese: jest.fn(() => Promise.resolve()), stopSpeaking: jest.fn(() => Promise.resolve()), speakableReading: (s: string) => s }));
+jest.mock('@/services/db/grammarSettings', () => ({ getGrammarSettings: jest.fn(async () => ({ lesson: 10, view: 'level', lessonLists: {} })) }));
 jest.mock('@/services/db/songImport', () => ({ loadReelSong: jest.fn() }));
 jest.mock('@/services/db/songs', () => ({
   listSongs: jest.fn(),

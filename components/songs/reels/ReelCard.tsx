@@ -35,6 +35,8 @@ export interface ReelCardProps {
   /** The learner paused the video: a play mark shows. */
   paused: boolean;
   knowledge: Knowledge;
+  /** The learner's lesson: grammar past it in a word's ending is "new". */
+  lesson: number | null;
   furigana: boolean;
   explain: boolean;
   fontSize: number;
@@ -79,8 +81,8 @@ function ResultTag({ tag }: { tag: 'right' | 'again' }) {
 }
 
 function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | 'again' | null }) {
-  const { card, song, width, height, bottomInset, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse, translation, credit, machine } = props;
-  const status = lineStatus(card.line, knowledge);
+  const { card, song, width, height, bottomInset, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse, translation, credit, machine, lesson } = props;
+  const status = lineStatus(card.line, knowledge, lesson);
   const parts = statusParts(status);
   const name = `${song.artist ? `${song.artist} · ` : ''}${songTitleOnly(song.artist, song.title)}`;
   const spoken = `${card.line.text}. ${translation ? `${machine ? 'Machine translation: ' : ''}${translation}. ` : ''}${name}. ${parts.map((p) => p.text).join(', ')}`;
@@ -161,7 +163,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
           </Text>
           <Text style={styles.sub} maxFontSizeMultiplier={1.3}>
             {parts.map((part, n) => (
-              <Text key={part.tone} style={part.tone === 'new' ? styles.toneNew : styles.toneSaved}>
+              <Text key={part.tone} style={part.tone === 'new' || part.tone === 'ending' ? styles.toneNew : styles.toneSaved}>
                 {n > 0 ? ' · ' : ''}
                 {part.text}
               </Text>

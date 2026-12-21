@@ -6,12 +6,15 @@ import { SquishPressable } from '@/components/Motion';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { SongPiece, WordKnowledge } from '@/utils/reelsFeed';
 import { placeBubble, type Rect, type Size } from '@/utils/reelsView';
+import type { WordEnding } from '@/utils/songEndings';
 
 import { RAIL_ZONE, R, Scrim } from './palette';
 import { Pips } from './Pips';
 
 interface WordBubbleProps {
   piece: SongPiece;
+  /** The word's form and what follows it; null: sung as the dictionary has it, with nothing after. */
+  ending: WordEnding | null;
   knowledge: WordKnowledge;
   /** How often the saved word has been met again, 0..3. */
   pips: number;
@@ -32,7 +35,7 @@ interface WordBubbleProps {
  * The bubble over a tapped word: the word with furigana, its gloss, Save (or "Saved" with its three pips), Hear it and
  * "I know this". Placed above the word (below when there is no room), clear of the rail.
  */
-export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor, screen, topInset, bottomInset, onSave, onHear, onKnow }: WordBubbleProps) {
+export function WordBubble({ piece, ending, knowledge, pips, pulse, reduceMotion, anchor, screen, topInset, bottomInset, onSave, onHear, onKnow }: WordBubbleProps) {
   const [size, setSize] = useState<Size | null>(null);
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -43,6 +46,7 @@ export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor
   const anyReading = parts.some((p) => p.reading);
   const saved = knowledge === 'learning';
   const known = knowledge === 'known';
+  const newEnding = !!ending && ending.newPatterns.length > 0;
 
   return (
     <View
@@ -68,11 +72,12 @@ export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor
           {piece.gloss}
         </Text>
       ) : null}
+      {ending ? <Ending ending={ending} /> : null}
       {saved ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} /> : null}
       <View style={styles.actions}>
         {known ? (
           <View style={[styles.button, styles.disabled]} accessibilityRole="text">
-            <Text style={styles.disabledLabel}>Known</Text>
+            <Text style={styles.disabledLabel}>{newEnding ? 'Word known · new ending' : 'Known'}</Text>
           </View>
         ) : saved ? (
           <View style={[styles.button, styles.savedButton]} accessible accessibilityLabel="Saved" accessibilityRole="text">
@@ -98,7 +103,78 @@ export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor
   );
 }
 
+/** "笑う · て-form" with furigana, then each ending on its own line with its short meaning (amber: not met yet). */
+function Ending({ ending }: { ending: WordEnding }) {
+  const { base, parts } = ending;
+  const reading = base ? base.parts.map((p) => p.reading ?? p.text).join('') : '';
+  const spelled = base ? base.parts.map((p) => p.text).join('') : '';
+  return (
+    <View style={styles.ending}>
+      {base ? (
+        <View style={styles.baseRow} accessible accessibilityLabel={`${reading}, ${base.form}`}>
+          {base.parts.map((part, n) => (
+            <View key={n} style={styles.unit}>
+              {reading !== spelled ? (
+                <Text style={styles.reading} maxFontSizeMultiplier={1.2}>
+                  {part.reading ?? ' '}
+                </Text>
+              ) : null}
+              <Text style={styles.baseForm} maxFontSizeMultiplier={1.3}>
+                {part.text}
+              </Text>
+            </View>
+          ))}
+          <Text style={styles.baseForm} maxFontSizeMultiplier={1.3}>{` · ${base.form}`}</Text>
+        </View>
+      ) : null}
+      {parts.map((part, n) =>
+        // A conjugated ending with no meaning to give is already named by the form above.
+        part.meaning === null && base ? null : (
+          <Text key={n} style={styles.endingPart} maxFontSizeMultiplier={1.3} accessibilityLabel={`${part.text}${part.meaning ? `, ${part.meaning}` : ''}${part.isNew ? ', new' : ''}`}>
+            <Text style={part.isNew ? styles.endingNew : styles.endingText}>{part.text}</Text>
+            {part.meaning ? `  ${part.meaning}` : ''}
+            {part.isNew ? <Text style={styles.endingNew}> · new</Text> : null}
+          </Text>
+        ),
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  ending: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Scrim.hairline,
+    gap: Spacing.xs,
+  },
+  baseRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  baseForm: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.md,
+    color: R.text,
+  },
+  endingPart: {
+    textAlign: 'center',
+    fontFamily: Fonts.ui,
+    fontSize: Type.sm,
+    color: R.textSecondary,
+  },
+  endingText: {
+    fontFamily: Fonts.uiBold,
+    color: R.indigoText,
+  },
+  endingNew: {
+    fontFamily: Fonts.uiBold,
+    color: R.amberText,
+  },
   bubble: {
     position: 'absolute',
     minWidth: 200,

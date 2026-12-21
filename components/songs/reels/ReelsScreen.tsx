@@ -23,6 +23,7 @@ import { YouTubePlayer, type PlayerState, type YouTubePlayerHandle } from '@/com
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { getReelsFurigana, getReelsTranslation, setReelsFurigana, setReelsTranslation } from '@/services/db/deviceState';
 import { addMyWords, myWordIdsAmong, removeMyWord } from '@/services/db/myWords';
+import { getGrammarSettings } from '@/services/db/grammarSettings';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 import {
   bumpMeet,
@@ -76,6 +77,7 @@ import {
   withCardAt,
   type FeedSession,
 } from '@/utils/reelsSession';
+import { wordEnding } from '@/utils/songEndings';
 import { startLineAt, startLineByIndex, startSessionOn } from '@/utils/reelsStart';
 import { coverFrame, lyricFontSize, newWordIds, songTitleOnly, type Rect } from '@/utils/reelsView';
 import { wordRows, type WordRow } from '@/utils/reelsWords';
@@ -106,6 +108,8 @@ interface Boot {
   translations: ReadonlyMap<string, SongTranslation>;
   /** The rail's EN switch as the learner left it. */
   showTranslation: boolean;
+  /** The lesson of the learner's course (Lessons): grammar past it is new. */
+  lesson: number | null;
 }
 
 const SOURCE_LABEL = { lyricstranslate: 'LyricsTranslate', ccl: 'Color Coded Lyrics', paste: 'pasted', machine: 'Apple (machine)' } as const;
@@ -151,11 +155,15 @@ async function loadBoot(songId: number | undefined, at?: number, line?: number):
     songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
   }
   if (songs.length === 0) return { status: 'empty', hasSongs: false };
-  const [knowledge, furigana, translations, showTranslation] = await Promise.all([
+  const [knowledge, furigana, translations, showTranslation, lesson] = await Promise.all([
     getWordKnowledge(wordIdsOf(songs)),
     getReelsFurigana(),
     loadTranslations(songs),
     getReelsTranslation().catch(() => true),
+    getGrammarSettings().then(
+      (s) => s.lesson,
+      () => null,
+    ),
   ]);
   const [meets, mine] = await Promise.all([getMeets(learningIds(knowledge)), myWordIdsAmong(learningIds(knowledge))]);
   // What the earlier sessions remember (docs/songs.md 13.1); a failure to read it never blocks the reels.
@@ -171,7 +179,7 @@ async function loadBoot(songId: number | undefined, at?: number, line?: number):
   const start = !only ? null : ((line !== undefined ? startLineByIndex(only.lines, line) : null) ?? (at !== undefined ? startLineAt(only.lines, at, only.videoId ? (only.offsetMs ?? 0) : null) : null));
   if (only && start) session = startSessionOn(session, only.slug, start);
   if (session.cards.length === 0) return { status: 'empty', hasSongs: true };
-  return { status: 'ready', boot: { songs, knowledge, meets, mine, furigana, session, translations, showTranslation } };
+  return { status: 'ready', boot: { songs, knowledge, meets, mine, furigana, session, translations, showTranslation, lesson } };
 }
 
 // ---- the screen ----
@@ -1028,6 +1036,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         revealed={here && revealed && !userPaused && !(song.videoId && failed.includes(song.videoId))}
         paused={userPaused}
         knowledge={knowledge}
+        lesson={boot.lesson}
         furigana={furigana}
         explain={explain}
         fontSize={fontSize}
@@ -1130,6 +1139,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         <WordBubble
           key={`${bubble.index}:${bubble.pieceIndex}`}
           piece={bubblePiece}
+          ending={wordEnding(cards[bubble.index].line.pieces, bubble.pieceIndex, boot.lesson)}
           knowledge={knowledgeOf(knowledge, bubbleWordId)}
           pips={meets.get(bubbleWordId) ?? 0}
           pulse={pulse.has(bubbleWordId)}

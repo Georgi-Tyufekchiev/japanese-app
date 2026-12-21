@@ -1,3 +1,4 @@
+import type { GrammarKind } from './grammar';
 import { quizWordByNeed, rankGroups, type GroupSeen, type WordQuiz } from './reelsMemory';
 import type { SongLine } from './songLines';
 
@@ -36,6 +37,15 @@ export interface SongPiece {
   wordId: number | null;
   gloss: string | null;
   furigana: FuriganaPart[];
+  /** A conjugated word: its dictionary form (with furigana) and the form's name ("て-form"). */
+  base?: FuriganaPart[];
+  form?: string;
+  /** A verb or adjective: the grammar after it is its ending. */
+  predicate?: true;
+  /** A grammar piece's kind in the grammar table. */
+  grammarKind?: GrammarKind;
+  /** The ids of the grammar patterns found at this piece. */
+  patterns?: string[];
 }
 
 /** A song line with its pieces (empty for a line without Japanese). */

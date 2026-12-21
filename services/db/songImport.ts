@@ -1,5 +1,7 @@
 import { getSongLyrics } from '@/services/lrclib';
-import type { FeedLine, FeedSong, SongPiece } from '@/utils/reelsFeed';
+import type { Word } from '@/types/kanji';
+import { findPattern, patternsInLine } from '@/utils/grammarPatterns';
+import type { FeedLine, FeedSong, FuriganaPart, SongPiece } from '@/utils/reelsFeed';
 import { songLinesFromLrc, type SongLine } from '@/utils/songLines';
 import type { Piece } from '@/utils/sentence';
 
@@ -27,7 +29,7 @@ export class SongImportError extends Error {
 }
 
 /** Bump when the way pieces are made from a breakdown changes: stored lines are then made again. */
-const LINES_FORMAT = 1;
+const LINES_FORMAT = 2;
 /** The longest gloss kept on a piece (the prototype's). */
 const GLOSS_MAX = 40;
 
@@ -57,7 +59,7 @@ export function toSongPiece(piece: Piece): SongPiece {
     return { surface: piece.text, reading: null, kind: 'punct', wordId: null, gloss: null, furigana: [{ text: piece.text, reading: null }] };
   }
   const furigana = piece.furigana.map((s) => ({ text: s.text, reading: s.reading || null }));
-  return {
+  const made: SongPiece = {
     surface: piece.text,
     reading: furigana.some((s) => s.reading) ? furigana.map((s) => s.reading ?? s.text).join('') : null,
     kind: piece.kind,
@@ -65,6 +67,34 @@ export function toSongPiece(piece: Piece): SongPiece {
     gloss: glossOf(piece),
     furigana,
   };
+  if (piece.kind === 'grammar') made.grammarKind = piece.grammar.kind;
+  if (piece.kind === 'word') {
+    const { word, steps } = piece.match;
+    if (word.conjugation && /^(v|adj)/.test(word.conjugation)) made.predicate = true;
+    if (steps.length > 0) {
+      made.form = steps.join(' · ');
+      // a word sung in kana keeps its dictionary form in kana
+      made.base = KANJI.test(piece.text) ? surfaceBase(word) : [{ text: word.reading, reading: null }];
+    }
+  }
+  return made;
+}
+
+const KANJI = /\p{Script=Han}/u;
+
+/** The dictionary form with its furigana, as the word has it. */
+function surfaceBase(word: Word): FuriganaPart[] {
+  if (word.furigana.length === 0) return [{ text: word.word, reading: null }];
+  return word.furigana.map((s) => ({ text: s.text, reading: s.reading || null }));
+}
+
+/** A line's pieces, with the grammar patterns found in it marked on the pieces they are at. */
+export function toSongPieces(pieces: readonly Piece[]): SongPiece[] {
+  const made = pieces.map(toSongPiece);
+  for (const pattern of patternsInLine(pieces)) {
+    for (const at of findPattern(pattern, pieces)) (made[at].patterns ??= []).push(pattern.id);
+  }
+  return made;
 }
 
 /** The lines of an LRC (or plain) text with their pieces; the Japanese lines are broken down in one call, repeats once. */
@@ -77,7 +107,7 @@ async function withPieces(lines: readonly SongLine[]): Promise<FeedLine[]> {
   const byText = new Map<string, SongPiece[]>();
   if (texts.length > 0) {
     const broken = await breakDownTexts(texts);
-    texts.forEach((text, n) => byText.set(text, broken[n].pieces.map(toSongPiece)));
+    texts.forEach((text, n) => byText.set(text, toSongPieces(broken[n].pieces)));
   }
   return lines.map((line) => ({ ...line, pieces: line.jp ? (byText.get(line.text) ?? []) : [] }));
 }
