@@ -1,0 +1,176 @@
+import { getSongLyrics } from '@/services/lrclib';
+import type { FeedLine, FeedSong, SongPiece } from '@/utils/reelsFeed';
+import { songLinesFromLrc, type SongLine } from '@/utils/songLines';
+import type { Piece } from '@/utils/sentence';
+
+import { breakDownTexts } from './breakdown';
+import { getDatabaseInfo } from './queries';
+import { addSong, getSong, listSongs, setSongLines, type Song } from './songs';
+
+/**
+ * From an LRCLIB pick to a song the reels can play (docs/songs.md 11.3). `importSong` fetches the lyrics, makes the
+ * lines, breaks the Japanese ones down once each and stores them; `loadReelSong` gives the song in the shape
+ * `buildFeed` takes, and makes the breakdown again when `dict.db` was rebuilt, so old songs get better with the
+ * dictionary. LRCLIB errors (`LrclibError`) pass through untouched.
+ */
+
+export type SongImportErrorCode = 'no-lyrics';
+
+/** The song has no lyrics we can use (an instrumental, or nothing LRCLIB can give): nothing is stored. */
+export class SongImportError extends Error {
+  readonly code: SongImportErrorCode;
+  constructor(code: SongImportErrorCode, message?: string) {
+    super(message ?? code);
+    this.name = 'SongImportError';
+    this.code = code;
+  }
+}
+
+/** Bump when the way pieces are made from a breakdown changes: stored lines are then made again. */
+const LINES_FORMAT = 1;
+/** The longest gloss kept on a piece (the prototype's). */
+const GLOSS_MAX = 40;
+
+const clip = (text: string): string => (text.length > GLOSS_MAX ? `${text.slice(0, GLOSS_MAX - 1).trimEnd()}…` : text);
+
+/** What identifies the built dictionary: its schema, its build time (`dict.meta`) and the format of the stored pieces. */
+export async function currentDictVersion(): Promise<string> {
+  const info = await getDatabaseInfo();
+  return `f${LINES_FORMAT}|${info.schema_version ?? '?'}|${info.built_at ?? '?'}`;
+}
+
+/** The first sense of the matched word (two glosses at most), the grammar meaning for a grammar piece. */
+function glossOf(piece: Piece): string | null {
+  if (piece.kind === 'word') {
+    const { word } = piece.match;
+    const glosses = word.senses[0]?.glosses ?? [];
+    const text = glosses.length > 0 ? glosses.slice(0, 2).join('; ') : word.meaning;
+    return text ? clip(text) : null;
+  }
+  if (piece.kind === 'grammar') return piece.grammar.meaning ? clip(piece.grammar.meaning) : null;
+  return null;
+}
+
+/** One breakdown piece as the reels use it; the reading is the furigana joined (null when no kanji has one). */
+export function toSongPiece(piece: Piece): SongPiece {
+  if (piece.kind === 'punctuation') {
+    return { surface: piece.text, reading: null, kind: 'punct', wordId: null, gloss: null, furigana: [{ text: piece.text, reading: null }] };
+  }
+  const furigana = piece.furigana.map((s) => ({ text: s.text, reading: s.reading || null }));
+  return {
+    surface: piece.text,
+    reading: furigana.some((s) => s.reading) ? furigana.map((s) => s.reading ?? s.text).join('') : null,
+    kind: piece.kind,
+    wordId: piece.kind === 'word' ? piece.match.word.id : null,
+    gloss: glossOf(piece),
+    furigana,
+  };
+}
+
+/** The lines of an LRC (or plain) text with their pieces; the Japanese lines are broken down in one call, repeats once. */
+async function buildLines(source: string, durationSec: number): Promise<FeedLine[]> {
+  return withPieces(linesOrNone(source, durationSec));
+}
+
+async function withPieces(lines: readonly SongLine[]): Promise<FeedLine[]> {
+  const texts = [...new Set(lines.filter((l) => l.jp).map((l) => l.text))];
+  const byText = new Map<string, SongPiece[]>();
+  if (texts.length > 0) {
+    const broken = await breakDownTexts(texts);
+    texts.forEach((text, n) => byText.set(text, broken[n].pieces.map(toSongPiece)));
+  }
+  return lines.map((line) => ({ ...line, pieces: line.jp ? (byText.get(line.text) ?? []) : [] }));
+}
+
+/** Lines of a source text, or [] when it has none (a `LyricsError` is "no lines"). */
+function linesOrNone(source: string | null, durationSec: number): SongLine[] {
+  if (!source) return [];
+  try {
+    return songLinesFromLrc(source, durationSec > 0 ? durationSec * 1000 : undefined);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Adds the LRCLIB song with its lyrics and broken-down lines, and returns its id. A song added before is returned as it
+ * is, with no fetch. Synced lyrics are preferred; plain ones stand in. Throws `SongImportError('no-lyrics')` (nothing
+ * stored) for an instrumental or a song without usable lyrics, and `LrclibError` for the network.
+ */
+export async function importSong(lrclibId: number, now: Date = new Date()): Promise<number> {
+  const existing = (await listSongs()).find((s) => s.lrclibId === lrclibId);
+  if (existing) return existing.id;
+
+  const lyrics = await getSongLyrics(lrclibId);
+  const candidates = [
+    { source: lyrics.synced, synced: true },
+    { source: lyrics.plain, synced: false },
+  ];
+  const picked = candidates.find((c) => linesOrNone(c.source, lyrics.durationSec).length > 0);
+  if (!picked || !picked.source) throw new SongImportError('no-lyrics');
+
+  const lines = await withPieces(linesOrNone(picked.source, lyrics.durationSec));
+  const version = await currentDictVersion();
+  const id = await addSong(
+    { lrclibId, artist: lyrics.artist, title: lyrics.title, durationSec: lyrics.durationSec, synced: picked.synced, lrc: picked.source },
+    now,
+  );
+  await setSongLines(id, JSON.stringify(lines), version);
+  return id;
+}
+
+/** A song as the reels take it: `buildFeed`'s song (the slug is the song's id) plus what the screens need. */
+export interface ReelSong extends FeedSong {
+  songId: number;
+  artist: string;
+  title: string;
+  durationSec: number;
+  synced: boolean;
+  videoId: string | null;
+  offsetMs: number;
+  listId: number | null;
+  lines: readonly FeedLine[];
+}
+
+function parseStoredLines(json: string | null): FeedLine[] | null {
+  if (!json) return null;
+  try {
+    const value: unknown = JSON.parse(json);
+    if (!Array.isArray(value)) return null;
+    const ok = value.every(
+      (l) => typeof l === 'object' && l !== null && typeof l.i === 'number' && typeof l.text === 'string' && typeof l.jp === 'boolean' && Array.isArray(l.pieces),
+    );
+    return ok ? (value as FeedLine[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+const toReelSong = (song: Song, lines: readonly FeedLine[]): ReelSong => ({
+  slug: String(song.id),
+  songId: song.id,
+  artist: song.artist,
+  title: song.title,
+  durationSec: song.durationSec,
+  synced: song.synced,
+  videoId: song.videoId,
+  offsetMs: song.offsetMs,
+  listId: song.listId,
+  lines,
+});
+
+/**
+ * The song for `buildFeed`, or null when there is no such song. Its broken-down lines are made again (and stored) when
+ * they were made under another dictionary version, or are missing.
+ */
+export async function loadReelSong(songId: number): Promise<ReelSong | null> {
+  const song = await getSong(songId);
+  if (!song) return null;
+  const version = await currentDictVersion();
+  let lines = song.dictVersion === version ? parseStoredLines(song.linesJson) : null;
+  if (!lines) {
+    lines = song.lrc ? await buildLines(song.lrc, song.durationSec) : [];
+    if (song.lrc) await setSongLines(song.id, JSON.stringify(lines), version);
+  }
+  return toReelSong(song, lines);
+}
