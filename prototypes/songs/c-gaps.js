@@ -245,11 +245,18 @@
    * Up to 3 other word pieces of the song, the likest first: the same script mix (kanji / katakana / hiragana),
    * then the nearest length; a seeded shuffle breaks ties.
    */
-  function distractorPieces(song, piece, seed, count) {
+  function distractorPieces(song, piece, seed, count, line) {
     var rand = rng('d:' + seed + ':' + piece.wordId + ':' + piece.surface);
     var script = scriptOf(piece.surface);
     var size = len(piece.surface);
-    var ranked = shuffle(pool(song, piece), rand).map(function (p, order) {
+    // never offer a word that is printed elsewhere in the same line: it gives itself away
+    var shown = {};
+    ((line && line.pieces) || []).forEach(function (p) {
+      if (p !== piece) shown[p.surface] = true;
+    });
+    var ranked = shuffle(pool(song, piece).filter(function (p) {
+      return !shown[p.surface];
+    }), rand).map(function (p, order) {
       return { p: p, miss: scriptOf(p.surface) === script ? 0 : 1, gap: Math.abs(len(p.surface) - size), order: order };
     });
     ranked.sort(function (a, b) {
@@ -339,9 +346,9 @@
   }
 
   /** The answer and its distractors, shuffled (`size` choices at most, 4 by default): [{ surface, reading, furigana, gloss, wordId, correct }]. */
-  function choicesFor(song, piece, seed, size) {
+  function choicesFor(song, piece, seed, size, line) {
     var rand = rng('c:' + seed + ':' + piece.wordId + ':' + piece.surface);
-    var all = [piece].concat(distractorPieces(song, piece, seed, (size == null ? 4 : size) - 1));
+    var all = [piece].concat(distractorPieces(song, piece, seed, (size == null ? 4 : size) - 1, line));
     return shuffle(all, rand).map(function (p) {
       return {
         surface: p.surface,
@@ -447,7 +454,16 @@
   }
 
   function newRun() {
-    return { score: 0, combo: 0, maxCombo: 0, perfect: 0, great: 0, good: 0, miss: 0 };
+    return { score: 0, combo: 0, maxCombo: 0, perfect: 0, great: 0, good: 0, miss: 0, echo: 0 };
+  }
+
+  var ECHO_POINTS = 20;
+
+  /** An echo (a word answered earlier in this round, met again in a later line): +20, the combo is not touched. */
+  function recordEcho(run) {
+    run.echo = (run.echo || 0) + 1;
+    run.score += ECHO_POINTS;
+    return ECHO_POINTS;
   }
 
   /** Records a hit on `run` and returns the points it earned. */
@@ -502,6 +518,106 @@
     return score > 0 && score > (previousBest || 0);
   }
 
+
+  // ---- Mix mode: which type each gap line asks ----
+
+  var MIX_TYPES = ['read', 'meaning', 'listen'];
+
+  /**
+   * `count` types for Mix mode, in order, from `allowed` (default Read / Meaning / Listen; without a video pass
+   * ['read', 'meaning']). Seeded; it rotates (the same type again is less likely than a change) and never gives the
+   * same type 3 times in a row.
+   */
+  function mixTypes(count, seed, allowed) {
+    var pool = (allowed && allowed.length ? allowed : MIX_TYPES).filter(function (t) {
+      return MIX_TYPES.indexOf(t) >= 0;
+    });
+    if (!pool.length) pool = MIX_TYPES.slice();
+    var rand = rng('mix:' + seed);
+    var out = [];
+    for (var n = 0; n < count; n++) {
+      var prev = out[n - 1];
+      var banned = n >= 2 && out[n - 2] === prev ? prev : null;
+      var weights = [];
+      var total = 0;
+      for (var k = 0; k < pool.length; k++) {
+        var wgt = pool[k] === banned ? 0 : pool[k] === prev ? 1 : 3;
+        if (pool.length === 1) wgt = 1;
+        weights.push(wgt);
+        total += wgt;
+      }
+      var roll = rand() * total;
+      var pick = -1;
+      for (var m = 0; m < pool.length; m++) {
+        if (weights[m] <= 0) continue;
+        pick = m; // the last allowed one, if rounding leaves the roll at the end
+        roll -= weights[m];
+        if (roll < 0) break;
+      }
+      out.push(pool[pick]);
+    }
+    return out;
+  }
+
+  // ---- Retry my misses ----
+
+  /**
+   * `lineGaps`: { lineIndex: [{ pi, status }] } after a round. Returns { lineIndex: [pi, ...] } for the gaps that were
+   * missed (wrong, or let go), only for lines that had one, pi ascending. Empty when nothing was missed.
+   */
+  function missedPlan(lineGaps) {
+    var out = {};
+    Object.keys(lineGaps || {}).forEach(function (li) {
+      var picks = (lineGaps[li] || [])
+        .filter(function (gp) {
+          return gp && (gp.status === 'miss' || gp.status === 'late');
+        })
+        .map(function (gp) {
+          return gp.pi;
+        })
+        .sort(function (a, b) {
+          return a - b;
+        });
+      if (picks.length) out[li] = picks;
+    });
+    return out;
+  }
+
+  // ---- Echo: a word answered earlier in the round, met again ----
+
+  /**
+   * Piece indexes of `line` (number `li`) that are an echo: a word piece whose wordId was answered in an EARLIER line
+   * (`answeredAt`: wordId -> line index), not a gap of this line (`gapPis`), not a tiny kana word. Every occurrence counts.
+   */
+  function echoPieces(line, li, answeredAt, gapPis) {
+    var out = [];
+    if (!line || !line.pieces || !answeredAt) return out;
+    for (var p = 0; p < line.pieces.length; p++) {
+      var piece = line.pieces[p];
+      if (piece.kind !== 'word' || piece.wordId == null || isTiny(piece.surface)) continue;
+      if (gapPis && gapPis.indexOf(p) >= 0) continue;
+      var at = answeredAt[piece.wordId];
+      if (typeof at === 'number' && at < li) out.push(p);
+    }
+    return out;
+  }
+
+  // ---- where a line may wrap ----
+
+  /**
+   * Groups the piece indexes of a line into wrap units: grammar and punctuation stay with the piece before them,
+   * so a line only wraps between words (never leaving a particle or a comma alone at the start of a row).
+   */
+  function wrapUnits(pieces) {
+    var units = [];
+    (pieces || []).forEach(function (piece, i) {
+      var glue = piece && (piece.kind === 'grammar' || piece.kind === 'punct');
+      if (glue && units.length) units[units.length - 1].push(i);
+      else units.push([i]);
+    });
+    return units;
+  }
+
   return {
     rng: rng,
     scriptOf: scriptOf,
@@ -522,6 +638,13 @@
     multiplier: multiplier,
     points: points,
     newRun: newRun,
+    ECHO_POINTS: ECHO_POINTS,
+    recordEcho: recordEcho,
+    MIX_TYPES: MIX_TYPES,
+    mixTypes: mixTypes,
+    missedPlan: missedPlan,
+    echoPieces: echoPieces,
+    wrapUnits: wrapUnits,
     recordHit: recordHit,
     recordMiss: recordMiss,
     accuracy: accuracy,

@@ -1,4 +1,4 @@
-# Songs and Scroll (plan, not built)
+# Songs and Scroll (plan; B is being built, section 11)
 
 Status: **plan**, 20 December 2026. Nothing here is built. Rules that stay: CLAUDE.md, rules.md 13 / 15, `ui-standard-phone.md`.
 
@@ -169,20 +169,20 @@ no AI text, Reduce Motion, everything works without a video.
   When a line opens, its bars lift in one ink-fade. Tap a line's time to play that line from the video.
 - Judge: does opening lines feel good? Is the first look quick enough?
 
-**B. Scroll** (`b-scroll.html`). *Bet: doomscrolling, but every card is a line of your songs.*
-- A phone-shaped column; one **line** per card, best lines first (one word away, then chorus). The card plays its
-  line from the video (a 4-8 s clip) as it comes in, text large, bars over the words you don't know. Tap a bar to
-  see the word and Keep it. Swipe or ↓ for the next. Every few cards one **Close call** (a one-bar line: pick the
-  missing word from three of the song's words) and now and then a **Read it** card (an open line, nothing to do).
-- No end, no count, no streak. Judge: does it hold you? With sound, is it better than without?
+**B. Lyric reels** (`b-scroll.html`). *Bet: doomscrolling, but every card is a line of your songs.* (As built after
+three rounds of the learner's notes; the first "bars over unknown words" version confused.)
+- One **line** per full-screen card over its video clip, with furigana; new words underlined amber, saved ones dotted
+  sage. Tap a word for its meaning and Save; Explain glosses the whole line; the Words rail lists the saved pool.
+- Every few cards a quiz ("Which word did you hear?", or "What does this mean?" when there is no video), a
+  "Remember?" card for saved words, and saved words' lines come back. No end, no count.
+- Judge: does it hold you? Does saving a word feel worth it?
 
 **C. Gap game** (`c-game.html`). *Bet: a real game, with the song playing.* Like LyricsTraining:
-- The video plays with the lyrics under it. In each line one word is a gap: a word you are learning or nearly know,
-  from the plan. Pick it from four of the song's words (keys 1-4) before the line ends.
-- **Wait for me** (on by default): the video pauses at the end of a line until you answer, so there is no timer you
-  cannot turn off. A miss shows the word in vermilion and the song goes on.
-- Levels are just how many gaps per line (one; every barred word). At the end: the seal, then the words you missed,
-  each with Keep. No points, no combo (the learner's rules; ask in judging whether a game wants a score).
+- The video plays with the lyrics under it, karaoke style. Gaps are words you don't know yet; pick from four (with
+  furigana) in Read, Meaning or Listen mode. Replay line is free; after a miss the line replays.
+- **Wait for me** (on by default) pauses at the end of a line until you answer. Scoring like a rhythm game (Perfect /
+  Great / Good, combo, Fever, rank); the learner asked for it ("FUN"). A miss is vermilion.
+- At the end: a quick review of missed words, then the seal, rank, readable % before → after and the words with Keep.
 - Judge: is it fun? Is it too hard with TWICE's speed?
 
 All three share `unlock.js` (the rules) and `shared.js` (taps in `localStorage`, so a word kept in one is open in all).
@@ -228,3 +228,83 @@ phone follows with the web-view embed (section 5).
   (YouTube app → Share → Copy link), automatic search later if pasting is a chore.
 - **Known rough edges to fix in the real build:** slang and sung forms in the breakdown (それな glossed as "that / don't"),
   YouTube's own pause badge inside the embed, music-video intro offsets.
+
+## 11. Phone build of B, lyric reels (plan, 21 Dec 2026)
+
+This section replaces sections 4-7 for B: the bars, Know it / Show me and the song page there are the old, dropped
+design. The prototype (`prototypes/songs/b-*`, after the phone-polish round) is the spec for the look and the feel;
+where this section and the prototype disagree, this section wins. C comes after B, on the same pieces.
+
+### 11.1 What the learner gets
+
+- **Songs** (`app/songs/index.tsx`, a row on the Words tab next to My words): the songs added, each with the video's
+  thumbnail, title, artist and "N new words". One filled button, **Play reels** (all songs mixed); a song's row plays
+  that song only. **Add a song**: search "artist title" on LRCLIB → results (synced first, with length) → pick →
+  **Video**: a field plus a **Paste** button (YouTube app → Share → Copy link), or **No video**. Saved on the device.
+- **Reels** (`app/songs/reels.tsx`): full-screen, swipe up for the next line. Exactly the prototype: the line over its
+  clip with furigana and the karaoke sweep; new words amber-underlined, saved ones dotted sage; tap a word → bubble
+  (meaning, **Save**, **Hear it**); double-tap = save with the word flying into **Words**; the rail (Explain, Words,
+  Save all, Replay, Timing, Sound); quizzes ("Which word did you hear?", "What does this mean?"); **Remember?** cards;
+  saved words' lines come back; 3 pips per saved word. Sound starts at 20.
+- **Saved = the app's own data, nothing new to learn** (section 11.5 has the calls). Save does three things in one
+  transaction: the word joins **My words** (so the "mine" flashcard deck takes it), the **list** "Artist · Title"
+  (created on first save, so Practice and the Lists screen can take "this song"), and the line is kept as the word's
+  **saved line** (so the word page shows the lyric as its example, with a link back to the video at that moment).
+  Undo (4 s) takes all three back, with tombstones as usual. The Words sheet is My words ∩ the words of the learner's
+  songs; a word saved anywhere else in the app (reader, a list, C) shows as saved in Reels too.
+
+### 11.2 Rules this keeps (and the one it changes)
+
+- No translation: English lyric lines are the song's own text; meanings are word glosses. No AI text. No coins,
+  shops or plants. Vermilion only for a quiz miss. Reduce Motion: no sweep, flight or pulse. Furigana per the
+  learner's setting. `typeScaleGuard` holds (the lyric line uses `Type` or `// kanji size`).
+- **Changed for this screen, with the learner's yes (20 Dec):** Reels is dark, full-bleed and lively like the
+  prototype. The app-wide "livelier" rewrite of `ui-standard-phone.md` stays a separate step proposed first.
+- Lyrics are fetched on the phone on the learner's own request and cached in `user.db`; never bundled, never in a
+  backup (they can be fetched again), never committed. Fixtures are invented lines.
+
+### 11.3 Pieces and where they live
+
+| Piece | File | Notes |
+|---|---|---|
+| LRC parsing | `utils/lrc.ts` | moved from `reader/src/lyrics/lrc.ts` (it is pure apart from two imports of `reader/src/subtitles/types`; those limits move with it); the reader imports it back; reader tests stay green |
+| Lines | `utils/songLines.ts` | LRC → lines (time, text, Japanese or not, repeat groups) |
+| Feed logic | `utils/reelsFeed.ts` | the port of `b-feed.js` + `unlock.js` parts B uses: card order, clip spans and auto offset, quiz picks and choices, Remember cards, meets rules; tests port `b-feed.nodetest.js` (invented lines) |
+| Storage | `services/db/songs.ts` | tables `songs` (id, lrclib_id, artist, title, duration, synced, lines_json, video_id, offset_ms, list_id, added_at) and `song_meets` (word_id, n), created on demand like `device_state`: device-local, not in backups or sync, so `backupRoundTrip` and `mergeSnapshots` stay as they are |
+| Breakdown | `services/db/songs.ts` | lines go through `breakDownTexts` when a song is added; pieces (surface, reading, furigana, word id) are stored with the dictionary version and redone when `dict.db` changes. The phone has the plain breakdown, not UniDic: slang and sung forms are a known gap (section 10) |
+| LRCLIB | `services/lrclib.ts` | search and get by id, 10 s timeout, a generic client name, nothing about the learner sent; the app's first network call, so offline shows one line, not an error page |
+| Player | `components/songs/YouTubePlayer.tsx` | `react-native-webview` (Expo library, autolinked; none of our native code) holding the YouTube IFrame API page; one player behind the whole feed, cards scroll over it; bridge: ready, time every 250 ms, state; commands: cue, seek, play, pause, mute, volume. Jest mocks it. `allowsInlineMediaPlayback`, no user action needed for playback |
+| Paste | `expo-clipboard` | the Paste button; parse the id with the prototype's `parseId` rules |
+| Screens | `app/songs/index.tsx`, `app/songs/add.tsx`, `app/songs/reels.tsx`, `components/songs/*` | the Words tab row; Reels is a full-screen stack screen |
+
+### 11.5 How B links to the app's data (existing calls; no parallel copies)
+
+| Need | Use | Notes |
+|---|---|---|
+| new / learning / known per word | `knowledgeSql` / `getWordKnowledge` (`services/db/wordStates.ts`) | the same rule as everywhere: known = stability ≥ `KNOWN_STABILITY` or a known mark; learning = a card or in My words. Reels' underlines read this, never a local copy |
+| save to My words | `addMyWordsIn(txn, ids, now)` (`services/db/myWords.ts`) | inside one `runInTransactionAsync` with the next two |
+| the song's list | `createCustomList` once (id kept in `songs.list_id`), then `addWordsToListIn` (`services/db/queries.ts`) | list name "Artist · Title"; renaming the list in the app is fine, the id is what counts |
+| the lyric as the word's example | `saveLine` (`services/db/savedLines.ts`) with `word_id`, `start_ms`/`end_ms` = the clip | `source_kind` `youtube` + video id when the song has a video; otherwise `song` with `source_ref` `lrclib:<id>` (never bare digits: `utils/savedLines.ts` turns bare digits into an Apple Music link). Saved lines are in backups, as the reader's song lines already are |
+| Undo | `removeMyWord`, `setWordInList(…, false)`, `deleteSavedLine` | each records its tombstone already |
+| "I know this" (bubble, second button) | `setWordKnown` (word_states) | the learner's own mark, as in the word sheet |
+| glosses, readings, furigana | the dictionary rows the breakdown returns (`Piece.match`) and the furigana setting | no glosses stored in `songs`: a dictionary rebuild improves old songs |
+| hear a word | the clip; without a video `utils/speech.ts` | speech only through `utils/speech.ts` |
+| Practice "this song" | the list | no new drill code; C later uses the same list |
+
+Tests: an integration test saves a word from an invented song line and checks My words, the list, the saved line and
+`knowledgeSql` = learning; Undo leaves none of them and three tombstones. `backupRoundTrip` stays green.
+
+### 11.4 Steps (Opus plans and play-tests, Sonnet builds; each step: `npm test`, typecheck, lint, one commit)
+
+| # | Step | Done when |
+|---|---|---|
+| R1 | `utils/lrc.ts` (moved), `utils/songLines.ts`, `utils/reelsFeed.ts` + tests | the ported prototype tests pass in Jest; reader tests and typecheck green |
+| R2 | `services/db/songs.ts` (incl. `songs.list_id`), `services/lrclib.ts`, breakdown at add time, `saveSongWord` / `undoSongWord` per 11.5 | integration test against the built `dict.db` with invented lines: add, list, set video, set offset, delete; save / undo per 11.5; LRCLIB mocked |
+| R3 | `YouTubePlayer` (+ `react-native-webview`, `expo-clipboard` via `npx expo install`) | Jest mock in place; a dev-only screen plays a video id and logs time (the learner checks on the installed app: the one risk, YouTube's embed rules in a web view) |
+| R4 | Songs screen, Add a song, the Words tab row | the learner searches a TWICE song, pastes the link, sees it listed |
+| R5 | Reels: cards, player, sweep, bubble, Save / Hear it / double-tap, rail, Explain, status line | one song plays as reels, saving goes to My words and the list |
+| R6 | Quizzes, Remember cards, returning lines, pips, the Words sheet | the prototype's loop is all there |
+| R7 | 2.27.0: version bump, rules.md item, README row, work-plan line; the learner installs | the learner plays it on the phone |
+
+R1 and R3 touch different files and can run in parallel; R2 after R1; R4-R6 in order. Play-testing: the pure parts by
+tests; the screens on the installed app (the learner); the prototype stays the reference to compare against.

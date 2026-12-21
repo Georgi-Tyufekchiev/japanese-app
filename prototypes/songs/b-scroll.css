@@ -37,6 +37,21 @@ body.b { min-height: 100vh; overflow: hidden; margin: 0; -webkit-font-smoothing:
 .vlayers, .veil { position: absolute; inset: 0; z-index: 0; }
 .vwrap { position: absolute; inset: 0; overflow: hidden; opacity: 0; pointer-events: none; }
 .vwrap.on { opacity: 1; }
+/* one dim over the video and its poster alike, so the line reads on a bright clip */
+.vwrap::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, 0.22); pointer-events: none; }
+/* the video's thumbnail stands in while the video is not playing (the embed is black for a second or two); hqdefault has
+   black bars above and below its 16:9 picture, so it is drawn tall enough to push them out of the card */
+.poster {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: auto 157%;
+  opacity: 1;
+  transition: opacity 300ms ease-out;
+  pointer-events: none;
+}
+.vwrap.playing .poster, .vwrap.novideo .poster { opacity: 0; }
 .grad { position: absolute; inset: 0; background-size: 220% 220%; animation: drift 26s ease-in-out infinite alternate; }
 @keyframes drift { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
 /* the iframe is 16:9 at the card's height (a little taller, to crop the title and control bars), centred, taps pass through */
@@ -75,7 +90,7 @@ body.b { min-height: 100vh; overflow: hidden; margin: 0; -webkit-font-smoothing:
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 0 76px 20px 20px;
+  padding: 0 76px calc(20px + env(safe-area-inset-bottom)) 20px;
 }
 .shade {
   position: absolute;
@@ -96,9 +111,12 @@ body.b { min-height: 100vh; overflow: hidden; margin: 0; -webkit-font-smoothing:
   margin: 0;
   color: #fff;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  /* a line wraps only between pieces (each piece is one inline-block), never inside a word */
+  word-break: keep-all;
+  overflow-wrap: normal;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75), 0 0 3px rgba(0, 0, 0, 0.8);
 }
+.pc { display: inline-block; }
 .phone rt { font-size: 0.4em; color: rgba(255, 255, 255, 0.92); font-weight: 500; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
 
 /* words: new = amber underline, saved (learning) = dotted sage, known = plain; nothing is hidden */
@@ -114,67 +132,68 @@ body.b { min-height: 100vh; overflow: hidden; margin: 0; -webkit-font-smoothing:
   cursor: pointer;
   position: relative;
 }
-.stag {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  transform: translate(-50%, -70%);
-  font-family: var(--font-ui);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  color: #3dd68c;
-  text-decoration: none;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
-  pointer-events: none;
-}
 .wd.new { text-decoration: underline solid #ffb224 3px; text-underline-offset: 10px; text-decoration-skip-ink: none; }
 .wd.learning { text-decoration: underline dotted #3dd68c 3px; text-underline-offset: 10px; text-decoration-skip-ink: none; }
 .wd:hover { background: rgba(255, 255, 255, 0.12); border-radius: 6px; }
 
 /* the quiz */
-.qtitle { margin: 0 0 4px; text-align: center; font-size: 16px; font-weight: 700; color: rgba(255, 255, 255, 0.9); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
+.qtitle { margin: 0 0 6px; text-align: center; font-size: 18px; font-weight: 700; color: rgba(255, 255, 255, 0.9); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
 .slot {
-  display: inline-block;
-  min-width: 4em;
+  display: inline-block; /* empty: its bottom edge sits on the text baseline, and it is as tall as the glyphs */
+  vertical-align: baseline;
+  height: 1em;
+  min-width: 2em;
   padding: 0 6px;
-  border-bottom: 5px solid #fff;
-  background: rgba(255, 255, 255, 0.3);
+  border-bottom: 5px solid #ffb224; /* amber: the thing to find, readable on any video */
+  background: rgba(255, 178, 36, 0.32);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
   border-radius: 8px 8px 0 0;
   color: transparent;
   text-shadow: none;
 }
-.slot.filled { color: #3dd68c; background: none; border-bottom-color: #3dd68c; text-shadow: inherit; animation: drop 480ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.slot.filled { height: auto; color: #3dd68c; background: none; border-bottom-color: #3dd68c; text-shadow: inherit; animation: drop 480ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 @keyframes drop { from { opacity: 0; transform: translateY(-46px); } to { opacity: 1; transform: none; } }
-.jp-line.glossed { line-height: calc(1.95em + 44px); }
-.wp { position: relative; display: inline-block; }
+.hl { display: inline-block; padding: 0 5px; border-radius: 8px; background: rgba(255, 178, 36, 0.28); text-decoration: underline solid #ffb224 3px; text-underline-offset: 10px; text-decoration-skip-ink: none; }
+.hl.learning { background: rgba(61, 214, 140, 0.2); text-decoration: underline dotted #3dd68c 3px; text-underline-offset: 10px; }
+.ans-gloss { margin: 6px 0 0; text-align: center; font-size: 20px; font-weight: 700; color: #ffe0a3; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); animation: glossin 300ms ease-out both; }
+
+/* Explain: each word has its gloss in its own row under it; the row grows to fit, so nothing overlaps */
+.jp-line.glossed .pc, .jp-line.glossed .wp { vertical-align: top; }
+.wp { display: inline-flex; flex-direction: column; align-items: center; margin: 0 1px; }
+.wt { display: block; }
 .wg {
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  margin-top: -0.2em;
-  transform: translateX(-50%);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
   width: max-content;
-  width: max-content;
-  max-width: calc(100% + 40px);
+  max-width: 5.6em;
+  margin-top: -2px;
   text-align: center;
   font-family: var(--font-ui);
-  font-size: 13px;
-  line-height: 1.25;
+  font-size: 12px;
+  line-height: 1.2;
   font-weight: 600;
   color: #ffe0a3;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
   animation: glossin 360ms ease-out 200ms both;
 }
 @keyframes glossin { from { opacity: 0; } to { opacity: 1; } }
-.card-quiz .wg { font-size: 20px; font-weight: 700; max-width: 12em; }
 .wg.gr { color: #c4d1ff; }
-.wp.up .wg { top: auto; bottom: 100%; margin-top: 0; margin-bottom: 0.45em; }
+
+/* the karaoke sweep: two copies of the line; the top one (full white) is clipped to the sung part while the clip plays */
+.sw { position: relative; }
+.sw-over { position: absolute; left: 0; top: 0; width: 100%; visibility: hidden; pointer-events: none; text-shadow: none; }
+.sw.sweeping .sw-over { visibility: visible; }
+.sw.sweeping .sw-base, .sw.sweeping .sw-base rt { color: rgba(255, 255, 255, 0.7); }
 
 .under { margin: 0 0 14px; }
 /* Room for the answer's gloss, which hangs under the line. */
-.card-quiz .body { margin-bottom: 40px; }
+.card-quiz { justify-content: flex-start; padding-top: 14vh; padding-top: 14dvh; }
+.card-quiz .shade { background: linear-gradient(to bottom, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.4) 34%, rgba(0, 0, 0, 0) 56%), linear-gradient(to top, rgba(0, 0, 0, 0.86) 0%, rgba(0, 0, 0, 0.5) 24%, rgba(0, 0, 0, 0) 44%); }
+.card-quiz .body { margin-bottom: 12px; }
+.card-quiz .under { margin-top: auto; }
 .choices { display: flex; flex-direction: column; gap: 10px; }
 .choice {
   display: flex;
@@ -182,27 +201,26 @@ body.b { min-height: 100vh; overflow: hidden; margin: 0; -webkit-font-smoothing:
   justify-content: center;
   position: relative;
   width: 100%;
-  min-height: 64px;
-  padding: 0 18px;
+  min-height: 56px;
+  padding: 6px 44px;
   font-family: var(--font-jp);
   font-size: 24px; /* choice text */
   font-weight: 600;
   color: #fff;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  border-radius: 999px;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: rgba(20, 18, 30, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 28px;
   cursor: pointer;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
 }
 .choice .cw { line-height: 1.7; }
-.choice:hover:not(:disabled) { background: rgba(255, 255, 255, 0.28); }
+.choice-gloss { font-family: var(--font-ui); font-size: 18px; font-weight: 700; }
+.choice-gloss .cw { line-height: 1.3; }
+.choice:hover:not(:disabled) { background: rgba(48, 44, 66, 0.95); }
 .choice .num { position: absolute; left: 20px; font-family: var(--font-ui); font-size: 13px; opacity: 0.7; }
 .choice:disabled { cursor: default; }
-.choice.right { background: rgba(48, 164, 108, 0.65); border-color: #3dd68c; }
-.choice.wrong { background: rgba(229, 72, 77, 0.7); border-color: #ff6369; }
-.choice.dim { opacity: 0.45; }
+.choice.right { background: rgba(22, 96, 62, 0.96); border-color: #3dd68c; }
+.choice.wrong { background: rgba(140, 30, 36, 0.96); border-color: #ff6369; }
+.choice.dim { opacity: 0.5; }
 .next {
   width: 100%;
   min-height: 56px;
@@ -222,6 +240,7 @@ body.b { min-height: 100vh; overflow: hidden; margin: 0; -webkit-font-smoothing:
 .cap-name { display: block; font-size: 17px; font-weight: 700; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
 .cap-sub { display: block; margin-top: 2px; font-size: 14px; color: rgba(255, 255, 255, 0.85); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
 .cap-sub .new-n { color: #ffb224; font-weight: 700; }
+.cap-sub .saved-n { color: #3dd68c; font-weight: 700; }
 .cap-sub .all-known { color: #3dd68c; font-weight: 700; }
 
 /* ---- the right rail ---- */
@@ -236,6 +255,7 @@ body.b { min-height: 100vh; overflow: hidden; margin: 0; -webkit-font-smoothing:
   align-items: center;
   gap: 6px;
 }
+.rail-btn[hidden] { display: none; }
 .rail-btn {
   display: flex;
   flex-direction: column;
@@ -258,14 +278,16 @@ body.b { min-height: 100vh; overflow: hidden; margin: 0; -webkit-font-smoothing:
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7));
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 6px rgba(0, 0, 0, 0.6));
 }
 .rail-btn:hover:not(:disabled) svg { transform: scale(1.08); }
-.rail-label { font-size: 11px; font-weight: 700; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); }
+.rail-label { font-size: 11px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.7); }
+/* a dark edge under the rail, so white icons read on a bright video */
+.phone::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 96px; z-index: 3; pointer-events: none; background: linear-gradient(to right, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.45)); }
 #r-save svg path { fill: none; }
 #r-save.on svg path { fill: #3dd68c; stroke: #3dd68c; }
 #r-save.on .rail-label { color: #3dd68c; }
-.rail-btn:disabled { opacity: 0.4; cursor: default; }
+.rail-btn:disabled { opacity: 0.55; cursor: default; }
 #r-explain.on svg { stroke: #ffe0a3; }
 #r-explain.on .rail-label { color: #ffe0a3; }
 .badge { position: absolute; top: -2px; right: 4px; min-width: 18px; padding: 0 5px; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; color: #111; background: #3dd68c; border-radius: 9px; }
@@ -302,12 +324,12 @@ body.b { min-height: 100vh; overflow: hidden; margin: 0; -webkit-font-smoothing:
 .bubble {
   position: absolute;
   z-index: 7;
-  min-width: 210px;
-  max-width: 82%;
+  min-width: 200px;
+  max-width: calc(100% - 82px); /* the rail and its margin stay free */
   padding: 12px 14px 14px;
   color: #fff;
   font-size: 15px;
-  background: rgba(0, 0, 0, 0.8);
+  background: rgba(0, 0, 0, 0.82);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -315,24 +337,33 @@ body.b { min-height: 100vh; overflow: hidden; margin: 0; -webkit-font-smoothing:
   text-align: center;
 }
 .bb-word { font-family: var(--font-jp); font-size: 28px; font-weight: 600; line-height: 1.9; }
-.bb-read { font-family: var(--font-jp); font-size: 15px; color: #c4d1ff; }
 .bb-gloss { margin-top: 2px; font-size: 15px; }
 .bb-sung { margin-top: 2px; font-size: 13px; color: rgba(255, 255, 255, 0.7); }
-.bb-save {
+.bb-pips { margin-top: 8px; }
+.bb-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.bb-save, .bb-hear {
   width: 100%;
   min-height: 44px;
-  margin-top: 10px;
   padding: 0 16px;
   font-size: 15px;
   font-weight: 700;
-  color: #111;
-  background: #fff;
-  border: 0;
   border-radius: 999px;
   cursor: pointer;
 }
-.bb-save:disabled { color: rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.12); cursor: default; }
-.bb-save.saved { color: #3dd68c; background: rgba(61, 214, 140, 0.18); }
+.bb-save { color: #04210f; background: #3dd68c; border: 2px solid #3dd68c; }
+.bb-save.saved { color: #3dd68c; background: transparent; }
+.bb-save:disabled { color: rgba(255, 255, 255, 0.6); background: rgba(255, 255, 255, 0.12); border-color: transparent; cursor: default; }
+.bb-hear { color: #9fb2ff; background: transparent; border: 2px solid #9fb2ff; }
+
+/* the three pips of a saved word: filled when it is met again */
+.pips { display: inline-flex; gap: 5px; vertical-align: middle; }
+.pips i { width: 9px; height: 9px; border: 1.5px solid rgba(255, 255, 255, 0.6); border-radius: 50%; }
+.pips i.on { background: #3dd68c; border-color: #3dd68c; }
+.pips.pulse { animation: pippulse 700ms ease-out 1; }
+@keyframes pippulse { 0% { transform: scale(1); } 40% { transform: scale(1.4); filter: drop-shadow(0 0 6px #3dd68c); } 100% { transform: scale(1); } }
+
+/* a copy of the saved word flying to the Words button */
+.fly { position: absolute; z-index: 10; pointer-events: none; font-family: var(--font-jp); font-size: 26px; font-weight: 700; color: #3dd68c; white-space: nowrap; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; padding: 0; }
 
@@ -434,6 +465,8 @@ fieldset.songs legend { font-size: 14px; color: #a39a8d; padding: 0 6px; }
 .wmain { flex: 1; min-width: 0; }
 .wsurf { font-family: var(--font-jp); font-size: 24px; line-height: 1.8; }
 .wgloss { font-size: 14px; color: #ffe0a3; }
+.wmeta { display: flex; align-items: center; gap: 10px; margin-top: 2px; min-width: 0; }
+.wsong { min-width: 0; font-size: 12px; color: rgba(255, 255, 255, 0.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wline { font-family: var(--font-jp); font-size: 13px; color: rgba(255, 255, 255, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wbtn { flex: none; width: 44px; height: 44px; padding: 0; background: none; border: 0; cursor: pointer; }
 .wbtn svg { width: 22px; height: 22px; fill: #fff; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
@@ -442,3 +475,36 @@ fieldset.songs legend { font-size: 14px; color: #a39a8d; padding: 0 6px; }
 .msheet .sp-label { display: none; }
 .msheet .sp-btn { background: #1f1c18; color: #f3eee6; border-color: #433c34; }
 .msheet .sp-offset { color: #f3eee6; }
+
+/* ---- coarse pointer: no keyboard numbers on the choices ---- */
+@media (pointer: coarse) {
+  .choice { padding: 6px 18px; }
+  .choice .num { display: none; }
+}
+
+/* ---- phone: the card is the screen ---- */
+@media (max-width: 600px) {
+  html.b, html.b body.b { background: #000; }
+  .stage { display: block; min-height: 100vh; }
+  .phone {
+    --h: 100vh;
+    --fs: clamp(22px, calc((100vw - 90px) / 10.5), 32px); /* about 20 characters in two rows */
+    width: 100vw;
+    height: var(--h);
+    border-radius: 0;
+  }
+  @supports (height: 100dvh) {
+    .stage { min-height: 100dvh; }
+    .phone { --h: 100dvh; }
+  }
+  .card { padding: 0 68px calc(18px + env(safe-area-inset-bottom)) 16px; }
+  .card-quiz { padding-top: 14vh; padding-top: 14dvh; }
+  .rail { right: 4px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .toast { top: 12px; max-width: calc(100% - 128px); }
+  .bubble { max-width: calc(100% - 82px); }
+
+  /* Settings: a round gear over the video */
+  .settings-btn { top: 12px; left: 12px; width: 40px; height: 40px; min-height: 40px; padding: 0; justify-content: center; gap: 0; background: rgba(0, 0, 0, 0.45); border-color: rgba(255, 255, 255, 0.5); border-radius: 50%; }
+  .settings-btn svg { width: 22px; height: 22px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8)); }
+  .settings-label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

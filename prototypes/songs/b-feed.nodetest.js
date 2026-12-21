@@ -114,10 +114,13 @@ test('order: few-new lines first (chorus first), then many-new, a known line is 
   assert.deepEqual(first.slice(0, 3), [2, 1, 8]);
   // an all-known line is sprinkled in at the 4th card
   assert.equal(isKnownLine(cards[3]), true);
-  // then the many-new lines, fewest new words first
-  assert.deepEqual(first.slice(4, 6), [0, 5]);
+  // the 5th card is a quiz (no video: the meaning kind), here from the many-new lines (the few ones were just shown)
+  assert.equal(cards[4].type, 'quiz');
+  assert.equal(cards[4].kind, 'meaning');
+  assert.deepEqual(first.slice(4, 6), [5, 0]);
   [0, 1, 2, 4, 5].forEach((n) => assert.notEqual(isKnownLine(cards[n]), true));
-  cards.forEach((c) => assert.equal(c.type, 'line')); // no video: never a quiz
+  cards.forEach((c) => assert.notEqual(c.kind, 'hear')); // no video: never a hearing quiz
+  cards.forEach((c, n) => assert.equal(c.type === 'quiz', (n + 1) % Feed.QUIZ_EVERY === 0));
 });
 
 test('lines with no Japanese word piece never come', () => {
@@ -142,18 +145,23 @@ test('a group does not return within 20 cards, and never twice in a row', () => 
   });
 });
 
-test('quiz: never for a song without a video, every 5th card when it has one', () => {
+test('quiz: hearing never for a song without a video; a quiz every 5th card, hear and meaning alternate', () => {
   const a = makeSong('a', Array.from({ length: 30 }, (_, n) => ({ w: [n + 1, n + 300], r: 1 })));
   const b = makeSong('b', Array.from({ length: 30 }, (_, n) => ({ w: [n + 1001, n + 1300], r: 1 })));
   // no video anywhere
   const none = Feed.buildFeed([a, b], kn, { seed: 2, count: 30 });
-  none.forEach((c) => assert.equal(c.type, 'line'));
+  none.forEach((c, n) => {
+    if ((n + 1) % Feed.QUIZ_EVERY === 0) {
+      assert.equal(c.type, 'quiz');
+      assert.equal(c.kind, 'meaning');
+    } else assert.equal(c.type, 'line');
+  });
   // only song a has a video
   const some = Feed.buildFeed([a, b], kn, { seed: 2, count: 30, video: ['a'] });
   some.forEach((c, n) => {
     if (c.type === 'quiz') {
-      assert.equal(c.slug, 'a');
       assert.equal((n + 1) % Feed.QUIZ_EVERY, 0);
+      if (c.kind === 'hear') assert.equal(c.slug, 'a');
     }
   });
   some.forEach((c, n) => {
@@ -161,7 +169,9 @@ test('quiz: never for a song without a video, every 5th card when it has one', (
   });
   // both have a video
   const both = Feed.buildFeed([a, b], kn, { seed: 2, count: 30, video: ['a', 'b'] });
-  assert.equal(both.filter((c) => c.type === 'quiz').length, 6);
+  const quizzes = both.filter((c) => c.type === 'quiz');
+  assert.equal(quizzes.length, 6);
+  assert.deepEqual(quizzes.map((c) => c.kind), ['hear', 'meaning', 'hear', 'meaning', 'hear', 'meaning']);
 });
 
 test('quiz: one blank from the new or learning words, three distinct choices including the answer', () => {
@@ -176,8 +186,10 @@ test('quiz: one blank from the new or learning words, three distinct choices inc
     ...Array.from({ length: 20 }, (_, n) => ({ w: [100, 20 + n], r: 1 })),
   ]);
   const cards = Feed.buildFeed([song], kn, { seed: 7, count: 40, video: ['q'] });
-  const quizzes = cards.filter((c) => c.type === 'quiz');
-  assert.equal(quizzes.length, 8);
+  const allQuiz = cards.filter((c) => c.type === 'quiz');
+  assert.equal(allQuiz.length, 8);
+  const quizzes = allQuiz.filter((c) => c.kind === 'hear');
+  assert.equal(quizzes.length, 4);
   quizzes.forEach((c) => {
     assert.notEqual(U.pieceState(c.answerPiece, kn), 'clear');
     assert.ok(c.line.pieces.includes(c.answerPiece));
@@ -197,7 +209,7 @@ test('quiz: one blank from the new or learning words, three distinct choices inc
 test('quiz needs two other words to choose from', () => {
   const tiny = makeSong('t', [{ w: [1], r: 1 }, { w: [2], r: 1 }]); // only 2 words in the song
   const cards = Feed.buildFeed([tiny], kn, { seed: 1, count: 12, video: ['t'] });
-  cards.forEach((c) => assert.equal(c.type, 'line'));
+  cards.forEach((c) => assert.equal(c.type, 'line')); // and no meaning quiz either: two wrong glosses are missing
 });
 
 test('songs with a video come about 3 to 1 when some songs have none', () => {
@@ -294,4 +306,124 @@ test('makeRemember brings a word back in another line; null when it is not saved
   assert.ok(card.key !== 'r:0' && card.key !== 'r:1');
   assert.equal(Feed.makeRemember([song], kn, 5, {}), null);
   assert.equal(Feed.makeRemember([song], () => 'new', 501, {}), null);
+});
+
+// ---- meaning quiz ----
+
+test('meaning quiz: songs without a video get it (and only it); right gloss + 2 other distinct glosses, same kind first', () => {
+  const song = makeSong('mq', Array.from({ length: 20 }, (_, n) => ({ w: [n + 1, n + 300], r: 1 })));
+  // a grammar piece with its own gloss, and a word whose gloss repeats another (same short gloss after the first ';')
+  song.lines[0].pieces.push({ ...piece(0), kind: 'grammar', wordId: null, gloss: 'topic marker' });
+  song.lines[1].pieces[0].gloss = 'gloss 3; other sense'; // same short gloss as word 3
+  const cards = Feed.buildFeed([song], kn, { seed: 3, count: 30 });
+  const quizzes = cards.filter((c) => c.type === 'quiz');
+  assert.equal(quizzes.length, 6);
+  quizzes.forEach((c) => {
+    assert.equal(c.kind, 'meaning');
+    assert.equal(c.choices.length, 3);
+    assert.ok(c.choices.includes(c.answerPiece));
+    assert.ok(c.line.pieces.includes(c.answerPiece));
+    assert.notEqual(U.pieceState(c.answerPiece, kn), 'clear');
+    const glosses = c.choices.map((p) => Feed.shortGloss(p.gloss).toLowerCase());
+    assert.equal(new Set(glosses).size, 3, 'distinct glosses');
+    assert.equal(new Set(c.choices.map((p) => String(p.wordId))).size, 3);
+    c.choices.forEach((p) => assert.equal(p.kind, 'word')); // word pieces are plentiful: the grammar piece is not needed
+  });
+});
+
+test('glossChoices: same kind first, falls back to other kinds, null with fewer than two distinct wrong glosses', () => {
+  const w = (id, gloss, kind = 'word') => ({ ...piece(id), kind, wordId: kind === 'word' ? id : null, gloss });
+  const answer = w(1, 'to run');
+  const rand = Feed.mulberry32(5);
+  assert.equal(Feed.glossChoices(answer, [answer, w(2, 'to run; to flee')], rand), null); // same gloss as the answer
+  assert.equal(Feed.glossChoices(answer, [answer, w(2, 'sea')], rand), null); // only one
+  const mixed = [answer, w(0, 'topic marker', 'grammar'), w(2, 'sea'), w(3, 'sky'), w(4, 'sea (large)')];
+  for (let s = 1; s < 12; s++) {
+    const c = Feed.glossChoices(answer, mixed, Feed.mulberry32(s));
+    assert.equal(c.length, 3);
+    assert.ok(c.includes(answer));
+    assert.ok(!c.some((p) => p.kind === 'grammar'), 'two other words exist: no grammar piece');
+    assert.equal(new Set(c.map((p) => Feed.shortGloss(p.gloss))).size, 3);
+  }
+  const need = [answer, w(0, 'topic marker', 'grammar'), w(2, 'sea')];
+  const c2 = Feed.glossChoices(answer, need, rand);
+  assert.equal(c2.length, 3);
+  assert.ok(c2.some((p) => p.kind === 'grammar'));
+  assert.equal(Feed.glossChoices({ ...answer, gloss: '' }, mixed, rand), null);
+});
+
+test('glossPieces: one piece per distinct short gloss, words and grammar only, Japanese lines only', () => {
+  const song = makeSong('gp', [{ w: [1, 2], r: 1 }, { w: [3], r: 1 }, { w: [9], r: 1, jp: false }]);
+  song.lines[0].pieces[2].gloss = 'gloss 1; again';
+  song.lines[1].pieces.push({ ...piece(0, 'punct'), gloss: 'nope' });
+  const got = Feed.glossPieces(song).map((p) => p.wordId);
+  assert.deepEqual(got, [1, 3]); // word 2 shares word 1's short gloss
+});
+
+// ---- meets ----
+
+test('meetIds: a played clip gives a pip to each saved word of the line; a correct quiz only to its answer', () => {
+  const song = makeSong('mt', [{ w: [501, 502, 7, 100], r: 1 }]);
+  const card = { type: 'line', slug: 'mt', line: song.lines[0], key: 'mt:0' };
+  assert.deepEqual(Feed.meetIds(card, kn, { kind: 'play' }), [501, 502]);
+  assert.deepEqual(Feed.meetIds(card, kn, { kind: 'play', skip: { 501: true } }), [502]); // saved on this very card
+  assert.deepEqual(Feed.meetIds(card, kn, { kind: 'play', done: { 502: true } }), [501]); // one pip per word per card
+  assert.deepEqual(Feed.meetIds(card, () => 'new', { kind: 'play' }), []);
+  const dup = makeSong('md', [{ w: [501, 501], r: 1 }]);
+  assert.deepEqual(Feed.meetIds({ type: 'line', line: dup.lines[0] }, kn, { kind: 'play' }), [501]);
+  const quiz = { type: 'quiz', kind: 'meaning', line: song.lines[0], answerPiece: song.lines[0].pieces[0], choices: [] };
+  assert.deepEqual(Feed.meetIds(quiz, kn, { kind: 'quiz', right: true }), [501]);
+  assert.deepEqual(Feed.meetIds(quiz, kn, { kind: 'quiz', right: false }), []);
+  assert.deepEqual(Feed.meetIds(quiz, kn, { kind: 'play' }), []); // a quiz card's clip never counts
+  const newWord = { ...quiz, answerPiece: song.lines[0].pieces[4] }; // word 7 is new, not saved
+  assert.deepEqual(Feed.meetIds(newWord, kn, { kind: 'quiz', right: true }), []);
+  assert.deepEqual(Feed.meetIds(null, kn, { kind: 'play' }), []);
+});
+
+test('bumpMeets: +1 per id, stops at 3, reports the words that just filled; the input map is not changed', () => {
+  const before = { 501: 2, 502: 3 };
+  const r = Feed.bumpMeets(before, [501, 502, 503]);
+  assert.deepEqual(r.meets, { 501: 3, 502: 3, 503: 1 });
+  assert.deepEqual(r.bumped, [501, 503]);
+  assert.deepEqual(r.full, [501]);
+  assert.deepEqual(before, { 501: 2, 502: 3 });
+  assert.deepEqual(Feed.bumpMeets({}, []).meets, {});
+  assert.deepEqual(Feed.bumpMeets({ 5: 'x' }, [5]).meets, { 5: 1 }); // a corrupt value counts as 0
+  assert.equal(Feed.pipCount({ 5: 9 }, 5), 3);
+  assert.equal(Feed.pipCount({}, 5), 0);
+});
+
+// ---- the one pool ----
+
+test('poolWords: every learning word of the loaded songs, the saved-from line when loaded, else the first line', () => {
+  const a = makeSong('pa', [{ w: [501, 7], r: 1 }, { w: [502], r: 1 }, { w: [501], r: 1 }]);
+  const b = makeSong('pb', [{ w: [503, 501], r: 1 }]);
+  // no b.saved entry (a word kept in C): the first line containing it
+  let pool = Feed.poolWords([a, b], kn, {});
+  assert.deepEqual(pool.map((e) => e.wordId), [501, 502, 503]);
+  assert.equal(pool[0].key, 'pa:0');
+  assert.equal(pool[2].slug, 'pb');
+  // saved on a later line: that line wins
+  pool = Feed.poolWords([a, b], kn, { 501: 'pa:2' });
+  assert.equal(pool[0].key, 'pa:2');
+  assert.equal(pool[0].line, a.lines[2]);
+  // saved from a song that is not loaded: falls back to the first line
+  pool = Feed.poolWords([a], kn, { 501: 'zz:0' });
+  assert.equal(pool[0].key, 'pa:0');
+  // knowledge decides: new / known words are not in the pool, C's Keep ('learning') is
+  const only = (id) => (id === 7 ? 'learning' : 'known');
+  assert.deepEqual(Feed.poolWords([a, b], only, {}).map((e) => e.wordId), [7]);
+  assert.deepEqual(Feed.poolWords([], kn, {}), []);
+  assert.deepEqual(Feed.poolWords({ pa: a, pb: b }, kn, {}).map((e) => e.wordId), [501, 502, 503]);
+});
+
+test('a song with fewer than 3 distinct glosses makes no meaning quiz: every card stays a plain line', () => {
+  const song = makeSong('two', Array.from({ length: 12 }, (_, n) => ({ w: [n + 1], r: 1 })));
+  song.lines.forEach((l) => l.pieces.forEach((p) => (p.gloss = p.wordId % 2 ? 'odd' : 'even')));
+  const cards = Feed.buildFeed([song], kn, { seed: 5, count: 30 });
+  assert.ok(cards.length >= 10);
+  cards.forEach((c) => {
+    assert.notEqual(c.type, 'quiz');
+    if (c.type === 'quiz') assert.equal(new Set(c.choices.map((p) => Feed.shortGloss(p.gloss))).size, 3);
+  });
 });

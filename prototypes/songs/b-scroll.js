@@ -13,10 +13,12 @@
   var KEY_MUTE = 'songsproto.v1.b.mute';
   var KEY_REVIEW = 'songsproto.v1.b.review'; // { wordId: time of the last Remember review }
   var KEY_SAVED = 'songsproto.v1.b.saved'; // { wordId: line key where it was saved }
+  var KEY_MEETS = 'songsproto.v1.b.meets'; // { wordId: pips 0..3 }: a saved word met again
   var KEY_AUTO = 'songsproto.v1.b.autooffset.'; // the video id whose duration set the offset
   var OFFSET_KEY = 'songsproto.v1.offset.'; // player.js's own key: a saved offset
   var SLIDE_MS = 320;
   var WHEEL_DEBOUNCE = 600;
+  var DOUBLE_TAP_MS = 300;
 
   function $(id) {
     return document.getElementById(id);
@@ -99,6 +101,12 @@
     explain: false, // the word-by-word breakdown stays on for the next cards until turned off
     review: readMap(KEY_REVIEW),
     savedFrom: readMap(KEY_SAVED),
+    meets: readMap(KEY_MEETS),
+    pulse: {}, // wordId -> true while its three pips pulse
+    pulseTimer: 0,
+    lastTap: null, // { pos, idx, at }: the last word tap, for the double tap
+    flyHold: 0, // words still flying to the Words button: the badge waits for them
+    allLoading: false,
     sheet: null, // 'words' | 'timing'
     undo: null,
   };
@@ -218,6 +226,9 @@
       this.tone('triangle', 1175, 1175, 0.11, 0.6, 0.9);
       this.tone('sine', 2349, 2349, 0.11, 0.35, 0.25);
     },
+    pip: function () {
+      this.tone('sine', 988, 988, 0, 0.16, 0.45);
+    },
     thunk: function () {
       this.tone('sine', 130, 52, 0, 0.22, 1);
     },
@@ -267,29 +278,40 @@
     return out;
   }
 
-  /** The words being learned in the chosen songs: [{ wordId, piece, slug, line }], one per word. */
+  /** Every song that is loaded (the chosen ones, and the others once loadAllSongs has run), in list order. */
+  function loadedSongs() {
+    var out = st.list
+      .map(function (s) {
+        return st.songs[s.slug];
+      })
+      .filter(Boolean);
+    return out.length ? out : chosenSongs();
+  }
+
+  /** The one pool of saved words: every word whose knowledge is 'learning' (B's saves and C's Keep): [{ wordId, piece, slug, line, key }]. */
   function learningWords() {
-    var k = K();
-    var seen = {};
-    var out = [];
-    chosenSongs().forEach(function (song) {
-      (song.lines || []).forEach(function (line) {
-        if (!line.jp) return;
-        (line.pieces || []).forEach(function (p) {
-          if (p.kind !== 'word' || p.wordId == null || U.pieceState(p, k) !== 'learning') return;
-          var key = song.slug + ':' + (typeof line.firstIndex === 'number' ? line.firstIndex : line.i);
-          var at = seen[p.wordId];
-          if (!at) {
-            seen[p.wordId] = { wordId: p.wordId, piece: p, slug: song.slug, line: line, key: key };
-            out.push(seen[p.wordId]);
-          } else if (st.savedFrom[p.wordId] === key) {
-            at.line = line;
-            at.key = key;
-          }
-        });
-      });
+    return F.poolWords(loadedSongs(), K(), st.savedFrom);
+  }
+
+  /** Load the songs that are not chosen too, so the pool can show a word kept in C. Once. */
+  function loadAllSongs() {
+    if (st.allLoading) return;
+    st.allLoading = true;
+    Promise.all(
+      st.list.map(function (s) {
+        if (st.songs[s.slug]) return null;
+        return S.loadSong(s.slug)
+          .then(function (song) {
+            st.songs[s.slug] = song;
+          })
+          .catch(function () {
+            /* a song that does not load is left out of the pool */
+          });
+      })
+    ).then(function () {
+      syncRail();
+      if (st.sheet === 'words') renderWordsSheet();
     });
-    return out;
   }
 
   function syncRail() {
@@ -297,6 +319,10 @@
     var isLine = !!card && card.type === 'line';
     var cs = (card && st.cardState[st.pos]) || {};
     var fresh = isLine ? newWordIds(card.line).length : 0;
+    var isQuiz = !!card && card.type === 'quiz';
+    el.rExplain.hidden = isQuiz;
+    el.rWords.hidden = isQuiz;
+    el.rSave.hidden = isQuiz;
     var undoable = isLine && !!cs.savedAll && cs.savedAll.every(function (id) {
       return K()(id) === 'learning';
     });
@@ -307,7 +333,7 @@
     el.rExplain.disabled = !isLine;
     el.rExplain.classList.toggle('on', st.explain);
     el.rExplain.setAttribute('aria-pressed', st.explain ? 'true' : 'false');
-    var n = learningWords().length;
+    var n = Math.max(0, learningWords().length - st.flyHold);
     el.rBadge.textContent = String(n);
     el.rBadge.hidden = n === 0;
     el.rSound.classList.toggle('off', st.mute);
@@ -388,6 +414,9 @@
     h.id = id;
     h.frame.innerHTML = '';
     h.vw.classList.toggle('novideo', !id);
+    h.vw.classList.remove('playing');
+    // the video's thumbnail stands in until the video plays (the embed is black for a second or two)
+    h.poster.style.backgroundImage = id ? 'url("https://i.ytimg.com/vi/' + id + '/hqdefault.jpg")' : '';
     if (!id) return;
     h.pending = true;
     SP.mount(h.frame, id, {
@@ -448,7 +477,7 @@
     var third = (pair[0] + pair[1]) / 2;
     h.vw = document.createElement('div');
     h.vw.className = 'vwrap novideo';
-    h.vw.innerHTML = '<div class="grad"></div><div class="vtitle" lang="ja"></div><div class="vframe"></div>';
+    h.vw.innerHTML = '<div class="grad"></div><div class="vtitle" lang="ja"></div><div class="vframe"></div><div class="poster"></div>';
     h.vw.querySelector('.vtitle').textContent = song ? songTitle(song) : slug;
     var grad = h.vw.firstChild;
     // literal colours (no custom properties)
@@ -457,6 +486,7 @@
     grad.style.backgroundImage =
       'linear-gradient(135deg, hsl(' + pair[0] + ', 72%, 56%) 0%, hsl(' + Math.round(third) + ', 68%, 52%) 50%, hsl(' + pair[1] + ', 66%, 48%) 100%)';
     h.frame = h.vw.querySelector('.vframe');
+    h.poster = h.vw.querySelector('.poster');
     el.vlayers.appendChild(h.vw);
     // the link field in the drawer
     var block = document.createElement('div');
@@ -518,7 +548,14 @@
   /** Make a song's layer the visible one. dir: 1 the new card comes from below, -1 from above; animate: slide it. */
   function showVideo(slug, dir, animate) {
     var next = st.handles[slug];
-    if (!next) return;
+    if (!next) {
+      // a song that is not chosen (a word jumped to from the pool): no video behind it
+      Object.keys(st.handles).forEach(function (s) {
+        st.handles[s].vw.classList.remove('on');
+      });
+      st.vslug = null;
+      return;
+    }
     var prevSlug = st.vslug;
     var prev = prevSlug && prevSlug !== slug ? st.handles[prevSlug] : null;
     st.vslug = slug;
@@ -547,7 +584,7 @@
   }
 
   /** Play a lyric-time span of a song in a loop (seconds in the lyrics' clock) until the next call. Only this song plays. */
-  function playSpan(slug, lyricStart, lyricEnd) {
+  function playSpan(slug, lyricStart, lyricEnd, card) {
     Object.keys(st.handles).forEach(function (s) {
       if (s !== slug) pauseHandle(st.handles[s]);
     });
@@ -562,6 +599,7 @@
     var ve = SP.videoTime(lyricEnd, off);
     if (ve - vs < 1) return false;
     var my = ++st.token;
+    if (!h.player.isPlaying()) h.vw.classList.remove('playing'); // the poster covers the video until it plays
     st.wantPlay = false;
     st.userPaused = false;
     st.needGesture = false;
@@ -575,6 +613,7 @@
         if (my !== st.token) return;
         if (performance.now() - h.seekAt < 700) return; // a seek takes a moment: ignore the old time
         if (t >= ve) {
+          if (card) clipEnded(card);
           h.seekAt = performance.now();
           h.player.seek(vs);
         }
@@ -603,7 +642,7 @@
     }
     var start = Math.max(0, line.start - 0.2);
     var end = Math.min(Math.max(line.end + 0.4, start + 2.5), start + 15);
-    return playSpan(card.slug, start, end);
+    return playSpan(card.slug, start, end, card);
   }
 
   /** The big play mark shows only while the learner has paused the video; it fades out over 600 ms once it plays. */
@@ -632,49 +671,82 @@
     return s === 'barred' ? 'new' : s === 'learning' ? 'learning' : 'known';
   }
 
-  /** A piece with its gloss under it (the breakdown): words in warm white, grammar in indigo-light. */
+  function isWordPiece(p) {
+    return p.kind === 'word' && p.wordId != null;
+  }
+
+  /**
+   * One piece of a line, always one unbreakable block (a line wraps only between pieces). A word is a button (a plain span in
+   * the sweep layer, which carries no taps); anything else is a plain span.
+   */
+  function pieceHtml(p, n, k, furi, overlay) {
+    if (isWordPiece(p)) {
+      var cls = 'wd ' + wordClass(p, k);
+      var w = esc(p.wordId);
+      if (overlay) return '<span class="' + cls + '" data-w="' + w + '">' + S.furiganaHtml(p, furi) + '</span>';
+      return '<button type="button" class="' + cls + '" data-p="' + n + '" data-w="' + w + '">' + S.furiganaHtml(p, furi) + '</button>';
+    }
+    return '<span class="pc">' + S.furiganaHtml(p, furi) + '</span>';
+  }
+
+  /** A piece with its gloss in its own row under it (the breakdown): words in warm white, grammar in indigo-light. */
   function withGloss(inner, p) {
     if (!p.gloss || (p.kind !== 'word' && p.kind !== 'grammar')) return inner;
-    return '<span class="wp">' + inner + '<span class="wg' + (p.kind === 'grammar' ? ' gr' : '') + '">' + esc(shortGloss(p.gloss)) + '</span></span>';
+    return '<span class="wp"><span class="wt">' + inner + '</span><span class="wg' + (p.kind === 'grammar' ? ' gr' : '') + '">' + esc(shortGloss(p.gloss)) + '</span></span>';
   }
 
+  /** The line twice, one on the other: the base text and the sweep layer (clipped to the sung part while the clip plays). */
   function lineHtml(card, k, furi) {
     var pieces = card.line.pieces || [];
-    var out = '';
+    var base = '';
+    var over = '';
     for (var n = 0; n < pieces.length; n++) {
-      var p = pieces[n];
-      var inner;
-      if (p.kind === 'word' && p.wordId != null) {
-        var cls = wordClass(p, k);
-        inner =
-          '<button type="button" class="wd ' + cls + '" data-p="' + n + '" data-w="' + esc(p.wordId) + '">' +
-          S.furiganaHtml(p, furi) + (cls === 'learning' && card.why === 'saved' ? '<span class="stag" aria-hidden="true">saved</span>' : '') + '</button>';
-      } else {
-        inner = S.furiganaHtml(p, furi);
+      var a = pieceHtml(pieces[n], n, k, furi, false);
+      var b = pieceHtml(pieces[n], n, k, furi, true);
+      if (st.explain) {
+        a = withGloss(a, pieces[n]);
+        b = withGloss(b, pieces[n]);
       }
-      out += st.explain ? withGloss(inner, p) : inner;
+      base += a;
+      over += b;
     }
-    return '<p class="jp-line' + (st.explain ? ' glossed' : '') + '" lang="ja">' + out + '</p>';
+    var cls = 'jp-line' + (st.explain ? ' glossed' : '');
+    return (
+      '<div class="sw"><p class="' + cls + ' sw-base" lang="ja">' + base + '</p>' +
+      '<p class="' + cls + ' sw-over" lang="ja" aria-hidden="true">' + over + '</p></div>'
+    );
   }
 
+  function isRightChoice(card, c) {
+    var ans = card.answerPiece;
+    return c === ans || (c.wordId != null && ans.wordId != null && String(c.wordId) === String(ans.wordId));
+  }
+
+  /**
+   * The quiz line. Hearing: the word is an in-flow blank, as wide as the word and as tall as the glyphs, on the text baseline.
+   * Meaning: the word is highlighted, not blanked.
+   */
   function quizLineHtml(card, cs, furi) {
     var pieces = card.line.pieces || [];
     var ans = card.answerPiece;
+    var meaning = card.kind === 'meaning';
+    var k = K();
     var out = '';
     for (var n = 0; n < pieces.length; n++) {
       var p = pieces[n];
-      if (p.wordId != null && String(p.wordId) === String(ans.wordId)) {
-        if (cs.answered) {
-          var inner = '<span class="slot filled" data-w="' + esc(p.wordId) + '">' + S.furiganaHtml(p, true) + '</span>';
-          out += '<span class="wp">' + inner + '<span class="wg">' + esc(shortGloss(p.gloss)) + '</span></span>';
+      if (p === ans || (p.wordId != null && ans.wordId != null && String(p.wordId) === String(ans.wordId))) {
+        if (meaning) {
+          out += '<span class="pc"><span class="hl ' + wordClass(p, k) + '" data-w="' + esc(p.wordId) + '">' + S.furiganaHtml(p, true) + '</span></span>';
+        } else if (cs.answered) {
+          out += '<span class="pc"><span class="slot filled" data-w="' + esc(p.wordId) + '">' + S.furiganaHtml(p, true) + '</span></span>';
         } else {
-          out += '<span class="slot" data-w="' + esc(p.wordId) + '">' + esc(p.surface) + '</span>';
+          out += '<span class="slot" data-w="' + esc(p.wordId) + '" style="width:' + (Math.max(2, String(p.surface).length) + 0.4) + 'em"></span>';
         }
       } else {
-        out += S.furiganaHtml(p, furi);
+        out += '<span class="pc">' + S.furiganaHtml(p, furi) + '</span>';
       }
     }
-    return '<p class="jp-line' + (cs.answered ? ' glossed' : '') + '" lang="ja">' + out + '</p>';
+    return '<p class="jp-line" lang="ja">' + out + '</p>';
   }
 
   /** The Remember card's line: the saved word stands out; its furigana waits for "Show meaning". */
@@ -685,12 +757,30 @@
     for (var n = 0; n < pieces.length; n++) {
       var p = pieces[n];
       if (p.wordId != null && String(p.wordId) === String(ans.wordId)) {
-        out += '<span class="target">' + (cs.revealed ? S.furiganaHtml(p, true) : esc(p.surface)) + '</span>';
+        out += '<span class="pc"><span class="target">' + (cs.revealed ? S.furiganaHtml(p, true) : esc(p.surface)) + '</span></span>';
       } else {
-        out += S.furiganaHtml(p, furi);
+        out += '<span class="pc">' + S.furiganaHtml(p, furi) + '</span>';
       }
     }
     return '<p class="jp-line big" lang="ja">' + out + '</p>';
+  }
+
+  /** "2 new words" (amber) and "1 saved" (sage); "All words known" only when there is neither. */
+  function statusHtml(line, k) {
+    var nNew = F.newCount(line, k);
+    var seen = {};
+    var nSaved = 0;
+    (line.pieces || []).forEach(function (p) {
+      if (isWordPiece(p) && U.pieceState(p, k) === 'learning' && !seen[p.wordId]) {
+        seen[p.wordId] = true;
+        nSaved++;
+      }
+    });
+    var parts = [];
+    if (nNew > 0) parts.push('<span class="new-n">' + nNew + (nNew === 1 ? ' new word' : ' new words') + '</span>');
+    if (nSaved > 0) parts.push('<span class="saved-n">' + nSaved + ' saved</span>');
+    if (!parts.length) parts.push('<span class="all-known">All words known</span>');
+    return parts.join(' &middot; ');
   }
 
   function renderCard(card, pos) {
@@ -699,29 +789,34 @@
     var cs = st.cardState[pos] || (st.cardState[pos] = {});
     var name = esc(song ? song.artist : '') + ' &middot; ' + esc(song ? songTitle(song) : card.slug);
     var node = document.createElement('article');
-    node.className = 'card card-' + card.type;
+    node.className = 'card card-' + card.type + (card.type === 'quiz' ? ' card-' + (card.kind || 'hear') : '');
     node.dataset.pos = String(pos);
 
     if (card.type === 'quiz') {
+      var meaning = card.kind === 'meaning';
       var ans = card.answerPiece;
       var choices = card.choices
         .map(function (c, i) {
-          var cls = 'choice';
+          var cls = 'choice' + (meaning ? ' choice-gloss' : '');
           if (cs.answered) {
-            if (String(c.wordId) === String(ans.wordId)) cls += ' right';
+            if (isRightChoice(card, c)) cls += ' right';
             else if (cs.picked === i) cls += ' wrong';
             else cls += ' dim';
           }
+          var inner = meaning
+            ? '<span class="cw">' + esc(shortGloss(c.gloss)) + '</span>'
+            : '<span class="cw" lang="ja">' + S.furiganaHtml(c, true) + '</span>';
           return (
             '<button type="button" class="' + cls + '" data-c="' + i + '"' + (cs.answered ? ' disabled' : '') +
-            '><span class="num" aria-hidden="true">' + (i + 1) + '</span><span class="cw" lang="ja">' + S.furiganaHtml(c, true) + '</span></button>'
+            '><span class="num" aria-hidden="true">' + (i + 1) + '</span>' + inner + '</button>'
           );
         })
         .join('');
-      node.setAttribute('aria-label', 'Quiz');
+      node.setAttribute('aria-label', meaning ? 'Meaning quiz' : 'Quiz');
       node.innerHTML =
         '<div class="shade"></div>' +
-        '<div class="body"><p class="qtitle">Which word did you hear?</p>' + quizLineHtml(card, cs, st.furi) + '</div>' +
+        '<div class="body"><p class="qtitle">' + (meaning ? 'What does this mean?' : 'Which word did you hear?') + '</p>' + quizLineHtml(card, cs, st.furi) +
+        (!meaning && cs.answered ? '<p class="ans-gloss">' + esc(shortGloss(ans.gloss)) + '</p>' : '') + '</div>' +
         '<div class="under"><div class="choices" role="group" aria-label="Choices">' + choices + '</div>' +
         (cs.answered ? '<button type="button" class="next" data-act="next">Next</button>' : '') + '</div>' +
         '<div class="cap"><span class="cap-name">' + name + '</span><span class="cap-sub">Quiz</span></div>';
@@ -744,37 +839,107 @@
       return node;
     }
 
-    var n = F.newCount(card.line, k);
-    var sub = n > 0 ? '<span class="new-n">' + n + (n === 1 ? ' new word' : ' new words') + '</span>' : '<span class="all-known">All words known</span>';
     node.setAttribute('aria-label', 'Line');
     node.innerHTML =
       '<div class="shade"></div>' +
       '<div class="body">' + lineHtml(card, k, st.furi) + '</div>' +
-      '<div class="cap"><span class="cap-name">' + name + '</span><span class="cap-sub">' + sub + '</span></div>';
+      '<div class="cap"><span class="cap-name">' + name + '</span><span class="cap-sub">' + statusHtml(card.line, k) + '</span></div>';
     return node;
   }
 
-  /** Glosses sit under their piece; when two in a row would touch, every other one goes above its piece. */
-  function layoutGlosses(node) {
-    var wps = node.querySelectorAll('.card-line .wp');
-    var lastDown = {};
-    var lastUp = {};
-    for (var n = 0; n < wps.length; n++) {
-      var wp = wps[n];
-      var g = wp.querySelector('.wg');
-      if (!g) continue;
-      var r = wp.getBoundingClientRect();
-      var row = Math.round(r.top / 8);
-      var cx = r.left + r.width / 2;
-      var span = [cx - g.offsetWidth / 2 - 3, cx + g.offsetWidth / 2 + 3];
-      var down = lastDown[row];
-      var up = lastUp[row];
-      if (!down || span[0] >= down[1]) lastDown[row] = span;
-      else if (!up || span[0] >= up[1]) {
-        wp.classList.add('up');
-        lastUp[row] = span;
-      } else lastDown[row] = span;
+  // ---- the karaoke sweep: while the clip plays, the line brightens left to right ----
+
+  var sweep = { node: null, on: false, last: -1 };
+
+  /** The card's sweep wrapper (line cards only); every render calls this. */
+  function sweepAttach(node) {
+    sweep.node = node.querySelector('.sw');
+    sweep.on = false;
+    sweep.last = -1;
+  }
+
+  function setSweeping(on) {
+    sweep.on = on;
+    sweep.last = -1;
+    if (!sweep.node) return;
+    sweep.node.classList.toggle('sweeping', on);
+    var over = sweep.node.querySelector('.sw-over');
+    if (over) over.style.clipPath = on ? 'inset(0 100% 0 0)' : '';
+  }
+
+  /** 0..1: how far into the line the video is (the line's own span, at most about half a second per character). */
+  function sweepFraction(card, h) {
+    var song = st.songs[card.slug];
+    var span = SP && song ? SP.lineSpan(song, card.line.i) : null;
+    if (!span || !h.player) return 1;
+    var chars = 0;
+    (card.line.pieces || []).forEach(function (p) {
+      chars += String(p.surface || '').length;
+    });
+    var dur = Math.min(span.end - span.start, Math.max(2.5, chars * 0.5));
+    var lyric = SP.lyricTime(h.player.time(), SP.offset(card.slug));
+    return Math.max(0, Math.min(1, (lyric - span.start) / dur));
+  }
+
+  /** Clip the bright layer to the first p of the line's width, row after row (the line may wrap onto several rows). */
+  function sweepApply(p) {
+    var box = sweep.node.getBoundingClientRect();
+    var base = sweep.node.querySelector('.sw-base');
+    var over = sweep.node.querySelector('.sw-over');
+    if (!base || !over) return;
+    var rows = [];
+    for (var n = 0; n < base.children.length; n++) {
+      var r = base.children[n].getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      var row = rows.length ? rows[rows.length - 1] : null;
+      if (row && Math.abs(r.top - row.top) < r.height * 0.5) {
+        row.left = Math.min(row.left, r.left);
+        row.right = Math.max(row.right, r.right);
+        row.bottom = Math.max(row.bottom, r.bottom);
+      } else {
+        rows.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      }
     }
+    var total = 0;
+    rows.forEach(function (row2) {
+      total += row2.right - row2.left;
+    });
+    var target = total * p;
+    var acc = 0;
+    var d = '';
+    rows.forEach(function (row2) {
+      var w = row2.right - row2.left;
+      var f = Math.max(0, Math.min(w, target - acc));
+      acc += w;
+      if (f > 0) {
+        d += 'M' + (row2.left - box.left).toFixed(1) + ' ' + (row2.top - box.top - 2).toFixed(1) + 'h' + f.toFixed(1) + 'v' + (row2.bottom - row2.top + 4).toFixed(1) + 'h-' + f.toFixed(1) + 'z';
+      }
+    });
+    over.style.clipPath = d ? "path('" + d + "')" : 'inset(0 100% 0 0)';
+  }
+
+  /** Every frame: the poster leaves once the video plays; the sweep follows the video's own clock. */
+  function frameLoop() {
+    requestAnimationFrame(frameLoop);
+    var card = cur();
+    var h = card && st.handles[card.slug];
+    var playing = !!(h && h.player && h.player.isPlaying());
+    if (playing && !h.vw.classList.contains('playing') && performance.now() - h.seekAt > 900) h.vw.classList.add('playing');
+    var on = playing && !reduced() && !st.sheet && card.type === 'line' && !!sweep.node && sweep.node.isConnected;
+    if (!on) {
+      if (sweep.on) setSweeping(false);
+      return;
+    }
+    if (!sweep.on) setSweeping(true);
+    var p = sweepFraction(card, h);
+    if (p >= 0.999) {
+      sweep.node.querySelector('.sw-over').style.clipPath = 'none';
+      sweep.last = 1;
+      return;
+    }
+    if (Math.abs(p - sweep.last) < 0.002 && !st.busy) return;
+    sweep.last = p;
+    sweepApply(p);
   }
 
   // ---- showing cards ----
@@ -788,7 +953,7 @@
     var node = renderCard(cur(), st.pos);
     if (st.el.parentNode) st.el.parentNode.replaceChild(node, st.el);
     st.el = node;
-    layoutGlosses(node);
+    sweepAttach(node);
     syncRail();
   }
 
@@ -800,7 +965,7 @@
     var node = renderCard(card, newPos);
     st.el = node;
     el.viewport.appendChild(node);
-    layoutGlosses(node);
+    sweepAttach(node);
     var animate = !!old && dir !== 0 && !reduced();
 
     // the video is already seeking while the card slides in
@@ -834,6 +999,17 @@
     }
     out.onfinish = once;
     setTimeout(once, SLIDE_MS + 120);
+  }
+
+  /** Put a card at index `at`; the per-card state of every later card moves with it. */
+  function insertCard(at, card) {
+    var moved = {};
+    Object.keys(st.cardState).forEach(function (key) {
+      var n = Number(key);
+      moved[n >= at ? n + 1 : n] = st.cardState[key];
+    });
+    st.cardState = moved;
+    st.cards.splice(at, 0, card);
   }
 
   function appendBatch() {
@@ -891,10 +1067,13 @@
         return;
       }
       show(0, 0);
+      loadAllSongs();
     });
   }
 
   // ---- the word bubble ----
+
+  var RAIL_ZONE = 72; // the rail and its margin, on the card's right: the bubble stays left of it
 
   function pieceAt(pos, idx) {
     var card = st.cards[pos];
@@ -904,30 +1083,50 @@
   function bubbleButton(piece) {
     var s = U.pieceState(piece, K());
     if (s === 'barred') return '<button type="button" class="bb-save" data-act="save">Save to my words</button>';
-    if (s === 'learning') return '<button type="button" class="bb-save saved" data-act="unsave">Saved</button>';
+    if (s === 'learning') return '<button type="button" class="bb-save saved" data-act="unsave">Saved \u2713</button>';
     return '<button type="button" class="bb-save" disabled>Known</button>';
   }
 
+  /** Three pips: how often a saved word was met again (a clip played to the end, a quiz answered right). */
+  function pipsHtml(wordId) {
+    var n = F.pipCount(st.meets, wordId);
+    var out = '';
+    for (var i = 0; i < F.MEETS_MAX; i++) out += '<i class="' + (i < n ? 'on' : '') + '"></i>';
+    return '<span class="pips' + (st.pulse[wordId] ? ' pulse' : '') + '" role="img" aria-label="' + n + ' of ' + F.MEETS_MAX + ' meetings">' + out + '</span>';
+  }
+
+  function canHear(card) {
+    return !!card && !!SP && SP.available() && !!SP.videoFor(card.slug);
+  }
+
   function bubbleHtml(piece) {
+    var saved = U.pieceState(piece, K()) === 'learning';
+    var card = st.bubble ? st.cards[st.bubble.pos] : null;
     return (
       '<div class="bb-word" lang="ja">' + S.furiganaHtml(piece, true) + '</div>' +
-      (piece.reading ? '<div class="bb-read" lang="ja">' + esc(piece.reading) + '</div>' : '') +
       (piece.gloss ? '<div class="bb-gloss">' + esc(piece.gloss) + '</div>' : '') +
       (piece.sung ? '<div class="bb-sung">Sung as ' + esc(piece.sung) + '</div>' : '') +
-      bubbleButton(piece)
+      (saved ? '<div class="bb-pips">' + pipsHtml(piece.wordId) + '</div>' : '') +
+      '<div class="bb-actions">' + bubbleButton(piece) +
+      (canHear(card) ? '<button type="button" class="bb-hear" data-act="hear"><span aria-hidden="true">\u25B6</span> Hear it</button>' : '') + '</div>'
     );
   }
 
+  /** Above the tapped word (below when there is no room), inside the card, and never over the rail. */
   function placeBubble(anchor) {
     var b = el.bubble;
+    b.style.left = '0px'; // measure at the full width the rules allow, not squeezed by the last position
+    b.style.top = '0px';
     var pr = el.phone.getBoundingClientRect();
     var ar = anchor.getBoundingClientRect();
     var w = b.offsetWidth;
     var h = b.offsetHeight;
+    var maxRight = pr.width - RAIL_ZONE;
     var left = ar.left + ar.width / 2 - pr.left - w / 2;
-    left = Math.max(10, Math.min(pr.width - w - 10, left));
+    left = Math.max(10, Math.min(maxRight - w, left));
     var top = ar.top - pr.top - h - 12;
     if (top < 8) top = ar.bottom - pr.top + 12; // no room above: below the word
+    top = Math.max(8, Math.min(pr.height - h - 8, top));
     b.style.left = left + 'px';
     b.style.top = top + 'px';
   }
@@ -948,12 +1147,14 @@
     el.bubble.hidden = true;
   }
 
+  /** Redraw the open bubble (the word was saved or removed, a pip filled) and keep it on its word. */
   function refreshBubble() {
     if (!st.bubble) return;
     var piece = pieceAt(st.bubble.pos, st.bubble.idx);
     if (!piece) return closeBubble();
-    var old = el.bubble.querySelector('.bb-save');
-    if (old) old.outerHTML = bubbleButton(piece);
+    el.bubble.innerHTML = bubbleHtml(piece);
+    var anchor = st.el && st.el.querySelector('.sw-base .wd[data-p="' + st.bubble.idx + '"]');
+    if (anchor) placeBubble(anchor);
   }
 
   // ---- saving words ----
@@ -968,6 +1169,50 @@
     });
   }
 
+  /**
+   * A small copy of the word flies to the Words button and the badge bumps (+1). Reduce Motion: no flight, the badge just updates.
+   * Call before the save: the card is drawn again by the save and the word's own element goes. Returns true when it flies.
+   */
+  function flyToWords(anchor, text) {
+    if (reduced() || !anchor || !anchor.getBoundingClientRect) return false;
+    var pr = el.phone.getBoundingClientRect();
+    var ar = anchor.getBoundingClientRect();
+    var tr = el.rWords.getBoundingClientRect();
+    if (!tr.width || !ar.width) return false;
+    var node = document.createElement('div');
+    node.className = 'fly';
+    node.lang = 'ja';
+    node.textContent = text;
+    var x0 = ar.left + ar.width / 2 - pr.left;
+    var y0 = ar.top + ar.height / 2 - pr.top;
+    node.style.left = x0 + 'px';
+    node.style.top = y0 + 'px';
+    el.phone.appendChild(node);
+    var dx = tr.left + tr.width / 2 - pr.left - x0;
+    var dy = tr.top + tr.height / 2 - pr.top - y0;
+    st.flyHold++;
+    var landed = false;
+    function land() {
+      if (landed) return;
+      landed = true;
+      if (node.parentNode) node.parentNode.removeChild(node);
+      st.flyHold = Math.max(0, st.flyHold - 1);
+      syncRail();
+      el.rBadge.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(0.2,0.9,0.3,1.3)' });
+    }
+    var a = node.animate(
+      [
+        { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 },
+        { transform: 'translate(-50%, -50%) translate(' + dx * 0.35 + 'px,' + (dy * 0.35 - 28) + 'px) scale(1.15)', opacity: 1, offset: 0.3 },
+        { transform: 'translate(-50%, -50%) translate(' + dx + 'px,' + dy + 'px) scale(0.3)', opacity: 0.25 },
+      ],
+      { duration: 620, easing: 'cubic-bezier(0.45, 0, 0.7, 0.6)' }
+    );
+    a.onfinish = land;
+    setTimeout(land, 900);
+    return true;
+  }
+
   /** Save words to "my words" (learning). The underline turns dotted sage with a small pop and the chime. */
   function saveWords(ids) {
     var k = K();
@@ -976,10 +1221,14 @@
     });
     if (!fresh.length) return [];
     var card = cur();
+    var cs = st.cardState[st.pos];
     fresh.forEach(function (id) {
       if (card) st.savedFrom[id] = card.key; // where it was saved: a Remember card shows it in another line
+      delete st.meets[id]; // a fresh save starts with empty pips
+      if (cs) (cs.savedHere = cs.savedHere || {})[id] = true; // saved on this card: this card is not "met again"
     });
     writeMap(KEY_SAVED, st.savedFrom);
+    writeMap(KEY_MEETS, st.meets);
     fresh.forEach(function (id) {
       S.setTap(id, 'learning'); // onChange re-renders the card
     });
@@ -1029,6 +1278,43 @@
     syncRail();
   }
 
+  // ---- meets: three pips per saved word ----
+
+  /** Give a pip to each id for this card (once per word per card); the pips refresh where they are shown. */
+  function awardMeets(ids, cs) {
+    if (!ids.length) return;
+    cs.met = cs.met || {};
+    ids.forEach(function (id) {
+      cs.met[id] = true;
+    });
+    var r = F.bumpMeets(st.meets, ids);
+    st.meets = r.meets;
+    writeMap(KEY_MEETS, st.meets);
+    if (!r.bumped.length) return;
+    Sfx.pip();
+    popWords(r.bumped);
+    if (r.full.length && !reduced()) {
+      r.full.forEach(function (id) {
+        st.pulse[id] = true;
+      });
+      clearTimeout(st.pulseTimer);
+      st.pulseTimer = setTimeout(function () {
+        st.pulse = {};
+      }, 1400);
+    }
+    refreshBubble();
+    if (st.sheet === 'words') renderWordsSheet();
+  }
+
+  /** The card's clip played to its end (first time on this card): each saved word of the line is met again. */
+  function clipEnded(card) {
+    var pos = st.cards.indexOf(card);
+    var cs = pos >= 0 ? st.cardState[pos] : null;
+    if (!cs || cs.ended) return;
+    cs.ended = true;
+    awardMeets(F.meetIds(card, K(), { kind: 'play', skip: cs.savedHere, done: cs.met }), cs);
+  }
+
   // ---- sheets: my words, timing ----
 
   function openSheet(kind) {
@@ -1036,8 +1322,10 @@
     st.sheet = kind;
     el.mscrim.hidden = false;
     el.msheet.hidden = false;
-    if (kind === 'words') renderWordsSheet();
-    else renderTimingSheet();
+    if (kind === 'words') {
+      renderWordsSheet();
+      loadAllSongs(); // a word kept in C may be in a song not loaded here yet
+    } else renderTimingSheet();
     if (!reduced()) el.msheet.animate([{ transform: 'translateY(100%)' }, { transform: 'translateY(0)' }], { duration: 260, easing: 'ease-out' });
   }
 
@@ -1055,9 +1343,11 @@
       .map(function (e) {
         var p = e.piece;
         var det = [p.reading, p.gloss].filter(Boolean).map(esc).join(' &middot; ');
+        var song = st.songs[e.slug];
         return (
           '<li class="wrow"><div class="wmain"><div class="wsurf" lang="ja">' + S.furiganaHtml(p, true) + '</div>' +
-          '<div class="wgloss">' + det + '</div><div class="wline" lang="ja">' + esc(e.line.text || '') + '</div></div>' +
+          '<div class="wgloss">' + det + '</div><div class="wline" lang="ja">' + esc(e.line.text || '') + '</div>' +
+          '<div class="wmeta"><span class="wsong">' + esc(song ? songTitle(song) : e.slug) + '</span>' + pipsHtml(e.wordId) + '</div></div>' +
           '<button type="button" class="wbtn" data-act="play" data-w="' + esc(e.wordId) + '" aria-label="Play this line"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 6l16 10-16 10z"></path></svg></button>' +
           '<button type="button" class="wbtn" data-act="remove" data-w="' + esc(e.wordId) + '" aria-label="Remove ' + esc(p.surface) + '"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 8l16 16M24 8L8 24"></path></svg></button></li>'
         );
@@ -1085,7 +1375,7 @@
     })[0];
     if (!e) return;
     closeSheet();
-    st.cards.splice(st.pos + 1, 0, { type: 'line', slug: e.slug, line: e.line, key: e.key, why: 'jump' });
+    insertCard(st.pos + 1, { type: 'line', slug: e.slug, line: e.line, key: e.key, why: 'jump' });
     go(1);
   }
 
@@ -1109,7 +1399,7 @@
     } else {
       // it comes back soon: another line with the word, five cards on
       var again = F.makeRemember(chosenSongs(), K(), id, { savedFrom: st.savedFrom, avoidKey: card.key });
-      if (again) st.cards.splice(Math.min(st.pos + 5, st.cards.length), 0, again);
+      if (again) insertCard(Math.min(st.pos + 5, st.cards.length), again);
       Sfx.tick();
     }
     go(1);
@@ -1121,16 +1411,17 @@
     var card = cur();
     var cs = st.cardState[st.pos];
     if (!card || card.type !== 'quiz' || !cs || cs.answered || st.busy || !card.choices[index]) return;
-    var right = String(card.choices[index].wordId) === String(card.answerPiece.wordId);
+    var right = isRightChoice(card, card.choices[index]);
     cs.picked = index;
     cs.answered = right ? 'right' : 'wrong';
     if (right) {
       Sfx.chime();
       say('Right');
+      awardMeets(F.meetIds(card, K(), { kind: 'quiz', right: true, skip: cs.savedHere, done: cs.met }), cs);
     } else {
       Sfx.thunk();
       say('Not that one');
-      playCard(card); // the line once more, so the learner hears the answer
+      if (card.kind !== 'meaning') playCard(card); // the line once more, so the learner hears the answer
     }
     rerender();
   }
@@ -1152,7 +1443,17 @@
         rememberAct(t.getAttribute('data-act'));
       } else if (t.hasAttribute('data-p')) {
         var idx = Number(t.getAttribute('data-p'));
-        if (st.bubble && st.bubble.pos === st.pos && st.bubble.idx === idx) closeBubble();
+        var now = performance.now();
+        var again = st.lastTap && st.lastTap.pos === st.pos && st.lastTap.idx === idx && now - st.lastTap.at < DOUBLE_TAP_MS;
+        st.lastTap = { pos: st.pos, idx: idx, at: now };
+        var tapped = pieceAt(st.pos, idx);
+        if (again && tapped && K()(tapped.wordId) === 'new') {
+          // the reels "like": a second tap saves the word, the bubble goes, a copy of the word flies to Words
+          st.lastTap = null;
+          closeBubble();
+          flyToWords(t, tapped.surface);
+          saveWords([tapped.wordId]);
+        } else if (st.bubble && st.bubble.pos === st.pos && st.bubble.idx === idx) closeBubble();
         else openBubble(st.pos, idx, t);
       }
       return;
@@ -1180,6 +1481,8 @@
     } else if (act === 'unsave') {
       unsaveWords([st.bubble.wordId]);
       refreshBubble();
+    } else if (act === 'hear') {
+      replay();
     }
   });
 
@@ -1297,8 +1600,10 @@
   el.reset.addEventListener('click', function () {
     st.review = {};
     st.savedFrom = {};
+    st.meets = {};
     writeMap(KEY_REVIEW, st.review);
     writeMap(KEY_SAVED, st.savedFrom);
+    writeMap(KEY_MEETS, st.meets);
     closeSheet();
     S.reset();
     startFeed();
@@ -1389,6 +1694,13 @@
   el.furi.checked = st.furi;
   el.drawer.inert = true;
   syncRail();
+
+  requestAnimationFrame(frameLoop);
+  window.addEventListener('resize', function () {
+    sweep.last = -1;
+    var b = st.bubble && st.el && st.el.querySelector('.sw-base .wd[data-p="' + st.bubble.idx + '"]');
+    if (b) placeBubble(b);
+  });
 
   S.loadList()
     .then(function (list) {

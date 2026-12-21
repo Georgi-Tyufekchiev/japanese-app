@@ -20,11 +20,13 @@
     best: 'songsproto.v1.c.best.',
     volume: 'songsproto.v1.volume',
   };
-  var MODES = ['read', 'meaning', 'listen'];
+  var MODES = ['read', 'meaning', 'listen', 'mix'];
+  var MODE_LABEL = { read: 'Read', meaning: 'Meaning', listen: 'Listen', mix: 'Mix' };
   var MODE_NOTE = {
     read: 'Pick the missing word',
     meaning: 'Pick the Japanese for the meaning',
     listen: 'Catch the line by ear',
+    mix: 'Read, Meaning and Listen in turn',
   };
 
   // ---- small storage helpers (file:// can block localStorage) ----
@@ -67,9 +69,16 @@
     playerReady: false,
     unsub: null,
     mediaToken: 0,
-    phase: 'idle', // 'idle' | 'running' | 'ended'
+    phase: 'idle', // 'idle' | 'running' | 'review' | 'ended'
     seed: 1,
-    L: {}, // line index -> { visited, misses, gaps: [{ pi, status, judgement, retry }] }
+    retry: false, // this round is "Retry my misses": only the lines whose gaps were missed
+    lastJump: 0,
+    sheet: false, // the settings sheet is open
+    sheetPaused: false,
+    mediaNote: '',
+    answeredAt: {}, // wordId -> the line it was first answered in (this round); a later line echoes it
+    echoed: {}, // 'li:pi' -> true once its +echo was paid
+    L: {}, // line index -> { visited, misses, type, gaps: [{ pi, status, judgement, retry }] }
     total: 0,
     firstGapLine: -1,
     lastGapLine: -1,
@@ -193,24 +202,35 @@
     S.paused = false;
   }
 
-  function prepare(seed) {
+  /** The type a line asks in Mix mode (Read / Meaning / Listen); without a video there is no Listen. */
+  function mixAllowed() {
+    return S.mode === 'video' ? ['read', 'meaning', 'listen'] : ['read', 'meaning'];
+  }
+
+  /** `retry`: { plan: { li: [pi] }, types: { li: type } } from the last round's misses, or null for a full round. */
+  function prepare(seed, retry) {
     clearTimers();
     S.seed = seed;
+    S.retry = !!retry;
     var know = Shared.knowledge();
-    var map = G.chooseGaps(S.song, know, { level: S.level, seed: seed });
+    var map = retry ? retry.plan : G.chooseGaps(S.song, know, { level: S.level, seed: seed });
+    var order = Object.keys(map)
+      .map(Number)
+      .sort(function (a, b) {
+        return a - b;
+      });
+    var mix = G.mixTypes(order.length, seed, mixAllowed());
     S.L = {};
     S.total = 0;
     S.firstGapLine = -1;
     S.lastGapLine = -1;
-    Object.keys(map)
-      .map(Number)
-      .sort(function (a, b) {
-        return a - b;
-      })
-      .forEach(function (li) {
+    S.answeredAt = {};
+    S.echoed = {};
+    order.forEach(function (li, at) {
         S.L[li] = {
           visited: false,
           misses: 0,
+          type: retry && retry.types && retry.types[li] ? retry.types[li] : mix[at],
           gaps: map[li].map(function (pi) {
             return { pi: pi, status: null, judgement: null, retry: false };
           }),
@@ -220,7 +240,7 @@
         S.total += map[li].length;
         if (S.firstGapLine < 0) S.firstGapLine = li;
         S.lastGapLine = li;
-      });
+    });
     S.active = null;
     S.waiting = false;
     S.cur = S.firstGapLine;
@@ -253,6 +273,7 @@
     var L = S.L[li];
     if (!L || L.visited) return;
     L.visited = true;
+    if (S.retry) return; // a retry round keeps exactly the gaps that were missed
     var planned = L.gaps.map(function (g) {
       return g.pi;
     });
@@ -278,7 +299,7 @@
           li: S.cur,
           gap: gap,
           piece: piece,
-          choices: G.choicesFor(S.song, piece, S.seed + ':' + S.cur + ':' + gap.pi),
+          choices: G.choicesFor(S.song, piece, S.seed + ':' + S.cur + ':' + gap.pi, undefined, S.song.lines[S.cur]),
           since: Date.now(),
         };
         return;
@@ -345,9 +366,16 @@
 
   // ---- answering ----
 
+  /** What a line asks: the chosen mode, or in Mix the type the line was given. */
+  function modeOf(li) {
+    if (S.pmode !== 'mix') return S.pmode;
+    var L = S.L[li];
+    return (L && L.type) || 'read';
+  }
+
   /** Listen: the buttons appear at the pause, after the line was sung once. Everything else: from the line's start. */
   function choicesVisible() {
-    return !!S.active && (S.pmode !== 'listen' || S.mode !== 'video' || S.waiting);
+    return !!S.active && (modeOf(S.active.li) !== 'listen' || S.mode !== 'video' || S.waiting);
   }
 
   function fractionNow(li) {
@@ -380,6 +408,7 @@
     var correctIdx = a.choices.findIndex(function (c) {
       return c.correct;
     });
+    if (S.answeredAt[a.piece.wordId] == null) S.answeredAt[a.piece.wordId] = li;
     if (choice.correct) {
       var frac = L.frozen != null ? L.frozen : fractionNow(li);
       var judgement = G.judge(frac, S.waiting);
@@ -434,7 +463,7 @@
 
   /** Wait for me is on, or the mode needs it: in Listen the song must wait so the line can be answered after it was heard. */
   function waitOn() {
-    return S.wait || (S.pmode === 'listen' && S.mode === 'video');
+    return S.wait || (S.mode === 'video' && S.cur >= 0 && modeOf(S.cur) === 'listen');
   }
 
   function onTick(videoSec) {
@@ -472,6 +501,7 @@
       refreshActive();
       changed = true;
     }
+    if (S.retry && !S.waiting && !S.replaying && S.cur >= 0 && !hasOpen(S.cur)) jumpToNextRetry(lyric);
     if (S.lastGapLine >= 0 && S.L[S.lastGapLine].visited && !hasOpen(S.lastGapLine)) {
       var lastEnd = G.lineEnd(S.song, S.lastGapLine);
       if (lastEnd != null && lyric >= lastEnd) {
@@ -480,6 +510,21 @@
       }
     }
     if (changed) renderAll();
+  }
+
+  /** A retry round is short: once a line is done, skip the song ahead to just before the next line with a gap. */
+  function jumpToNextRetry(lyric) {
+    if (!S.player || Date.now() - S.lastJump < 1500) return;
+    var next = -1;
+    Object.keys(S.L).forEach(function (k) {
+      var li = Number(k);
+      if (li > S.cur && !S.L[li].visited && (next < 0 || li < next)) next = li;
+    });
+    if (next < 0) return;
+    var line = S.song.lines[next];
+    if (typeof line.t !== 'number' || line.t - lyric < 4) return;
+    S.lastJump = Date.now();
+    S.player.seek(Math.max(0, SP.videoTime(line.t - 1.5, SP.offset(S.slug))));
   }
 
   // ---- replay: the current line again, as often as wanted ----
@@ -585,18 +630,24 @@
     S.cdTimer = 0;
     soundTick(true);
     if (S.player) {
-      S.player.seek(0);
+      var from = 0;
+      if (S.retry && S.firstGapLine >= 0) {
+        // a retry round starts just before its first line, not at the top of the song
+        from = SP.videoTime(Math.max(0, S.song.lines[S.firstGapLine].t - 1.5), SP.offset(S.slug));
+      }
+      S.player.seek(Math.max(0, from));
       S.player.play();
     }
     renderAll();
   }
 
-  function start() {
+  /** A round: the whole song, or (retry) only the gaps missed in the round before. */
+  function start(retry) {
     if (!canStart()) return;
     if (S.cdTimer) clearTimeout(S.cdTimer);
     audioWake();
     S.shareBefore = G.readableShare(S.song, Shared.knowledge());
-    prepare(Date.now() % 1000000000);
+    prepare(Date.now() % 1000000000, retry || null);
     S.phase = 'running';
     setScore(0, true);
     if (S.mode === 'video' && S.player) {
@@ -619,10 +670,28 @@
     renderAll();
   }
 
-  /** Back to the start screen (a changed song or level, or a restart that stops first). */
+  /** The gaps missed in the round that just ended: { plan, types } for start(), or null when nothing was missed. */
+  function retryOf() {
+    var lineGaps = {};
+    var types = {};
+    Object.keys(S.L).forEach(function (li) {
+      lineGaps[li] = S.L[li].gaps;
+      types[li] = S.L[li].type;
+    });
+    var plan = G.missedPlan(lineGaps);
+    return Object.keys(plan).length ? { plan: plan, types: types } : null;
+  }
+
+  function startRetry() {
+    var retry = retryOf();
+    if (retry) start(retry);
+  }
+
+  /** Back to the start screen (the cross, Back to songs, a changed song or level). */
   function stopGame() {
     if (S.player && S.phase === 'running') S.player.pause();
     S.phase = 'idle';
+    S.sheetPaused = false;
     prepare(1);
     setScore(0, true);
     renderAll();
@@ -638,7 +707,7 @@
     if (S.player) S.player.pause();
     var run = S.run;
     var previous = readBest(S.level);
-    var isBest = G.isNewBest(run.score, previous);
+    var isBest = !S.retry && G.isNewBest(run.score, previous); // a retry round is a part of the song: no best
     if (isBest) lsSet(KEY.best + S.slug + S.level, run.score);
     clearTimers();
     S.waiting = false;
@@ -649,6 +718,7 @@
       accuracy: G.accuracy(run),
       best: isBest ? run.score : previous,
       isBest: isBest,
+      retry: S.retry,
       shareBefore: S.shareBefore,
       shareAfter: 0,
     };
@@ -750,7 +820,7 @@
 
   /** Listen (with the video): the line's text stays hidden until all its gaps are answered. */
   function listenHidden(li, role) {
-    return S.pmode === 'listen' && S.mode === 'video' && lineOpen(li) && (role === 'cur' || role === 'next');
+    return S.mode === 'video' && modeOf(li) === 'listen' && lineOpen(li) && (role === 'cur' || role === 'next');
   }
 
   function lineHtml(li, role) {
@@ -776,26 +846,48 @@
     var open = !!L && lineOpen(li);
     var complete = !!L && !open && role !== 'next';
     var hide = listenHidden(li, role);
-    return line.pieces
-      .map(function (p, pi) {
-        var g = map[pi];
-        var inner;
-        if (g && g.status) {
-          inner = '<span class="gap done ' + g.status + (g.status === 'miss' && S.autoLine === li ? ' hl' : '') + '" data-gap="' + li + ':' + pi + '">' + wordHtml(p) + '</span>';
-        } else if (g && role !== 'prev') {
-          var clue = S.pmode === 'meaning' && role === 'cur' && p.gloss ? '<span class="clue">' + E(G.shortGloss(p.gloss, 18)) + '</span>' : '';
-          inner =
-            '<span class="gap open' + (g === activeGap ? ' active' : '') + (hide ? ' bar' : '') + '" style="--n:' + glyphs(p.surface) + '" role="img" aria-label="blank">' + clue + '</span>';
-        } else if (hide) {
-          // Listen: a soft bar per word; grammar and punctuation stay faintly there so the rhythm shows
-          inner =
-            p.kind === 'word' && p.wordId != null
-              ? '<span class="soft" style="--n:' + glyphs(p.surface) + '" aria-hidden="true"></span>'
-              : '<span class="faint" style="--n:' + glyphs(p.surface) + '" aria-hidden="true">•</span>';
-        } else {
-          inner = wordHtml(p);
-        }
-        return complete ? withGloss(inner, p) : inner;
+    var mode = modeOf(li);
+    var gapPis = L
+      ? L.gaps.map(function (g) {
+          return g.pi;
+        })
+      : [];
+    var echoes = role === 'cur' && S.phase === 'running' && !hide ? G.echoPieces(line, li, S.answeredAt, gapPis) : [];
+    var parts = line.pieces.map(function (p, pi) {
+      var g = map[pi];
+      var inner;
+      if (g && g.status) {
+        inner = '<span class="gap done ' + g.status + (g.status === 'miss' && S.autoLine === li ? ' hl' : '') + '" data-gap="' + li + ':' + pi + '">' + wordHtml(p) + '</span>';
+      } else if (g && role !== 'prev') {
+        var clue = mode === 'meaning' && role === 'cur' && p.gloss ? G.shortGloss(p.gloss, 18) : '';
+        // a zero-width space gives the empty box a baseline, so it sits in the line like a word
+        inner =
+          '<span class="gap open' + (g === activeGap ? ' active' : '') + (hide ? ' bar' : '') + (clue ? ' hasClue' : '') + '" style="--n:' + glyphs(p.surface) + (clue ? ';--c:' + glyphs(clue) : '') + '" role="img" aria-label="blank">&#8203;' +
+          (clue ? '<span class="clue">' + E(clue) + '</span>' : '') + '</span>';
+      } else if (hide) {
+        // Listen: a soft bar per word; grammar and punctuation stay faintly there so the rhythm shows
+        inner =
+          p.kind === 'word' && p.wordId != null
+            ? '<span class="soft" style="--n:' + glyphs(p.surface) + '" aria-hidden="true"></span>'
+            : '<span class="faint" style="--n:' + glyphs(p.surface) + '" aria-hidden="true">•</span>';
+      } else {
+        inner = wordHtml(p);
+        if (echoes.indexOf(pi) >= 0) inner = '<span class="echo" data-echo="' + li + ':' + pi + '">' + inner + '</span>';
+      }
+      return complete ? withGloss(inner, p) : inner;
+    });
+    // a line wraps only between units (a word with the particle or comma after it), never inside a word
+    return G.wrapUnits(line.pieces)
+      .map(function (unit) {
+        return (
+          '<span class="pc">' +
+          unit
+            .map(function (i) {
+              return parts[i];
+            })
+            .join('') +
+          '</span>'
+        );
       })
       .join('');
   }
@@ -843,29 +935,106 @@
   function sweepLoop() {
     requestAnimationFrame(sweepLoop);
     if (S.phase === 'running' && S.mode === 'video' && !reduced()) applySweep();
+    if (S.phase === 'running') echoTick();
   }
 
-  function idleHtml() {
-    var html = '<div class="idle">';
-    if (S.song) {
-      html += '<p class="idleTitle">' + E(S.song.title || S.slug) + '</p>';
-      html += '<p class="idleNote">' + (S.total ? S.total + (S.total === 1 ? ' gap' : ' gaps') + ' · ' + E(MODE_NOTE[S.pmode]) : 'No gaps in this song') + '</p>';
+  // ---- echo: a word answered earlier in the round, met again in a later line ----
+
+  /** 0..100: how much of the current line has been sung (100 in text mode, and while the video waits at the line's end). */
+  function rawProgress() {
+    if (S.mode !== 'video' || !S.player || (S.waiting && !S.replaying)) return 100;
+    var line = S.song.lines[S.cur];
+    var end = G.lineEnd(S.song, S.cur);
+    if (!line || typeof line.t !== 'number' || end == null || !(end > line.t)) return 100;
+    var lyric = SP.lyricTime(S.player.time(), SP.offset(S.slug));
+    return Math.max(0, Math.min(1, (lyric - line.t) / (end - line.t))) * 100;
+  }
+
+  function soundEcho() {
+    tone(1046.5, 0, 0.09, 'sine', 0.45);
+    tone(1568, 0.06, 0.12, 'sine', 0.3);
+  }
+
+  /** The tiny "+echo" rising from the word. Reduce Motion: none (the score still counts). */
+  function floatEcho(el, order) {
+    var box = stageBox();
+    var r = el.getBoundingClientRect();
+    var fly = document.createElement('div');
+    fly.className = 'echoFly';
+    fly.textContent = '+echo';
+    fly.style.left = r.left + r.width / 2 - box.left + 'px';
+    fly.style.top = r.top - box.top - 6 + 'px';
+    fly.style.opacity = '0';
+    $('fx').appendChild(fly);
+    if (!fly.animate) {
+      fly.remove();
+      return;
     }
-    html += '<button type="button" class="btn primary huge" id="start2"' + (canStart() ? '' : ' disabled') + '>Start</button>';
-    var hint = '';
-    if (S.song && S.total > 0 && !canStart()) hint = S.mode === 'video' ? 'Loading the video' : '';
-    html += '<p class="idleHint">' + (hint || 'Enter') + '</p>';
-    html += '</div>';
-    return html;
+    var anim = fly.animate(
+      [
+        { transform: 'translateX(-50%) translateY(4px)', opacity: 0 },
+        { transform: 'translateX(-50%) translateY(-6px)', opacity: 1, offset: 0.2 },
+        { transform: 'translateX(-50%) translateY(-30px)', opacity: 0 },
+      ],
+      { duration: 1000, delay: order * 160, easing: 'ease-out', fill: 'both' },
+    );
+    anim.onfinish = function () {
+      fly.remove();
+    };
+  }
+
+  function fireEcho(key, el, order) {
+    S.echoed[key] = true;
+    G.recordEcho(S.run);
+    soundEcho();
+    setScore(S.run.score, false);
+    $('status').textContent = 'Echo +' + G.ECHO_POINTS;
+    if (!reduced()) floatEcho(el, order);
+  }
+
+  /** Every frame: an echo word whose place the karaoke sweep has passed pays once (+20, combo unchanged). */
+  function echoTick() {
+    if (S.phase !== 'running' || S.cur < 0 || S.countdown > 0 || S.replaying) return;
+    var base = $('curText');
+    if (!base) return;
+    var els = base.querySelectorAll('[data-echo]');
+    if (!els.length) return;
+    var rects = base.getClientRects();
+    var total = 0;
+    var n;
+    for (n = 0; n < rects.length; n++) total += rects[n].width > 1 ? rects[n].width : 0;
+    if (!(total > 0)) return;
+    var p = rawProgress();
+    var order = 0;
+    Array.prototype.forEach.call(els, function (el) {
+      var key = el.getAttribute('data-echo');
+      if (S.echoed[key]) return;
+      var er = el.getBoundingClientRect();
+      var cx = er.left + er.width / 2;
+      var cy = er.top + er.height / 2;
+      var acc = 0;
+      var best = 1e9;
+      var at = 0;
+      for (var k = 0; k < rects.length; k++) {
+        var r = rects[k];
+        if (r.width <= 1) continue;
+        var d = cy < r.top ? r.top - cy : cy > r.bottom ? cy - r.bottom : 0;
+        if (d < best) {
+          best = d;
+          at = acc + Math.max(0, Math.min(r.width, cx - r.left));
+        }
+        acc += r.width;
+      }
+      if (p >= (at / total) * 100) fireEcho(key, el, order++);
+    });
   }
 
   function renderLyrics() {
+    if (S.phase === 'idle') return;
     var cur = S.cur;
     var n = S.song ? S.song.lines.length : 0;
     var html;
-    if (S.phase === 'idle') {
-      html = idleHtml();
-    } else if (S.phase === 'review' && S.review) {
+    if (S.phase === 'review' && S.review) {
       html = reviewHtml();
     } else {
       var prev = cur > 0 ? cur - 1 : -1;
@@ -873,7 +1042,12 @@
       if (cur < 0 && n) next = 0;
       var complete = cur >= 0 && !!S.L[cur] && !lineOpen(cur);
       var plain = complete || (cur >= 0 && !!S.L[cur] && listenHidden(cur, 'cur'));
-      html = '<p class="line prev" lang="ja">' + (prev >= 0 ? lineHtml(prev, 'prev') : '') + '</p>';
+      html = '';
+      if (S.pmode === 'mix') {
+        var type = cur >= 0 && S.L[cur] ? modeOf(cur) : '';
+        html += '<p class="tagRow">' + (type ? '<span class="typeTag t-' + type + '">' + E(MODE_LABEL[type]) + '</span>' : '') + '</p>';
+      }
+      html += '<p class="line prev" lang="ja">' + (prev >= 0 ? lineHtml(prev, 'prev') : '') + '</p>';
       html += '<div class="line cur" id="curLine" lang="ja"><span class="flash" aria-hidden="true"></span>';
       if (cur >= 0) {
         var inner = lineHtml(cur, 'cur');
@@ -916,6 +1090,7 @@
           else if (k === src.correct && !src.ok) cls += ' lit';
           else cls += ' dim';
         }
+        if (glyphs(c.surface) >= 6) cls += ' long';
         html +=
           '<button type="button" class="' + cls + '" data-choice="' + k + '" aria-keyshortcuts="' + (k + 1) + '"' + (S.reveal ? ' tabindex="-1"' : '') + '>' +
           '<span class="num">' + (k + 1) + '</span>' +
@@ -969,14 +1144,19 @@
     ids.forEach(function (id) {
       var w = S.wordLog[id];
       var p = w.piece;
-      var kept = S.kept[id] || know(p.wordId) !== 'new';
+      // one pool with the reels: a word already 'learning' (saved there, kept earlier or just got right) is Saved, not Keep
+      var st = know(p.wordId);
+      var act =
+        st === 'new'
+          ? '<button type="button" class="btn small" data-keep="' + E(p.wordId) + '">Keep</button>'
+          : '<span class="savedTag">' + (st === 'learning' ? 'Saved' : 'Known') + '</span>';
       html +=
         '<li class="wc ' + (w.got ? 'got' : 'lost') + '">' +
         '<span class="mark" role="img" aria-label="' + (w.got ? 'Got it' : 'Missed') + '"></span>' +
         '<span class="mw" lang="ja">' + Shared.furiganaHtml(p, true) + '</span>' +
-        '<span class="mr" lang="ja">' + E(p.reading || '') + '</span>' +
-        '<span class="mg">' + E(G.shortGloss(p.gloss, 40)) + (w.reviewed ? ' <span class="rvTick" role="img" aria-label="Right in the review">&#10003;</span>' : '') + '</span>' +
-        '<button type="button" class="btn small" data-keep="' + E(p.wordId) + '"' + (kept ? ' disabled' : '') + '>' + (kept ? 'Kept' : 'Keep') + '</button></li>';
+        '<span class="wm"><span class="mr" lang="ja">' + E(p.reading || '') + '</span>' +
+        '<span class="mg">' + E(G.shortGloss(p.gloss, 40)) + (w.reviewed ? ' <span class="rvTick" role="img" aria-label="Right in the review">&#10003;</span>' : '') + '</span></span>' +
+        act + '</li>';
     });
     return html;
   }
@@ -1004,15 +1184,19 @@
     html += '</div>';
     html += '<div class="endScore"><span id="endScore" class="endScoreN">' + (first ? '0' : E(run.score.toLocaleString('en-US'))) + '</span>';
     if (e.isBest) html += '<span class="newBest">New best</span>';
-    else html += '<span class="bestOld">Best ' + E(e.best.toLocaleString('en-US')) + '</span>';
+    else if (!e.retry) html += '<span class="bestOld">Best ' + E(e.best.toLocaleString('en-US')) + '</span>';
     html += '</div>';
     html += '<dl class="stats">';
     html += '<div><dt>Max combo</dt><dd>x' + E(run.maxCombo) + '</dd></div>';
     html += '<div><dt>Accuracy</dt><dd>' + E(e.accuracy) + '%</dd></div>';
     html += '<div><dt>Readable</dt><dd><span id="shareFrom">' + E(e.shareBefore) + '%</span><span class="arrow" aria-hidden="true"> → </span><span id="shareTo">' + E(shareFrom) + '%</span></dd></div>';
     html += '</dl>';
-    html += '<p class="counts"><span class="cPerfect">Perfect ' + run.perfect + '</span><span class="cGreat">Great ' + run.great + '</span><span class="cGood">Good ' + run.good + '</span><span class="cMiss">Miss ' + run.miss + '</span></p>';
-    html += '<button type="button" class="btn primary huge" id="again">Again</button>';
+    html += '<p class="counts"><span class="cPerfect">Perfect ' + run.perfect + '</span><span class="cGreat">Great ' + run.great + '</span><span class="cGood">Good ' + run.good + '</span><span class="cMiss">Miss ' + run.miss + '</span>';
+    if (run.echo) html += '<span class="cEcho">Echo ' + run.echo + '</span>';
+    html += '</p>';
+    html += '<div class="endActs"><button type="button" class="btn primary big" id="again">Play again</button>';
+    if (run.miss > 0 && retryOf()) html += '<button type="button" class="btn big" id="retry">Retry my misses</button>';
+    html += '<button type="button" class="link" id="back">Back to songs</button></div>';
     if (S.wordOrder.length) {
       html += '<div class="wordsHead"><h2 class="h2">Words from this song</h2>';
       html += '<button type="button" class="btn small" id="keepAll"' + (anyKeepable() ? '' : ' disabled') + '>Keep all</button></div>';
@@ -1020,9 +1204,13 @@
     }
     html += '</div>';
     var host = $('end');
+    var listEl = host.querySelector('.words');
     var scroll = host.scrollTop;
+    var listScroll = listEl ? listEl.scrollTop : 0;
     host.innerHTML = html;
     host.scrollTop = scroll;
+    var listNew = host.querySelector('.words');
+    if (listNew && !first) listNew.scrollTop = listScroll;
     if (first) {
       countTo($('endScore'), 0, run.score, 1000);
       countTo($('shareTo'), e.shareBefore, shareNow, 1100, '%');
@@ -1089,6 +1277,7 @@
     var run = S.run;
     var fever = S.phase === 'running' && run.combo >= G.FEVER_AT;
     $('stage').classList.toggle('fever', fever);
+    $('topbar').classList.toggle('isFever', fever);
     $('stage').setAttribute('data-phase', S.phase);
     $('comboN').textContent = 'x' + run.combo;
     $('comboLine').style.visibility = run.combo > 0 && S.phase === 'running' ? 'visible' : 'hidden';
@@ -1105,6 +1294,30 @@
     $(id).setAttribute('aria-checked', on ? 'true' : 'false');
   }
 
+  var lastCardsHtml = '';
+  /** The songs as big cards: title, artist, whether it has a video, the best score and (for the chosen one) its gaps. */
+  function renderCards() {
+    var html = S.list
+      .map(function (s) {
+        var sel = s.slug === S.slug;
+        var hasVideo = !!(SP && SP.videoFor && SP.videoFor(s.slug));
+        var best = parseInt(lsGet(KEY.best + s.slug + S.level), 10);
+        var meta = hasVideo ? '<span class="chip vid">Video</span>' : '<span class="chip">No video</span>';
+        if (s.artist) meta += '<span>' + E(s.artist) + '</span>';
+        if (sel && S.song && S.total > 0) meta += '<span>' + S.total + (S.total === 1 ? ' gap' : ' gaps') + '</span>';
+        if (best > 0) meta += '<span>Best ' + E(best.toLocaleString('en-US')) + '</span>';
+        return (
+          '<button type="button" class="card" role="radio" aria-checked="' + (sel ? 'true' : 'false') + '" data-song="' + E(s.slug) + '">' +
+          '<span class="cardTitle">' + E(s.title || s.slug) + '</span><span class="cardMeta">' + meta + '</span></button>'
+        );
+      })
+      .join('');
+    if (html !== lastCardsHtml) {
+      $('cards').innerHTML = html;
+      lastCardsHtml = html;
+    }
+  }
+
   function renderControls() {
     setPressed('wait', S.wait);
     setPressed('furi', S.furigana);
@@ -1115,10 +1328,25 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-pmode]'), function (b) {
       b.setAttribute('aria-checked', b.getAttribute('data-pmode') === S.pmode ? 'true' : 'false');
     });
+    $('modeHint').textContent = MODE_NOTE[S.pmode];
     var start = $('start');
-    start.textContent = S.phase === 'running' ? 'Restart' : 'Start';
     start.disabled = !canStart();
-    start.classList.toggle('primary', S.phase !== 'ended');
+    var hint = '';
+    if (!S.song) hint = S.mediaNote;
+    else if (!S.total) hint = 'No gaps in this song';
+    else if (S.mode === 'video' && !S.playerReady) hint = 'Loading the video';
+    else if (S.mode === 'text') hint = S.mediaNote || 'Text only';
+    $('idleHint').textContent = hint;
+    renderCards();
+    var idle = S.phase === 'idle';
+    $('app').setAttribute('data-screen', idle ? 'start' : 'play');
+    document.documentElement.classList.toggle('inplay', !idle);
+    var play = $('playScr');
+    play.setAttribute('data-phase', S.phase);
+    play.classList.toggle('novideo', !idle && S.mode !== 'video');
+    $('tbTitle').textContent = S.song ? S.song.title || S.slug : '';
+    $('timingSec').hidden = S.mode !== 'video';
+    $('sheet').hidden = !S.sheet;
   }
 
   function renderAll() {
@@ -1129,7 +1357,7 @@
     var rb = $('replay');
     rb.hidden = !(S.phase === 'running' && S.mode === 'video' && S.cur >= 0 && !(S.countdown > 0));
     rb.disabled = S.replaying;
-    if (!ended) {
+    if (!ended && S.phase !== 'idle') {
       renderLyrics();
       renderChoices();
     }
@@ -1281,28 +1509,6 @@
     S.playerReady = false;
   }
 
-  function quietBox(box, text, withLink) {
-    box.innerHTML = '';
-    $('offset').innerHTML = '';
-    var wrap = document.createElement('div');
-    wrap.className = 'quiet';
-    if (text) {
-      var p = document.createElement('p');
-      p.textContent = text;
-      wrap.appendChild(p);
-    }
-    if (withLink && SP && SP.linkField) {
-      mountPart(
-        wrap,
-        SP.linkField(S.slug, function () {
-          if (S.phase !== 'idle') stopGame();
-          setupMedia();
-        }),
-      );
-    }
-    box.appendChild(wrap);
-  }
-
   function onPlayerState(token, state) {
     if (token !== S.mediaToken) return;
     if (state === 0 && S.phase === 'running') {
@@ -1319,27 +1525,48 @@
     }
   }
 
+  /** The video could not play: back to text, with a short note for the start screen. */
+  function mediaFailed(box, note) {
+    destroyPlayer();
+    if (S.phase === 'running') stopGame();
+    box.innerHTML = '';
+    S.mode = 'text';
+    S.mediaNote = note;
+    renderAll();
+  }
+
   function setupMedia() {
     destroyPlayer();
     var box = $('videoBox');
     var offsetHost = $('offset');
+    var linkHost = $('linkHost');
     box.innerHTML = '';
     offsetHost.innerHTML = '';
+    linkHost.innerHTML = '';
     S.mode = 'text';
+    S.mediaNote = '';
     if (!SP) {
-      quietBox(box, 'Text mode', false);
+      S.mediaNote = 'Text only';
       renderAll();
       return;
     }
     if (!SP.available()) {
-      quietBox(box, '', false);
-      mountPart(box.firstChild, SP.notServedNote());
+      mountPart(linkHost, SP.notServedNote());
+      S.mediaNote = 'Text only';
       renderAll();
       return;
     }
+    // the video link and the timing live in the settings sheet (the gear)
+    mountPart(
+      linkHost,
+      SP.linkField(S.slug, function () {
+        if (S.phase !== 'idle') stopGame();
+        setupMedia();
+      }),
+    );
     var id = SP.videoFor(S.slug);
     if (!id) {
-      quietBox(box, 'Text mode', true);
+      S.mediaNote = 'Text only';
       renderAll();
       return;
     }
@@ -1349,16 +1576,13 @@
     holder.className = 'videoHost';
     box.appendChild(holder);
     SP.mount(holder, id, {
+      controls: false, // no YouTube bar or title over the video when it pauses for an answer
       onState: function (state) {
         onPlayerState(token, state);
       },
       onError: function (code) {
         if (token !== S.mediaToken) return;
-        destroyPlayer();
-        if (S.phase === 'running') stopGame();
-        quietBox(box, code === 'no-embed' ? 'This video cannot be embedded.' : 'The video did not load.', true);
-        S.mode = 'text';
-        renderAll();
+        mediaFailed(box, code === 'no-embed' ? 'This video cannot be embedded' : 'The video did not load');
       },
     }).then(function (player) {
       if (token !== S.mediaToken) {
@@ -1372,10 +1596,7 @@
       renderAll();
     }).catch(function () {
       if (token !== S.mediaToken) return;
-      destroyPlayer();
-      quietBox(box, 'The video did not load.', true);
-      S.mode = 'text';
-      renderAll();
+      mediaFailed(box, 'The video did not load');
     });
     mountPart(
       offsetHost,
@@ -1392,19 +1613,6 @@
         },
       ),
     );
-    var details = document.createElement('details');
-    details.className = 'linkMore';
-    var summary = document.createElement('summary');
-    summary.textContent = 'Video link';
-    details.appendChild(summary);
-    mountPart(
-      details,
-      SP.linkField(S.slug, function () {
-        if (S.phase !== 'idle') stopGame();
-        setupMedia();
-      }),
-    );
-    offsetHost.appendChild(details);
     renderAll();
   }
 
@@ -1413,6 +1621,8 @@
   function loadSongBySlug(slug) {
     stopPlayerOnly();
     S.slug = slug;
+    S.song = null;
+    S.total = 0;
     lsSet(KEY.song, slug);
     return Shared.loadSong(slug).then(
       function (song) {
@@ -1424,8 +1634,9 @@
         setupMedia();
       },
       function (err) {
-        $('lyr').innerHTML = '<p class="status miss">' + E(err && err.message ? err.message : 'Could not load the song') + '</p>';
-        lastLyrHtml = '';
+        S.mediaNote = err && err.message ? err.message : 'Could not load the song';
+        S.mode = 'text';
+        renderAll();
       },
     );
   }
@@ -1438,38 +1649,89 @@
 
   // ---- shell ----
 
+  var ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  var ICON_GEAR =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.6"/>' +
+    '<path d="M12 2.6v2.4M12 19v2.4M2.6 12H5M19 12h2.4M5.4 5.4l1.7 1.7M16.9 16.9l1.7 1.7M5.4 18.6l1.7-1.7M16.9 7.1l1.7-1.7"/></svg>';
+
   function shell() {
+    var modes = MODES.map(function (m) {
+      return '<button type="button" role="radio" data-pmode="' + m + '" aria-keyshortcuts="M">' + MODE_LABEL[m] + '</button>';
+    }).join('');
     $('app').innerHTML =
-      '<header class="bar">' +
-      '<label class="field"><span>Song</span><select id="song"></select></label>' +
-      '<div class="grp"><span class="lab">Level</span><div class="seg" role="radiogroup" aria-label="Level">' +
+      // ---- start screen: songs, mode, level, one Play button ----
+      '<section class="scr startScr" id="startScr">' +
+      '<header class="stHead"><h1 class="stTitle">Gap game</h1>' +
+      '<button type="button" class="iconBtn" data-act="gear" aria-label="Settings">' + ICON_GEAR + '</button></header>' +
+      '<div class="stBody">' +
+      '<div class="cards" id="cards" role="radiogroup" aria-label="Song"></div>' +
+      '<div><div class="seg" role="radiogroup" aria-label="Mode">' + modes + '</div><p class="modeHint" id="modeHint"></p></div>' +
+      '<div class="seg" role="radiogroup" aria-label="Level">' +
       '<button type="button" role="radio" data-level="one" aria-keyshortcuts="L">One</button>' +
-      '<button type="button" role="radio" data-level="all" aria-keyshortcuts="L">All</button></div></div>' +
-      '<div class="grp"><span class="lab">Mode</span><div class="seg" role="radiogroup" aria-label="Mode">' +
-      '<button type="button" role="radio" data-pmode="read" aria-keyshortcuts="M">Read</button>' +
-      '<button type="button" role="radio" data-pmode="meaning" aria-keyshortcuts="M">Meaning</button>' +
-      '<button type="button" role="radio" data-pmode="listen" aria-keyshortcuts="M">Listen</button></div></div>' +
-      '<div class="grp">' +
-      '<button type="button" class="tog" id="wait" role="switch" aria-keyshortcuts="W"><span class="box"></span>Wait for me</button>' +
-      '<button type="button" class="tog" id="furi" role="switch" aria-keyshortcuts="F"><span class="box"></span>Furigana</button>' +
-      '<button type="button" class="tog" id="sound" role="switch" aria-keyshortcuts="S"><span class="box"></span>Sound effects</button>' +
-      '<label class="vol"><span>Video volume</span><input type="range" id="vol" min="0" max="100" step="1" aria-label="Video volume"></label></div>' +
-      '<button type="button" class="btn primary" id="start" aria-keyshortcuts="Enter">Start</button>' +
-      '<button type="button" class="link" id="reset">Reset</button>' +
-      '<details class="keys"><summary>Keys</summary><p>1–4 answer · R replay · Space pause · Enter start, next or skip the card · → next line · ↓ skip line · M mode · W wait · F furigana · L level · S sound effects</p></details>' +
-      '</header>' +
-      '<div class="cols">' +
-      '<section class="left"><div class="videoWrap"><div id="videoBox" class="videoBox"></div><div id="cdown" class="cdown" hidden aria-live="assertive"></div></div><div id="offset" class="offsetBox"></div></section>' +
+      '<button type="button" role="radio" data-level="all" aria-keyshortcuts="L">All</button></div>' +
+      '</div>' +
+      '<footer class="stFoot"><button type="button" class="btn primary playBtn" id="start" aria-keyshortcuts="Enter">Play</button><p class="idleHint" id="idleHint"></p></footer>' +
+      '</section>' +
+      // ---- play screen: exactly the viewport ----
+      '<section class="scr playScr" id="playScr" data-phase="idle">' +
+      '<header class="topbar" id="topbar">' +
+      '<button type="button" class="iconBtn" data-act="back" aria-label="Back to songs">' + ICON_X + '</button>' +
+      '<p class="tbTitle" id="tbTitle"></p><span id="feverTag" class="feverTag" hidden>Fever</span>' +
+      '<div class="tbScore"><span class="score" id="score">0</span><span class="comboLine" id="comboLine"><span id="comboN" class="comboN">x0</span> combo</span></div>' +
+      '<button type="button" class="iconBtn" data-act="gear" aria-label="Settings">' + ICON_GEAR + '</button></header>' +
+      '<div class="playBody">' +
+      '<div class="videoWrap" id="videoWrap"><div id="videoBox" class="videoBox"></div><div id="cdown" class="cdown" hidden aria-live="assertive"></div></div>' +
       '<section class="stage" id="stage" data-phase="idle">' +
-      '<div class="hud"><div class="hudL"><span id="feverTag" class="feverTag" hidden>Fever</span></div>' +
-      '<div class="hudR"><div class="score" id="score">0</div><div class="comboLine" id="comboLine"><span id="comboN" class="comboN">x0</span> combo</div></div></div>' +
       '<div class="mid"><div class="lyr" id="lyr"></div><div class="under" id="choices"></div>' +
       '<button type="button" class="btn big replay" id="replay" hidden aria-keyshortcuts="R">Replay line <kbd>R</kbd></button></div>' +
       '<div class="endHost" id="end" hidden></div>' +
       '<div class="fx" id="fx" aria-hidden="true"></div>' +
       '<div class="ov pausedOv" id="paused" hidden><span class="pausedWord">Paused</span><span class="pausedHint">Space</span></div>' +
       '<p class="sr" id="status" role="status"></p>' +
-      '</section></div>';
+      '</section></div></section>' +
+      // ---- settings sheet ----
+      '<div class="sheetWrap" id="sheet" hidden><div class="sheetBack" data-act="closeSheet"></div>' +
+      '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="shGrab"></div>' +
+      '<div class="shHead"><h2 id="shTitle">Settings</h2><button type="button" class="link" data-act="closeSheet" id="shDone">Done</button></div>' +
+      '<div class="shBody">' +
+      '<button type="button" class="row" id="wait" role="switch" aria-keyshortcuts="W"><span>Wait for me</span><span class="sw"></span></button>' +
+      '<button type="button" class="row" id="furi" role="switch" aria-keyshortcuts="F"><span>Furigana</span><span class="sw"></span></button>' +
+      '<button type="button" class="row" id="sound" role="switch" aria-keyshortcuts="S"><span>Sound effects</span><span class="sw"></span></button>' +
+      '<label class="row vol"><span>Video volume</span><input type="range" id="vol" min="0" max="100" step="1" aria-label="Video volume"></label>' +
+      '<div id="timingSec" hidden><h3 class="shSec">Timing</h3><div id="offset"></div></div>' +
+      '<h3 class="shSec">Video link</h3><div id="linkHost"></div>' +
+      '<div class="keysRow"><b>Keys</b><span>1–4 answer · R replay · Space pause · Enter start, next or skip the card</span>' +
+      '<span>→ next line · ↓ skip line · M mode · W wait · F furigana · L level · S sound</span></div>' +
+      '<div class="shFoot"><button type="button" class="link" id="reset">Reset</button></div>' +
+      '</div></div></div>';
+  }
+
+  var sheetOpener = null;
+
+  function openSheet(opener) {
+    if (S.sheet) return;
+    S.sheet = true;
+    sheetOpener = opener || null;
+    // the song waits while the settings are open
+    if (S.phase === 'running' && S.mode === 'video' && S.player && S.player.isPlaying() && !S.waiting && !S.replaying && !(S.countdown > 0)) {
+      S.sheetPaused = true;
+      S.player.pause();
+    }
+    renderAll();
+    var first = document.querySelector('#sheet #wait');
+    if (first) first.focus();
+  }
+
+  function closeSheet() {
+    if (!S.sheet) return;
+    S.sheet = false;
+    if (S.sheetPaused) {
+      S.sheetPaused = false;
+      if (S.phase === 'running' && S.player) S.player.play();
+    }
+    renderAll();
+    if (sheetOpener && document.body.contains(sheetOpener)) sheetOpener.focus();
+    sheetOpener = null;
   }
 
   function toggle(name) {
@@ -1506,15 +1768,23 @@
   }
 
   function setPmode(mode) {
-    if (MODES.indexOf(mode) < 0 || mode === S.pmode) return;
+    if (MODES.indexOf(mode) < 0 || mode === S.pmode || S.phase !== 'idle') return;
     S.pmode = mode;
     lsSet(KEY.pmode, mode);
     renderAll();
   }
 
+  function pickSong(slug) {
+    if (!slug || slug === S.slug) return;
+    S.slug = slug; // the card lights up at once; the song loads behind it
+    renderAll();
+    loadSongBySlug(slug);
+  }
+
   function resetTaps() {
     if (!window.confirm('Clear every word you kept here and in the other prototypes?')) return;
     Shared.reset();
+    closeSheet();
     stopGame();
   }
 
@@ -1531,21 +1801,36 @@
   }
 
   function bind() {
-    $('song').addEventListener('change', function (e) {
-      loadSongBySlug(e.target.value);
-    });
     $('app').addEventListener('click', function (e) {
+      var actEl = e.target.closest('[data-act]');
+      if (actEl) {
+        var act = actEl.getAttribute('data-act');
+        if (act === 'gear') openSheet(actEl);
+        else if (act === 'closeSheet') closeSheet();
+        else if (act === 'back') stopGame();
+        return;
+      }
       var t = e.target.closest('button');
       if (!t) return;
       var mouse = e.detail > 0;
       if (t.hasAttribute('data-choice')) answer(Number(t.getAttribute('data-choice')));
-      else if (t.hasAttribute('data-level')) setLevel(t.getAttribute('data-level'));
-      else if (t.hasAttribute('data-pmode')) setPmode(t.getAttribute('data-pmode'));
+      else if (t.hasAttribute('data-song')) {
+        pickSong(t.getAttribute('data-song'));
+        if (mouse) t.blur();
+      } else if (t.hasAttribute('data-level')) {
+        setLevel(t.getAttribute('data-level'));
+        if (mouse) t.blur(); // so Enter and Space reach Play, not this button
+      } else if (t.hasAttribute('data-pmode')) {
+        setPmode(t.getAttribute('data-pmode'));
+        if (mouse) t.blur();
+      }
       else if (t.id === 'wait' || t.id === 'furi' || t.id === 'sound') toggle(t.id);
-      else if (t.id === 'start' || t.id === 'start2' || t.id === 'again') {
+      else if (t.id === 'start' || t.id === 'again') {
         start();
         if (mouse) t.blur();
-      } else if (t.id === 'reset') resetTaps();
+      } else if (t.id === 'retry') startRetry();
+      else if (t.id === 'back') stopGame();
+      else if (t.id === 'reset') resetTaps();
       else if (t.id === 'replay') {
         replay();
         if (mouse) t.blur();
@@ -1593,13 +1878,20 @@
   function onKey(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     var tag = e.target && e.target.tagName;
+    if (S.sheet) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeSheet();
+      }
+      return;
+    }
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     var key = e.key;
     var big = e.target && e.target.id;
     var onOtherButton =
       (tag === 'BUTTON' || tag === 'A' || tag === 'SUMMARY') &&
       !(e.target.classList && e.target.classList.contains('choice')) &&
-      big !== 'start' && big !== 'start2' && big !== 'next' && big !== 'skip' && big !== 'again';
+      big !== 'start' && big !== 'next' && big !== 'skip' && big !== 'again';
     if (key.length === 1 && key >= '1' && key <= '4') {
       if (S.phase === 'review') reviewAnswer(Number(key) - 1);
       else if (S.active && !S.reveal && choicesVisible()) answer(Number(key) - 1);
@@ -1636,7 +1928,9 @@
     } else if (key === 'w' || key === 'W') toggle('wait');
     else if (key === 'f' || key === 'F') toggle('furi');
     else if (key === 's' || key === 'S') toggle('sound');
-    else if (key === 'l' || key === 'L') setLevel(S.level === 'one' ? 'all' : 'one');
+    else if (key === 'l' || key === 'L') {
+      if (S.phase === 'idle') setLevel(S.level === 'one' ? 'all' : 'one'); // never ends a round by a stray key
+    }
     else if (key === 'r' || key === 'R') replay();
     else if (key === 'm' || key === 'M') setPmode(MODES[(MODES.indexOf(S.pmode) + 1) % MODES.length]);
   }
@@ -1650,29 +1944,23 @@
     Shared.loadList().then(
       function (list) {
         S.list = list || [];
-        var select = $('song');
         if (!S.list.length) {
-          select.innerHTML = '<option>No songs</option>';
-          $('lyr').innerHTML = '<p class="status">No songs found</p>';
+          $('cards').innerHTML = '<p class="status">No songs found</p>';
           renderControls();
           return;
         }
-        select.innerHTML = S.list
-          .map(function (s) {
-            return '<option value="' + E(s.slug) + '">' + E(s.title) + '</option>';
-          })
-          .join('');
         var saved = lsGet(KEY.song);
         var slug = S.list.some(function (s) {
           return s.slug === saved;
         })
           ? saved
           : S.list[0].slug;
-        select.value = slug;
+        S.slug = slug;
+        renderAll();
         loadSongBySlug(slug);
       },
       function (err) {
-        $('lyr').innerHTML = '<p class="status miss">' + E(err && err.message ? err.message : 'Could not load the songs') + '</p>';
+        $('cards').innerHTML = '<p class="status miss">' + E(err && err.message ? err.message : 'Could not load the songs') + '</p>';
       },
     );
     renderControls();

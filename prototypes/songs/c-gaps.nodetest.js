@@ -547,3 +547,102 @@ test('retryGaps never brings a tiny kana word back as a gap', () => {
   assert.deepEqual(G.retryGaps(s, 0, [1], [1], 'all'), [1]);
   assert.deepEqual(G.retryGaps(s, 0, [1], [2], 'one'), [1]);
 });
+
+// ---- Mix mode ----
+
+test('mixTypes: the right count, deterministic, never the same type 3 times in a row, all types appear', () => {
+  const a = G.mixTypes(60, 'seed-a');
+  assert.equal(a.length, 60);
+  assert.deepEqual(a, G.mixTypes(60, 'seed-a'));
+  for (let n = 2; n < a.length; n++) assert.ok(!(a[n] === a[n - 1] && a[n] === a[n - 2]), 'three in a row at ' + n);
+  assert.deepEqual([...new Set(a)].sort(), ['listen', 'meaning', 'read']);
+  assert.notDeepEqual(a, G.mixTypes(60, 'seed-b'));
+});
+
+test('mixTypes: many seeds never break the 3-in-a-row rule; it rotates more often than it repeats', () => {
+  let same = 0;
+  let steps = 0;
+  for (let s = 0; s < 40; s++) {
+    const t = G.mixTypes(40, 's' + s);
+    for (let n = 1; n < t.length; n++) {
+      steps++;
+      if (t[n] === t[n - 1]) same++;
+      if (n >= 2) assert.ok(!(t[n] === t[n - 1] && t[n] === t[n - 2]));
+    }
+  }
+  assert.ok(same / steps < 0.34, 'repeats ' + same + ' of ' + steps);
+});
+
+test('mixTypes: an allowed list limits the types (no video: Read and Meaning), the rule still holds', () => {
+  const t = G.mixTypes(30, 1, ['read', 'meaning']);
+  assert.ok(t.every((x) => x === 'read' || x === 'meaning'));
+  for (let n = 2; n < t.length; n++) assert.ok(!(t[n] === t[n - 1] && t[n] === t[n - 2]));
+  assert.deepEqual(G.mixTypes(0, 1), []);
+  assert.deepEqual(G.mixTypes(3, 1, ['listen']), ['listen', 'listen', 'listen']);
+});
+
+// ---- Retry my misses ----
+
+test('missedPlan: only missed and let-go gaps, per line, ascending; right gaps and clean lines are left out', () => {
+  const plan = G.missedPlan({
+    2: [{ pi: 4, status: 'right' }, { pi: 1, status: 'miss' }],
+    5: [{ pi: 0, status: 'right' }],
+    7: [{ pi: 3, status: 'late' }, { pi: 0, status: 'miss' }],
+    9: [{ pi: 2, status: null }],
+  });
+  assert.deepEqual(plan, { 2: [1], 7: [0, 3] });
+  assert.deepEqual(G.missedPlan({}), {});
+  assert.deepEqual(G.missedPlan(null), {});
+});
+
+// ---- Echo ----
+
+test('echoPieces: a word answered in an earlier line echoes in a later one, once per occurrence', () => {
+  const l = line(5, 21, [w('あおぞら', 1), other('grammar', 'の'), w('そらいろ', 2), w('あおぞら', 1)]);
+  assert.deepEqual(G.echoPieces(l, 5, { 1: 2 }, []), [0, 3]);
+  assert.deepEqual(G.echoPieces(l, 5, { 2: 4 }, []), [2]);
+});
+
+test('echoPieces: not the same line, not a later answer, not a gap of this line, not a tiny kana word, no grammar', () => {
+  const l = line(5, 21, [w('あおぞら', 1), w('な', 3), other('grammar', 'の'), w('そらいろ', 2)]);
+  assert.deepEqual(G.echoPieces(l, 5, { 1: 5 }, []), []); // answered in this very line
+  assert.deepEqual(G.echoPieces(l, 5, { 1: 6 }, []), []); // answered later
+  assert.deepEqual(G.echoPieces(l, 5, { 1: 0 }, [0]), []); // it is this line's own gap
+  assert.deepEqual(G.echoPieces(l, 5, { 3: 0 }, []), []); // tiny kana word
+  assert.deepEqual(G.echoPieces(l, 5, {}, []), []);
+  assert.deepEqual(G.echoPieces(null, 5, { 1: 0 }, []), []);
+});
+
+test('recordEcho: +20 score, counted, the combo is not touched', () => {
+  const run = G.newRun();
+  G.recordHit(run, 'perfect');
+  G.recordHit(run, 'perfect');
+  const before = run.score;
+  assert.equal(G.recordEcho(run), 20);
+  assert.equal(run.score, before + 20);
+  assert.equal(run.combo, 2);
+  assert.equal(run.maxCombo, 2);
+  assert.equal(run.echo, 1);
+  assert.equal(G.rank(run), 'S'); // echoes never change the rank or the accuracy
+  assert.equal(G.accuracy(run), 100);
+});
+
+// ---- where a line wraps ----
+
+test('wrapUnits: grammar and punctuation stay with the piece before; a leading one stands alone', () => {
+  const pieces = [w('あおぞら', 1), other('grammar', 'を'), w('そらいろ', 2), other('punct', '、'), other('unknown', 'Wow'), other('grammar', 'の')];
+  assert.deepEqual(G.wrapUnits(pieces), [[0, 1], [2, 3], [4, 5]]);
+  assert.deepEqual(G.wrapUnits([other('grammar', 'の'), w('ひかり', 3)]), [[0], [1]]);
+  assert.deepEqual(G.wrapUnits([]), []);
+  assert.deepEqual(G.wrapUnits(null), []);
+});
+
+test('choicesFor: never offers a word printed elsewhere in the same line', () => {
+  const pieces = [w('空', 201), w('海', 202), w('山', 203), w('川', 204), w('森', 205), w('星', 206)];
+  const s = { lines: [line(0, 0, [pieces[0], other('grammar', 'と'), pieces[1]]), line(1, 5, pieces.slice(2))] };
+  for (let seed = 0; seed < 20; seed++) {
+    const c = G.choicesFor(s, pieces[0], seed, 4, s.lines[0]);
+    assert.ok(!c.some((x) => x.surface === '海'), 'seed ' + seed);
+    assert.equal(c.filter((x) => x.correct).length, 1);
+  }
+});
