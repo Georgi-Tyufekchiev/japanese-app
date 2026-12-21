@@ -521,6 +521,10 @@ describe('Songs: Add TWICE albums', () => {
     const colourOf = (title: string) => JSON.stringify(all(root, (n) => n.props.numberOfLines === 2 && texts(n).join('') === title).map((n) => n.props.style));
     const grey = ['Alpha', 'Delta', 'Epsilon', 'Gamma'].filter((t) => /#(6F685E|A39A8D)/i.test(colourOf(t)));
     expect(grey).toEqual(['Epsilon', 'Gamma']);
+    // and each row says why, so the colour is not the only cue
+    const rowOf = (title: string) => all(root, (n) => texts(n).join(' ').startsWith(`${title} `)).map((n) => texts(n).join(' '));
+    expect(rowOf('Epsilon')).toContain('Epsilon Added');
+    expect(rowOf('Gamma')).toContain('Gamma No lyrics');
     await act(async () => checkbox(root, 'Invented Album Two, 2 tracks').props.onClick(CLICK));
     expect(texts(root)).toContain('Add 2 songs');
     expect(checkbox(root, 'Invented Album Two, 2 tracks').props.accessibilityState.checked).toBe(false);
