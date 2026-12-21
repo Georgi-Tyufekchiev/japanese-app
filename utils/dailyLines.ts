@@ -220,3 +220,15 @@ export function lineTranslation(
 export function lyricLink(songId: number, startMs: number | null): string {
   return startMs === null ? `/reels?songId=${songId}` : `/reels?songId=${songId}&at=${Math.max(0, Math.round(startMs))}`;
 }
+
+/**
+ * The pieces of a sentence to highlight for its word: those that overlap the marked text, else the pieces matched to
+ * the word itself. Empty when neither is found.
+ */
+export function markedPieceIndexes(pieces: readonly Piece[], line: MarkedLine, wordId: number): number[] {
+  const from = line.before.length;
+  const to = from + line.marked.length;
+  const inside = pieces.flatMap((p, i) => (p.kind !== 'punctuation' && to > from && p.start < to && p.start + p.text.length > from ? [i] : []));
+  if (inside.length > 0) return inside;
+  return pieces.flatMap((p, i) => (p.kind === 'word' && p.match.word.id === wordId ? [i] : []));
+}

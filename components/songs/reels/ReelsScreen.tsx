@@ -76,6 +76,7 @@ import {
   withCardAt,
   type FeedSession,
 } from '@/utils/reelsSession';
+import { startLineAt, startSessionOn } from '@/utils/reelsStart';
 import { coverFrame, lyricFontSize, newWordIds, songTitleOnly, type Rect } from '@/utils/reelsView';
 import { wordRows, type WordRow } from '@/utils/reelsWords';
 import { speakJapanese, speakableReading, stopSpeaking } from '@/utils/speech';
@@ -140,7 +141,7 @@ const learningIds = (knowledge: ReadonlyMap<number, WordKnowledge>): number[] =>
 const videoSlugs = (songs: readonly ReelSong[]): string[] => songs.filter((s) => s.videoId && s.synced).map((s) => s.slug);
 
 /** The songs (one, or all of them mixed), what the learner knows of their words, and the first cards. */
-async function loadBoot(songId: number | undefined): Promise<Loaded> {
+async function loadBoot(songId: number | undefined, at?: number): Promise<Loaded> {
   let songs: ReelSong[];
   if (songId !== undefined) {
     const one = await loadReelSong(songId);
@@ -163,7 +164,11 @@ async function loadBoot(songId: number | undefined): Promise<Loaded> {
     getGroupSeen().catch(() => new Map<string, number>()),
     getWordQuiz().catch(() => new Map<number, { result: 'right' | 'wrong'; at: number }>()),
   ]);
-  const session = startSession(songs, { knowledge, video: videoSlugs(songs), savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
+  let session = startSession(songs, { knowledge, video: videoSlugs(songs), savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
+  // Opened from a saved line (the Lyric of the day): start on that line.
+  const only = songId !== undefined && at !== undefined ? songs[0] : undefined;
+  const start = only && at !== undefined ? startLineAt(only.lines, at, only.videoId ? (only.offsetMs ?? 0) : null) : null;
+  if (only && start) session = startSessionOn(session, only.slug, start);
   if (session.cards.length === 0) return { status: 'empty', hasSongs: true };
   return { status: 'ready', boot: { songs, knowledge, meets, mine, furigana, session, translations, showTranslation } };
 }
@@ -173,6 +178,8 @@ async function loadBoot(songId: number | undefined): Promise<Loaded> {
 export interface ReelsScreenProps {
   /** One song's reels; all the songs mixed when omitted. */
   songId?: number;
+  /** With `songId`: the time kept with a saved line (`utils/reelsStart.ts`); the reels start on that line. */
+  at?: number;
   /** False while another screen is over this one: the video pauses. */
   focused: boolean;
   /** Back to Songs. */
@@ -180,11 +187,11 @@ export interface ReelsScreenProps {
 }
 
 /** Lyric reels (docs/songs.md 11): swipe up for the next line of your songs over their video; tap a word, save it. */
-export function ReelsScreen({ songId, focused, onBack }: ReelsScreenProps) {
+export function ReelsScreen({ songId, at, focused, onBack }: ReelsScreenProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   useEffect(() => {
     let alive = true;
-    loadBoot(songId)
+    loadBoot(songId, at)
       .then((result) => {
         if (alive) setLoaded(result);
       })
@@ -194,7 +201,7 @@ export function ReelsScreen({ songId, focused, onBack }: ReelsScreenProps) {
     return () => {
       alive = false;
     };
-  }, [songId]);
+  }, [songId, at]);
 
   if (loaded.status === 'ready') return <ReelsPlayer boot={loaded.boot} focused={focused} onBack={onBack} />;
   return (

@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { ChevronDown, ChevronRight, CloudUpload, ListFilter, Target } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -9,6 +9,7 @@ import { FadeIn, Sway } from '@/components/Motion';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { Section } from '@/components/Section';
 import { TodayCard } from '@/components/TodayCard';
+import { OfTheDay } from '@/components/today/OfTheDay';
 import { QuietRow, QuietRows } from '@/components/today/QuietRows';
 import {
   Fonts,
@@ -26,6 +27,7 @@ import {
 } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
+import { getLyricOfTheDay, getSentenceOfTheDay } from '@/services/dailyLines';
 import { useDataRevision } from '@/store/dataRevision';
 import {
   countTroubleKanji,
@@ -42,6 +44,7 @@ import {
 import { JLPT_LEVELS, leitnerName, type CustomList, type KanjiSummary } from '@/types/kanji';
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
+import type { DailyLyric, DailySentence } from '@/utils/dailyLines';
 import { greeting } from '@/utils/encouragement';
 import { usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
 import { giftsFor } from '@/utils/gifts';
@@ -76,6 +79,9 @@ export default function TodayScreen() {
   const [revision, setRevision] = useState(0);
   // The Tricky kanji row: a failed count leaves it out, so the plan never waits on it.
   const [troubleCount, setTroubleCount] = useState(0);
+  // Sentence and Lyric of the day: read after the plan is on screen, and a failure only leaves them out.
+  const [sentenceOfTheDay, setSentenceOfTheDay] = useState<DailySentence | null>(null);
+  const [lyricOfTheDay, setLyricOfTheDay] = useState<DailyLyric | null>(null);
 
   // Refresh after every session: counts, streak and the day may all have changed.
   useFocusEffect(
@@ -110,6 +116,26 @@ export default function TodayScreen() {
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps -- the revisions only trigger a reload
     }, [revision, dataRevision]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getSentenceOfTheDay()
+        .catch(() => null)
+        .then((sentence) => {
+          if (active) setSentenceOfTheDay(sentence);
+        });
+      getLyricOfTheDay()
+        .catch(() => null)
+        .then((lyric) => {
+          if (active) setLyricOfTheDay(lyric);
+        });
+      return () => {
+        active = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision only triggers a reload
+    }, [dataRevision]),
   );
 
   const sourceOptions: Option<string>[] = [
@@ -282,8 +308,19 @@ export default function TodayScreen() {
         </FadeIn>
       ) : null}
 
-      {troubleCount > 0 || showBackup ? (
+      {sentenceOfTheDay || lyricOfTheDay ? (
         <FadeIn delay={FADE_STEP * 3}>
+          <OfTheDay
+            sentence={sentenceOfTheDay}
+            lyric={lyricOfTheDay}
+            onOpenWord={(id) => router.push({ pathname: '/words/[id]', params: { id: String(id) } }, { withAnchor: true })}
+            onOpenLyric={(link) => router.push(link as Href)}
+          />
+        </FadeIn>
+      ) : null}
+
+      {troubleCount > 0 || showBackup ? (
+        <FadeIn delay={FADE_STEP * 4}>
           <QuietRows>
             {troubleCount > 0 ? (
               <QuietRow

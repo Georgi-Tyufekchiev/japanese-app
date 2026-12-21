@@ -5,6 +5,7 @@ import {
   lyricCandidates,
   lyricLink,
   lyricPool,
+  markedPieceIndexes,
   markFromPieces,
   markWord,
   rotationCandidates,
@@ -126,5 +127,19 @@ describe('translation of a saved line', () => {
   it('builds the Reels link', () => {
     expect(lyricLink(3, 61_500)).toBe('/reels?songId=3&at=61500');
     expect(lyricLink(3, null)).toBe('/reels?songId=3');
+  });
+});
+
+describe('markedPieceIndexes', () => {
+  const word = (text: string, start: number, id: number) => ({ kind: 'word', text, start, match: { word: { id }, steps: [] } }) as never;
+  const punct = (text: string, start: number) => ({ kind: 'punctuation', text, start }) as never;
+  const pieces = [word('私', 0, 1), word('は', 1, 2), word('食べた', 2, 3), punct('。', 5)];
+  it('takes the pieces that overlap the marked text', () => {
+    expect(markedPieceIndexes(pieces, { before: '私は', marked: '食べた', after: '。' }, 3)).toEqual([2]);
+    expect(markedPieceIndexes(pieces, { before: '私', marked: 'は食', after: 'べた。' }, 9)).toEqual([1, 2]);
+  });
+  it('falls back to the pieces of the word, and to none', () => {
+    expect(markedPieceIndexes(pieces, { before: '私は食べた。', marked: '', after: '' }, 1)).toEqual([0]);
+    expect(markedPieceIndexes(pieces, { before: '私は食べた。', marked: '', after: '' }, 9)).toEqual([]);
   });
 });
