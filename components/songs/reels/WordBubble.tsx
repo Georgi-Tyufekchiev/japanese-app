@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.sm + 2,
     paddingBottom: Spacing.md - 2,
     alignItems: 'center',
-    backgroundColor: Scrim.glass,
+    backgroundColor: Scrim.bubble,
     borderColor: Scrim.hairline,
     borderWidth: 1,
     borderRadius: Radius.lg,

@@ -10,6 +10,8 @@ export const R = Colors.dark;
 export const Scrim = {
   dim: 'rgba(0,0,0,0.22)',
   glass: 'rgba(0,0,0,0.82)',
+  /** the word bubble: all but opaque, so nothing of the video's (its own buttons) shows through the word */
+  bubble: 'rgba(14,13,16,0.97)',
   toast: 'rgba(0,0,0,0.72)',
   sheetScrim: 'rgba(0,0,0,0.35)',
   hairline: 'rgba(255,255,255,0.22)',

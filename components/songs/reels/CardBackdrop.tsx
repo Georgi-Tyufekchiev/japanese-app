@@ -20,7 +20,8 @@ export interface CardSong {
 function Cover({ song, width, height, revealed, reduceMotion }: { song: CardSong; width: number; height: number; revealed: boolean; reduceMotion: boolean }) {
   const [opacity] = useState(() => new Animated.Value(revealed ? 0 : 1));
   useEffect(() => {
-    const animation = Animated.timing(opacity, { toValue: revealed ? 0 : 1, duration: reduceMotion ? 0 : 300, easing: Easing.out(Easing.quad), useNativeDriver: true });
+    // It covers at once: a fade would show YouTube's button for a moment.
+    const animation = Animated.timing(opacity, { toValue: revealed ? 0 : 1, duration: reduceMotion || !revealed ? 0 : 300, easing: Easing.out(Easing.quad), useNativeDriver: true });
     animation.start();
     return () => animation.stop();
   }, [revealed, reduceMotion, opacity]);

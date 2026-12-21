@@ -91,11 +91,13 @@ export interface PlayState {
   seekAt: number;
   /** The player's latest state is 'playing' (from `state` events). */
   playerPlaying: boolean;
+  /** The last state that was not buffering is 'playing': the picture is the video's, without YouTube's own overlay. */
+  showing: boolean;
   /** The clip has played to its end once on this card (a meet is given once; Replay does not give another). */
   endedOnce: boolean;
 }
 
-export const IDLE_PLAY: PlayState = { phase: 'idle', seekAt: 0, playerPlaying: false, endedOnce: false };
+export const IDLE_PLAY: PlayState = { phase: 'idle', seekAt: 0, playerPlaying: false, showing: false, endedOnce: false };
 
 export type PlayEvent =
   /** The card settled (`fresh`) or Replay was pressed: seek + play were ordered. */
@@ -119,15 +121,16 @@ export function playStep(prev: PlayState, event: PlayEvent): PlayStep {
   const same: PlayStep = { state: prev, pause: false, meet: false };
   switch (event.type) {
     case 'start':
-      return { ...same, state: { phase: 'seeking', seekAt: event.now, playerPlaying: prev.playerPlaying, endedOnce: event.fresh ? false : prev.endedOnce } };
+      return { ...same, state: { phase: 'seeking', seekAt: event.now, playerPlaying: prev.playerPlaying, showing: prev.showing, endedOnce: event.fresh ? false : prev.endedOnce } };
     case 'state': {
       const playerPlaying = event.state === 'playing';
+      const showing = event.state === 'buffering' ? prev.showing : playerPlaying;
       // The video itself ended inside the clip (the last line of a song): the clip is over too.
       if (event.state === 'ended' && prev.phase === 'playing') {
-        return { state: { ...prev, phase: 'ended', playerPlaying: false, endedOnce: true }, pause: false, meet: !prev.endedOnce };
+        return { state: { ...prev, phase: 'ended', playerPlaying: false, showing: false, endedOnce: true }, pause: false, meet: !prev.endedOnce };
       }
-      if (playerPlaying === prev.playerPlaying) return same;
-      return { ...same, state: { ...prev, playerPlaying } };
+      if (playerPlaying === prev.playerPlaying && showing === prev.showing) return same;
+      return { ...same, state: { ...prev, playerPlaying, showing } };
     }
     case 'time': {
       const { clip, ms, now } = event;
@@ -162,9 +165,12 @@ export function endTimerDelay(videoMs: number, clip: ReelClip): number | null {
   return wait <= END_TIMER_WINDOW_MS ? wait : null;
 }
 
-/** The poster of the card leaves once the video is really playing (and stays away when the clip has ended on its last frame). */
+/**
+ * The poster of the card leaves only while the clip is really playing. A video at rest (ended, paused, cued) shows
+ * YouTube's own play or pause button, which cannot be styled from here, so the poster covers it again.
+ */
 export function posterGone(state: PlayState): boolean {
-  return state.phase === 'playing' || state.phase === 'ended';
+  return state.phase === 'playing' && state.showing;
 }
 
 // ---- the karaoke sweep ----

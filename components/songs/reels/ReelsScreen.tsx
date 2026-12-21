@@ -764,6 +764,8 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
       } else if (live.current.userPaused) {
         player.current?.play();
         setUserPaused(false);
+      } else if (phase === 'playing' && !play.current.showing) {
+        player.current?.play(); // it stopped by itself (the poster is over it): a tap goes on
       } else {
         pauseNow();
       }
