@@ -64,6 +64,8 @@ docs/vocabulary/*.md
 
 # Claude skills installed on this PC (and their lock file); not part of the apps.
 .agents/
-.claude/skills/
+.claude/skills/*
+# The project's own skill (how to verify a change) is committed.
+!.claude/skills/verify/
 skills-lock.json
 prototypes/songs/data/
