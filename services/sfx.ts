@@ -59,7 +59,9 @@ function load(): Partial<Record<SfxName, AudioPlayer>> {
   const made: Partial<Record<SfxName, AudioPlayer>> = {};
   for (const name of Object.keys(FILES) as SfxName[]) {
     try {
-      const player = createAudioPlayer(FILES[name]);
+      // Without keepAudioSessionActive expo-audio deactivates the shared audio session when a tone ends, and that can
+      // pause the video in the web view (no play command follows: the game thinks it is running).
+      const player = createAudioPlayer(FILES[name], { keepAudioSessionActive: true });
       player.volume = SFX_VOLUME;
       made[name] = player;
     } catch {

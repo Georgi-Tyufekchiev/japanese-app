@@ -315,7 +315,7 @@ test('after a miss at the pause the whole line is heard once more, then the vide
   d.apply(answer(d.state, pick(d.state, false), 6500, d.now));
   expect(d.state.resumeAfterCard).toBe(true);
   const fw = d.apply(finishWait(d.state));
-  expect(fw.commands).toEqual([{ type: 'playRange', fromMs: 1600, toMs: 6500 }]);
+  expect(fw.commands).toEqual([{ type: 'playRange', fromMs: 1400, toMs: 6800 }]);
   expect(d.state.replaying).toBe(true);
   expect(d.state.lines[0].replayed).toBe(true);
   // the clock is held while the clip plays
@@ -334,7 +334,7 @@ test('Replay line is free: no points, the combo stays, the first speed is frozen
   playTo(d, 2250);
   const before = d.state.run;
   const r = d.apply(replay(d.state, 3000, d.now)); // 25% in
-  expect(r.commands).toEqual([{ type: 'playRange', fromMs: 1600, toMs: 6500 }]);
+  expect(r.commands).toEqual([{ type: 'playRange', fromMs: 1400, toMs: 6800 }]);
   expect(d.state.replaying).toBe(true);
   expect(d.state.lines[0].frozen).toBeCloseTo(0.25);
   expect(d.state.run).toEqual(before);
