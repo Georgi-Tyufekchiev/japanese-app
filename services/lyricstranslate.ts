@@ -1,0 +1,88 @@
+/**
+ * LyricsTranslate (lyricstranslate.com), docs/songs.md 14: the artist's page lists its songs, a song page links its
+ * translations, a translation page holds original and translation line by line. There is no API and the site's
+ * robots.txt disallows search, so only those three page kinds are read, on the learner's request.
+ */
+import { artistNextPage, artistSongLinks, matchSongTitles, parseLyricsTranslatePage, translationLinks, type LinePair, type TranslationLink } from '../utils/lyricTranslation';
+import { getHtml, SourceError, type SourceOptions } from './lyricSources';
+
+const SITE = 'https://lyricstranslate.com';
+const MAX_PAGES = 8;
+
+export { SourceError as LyricsTranslateError };
+export type LyricsTranslateOptions = SourceOptions;
+
+/** The site's artist address part: lower case, accents folded, other characters as hyphens. */
+export function artistSlug(artist: string): string {
+  return artist
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export interface LyricsTranslateSong {
+  title: string;
+  url: string;
+  japanese: boolean;
+  score: number;
+}
+
+const artistCache = new Map<string, Promise<{ title: string; url: string }[]>>();
+
+export function listArtistSongs(artist: string, options: LyricsTranslateOptions = {}): Promise<{ title: string; url: string }[]> {
+  const slug = artistSlug(artist);
+  if (!slug) return Promise.reject(new SourceError('not-found'));
+  const cached = artistCache.get(slug);
+  if (cached) return cached;
+  const load = (async () => {
+    const songs: { title: string; url: string }[] = [];
+    let url: string | null = `${SITE}/en/${slug}-lyrics.html`;
+    const seen = new Set<string>();
+    for (let page = 0; url && !seen.has(url) && page < MAX_PAGES; page++) {
+      seen.add(url);
+      const html: string = await getHtml(url, options);
+      for (const s of artistSongLinks(html, slug)) if (!songs.some((o) => o.url === s.url)) songs.push(s);
+      url = artistNextPage(html);
+    }
+    if (songs.length === 0) throw new SourceError('not-found');
+    return songs;
+  })();
+  artistCache.set(slug, load);
+  load.catch(() => artistCache.delete(slug));
+  return load;
+}
+
+export function clearLyricsTranslateCache(): void {
+  artistCache.clear();
+}
+
+/** The artist's songs that could be this one, best first. */
+export async function findLyricsTranslateSongs(artist: string, title: string, preferJapanese: boolean, options: LyricsTranslateOptions = {}): Promise<LyricsTranslateSong[]> {
+  const songs = await listArtistSongs(artist, options);
+  return matchSongTitles(songs, artist, title, preferJapanese)
+    .filter((c) => c.score >= 0.5)
+    .map((c) => ({ title: c.title, url: c.item.url, japanese: c.japanese, score: c.score }));
+}
+
+/** The English translations of a song page, the site's default first. Throws 'no-translation' when it lists none. */
+export async function getTranslationLinks(songUrl: string, options: LyricsTranslateOptions = {}): Promise<TranslationLink[]> {
+  const links = translationLinks(await getHtml(songUrl, options));
+  if (links.length === 0) throw new SourceError('no-translation');
+  return links;
+}
+
+export interface LyricsTranslatePage {
+  url: string;
+  translator: string | null;
+  pairs: LinePair[];
+}
+
+/** One translation page as pairs; 'no-translation' when it has none. */
+export async function getLyricsTranslatePage(url: string, options: LyricsTranslateOptions = {}): Promise<LyricsTranslatePage> {
+  const { pairs, translator } = parseLyricsTranslatePage(await getHtml(url, options));
+  if (pairs.length === 0) throw new SourceError('no-translation');
+  return { url, translator, pairs };
+}

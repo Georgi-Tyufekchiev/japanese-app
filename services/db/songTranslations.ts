@@ -1,0 +1,126 @@
+import { getDatabase } from './connection';
+import { runInTransactionAsync } from './transaction';
+
+/**
+ * Line translations of songs (docs/songs.md 14): one row per song, made on demand like `songs`. Device-local, never in
+ * a backup or a sync, because the pages can be fetched again (or pasted again). `deleteSong` should call
+ * `deleteSongTranslation`.
+ */
+async function ensureTable(): Promise<void> {
+  await getDatabase().execAsync(
+    `CREATE TABLE IF NOT EXISTS song_translations (
+       song_id    INTEGER PRIMARY KEY,
+       source     TEXT NOT NULL,
+       url        TEXT,
+       title      TEXT,
+       lines_json TEXT NOT NULL,
+       matched    INTEGER NOT NULL,
+       total      INTEGER NOT NULL,
+       fetched_at TEXT NOT NULL
+     )`,
+  );
+}
+
+export type TranslationSource = 'lyricstranslate' | 'ccl' | 'paste';
+
+export interface SongTranslation {
+  songId: number;
+  source: TranslationSource;
+  /** The page the translation came from (null for a paste). */
+  url: string | null;
+  /** The credit: a translator or the page's title (null when none is known). */
+  title: string | null;
+  /** Song line index (`SongLine.i`) to its English line. */
+  lines: Record<number, string>;
+  matched: number;
+  total: number;
+  fetchedAt: string;
+}
+
+export interface NewSongTranslation {
+  songId: number;
+  source: TranslationSource;
+  url?: string | null;
+  title?: string | null;
+  lines: ReadonlyMap<number, string> | Record<number, string>;
+  matched: number;
+  total: number;
+}
+
+interface Row {
+  song_id: number;
+  source: string;
+  url: string | null;
+  title: string | null;
+  lines_json: string;
+  matched: number;
+  total: number;
+  fetched_at: string;
+}
+
+const SOURCES: readonly string[] = ['lyricstranslate', 'ccl', 'paste'];
+
+function parseLines(json: string): Record<number, string> {
+  try {
+    const value: unknown = JSON.parse(json);
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+    const lines: Record<number, string> = {};
+    for (const [key, text] of Object.entries(value)) if (typeof text === 'string' && Number.isInteger(Number(key))) lines[Number(key)] = text;
+    return lines;
+  } catch {
+    return {};
+  }
+}
+
+/** Stores the song's translation, replacing an earlier one. */
+export async function setSongTranslation(translation: NewSongTranslation, now: Date = new Date()): Promise<void> {
+  await ensureTable();
+  const entries = translation.lines instanceof Map ? [...translation.lines.entries()] : Object.entries(translation.lines).map(([k, v]) => [Number(k), v] as const);
+  const lines: Record<number, string> = {};
+  for (const [i, text] of entries) lines[i] = text;
+  const db = getDatabase();
+  await runInTransactionAsync(db, (txn) =>
+    txn.runAsync(
+      'INSERT OR REPLACE INTO song_translations (song_id, source, url, title, lines_json, matched, total, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      translation.songId,
+      translation.source,
+      translation.url ?? null,
+      translation.title ?? null,
+      JSON.stringify(lines),
+      translation.matched,
+      translation.total,
+      now.toISOString(),
+    ),
+  );
+}
+
+export async function getSongTranslation(songId: number): Promise<SongTranslation | null> {
+  await ensureTable();
+  const row = await getDatabase().getFirstAsync<Row>(
+    'SELECT song_id, source, url, title, lines_json, matched, total, fetched_at FROM song_translations WHERE song_id = ?',
+    songId,
+  );
+  if (!row || !SOURCES.includes(row.source)) return null;
+  return {
+    songId: row.song_id,
+    source: row.source as TranslationSource,
+    url: row.url,
+    title: row.title,
+    lines: parseLines(row.lines_json),
+    matched: row.matched,
+    total: row.total,
+    fetchedAt: row.fetched_at,
+  };
+}
+
+export async function deleteSongTranslation(songId: number): Promise<void> {
+  await ensureTable();
+  await getDatabase().runAsync('DELETE FROM song_translations WHERE song_id = ?', songId);
+}
+
+/** The ids of the songs that have a translation. */
+export async function songsWithTranslation(): Promise<Set<number>> {
+  await ensureTable();
+  const rows = await getDatabase().getAllAsync<{ song_id: number }>('SELECT song_id FROM song_translations');
+  return new Set(rows.map((r) => r.song_id));
+}
