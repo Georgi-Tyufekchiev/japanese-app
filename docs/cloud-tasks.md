@@ -49,6 +49,12 @@ translation sheet out of the UI pass.
    videos with intros), the LRC times. The quiz clip must hold the whole line with sensible padding (~0.6 s before,
    ~0.8 s after); make a wrong automatic offset less likely (prefer a stored one, a safer auto rule, perhaps the Timing
    nudge on quiz cards). Tests on the maths.
+1b. **The gap game has the same sync problem**, and sometimes after a round the next gap's video doesn't play at all
+   until "Replay line" is pressed, and then it plays out of sync. Share the fix from item 1 (clip spans, offset) with the
+   gap game (utils/gapGame.ts, utils/gapRound.ts, components/songs/gaps/*), and find why the next gap's play command is
+   lost: the held/deferred play added in 0b3a7ae (play deferred while the screen is held), a finished word card or
+   reveal timer, the player state after a seek, a 'cued'/buffering state never followed by play. Reducer and screen
+   tests that reproduce it.
 2. **YouTube's centre button shows**: a big ▶ after a clip ends (Reels keeps the last frame on 'ended': posterGone in
    utils/reelsPlay.ts, whose test says the last frame stays) and sometimes "II" while playing. YouTube's UI can't be
    styled cross-origin: cover the video with our poster and dim whenever it isn't playing (update that test and its
