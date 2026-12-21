@@ -147,7 +147,7 @@ bubble's "Known". Meanings are the pattern's or the grammar table's, else only t
 the song's pieces (`LINES_FORMAT` in `services/db/songImport.ts`).
 
 **Where Save goes**: `saveSongWord`'s `to` (the song's list, My words only, or a list), remembered in `device_state`
-(`songSaveTo`, never backed up); a deleted list falls back to the song's. The gap game's end screen keeps the song's list.
+(`songSaveTo`, never backed up); a deleted list falls back to the song's. The gap game's Keep uses it too.
 
 **Line translations** (docs/songs.md 14): a song's English lines come from LyricsTranslate (first), Color Coded Lyrics or a pasted
 page (`services/songTranslation.ts`, parsers in `utils/lyricTranslation.ts`), fitted to the song's lines and kept in the
