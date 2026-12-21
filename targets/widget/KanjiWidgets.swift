@@ -7,6 +7,8 @@ struct KanjiWidgets: WidgetBundle {
     TodayWidget()
     KanjiOfTheDayWidget()
     TamaWidget()
+    SentenceOfTheDayWidget()
+    LyricOfTheDayWidget()
   }
 }
 
@@ -51,11 +53,41 @@ struct TamaWidget: Widget {
   }
 }
 
+struct SentenceOfTheDayWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "SentenceOfTheDay", provider: SnapshotProvider()) { entry in
+      DailyLineView(day: entry.day, preferLyric: false)
+        .widgetURL(dailyURL(entry.day, preferLyric: false))
+        .containerBackground(Color("paper"), for: .widget)
+    }
+    .configurationDisplayName("Sentence of the day")
+    .description("A real sentence with one of your words marked.")
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+  }
+}
+
+struct LyricOfTheDayWidget: Widget {
+  var body: some WidgetConfiguration {
+    StaticConfiguration(kind: "LyricOfTheDay", provider: SnapshotProvider()) { entry in
+      DailyLineView(day: entry.day, preferLyric: true)
+        .widgetURL(dailyURL(entry.day, preferLyric: true))
+        .containerBackground(Color("paper"), for: .widget)
+    }
+    .configurationDisplayName("Lyric of the day")
+    .description("A line from a song you saved a word from.")
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+  }
+}
+
 private func kanjiURL(_ kanji: SnapshotKanji?) -> URL? {
   guard let literal = kanji?.literal.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else {
     return URL(string: "kanjiapp:///")
   }
   return URL(string: "kanjiapp:///kanji/\(literal)")
+}
+
+private func dailyURL(_ day: SnapshotDay?, preferLyric: Bool) -> URL? {
+  URL(string: "kanjiapp://\(dailyLine(day, preferLyric: preferLyric)?.link ?? "/")")
 }
 
 // MARK: - Shared pieces
@@ -626,6 +658,216 @@ struct TamaView: View {
       Text(tama.line)
     } else {
       Text("Open KanjiApp")
+    }
+  }
+}
+
+// MARK: - Sentence and lyric of the day
+
+/// One line of Japanese with a word of the learner's marked: a Tatoeba sentence, or a saved song line.
+private struct DailyLine {
+  let isLyric: Bool
+  let word: String
+  let reading: String
+  let meaning: String
+  let before: String
+  let marked: String
+  let after: String
+  /// The English (the sentence's, or the song's human translation); nil when there is none.
+  let english: String?
+  /// Who the translation is from ("LyricsTranslate").
+  let credit: String?
+  /// "title · artist" for a lyric.
+  let song: String?
+  /// An app path: the word's page, or Reels at the line.
+  let link: String
+
+  init(sentence: SnapshotSentence) {
+    isLyric = false
+    word = sentence.word
+    reading = sentence.reading
+    meaning = sentence.meaning
+    before = sentence.before
+    marked = sentence.marked
+    after = sentence.after
+    english = sentence.english.isEmpty ? nil : sentence.english
+    credit = nil
+    song = nil
+    link = sentence.link
+  }
+
+  init(lyric: SnapshotLyric) {
+    isLyric = true
+    word = lyric.word
+    reading = lyric.reading
+    meaning = lyric.meaning
+    before = lyric.before
+    marked = lyric.marked
+    after = lyric.after
+    let translation = lyric.translation ?? ""
+    english = translation.isEmpty ? nil : translation
+    credit = translation.isEmpty ? nil : lyric.translationBy
+    song = lyric.artist.isEmpty ? lyric.songTitle : "\(lyric.songTitle) · \(lyric.artist)"
+    link = lyric.link
+  }
+
+  /// The reading beside the word, or the word itself when it has no other reading (a kana word).
+  var readingOrWord: String { reading.isEmpty ? word : reading }
+
+  /// "word（reading）meaning", without the brackets when the word is its own reading.
+  var wordLine: String {
+    reading.isEmpty || reading == word ? "\(word) \(meaning)" : "\(word)（\(reading)）\(meaning)"
+  }
+}
+
+/// The lyric widget shows the sentence when the day has no lyric; the sentence widget never shows a lyric.
+private func dailyLine(_ day: SnapshotDay?, preferLyric: Bool) -> DailyLine? {
+  guard let day else { return nil }
+  if preferLyric, let lyric = day.lyric { return DailyLine(lyric: lyric) }
+  if let sentence = day.sentence { return DailyLine(sentence: sentence) }
+  return nil
+}
+
+private struct DailyLineView: View {
+  @Environment(\.widgetFamily) private var family
+  let day: SnapshotDay?
+  let preferLyric: Bool
+
+  private var line: DailyLine? { dailyLine(day, preferLyric: preferLyric) }
+
+  private var label: String {
+    if let line { return line.isLyric ? "今日の歌詞" : "今日の一文" }
+    return preferLyric ? "今日の歌詞" : "今日の一文"
+  }
+
+  var body: some View {
+    switch family {
+    case .accessoryRectangular: rectangular
+    case .accessoryInline: inline
+    case .systemMedium: medium
+    default: small
+    }
+  }
+
+  /// The line in three parts, the marked word bold (and indigo on the Home Screen; the Lock Screen draws in one tint).
+  private func japanese(_ line: DailyLine, size: CGFloat, accent: Bool = true) -> Text {
+    var before = Text(verbatim: line.before)
+    var after = Text(verbatim: line.after)
+    var marked = Text(verbatim: line.marked).bold()
+    if accent {
+      before = before.foregroundColor(Color("ink"))
+      after = after.foregroundColor(Color("ink"))
+      marked = marked.foregroundColor(Color("indigo"))
+    }
+    return (before + marked + after).font(WidgetFont.sans(size))
+  }
+
+  /// Nothing yet: the stale hint when the app hasn't written today, else one quiet line.
+  @ViewBuilder private var note: some View {
+    if day == nil {
+      OpenAppHint()
+    } else {
+      Text(preferLyric ? "Save a word from a song" : "Add words to My words")
+        .font(.system(size: 13))
+        .foregroundStyle(Color("inkSoft"))
+        .lineLimit(2)
+    }
+  }
+
+  private var small: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      SectionLabel(text: label)
+      if let line {
+        Spacer(minLength: 0)
+        japanese(line, size: 15)
+          .lineLimit(4)
+          .minimumScaleFactor(0.7)
+        Spacer(minLength: 0)
+        Text(verbatim: "\(line.readingOrWord) · \(line.meaning)")
+          .font(.system(size: 12))
+          .foregroundStyle(Color("inkSoft"))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+      } else {
+        Spacer(minLength: 0)
+        note
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  @ViewBuilder private var medium: some View {
+    if let line {
+      VStack(alignment: .leading, spacing: 4) {
+        SectionLabel(text: label)
+        japanese(line, size: 16)
+          .lineLimit(3)
+          .minimumScaleFactor(0.7)
+          .layoutPriority(1)
+        Text(verbatim: line.wordLine)
+          .font(.system(size: 12, weight: .medium))
+          .foregroundStyle(Color("inkSoft"))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+        if let english = line.english {
+          englishText(english, credit: line.credit)
+            .lineLimit(2)
+            .minimumScaleFactor(0.85)
+        }
+        Spacer(minLength: 0)
+        if let song = line.song {
+          Text(verbatim: song)
+            .font(.system(size: 11))
+            .foregroundStyle(Color("inkSoft"))
+            .lineLimit(1)
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    } else {
+      small
+    }
+  }
+
+  private func englishText(_ english: String, credit: String?) -> Text {
+    let body = Text(verbatim: english)
+      .font(.system(size: 12))
+      .foregroundColor(Color("ink"))
+    guard let credit, !credit.isEmpty else { return body }
+    return body + Text(verbatim: "  — \(credit)")
+      .font(.system(size: 9))
+      .foregroundColor(Color("inkSoft"))
+  }
+
+  @ViewBuilder private var rectangular: some View {
+    if let line {
+      VStack(alignment: .leading, spacing: 1) {
+        japanese(line, size: 13, accent: false)
+          .lineLimit(2)
+          .minimumScaleFactor(0.7)
+        Text(verbatim: "\(line.word) · \(line.meaning)")
+          .font(.system(size: 12))
+          .lineLimit(1)
+          .widgetAccentable()
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    } else {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(label).font(.system(size: 15, weight: .semibold))
+        Text(day == nil ? "Open KanjiApp to update" : (preferLyric ? "Save a word from a song" : "Add words to My words"))
+          .font(.system(size: 13))
+          .lineLimit(2)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  @ViewBuilder private var inline: some View {
+    if let line {
+      Text(verbatim: line.isLyric ? "♪ \(line.word) · \(line.meaning)" : "\(line.word) · \(line.meaning)")
+    } else if day == nil {
+      Text("Open KanjiApp")
+    } else {
+      Text(preferLyric ? "Save a word from a song" : "Add words to My words")
     }
   }
 }
