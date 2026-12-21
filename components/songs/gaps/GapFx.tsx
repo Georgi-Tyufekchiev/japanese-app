@@ -23,8 +23,8 @@ const TONE_COLOR: Readonly<Record<PopTone, string>> = {
 
 const POP_MS = 600;
 
-/** The judgement, big, over the stage: pops in, floats up and fades (600 ms). With Reduce Motion it just stands there for a moment. */
-export function Pop({ pop, reduceMotion, onDone }: { pop: PopData; reduceMotion: boolean; onDone: (id: number) => void }) {
+/** The judgement, big, over the video (`band`: in a strip of its own, for a round without a video): pops in, floats up and fades (600 ms). With Reduce Motion it just stands there for a moment. */
+export function Pop({ pop, reduceMotion, onDone, band = false }: { pop: PopData; reduceMotion: boolean; onDone: (id: number) => void; band?: boolean }) {
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (reduceMotion) {
@@ -48,7 +48,7 @@ export function Pop({ pop, reduceMotion, onDone }: { pop: PopData; reduceMotion:
         ],
       };
   return (
-    <Animated.View pointerEvents="none" style={[styles.pop, small && styles.popSmall, style]}>
+    <Animated.View pointerEvents="none" style={[styles.pop, small && styles.popSmall, band && styles.popBand, style]}>
       <Text maxFontSizeMultiplier={1.2} style={[small ? styles.popTextSmall : styles.popText, { color: TONE_COLOR[pop.tone] }]}>
         {pop.text}
       </Text>
@@ -194,6 +194,11 @@ const styles = StyleSheet.create({
   },
   popSmall: {
     top: '12%',
+  },
+  popBand: {
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
   },
   popText: {
     fontFamily: Fonts.uiBold,

@@ -138,7 +138,8 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
   const top = reserve ? readingRowHeight(fontSize) : 0;
   const boxHeight = Math.round(fontSize * 1.3);
   const windows = sweep && role === 'cur' ? pieceWindows(pieces) : null;
-  const glossRoom = role === 'cur' ? Type.xs + 6 : 0;
+  // the current line keeps a row under every piece for its gloss, so the line does not jump when the glosses appear
+  const glossRow = role === 'cur';
 
   const body = (p: SongPiece, pi: number) => {
     const g = gapAt.get(pi);
@@ -199,7 +200,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
   return (
     <View style={styles.line}>
       {wrapUnits(pieces).map((unit, un) => (
-        <View key={un} style={[styles.unit, { paddingBottom: glossRoom }]}>
+        <View key={un} style={styles.unit}>
           {unit.map((pi) => {
             const p = pieces[pi];
             const inGap = gapAt.has(pi) && role !== 'prev';
@@ -212,9 +213,10 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
             return (
               <Animated.View key={pi} style={[styles.piece, { opacity }]}>
                 {body(p, pi)}
-                {gloss ? (
+                {glossRow ? (
+                  // In the piece's own column, so a gloss wider than its word makes the column wider instead of drawing over the next one.
                   <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={[styles.gloss, p.kind === 'grammar' && styles.glossGrammar]}>
-                    {gloss}
+                    {gloss || ' '}
                   </Text>
                 ) : null}
               </Animated.View>
@@ -300,10 +302,10 @@ const styles = StyleSheet.create({
     borderBottomColor: R.sage,
   },
   gloss: {
-    position: 'absolute',
-    bottom: -(Type.xs + 6),
-    left: -40,
-    right: -40,
+    maxWidth: 120,
+    marginTop: 2,
+    paddingHorizontal: 2,
+    lineHeight: Type.xs + 4,
     textAlign: 'center',
     fontFamily: Fonts.ui,
     fontSize: Type.xs,

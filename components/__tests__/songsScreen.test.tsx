@@ -53,7 +53,7 @@ jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), getSongTranslation: jest.fn(), deleteSongTranslation: jest.fn() }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
 jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn(), listTranslationOptions: jest.fn(), pasteTranslationForSong: jest.fn() }));
-jest.mock('@/services/songStarter', () => ({ loadStarter: jest.fn() }));
+jest.mock('@/services/songStarter', () => ({ loadStarter: jest.fn(), correctStarterNames: jest.fn(() => Promise.resolve()) }));
 
 const songs = jest.requireMock('@/services/db/songs') as { listSongs: jest.Mock; deleteSong: jest.Mock; setSongVideo: jest.Mock };
 const imports = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock; importSong: jest.Mock; SongImportError: new () => Error };

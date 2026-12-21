@@ -8,7 +8,7 @@
 import type { AddItem } from '@/utils/songStarter';
 
 import { importSong, SongImportError } from './db/songImport';
-import { setSongVideo } from './db/songs';
+import { setSongNames, setSongVideo } from './db/songs';
 import { LrclibError } from './lrclib';
 import { fetchTranslationForSong, type TranslationResult } from './songTranslation';
 
@@ -148,6 +148,14 @@ export async function addSongs(items: readonly AddItem[], hooks: BatchHooks<AddP
     }
     report.added += 1;
     report.songIds.push(songId);
+    // the starter list's own artist and title, not LRCLIB's ("Twice (25)")
+    if (item.artist.trim() && item.title.trim()) {
+      try {
+        await setSongNames(songId, item.artist, item.title);
+      } catch {
+        // the song is added under LRCLIB's names; the next start corrects them
+      }
+    }
     if (item.videoId) {
       try {
         await setSongVideo(songId, item.videoId);

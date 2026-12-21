@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createRoot, type TestInstance } from 'test-renderer';
 
@@ -403,6 +404,47 @@ describe('Gap game with a video', () => {
     await wait(2300);
     expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
     expect(texts(root)).not.toContain('Your turn');
+  }, 15_000);
+  it('held (the app away): the video is paused, nothing starts it until Resume, and a video that plays anyway is paused again', async () => {
+    const handlers: ((state: string) => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, fn: (state: string) => void) => {
+      handlers.push(fn);
+      return { remove: () => undefined };
+    }) as unknown as typeof AppState.addEventListener);
+    deviceState.getGapSong.mockResolvedValue(2);
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    const web = all(root, (n) => n.type === 'WebView')[0];
+    const message = (o: object) => act(async () => web.props.onMessage({ nativeEvent: { data: JSON.stringify(o) } }));
+    await act(async () => web.props.onLoadEnd());
+    await message({ t: 'ready' });
+    await wait(2600);
+    await message({ t: 'time', ms: 10_500 });
+    await message({ t: 'time', ms: 16_000 });
+    const calls = () => injectJavaScript.mock.calls.map((c) => String(c[0]));
+    // the video is not playing: our own cover is over it, YouTube's overlay is not seen
+    expect(all(root, (n) => n.props.testID === 'video-cover').length).toBe(1);
+    await message({ t: 'state', s: 1 });
+    expect(all(root, (n) => n.props.testID === 'video-cover').length).toBe(0);
+    await press(root, 'あおぞら');
+    injectJavaScript.mockClear();
+    await act(async () => handlers.forEach((fn) => fn('background')));
+    expect(texts(root)).toContain('Paused');
+    expect(calls().some((js) => js.includes('kp.pause()'))).toBe(true);
+    // the word card gives way while the screen is held: the round must not start the video
+    injectJavaScript.mockClear();
+    now += 1000;
+    await wait(2300);
+    expect(calls().some((js) => js.includes('kp.play()'))).toBe(false);
+    // a video that reports playing while held is paused again
+    await message({ t: 'state', s: 1 });
+    expect(calls().some((js) => js.includes('kp.pause()'))).toBe(true);
+    await message({ t: 'state', s: 2 });
+    injectJavaScript.mockClear();
+    await press(root, 'Resume');
+    expect(texts(root)).not.toContain('Paused');
+    expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
   }, 15_000);
 });
 

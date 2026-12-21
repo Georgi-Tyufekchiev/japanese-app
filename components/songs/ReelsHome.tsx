@@ -13,6 +13,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { loadReelSong } from '@/services/db/songImport';
 import { listSongs, type Song } from '@/services/db/songs';
+import { correctStarterNames } from '@/services/songStarter';
 import { songTitleOnly } from '@/utils/reelsView';
 
 const THUMB_WIDTH = 72;
@@ -41,7 +42,8 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
 
   const load = useCallback(() => {
     let active = true;
-    listSongs()
+    correctStarterNames()
+      .then(() => listSongs())
       .then((rows) => {
         if (!active) return;
         setSongs(rows);
@@ -104,14 +106,17 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
           { offset: 1, color: R.background },
         ]}
       />
-      <View style={styles.heroPlay}>
-        <Play color={R.onSolid} size={28} fill={R.onSolid} />
-      </View>
-      <View style={styles.heroText}>
-        <Text style={styles.heroTitle}>Play reels</Text>
-        <Text style={styles.heroFacts} numberOfLines={1}>
-          {facts.join(' · ')}
-        </Text>
+      {/* The card's padding lives in a plain row inside it, so the pressable only clips the gradient to the corners. */}
+      <View style={styles.heroRow}>
+        <View style={styles.heroPlay}>
+          <Play color={R.onSolid} size={28} fill={R.onSolid} />
+        </View>
+        <View style={styles.heroText}>
+          <Text style={styles.heroTitle}>Play reels</Text>
+          <Text style={styles.heroFacts} numberOfLines={1}>
+            {facts.join(' · ')}
+          </Text>
+        </View>
       </View>
     </SquishPressable>
   );
@@ -174,15 +179,18 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xl,
   },
   hero: {
+    marginBottom: Spacing.sm,
+    overflow: 'hidden',
+    borderRadius: Radius.lg,
+    backgroundColor: R.background,
+  },
+  heroRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
     minHeight: 112,
-    marginBottom: Spacing.sm,
-    padding: Spacing.md,
-    overflow: 'hidden',
-    borderRadius: Radius.lg,
-    backgroundColor: R.background,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.lg,
   },
   heroPlay: {
     width: 56,
@@ -199,11 +207,13 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontFamily: Fonts.uiBold,
     fontSize: Type.xxl,
+    lineHeight: 36, // Hiragino's own line is taller than the box a single line gets: say it
     color: R.text,
   },
   heroFacts: {
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
+    lineHeight: 20,
     color: R.textSecondary,
     fontVariant: ['tabular-nums'],
   },

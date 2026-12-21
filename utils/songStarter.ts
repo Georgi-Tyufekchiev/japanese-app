@@ -124,3 +124,33 @@ export function itemsFromAlbums(
   }
   return items;
 }
+
+/** LRCLIB tells artists apart with a number: "Twice (25)" is TWICE. A trailing " (NN)" is dropped from an artist name. */
+export function cleanArtistName(artist: string): string {
+  return artist.trim().replace(/\s*\(\d+\)$/, '').trim();
+}
+
+/** What the starter list calls each song, by its LRCLIB id (the first of two entries with one id wins). */
+export function starterNames(list: StarterList): Map<number, { artist: string; title: string }> {
+  const names = new Map<number, { artist: string; title: string }>();
+  for (const album of list.albums) {
+    for (const track of album.tracks) {
+      if (track.lrclibId === null || names.has(track.lrclibId)) continue;
+      names.set(track.lrclibId, { artist: track.artist, title: track.title });
+    }
+  }
+  return names;
+}
+
+/**
+ * The artist and title a stored song should have: the starter list's when it knows the song (empty fields left as they
+ * are), else its artist without LRCLIB's " (NN)". Null when nothing changes.
+ */
+export function correctedNames(
+  row: { artist: string; title: string },
+  starter: { artist: string; title: string } | undefined,
+): { artist: string; title: string } | null {
+  const artist = starter?.artist.trim() || cleanArtistName(row.artist);
+  const title = starter?.title.trim() || row.title;
+  return artist === row.artist && title === row.title ? null : { artist, title };
+}

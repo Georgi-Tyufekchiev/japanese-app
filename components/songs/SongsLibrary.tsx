@@ -15,7 +15,7 @@ import { deleteSong, listSongs, type Song } from '@/services/db/songs';
 import { songsWithMachineTranslation, songsWithTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { BUSY_MESSAGE, findTranslations, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
-import { loadStarter } from '@/services/songStarter';
+import { correctStarterNames, loadStarter } from '@/services/songStarter';
 import { newTrackCount } from '@/utils/songStarter';
 
 const THUMB_WIDTH = 96;
@@ -86,7 +86,8 @@ export function SongsLibrary() {
 
   const load = useCallback(() => {
     let active = true;
-    listSongs()
+    correctStarterNames()
+      .then(() => listSongs())
       .then((rows) => {
         if (!active) return;
         setSongs(rows);

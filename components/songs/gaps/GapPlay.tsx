@@ -65,6 +65,7 @@ import { GapSettingsSheet } from './GapSettingsSheet';
 import type { GapSettings } from './gapSettings';
 import { MODE_LABEL, playsWithVideo } from './modes';
 import { Game, R, Scrim } from './palette';
+import { VideoCover } from './VideoCover';
 
 /** How long the player may take to be ready before the round goes on as text. */
 const READY_TIMEOUT_MS = 15_000;
@@ -145,6 +146,8 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const [toast, setToast] = useState<ToastData | null>(null);
   const [storedOffset, setStoredOffset] = useState<number | null>(song.offsetMs);
   const [duration, setDuration] = useState<number | null>(null);
+  /** What the player last reported (buffering leaves it as it was): the cover hides YouTube's own overlay unless it plays. */
+  const [videoState, setVideoState] = useState<PlayerState>('unstarted');
   const [startVolume] = useState(settings.volume);
 
   const paused = sheet !== null || away;
@@ -167,6 +170,9 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const countdownOpen = useRef(false);
   const cdStarted = useRef(false);
   const wasPlaying = useRef(false);
+  /** A replay clip asked for while the screen was held: it starts when the hold ends. */
+  const pendingRange = useRef<Extract<PlayerCommand, { type: 'playRange' }> | null>(null);
+  const heldBefore = useRef(false);
   const revealToken = useRef(0);
   const cardToken = useRef(0);
   const popId = useRef(0);
@@ -229,20 +235,31 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
 
   const execute = (command: PlayerCommand) => {
     const handle = player.current;
+    // While a sheet is open or the app is away nothing may start the video: it goes on when the hold ends.
+    const held = live.current.paused || heldBefore.current;
     switch (command.type) {
       case 'pause':
+        pendingRange.current = null;
         handle?.pause();
         break;
       case 'play':
-        handle?.play();
+        if (held) wasPlaying.current = true;
+        else handle?.play();
         break;
       case 'rewind':
+        pendingRange.current = null;
         handle?.seek(0);
         break;
       case 'seek':
+        pendingRange.current = null;
         handle?.seek(videoMsOf(command.lyricMs) / 1000);
         break;
       case 'playRange': {
+        if (held) {
+          pendingRange.current = command;
+          wasPlaying.current = true;
+          break;
+        }
         rangeToken.current += 1;
         const token = rangeToken.current;
         range.current = { toMs: command.toMs, armed: false, token };
@@ -465,6 +482,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     clearCountdown();
     countdownOpen.current = false;
     range.current = null;
+    pendingRange.current = null;
     revealToken.current += 1;
     cardToken.current += 1;
     setReveal(null);
@@ -559,6 +577,9 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     },
     onState: (state) => {
       playing.current = state === 'playing';
+      if (state !== 'buffering') setVideoState(state);
+      // The video must not run while the screen is held (a pause that did not reach the page, or buffering that ended): pause again.
+      if (state === 'playing' && (live.current.paused || heldBefore.current)) player.current?.pause();
       if (state === 'ended') run((s) => (s.phase === 'running' ? finish(s) : { state: s, commands: [], events: [] }));
     },
     onReady: () => {
@@ -606,7 +627,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     return () => subscription.remove();
   }, []);
 
-  const heldBefore = useRef(false);
   useEffect(() => {
     if (!hasVideo) return;
     if (paused && !heldBefore.current) {
@@ -624,7 +644,10 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       }
     } else if (!paused && heldBefore.current) {
       heldBefore.current = false;
-      if (wasPlaying.current) player.current?.play();
+      const clip = pendingRange.current;
+      pendingRange.current = null;
+      if (clip) execute(clip);
+      else if (wasPlaying.current) player.current?.play();
       wasPlaying.current = false;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -763,6 +786,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
             onError={(code) => api.current?.onError(code)}
             onDuration={(sec) => api.current?.onDuration(sec)}
           />
+          <VideoCover videoId={song.videoId} width={window.width} height={videoHeight} shown={!ready || videoState !== 'playing'} reduceMotion={reduceMotion} />
           {!ready ? (
             <View style={styles.veil} accessibilityLabel="Loading the video">
               <ActivityIndicator color={R.textSecondary} />
@@ -773,6 +797,10 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
               <Text style={styles.countdown}>{countdown}</Text>
             </View>
           ) : null}
+          {/* The judgement pops over the video, never over the lyrics. */}
+          {pops.map((pop) => (
+            <Pop key={pop.id} pop={pop} reduceMotion={reduceMotion} onDone={dropPop} />
+          ))}
         </View>
       ) : null}
 
@@ -784,6 +812,14 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       >
         {/* Fever: an amber ring drawn over the stage's edge, so the 1 pt border and the layout never change. */}
         {fever ? <View style={styles.feverRing} pointerEvents="none" /> : null}
+        {!hasVideo && running && !noGaps ? (
+          // No video to pop over: the judgement has a band of its own above the lyrics.
+          <View style={styles.popBand} pointerEvents="none">
+            {pops.map((pop) => (
+              <Pop key={pop.id} pop={pop} reduceMotion={reduceMotion} onDone={dropPop} band />
+            ))}
+          </View>
+        ) : null}
         {noGaps ? (
           <View style={styles.center}>
             <Text style={styles.plainText}>No gaps in this song</Text>
@@ -886,9 +922,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
             onBack={leave}
           />
         )}
-        {pops.map((pop) => (
-          <Pop key={pop.id} pop={pop} reduceMotion={reduceMotion} onDone={dropPop} />
-        ))}
         {away && sheet === null ? (
           <View style={styles.paused}>
             <Pressable onPress={() => setAway(false)} accessibilityRole="button" accessibilityLabel="Resume" style={({ pressed }) => [styles.pausedButton, pressed && styles.pressed]}>
@@ -1061,6 +1094,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     gap: Spacing.xs,
+  },
+  popBand: {
+    height: 44,
+    marginBottom: Spacing.xs,
   },
   tagRow: {
     minHeight: 24,

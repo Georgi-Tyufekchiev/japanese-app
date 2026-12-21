@@ -1,3 +1,5 @@
+import { cleanArtistName, correctedNames } from '@/utils/songStarter';
+
 import { getDatabase } from './connection';
 import { addMyWordsIn, removeMyWord } from './myWords';
 import { createCustomList, getCustomList, addWordsToListIn, setWordInList } from './queries';
@@ -121,7 +123,7 @@ export async function addSong(song: NewSong, now: Date = new Date()): Promise<nu
   const { lastInsertRowId } = await db.runAsync(
     'INSERT INTO songs (lrclib_id, artist, title, duration_sec, synced, lrc, video_id, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     song.lrclibId,
-    song.artist.trim(),
+    cleanArtistName(song.artist),
     song.title.trim(),
     song.durationSec ?? 0,
     song.synced ? 1 : 0,
@@ -130,6 +132,30 @@ export async function addSong(song: NewSong, now: Date = new Date()): Promise<nu
     now.toISOString(),
   );
   return lastInsertRowId;
+}
+
+/** Gives a song the artist and title the starter list uses (LRCLIB's artist may read "Twice (25)"). */
+export async function setSongNames(id: number, artist: string, title: string): Promise<void> {
+  await ensureTables();
+  await getDatabase().runAsync('UPDATE songs SET artist = ?, title = ? WHERE id = ?', cleanArtistName(artist), title.trim(), id);
+}
+
+/**
+ * Writes the starter list's artist and title to every stored song whose LRCLIB id it knows, and takes LRCLIB's " (NN)"
+ * off the artist of the others. Returns how many songs changed (one cheap read, an update per change).
+ */
+export async function correctSongNames(names: ReadonlyMap<number, { artist: string; title: string }>): Promise<number> {
+  await ensureTables();
+  const db = getDatabase();
+  const rows = await db.getAllAsync<{ id: number; lrclib_id: number; artist: string; title: string }>('SELECT id, lrclib_id, artist, title FROM songs');
+  let changed = 0;
+  for (const row of rows) {
+    const next = correctedNames(row, names.get(row.lrclib_id));
+    if (!next) continue;
+    await db.runAsync('UPDATE songs SET artist = ?, title = ? WHERE id = ?', next.artist, next.title, row.id);
+    changed += 1;
+  }
+  return changed;
 }
 
 /** The songs, newest first. */

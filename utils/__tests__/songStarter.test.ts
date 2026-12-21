@@ -1,4 +1,4 @@
-import { itemsFromAlbums, newTrackCount, readStarter, trackState, type StarterList } from '../songStarter';
+import { cleanArtistName, correctedNames, itemsFromAlbums, newTrackCount, readStarter, starterNames, trackState, type StarterList } from '../songStarter';
 
 const track = (n: number, title: string, lrclibId: number | null, extra: Record<string, unknown> = {}) => ({
   n,
@@ -71,5 +71,36 @@ describe('what is left to add', () => {
     ]);
     expect(itemsFromAlbums(list.albums, new Set(['Invented Two']), new Set([201])).map((i) => i.title)).toEqual(['Alpha (reprise)']);
     expect(itemsFromAlbums(list.albums, new Set(), new Set())).toEqual([]);
+  });
+});
+
+describe('names from the starter list', () => {
+  it('drops LRCLIB\'s trailing number from an artist', () => {
+    expect(cleanArtistName('Twice (25)')).toBe('Twice');
+    expect(cleanArtistName(' Artist  (7) ')).toBe('Artist');
+    expect(cleanArtistName('Band (Live)')).toBe('Band (Live)');
+    expect(cleanArtistName('(25)')).toBe('');
+    expect(cleanArtistName('TWICE')).toBe('TWICE');
+  });
+
+  it('maps LRCLIB ids to the list\'s artist and title, the first entry of an id winning', () => {
+    const list = readStarter({
+      albums: [
+        { title: 'One', tracks: [track(1, 'Alpha', 101), track(2, 'No lyrics', null)] },
+        { title: 'Two', tracks: [track(1, 'Alpha again', 101, { artist: 'Other' })] },
+      ],
+    });
+    const names = starterNames(list);
+    expect(names.size).toBe(1);
+    expect(names.get(101)).toEqual({ artist: 'TWICE', title: 'Alpha' });
+  });
+
+  it('corrects a stored song: the list\'s names first, else the artist without its number, else nothing', () => {
+    expect(correctedNames({ artist: 'Twice (25)', title: 'alpha' }, { artist: 'TWICE', title: 'Alpha' })).toEqual({ artist: 'TWICE', title: 'Alpha' });
+    expect(correctedNames({ artist: 'Twice (25)', title: 'Alpha' }, undefined)).toEqual({ artist: 'Twice', title: 'Alpha' });
+    expect(correctedNames({ artist: 'TWICE', title: 'Alpha' }, { artist: 'TWICE', title: 'Alpha' })).toBeNull();
+    expect(correctedNames({ artist: 'Someone', title: 'Song' }, undefined)).toBeNull();
+    // a list entry with an empty artist leaves the stored one (without its number)
+    expect(correctedNames({ artist: 'Twice (25)', title: 'Alpha' }, { artist: '', title: 'Alpha' })).toEqual({ artist: 'Twice', title: 'Alpha' });
   });
 });
