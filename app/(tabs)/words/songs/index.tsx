@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { EighthNote, Ellipsis, Link, Play, Plus, Trash, type LucideIcon } from 'lucide-react-native';
+import { EighthNote, Ellipsis, Gamepad2, Link, Play, Plus, Trash, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -83,6 +83,11 @@ export default function SongsScreen() {
     closeSheet();
   };
 
+  const playGaps = (song: Song) => {
+    afterClose.current = () => router.push({ pathname: '/gaps', params: { songId: String(song.id) } });
+    closeSheet();
+  };
+
   const remove = (song: Song) => {
     setRemoving(true);
     deleteSong(song.id)
@@ -104,6 +109,13 @@ export default function SongsScreen() {
         icon={Play}
         disabled={songs === null || songs.length === 0}
         onPress={() => router.push('/reels')}
+      />
+      <FilledButton
+        label="Gap game"
+        icon={Gamepad2}
+        variant="outline"
+        disabled={songs === null || songs.length === 0}
+        onPress={() => router.push('/gaps')}
       />
       <FilledButton
         label="Add a song"
@@ -158,6 +170,7 @@ export default function SongsScreen() {
       >
         {menuSong && mode === 'menu' ? (
           <View style={styles.sheetBody}>
+            <SheetRow icon={Gamepad2} label="Gap game" onPress={() => playGaps(menuSong)} />
             <SheetRow icon={Link} label="Video link" onPress={() => editVideo(menuSong)} />
             <SheetRow icon={Trash} label="Remove song" onPress={() => setMode('remove')} />
           </View>

@@ -93,6 +93,7 @@ export default function RootLayout() {
           <Stack.Screen name="settings" options={{ ...pageHeader, title: 'Settings' }} />
           <Stack.Screen name="video-test" options={{ ...pageHeader, title: 'Video test' }} />
           <Stack.Screen name="reels" options={{ headerShown: false, contentStyle: { backgroundColor: Colors.dark.background } }} />
+          <Stack.Screen name="gaps" options={{ headerShown: false, contentStyle: { backgroundColor: Colors.dark.background } }} />
           <Stack.Screen name="journey/index" options={{ ...pageHeader, title: 'Tama’s journey' }} />
           <Stack.Screen name="journey/postcard/[station]" options={{ ...pageHeader, title: '' }} />
           <Stack.Screen name="journey/gifts" options={{ ...pageHeader, title: 'Postcards & souvenirs' }} />

@@ -116,6 +116,7 @@ describe('Songs screen', () => {
     const root = await mount();
     expect(texts(root)).toContain('No songs yet');
     expect(button(root, 'Play reels').props.accessibilityState).toEqual({ disabled: true });
+    expect(button(root, 'Gap game').props.accessibilityState).toEqual({ disabled: true });
     await press(root, 'Add a song');
     expect(mockPush).toHaveBeenCalledWith('/words/songs/add');
   });
@@ -141,6 +142,8 @@ describe('Songs screen', () => {
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/reels', params: { songId: '1' } });
     await press(root, 'Play reels');
     expect(mockPush).toHaveBeenLastCalledWith('/reels');
+    await press(root, 'Gap game');
+    expect(mockPush).toHaveBeenLastCalledWith('/gaps');
   });
 
   it('the menu offers Video link and Remove song; Remove asks first, then deletes the song', async () => {
@@ -150,7 +153,7 @@ describe('Songs screen', () => {
     const root = await mount();
 
     await press(root, 'Candy Pop menu');
-    expect(texts(root)).toEqual(expect.arrayContaining(['Video link', 'Remove song']));
+    expect(texts(root)).toEqual(expect.arrayContaining(['Gap game', 'Video link', 'Remove song']));
     expect(songs.deleteSong).not.toHaveBeenCalled();
 
     await press(root, 'Remove song');

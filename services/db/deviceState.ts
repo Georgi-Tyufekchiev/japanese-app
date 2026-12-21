@@ -125,3 +125,27 @@ export async function getGapLevel(): Promise<(typeof GAP_LEVELS)[number]> {
 export async function setGapLevel(level: (typeof GAP_LEVELS)[number]): Promise<void> {
   await setDeviceValue(GAP_LEVEL_KEY, level);
 }
+
+const GAP_VOLUME_KEY = 'gapVolume';
+const GAP_SONG_KEY = 'gapSong';
+
+/** The video volume of the gap game (0-100); `fallback` until the learner sets one. */
+export async function getGapVolume(fallback: number): Promise<number> {
+  const stored = await getDeviceValue(GAP_VOLUME_KEY);
+  const n = stored === null ? NaN : Number(stored);
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n) : fallback;
+}
+
+export async function setGapVolume(volume: number): Promise<void> {
+  await setDeviceValue(GAP_VOLUME_KEY, String(Math.max(0, Math.min(100, Math.round(volume)))));
+}
+
+/** The song last played in the gap game (its id), or null. */
+export async function getGapSong(): Promise<number | null> {
+  const n = Number(await getDeviceValue(GAP_SONG_KEY));
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+export async function setGapSong(songId: number): Promise<void> {
+  await setDeviceValue(GAP_SONG_KEY, String(songId));
+}

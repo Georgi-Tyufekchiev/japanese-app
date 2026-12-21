@@ -1,0 +1,327 @@
+import { act } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { createRoot, type TestInstance } from 'test-renderer';
+
+import { GapGameScreen } from '@/components/songs/gaps/GapGameScreen';
+import type { ReelSong } from '@/services/db/songImport';
+import type { FeedLine, SongPiece } from '@/utils/reelsFeed';
+
+jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
+jest.mock('@/services/sfx', () => ({
+  prepareSfx: jest.fn(),
+  releaseSfx: jest.fn(),
+  setSfxEnabled: jest.fn(),
+  playHit: jest.fn(),
+  playMiss: jest.fn(),
+  playClear: jest.fn(),
+  playTick: jest.fn(),
+  playEcho: jest.fn(),
+}));
+jest.mock('@/services/db/songImport', () => ({ loadReelSong: jest.fn() }));
+jest.mock('@/services/db/songs', () => ({ listSongs: jest.fn(), getBests: jest.fn(), setSongOffset: jest.fn() }));
+jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
+jest.mock('@/services/db/deviceState', () => ({
+  getGapLevel: jest.fn(),
+  getGapMode: jest.fn(),
+  getGapSong: jest.fn(),
+  getGapSound: jest.fn(),
+  getGapVolume: jest.fn(),
+  getGapWait: jest.fn(),
+  getReelsFurigana: jest.fn(),
+  setGapLevel: jest.fn(),
+  setGapMode: jest.fn(),
+  setGapSong: jest.fn(),
+  setGapSound: jest.fn(),
+  setGapVolume: jest.fn(),
+  setGapWait: jest.fn(),
+  setReelsFurigana: jest.fn(),
+}));
+
+const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
+const songsDb = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'getBests' | 'setSongOffset', jest.Mock>;
+const wordStates = jest.requireMock('@/services/db/wordStates') as { getWordKnowledge: jest.Mock };
+const deviceState = jest.requireMock('@/services/db/deviceState') as Record<string, jest.Mock>;
+const sfx = jest.requireMock('@/services/sfx') as Record<'playHit' | 'playMiss' | 'playClear' | 'playTick', jest.Mock>;
+const injectJavaScript = (globalThis as unknown as { __webViewInject: jest.Mock }).__webViewInject;
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const CLICK = { stopPropagation: () => undefined, nativeEvent: {} };
+const VIDEO = 'dQw4w9WgXcQ';
+const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
+
+// Invented lines. Word 1 (the first line) and 3 (the second) are being learned: they are the gaps; the rest are known.
+const piece = (id: number, surface: string, gloss: string): SongPiece => ({
+  surface,
+  reading: null,
+  kind: 'word',
+  wordId: id,
+  gloss,
+  furigana: [{ text: surface, reading: null }],
+});
+const lines: FeedLine[] = [
+  { i: 0, tMs: 10_000, text: 'あおぞら そらいろ', jp: true, repeat: 1, firstIndex: 0, pieces: [piece(1, 'あおぞら', 'blue sky'), piece(2, 'そらいろ', 'sky blue')] },
+  { i: 1, tMs: 15_000, text: 'ひかり ゆうやけ', jp: true, repeat: 1, firstIndex: 1, pieces: [piece(3, 'ひかり', 'light'), piece(4, 'ゆうやけ', 'sunset')] },
+  { i: 2, tMs: 20_000, text: 'くもり うみなり', jp: true, repeat: 1, firstIndex: 2, pieces: [piece(5, 'くもり', 'cloudy'), piece(6, 'うみなり', 'sea sound')] },
+];
+const reelSong = (songId: number, title: string, videoId: string | null): ReelSong => ({
+  slug: String(songId),
+  songId,
+  artist: 'Invented',
+  title,
+  durationSec: 30,
+  synced: true,
+  videoId,
+  offsetMs: null,
+  listId: null,
+  lines,
+});
+
+type Root = { container: TestInstance };
+const all = (root: Root, pred: (n: TestInstance) => boolean) => root.container.queryAll(pred, { includeSelf: true });
+function texts(root: Root | TestInstance): string[] {
+  const out: string[] = [];
+  const walk = (n: TestInstance | string) => {
+    if (typeof n === 'string') out.push(n);
+    else n.children.forEach(walk);
+  };
+  walk('container' in root ? root.container : root);
+  return out;
+}
+const ROLES = ['button', 'radio'];
+const find = (root: Root, label: string) =>
+  all(root, (n) => ROLES.includes(n.props.accessibilityRole) && (n.props.accessibilityLabel === label || texts(n).includes(label)));
+const button = (root: Root, label: string) => {
+  const [found] = find(root, label);
+  if (!found) throw new Error(`no button ${label}`);
+  return found;
+};
+const press = (root: Root, label: string) => act(async () => button(root, label).props.onClick(CLICK));
+const wait = (ms: number) => act(async () => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+const labelled = (root: Root, prefix: string) => all(root, (n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(prefix));
+const scoreOf = (root: Root): number => {
+  const [node] = labelled(root, 'Score ');
+  return Number(String(node.props.accessibilityLabel).replace('Score ', ''));
+};
+
+const roots: { unmount: () => void }[] = [];
+async function mount(props: { songId?: number; onBack?: () => void } = {}) {
+  const root = createRoot();
+  roots.push(root);
+  await act(async () => {
+    root.render(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <GapGameScreen songId={props.songId} focused onBack={props.onBack ?? (() => undefined)} />
+      </SafeAreaProvider>,
+    );
+  });
+  await wait(40);
+  return root;
+}
+
+let now = 1_000_000;
+afterEach(async () => {
+  await act(async () => roots.splice(0).forEach((r) => r.unmount()));
+});
+beforeEach(() => {
+  jest.restoreAllMocks();
+  (jest.requireActual('react-native') as typeof import('react-native')).AccessibilityInfo.isReduceMotionEnabled = jest.fn(() => Promise.resolve(false));
+  now = 1_000_000;
+  jest.spyOn(Date, 'now').mockImplementation(() => now);
+  injectJavaScript.mockClear();
+  Object.values(songsDb).forEach((m) => m.mockReset());
+  Object.values(deviceState).forEach((m) => m.mockReset());
+  Object.values(sfx).forEach((m) => m.mockClear());
+  songsDb.listSongs.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+  songsDb.getBests.mockResolvedValue(new Map([[1, 1200]]));
+  songsDb.setSongOffset.mockResolvedValue(undefined);
+  songImport.loadReelSong.mockReset();
+  songImport.loadReelSong.mockImplementation(async (id: number) => (id === 1 ? reelSong(1, 'Invented - Night Text', null) : reelSong(2, 'Invented - Night Video', VIDEO)));
+  wordStates.getWordKnowledge.mockReset();
+  wordStates.getWordKnowledge.mockImplementation(async () => new Map([[1, 'learning'], [2, 'known'], [3, 'learning'], [4, 'known'], [5, 'known'], [6, 'known']]));
+  deviceState.getGapLevel.mockResolvedValue('one');
+  deviceState.getGapMode.mockResolvedValue('read');
+  deviceState.getGapSong.mockResolvedValue(null);
+  deviceState.getGapSound.mockResolvedValue(true);
+  deviceState.getGapVolume.mockImplementation(async (fallback: number) => fallback);
+  deviceState.getGapWait.mockResolvedValue(true);
+  deviceState.getReelsFurigana.mockResolvedValue(true);
+  for (const key of Object.keys(deviceState)) if (key.startsWith('set')) deviceState[key].mockResolvedValue(undefined);
+});
+
+describe('Gap game start', () => {
+  it('shows the songs with their best, the modes and Play; a song without a video cannot do Listen', async () => {
+    const root = await mount();
+    const strings = texts(root);
+    expect(strings).toContain('Gap game');
+    expect(strings).toContain('Night Text');
+    expect(strings).toContain('Night Video');
+    expect(strings.join(' ')).toContain('Best 1,200');
+    expect(strings).toContain('No video');
+    for (const label of ['Read', 'Meaning', 'Mix', 'One', 'All']) expect(find(root, label).length).toBeGreaterThan(0);
+    expect(strings).toContain('Pick the missing word');
+    // the first song has no video: Listen is off for it
+    expect(button(root, 'Listen').props['aria-disabled'] ?? button(root, 'Listen').props.accessibilityState?.disabled).toBeTruthy();
+    // the other song has one
+    await press(root, 'Night Video, Invented');
+    expect(all(root, (n) => n.props.accessibilityRole === 'radio' && n.props.accessibilityLabel === 'Listen' && !n.props.accessibilityState?.disabled).length).toBe(1);
+  });
+
+  it('keeps the mode and the level it was given, and opens with the song asked for', async () => {
+    deviceState.getGapMode.mockResolvedValue('meaning');
+    const root = await mount({ songId: 2 });
+    expect(texts(root)).toContain('Pick the Japanese for the meaning');
+    await press(root, 'Mix');
+    expect(deviceState.setGapMode).toHaveBeenCalledWith('mix');
+    expect(texts(root)).toContain('Read, Meaning and Listen in turn');
+    await press(root, 'All');
+    expect(deviceState.setGapLevel).toHaveBeenCalledWith('all');
+    expect(all(root, (n) => n.props.accessibilityRole === 'radio' && n.props.accessibilityLabel?.startsWith('Night Video') && n.props.accessibilityState?.checked).length).toBe(1);
+  });
+
+  it('with no songs says so and goes back', async () => {
+    songsDb.listSongs.mockResolvedValue([]);
+    const back = jest.fn();
+    const root = await mount({ onBack: back });
+    expect(texts(root)).toContain('No songs yet');
+    await press(root, 'Back to Songs');
+    expect(back).toHaveBeenCalled();
+  });
+
+  it('the gear opens the settings: switches, volume steps', async () => {
+    const root = await mount();
+    await press(root, 'Settings');
+    expect(texts(root)).toContain('Wait for me');
+    expect(texts(root)).toContain('Furigana');
+    expect(texts(root)).toContain('Sound effects');
+    expect(texts(root)).toContain('Video volume');
+    await press(root, 'Volume up');
+    expect(deviceState.setGapVolume).toHaveBeenCalledWith(30);
+  });
+});
+
+describe('Gap game in text mode', () => {
+  it('shows a line with a gap and four choices; a right answer scores and shows the word card', async () => {
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    expect(all(root, (n) => n.type === 'WebView')).toHaveLength(0);
+    // the line's other word is on screen; the gap word is only in the choices
+    expect(texts(root)).toContain('そらいろ');
+    const choices = ['あおぞら', 'ひかり', 'ゆうやけ', 'くもり', 'うみなり'].filter((s) => find(root, s).length > 0);
+    expect(choices.length).toBe(4);
+    expect(choices).toContain('あおぞら');
+    expect(scoreOf(root)).toBe(0);
+    await press(root, 'あおぞら');
+    expect(sfx.playHit).toHaveBeenCalledTimes(1);
+    expect(scoreOf(root)).toBeGreaterThan(0);
+    // the buttons show right for a moment, then the word card
+    now += 1000;
+    await wait(420);
+    const card = all(root, (n) => n.props.accessibilityHint === 'Closes the word');
+    expect(card.length).toBe(1);
+    expect(texts(card[0])).toContain('blue sky');
+    // the filled gap shows the answer in the line
+    expect(texts(root).filter((s) => s === 'あおぞら').length).toBeGreaterThan(1);
+    // Next line, then the second line's gap
+    await press(root, 'Next line');
+    expect(texts(root)).toContain('ゆうやけ');
+  });
+
+  it('a wrong answer is a miss: no points, a Miss, the answer still taught', async () => {
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    const wrong = ['ひかり', 'ゆうやけ', 'くもり', 'うみなり'].find((s) => find(root, s).length > 0) as string;
+    await press(root, wrong);
+    expect(sfx.playMiss).toHaveBeenCalledTimes(1);
+    expect(sfx.playHit).not.toHaveBeenCalled();
+    expect(scoreOf(root)).toBe(0);
+    expect(texts(root)).toContain('Miss');
+    expect(texts(root)).toContain('Missed, あおぞら');
+    now += 1000;
+    await wait(700);
+    const card = all(root, (n) => n.props.accessibilityHint === 'Closes the word');
+    expect(card.length).toBe(1);
+    expect(texts(card[0])).toContain('blue sky');
+    // Skip is for a gap not answered yet; the answered line goes on with Next line
+    expect(find(root, 'Next line').length).toBe(1);
+  });
+
+  it('Skip line lets the gap go and X goes back to the start screen', async () => {
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    await press(root, 'Skip line');
+    expect(find(root, 'Next line').length).toBe(1);
+    await press(root, 'Back to songs');
+    expect(texts(root)).toContain('Gap game');
+    expect(find(root, 'Play').length).toBe(1);
+  });
+
+  it('plays through the last line to the end panel with the score and rank', async () => {
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    for (let n = 0; n < 3; n += 1) {
+      await press(root, 'Skip line');
+      await press(root, 'Next line');
+    }
+    expect(find(root, 'Play again').length).toBe(1);
+    expect(find(root, 'Back').length).toBe(1);
+    expect(labelled(root, 'Rank ').length).toBe(1);
+  });
+});
+
+describe('Gap game with a video', () => {
+  it('mounts the player, waits for it, counts 3-2-1 and starts the video from the top', async () => {
+    deviceState.getGapSong.mockResolvedValue(2);
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    const web = all(root, (n) => n.type === 'WebView');
+    expect(web).toHaveLength(1);
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Loading the video').length).toBe(1);
+    await act(async () => web[0].props.onLoadEnd());
+    // no choices before the round runs, no Replay line yet
+    expect(find(root, 'Replay line').length).toBe(0);
+    await act(async () => web[0].props.onMessage({ nativeEvent: { data: JSON.stringify({ t: 'ready' }) } }));
+    await wait(20);
+    expect(all(root, (n) => n.props.accessibilityLabel === '3').length).toBe(1);
+    expect(sfx.playTick).toHaveBeenCalledWith(false);
+    await wait(2500);
+    expect(sfx.playTick).toHaveBeenCalledWith(true);
+    expect(injectJavaScript.mock.calls.map((c) => String(c[0])).some((js) => js.includes('seek(0)'))).toBe(true);
+    expect(injectJavaScript.mock.calls.map((c) => String(c[0])).some((js) => js.includes('play()'))).toBe(true);
+    expect(find(root, 'Replay line').length).toBe(0);
+    // the clock: the first line starts at 10 s, so its gap and buttons appear
+    await act(async () => web[0].props.onMessage({ nativeEvent: { data: JSON.stringify({ t: 'time', ms: 10_500 }) } }));
+    expect(texts(root)).toContain('そらいろ');
+    expect(find(root, 'あおぞら').length).toBe(1);
+    expect(find(root, 'Replay line').length).toBe(1);
+  });
+  it('waits at the end of the line, takes the answer, shows the word card and then goes on', async () => {
+    deviceState.getGapSong.mockResolvedValue(2);
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    const web = all(root, (n) => n.type === 'WebView')[0];
+    const message = (o: object) => act(async () => web.props.onMessage({ nativeEvent: { data: JSON.stringify(o) } }));
+    await act(async () => web.props.onLoadEnd());
+    await message({ t: 'ready' });
+    await wait(2600);
+    await message({ t: 'time', ms: 10_500 });
+    injectJavaScript.mockClear();
+    await message({ t: 'time', ms: 16_000 });
+    expect(texts(root)).toContain('Your turn');
+    const calls = () => injectJavaScript.mock.calls.map((c) => String(c[0]));
+    expect(calls().some((js) => js.includes('kp.pause()'))).toBe(true);
+    await press(root, 'あおぞら');
+    expect(scoreOf(root)).toBeGreaterThan(0);
+    injectJavaScript.mockClear();
+    now += 1000;
+    await wait(2300);
+    expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
+    expect(texts(root)).not.toContain('Your turn');
+  }, 15_000);
+});
