@@ -367,3 +367,49 @@ sweep; the score is set, not counted), `typeScaleGuard`, colours from the theme 
 | G2 | `song_best` + `services/sfx.ts` + generated tones (parallel with G1: different files) | integration test for best scores; sfx mocked in Jest (done) |
 | G3 | Start and play screens, text mode, entries from Songs | a song plays as the game, answers score, the word card shows (done) |
 | G4 | Review, end screen, Keep / Keep all with Undo, pips, best; 2.28.0, rules.md 19, README, work plan | the prototype's loop is all there; the learner installs (done, 2.28.0) |
+
+## 13. B round 2, after the learner's first look (plan, 21 Dec 2026)
+
+The learner's notes on the B prototype: a quiz ends too flatly ("got it wrong, oh well, next"); the card logic and
+its replay loop needed thinking through (does a quiz use up a part of the song? does it come back?); "Not yet / Got it"
+on Remember is self-grading that means little. Pending, not in this round: a line translation (paste a translation /
+colorcodedlyrics / Apple's on-device translator, the learner decides), and a second, preloaded player if swipes are
+slow on the phone too.
+
+### 13.1 The card logic (how a song is used, and what comes back)
+
+- A song is its line **groups** (a line and its repeats, e.g. a chorus line, are one group). A card shows one group;
+  nothing is used up: a group shown (plain, quiz or Remember) only stays away for the next 20 cards (`GAP`).
+- **Memory across sessions** (new, device-local, like `songs`): per group the last time shown; per word the last
+  quiz result and time. Opening Reels again does not replay the same opening cards: the groups shown in the last
+  20 cards of the previous session stay away, and never-shown groups come before long-ago ones.
+- **A quiz picks its word by need**: in the chosen line, a word last answered wrong first, then one never asked, then
+  the one asked longest ago; so the same line asks different words over time.
+- **A miss comes back soon**: a quiz or Remember answered wrong (even if right on the second try) returns as the same
+  question 5-8 cards later; the next session starts its quiz slots with words last missed. A right answer goes back to
+  the normal rotation.
+
+### 13.2 A quiz is a learning moment, not a gate
+
+- **Wrong:** the chosen choice turns vermilion, the clip replays and the right word lights up amber as it is sung
+  (no video: the right gloss is shown with the word); the wrong choice is dimmed and the learner tries again. The
+  second try gives no pip; the question comes back (13.1).
+- **Answered (right, or right on the retry):** the card becomes a full line card: every word can be tapped (meaning,
+  Save, Hear it), Explain works, Replay plays the clip; swipe on when ready.
+
+### 13.3 Remember becomes a real test
+
+- "Remember this word?" with Not yet / Got it is gone. A saved word's card is a quiz on that word in one of its
+  lines: with a video, the clip plays with the word hidden and three choices ("Which word did you hear?"); without a
+  video, its meaning from three. The word's pips show on the card.
+- Right fills a pip (three pips: settled, it comes back rarely); wrong shows the answer, replays, and comes back 5-8
+  cards later. Then the card opens up like a quiz (13.2).
+
+### 13.4 Steps
+
+| # | Step | Done when |
+|---|---|---|
+| B2-1 | `utils/reelsMemory.ts` (pure rules 13.1) + `buildFeed` / session use it; device-local tables in `services/db/songs.ts` (`reel_group_seen`, `reel_word_quiz`); Remember cards carry choices | tests: across-session start, quiz word by need, a miss returns in 5-8 cards, nothing used up |
+| B2-2 | Quiz and Remember UI (13.2, 13.3) in `QuizCards`, `ReelCard`, `ReelsScreen`; record results; the PC prototype plays a clip once like the app | screen tests; the loop as written |
+
+These go into 2.28.0 (not yet pushed) with the gap game.
