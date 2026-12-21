@@ -1,6 +1,7 @@
 import {
   clipMarked,
   clipText,
+  lineIndexOf,
   lineTranslation,
   lyricCandidates,
   lyricLink,
@@ -127,6 +128,19 @@ describe('translation of a saved line', () => {
   it('builds the Reels link', () => {
     expect(lyricLink(3, 61_500)).toBe('/reels?songId=3&at=61500');
     expect(lyricLink(3, null)).toBe('/reels?songId=3');
+    expect(lyricLink(3, 61_500, 12)).toBe('/reels?songId=3&line=12');
+  });
+
+  it('finds the song line a saved line is, the nearest of repeats', () => {
+    const songLines = [
+      { i: 0, tMs: 1000, text: 'ひとつ' },
+      { i: 1, tMs: 5000, text: 'ふたつ' },
+      { i: 2, tMs: 40_000, text: 'ひとつ' },
+    ];
+    expect(lineIndexOf(songLines, 'ふたつ', null)).toBe(1);
+    expect(lineIndexOf(songLines, 'ひとつ', 39_000)).toBe(2);
+    expect(lineIndexOf(songLines, 'ひとつ', 2000)).toBe(0);
+    expect(lineIndexOf(songLines, 'みっつ', 2000)).toBeNull();
   });
 });
 

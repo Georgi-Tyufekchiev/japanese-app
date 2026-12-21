@@ -43,6 +43,18 @@ export function startLineAt(lines: readonly FeedLine[], at: number, videoOffsetM
 }
 
 /**
+ * The line with the number `index` (`SongLine.i`, from `/reels?songId=N&line=i`), or the first line of its group (the
+ * line that has the card). null when the song has no such line or it has no Japanese.
+ */
+export function startLineByIndex(lines: readonly FeedLine[], index: number): FeedLine | null {
+  const at = (i: number): FeedLine | undefined => lines.find((l, n) => (typeof l.i === 'number' ? l.i : n) === i);
+  const line = at(index);
+  if (!line) return null;
+  const first = typeof line.firstIndex === 'number' ? (at(line.firstIndex) ?? line) : line;
+  return first.jp ? first : null;
+}
+
+/**
  * The session starting on `line`: its line card moves to the front when the feed already has one, else a new one is put
  * there. The feed keeps going from where it was.
  */

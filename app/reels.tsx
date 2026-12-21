@@ -2,17 +2,26 @@ import { useIsFocused, useLocalSearchParams, useRouter, type Href } from 'expo-r
 
 import { ReelsScreen } from '@/components/songs/reels/ReelsScreen';
 
-/** Lyric reels (docs/songs.md 11): full screen, over the tabs. `songId` plays that song only (`at`, ms: it starts on the saved line at that time); without it all songs are mixed. */
+/** A whole number param, or undefined. */
+const wholeParam = (value: string | undefined): number | undefined => {
+  const n = value === undefined || value === '' ? NaN : Number(value);
+  return Number.isInteger(n) && n >= 0 ? n : undefined;
+};
+
+/**
+ * Lyric reels (docs/songs.md 11): full screen, over the tabs. `songId` plays that song only, starting on line `line`
+ * (`SongLine.i`) or else on the saved line at `at` ms; without `songId` all songs are mixed.
+ */
 export default function ReelsRoute() {
-  const { songId, at } = useLocalSearchParams<{ songId?: string; at?: string }>();
+  const { songId, at, line } = useLocalSearchParams<{ songId?: string; at?: string; line?: string }>();
   const router = useRouter();
   const focused = useIsFocused();
-  const id = songId === undefined ? NaN : Number(songId);
-  const atMs = at === undefined || at === '' ? NaN : Number(at);
+  const id = wholeParam(songId);
   return (
     <ReelsScreen
-      songId={Number.isInteger(id) && id > 0 ? id : undefined}
-      at={Number.isFinite(atMs) && atMs >= 0 ? atMs : undefined}
+      songId={id !== undefined && id > 0 ? id : undefined}
+      at={wholeParam(at)}
+      line={wholeParam(line)}
       focused={focused}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/songs' as Href))}
     />

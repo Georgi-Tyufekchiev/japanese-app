@@ -1,6 +1,6 @@
 import type { FeedLine } from '../reelsFeed';
 import { startSession } from '../reelsSession';
-import { savedStartMs, startLineAt, startSessionOn } from '../reelsStart';
+import { savedStartMs, startLineAt, startLineByIndex, startSessionOn } from '../reelsStart';
 
 const line = (i: number, tMs: number | null, extra: Partial<FeedLine> = {}): FeedLine => ({ i, tMs, text: `line ${i}`, jp: true, repeat: 1, firstIndex: i, pieces: [], ...extra });
 const lines = [line(0, 10_000), line(1, 14_000), line(2, 18_000), line(3, 22_000, { firstIndex: 1 }), line(4, 26_000)];
@@ -59,5 +59,16 @@ describe('startSessionOn', () => {
     const on = startSessionOn(session, '7', target);
     expect(on.cards[0]).toBe(first);
     expect(on.cards).toHaveLength(session.cards.length);
+  });
+});
+
+describe('startLineByIndex', () => {
+  it('finds the line by its number, or the first line of its group', () => {
+    expect(startLineByIndex(lines, 2)?.i).toBe(2);
+    expect(startLineByIndex(lines, 3)?.i).toBe(1);
+  });
+  it('is null for a number the song does not have or a line without Japanese', () => {
+    expect(startLineByIndex(lines, 9)).toBeNull();
+    expect(startLineByIndex([line(0, 1000, { jp: false })], 0)).toBeNull();
   });
 });

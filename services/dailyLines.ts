@@ -7,6 +7,7 @@ import { getSongTranslation } from '@/services/db/songTranslations';
 import { localDateString } from '@/services/srs/dates';
 import type { Word } from '@/types/kanji';
 import {
+  lineIndexOf,
   lineTranslation,
   lyricCandidates,
   lyricLink,
@@ -83,7 +84,8 @@ export async function getLyricOfTheDay(at: Date = new Date()): Promise<DailyLyri
     if (!song || line.wordId === null) continue;
     const [word] = await getWordsByIds([line.wordId]);
     if (!word) continue;
-    const translation = lineTranslation(songMatchLines(song), await getSongTranslation(song.id).catch(() => null), line.text, line.startMs);
+    const songLines = songMatchLines(song);
+    const translation = lineTranslation(songLines, await getSongTranslation(song.id).catch(() => null), line.text, line.startMs);
     return {
       wordId: word.id,
       word: word.word,
@@ -96,7 +98,7 @@ export async function getLyricOfTheDay(at: Date = new Date()): Promise<DailyLyri
       songTitle: song.title,
       artist: song.artist,
       startMs: line.startMs,
-      link: lyricLink(song.id, line.startMs),
+      link: lyricLink(song.id, line.startMs, lineIndexOf(songLines, line.text, line.startMs)),
     };
   }
   return null;

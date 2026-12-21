@@ -217,8 +217,24 @@ export function lineTranslation(
 }
 
 /** The app link of a lyric: Reels on the song, at the line when its time is known. */
-export function lyricLink(songId: number, startMs: number | null): string {
+export function lyricLink(songId: number, startMs: number | null, lineIndex: number | null = null): string {
+  // The line's own number first: a saved time is on the video clock and needs the song's offset, which may only be
+  // worked out once the video plays (effectiveOffsetMs), so it is only the fallback.
+  if (lineIndex !== null) return `/reels?songId=${songId}&line=${lineIndex}`;
   return startMs === null ? `/reels?songId=${songId}` : `/reels?songId=${songId}&at=${Math.max(0, Math.round(startMs))}`;
+}
+
+/**
+ * The song line (`SongLine.i`) a saved line is: the one with the same text; of repeats (a chorus), the one nearest the
+ * saved time. null when no line has that text.
+ */
+export function lineIndexOf(songLines: readonly MatchLine[], text: string, startMs: number | null): number | null {
+  const key = normaliseForMatch(text);
+  if (!key) return null;
+  const hits = songLines.filter((l) => normaliseForMatch(l.text) === key);
+  if (hits.length === 0) return null;
+  const nearest = (l: MatchLine) => (startMs === null || l.tMs === null ? 0 : Math.abs(l.tMs - startMs));
+  return hits.reduce((a, b) => (nearest(b) < nearest(a) ? b : a)).i;
 }
 
 /**
