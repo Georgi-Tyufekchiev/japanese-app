@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 
 import { R, Scrim } from './palette';
 
@@ -13,20 +14,55 @@ export interface ToastData {
   tone?: 'amber';
 }
 
-/** A small pill at the top of the screen, with an optional Undo. */
-export function Toast({ toast, topInset }: { toast: ToastData; topInset: number }) {
+const ENTER_MS = 160;
+const EXIT_MS = 100; // the exit is shorter than the enter
+const RISE = 6;
+
+/**
+ * A small pill at the top of the screen, with an optional Undo. It fades and settles in (opacity and 6 pt), and when
+ * `toast` becomes null it fades out and lifts a little before it leaves; Reduce Motion: at once.
+ */
+export function Toast({ toast, topInset, reduceMotion = false }: { toast: ToastData | null; topInset: number; reduceMotion?: boolean }) {
+  const [shown, setShown] = useState<ToastData | null>(toast);
+  const [progress] = useState(() => new Animated.Value(toast ? 1 : 0));
+  // The last toast shown, kept while its exit runs (set while rendering, as React advises for state from props).
+  if (toast && toast !== shown) setShown(toast);
+  useEffect(() => {
+    if (toast) {
+      if (reduceMotion) progress.setValue(1);
+      else Animated.timing(progress, { toValue: 1, duration: ENTER_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      return;
+    }
+    if (reduceMotion) {
+      progress.setValue(0);
+      return;
+    }
+    Animated.timing(progress, { toValue: 0, duration: EXIT_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(({ finished }) => {
+      if (finished) setShown(null);
+    });
+  }, [toast, reduceMotion, progress]);
+  const view = toast ?? (reduceMotion ? null : shown); // a new toast shows at once; a cleared one stays until its exit has run
+  if (!view) return null;
+  const leaving = toast === null;
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [-RISE, 0] });
   return (
     <View style={[styles.wrap, { top: topInset + 12 }]} pointerEvents="box-none" accessibilityLiveRegion="polite">
-      <View style={styles.pill}>
-        <Text style={[styles.text, toast.tone === 'amber' && styles.amber]} numberOfLines={2}>
-          {toast.text}
+      <Animated.View style={[styles.pill, { opacity: progress, transform: [{ translateY }] }]} pointerEvents={leaving ? 'none' : 'auto'}>
+        <Text style={[styles.text, view.tone === 'amber' && styles.amber]} numberOfLines={2}>
+          {view.text}
         </Text>
-        {toast.undo ? (
-          <Pressable onPress={toast.undo} accessibilityRole="button" style={({ pressed }) => [styles.undo, pressed && styles.pressed]}>
+        {view.undo ? (
+          // 32 pt to look at, 44 pt to hit: the pill is 40 high, so the slop stays inside it and its margin.
+          <Pressable
+            onPress={view.undo}
+            accessibilityRole="button"
+            hitSlop={{ top: 6, bottom: 6, left: 0, right: 0 }}
+            style={({ pressed }) => [styles.undo, pressed && styles.pressed]}
+          >
             <Text style={styles.undoLabel}>Undo</Text>
           </Pressable>
         ) : null}
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -73,6 +109,6 @@ const styles = StyleSheet.create({
     color: R.onAmberFill,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: PRESSED_OPACITY,
   },
 });

@@ -107,14 +107,14 @@ function PieceView({ piece, index, kind, furigana, reserve, explain, fontSize, o
           onPress={(event: GestureResponderEvent) =>
             onWordPress({ index, node: node.current, pageX: event.nativeEvent.pageX ?? 0, pageY: event.nativeEvent.pageY ?? 0 })
           }
-          hitSlop={{ top: 8, bottom: 8, left: 3, right: 3 }}
+          style={styles.pad}
           accessibilityRole="button"
           accessibilityLabel={`${piece.surface}${piece.gloss ? `, ${glossLabel(piece.gloss)}` : ''}`}
         >
           {body}
         </Pressable>
       ) : (
-        body
+        <View style={styles.pad}>{body}</View>
       )}
       {explain ? (
         <Text
@@ -175,8 +175,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'flex-start',
-    rowGap: 4,
-    columnGap: 2,
+  },
+  // Each piece carries its own padding (the word's hit area) instead of a gap or a hitSlop, so two hit areas never overlap.
+  pad: {
+    paddingHorizontal: 2,
+    paddingVertical: 3,
   },
   piece: {
     alignItems: 'center',
@@ -227,7 +230,6 @@ const styles = StyleSheet.create({
     backgroundColor: R.sageText,
   },
   gloss: {
-    marginTop: 2,
     textAlign: 'center',
     fontFamily: Fonts.uiBold,
     fontSize: Type.xs,

@@ -1,7 +1,7 @@
 import { ChevronLeft, Settings } from 'lucide-react-native';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 
 import { R, Scrim } from './palette';
 
@@ -26,7 +26,7 @@ export function GearMenu({ open, onToggle, topInset, furigana, onFurigana, onBac
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [styles.gear, { top: topInset + 8 }, pressed && styles.pressed]}
       >
-        <Settings size={22} color={R.text} />
+        <Settings size={IconSize.lg} color={R.text} />
       </Pressable>
       {open ? (
         <View style={[styles.menu, { top: topInset + 8 + 48 }]}>
@@ -41,7 +41,7 @@ export function GearMenu({ open, onToggle, topInset, furigana, onFurigana, onBac
           </View>
           <Pressable onPress={onBack} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
             <Text style={styles.label}>Back</Text>
-            <ChevronLeft size={20} color={R.textSecondary} />
+            <ChevronLeft size={IconSize.md} color={R.textSecondary} />
           </Pressable>
         </View>
       ) : null}
@@ -85,6 +85,6 @@ const styles = StyleSheet.create({
     color: R.text,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: PRESSED_OPACITY,
   },
 });

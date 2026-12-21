@@ -1,6 +1,7 @@
+import { ChevronRight, Minus, Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { Sheet } from '@/components/songs/reels/Sheet';
 
 import { R } from './palette';
@@ -57,7 +58,7 @@ export function GapSettingsSheet({ wait, furigana, sound, volume, onWait, onFuri
               accessibilityLabel="Volume down"
               style={({ pressed }) => [styles.step, volume <= 0 && styles.off, pressed && styles.pressed]}
             >
-              <Text style={styles.stepLabel}>−</Text>
+              <Minus size={IconSize.md} color={R.text} strokeWidth={2} />
             </Pressable>
             <Text style={styles.value} accessibilityLabel={`Volume ${volume}`}>
               {volume}
@@ -69,7 +70,7 @@ export function GapSettingsSheet({ wait, furigana, sound, volume, onWait, onFuri
               accessibilityLabel="Volume up"
               style={({ pressed }) => [styles.step, volume >= 100 && styles.off, pressed && styles.pressed]}
             >
-              <Text style={styles.stepLabel}>+</Text>
+              <Plus size={IconSize.md} color={R.text} strokeWidth={2} />
             </Pressable>
           </View>
         </View>
@@ -77,7 +78,7 @@ export function GapSettingsSheet({ wait, furigana, sound, volume, onWait, onFuri
       {onTiming ? (
         <Pressable onPress={onTiming} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
           <Text style={styles.label}>Timing</Text>
-          <Text style={styles.chevron}>›</Text>
+          <ChevronRight size={IconSize.md} color={R.textSecondary} />
         </Pressable>
       ) : null}
     </Sheet>
@@ -114,11 +115,6 @@ const styles = StyleSheet.create({
     borderColor: R.border,
     backgroundColor: R.surface,
   },
-  stepLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xl,
-    color: R.text,
-  },
   value: {
     minWidth: 36,
     textAlign: 'center',
@@ -127,15 +123,10 @@ const styles = StyleSheet.create({
     color: R.text,
     fontVariant: ['tabular-nums'],
   },
-  chevron: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xl,
-    color: R.textSecondary,
-  },
   off: {
     opacity: 0.35,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: PRESSED_OPACITY,
   },
 });

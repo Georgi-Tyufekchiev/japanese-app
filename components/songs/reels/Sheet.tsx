@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
@@ -13,24 +13,41 @@ interface SheetProps {
   children: ReactNode;
 }
 
-/** A dark glass sheet over the bottom of the screen (Words, Timing); the scrim behind it closes it. */
+/**
+ * A dark glass sheet over the bottom of the screen (Words, Timing); the scrim behind it closes it. It slides in over
+ * 280 ms and out over 200 (shorter), the scrim fading with it; Reduce Motion: no slide.
+ */
 export function Sheet({ title, onClose, bottomInset, reduceMotion, children }: SheetProps) {
   const { height } = useWindowDimensions();
   const [slide] = useState(() => new Animated.Value(reduceMotion ? 0 : 1));
+  const closing = useRef(false);
   useEffect(() => {
     if (reduceMotion) return;
-    Animated.timing(slide, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(slide, { toValue: 0, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [reduceMotion, slide]);
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    if (reduceMotion) {
+      onClose();
+      return;
+    }
+    Animated.timing(slide, { toValue: 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => onClose());
+  };
   const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.6] });
+  const scrimOpacity = slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: scrimOpacity }]} pointerEvents="none">
+        <View style={styles.scrim} />
+      </Animated.View>
+      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
       <Animated.View style={[styles.sheet, { paddingBottom: Spacing.md + bottomInset, maxHeight: height * 0.72, transform: [{ translateY }] }]}>
         <View style={styles.head}>
           <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
             {title}
           </Text>
-          <Pressable onPress={onClose} accessibilityRole="button" style={styles.close} hitSlop={8}>
+          <Pressable onPress={close} accessibilityRole="button" style={styles.close} hitSlop={8}>
             <Text style={styles.closeLabel}>Close</Text>
           </Pressable>
         </View>
@@ -69,6 +86,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.lg,
     color: R.text,
+    fontVariant: ['tabular-nums'],
   },
   close: {
     minHeight: 44,

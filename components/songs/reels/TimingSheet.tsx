@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { SquishPressable } from '@/components/Motion';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { formatOffset, TIMING_STEP_MS } from '@/utils/reelsPlay';
 
 import { R } from './palette';
@@ -35,9 +36,9 @@ export function TimingSheet({ songTitle, offsetMs, hasVideo, onNudge, onLineNow,
               <Text style={styles.stepLabel}>+0.5 s</Text>
             </Pressable>
           </View>
-          <Pressable onPress={onLineNow} accessibilityRole="button" style={({ pressed }) => [styles.now, pressed && styles.pressed]}>
+          <SquishPressable onPress={onLineNow} accessibilityRole="button" style={styles.now}>
             <Text style={styles.nowLabel}>This line is now</Text>
-          </Pressable>
+          </SquishPressable>
         </>
       ) : (
         <Text style={styles.none}>This song has no video.</Text>
@@ -52,6 +53,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.xxl,
     color: R.text,
+    fontVariant: ['tabular-nums'],
     marginBottom: Spacing.sm,
   },
   row: {
@@ -93,6 +95,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: PRESSED_OPACITY,
   },
 });

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { Choice } from '@/utils/gapGame';
 import { shortGlossMax } from '@/utils/gapGame';
 import type { SongPiece } from '@/utils/reelsFeed';
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     opacity: 0.35,
   },
   pressed: {
-    opacity: 0.8,
+    opacity: PRESSED_OPACITY,
   },
   card: {
     flexDirection: 'row',

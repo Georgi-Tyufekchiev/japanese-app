@@ -1,9 +1,9 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useReducedMotion } from '@/components/Motion';
+import { SquishPressable, useReducedMotion } from '@/components/Motion';
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import {
   getGapLevel,
@@ -148,9 +148,9 @@ export function GapGameScreen({ songId, mode, level, autoPlay = false, embedded,
       ) : (
         <>
           <Text style={styles.emptyText}>No songs yet</Text>
-          <Pressable onPress={embedded ? embedded.onAddSongs : onBack} accessibilityRole="button" style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}>
+          <SquishPressable onPress={embedded ? embedded.onAddSongs : onBack} accessibilityRole="button" style={styles.emptyButton}>
             <Text style={styles.emptyButtonLabel}>{embedded ? 'Add songs' : 'Back to Songs'}</Text>
-          </Pressable>
+          </SquishPressable>
         </>
       )}
     </View>
@@ -320,8 +320,5 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.md,
     color: R.onSolid,
-  },
-  pressed: {
-    opacity: 0.7,
   },
 });

@@ -112,7 +112,10 @@ export function StarterPanel({ list, addedLrclibIds, onChanged, onClose }: Start
                 accessibilityLabel={`${album.title}, ${plural(album.tracks.length, 'track', 'tracks')}`}
                 style={({ pressed }) => [styles.albumRow, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
               >
-                {checked ? <Check color={colors.indigo} size={IconSize.md} /> : <Square color={colors.textSecondary} size={IconSize.md} />}
+                <View style={styles.box}>
+                  <Square color={checked ? colors.indigo : colors.textSecondary} size={IconSize.md} />
+                  {checked ? <Check color={colors.indigo} size={IconSize.sm} strokeWidth={2} style={styles.tick} /> : null}
+                </View>
                 <View style={styles.albumText}>
                   <Text style={[styles.albumTitle, { color: colors.text }]} numberOfLines={2}>
                     {album.title}
@@ -192,6 +195,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
     minHeight: 44,
+  },
+  box: {
+    width: IconSize.md,
+    height: IconSize.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tick: {
+    position: 'absolute',
   },
   albumText: {
     flex: 1,

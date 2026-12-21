@@ -2,7 +2,8 @@ import { Check, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { SquishPressable } from '@/components/Motion';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { bumpMeet, getBest, recordBest, saveSongWord, undoSongWord, type SongWordReceipt } from '@/services/db/songs';
 import { shortGlossMax, readableShare } from '@/utils/gapGame';
@@ -211,13 +212,13 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
       </View>
 
       <View style={styles.actions}>
-        <Pressable onPress={onAgain} accessibilityRole="button" style={({ pressed }) => [styles.button, styles.primary, pressed && styles.pressed]}>
+        <SquishPressable onPress={onAgain} accessibilityRole="button" style={[styles.button, styles.primary]}>
           <Text style={styles.primaryLabel}>Play again</Text>
-        </Pressable>
+        </SquishPressable>
         {retry ? (
-          <Pressable onPress={onRetry} accessibilityRole="button" style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+          <SquishPressable onPress={onRetry} accessibilityRole="button" style={styles.button}>
             <Text style={styles.label}>Retry my misses</Text>
-          </Pressable>
+          </SquishPressable>
         ) : null}
         <Pressable onPress={onBack} accessibilityRole="button" style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <Text style={styles.linkLabel}>Back to songs</Text>
@@ -230,16 +231,16 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
             <Text style={styles.wordsTitle} accessibilityRole="header">
               Words from this song
             </Text>
-            <Pressable
+            <SquishPressable
               onPress={() => void keep(keepable)}
               disabled={keepable.length === 0}
               accessibilityRole="button"
               accessibilityLabel="Keep all"
               accessibilityState={{ disabled: keepable.length === 0 }}
-              style={({ pressed }) => [styles.small, keepable.length === 0 && styles.off, pressed && styles.pressed]}
+              style={[styles.small, keepable.length === 0 && styles.off]}
             >
               <Text style={styles.smallLabel}>Keep all</Text>
-            </Pressable>
+            </SquishPressable>
           </View>
           {words.map((word) => (
             <WordRow key={word.wordId} word={word} status={statusOf(word.wordId)} onKeep={() => void keep([word])} />
@@ -290,7 +291,7 @@ function Rank({ rank, reduceMotion }: { rank: keyof typeof RANK_COLOR; reduceMot
       t.setValue(1);
       return;
     }
-    const run = Animated.timing(t, { toValue: 1, duration: RANK_MS, delay: RANK_DELAY_MS, easing: Easing.out(Easing.back(2)), useNativeDriver: true });
+    const run = Animated.timing(t, { toValue: 1, duration: RANK_MS, delay: RANK_DELAY_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     run.start();
     return () => run.stop();
   }, [reduceMotion, t]);
@@ -328,9 +329,9 @@ function WordRow({ word, status, onKeep }: { word: WordResult; status: WordKnowl
         </View>
       </View>
       {status === 'new' ? (
-        <Pressable onPress={onKeep} accessibilityRole="button" accessibilityLabel={`Keep ${piece.surface}`} style={({ pressed }) => [styles.small, pressed && styles.pressed]}>
+        <SquishPressable onPress={onKeep} accessibilityRole="button" accessibilityLabel={`Keep ${piece.surface}`} style={styles.small}>
           <Text style={styles.smallLabel}>Keep</Text>
-        </Pressable>
+        </SquishPressable>
       ) : (
         <Text style={status === 'learning' ? styles.saved : styles.known} accessibilityLabel={`${piece.surface}: ${status === 'learning' ? 'Saved' : 'Known'}`}>
           {status === 'learning' ? 'Saved' : 'Known'}
@@ -372,7 +373,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: R.vermilion,
-    borderRadius: Radius.md,
+    // Concentric: the outer 16, less its 4 border and 5 padding, is about 7: the nearest token.
+    borderRadius: Radius.sm,
   },
   sealText: {
     fontFamily: Fonts.uiBold,
@@ -458,6 +460,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.md,
     lineHeight: Math.round(Type.md * 1.4),
+    fontVariant: ['tabular-nums'],
   },
   cPerfect: { color: R.amberText },
   cGreat: { color: R.sageText },
@@ -594,6 +597,6 @@ const styles = StyleSheet.create({
     color: R.textSecondary,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: PRESSED_OPACITY,
   },
 });

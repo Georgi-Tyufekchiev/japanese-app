@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { SongPiece } from '@/utils/reelsFeed';
 import { choiceState, quizTitle, showsAnswer, spokenQuizLine, type ChoiceState, type QuestionCard } from '@/utils/reelsQuiz';
 import { glossLabel, songTitleOnly } from '@/utils/reelsView';
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: PRESSED_OPACITY,
   },
   word: {
     flexDirection: 'row',

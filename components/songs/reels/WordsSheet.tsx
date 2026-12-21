@@ -1,7 +1,7 @@
 import { Play, X } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { glossLabel } from '@/utils/reelsView';
 import { rowLabel, type WordRow } from '@/utils/reelsWords';
 
@@ -73,19 +73,17 @@ export function WordsSheet({ rows, pulse, onPlay, onRemove, onClose, bottomInset
                 onPress={() => onPlay(row)}
                 accessibilityRole="button"
                 accessibilityLabel={`Play the line of ${row.surface}`}
-                hitSlop={4}
                 style={({ pressed }) => [styles.button, pressed && styles.pressed]}
               >
-                <Play size={22} color={R.text} fill={R.text} />
+                <Play size={IconSize.lg} color={R.text} fill={R.text} />
               </Pressable>
               <Pressable
                 onPress={() => onRemove(row)}
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${row.surface} from My words`}
-                hitSlop={4}
                 style={({ pressed }) => [styles.button, pressed && styles.pressed]}
               >
-                <X size={22} color={R.text} strokeWidth={2.4} />
+                <X size={IconSize.lg} color={R.text} strokeWidth={2} />
               </Pressable>
             </View>
           ))}
@@ -108,7 +106,8 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
+    // The two 44 pt buttons touch no hit slop, and sit 8 apart.
+    gap: Spacing.sm,
     paddingVertical: Spacing.sm + 2,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: Scrim.hairline,
@@ -151,6 +150,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: {
-    opacity: 0.6,
+    opacity: PRESSED_OPACITY,
   },
 });

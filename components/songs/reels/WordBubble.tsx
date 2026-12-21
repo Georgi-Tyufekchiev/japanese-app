@@ -1,8 +1,9 @@
-import { Play } from 'lucide-react-native';
+import { Check, Play } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { SquishPressable } from '@/components/Motion';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { SongPiece, WordKnowledge } from '@/utils/reelsFeed';
 import { placeBubble, type Rect, type Size } from '@/utils/reelsView';
 
@@ -28,7 +29,7 @@ interface WordBubbleProps {
 }
 
 /**
- * The bubble over a tapped word: the word with furigana, its gloss, Save (or "Saved ✓" with its three pips), Hear it and
+ * The bubble over a tapped word: the word with furigana, its gloss, Save (or "Saved" with its three pips), Hear it and
  * "I know this". Placed above the word (below when there is no room), clear of the rail.
  */
 export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor, screen, topInset, bottomInset, onSave, onHear, onKnow }: WordBubbleProps) {
@@ -75,17 +76,18 @@ export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor
           </View>
         ) : saved ? (
           <View style={[styles.button, styles.savedButton]} accessible accessibilityLabel="Saved" accessibilityRole="text">
-            <Text style={styles.savedLabel}>Saved ✓</Text>
+            <Check size={IconSize.sm} color={R.sageText} strokeWidth={2} />
+            <Text style={styles.savedLabel}>Saved</Text>
           </View>
         ) : (
-          <Pressable onPress={onSave} accessibilityRole="button" style={({ pressed }) => [styles.button, styles.saveButton, pressed && styles.pressed]}>
+          <SquishPressable onPress={onSave} accessibilityRole="button" style={[styles.button, styles.saveButton]}>
             <Text style={styles.saveLabel}>Save</Text>
-          </Pressable>
+          </SquishPressable>
         )}
-        <Pressable onPress={onHear} accessibilityRole="button" style={({ pressed }) => [styles.button, styles.hearButton, pressed && styles.pressed]}>
-          <Play size={16} color={R.indigoText} fill={R.indigoText} />
+        <SquishPressable onPress={onHear} accessibilityRole="button" style={[styles.button, styles.hearButton]}>
+          <Play size={IconSize.sm} color={R.indigoText} fill={R.indigoText} />
           <Text style={styles.hearLabel}>Hear it</Text>
-        </Pressable>
+        </SquishPressable>
         {known ? null : (
           <Pressable onPress={onKnow} accessibilityRole="button" style={({ pressed }) => [styles.know, pressed && styles.pressed]}>
             <Text style={styles.knowLabel}>I know this</Text>
@@ -201,6 +203,6 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   pressed: {
-    opacity: 0.7,
+    opacity: PRESSED_OPACITY,
   },
 });

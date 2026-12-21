@@ -16,10 +16,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SquishPressable } from '@/components/Motion';
 import { YouTubePlayer, type PlayerState, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { TimingSheet } from '@/components/songs/reels/TimingSheet';
 import { Toast, type ToastData } from '@/components/songs/reels/Toast';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { ReelSong } from '@/services/db/songImport';
 import { setSongOffset } from '@/services/db/songs';
 import { playClear, playEcho, playHit, playMiss, playTick } from '@/services/sfx';
@@ -779,9 +780,10 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
         style={[
           styles.stage,
           { marginBottom: Spacing.sm + insets.bottom },
-          fever && styles.stageFever,
         ]}
       >
+        {/* Fever: an amber ring drawn over the stage's edge, so the 1 pt border and the layout never change. */}
+        {fever ? <View style={styles.feverRing} pointerEvents="none" /> : null}
         {noGaps ? (
           <View style={styles.center}>
             <Text style={styles.plainText}>No gaps in this song</Text>
@@ -842,27 +844,27 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
               {!hasVideo && round.phase === 'running' ? (
                 <View style={styles.textRow}>
                   {hasOpen(round, cur) ? (
-                    <Pressable onPress={doSkip} accessibilityRole="button" style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+                    <SquishPressable onPress={doSkip} accessibilityRole="button" style={styles.action}>
                       <Text style={styles.actionLabel}>Skip line</Text>
-                    </Pressable>
+                    </SquishPressable>
                   ) : (
-                    <Pressable onPress={doNext} accessibilityRole="button" style={({ pressed }) => [styles.action, styles.actionMain, pressed && styles.pressed]}>
+                    <SquishPressable onPress={doNext} accessibilityRole="button" style={[styles.action, styles.actionMain]}>
                       <Text style={styles.actionMainLabel}>Next line</Text>
-                    </Pressable>
+                    </SquishPressable>
                   )}
                 </View>
               ) : null}
             </View>
             {hasVideo && round.phase === 'running' && cur >= 0 ? (
-              <Pressable
+              <SquishPressable
                 onPress={doReplay}
                 disabled={round.replaying}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: round.replaying }}
-                style={({ pressed }) => [styles.replay, round.replaying && styles.off, pressed && styles.pressed]}
+                style={[styles.replay, round.replaying && styles.off]}
               >
                 <Text style={styles.actionLabel}>Replay line</Text>
-              </Pressable>
+              </SquishPressable>
             ) : null}
           </>
         ) : (
@@ -943,7 +945,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
           reduceMotion={reduceMotion}
         />
       ) : null}
-      {toast ? <Toast toast={toast} topInset={insets.top} /> : null}
+      <Toast toast={toast} topInset={insets.top} reduceMotion={reduceMotion} />
     </View>
   );
 }
@@ -991,14 +993,17 @@ const styles = StyleSheet.create({
     fontSize: Type.sm,
     color: R.onAmberFill,
     backgroundColor: R.amberFill,
+    fontVariant: ['tabular-nums'],
   },
   scoreBox: {
     alignItems: 'flex-end',
+    minWidth: 72, // a combo of 10 or 100 does not push the song title
   },
   combo: {
     fontFamily: Fonts.uiBold,
     fontSize: Type.xs,
     color: R.amberText,
+    fontVariant: ['tabular-nums'],
   },
   hidden: {
     opacity: 0,
@@ -1032,13 +1037,11 @@ const styles = StyleSheet.create({
     borderColor: Game.stageBorder,
     backgroundColor: Game.stage,
   },
-  stageFever: {
+  feverRing: {
+    ...(StyleSheet.absoluteFill as object),
     borderWidth: 2,
     borderColor: R.amberFill,
-    shadowColor: R.amberFill,
-    shadowOpacity: 0.5,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 0 },
+    borderRadius: Radius.lg - 1,
   },
   center: {
     flex: 1,
@@ -1209,6 +1212,6 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: PRESSED_OPACITY,
   },
 });

@@ -8,7 +8,6 @@ import {
   AppState,
   Easing,
   FlatList,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -19,7 +18,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useReducedMotion } from '@/components/Motion';
+import { SquishPressable, useReducedMotion } from '@/components/Motion';
 import { YouTubePlayer, type PlayerState, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { getReelsFurigana, getReelsTranslation, setReelsFurigana, setReelsTranslation } from '@/services/db/deviceState';
@@ -206,9 +205,9 @@ export function ReelsScreen({ songId, focused, onBack }: ReelsScreenProps) {
       ) : (
         <>
           <Text style={styles.emptyText}>{loaded.hasSongs ? 'No lines to show' : 'No songs yet'}</Text>
-          <Pressable onPress={onBack} accessibilityRole="button" style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}>
+          <SquishPressable onPress={onBack} accessibilityRole="button" style={styles.emptyButton}>
             <Text style={styles.emptyButtonLabel}>Back to Songs</Text>
-          </Pressable>
+          </SquishPressable>
         </>
       )}
     </View>
@@ -1195,7 +1194,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
       ) : null}
 
       {/* Last, so its Undo can be pressed over a sheet's scrim (taking a word out of My words has one). */}
-      {toast ? <Toast toast={toast} topInset={insets.top} /> : null}
+      <Toast toast={toast} topInset={insets.top} reduceMotion={reduced} />
     </View>
   );
 }
@@ -1236,8 +1235,5 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.md,
     color: R.onSolid,
-  },
-  pressed: {
-    opacity: 0.7,
   },
 });

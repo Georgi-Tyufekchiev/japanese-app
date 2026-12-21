@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { SquishPressable } from '@/components/Motion';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { playHit, playMiss } from '@/services/sfx';
 import { shortGlossMax } from '@/utils/gapGame';
 import {
@@ -87,13 +88,9 @@ export function GapReview({ round, onStep, translation = null }: ReviewProps) {
       <Choices choices={review.choices} reveal={reveal} onPick={pick} />
       <View style={styles.actions}>
         {picked !== null ? (
-          <Pressable
-            onPress={() => onStep(reviewNext(round))}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.next, pressed && styles.pressed]}
-          >
+          <SquishPressable onPress={() => onStep(reviewNext(round))} accessibilityRole="button" style={styles.next}>
             <Text style={styles.nextLabel}>Next</Text>
-          </Pressable>
+          </SquishPressable>
         ) : null}
         <Pressable onPress={() => onStep(skipReview(round))} accessibilityRole="button" style={({ pressed }) => [styles.skip, pressed && styles.pressed]}>
           <Text style={styles.skipLabel}>Skip review</Text>
@@ -172,6 +169,6 @@ const styles = StyleSheet.create({
     color: R.textSecondary,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: PRESSED_OPACITY,
   },
 });

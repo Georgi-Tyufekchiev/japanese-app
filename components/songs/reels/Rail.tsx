@@ -2,7 +2,7 @@ import { BookMarked, Captions, Clock, Languages, ListPlus, RotateCcw, Volume2, V
 import { useEffect, useRef, useState, type ElementRef, type Ref } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Type } from '@/constants/theme';
 
 import { Gradient } from './Gradient';
 import { R, RAIL_ZONE, TEXT_SHADOW } from './palette';
@@ -37,8 +37,8 @@ function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, re
     if (reduceMotion) return;
     scale.setValue(1);
     Animated.sequence([
-      Animated.timing(scale, { toValue: 1.5, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.timing(scale, { toValue: 1, duration: 220, easing: Easing.out(Easing.back(2)), useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1.25, duration: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
     ]).start();
   }, [bumpKey, reduceMotion, scale]);
   const color = tint ?? (active ? R.amberText : R.text);
@@ -50,10 +50,10 @@ function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, re
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!disabled, selected: !!active }}
-      style={({ pressed }) => [styles.button, (disabled || pressed) && styles.dim]}
+      style={({ pressed }) => [styles.button, disabled ? styles.off : pressed && styles.pressed]}
     >
       <View style={styles.iconShadow}>
-        <Icon size={26} color={color} strokeWidth={2.2} />
+        <Icon size={IconSize.lg} color={color} strokeWidth={2} />
       </View>
       <Text style={[styles.label, { color }]} maxFontSizeMultiplier={1.2}>
         {label}
@@ -181,8 +181,11 @@ const styles = StyleSheet.create({
     minWidth: 52,
     minHeight: 48,
   },
-  dim: {
-    opacity: 0.55,
+  pressed: {
+    opacity: PRESSED_OPACITY,
+  },
+  off: {
+    opacity: 0.4,
   },
   iconShadow: {
     shadowColor: '#000000',
@@ -211,6 +214,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.xs,
     lineHeight: 16,
+    fontVariant: ['tabular-nums'],
     color: R.onSolid,
   },
 });

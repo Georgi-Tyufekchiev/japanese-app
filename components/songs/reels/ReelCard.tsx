@@ -1,7 +1,8 @@
+import { Check } from 'lucide-react-native';
 import { memo, useMemo } from 'react';
 import { Animated, Linking, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import type { FeedCard, Knowledge, LineCard } from '@/utils/reelsFeed';
 import { resultTag, type CardUi } from '@/utils/reelsQuiz';
 import { lineStatus, songTitleOnly, statusParts } from '@/utils/reelsView';
@@ -66,9 +67,13 @@ function ResultTag({ tag }: { tag: 'right' | 'again' }) {
   const right = tag === 'right';
   return (
     <View style={[styles.tag, right ? styles.tagRight : styles.tagAgain]} accessible accessibilityLabel={right ? 'Right' : 'Again soon'}>
-      <Text style={[styles.tagText, { color: right ? R.sageText : R.amberText }]} maxFontSizeMultiplier={1.3}>
-        {right ? '✓' : 'Again soon'}
-      </Text>
+      {right ? (
+        <Check size={IconSize.sm} color={R.sageText} strokeWidth={2} />
+      ) : (
+        <Text style={[styles.tagText, { color: R.amberText }]} maxFontSizeMultiplier={1.3}>
+          Again soon
+        </Text>
+      )}
     </View>
   );
 }
@@ -104,7 +109,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
             if (credit.url) void Linking.openURL(credit.url).catch(() => undefined);
           }}
           disabled={!credit.url}
-          hitSlop={8}
+          hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
           accessibilityRole={credit.url ? 'link' : 'text'}
         >
           <Text style={styles.credit} maxFontSizeMultiplier={1.3}>

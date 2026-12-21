@@ -284,7 +284,7 @@ describe('Reels screen', () => {
     expect(texts(root)).not.toContain('Hear it');
   });
 
-  it('Save keeps the clip times, shows Saved ✓ at once, and Undo takes it back', async () => {
+  it('Save keeps the clip times, shows Saved at once, and Undo takes it back', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
     await wait(230);
@@ -292,7 +292,7 @@ describe('Reels screen', () => {
     await flush();
     expect(songs.saveSongWord).toHaveBeenCalledWith({ songId: 1, wordId: 1, lineText: 'ほし ひかり うた', startMs: 9700, endMs: 15_000 });
     expect(wordStates.getWordKnowledge.mock.calls.length).toBeGreaterThan(1); // knowledge was read again after the save
-    expect(texts(root)).toEqual(expect.arrayContaining(['Saved ✓', 'Undo']));
+    expect(texts(root)).toEqual(expect.arrayContaining(['Saved', 'Undo']));
     await press(root, 'Undo');
     await flush();
     expect(songs.undoSongWord).toHaveBeenCalledWith(expect.objectContaining({ wordId: 1, savedLineKey: 'k1' }));
@@ -323,11 +323,11 @@ describe('Reels screen', () => {
     expect(texts(root)).toContain('Marked known');
   });
 
-  it('a saved word shows Saved ✓ and its pips in the bubble; there is no second Save', async () => {
+  it('a saved word shows Saved and its pips in the bubble; there is no second Save', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => word(root, 'ひかり, light').props.onClick(CLICK));
     await wait(230);
-    expect(texts(root)).toContain('Saved ✓');
+    expect(texts(root)).toContain('Saved');
     expect(texts(root)).not.toContain('Save');
     expect(all(root, (n) => n.props.accessibilityLabel === '1 of 3 meetings').length).toBeGreaterThan(0);
   });
@@ -639,7 +639,6 @@ describe('Reels quiz cards', () => {
     expect(blanks(root)).toBe(0);
     expect(wordButtons(root).length - wordsBefore).toBe(2); // both words of the line can be tapped now
     expect(all(root, (n) => n.props.accessibilityLabel === 'Right').length).toBe(1); // the sage tick
-    expect(texts(root)).toContain('✓');
     expect(hasButton(root, 'Next')).toBe(false);
     for (const label of ['Explain', 'Save all new words', 'Replay']) expect(hasButton(root, label)).toBe(true);
     expect(withVermilion(root)).toBe(0);

@@ -2,7 +2,8 @@ import { EighthNote, Settings, X } from 'lucide-react-native';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Gradient } from '@/components/songs/reels/Gradient';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { SquishPressable } from '@/components/Motion';
+import { Fonts, IconSize, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { GapLevel } from '@/utils/gapGame';
 import type { GapMode } from '@/utils/gapRound';
 import { songTitleOnly, titleGradient } from '@/utils/reelsView';
@@ -65,7 +66,7 @@ function SongCard({ song, selected, best, gaps, onPress }: { song: ReelSong; sel
       style={({ pressed }) => [styles.card, selected && styles.cardOn, pressed && !selected && styles.pressed]}
     >
       {song.videoId ? (
-        <Image source={{ uri: thumbnailUrl(song.videoId) }} accessible={false} style={styles.thumb} />
+        <Image source={{ uri: thumbnailUrl(song.videoId) }} accessible={false} style={[styles.thumb, imageOutline(true)]} />
       ) : (
         <View style={[styles.thumb, styles.thumbBlank]}>
           <Gradient
@@ -181,16 +182,16 @@ export function GapStart({ songs, selectedId, bests, mode, level, gaps, onSelect
         />
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Spacing.sm + bottomInset }]}>
-        <Pressable
+        <SquishPressable
           onPress={onPlay}
           disabled={!canPlay}
           accessibilityRole="button"
           accessibilityLabel="Play"
           accessibilityState={{ disabled: !canPlay }}
-          style={({ pressed }) => [styles.play, !canPlay && styles.off, pressed && styles.pressed]}
+          style={[styles.play, !canPlay && styles.off]}
         >
           <Text style={styles.playLabel}>Play</Text>
-        </Pressable>
+        </SquishPressable>
         <Text style={styles.footHint} accessibilityLiveRegion="polite">
           {hint}
         </Text>
@@ -355,6 +356,6 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   pressed: {
-    opacity: 0.7,
+    opacity: PRESSED_OPACITY,
   },
 });

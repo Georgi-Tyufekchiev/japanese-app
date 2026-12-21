@@ -270,6 +270,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     lineHeight: 18,
+    fontVariant: ['tabular-nums'],
   },
   progress: {
     flexDirection: 'row',

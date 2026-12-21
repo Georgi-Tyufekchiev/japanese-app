@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { SquishPressable } from '@/components/Motion';
 import { SongThumb } from '@/components/songs/SongThumb';
 import { Gradient } from '@/components/songs/reels/Gradient';
 import { R } from '@/components/songs/reels/palette';
@@ -88,11 +89,11 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
   );
 
   const header = (
-    <Pressable
+    <SquishPressable
       onPress={() => router.push('/reels')}
       accessibilityRole="button"
       accessibilityLabel={`Play reels, ${facts.join(', ')}`}
-      style={({ pressed }) => [styles.hero, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+      style={styles.hero}
     >
       <Gradient
         id="reelsHero"
@@ -112,7 +113,7 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
           {facts.join(' · ')}
         </Text>
       </View>
-    </Pressable>
+    </SquishPressable>
   );
 
   return (
