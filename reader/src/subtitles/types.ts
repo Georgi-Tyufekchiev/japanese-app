@@ -7,15 +7,5 @@ export interface Cue {
   ruby?: { start: number; end: number; reading: string }[];
 }
 
-/** Outside data is refused past these (pc-reader.md 10.2). */
-export const MAX_FILE_CHARS = 5 * 1024 * 1024;
-export const MAX_CUES = 10_000;
-export const MAX_LINE_CHARS = 500;
-
-/** A subtitle file that can't be used, with a message for the learner. */
-export class SubtitleError extends Error {}
-
-/** Every parser's text goes through this: Windows line endings (constraint 3) and NFC. */
-export function normalizeLine(text: string): string {
-  return text.replace(/\r\n?/g, '\n').normalize('NFC');
-}
+// The limits, `SubtitleError` and `normalizeLine` live in shared code (the phone's Songs use them too).
+export { MAX_CUES, MAX_FILE_CHARS, MAX_LINE_CHARS, SubtitleError, normalizeLine } from '@/utils/lyricTypes';
