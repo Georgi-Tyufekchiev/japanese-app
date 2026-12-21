@@ -414,7 +414,7 @@ slow on the phone too.
 
 These go into 2.28.0 (not yet pushed) with the gap game.
 
-## 14. Line translations from Color Coded Lyrics (plan, 21 Dec 2026)
+## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)
 
 The learner wants a translation of the whole line next to the word glosses ("songs can be abstract"), from the human
 translations online rather than a machine. Checked 21 Dec 2026: colorcodedlyrics.com has TWICE's Japanese songs with
@@ -424,6 +424,12 @@ REST API (`/wp-json/wp/v2/categories?search=<artist>`, `/wp-json/wp/v2/posts?cat
 `/wp-json/wp/v2/posts/<id>?_fields=content,link,title`) gives search and the page without scraping HTML pages.
 robots.txt allows general use (only AI training is refused); the terms claim copyright and forbid nothing for reading.
 
+- **LyricsTranslate first** (the learner finds its translations better; checked 21 Dec 2026): no API, and its
+  search pages are disallowed in robots.txt, so the app goes artist page (`/en/<artist>-lyrics.html`) → song page →
+  its English translation(s) → the translation page, where every line is a `ll-<stanza>-<line>` div, once in the
+  original and once in the translation: exact pairs, no guessing. Its rules only forbid re-posting translations on
+  other websites. Several English versions: the first by default, the others offered. Color Coded Lyrics is the
+  fallback.
 - **Same rule as the lyrics:** fetched on the phone on the learner's request, cached in a device-local table, never
   bundled, committed or backed up; the source is credited with a link ("Translation: Color Coded Lyrics"). It is a
   human translation, so no ✦. This changes the learner's "no translation on the phone" rule for song lines only,
