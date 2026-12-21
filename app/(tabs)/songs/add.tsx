@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { SearchField } from '@/components/SearchField';
@@ -139,8 +139,9 @@ export default function AddSongScreen() {
   };
 
   if (step === 'video') {
+    // It scrolls, so the buttons stay reachable at large text sizes.
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.videoStep} keyboardShouldPersistTaps="handled">
         {song ? (
           <View style={styles.songHead}>
             <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
@@ -153,7 +154,7 @@ export default function AddSongScreen() {
             ) : null}
           </View>
         ) : error ? null : (
-          <ActivityIndicator color={colors.indigo} />
+          <ActivityIndicator color={colors.indigo} accessibilityLabel="Loading" />
         )}
         {song ? <VideoLinkForm initialVideoId={song.videoId} onSave={saveVideo} busy={saving} /> : null}
         {error ? (
@@ -161,7 +162,7 @@ export default function AddSongScreen() {
             {error}
           </Text>
         ) : null}
-      </View>
+      </ScrollView>
     );
   }
 
@@ -198,7 +199,7 @@ export default function AddSongScreen() {
           {error}
         </Text>
       ) : null}
-      {searching ? <ActivityIndicator color={colors.indigo} /> : null}
+      {searching ? <ActivityIndicator color={colors.indigo} accessibilityLabel="Searching" /> : null}
       {!searching && results !== null && results.length === 0 ? (
         <Text style={[styles.note, { color: colors.textSecondary }]}>Nothing found</Text>
       ) : null}
@@ -247,7 +248,7 @@ function ResultRow({
           {result.title}
         </Text>
         {detail ? (
-          <Text style={[styles.detail, styles.numbers, { color: colors.textSecondary }]} numberOfLines={1}>
+          <Text style={[styles.detail, styles.numbers, { color: colors.textSecondary }]} numberOfLines={2}>
             {detail}
           </Text>
         ) : null}
@@ -271,6 +272,10 @@ function ResultRow({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    padding: Spacing.md,
+    gap: Spacing.md,
+  },
+  videoStep: {
     padding: Spacing.md,
     gap: Spacing.md,
   },

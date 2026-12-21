@@ -1,9 +1,9 @@
-import { EighthNote, Settings, X } from 'lucide-react-native';
+import { Check, EighthNote, Settings, X } from 'lucide-react-native';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Gradient } from '@/components/songs/reels/Gradient';
 import { SquishPressable } from '@/components/Motion';
-import { Fonts, IconSize, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, imageOutline, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { GapLevel } from '@/utils/gapGame';
 import type { GapMode } from '@/utils/gapRound';
 import { songTitleOnly, titleGradient } from '@/utils/reelsView';
@@ -39,7 +39,7 @@ function Segmented<T extends string>({ label, options, value, onChange }: { labe
             accessibilityState={{ checked, disabled: !!option.disabled }}
             style={({ pressed }) => [styles.segButton, checked && styles.segOn, option.disabled && styles.off, pressed && !checked && styles.pressed]}
           >
-            <Text style={[styles.segLabel, checked && styles.segLabelOn]}>{option.label}</Text>
+            <Text style={[styles.segLabel, checked && styles.segLabelOn]} maxFontSizeMultiplier={MaxScale.label}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -94,13 +94,15 @@ function SongCard({ song, selected, best, gaps, onPress }: { song: ReelSong; sel
               </View>
             ) : null}
             {facts.length > 0 ? (
-              <Text style={styles.metaText} numberOfLines={1}>
+              <Text style={styles.metaText} numberOfLines={2}>
                 {facts.join(' · ')}
               </Text>
             ) : null}
           </View>
         ) : null}
       </View>
+      {/* a mark for the chosen song: not the border's colour alone */}
+      {selected ? <Check size={IconSize.md} color={R.indigoText} strokeWidth={2} /> : null}
     </Pressable>
   );
 }
@@ -266,6 +268,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     fontFamily: Fonts.uiBold,
     fontSize: Type.lg,
+    lineHeight: 25,
     color: R.text,
   },
   meta: {

@@ -1,5 +1,5 @@
 import { ChevronRight, Minus, Plus } from 'lucide-react-native';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { Sheet } from '@/components/songs/reels/Sheet';
@@ -44,43 +44,45 @@ function SwitchRow({ label, value, onChange }: { label: string; value: boolean; 
 export function GapSettingsSheet({ wait, furigana, sound, volume, onWait, onFurigana, onSound, onVolume, onTiming, onClose, bottomInset, reduceMotion }: SettingsSheetProps) {
   return (
     <Sheet title="Settings" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion}>
-      <SwitchRow label="Wait for me" value={wait} onChange={onWait} />
-      <SwitchRow label="Furigana" value={furigana} onChange={onFurigana} />
-      <SwitchRow label="Sound effects" value={sound} onChange={onSound} />
-      {volume !== null ? (
-        <View style={styles.row}>
-          <Text style={styles.label}>Video volume</Text>
-          <View style={styles.stepper}>
-            <Pressable
-              onPress={() => onVolume(Math.max(0, volume - VOLUME_STEP))}
-              disabled={volume <= 0}
-              accessibilityRole="button"
-              accessibilityLabel="Volume down"
-              style={({ pressed }) => [styles.step, volume <= 0 && styles.off, pressed && styles.pressed]}
-            >
-              <Minus size={IconSize.md} color={R.text} strokeWidth={2} />
-            </Pressable>
-            <Text style={styles.value} accessibilityLabel={`Volume ${volume}`}>
-              {volume}
-            </Text>
-            <Pressable
-              onPress={() => onVolume(Math.min(100, volume + VOLUME_STEP))}
-              disabled={volume >= 100}
-              accessibilityRole="button"
-              accessibilityLabel="Volume up"
-              style={({ pressed }) => [styles.step, volume >= 100 && styles.off, pressed && styles.pressed]}
-            >
-              <Plus size={IconSize.md} color={R.text} strokeWidth={2} />
-            </Pressable>
+      <ScrollView style={styles.rows} showsVerticalScrollIndicator={false}>
+        <SwitchRow label="Wait for me" value={wait} onChange={onWait} />
+        <SwitchRow label="Furigana" value={furigana} onChange={onFurigana} />
+        <SwitchRow label="Sound effects" value={sound} onChange={onSound} />
+        {volume !== null ? (
+          <View style={styles.row}>
+            <Text style={styles.label}>Video volume</Text>
+            <View style={styles.stepper}>
+              <Pressable
+                onPress={() => onVolume(Math.max(0, volume - VOLUME_STEP))}
+                disabled={volume <= 0}
+                accessibilityRole="button"
+                accessibilityLabel="Volume down"
+                style={({ pressed }) => [styles.step, volume <= 0 && styles.off, pressed && styles.pressed]}
+              >
+                <Minus size={IconSize.md} color={R.text} strokeWidth={2} />
+              </Pressable>
+              <Text style={styles.value} accessibilityLabel={`Volume ${volume}`}>
+                {volume}
+              </Text>
+              <Pressable
+                onPress={() => onVolume(Math.min(100, volume + VOLUME_STEP))}
+                disabled={volume >= 100}
+                accessibilityRole="button"
+                accessibilityLabel="Volume up"
+                style={({ pressed }) => [styles.step, volume >= 100 && styles.off, pressed && styles.pressed]}
+              >
+                <Plus size={IconSize.md} color={R.text} strokeWidth={2} />
+              </Pressable>
+            </View>
           </View>
-        </View>
-      ) : null}
-      {onTiming ? (
-        <Pressable onPress={onTiming} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-          <Text style={styles.label}>Timing</Text>
-          <ChevronRight size={IconSize.md} color={R.textSecondary} />
-        </Pressable>
-      ) : null}
+        ) : null}
+        {onTiming ? (
+          <Pressable onPress={onTiming} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+            <Text style={styles.label}>Timing</Text>
+            <ChevronRight size={IconSize.md} color={R.textSecondary} />
+          </Pressable>
+        ) : null}
+      </ScrollView>
     </Sheet>
   );
 }
@@ -95,7 +97,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: R.border,
   },
+  rows: {
+    flexShrink: 1,
+  },
   label: {
+    flexShrink: 1,
     fontFamily: Fonts.ui,
     fontSize: Type.lg,
     color: R.text,

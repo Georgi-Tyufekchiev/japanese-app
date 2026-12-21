@@ -120,8 +120,8 @@ const styles = StyleSheet.create({
   songTitle: { flex: 1 },
   line: { fontFamily: Fonts.kanji, fontSize: Type.lg, lineHeight: Type.lg * 1.5 },
   japanese: { fontFamily: Fonts.kanji },
-  secondary: { fontFamily: Fonts.latin, fontSize: Type.sm },
-  credit: { fontFamily: Fonts.latin, fontSize: Type.xs },
+  secondary: { fontFamily: Fonts.latin, fontSize: Type.sm, lineHeight: 18 },
+  credit: { fontFamily: Fonts.latin, fontSize: Type.xs, lineHeight: 16 },
   meaning: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, minHeight: 44 },
   meaningText: { flex: 1, fontFamily: Fonts.latin, fontSize: Type.md },
 });

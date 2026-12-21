@@ -33,6 +33,7 @@ jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({
+  getSongSaveTo: jest.fn(async () => 'song'),
   getGapLevel: jest.fn(),
   getGapMode: jest.fn(),
   getGapSong: jest.fn(),
@@ -179,6 +180,7 @@ beforeEach(() => {
   deviceState.getGapVolume.mockImplementation(async (fallback: number) => fallback);
   deviceState.getGapWait.mockResolvedValue(true);
   deviceState.getReelsFurigana.mockResolvedValue(true);
+  deviceState.getSongSaveTo.mockResolvedValue('song');
   for (const key of Object.keys(deviceState)) if (key.startsWith('set')) deviceState[key].mockResolvedValue(undefined);
 });
 
@@ -622,6 +624,17 @@ describe('Gap game review and end', () => {
     expect(songsDb.undoSongWord).toHaveBeenCalledWith(expect.objectContaining({ wordId: 3, savedLineKey: 'line-3' }));
     expect(find(root, 'Keep ひかり').length).toBe(1);
     expect(texts(root)).toContain('Taken back');
+  });
+
+  it('Keep saves to the destination Reels remembers', async () => {
+    deviceState.getSongSaveTo.mockResolvedValueOnce(12);
+    const root = await mount();
+    await playText(root, true);
+    await press(root, 'Skip review');
+    await wait(60);
+    await press(root, 'Keep ひかり');
+    await wait(20);
+    expect(songsDb.saveSongWord.mock.calls[0][0]).toMatchObject({ wordId: 3, to: 12 });
   });
 
   it('Keep all saves every new word in turn with one Undo, and is then disabled', async () => {
