@@ -63,17 +63,19 @@ interface WordCardProps {
   ok: boolean;
   /** The word came back after a miss. */
   retry: boolean;
+  /** The word's line in English (a human translation); null: none. */
+  line?: string | null;
   onDismiss: () => void;
 }
 
 /** After every answer: the word, its reading and its short meaning. Tap to put it away. */
-export function WordCard({ piece, ok, retry, onDismiss }: WordCardProps) {
+export function WordCard({ piece, ok, retry, line = null, onDismiss }: WordCardProps) {
   const gloss = shortGlossMax(piece.gloss, 60);
   return (
     <Pressable
       onPress={onDismiss}
       accessibilityRole="button"
-      accessibilityLabel={`${piece.surface}${piece.reading ? `, ${piece.reading}` : ''}${gloss ? `, ${gloss}` : ''}`}
+      accessibilityLabel={`${piece.surface}${piece.reading ? `, ${piece.reading}` : ''}${gloss ? `, ${gloss}` : ''}${line ? `. ${line}` : ''}`}
       accessibilityHint="Closes the word"
       style={[styles.card, ok ? styles.cardOk : styles.cardMiss]}
     >
@@ -83,6 +85,11 @@ export function WordCard({ piece, ok, retry, onDismiss }: WordCardProps) {
         {gloss ? (
           <Text style={styles.gloss} numberOfLines={2}>
             {gloss}
+          </Text>
+        ) : null}
+        {line ? (
+          <Text style={styles.line} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+            {line}
           </Text>
         ) : null}
         {retry ? <Text style={styles.tag}>Back again</Text> : null}
@@ -158,6 +165,11 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.md,
     color: R.text,
+  },
+  line: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.sm,
+    color: R.textSecondary,
   },
   tag: {
     fontFamily: Fonts.uiBold,

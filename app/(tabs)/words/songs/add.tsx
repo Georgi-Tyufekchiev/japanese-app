@@ -5,12 +5,14 @@ import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, Vie
 
 import { FilledButton } from '@/components/FilledButton';
 import { SearchField } from '@/components/SearchField';
+import { ListImport } from '@/components/songs/ListImport';
 import { VideoLinkForm } from '@/components/songs/VideoLinkForm';
 import { Fonts, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { importSong, SongImportError } from '@/services/db/songImport';
 import { getSong, setSongVideo, type Song } from '@/services/db/songs';
 import { LrclibError, searchSongs, type SongSearchResult } from '@/services/lrclib';
+import { fetchTranslationSpaced } from '@/services/songBatch';
 
 /** One line for a failed search or import: the cause, and what to do next. */
 function songErrorMessage(error: unknown): string {
@@ -37,12 +39,13 @@ function formatLength(seconds: number): string | null {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-type Step = 'search' | 'video';
+type Step = 'search' | 'video' | 'list';
 
 /**
  * Add a song (docs/songs.md 11.1): search LRCLIB, pick a result (its lyrics are fetched and broken down), then give
  * the video link or none. With a `songId` it is only the Video step, for a song already added (Songs → Video link).
- * The network is touched only when the learner searches or picks.
+ * The network is touched only when the learner searches or picks (a picked song's translation is tried once in the
+ * background; a miss is silent). "Paste a list" adds several songs (docs/songs.md 14).
  */
 export default function AddSongScreen() {
   const router = useRouter();
@@ -113,6 +116,8 @@ export default function AddSongScreen() {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setSong(row);
         setStep('video');
+        // A translation, once, in the background: a miss is silent (the song's row just has no EN).
+        void fetchTranslationSpaced(row.id).catch(() => undefined);
       })
       .catch((e: unknown) => {
         if (id === request.current) setError(songErrorMessage(e));
@@ -160,6 +165,14 @@ export default function AddSongScreen() {
     );
   }
 
+  if (step === 'list') {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <ListImport onBack={() => setStep('search')} />
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.searchRow}>
@@ -173,6 +186,13 @@ export default function AddSongScreen() {
         />
         <FilledButton label="Search" size="small" disabled={searching || query.trim() === ''} onPress={search} />
       </View>
+      <Pressable
+        onPress={() => setStep('list')}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.listLink, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+      >
+        <Text style={[styles.listLinkLabel, { color: colors.indigoText }]}>Paste a list</Text>
+      </Pressable>
       {error ? (
         <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.amberText }]}>
           {error}
@@ -269,6 +289,15 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     lineHeight: 18,
+  },
+  listLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  listLinkLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.md,
+    fontWeight: '600',
   },
   songHead: {
     gap: 2,

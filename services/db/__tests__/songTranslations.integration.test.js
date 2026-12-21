@@ -136,4 +136,23 @@ describeIfBuilt('song translations', () => {
     expect(await helper.pasteTranslationForSong(id, 'only english here')).toEqual({ status: 'no-translation' });
     expect(await helper.pasteTranslationForSong(id, '全然違う言葉\nSomething else')).toEqual({ status: 'no-match' });
   });
+
+  it('deleting a song takes its translation with it, and only its own', async () => {
+    const id = await songs.addSong(NEW_SONG);
+    const other = await songs.addSong({ ...NEW_SONG, lrclibId: 4243, title: 'Second' });
+    await store.setSongTranslation({ songId: id, source: 'paste', lines: { 0: 'a' }, matched: 1, total: 1 });
+    await store.setSongTranslation({ songId: other, source: 'paste', lines: { 0: 'b' }, matched: 1, total: 1 });
+    await songs.deleteSong(id);
+    expect(await store.getSongTranslation(id)).toBeNull();
+    expect([...(await store.songsWithTranslation())]).toEqual([other]);
+  });
+
+  it('remembers the EN switch of the reels on this device, on until turned off', async () => {
+    const state = require('../deviceState');
+    expect(await state.getReelsTranslation()).toBe(true);
+    await state.setReelsTranslation(false);
+    expect(await state.getReelsTranslation()).toBe(false);
+    await state.setReelsTranslation(true);
+    expect(await state.getReelsTranslation()).toBe(true);
+  });
 });

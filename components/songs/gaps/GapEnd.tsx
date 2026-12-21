@@ -6,7 +6,7 @@ import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { bumpMeet, getBest, recordBest, saveSongWord, undoSongWord, type SongWordReceipt } from '@/services/db/songs';
 import { shortGlossMax, readableShare } from '@/utils/gapGame';
-import { bestResult, retryPlan, type RoundState, type RoundStep, type WordResult } from '@/utils/gapRound';
+import { bestResult, gapLineOf, retryPlan, type RoundState, type RoundStep, type WordResult } from '@/utils/gapRound';
 import { knowledgeOf, type WordKnowledge } from '@/utils/reelsFeed';
 
 import { CountUp } from './GapFx';
@@ -20,6 +20,8 @@ interface EndProps {
   round: RoundState;
   /** The song's id in the database (the round only has its slug). */
   songId: number;
+  /** The song's line translations by line index (`SongLine.i`); null: none. */
+  translation?: Readonly<Record<number, string>> | null;
   /** What the learner knew when the round started; the end reads it again. */
   knowledge: Knowledge;
   refreshKnowledge: () => Promise<Knowledge>;
@@ -47,27 +49,12 @@ const SHARE_MS = 900;
 
 /** The review (phase 'review'), then the end screen (phase 'ended'). */
 export function GapEnd(props: EndProps) {
-  if (props.round.phase === 'review') return <GapReview round={props.round} onStep={props.onStep} />;
+  if (props.round.phase === 'review') return <GapReview round={props.round} onStep={props.onStep} translation={props.translation ?? null} />;
   if (props.round.phase === 'ended' && props.round.end) return <EndScreen {...props} />;
   return null;
 }
 
 const RANK_COLOR = { S: R.amberText, A: R.sageText, B: R.indigoText, C: R.textSecondary } as const;
-
-/** The line a word was gapped in: the first one it was answered in, else any line that has it. */
-function gapLineOf(round: RoundState, wordId: number): number | null {
-  let any: number | null = null;
-  for (const key of Object.keys(round.lines)) {
-    const li = Number(key);
-    const pieces = round.song.lines[li]?.pieces ?? [];
-    for (const gap of round.lines[li].gaps) {
-      if (pieces[gap.pi]?.wordId !== wordId) continue;
-      if (gap.status !== null) return li;
-      if (any === null) any = li;
-    }
-  }
-  return any;
-}
 
 function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, spanOf, showToast, onAgain, onRetry, onBack }: EndProps) {
   const end = round.end;

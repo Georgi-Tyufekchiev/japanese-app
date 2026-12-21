@@ -139,7 +139,22 @@ lyrics are fetched again, never bundled or committed; tests use invented lines o
 never a copy: My words + the list "Artist · Title" + a saved line (`saveSongWord`, one transaction; Undo by receipt takes
 back only what it added; a saved line's source is `youtube` + video id, or `song` + `lrclib:<id>`, never bare digits).
 Underlines read `getWordKnowledge`. Reels is the one dark, lively screen (the learner's call, 20 Dec 2026); vermilion
-only for a wrong quiz pick; no coins; word glosses only (no translation); Reduce Motion: no sweep, flight or pulse.
+only for a wrong quiz pick; no coins; word glosses, plus a line's human translation when the song has one (below); Reduce Motion: no sweep, flight or pulse.
+
+**Line translations** (docs/songs.md 14): a song's English lines come from LyricsTranslate (first), Color Coded Lyrics or a pasted
+page (`services/songTranslation.ts`, parsers in `utils/lyricTranslation.ts`), fitted to the song's lines and kept in the
+device-local `song_translations` (`services/db/songTranslations.ts`; `deleteSong` takes it too; never in a backup, a sync or
+the repo). They are human translations: no ✦, a credit with a link in Explain. Reels shows one under the line when the rail's EN
+switch is on (`getReelsTranslation`, default on) and in Explain above the glosses, never on a quiz or Remember card until it
+is answered; the gap game shows it on the word card and in the quick review. Requests only on the learner's tap: on adding a
+song (once, a miss is silent), the Translation sheet on a song's menu (Find, Other versions, Paste a translation, Remove),
+**Find translations** and **Add TWICE albums** on Songs. LyricsTranslate answers a burst with 403, so every translation
+request goes through `services/songBatch.ts` (`takeTranslationSlot`, 3 s apart; a bad response stops a loop with "LyricsTranslate
+is busy — try again later"). **The starter list** `assets/songs-starter.json` (`utils/songStarter.ts`, read by
+`services/songStarter.ts`) holds album titles, LRCLIB ids, video ids and source ids only, no lyrics; its sheet on Songs adds the
+ticked albums one song after another (import, video, translation; cancel; added songs are skipped by LRCLIB id). "Paste a list"
+on Add a song (`utils/songList.ts`) searches each line on LRCLIB, picks the best synced Japanese match and previews it before the same add.
+Pinned by `components/__tests__/songsScreen.test.tsx`, `songsAddScreen.test.tsx`, `reelsScreen.test.tsx`, `gapGameScreen.test.tsx`.
 
 **The gap game** (docs/songs.md 12; `app/gaps.tsx`, `components/songs/gaps/`): the rules are `utils/gapGame.ts` (a port of the
 prototype's `c-gaps.js`) and the round is the pure reducer `utils/gapRound.ts`; the screens only render it and send its

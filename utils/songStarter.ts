@@ -1,0 +1,126 @@
+/**
+ * The starter list of songs (`assets/songs-starter.json`, docs/songs.md 14): albums with their tracks and the ids that
+ * find each song (its LRCLIB id, a video). Only names and ids, never lyrics. Pure: the file is read by
+ * `services/songStarter.ts`; this reads whatever JSON it is given and keeps what is usable.
+ */
+
+export interface StarterTrack {
+  n: number;
+  artist: string;
+  title: string;
+  /** The LRCLIB id; null when LRCLIB has no lyrics for the song. */
+  lrclibId: number | null;
+  synced: boolean;
+  durationSec: number;
+  videoId: string | null;
+  videoKind: string | null;
+  ltEnglish: number;
+  cclPostId: number | null;
+  alsoOn: string[];
+  note: string;
+}
+
+export interface StarterAlbum {
+  title: string;
+  year: number | null;
+  tracks: StarterTrack[];
+}
+
+export interface StarterList {
+  version: number;
+  albums: StarterAlbum[];
+}
+
+export const EMPTY_STARTER: StarterList = { version: 1, albums: [] };
+
+const record = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+const str = (value: unknown): string => (typeof value === 'string' ? value : '');
+const num = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+const idOrNull = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null);
+
+function readTrack(raw: unknown, position: number): StarterTrack | null {
+  const r = record(raw);
+  if (!r) return null;
+  const title = str(r.title).trim();
+  if (!title) return null;
+  return {
+    n: num(r.n) || position + 1,
+    artist: str(r.artist).trim(),
+    title,
+    lrclibId: idOrNull(r.lrclibId),
+    synced: r.synced === true,
+    durationSec: num(r.durationSec),
+    videoId: str(r.videoId).trim() || null,
+    videoKind: str(r.videoKind).trim() || null,
+    ltEnglish: num(r.ltEnglish),
+    cclPostId: idOrNull(r.cclPostId),
+    alsoOn: Array.isArray(r.alsoOn) ? r.alsoOn.filter((a): a is string => typeof a === 'string') : [],
+    note: str(r.note),
+  };
+}
+
+/** The starter list from its JSON; anything unusable (a missing file, a wrong shape) gives an empty list. */
+export function readStarter(json: unknown): StarterList {
+  const root = record(json);
+  if (!root || !Array.isArray(root.albums)) return EMPTY_STARTER;
+  const albums: StarterAlbum[] = [];
+  for (const rawAlbum of root.albums) {
+    const a = record(rawAlbum);
+    if (!a || !Array.isArray(a.tracks)) continue;
+    const title = str(a.title).trim();
+    if (!title) continue;
+    const tracks = a.tracks.map(readTrack).filter((t): t is StarterTrack => t !== null);
+    if (tracks.length > 0) albums.push({ title, year: typeof a.year === 'number' ? a.year : null, tracks });
+  }
+  return { version: num(root.version) || 1, albums };
+}
+
+export type TrackState = 'new' | 'added' | 'no-lyrics';
+
+/** A track the app can add (new), one already added (its LRCLIB id is among the songs), or one with no LRCLIB lyrics. */
+export function trackState(track: StarterTrack, addedLrclibIds: ReadonlySet<number>): TrackState {
+  if (track.lrclibId === null) return 'no-lyrics';
+  return addedLrclibIds.has(track.lrclibId) ? 'added' : 'new';
+}
+
+/** How many tracks of the whole list can still be added. */
+export function newTrackCount(list: StarterList, addedLrclibIds: ReadonlySet<number>): number {
+  let count = 0;
+  const seen = new Set<number>();
+  for (const album of list.albums) {
+    for (const track of album.tracks) {
+      if (trackState(track, addedLrclibIds) !== 'new' || track.lrclibId === null || seen.has(track.lrclibId)) continue;
+      seen.add(track.lrclibId);
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** What `addSongs` takes for one song to add. */
+export interface AddItem {
+  lrclibId: number;
+  artist: string;
+  title: string;
+  videoId: string | null;
+}
+
+/** The tracks to add from the albums the learner ticked: the new ones, a song on two albums once. */
+export function itemsFromAlbums(
+  albums: readonly StarterAlbum[],
+  picked: ReadonlySet<string>,
+  addedLrclibIds: ReadonlySet<number>,
+): AddItem[] {
+  const items: AddItem[] = [];
+  const seen = new Set<number>();
+  for (const album of albums) {
+    if (!picked.has(album.title)) continue;
+    for (const track of album.tracks) {
+      if (trackState(track, addedLrclibIds) !== 'new' || track.lrclibId === null || seen.has(track.lrclibId)) continue;
+      seen.add(track.lrclibId);
+      items.push({ lrclibId: track.lrclibId, artist: track.artist, title: track.title, videoId: track.videoId });
+    }
+  }
+  return items;
+}

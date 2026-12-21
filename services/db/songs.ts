@@ -2,6 +2,7 @@ import { getDatabase } from './connection';
 import { addMyWordsIn, removeMyWord } from './myWords';
 import { createCustomList, getCustomList, addWordsToListIn, setWordInList } from './queries';
 import { deleteSavedLine, saveLineIn } from './savedLines';
+import { deleteSongTranslation } from './songTranslations';
 import { runInTransactionAsync } from './transaction';
 
 /**
@@ -163,7 +164,7 @@ export async function setSongLines(id: number, linesJson: string, dictVersion: s
 }
 
 /**
- * Deletes the song, its best scores and the times its line groups were shown (their keys start with `<id>:`). Its list
+ * Deletes the song, its translation, its best scores and the times its line groups were shown (their keys start with `<id>:`). Its list
  * and the lines saved from it stay: they are the learner's. The meets (`song_meets`) and the quiz results
  * (`reel_word_quiz`) are per word, not per song, so they stay too.
  */
@@ -172,6 +173,7 @@ export async function deleteSong(id: number): Promise<void> {
   const db = getDatabase();
   await db.runAsync('DELETE FROM songs WHERE id = ?', id);
   await db.runAsync('DELETE FROM song_best WHERE song_id = ?', id);
+  await deleteSongTranslation(id);
   const prefix = `${id}:`;
   await db.runAsync('DELETE FROM reel_group_seen WHERE substr(group_key, 1, ?) = ?', prefix.length, prefix);
 }

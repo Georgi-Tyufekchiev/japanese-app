@@ -1,4 +1,4 @@
-import { BookMarked, Clock, Languages, ListPlus, RotateCcw, Volume2, VolumeX, type LucideIcon } from 'lucide-react-native';
+import { BookMarked, Captions, Clock, Languages, ListPlus, RotateCcw, Volume2, VolumeX, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ElementRef, type Ref } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -75,6 +75,11 @@ interface RailProps {
   bottomInset: number;
   explain: boolean;
   onExplain: () => void;
+  /** Some song has a translation: the EN switch shows. */
+  hasTranslation: boolean;
+  /** The EN switch is on: lines show their translation. */
+  translation: boolean;
+  onTranslation: () => void;
   wordsCount: number;
   wordsBump: number;
   wordsRef: Ref<PressableNode>;
@@ -114,6 +119,15 @@ export function Rail(props: RailProps) {
               active={props.explain}
               accessibilityLabel={props.explain ? 'Explain, on' : 'Explain'}
             />
+            {props.hasTranslation ? (
+              <RailButton
+                Icon={Captions}
+                label="EN"
+                onPress={props.onTranslation}
+                active={props.translation}
+                accessibilityLabel={props.translation ? 'English translation, on' : 'English translation, off'}
+              />
+            ) : null}
             <RailButton
               Icon={BookMarked}
               label="Words"

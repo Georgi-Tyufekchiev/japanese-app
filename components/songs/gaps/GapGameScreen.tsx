@@ -19,6 +19,7 @@ import {
 } from '@/services/db/deviceState';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 import { getBests, listSongs } from '@/services/db/songs';
+import { getSongTranslation } from '@/services/db/songTranslations';
 import { prepareSfx, releaseSfx } from '@/services/sfx';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { chooseGaps, type GapLevel } from '@/utils/gapGame';
@@ -38,6 +39,8 @@ type Knowledge = ReadonlyMap<number, WordKnowledge>;
 interface Boot {
   songs: ReelSong[];
   knowledge: Knowledge;
+  /** Each song's line translations by song id then line index; songs without one are left out. */
+  translations: ReadonlyMap<number, Readonly<Record<number, string>>>;
   bests: ReadonlyMap<number, number>;
   selectedId: number;
   mode: GapMode;
@@ -73,9 +76,15 @@ async function loadBoot(songId: number | undefined): Promise<Loaded> {
     getGapSound(),
     getGapVolume(START_VOLUME),
   ]);
+  const translations = new Map<number, Readonly<Record<number, string>>>();
+  const found = await Promise.all(songs.map((s) => getSongTranslation(s.songId).catch(() => null)));
+  songs.forEach((s, n) => {
+    const t = found[n];
+    if (t && Object.keys(t.lines).length > 0) translations.set(s.songId, t.lines);
+  });
   const has = (id: number | null | undefined): id is number => id != null && songs.some((s) => s.songId === id);
   const selectedId = has(songId) ? songId : has(last) ? last : songs[0].songId;
-  return { status: 'ready', boot: { songs, knowledge, bests, selectedId, mode, level, settings: { wait, furigana, sound, volume } } };
+  return { status: 'ready', boot: { songs, knowledge, translations, bests, selectedId, mode, level, settings: { wait, furigana, sound, volume } } };
 }
 
 export interface GapGameScreenProps {
@@ -201,6 +210,7 @@ function GapGame({ boot, focused, onBack }: { boot: Boot; focused: boolean; onBa
       <GapPlay
         key={song.songId}
         song={song}
+        translation={boot.translations.get(song.songId) ?? null}
         knowledge={knowledge}
         refreshKnowledge={refreshKnowledge}
         mode={shownMode}

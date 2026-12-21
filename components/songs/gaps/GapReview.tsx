@@ -9,6 +9,7 @@ import {
   REVIEW_HOLD_OK_MS,
   reviewAnswer,
   reviewNext,
+  gapLineOf,
   reviewPiece,
   skipReview,
   type RoundState,
@@ -22,6 +23,8 @@ interface ReviewProps {
   round: RoundState;
   /** Applies a step of the round (the screen owns the state). */
   onStep: (step: RoundStep) => void;
+  /** The song's line translations by line index; null: none. */
+  translation?: Readonly<Record<number, string>> | null;
 }
 
 /**
@@ -29,7 +32,7 @@ interface ReviewProps {
  * the gloss, the buttons are three words; no timer, no audio. The answer shows right or wrong, then the next word
  * comes on its own after a short hold (Next does not wait). Nothing is logged: it only decides the review tick.
  */
-export function GapReview({ round, onStep }: ReviewProps) {
+export function GapReview({ round, onStep, translation = null }: ReviewProps) {
   const review = round.review;
   const piece = reviewPiece(round);
   const latest = useRef({ round, onStep });
@@ -61,6 +64,9 @@ export function GapReview({ round, onStep }: ReviewProps) {
   };
   const reveal: Reveal | null = picked === null ? null : { choices: review.choices, picked, correct: review.correct, ok };
   const clue = shortGlossMax(piece.gloss, 40);
+  // The line the word was gapped in, in English, under the clue.
+  const li = review.ids[review.pos] === undefined ? null : gapLineOf(round, review.ids[review.pos]);
+  const lineText = li === null ? null : (translation?.[round.song.lines[li]?.i] ?? null);
 
   return (
     <View style={styles.root}>
@@ -73,6 +79,11 @@ export function GapReview({ round, onStep }: ReviewProps) {
       <Text style={styles.clue} accessibilityLiveRegion="polite">
         {clue}
       </Text>
+      {lineText ? (
+        <Text style={styles.line} maxFontSizeMultiplier={1.3}>
+          {lineText}
+        </Text>
+      ) : null}
       <Choices choices={review.choices} reveal={reveal} onPick={pick} />
       <View style={styles.actions}>
         {picked !== null ? (
@@ -121,6 +132,13 @@ const styles = StyleSheet.create({
     fontSize: Type.xxl,
     lineHeight: Math.round(Type.xxl * 1.3),
     color: R.amberText,
+  },
+  line: {
+    textAlign: 'center',
+    fontFamily: Fonts.ui,
+    fontSize: Type.md,
+    lineHeight: 21,
+    color: R.textSecondary,
   },
   actions: {
     minHeight: 96,

@@ -3,6 +3,9 @@ import { createRoot, type TestInstance } from 'test-renderer';
 
 import SongsScreen from '@/app/(tabs)/words/songs';
 import type { Song } from '@/services/db/songs';
+import { resetTranslationThrottle } from '@/services/songBatch';
+import { Colors } from '@/constants/theme';
+import type { StarterList } from '@/utils/songStarter';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
 // The sheet's slide is an Animated timing that ends after the test; the sheet itself is tested with its own users.
@@ -37,12 +40,26 @@ jest.mock('expo-router', () => {
   };
 });
 
-jest.mock('@/services/db/songs', () => ({ listSongs: jest.fn(), deleteSong: jest.fn() }));
-jest.mock('@/services/db/songImport', () => ({ loadReelSong: jest.fn() }));
+jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn() }));
+jest.mock('@/services/db/songs', () => ({ listSongs: jest.fn(), deleteSong: jest.fn(), setSongVideo: jest.fn() }));
+jest.mock('@/services/db/songImport', () => ({
+  loadReelSong: jest.fn(),
+  importSong: jest.fn(),
+  SongImportError: class SongImportError extends Error {
+    readonly code = 'no-lyrics';
+  },
+}));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
+jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), getSongTranslation: jest.fn(), deleteSongTranslation: jest.fn() }));
+jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn(), listTranslationOptions: jest.fn(), pasteTranslationForSong: jest.fn() }));
+jest.mock('@/services/songStarter', () => ({ loadStarter: jest.fn() }));
 
-const songs = jest.requireMock('@/services/db/songs') as { listSongs: jest.Mock; deleteSong: jest.Mock };
-const imports = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
+const songs = jest.requireMock('@/services/db/songs') as { listSongs: jest.Mock; deleteSong: jest.Mock; setSongVideo: jest.Mock };
+const imports = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock; importSong: jest.Mock; SongImportError: new () => Error };
+const stored = jest.requireMock('@/services/db/songTranslations') as Record<'songsWithTranslation' | 'getSongTranslation' | 'deleteSongTranslation', jest.Mock>;
+const translation = jest.requireMock('@/services/songTranslation') as Record<'fetchTranslationForSong' | 'listTranslationOptions' | 'pasteTranslationForSong', jest.Mock>;
+const starterModule = jest.requireMock('@/services/songStarter') as { loadStarter: jest.Mock };
+const Clipboard = jest.requireMock('expo-clipboard') as { getStringAsync: jest.Mock };
 const states = jest.requireMock('@/services/db/wordStates') as { getWordKnowledge: jest.Mock };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -106,8 +123,19 @@ beforeEach(() => {
   mockPush.mockClear();
   songs.listSongs.mockReset();
   songs.deleteSong.mockReset().mockResolvedValue(undefined);
-  imports.loadReelSong.mockReset();
-  states.getWordKnowledge.mockReset();
+  imports.loadReelSong.mockReset().mockResolvedValue({ lines: [] });
+  imports.importSong.mockReset();
+  songs.setSongVideo.mockReset().mockResolvedValue(undefined);
+  states.getWordKnowledge.mockReset().mockResolvedValue(new Map());
+  stored.songsWithTranslation.mockReset().mockResolvedValue(new Set());
+  stored.getSongTranslation.mockReset().mockResolvedValue(null);
+  stored.deleteSongTranslation.mockReset().mockResolvedValue(undefined);
+  translation.fetchTranslationForSong.mockReset();
+  translation.listTranslationOptions.mockReset();
+  translation.pasteTranslationForSong.mockReset();
+  starterModule.loadStarter.mockReset().mockReturnValue({ version: 1, albums: [] });
+  Clipboard.getStringAsync.mockReset();
+  resetTranslationThrottle();
 });
 
 describe('Songs screen', () => {
@@ -169,5 +197,358 @@ describe('Songs screen', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 120));
     });
+  });
+});
+
+/** The text colour of a one-line problem: amber in either appearance. */
+const AMBER = new RegExp(`${Colors.light.amberText}|${Colors.dark.amberText}`, 'i');
+const checkbox = (root: Root, label: string) => {
+  const [found] = all(root, (n) => n.props.accessibilityRole === 'checkbox' && n.props.accessibilityLabel === label);
+  if (!found) throw new Error(`no checkbox ${label}`);
+  return found;
+};
+const input = (root: Root, label: string) => {
+  const [found] = all(root, (n) => n.type === 'TextInput' && n.props.accessibilityLabel === label);
+  if (!found) throw new Error(`no field ${label}`);
+  return found;
+};
+/** Presses and lets the promises the press started settle. */
+const pressAsync = (root: Root, label: string) =>
+  act(async () => {
+    button(root, label).props.onClick(CLICK);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+const ok = (matched: number, total: number) => ({ status: 'ok', source: 'lyricstranslate', matched, total, url: 'https://example.test/t', title: 'Invented Translator' });
+const row = (matched: number, total: number, over: Record<string, unknown> = {}) => ({
+  songId: 1,
+  source: 'lyricstranslate',
+  url: 'https://example.test/t',
+  title: 'LyricsTranslate',
+  lines: { 0: 'Invented line' },
+  matched,
+  total,
+  fetchedAt: '2026-12-21T00:00:00.000Z',
+  ...over,
+});
+
+describe('Songs: the EN tag', () => {
+  it('a song with a translation shows EN; one without does not', async () => {
+    songs.listSongs.mockResolvedValue([song({}), song({ id: 2, lrclibId: 11, title: 'Tokyo Night', artist: 'Yuki' })]);
+    stored.songsWithTranslation.mockResolvedValue(new Set([1]));
+    const root = await mount();
+    expect(texts(root)).toContain('0 new words · EN');
+    expect(texts(root)).toContain('0 new words');
+    expect(button(root, 'Candy Pop, TWICE, 0 new words, English translation')).toBeDefined();
+  });
+});
+
+describe('Songs: the Translation sheet', () => {
+  async function openSheet() {
+    songs.listSongs.mockResolvedValue([song({})]);
+    const root = await mount();
+    await press(root, 'Candy Pop menu');
+    await press(root, 'Translation');
+    return root;
+  }
+
+  it('shows None, Find fetches it and shows source, lines and the credit; Remove takes it away', async () => {
+    const root = await openSheet();
+    expect(texts(root)).toEqual(expect.arrayContaining(['Translation', 'None', 'Find', 'Other versions', 'Paste a translation']));
+    expect(texts(root)).not.toContain('Remove');
+    translation.fetchTranslationForSong.mockImplementation(async () => {
+      stored.getSongTranslation.mockResolvedValue(row(46, 56, { title: 'Invented Translator' }));
+      stored.songsWithTranslation.mockResolvedValue(new Set([1]));
+      return ok(46, 56);
+    });
+    await pressAsync(root, 'Find');
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledWith(1);
+    expect(texts(root)).toEqual(expect.arrayContaining(['LyricsTranslate · 46 / 56 lines', 'by Invented Translator', 'Remove']));
+    expect(texts(root)).not.toContain('None');
+    await act(async () => undefined);
+    expect(texts(root)).toContain('0 new words · EN'); // the row behind the sheet follows
+
+    stored.deleteSongTranslation.mockImplementation(async () => {
+      stored.getSongTranslation.mockResolvedValue(null);
+      stored.songsWithTranslation.mockResolvedValue(new Set());
+    });
+    await pressAsync(root, 'Remove');
+    expect(stored.deleteSongTranslation).toHaveBeenCalledWith(1);
+    expect(texts(root)).toContain('None');
+  });
+
+  it.each([
+    ['offline', 'No connection. Try again when you’re online.'],
+    ['bad-response', 'LyricsTranslate is busy — try again later'],
+    ['no-song', 'Song not found'],
+    ['no-translation', 'No English translation found'],
+    ['no-match', 'No translation matched this song'],
+  ])('a %s answer is one amber line and keeps the buttons', async (status, line) => {
+    const root = await openSheet();
+    translation.fetchTranslationForSong.mockResolvedValue({ status });
+    await pressAsync(root, 'Find');
+    expect(texts(root)).toContain(line);
+    const note = all(root, (n) => n.props.accessibilityLiveRegion === 'polite' && texts(n).includes(line))[0];
+    expect(JSON.stringify(note.props.style)).toMatch(AMBER);
+    expect(button(root, 'Find').props.accessibilityState).toEqual({ disabled: false });
+  });
+
+  it('Other versions lists the English versions and the Color Coded Lyrics posts; picking one fetches that page', async () => {
+    const root = await openSheet();
+    translation.listTranslationOptions.mockResolvedValue({
+      lyricstranslate: [
+        { label: 'English', ref: '/en/invented-1' },
+        { label: 'English #2', ref: '/en/invented-2' },
+      ],
+      ccl: [{ label: 'Invented Song Lyrics', ref: 77 }],
+    });
+    await pressAsync(root, 'Other versions');
+    expect(texts(root)).toEqual(expect.arrayContaining(['English', 'English #2', 'Color Coded Lyrics: Invented Song Lyrics']));
+    translation.fetchTranslationForSong.mockResolvedValue(ok(20, 20));
+    await pressAsync(root, 'English #2');
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledWith(1, { source: 'lyricstranslate', ref: '/en/invented-2' });
+    expect(texts(root)).toContain('Find'); // back on the main view
+    await pressAsync(root, 'Other versions');
+    translation.fetchTranslationForSong.mockClear();
+    await pressAsync(root, 'Color Coded Lyrics: Invented Song Lyrics');
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledWith(1, { source: 'ccl', ref: 77 });
+  });
+
+  it('Other versions says so when there are none', async () => {
+    const root = await openSheet();
+    translation.listTranslationOptions.mockResolvedValue({ lyricstranslate: [], ccl: [] });
+    await pressAsync(root, 'Other versions');
+    expect(texts(root)).toContain('No other versions found');
+  });
+
+  it('Paste a translation: Paste fills the field, Save pairs it and shows how many lines matched', async () => {
+    const root = await openSheet();
+    await pressAsync(root, 'Paste a translation');
+    expect(button(root, 'Save').props.accessibilityState).toEqual({ disabled: true });
+    Clipboard.getStringAsync.mockResolvedValue('invented japanese\ninvented english');
+    await pressAsync(root, 'Paste');
+    expect(input(root, 'Translation text').props.value).toBe('invented japanese\ninvented english');
+    translation.pasteTranslationForSong.mockImplementation(async () => {
+      stored.getSongTranslation.mockResolvedValue(row(3, 4, { source: 'paste', url: null, title: null }));
+      return { status: 'ok', source: 'paste', matched: 3, total: 4, url: null, title: null };
+    });
+    await pressAsync(root, 'Save');
+    expect(translation.pasteTranslationForSong).toHaveBeenCalledWith(1, 'invented japanese\ninvented english');
+    expect(texts(root)).toContain('Pasted · 3 / 4 lines');
+  });
+
+  it('a paste that matches nothing says so and stays on the field', async () => {
+    const root = await openSheet();
+    await pressAsync(root, 'Paste a translation');
+    await act(async () => input(root, 'Translation text').props.onChangeText('nothing'));
+    translation.pasteTranslationForSong.mockResolvedValue({ status: 'no-translation' });
+    await pressAsync(root, 'Save');
+    expect(texts(root)).toContain('No English translation found');
+    expect(input(root, 'Translation text').props.value).toBe('nothing');
+  });
+});
+
+describe('Songs: Find translations for all', () => {
+  const three = () => [song({ id: 1, lrclibId: 11 }), song({ id: 2, lrclibId: 12, title: 'Two' }), song({ id: 3, lrclibId: 13, title: 'Three' })];
+  const flushTimers = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
+  afterEach(() => jest.useRealTimers());
+
+  it('is hidden when every song has a translation', async () => {
+    songs.listSongs.mockResolvedValue(three());
+    stored.songsWithTranslation.mockResolvedValue(new Set([1, 2, 3]));
+    const root = await mount();
+    expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Find translations'))).toHaveLength(0);
+  });
+
+  it('goes song by song with 3 s between them and shows 1 / 3, 2 / 3, 3 / 3', async () => {
+    songs.listSongs.mockResolvedValue(three());
+    const root = await mount();
+    expect(button(root, 'Find translations, 3 without')).toBeDefined();
+    jest.useFakeTimers();
+    translation.fetchTranslationForSong.mockResolvedValue(ok(5, 5));
+    await act(async () => {
+      button(root, 'Find translations, 3 without').props.onClick(CLICK);
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(translation.fetchTranslationForSong.mock.calls).toEqual([[1]]);
+    expect(button(root, 'Stop, 1 / 3')).toBeDefined();
+    await flushTimers(2900);
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledTimes(1);
+    await flushTimers(200);
+    expect(translation.fetchTranslationForSong.mock.calls).toEqual([[1], [2]]);
+    expect(button(root, 'Stop, 2 / 3')).toBeDefined();
+    await flushTimers(3000);
+    expect(translation.fetchTranslationForSong.mock.calls).toEqual([[1], [2], [3]]);
+    await flushTimers(10);
+    expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Stop'))).toHaveLength(0);
+  });
+
+  it('stops when LyricsTranslate is busy, keeps what was done, and says so in amber', async () => {
+    songs.listSongs.mockResolvedValue(three());
+    const root = await mount();
+    jest.useFakeTimers();
+    translation.fetchTranslationForSong.mockResolvedValueOnce(ok(5, 5)).mockResolvedValueOnce({ status: 'bad-response' });
+    await act(async () => {
+      button(root, 'Find translations, 3 without').props.onClick(CLICK);
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    await flushTimers(3000);
+    await flushTimers(10000);
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledTimes(2); // the third song was not tried
+    const note = all(root, (n) => n.props.accessibilityLiveRegion === 'polite' && texts(n).includes('LyricsTranslate is busy — try again later'))[0];
+    expect(note).toBeDefined();
+    expect(JSON.stringify(note.props.style)).toMatch(AMBER);
+    expect(button(root, 'Find translations, 3 without')).toBeDefined(); // the button is back
+  });
+
+  it('Stop ends the loop after the song it is on', async () => {
+    songs.listSongs.mockResolvedValue(three());
+    const root = await mount();
+    jest.useFakeTimers();
+    translation.fetchTranslationForSong.mockResolvedValue(ok(5, 5));
+    await act(async () => {
+      button(root, 'Find translations, 3 without').props.onClick(CLICK);
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => button(root, 'Stop, 1 / 3').props.onClick(CLICK));
+    await flushTimers(10000);
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Songs: Add TWICE albums', () => {
+  const starter: StarterList = {
+    version: 1,
+    albums: [
+      {
+        title: 'Invented Album One',
+        year: 2021,
+        tracks: [
+          { n: 1, artist: 'TWICE', title: 'Alpha', lrclibId: 101, synced: true, durationSec: 200, videoId: 'aaaaaaaaaaa', videoKind: 'mv', ltEnglish: 1, cclPostId: null, alsoOn: [], note: '' },
+          { n: 2, artist: 'TWICE', title: 'Beta', lrclibId: 102, synced: true, durationSec: 200, videoId: null, videoKind: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+          { n: 3, artist: 'TWICE', title: 'Gamma', lrclibId: null, synced: false, durationSec: 0, videoId: null, videoKind: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+        ],
+      },
+      {
+        title: 'Invented Album Two',
+        year: 2022,
+        tracks: [
+          { n: 1, artist: 'TWICE', title: 'Delta', lrclibId: 201, synced: true, durationSec: 200, videoId: null, videoKind: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+          { n: 2, artist: 'TWICE', title: 'Epsilon', lrclibId: 202, synced: true, durationSec: 200, videoId: null, videoKind: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+        ],
+      },
+    ],
+  };
+  let db: Song[];
+  let calls: string[];
+  const flushTimers = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
+  beforeEach(() => {
+    db = [song({ id: 9, lrclibId: 202, title: 'Epsilon' })]; // Epsilon is added already
+    calls = [];
+    starterModule.loadStarter.mockReturnValue(starter);
+    songs.listSongs.mockImplementation(async () => [...db]);
+    imports.importSong.mockImplementation(async (lrclibId: number) => {
+      calls.push(`import:${lrclibId}`);
+      if (lrclibId === 102) throw new imports.SongImportError();
+      const id = 100 + lrclibId;
+      db.push(song({ id, lrclibId, title: `Song ${lrclibId}` }));
+      return id;
+    });
+    songs.setSongVideo.mockImplementation(async (id: number, video: string | null) => {
+      calls.push(`video:${id}:${video}`);
+    });
+    translation.fetchTranslationForSong.mockImplementation(async (id: number) => {
+      calls.push(`translate:${id}`);
+      return ok(5, 5);
+    });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('offers the tracks not added yet and opens a sheet with albums, Added and No lyrics', async () => {
+    const root = await mount();
+    expect(button(root, 'Add TWICE albums, 3 not added')).toBeDefined();
+    await press(root, 'Add TWICE albums, 3 not added');
+    const strings = texts(root);
+    expect(strings).toEqual(expect.arrayContaining(['Invented Album One', 'Invented Album Two', 'Alpha', 'Delta', 'Added', 'No lyrics', 'Add 3 songs']));
+    expect(strings).toContain('2021 · 3 tracks · 2 new');
+    expect(strings).toContain('2022 · 2 tracks · 1 new');
+    expect(checkbox(root, 'Invented Album One, 3 tracks').props.accessibilityState.checked).toBe(true);
+    // the greyed rows are Epsilon (Added) and Gamma (No lyrics)
+    const grey = all(root, (n) => JSON.stringify(n.props.style ?? '').includes('"opacity":0.5'));
+    expect(grey.map((n) => texts(n).join(' ')).sort()).toEqual(['Epsilon Added', 'Gamma No lyrics']);
+    await act(async () => checkbox(root, 'Invented Album Two, 2 tracks').props.onClick(CLICK));
+    expect(texts(root)).toContain('Add 2 songs');
+    expect(checkbox(root, 'Invented Album Two, 2 tracks').props.accessibilityState.checked).toBe(false);
+  });
+
+  it('is hidden when everything is added or has no lyrics', async () => {
+    db = [101, 102, 201, 202].map((lrclibId, n) => song({ id: n + 1, lrclibId }));
+    const root = await mount();
+    expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Add TWICE albums'))).toHaveLength(0);
+  });
+
+  it('Add N songs runs import, video, translation per song in order and reports what had no lyrics', async () => {
+    const root = await mount();
+    await press(root, 'Add TWICE albums, 3 not added');
+    jest.useFakeTimers();
+    await act(async () => {
+      button(root, 'Add 3 songs').props.onClick(CLICK);
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(calls).toEqual(['import:101', 'video:201:aaaaaaaaaaa', 'translate:201']);
+    expect(texts(root)).toContain('Adding 1 / 3 · Alpha');
+    await flushTimers(600); // Beta has no lyrics: nothing more for it
+    expect(calls.slice(3)).toEqual(['import:102']);
+    await flushTimers(600);
+    expect(calls.slice(4)).toEqual(['import:201']); // Delta: no video, translation waits for the 3 s gap
+    await flushTimers(3100);
+    expect(calls.slice(5)).toEqual(['translate:301']);
+    await flushTimers(10);
+    expect(texts(root)).toEqual(expect.arrayContaining(['Added 2 songs · 2 with a translation', '1 song had no lyrics', 'Done']));
+    // the screen read its list again: the added songs have an EN tag source and the sheet greys them
+    expect(texts(root).filter((t) => t === 'Added')).toHaveLength(3);
+    expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Add TWICE albums'))).toHaveLength(1);
+  });
+
+  it('Cancel stops after the song it is on; a second run adds only what is left', async () => {
+    const root = await mount();
+    await press(root, 'Add TWICE albums, 3 not added');
+    jest.useFakeTimers();
+    await act(async () => {
+      button(root, 'Add 3 songs').props.onClick(CLICK);
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => button(root, 'Cancel').props.onClick(CLICK));
+    await flushTimers(10000);
+    expect(calls).toEqual(['import:101', 'video:201:aaaaaaaaaaa', 'translate:201']);
+    expect(texts(root)).toEqual(expect.arrayContaining(['Added 1 song · 1 with a translation', 'Stopped']));
+    expect(button(root, 'Add 2 songs')).toBeDefined();
+    calls.length = 0;
+    await act(async () => {
+      button(root, 'Add 2 songs').props.onClick(CLICK);
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    await flushTimers(10000);
+    expect(calls.filter((c) => c.startsWith('import:'))).toEqual(['import:102', 'import:201']);
+  });
+
+  it('stops asking for translations when LyricsTranslate is busy, but still adds the songs', async () => {
+    translation.fetchTranslationForSong.mockResolvedValue({ status: 'bad-response' });
+    const root = await mount();
+    await press(root, 'Add TWICE albums, 3 not added');
+    jest.useFakeTimers();
+    await act(async () => {
+      button(root, 'Add 3 songs').props.onClick(CLICK);
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    await flushTimers(20000);
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledTimes(1);
+    expect(calls.filter((c) => c.startsWith('import:'))).toEqual(['import:101', 'import:102', 'import:201']);
+    expect(texts(root)).toEqual(expect.arrayContaining(['Added 2 songs', 'LyricsTranslate is busy — try again later']));
   });
 });

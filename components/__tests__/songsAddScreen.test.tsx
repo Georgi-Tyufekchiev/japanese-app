@@ -4,6 +4,7 @@ import { createRoot, type TestInstance } from 'test-renderer';
 import AddSongScreen from '@/app/(tabs)/words/songs/add';
 import type { Song } from '@/services/db/songs';
 import { LrclibError, type SongSearchResult } from '@/services/lrclib';
+import { resetTranslationThrottle } from '@/services/songBatch';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
 jest.mock('expo-haptics', () => ({ notificationAsync: jest.fn(), NotificationFeedbackType: { Success: 'success' } }));
@@ -28,11 +29,13 @@ jest.mock('@/services/db/songImport', () => ({
     readonly code = 'no-lyrics';
   },
 }));
-jest.mock('@/services/db/songs', () => ({ getSong: jest.fn(), setSongVideo: jest.fn() }));
+jest.mock('@/services/db/songs', () => ({ getSong: jest.fn(), setSongVideo: jest.fn(), listSongs: jest.fn() }));
+jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn() }));
 
 const lrclib = jest.requireMock('@/services/lrclib') as { searchSongs: jest.Mock };
 const imports = jest.requireMock('@/services/db/songImport') as { importSong: jest.Mock; SongImportError: new () => Error };
-const songs = jest.requireMock('@/services/db/songs') as { getSong: jest.Mock; setSongVideo: jest.Mock };
+const songs = jest.requireMock('@/services/db/songs') as { getSong: jest.Mock; setSongVideo: jest.Mock; listSongs: jest.Mock };
+const translation = jest.requireMock('@/services/songTranslation') as { fetchTranslationForSong: jest.Mock };
 const Clipboard = jest.requireMock('expo-clipboard') as { getStringAsync: jest.Mock };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -127,6 +130,9 @@ beforeEach(() => {
   imports.importSong.mockReset();
   songs.getSong.mockReset();
   songs.setSongVideo.mockReset().mockResolvedValue(undefined);
+  songs.listSongs.mockReset().mockResolvedValue([]);
+  translation.fetchTranslationForSong.mockReset().mockResolvedValue({ status: 'no-match' });
+  resetTranslationThrottle();
   Clipboard.getStringAsync.mockReset();
 });
 
@@ -247,5 +253,95 @@ describe('Video link of a song already added', () => {
     await press(root, 'Save');
     expect(songs.setSongVideo).toHaveBeenCalledWith(5, 'abcdefghijk');
     expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Add a song: translation in the background', () => {
+  it('tries a translation once after the song is added; the Video step is not held up', async () => {
+    imports.importSong.mockResolvedValue(5);
+    songs.getSong.mockResolvedValue(song());
+    const root = await searched();
+    await press(root, 'Candy Pop, TWICE · 3:25, Synced');
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledTimes(1);
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledWith(5);
+    expect(texts(root)).toEqual(expect.arrayContaining(['Video', 'Save']));
+  });
+
+  it('a failed translation is silent', async () => {
+    imports.importSong.mockResolvedValue(5);
+    songs.getSong.mockResolvedValue(song());
+    translation.fetchTranslationForSong.mockRejectedValue(new Error('boom'));
+    const root = await searched();
+    await press(root, 'Candy Pop, TWICE · 3:25, Synced');
+    expect(texts(root)).toEqual(expect.arrayContaining(['Video', 'Save']));
+    expect(all(root, (n) => n.props.accessibilityLiveRegion === 'polite')).toHaveLength(0);
+  });
+});
+
+describe('Add a song: paste a list', () => {
+  const LIST = `TWICE - Fanfare ${'https://youtu.be/' + ID}\nCandy Pop\nNo Such Song`;
+  const found = (id: number, title: string, over: Partial<SongSearchResult> = {}) => result({ id, title, ...over });
+  const flushTimers = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
+  afterEach(() => jest.useRealTimers());
+
+  async function checked() {
+    lrclib.searchSongs.mockImplementation(async (q: string) => {
+      if (q === 'TWICE Fanfare') return [found(21, 'Fanfare', { hasSynced: false }), found(22, 'Fanfare (Japanese ver.)', { album: '#TWICE' })];
+      if (q === 'TWICE Candy Pop') return [found(10, 'Candy Pop')];
+      return [];
+    });
+    const root = await mount();
+    await press(root, 'Paste a list');
+    await type(root, 'Song list', LIST);
+    jest.useFakeTimers();
+    await act(async () => {
+      button(root, 'Check').props.onClick(CLICK);
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    await flushTimers(2000);
+    return root;
+  }
+
+  it('checks every line and previews found and not found; "Fanfare" with no artist takes TWICE', async () => {
+    const root = await checked();
+    expect(lrclib.searchSongs.mock.calls.map((c) => c[0])).toEqual(['TWICE Fanfare', 'TWICE Candy Pop', 'TWICE No Such Song']);
+    expect(texts(root)).toEqual(expect.arrayContaining(['Fanfare', 'Candy Pop', 'No Such Song', 'Found', 'Not found', 'Add 2 songs']));
+    expect(texts(root).filter((t) => t === 'Found')).toHaveLength(2);
+    expect(texts(root).filter((t) => t === 'Not found')).toHaveLength(1);
+    expect(imports.importSong).not.toHaveBeenCalled(); // nothing is added before the learner says so
+  });
+
+  it('adds the found songs one after another: the better synced Japanese match, its video, then the translation', async () => {
+    const calls: string[] = [];
+    imports.importSong.mockImplementation(async (id: number) => {
+      calls.push(`import:${id}`);
+      return id + 100;
+    });
+    songs.setSongVideo.mockImplementation(async (id: number, v: string) => {
+      calls.push(`video:${id}:${v}`);
+    });
+    translation.fetchTranslationForSong.mockImplementation(async (id: number) => {
+      calls.push(`translate:${id}`);
+      return { status: 'ok', source: 'lyricstranslate', matched: 1, total: 1, url: null, title: null };
+    });
+    const root = await checked();
+    await act(async () => {
+      button(root, 'Add 2 songs').props.onClick(CLICK);
+      await jest.advanceTimersByTimeAsync(0);
+    });
+    expect(calls).toEqual(['import:22', `video:122:${ID}`, 'translate:122']); // the synced Japanese version, not result 21
+    await flushTimers(4000);
+    expect(calls.slice(3)).toEqual(['import:10', 'translate:110']);
+    expect(texts(root)).toContain('Added 2 songs · 2 with a translation');
+  });
+
+  it('a song already added is greyed and not added again', async () => {
+    songs.listSongs.mockResolvedValue([song({ id: 9, lrclibId: 10 })]);
+    const root = await checked();
+    expect(texts(root)).toContain('Added');
+    expect(texts(root)).toContain('Add 1 song');
   });
 });

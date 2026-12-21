@@ -341,6 +341,21 @@ export function bestResult(end: EndSummary, previousBest?: number | null): { isB
   return { isBest, best: isBest ? end.score : (previousBest ?? 0) };
 }
 
+/** The line a word was gapped in: the first one it was answered in, else any line that has it. */
+export function gapLineOf(round: RoundState, wordId: number): number | null {
+  let any: number | null = null;
+  for (const key of Object.keys(round.lines)) {
+    const li = Number(key);
+    const pieces = round.song.lines[li]?.pieces ?? [];
+    for (const gap of round.lines[li].gaps) {
+      if (pieces[gap.pi]?.wordId !== wordId) continue;
+      if (gap.status !== null) return li;
+      if (any === null) any = li;
+    }
+  }
+  return any;
+}
+
 /** The word the review asks about now (its gloss is the clue), or null. */
 export function reviewPiece(state: RoundState): SongPiece | null {
   const r = state.review;

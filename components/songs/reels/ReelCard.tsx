@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { Animated, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
+import { Animated, Linking, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import type { FeedCard, Knowledge, LineCard } from '@/utils/reelsFeed';
@@ -10,9 +10,15 @@ import { Backdrop, type CardSong } from './CardBackdrop';
 import { LyricLine, type WordTap } from './LyricLine';
 import { Pips } from './Pips';
 import { QuestionCardView } from './QuizCards';
-import { R, RAIL_ZONE, TEXT_SHADOW, Tint } from './palette';
+import { R, RAIL_ZONE, TEXT_SHADOW, TRANSLATION_TEXT, Tint } from './palette';
 
 export type { CardSong };
+
+/** Where a line's translation came from: the credit under it in Explain, a link when the page is known. */
+export interface TranslationCredit {
+  label: string;
+  url: string | null;
+}
 
 export interface ReelCardProps {
   card: FeedCard;
@@ -47,6 +53,10 @@ export interface ReelCardProps {
   /** The pips of this card's word just filled: they pulse. */
   pulse: boolean;
   onChoose: (index: number) => void;
+  /** The line's translation (a human one, no ✦); null: none, or switched off. A question not answered yet never gets one. */
+  translation: string | null;
+  /** The credit shown with the translation (in Explain); null: not shown. */
+  credit: TranslationCredit | null;
 }
 
 /** What an opened quiz or Remember card says about the answer: a sage tick (right first time) or amber "Again soon". */
@@ -62,11 +72,11 @@ function ResultTag({ tag }: { tag: 'right' | 'again' }) {
 }
 
 function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | 'again' | null }) {
-  const { card, song, width, height, bottomInset, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse } = props;
+  const { card, song, width, height, bottomInset, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse, translation, credit } = props;
   const status = lineStatus(card.line, knowledge);
   const parts = statusParts(status);
   const name = `${song.artist ? `${song.artist} · ` : ''}${songTitleOnly(song.artist, song.title)}`;
-  const spoken = `${card.line.text}. ${name}. ${parts.map((p) => p.text).join(', ')}`;
+  const spoken = `${card.line.text}. ${translation ? `${translation}. ` : ''}${name}. ${parts.map((p) => p.text).join(', ')}`;
   const onAction = (event: AccessibilityActionEvent) => {
     switch (event.nativeEvent.actionName) {
       case 'next':
@@ -79,11 +89,34 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
         return props.onExplain();
     }
   };
+  // In Explain the translation sits above the word glosses; otherwise under the line.
+  const translationView = translation ? (
+    <View style={[styles.translation, explain && styles.translationAbove]} pointerEvents="box-none">
+      <Text style={styles.translationText} maxFontSizeMultiplier={1.3}>
+        {translation}
+      </Text>
+      {credit ? (
+        <Pressable
+          onPress={() => {
+            if (credit.url) void Linking.openURL(credit.url).catch(() => undefined);
+          }}
+          disabled={!credit.url}
+          hitSlop={8}
+          accessibilityRole={credit.url ? 'link' : 'text'}
+        >
+          <Text style={styles.credit} maxFontSizeMultiplier={1.3}>
+            {credit.label}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  ) : null;
   return (
     <View style={{ width, height }}>
       <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="foot" paused={current && paused} onPress={props.onBackgroundPress} />
       <View style={[styles.foot, { paddingBottom: bottomInset + Spacing.md + 2 }]} pointerEvents="box-none">
         <View style={styles.body} pointerEvents="box-none">
+          {explain ? translationView : null}
           <LyricLine
             pieces={card.line.pieces}
             text={card.line.text}
@@ -94,6 +127,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
             sweep={current ? sweep : null}
             onWordPress={props.onWordPress}
           />
+          {explain ? null : translationView}
           {tag ? (
             <View style={styles.result}>
               <ResultTag tag={tag} />
@@ -172,6 +206,29 @@ const styles = StyleSheet.create({
   },
   toneSaved: {
     color: R.sageText,
+  },
+  translation: {
+    marginTop: Spacing.sm,
+    alignItems: 'center',
+    gap: 2,
+  },
+  translationAbove: {
+    marginTop: 0,
+    marginBottom: Spacing.sm,
+  },
+  translationText: {
+    textAlign: 'center',
+    fontFamily: Fonts.ui,
+    fontSize: Type.md,
+    lineHeight: 21,
+    color: TRANSLATION_TEXT,
+    ...TEXT_SHADOW,
+  },
+  credit: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.xs,
+    color: R.textSecondary,
+    ...TEXT_SHADOW,
   },
   result: {
     marginTop: Spacing.sm,

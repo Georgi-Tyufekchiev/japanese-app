@@ -35,14 +35,16 @@ jest.mock('@/services/db/songs', () => ({
 }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), setWordKnown: jest.fn() }));
-jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn() }));
+jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn(), getReelsTranslation: jest.fn(), setReelsTranslation: jest.fn() }));
+jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 
 const Haptics = jest.requireMock('expo-haptics') as { impactAsync: jest.Mock; notificationAsync: jest.Mock };
 const myWords = jest.requireMock('@/services/db/myWords') as Record<'myWordIdsAmong' | 'removeMyWord' | 'addMyWords', jest.Mock>;
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
 const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'getMeets' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'getRecentKeys' | 'getGroupSeen' | 'getWordQuiz' | 'markGroupsSeen' | 'recordWordQuiz' | 'setRecentKeys', jest.Mock>;
 const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'setWordKnown', jest.Mock>;
-const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana', jest.Mock>;
+const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana' | 'getReelsTranslation' | 'setReelsTranslation', jest.Mock>;
+const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
 const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock };
 const injectJavaScript = (globalThis as unknown as { __webViewInject: jest.Mock }).__webViewInject;
 
@@ -160,6 +162,9 @@ beforeEach(() => {
   songs.undoSongWord.mockResolvedValue(undefined);
   deviceState.getReelsFurigana.mockResolvedValue(true);
   deviceState.setReelsFurigana.mockResolvedValue(undefined);
+  deviceState.getReelsTranslation.mockResolvedValue(true);
+  deviceState.setReelsTranslation.mockResolvedValue(undefined);
+  translations.getSongTranslation.mockReset().mockResolvedValue(null);
   const knowledge = new Map<number, string>([
     [1, 'new'],
     [2, 'learning'],
@@ -1028,5 +1033,79 @@ describe('Reels timing and insets', () => {
     await press(root, 'Sound on, tap to turn off');
     const toast = all(root, (n) => n.props.accessibilityLiveRegion === 'polite')[0];
     expect(flat(toast).top).toBe(METRICS.insets.top + 12);
+  });
+});
+
+describe('Reels translation (EN)', () => {
+  const credit = 'Translation: LyricsTranslate';
+  const translationOf = (lineIndexes: number[], source: 'lyricstranslate' | 'paste' = 'lyricstranslate') => ({
+    songId: 1,
+    source,
+    url: source === 'paste' ? null : 'https://example.test/translation/1',
+    title: 'Invented Translator',
+    lines: Object.fromEntries(lineIndexes.map((i) => [i, `Invented English line ${i}`])),
+    matched: lineIndexes.length,
+    total: lineIndexes.length,
+    fetchedAt: '2026-12-21T00:00:00.000Z',
+  });
+
+  it('shows the first line translation under the line, EN turns it off and on and is remembered', async () => {
+    translations.getSongTranslation.mockResolvedValue(translationOf([0, 1, 2]));
+    const root = await mount({ songId: 1 });
+    expect(texts(root)).toContain('Invented English line 0');
+    expect(texts(root)).not.toContain(credit); // the credit lives with Explain
+    expect(button(root, 'English translation, on').props.accessibilityState.selected).toBe(true);
+    await press(root, 'English translation, on');
+    expect(deviceState.setReelsTranslation).toHaveBeenLastCalledWith(false);
+    expect(texts(root)).not.toContain('Invented English line 0');
+    await press(root, 'English translation, off');
+    expect(deviceState.setReelsTranslation).toHaveBeenLastCalledWith(true);
+    expect(texts(root)).toContain('Invented English line 0');
+  });
+
+  it('starts off when the learner left it off; no EN button for songs without a translation', async () => {
+    translations.getSongTranslation.mockResolvedValue(translationOf([0, 1, 2]));
+    deviceState.getReelsTranslation.mockResolvedValue(false);
+    const off = await mount({ songId: 1 });
+    expect(texts(off)).not.toContain('Invented English line 0');
+    expect(hasButton(off, 'English translation, off')).toBe(true);
+
+    translations.getSongTranslation.mockResolvedValue(null);
+    const none = await mount({ songId: 1 });
+    expect(all(none, (n) => String(n.props.accessibilityLabel ?? '').startsWith('English translation')).length).toBe(0);
+  });
+
+  it('Explain shows the translation with its credit as a link, even with EN off', async () => {
+    translations.getSongTranslation.mockResolvedValue(translationOf([0, 1, 2]));
+    deviceState.getReelsTranslation.mockResolvedValue(false);
+    const open = jest.spyOn((jest.requireActual('react-native') as typeof import('react-native')).Linking, 'openURL').mockResolvedValue(undefined);
+    const root = await mount({ songId: 1 });
+    await press(root, 'Explain');
+    expect(texts(root)).toEqual(expect.arrayContaining(['Invented English line 0', credit, 'star', 'light']));
+    await act(async () => all(root, (n) => n.props.accessibilityRole === 'link')[0].props.onClick(CLICK));
+    expect(open).toHaveBeenCalledWith('https://example.test/translation/1');
+  });
+
+  it('a pasted translation has a credit without a link', async () => {
+    translations.getSongTranslation.mockResolvedValue(translationOf([0], 'paste'));
+    const root = await mount({ songId: 1 });
+    await press(root, 'Explain');
+    expect(texts(root)).toContain('Translation: pasted');
+    expect(all(root, (n) => n.props.accessibilityRole === 'link')).toHaveLength(0);
+  });
+
+  it('a quiz not answered yet hides its line translation; the opened card shows it', async () => {
+    const song = bigSong(VIDEO);
+    songImport.loadReelSong.mockResolvedValue(song);
+    translations.getSongTranslation.mockResolvedValue(translationOf(bigLines.map((l) => l.i)));
+    const card = feedOf(song, new Map(), true).find((c) => c.type === 'quiz') as QuizCard;
+    const at = feedOf(song, new Map(), true).findIndex((c) => c.type === 'quiz');
+    const root = await mount({ songId: 1 });
+    await scrollTo(root, at);
+    const line = `Invented English line ${card.line.i}`;
+    expect(texts(root)).not.toContain(line);
+    expect(hasButton(root, 'English translation, on')).toBe(false); // a question has only Replay, Timing and Sound
+    await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
+    expect(texts(root)).toContain(line);
   });
 });

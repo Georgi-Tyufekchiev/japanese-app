@@ -1,16 +1,22 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { EighthNote, Ellipsis, Gamepad2, Link, Play, Plus, Trash, type LucideIcon } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { EighthNote, Ellipsis, Gamepad2, Languages, Link, Play, Plus, Trash, type LucideIcon } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
+import { StarterPanel } from '@/components/songs/StarterPanel';
+import { TranslationPanel } from '@/components/songs/TranslationPanel';
 import { Fonts, IconSize, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { loadReelSong } from '@/services/db/songImport';
 import { deleteSong, listSongs, type Song } from '@/services/db/songs';
+import { songsWithTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
+import { BUSY_MESSAGE, findTranslations } from '@/services/songBatch';
+import { loadStarter } from '@/services/songStarter';
+import { newTrackCount } from '@/utils/songStarter';
 
 const THUMB_WIDTH = 96;
 const THUMB_HEIGHT = 54;
@@ -29,7 +35,7 @@ async function countNewWords(songId: number): Promise<number | null> {
   return count;
 }
 
-type SheetMode = 'menu' | 'remove';
+type SheetMode = 'menu' | 'remove' | 'translation';
 
 /** The songs added for lyric reels (docs/songs.md 11.1): play them, add one, change a song's video, remove one. */
 export default function SongsScreen() {
@@ -42,6 +48,27 @@ export default function SongsScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mode, setMode] = useState<SheetMode>('menu');
   const [removing, setRemoving] = useState(false);
+  const [translated, setTranslated] = useState<ReadonlySet<number>>(new Set());
+  const [starterOpen, setStarterOpen] = useState(false);
+  // "Find translations" for every song without one: where it is ("3 / 12"), and how it ended.
+  const [finding, setFinding] = useState<{ index: number; total: number } | null>(null);
+  const [findNote, setFindNote] = useState<string | null>(null);
+  const stopFinding = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      stopFinding.current = true;
+    };
+  }, []);
+  const starter = useMemo(() => {
+    try {
+      return loadStarter();
+    } catch {
+      return { version: 1, albums: [] };
+    }
+  }, []);
   // What the menu asked for, done once the sheet has closed (a screen is never pushed under an open sheet).
   const afterClose = useRef<(() => void) | null>(null);
 
@@ -52,6 +79,11 @@ export default function SongsScreen() {
         if (!active) return;
         setSongs(rows);
         setError(null);
+        songsWithTranslation()
+          .then((ids) => {
+            if (active) setTranslated(ids);
+          })
+          .catch(() => undefined);
         // The counts follow the rows: the first load may redo a song's breakdown after a dictionary change.
         for (const song of rows) {
           countNewWords(song.id)
@@ -101,6 +133,46 @@ export default function SongsScreen() {
   };
 
   const none = songs !== null && songs.length === 0;
+  const addedIds = useMemo(() => new Set((songs ?? []).map((s) => s.lrclibId)), [songs]);
+  const toAdd = newTrackCount(starter, addedIds);
+  const withoutTranslation = (songs ?? []).filter((s) => !translated.has(s.id));
+
+  const findAll = () => {
+    if (finding) {
+      stopFinding.current = true;
+      return;
+    }
+    const ids = withoutTranslation.map((s) => s.id);
+    if (ids.length === 0) return;
+    stopFinding.current = false;
+    setFindNote(null);
+    setFinding({ index: 0, total: ids.length });
+    findTranslations(ids, {
+      isCancelled: () => stopFinding.current,
+      onProgress: (p) => {
+        if (alive.current) setFinding(p);
+      },
+    })
+      .then((report) => {
+        if (!alive.current) return;
+        setFinding(null);
+        setFindNote(
+          report.busy
+            ? BUSY_MESSAGE
+            : report.offline
+              ? 'No connection. Try again when you’re online.'
+              : report.found < report.done
+                ? `${report.found} of ${report.done} had a translation`
+                : null,
+        );
+        return songsWithTranslation().then((found) => {
+          if (alive.current) setTranslated(found);
+        });
+      })
+      .catch(() => {
+        if (alive.current) setFinding(null);
+      });
+  };
 
   const header = (
     <View style={styles.header}>
@@ -123,6 +195,25 @@ export default function SongsScreen() {
         variant="outline"
         onPress={() => router.push('/words/songs/add')}
       />
+      {toAdd > 0 ? (
+        <TextAction
+          label="Add TWICE albums"
+          fact={`${toAdd} not added`}
+          onPress={() => setStarterOpen(true)}
+        />
+      ) : null}
+      {withoutTranslation.length > 0 ? (
+        <TextAction
+          label={finding ? 'Stop' : 'Find translations'}
+          fact={finding ? `${finding.index} / ${finding.total}` : `${withoutTranslation.length} without`}
+          onPress={findAll}
+        />
+      ) : null}
+      {findNote ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.amberText }]}>
+          {findNote}
+        </Text>
+      ) : null}
       {error ? (
         <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.amberText }]}>
           {error}
@@ -150,6 +241,7 @@ export default function SongsScreen() {
             <SongRow
               song={item}
               newWords={newWords.get(item.id)}
+              translated={translated.has(item.id)}
               isDark={isDark}
               onPlay={() => router.push({ pathname: '/reels', params: { songId: String(item.id) } })}
               onMenu={() => openMenu(item)}
@@ -160,7 +252,7 @@ export default function SongsScreen() {
 
       <BottomSheet
         visible={sheetOpen}
-        title={mode === 'remove' ? 'Remove song' : (menuSong?.title ?? 'Song')}
+        title={mode === 'remove' ? 'Remove song' : mode === 'translation' ? 'Translation' : (menuSong?.title ?? 'Song')}
         onClose={closeSheet}
         onDismiss={() => {
           const next = afterClose.current;
@@ -172,8 +264,20 @@ export default function SongsScreen() {
           <View style={styles.sheetBody}>
             <SheetRow icon={Gamepad2} label="Gap game" onPress={() => playGaps(menuSong)} />
             <SheetRow icon={Link} label="Video link" onPress={() => editVideo(menuSong)} />
+            <SheetRow icon={Languages} label="Translation" onPress={() => setMode('translation')} />
             <SheetRow icon={Trash} label="Remove song" onPress={() => setMode('remove')} />
           </View>
+        ) : null}
+        {menuSong && mode === 'translation' ? (
+          <TranslationPanel
+            key={menuSong.id}
+            songId={menuSong.id}
+            onChanged={() =>
+              songsWithTranslation()
+                .then((ids) => setTranslated(ids))
+                .catch(() => undefined)
+            }
+          />
         ) : null}
         {menuSong && mode === 'remove' ? (
           <View style={styles.sheetBody}>
@@ -190,6 +294,17 @@ export default function SongsScreen() {
           </View>
         ) : null}
       </BottomSheet>
+
+      <BottomSheet visible={starterOpen} title="Add TWICE albums" onClose={() => setStarterOpen(false)}>
+        {starterOpen ? (
+          <StarterPanel
+            list={starter}
+            addedLrclibIds={addedIds}
+            onChanged={() => load()}
+            onClose={() => setStarterOpen(false)}
+          />
+        ) : null}
+      </BottomSheet>
     </View>
   );
 }
@@ -197,12 +312,14 @@ export default function SongsScreen() {
 function SongRow({
   song,
   newWords,
+  translated,
   isDark,
   onPlay,
   onMenu,
 }: {
   song: Song;
   newWords: number | undefined;
+  translated: boolean;
   isDark: boolean;
   onPlay: () => void;
   onMenu: () => void;
@@ -211,8 +328,9 @@ function SongRow({
   const facts = [
     newWords === undefined ? null : `${newWords} new ${newWords === 1 ? 'word' : 'words'}`,
     song.videoId ? null : 'No video',
+    translated ? 'EN' : null,
   ].filter((fact): fact is string => fact !== null);
-  const label = [song.title, song.artist, ...facts].filter(Boolean).join(', ');
+  const label = [song.title, song.artist, ...facts.map((f) => (f === 'EN' ? 'English translation' : f))].filter(Boolean).join(', ');
   return (
     <View style={[styles.row, { borderBottomColor: colors.border }]}>
       <Pressable
@@ -262,6 +380,22 @@ function SongRow({
   );
 }
 
+/** A quiet text action under the header buttons: "Find translations · 5 without". */
+function TextAction({ label, fact, onPress }: { label: string; fact: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${fact}`}
+      style={({ pressed }) => [styles.textAction, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+    >
+      <Text style={[styles.textActionLabel, { color: colors.indigoText }]}>{label}</Text>
+      <Text style={[styles.textActionFact, { color: colors.textSecondary }]}>{fact}</Text>
+    </Pressable>
+  );
+}
+
 function SheetRow({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
@@ -297,6 +431,23 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     lineHeight: 18,
+  },
+  textAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    minHeight: 44,
+  },
+  textActionLabel: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.md,
+    fontWeight: '600',
+  },
+  textActionFact: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.sm,
+    fontVariant: ['tabular-nums'],
   },
   empty: {
     paddingVertical: Spacing.lg,

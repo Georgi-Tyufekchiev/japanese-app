@@ -78,6 +78,8 @@ const SHORT_SCREEN = 720;
 
 interface PlayProps {
   song: ReelSong;
+  /** The song's line translations by line index (`SongLine.i`); null: none. */
+  translation?: Readonly<Record<number, string>> | null;
   /** What the learner knows of the song's words when the round starts (a new round reads them again through `refreshKnowledge`). */
   knowledge: ReadonlyMap<number, WordKnowledge>;
   refreshKnowledge: () => Promise<ReadonlyMap<number, WordKnowledge>>;
@@ -105,7 +107,7 @@ interface Api {
 const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
 
 /** One round of the gap game: the video on top, the lyrics with their gaps, the choices, the score. */
-export function GapPlay({ song, knowledge, refreshKnowledge, mode, level, settings, focused, reduceMotion, onExit, onOffset }: PlayProps) {
+export function GapPlay({ song, translation = null, knowledge, refreshKnowledge, mode, level, settings, focused, reduceMotion, onExit, onOffset }: PlayProps) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const videoCapable = playsWithVideo(song);
@@ -134,7 +136,7 @@ export function GapPlay({ song, knowledge, refreshKnowledge, mode, level, settin
   const [away, setAway] = useState(false);
   const [sheet, setSheet] = useState<'settings' | 'timing' | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
-  const [card, setCard] = useState<{ n: number; piece: SongPiece; ok: boolean; retry: boolean } | null>(null);
+  const [card, setCard] = useState<{ n: number; piece: SongPiece; ok: boolean; retry: boolean; line: string | null } | null>(null);
   const [pops, setPops] = useState<PopData[]>([]);
   const [bursts, setBursts] = useState<BurstData[]>([]);
   const [shake, setShake] = useState<{ key: string; n: number } | null>(null);
@@ -308,7 +310,7 @@ export function GapPlay({ song, knowledge, refreshKnowledge, mode, level, settin
     }
     cardToken.current += 1;
     const n = cardToken.current;
-    setCard({ n, piece: e.piece, ok, retry: e.retry });
+    setCard({ n, piece: e.piece, ok, retry: e.retry, line: translation?.[song.lines[e.li]?.i ?? -1] ?? null });
     later(() => {
       if (cardToken.current === n) cardGone();
     }, WORD_CARD_HOLD_MS + e.holdMs);
@@ -835,7 +837,7 @@ export function GapPlay({ song, knowledge, refreshKnowledge, mode, level, settin
             <View style={styles.under}>
               {reveal ? <Choices choices={reveal.choices} reveal={reveal} onPick={pick} /> : null}
               {showChoices && round.active ? <Choices choices={round.active.choices} reveal={null} onPick={pick} /> : null}
-              {showCard && card ? <WordCard piece={card.piece} ok={card.ok} retry={card.retry} onDismiss={cardGone} /> : null}
+              {showCard && card ? <WordCard piece={card.piece} ok={card.ok} retry={card.retry} line={card.line} onDismiss={cardGone} /> : null}
               {hiddenChoices && !showCard ? <Text style={styles.listenHint}>Listen</Text> : null}
               {!hasVideo && round.phase === 'running' ? (
                 <View style={styles.textRow}>
@@ -867,6 +869,7 @@ export function GapPlay({ song, knowledge, refreshKnowledge, mode, level, settin
           <GapEnd
             round={round}
             songId={song.songId}
+            translation={translation}
             knowledge={knowledge}
             refreshKnowledge={refreshKnowledge}
             reduceMotion={reduceMotion}

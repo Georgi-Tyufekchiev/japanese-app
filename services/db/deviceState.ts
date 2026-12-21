@@ -68,6 +68,20 @@ export async function setReelsFurigana(on: boolean): Promise<void> {
   await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', REELS_FURIGANA_KEY, on ? '1' : '0');
 }
 
+const REELS_TRANSLATION_KEY = 'reelsTranslation';
+
+/** Whether the lyric reels show a line's translation under it (the rail's EN switch); on until the learner turns it off. */
+export async function getReelsTranslation(): Promise<boolean> {
+  await ensureTable();
+  const row = await getDatabase().getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', REELS_TRANSLATION_KEY);
+  return row?.value !== '0';
+}
+
+export async function setReelsTranslation(on: boolean): Promise<void> {
+  await ensureTable();
+  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', REELS_TRANSLATION_KEY, on ? '1' : '0');
+}
+
 /** The gap game's start-screen choices (docs/songs.md 12), kept on this device so the screen opens as it was left. */
 const GAP_SOUND_KEY = 'gapSound';
 const GAP_WAIT_KEY = 'gapWait';

@@ -23,6 +23,9 @@ export const TEXT_SHADOW = {
   textShadowRadius: 6,
 } as const;
 
+/** A human translation under a lyric line: white, a little softer than the line itself. */
+export const TRANSLATION_TEXT = 'rgba(255,255,255,0.85)';
+
 /** The width the rail and its margin take on the right: bubbles and lines stay out of it. */
 export const RAIL_ZONE = 72;
 

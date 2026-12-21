@@ -29,6 +29,7 @@ jest.mock('@/services/db/songs', () => ({
   setSongOffset: jest.fn(),
 }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
+jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({
   getGapLevel: jest.fn(),
@@ -53,6 +54,7 @@ const songsDb = jest.requireMock('@/services/db/songs') as Record<
   jest.Mock
 >;
 const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
+const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
 const wordStates = jest.requireMock('@/services/db/wordStates') as { getWordKnowledge: jest.Mock };
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<string, jest.Mock>;
 const sfx = jest.requireMock('@/services/sfx') as Record<'playHit' | 'playMiss' | 'playClear' | 'playTick', jest.Mock>;
@@ -165,6 +167,8 @@ beforeEach(() => {
   songsDb.undoSongWord.mockImplementation(async (receipt: { wordId: number }) => {
     know.set(receipt.wordId, 'new');
   });
+  translations.getSongTranslation.mockReset();
+  translations.getSongTranslation.mockResolvedValue(null);
   myWords.myWordIdsAmong.mockReset();
   myWords.myWordIdsAmong.mockResolvedValue(new Set<number>());
   deviceState.getGapLevel.mockResolvedValue('one');
@@ -546,5 +550,60 @@ describe('Gap game review and end', () => {
     expect(songsDb.recordBest).not.toHaveBeenCalled();
     expect(texts(root).some((t) => t.startsWith('Best'))).toBe(false);
     expect(texts(root)).not.toContain('New best');
+  });
+});
+
+describe('Gap game translations', () => {
+  // Invented English lines for song 1 (the text song); song 2 has none.
+  const withTranslation = () =>
+    translations.getSongTranslation.mockImplementation(async (id: number) =>
+      id === 1
+        ? {
+            songId: 1,
+            source: 'lyricstranslate',
+            url: 'https://example.test/translation/1',
+            title: 'Invented Translator',
+            lines: { 0: 'Invented sky line', 1: 'Invented light line', 2: 'Invented weather line' },
+            matched: 3,
+            total: 3,
+            fetchedAt: '2026-12-21T00:00:00.000Z',
+          }
+        : null,
+    );
+
+  it('the word card shows the line in English under the meaning', async () => {
+    withTranslation();
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    await press(root, 'あおぞら');
+    now += 1000;
+    await wait(420);
+    const [card] = all(root, (n) => n.props.accessibilityHint === 'Closes the word');
+    expect(texts(card)).toEqual(expect.arrayContaining(['blue sky', 'Invented sky line']));
+    expect(card.props.accessibilityLabel).toContain('Invented sky line');
+  });
+
+  it('a song without a translation has a word card as before', async () => {
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    await press(root, 'あおぞら');
+    now += 1000;
+    await wait(420);
+    const [card] = all(root, (n) => n.props.accessibilityHint === 'Closes the word');
+    expect(texts(card).filter((t) => t.startsWith('Invented'))).toHaveLength(0);
+  });
+
+  it('the quick review shows the English of the line the word was in, under the clue', async () => {
+    withTranslation();
+    know.set(1, 'new');
+    know.set(3, 'new');
+    const root = await mount();
+    await playText(root, true);
+    expect(texts(root)).toContain('Quick review');
+    const clue = REVIEW_CLUES.find((c) => texts(root).includes(c)) as string;
+    const english: Record<string, string> = { 'blue sky': 'Invented sky line', light: 'Invented light line', cloudy: 'Invented weather line', 'sea sound': 'Invented weather line' };
+    expect(texts(root)).toContain(english[clue]);
   });
 });

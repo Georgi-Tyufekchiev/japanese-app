@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/components/Motion';
 import { YouTubePlayer, type PlayerState, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
-import { getReelsFurigana, setReelsFurigana } from '@/services/db/deviceState';
+import { getReelsFurigana, getReelsTranslation, setReelsFurigana, setReelsTranslation } from '@/services/db/deviceState';
 import { addMyWords, myWordIdsAmong, removeMyWord } from '@/services/db/myWords';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 import {
@@ -40,6 +40,7 @@ import {
   undoSongWord,
   type SongWordReceipt,
 } from '@/services/db/songs';
+import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import { bumpMeets, knowledgeOf, meetIds, poolWords, type FeedCard, type WordKnowledge } from '@/utils/reelsFeed';
 import {
@@ -85,7 +86,7 @@ import { GearMenu } from './GearMenu';
 import { type WordTap } from './LyricLine';
 import { R } from './palette';
 import { Rail, type PressableNode } from './Rail';
-import { ReelCard, type CardSong } from './ReelCard';
+import { ReelCard, type CardSong, type TranslationCredit } from './ReelCard';
 import { TimingSheet } from './TimingSheet';
 import { Toast, type ToastData } from './Toast';
 import { WordBubble } from './WordBubble';
@@ -101,6 +102,26 @@ interface Boot {
   mine: Set<number>;
   furigana: boolean;
   session: FeedSession;
+  /** Each song's line translation (by the song's slug); songs without one are left out. */
+  translations: ReadonlyMap<string, SongTranslation>;
+  /** The rail's EN switch as the learner left it. */
+  showTranslation: boolean;
+}
+
+const SOURCE_LABEL = { lyricstranslate: 'LyricsTranslate', ccl: 'Color Coded Lyrics', paste: 'pasted' } as const;
+
+/** The credit shown with a translation: "Translation: LyricsTranslate", a link when the page is known. */
+const creditOf = (t: SongTranslation): TranslationCredit => ({ label: `Translation: ${SOURCE_LABEL[t.source]}`, url: t.url });
+
+/** The translations of the songs, one query each; a failure to read one only leaves that song without. */
+async function loadTranslations(songs: readonly ReelSong[]): Promise<Map<string, SongTranslation>> {
+  const found = await Promise.all(songs.map((s) => getSongTranslation(s.songId).catch(() => null)));
+  const map = new Map<string, SongTranslation>();
+  songs.forEach((s, n) => {
+    const t = found[n];
+    if (t && Object.keys(t.lines).length > 0) map.set(s.slug, t);
+  });
+  return map;
 }
 
 type Loaded = { status: 'loading' } | { status: 'empty'; hasSongs: boolean } | { status: 'ready'; boot: Boot };
@@ -130,7 +151,12 @@ async function loadBoot(songId: number | undefined): Promise<Loaded> {
     songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
   }
   if (songs.length === 0) return { status: 'empty', hasSongs: false };
-  const [knowledge, furigana] = await Promise.all([getWordKnowledge(wordIdsOf(songs)), getReelsFurigana()]);
+  const [knowledge, furigana, translations, showTranslation] = await Promise.all([
+    getWordKnowledge(wordIdsOf(songs)),
+    getReelsFurigana(),
+    loadTranslations(songs),
+    getReelsTranslation().catch(() => true),
+  ]);
   const [meets, mine] = await Promise.all([getMeets(learningIds(knowledge)), myWordIdsAmong(learningIds(knowledge))]);
   // What the earlier sessions remember (docs/songs.md 13.1); a failure to read it never blocks the reels.
   const [lastKeys, groupSeen, wordQuiz] = await Promise.all([
@@ -140,7 +166,7 @@ async function loadBoot(songId: number | undefined): Promise<Loaded> {
   ]);
   const session = startSession(songs, { knowledge, video: videoSlugs(songs), savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
   if (session.cards.length === 0) return { status: 'empty', hasSongs: true };
-  return { status: 'ready', boot: { songs, knowledge, meets, mine, furigana, session } };
+  return { status: 'ready', boot: { songs, knowledge, meets, mine, furigana, session, translations, showTranslation } };
 }
 
 // ---- the screen ----
@@ -253,6 +279,8 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   const [pulse, setPulse] = useState<ReadonlySet<number>>(() => new Set());
   const [furigana, setFurigana] = useState(boot.furigana);
   const [explain, setExplain] = useState(false);
+  const [showEn, setShowEn] = useState(boot.showTranslation);
+  const credits = useMemo(() => new Map([...boot.translations].map(([slug, t]) => [slug, creditOf(t)])), [boot.translations]);
   const [muted, setMuted] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
@@ -957,6 +985,9 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     if (!song) return null;
     const here = i === index;
     const answerId = item.type !== 'line' ? item.answerPiece.wordId : null;
+    // A question not answered yet never shows its line's translation (it would give the answer away).
+    const opened = item.type === 'line' || !!ui.get(item)?.open;
+    const translated = opened && (showEn || explain) ? (boot.translations.get(item.slug)?.lines[item.line.i] ?? null) : null;
     const saved = answerId != null && knowledgeOf(knowledge, answerId) === 'learning';
     return (
       <ReelCard
@@ -985,6 +1016,8 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         pips={saved && answerId != null ? (meets.get(answerId) ?? 0) : null}
         pulse={answerId != null && pulse.has(answerId)}
         onChoose={stable.onChoose}
+        translation={translated}
+        credit={translated && explain ? (credits.get(item.slug) ?? null) : null}
       />
     );
   };
@@ -1011,7 +1044,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
       <FlatList
         ref={list}
         data={cards}
-        extraData={{ index, knowledge, furigana, explain, revealed, userPaused, reduced, box, fontSize, failed, ui, meets, pulse, insets }}
+        extraData={{ index, knowledge, furigana, explain, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, meets, pulse, insets }}
         keyExtractor={(_, i) => String(i)}
         renderItem={renderItem}
         pagingEnabled
@@ -1032,6 +1065,13 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         bottomInset={insets.bottom}
         explain={explain}
         onExplain={() => actions.current?.toggleExplain()}
+        hasTranslation={boot.translations.size > 0}
+        translation={showEn}
+        onTranslation={() => {
+          const next = !showEn;
+          setShowEn(next);
+          void setReelsTranslation(next).catch(() => undefined);
+        }}
         wordsCount={Math.max(0, rows.length - flights.length)}
         wordsBump={wordsBump}
         wordsRef={wordsButton}
