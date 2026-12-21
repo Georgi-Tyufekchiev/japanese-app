@@ -37,10 +37,11 @@ export function setSpeechOptions(options: SpeechOptions): void {
 /**
  * iOS silences apps using the default audio session when the ringer switch is off, and offers no API to
  * read the switch. Switching the session to playback lets pronunciation play regardless of the switch,
- * like a dictionary app. Done once, at startup (prepareSpeech) or else on first use.
+ * like a dictionary app. Done once, at startup (prepareSpeech) or else on first use. `mixWithOthers` keeps the
+ * game's sound effects (services/sfx.ts, the one other caller) from stopping the video in the web view.
  */
-function ensurePlaybackAudioMode(): Promise<void> {
-  audioModePromise ??= setAudioModeAsync({ playsInSilentMode: true }).catch(() => {
+export function ensureAudioMode(): Promise<void> {
+  audioModePromise ??= setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' }).catch(() => {
     audioModePromise = null; // retry next time; speech still works when the ringer is on
   });
   return audioModePromise;
@@ -52,7 +53,7 @@ function ensurePlaybackAudioMode(): Promise<void> {
  */
 export function prepareSpeech(): void {
   void (async () => {
-    await ensurePlaybackAudioMode();
+    await ensureAudioMode();
     await updateVoice();
     Speech.speak('あ', { language: 'ja-JP', voice: voiceId ?? undefined, volume: 0 });
   })().catch(() => undefined);
@@ -81,7 +82,7 @@ export async function speakJapaneseParts(parts: readonly string[], { slower = 1 
   const utterances = parts.map((part) => part.trim()).filter((part) => part !== '');
   const mine = (turn += 1);
   if (utterances.length === 0) return;
-  await ensurePlaybackAudioMode();
+  await ensureAudioMode();
   if (mine !== turn) return;
   // Stopping an idle synthesizer right before speaking can clip the start of the next word.
   if (await Speech.isSpeakingAsync()) Speech.stop();

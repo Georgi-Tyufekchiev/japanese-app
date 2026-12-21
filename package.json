@@ -52,6 +52,7 @@
     "lint": "expo lint",
     "db:build": "node scripts/seed-kanji.js",
     "db:diff": "node scripts/dictDiff.js",
+    "sfx:build": "node scripts/make-sfx.js",
     "fsrs:optimize": "node scripts/fsrs-optimize.js",
     "prints:fetch": "node scripts/prints/fetch.js",
     "widget:art": "jest --testMatch \"**/scripts/widget-art/*.art.js\"",

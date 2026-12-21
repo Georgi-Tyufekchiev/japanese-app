@@ -26,7 +26,16 @@ async function ensureTables(): Promise<void> {
        list_id      INTEGER,
        added_at     TEXT NOT NULL
      );
-     CREATE TABLE IF NOT EXISTS song_meets (word_id INTEGER PRIMARY KEY, n INTEGER NOT NULL);`,
+     CREATE TABLE IF NOT EXISTS song_meets (word_id INTEGER PRIMARY KEY, n INTEGER NOT NULL);
+     CREATE TABLE IF NOT EXISTS song_best (
+       song_id INTEGER NOT NULL,
+       level   TEXT NOT NULL,
+       mode    TEXT NOT NULL,
+       score   INTEGER NOT NULL,
+       rank    TEXT NOT NULL,
+       at      TEXT NOT NULL,
+       PRIMARY KEY (song_id, level, mode)
+     );`,
   );
 }
 
@@ -150,10 +159,75 @@ export async function setSongLines(id: number, linesJson: string, dictVersion: s
   await getDatabase().runAsync('UPDATE songs SET lines_json = ?, dict_version = ? WHERE id = ?', linesJson, dictVersion, id);
 }
 
-/** Deletes the song. Its list and the lines saved from it stay: they are the learner's. */
+/**
+ * Deletes the song and its best scores. Its list and the lines saved from it stay: they are the learner's. The
+ * meets (`song_meets`) are per word, not per song, so they stay too.
+ */
 export async function deleteSong(id: number): Promise<void> {
   await ensureTables();
-  await getDatabase().runAsync('DELETE FROM songs WHERE id = ?', id);
+  const db = getDatabase();
+  await db.runAsync('DELETE FROM songs WHERE id = ?', id);
+  await db.runAsync('DELETE FROM song_best WHERE song_id = ?', id);
+}
+
+/** The gap game (docs/songs.md 12): one gap per line, or every gap. */
+export type GapLevel = 'one' | 'all';
+/** What the choices ask: the word, its meaning, or the word heard (`mix` mixes the three). */
+export type GapMode = 'read' | 'meaning' | 'listen' | 'mix';
+
+export interface GapBest {
+  score: number;
+  rank: string;
+  at: string;
+}
+
+/** The best score of the song at one level and mode, or null when it was never played that way. */
+export async function getBest(songId: number, level: GapLevel, mode: GapMode): Promise<GapBest | null> {
+  await ensureTables();
+  const row = await getDatabase().getFirstAsync<GapBest>(
+    'SELECT score, rank, at FROM song_best WHERE song_id = ? AND level = ? AND mode = ?',
+    songId,
+    level,
+    mode,
+  );
+  return row ? { score: row.score, rank: row.rank, at: row.at } : null;
+}
+
+/** The best score per song over every level and mode (for the start cards), for the given songs or all; no score, no entry. */
+export async function getBests(songIds?: readonly number[]): Promise<Map<number, number>> {
+  await ensureTables();
+  const bests = new Map<number, number>();
+  const rows = songIds
+    ? songIds.length === 0
+      ? []
+      : await getDatabase().getAllAsync<{ song_id: number; best: number }>(
+          'SELECT b.song_id, MAX(b.score) AS best FROM json_each(?) j JOIN song_best b ON b.song_id = j.value GROUP BY b.song_id',
+          JSON.stringify([...new Set(songIds)]),
+        )
+    : await getDatabase().getAllAsync<{ song_id: number; best: number }>(
+        'SELECT song_id, MAX(score) AS best FROM song_best GROUP BY song_id',
+      );
+  for (const row of rows) bests.set(row.song_id, row.best);
+  return bests;
+}
+
+/** Keeps the score when it beats the saved one (or there is none). Returns true for a new best; an equal or lower score changes nothing. */
+export async function recordBest(songId: number, level: GapLevel, mode: GapMode, score: number, rank: string, now: Date = new Date()): Promise<boolean> {
+  await ensureTables();
+  if (!(score > 0)) return false;
+  const db = getDatabase();
+  const { changes } = await db.runAsync(
+    `INSERT INTO song_best (song_id, level, mode, score, rank, at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (song_id, level, mode) DO UPDATE SET score = excluded.score, rank = excluded.rank, at = excluded.at
+     WHERE excluded.score > song_best.score`,
+    songId,
+    level,
+    mode,
+    Math.round(score),
+    rank,
+    now.toISOString(),
+  );
+  return changes > 0;
 }
 
 /** How many times a word is shown before it counts as met (three pips). */

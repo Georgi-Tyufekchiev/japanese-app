@@ -67,3 +67,61 @@ export async function setReelsFurigana(on: boolean): Promise<void> {
   await ensureTable();
   await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', REELS_FURIGANA_KEY, on ? '1' : '0');
 }
+
+/** The gap game's start-screen choices (docs/songs.md 12), kept on this device so the screen opens as it was left. */
+const GAP_SOUND_KEY = 'gapSound';
+const GAP_WAIT_KEY = 'gapWait';
+const GAP_MODE_KEY = 'gapMode';
+const GAP_LEVEL_KEY = 'gapLevel';
+
+async function getDeviceValue(key: string): Promise<string | null> {
+  await ensureTable();
+  const row = await getDatabase().getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', key);
+  return row?.value ?? null;
+}
+
+async function setDeviceValue(key: string, value: string): Promise<void> {
+  await ensureTable();
+  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', key, value);
+}
+
+/** Game sound effects (and their haptics): on until the learner turns them off. */
+export async function getGapSound(): Promise<boolean> {
+  return (await getDeviceValue(GAP_SOUND_KEY)) !== '0';
+}
+
+export async function setGapSound(on: boolean): Promise<void> {
+  await setDeviceValue(GAP_SOUND_KEY, on ? '1' : '0');
+}
+
+/** "Wait for me": the video pauses at the end of a line until the learner answers; on until turned off. */
+export async function getGapWait(): Promise<boolean> {
+  return (await getDeviceValue(GAP_WAIT_KEY)) !== '0';
+}
+
+export async function setGapWait(on: boolean): Promise<void> {
+  await setDeviceValue(GAP_WAIT_KEY, on ? '1' : '0');
+}
+
+const GAP_MODES = ['read', 'meaning', 'listen', 'mix'] as const;
+const GAP_LEVELS = ['one', 'all'] as const;
+
+/** The last mode played (Read until chosen); an unknown stored value falls back to Read. */
+export async function getGapMode(): Promise<(typeof GAP_MODES)[number]> {
+  const value = await getDeviceValue(GAP_MODE_KEY);
+  return GAP_MODES.find((m) => m === value) ?? 'read';
+}
+
+export async function setGapMode(mode: (typeof GAP_MODES)[number]): Promise<void> {
+  await setDeviceValue(GAP_MODE_KEY, mode);
+}
+
+/** The last level played (One until chosen). */
+export async function getGapLevel(): Promise<(typeof GAP_LEVELS)[number]> {
+  const value = await getDeviceValue(GAP_LEVEL_KEY);
+  return GAP_LEVELS.find((l) => l === value) ?? 'one';
+}
+
+export async function setGapLevel(level: (typeof GAP_LEVELS)[number]): Promise<void> {
+  await setDeviceValue(GAP_LEVEL_KEY, level);
+}

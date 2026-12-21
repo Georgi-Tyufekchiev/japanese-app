@@ -55,11 +55,61 @@ describeIfBuilt('songs', () => {
     expect(await songs.listSongs()).toHaveLength(1);
   });
 
+  it('keeps the best score per song, level and mode; only a higher score replaces it; deleting the song takes its bests', async () => {
+    const id = await songs.addSong(NEW_SONG, at);
+    const other = await songs.addSong({ ...NEW_SONG, lrclibId: 77, title: 'Second' }, at);
+    expect(await songs.getBest(id, 'one', 'read')).toBeNull();
+    expect((await songs.getBests()).size).toBe(0);
+    expect(await songs.recordBest(id, 'one', 'read', 0, 'D', at)).toBe(false);
+    expect(await songs.getBest(id, 'one', 'read')).toBeNull();
+
+    expect(await songs.recordBest(id, 'one', 'read', 800, 'B', at)).toBe(true);
+    expect(await songs.recordBest(id, 'one', 'read', 800, 'B', at)).toBe(false);
+    expect(await songs.recordBest(id, 'one', 'read', 500, 'C', at)).toBe(false);
+    expect(await songs.getBest(id, 'one', 'read')).toEqual({ score: 800, rank: 'B', at: at.toISOString() });
+    const later = new Date(2026, 11, 22);
+    expect(await songs.recordBest(id, 'one', 'read', 950, 'A', later)).toBe(true);
+    expect(await songs.getBest(id, 'one', 'read')).toEqual({ score: 950, rank: 'A', at: later.toISOString() });
+
+    // other levels and modes are separate bests; the card shows the highest
+    expect(await songs.recordBest(id, 'all', 'mix', 1200, 'S', at)).toBe(true);
+    expect(await songs.recordBest(id, 'one', 'listen', 300, 'D', at)).toBe(true);
+    expect(await songs.recordBest(other, 'one', 'read', 40, 'D', at)).toBe(true);
+    expect(await songs.getBest(id, 'one', 'read')).toMatchObject({ score: 950 });
+    const all = await songs.getBests();
+    expect([...all.entries()].sort()).toEqual([[id, 1200], [other, 40]].sort());
+    expect([...(await songs.getBests([other, 999]))]).toEqual([[other, 40]]);
+    expect((await songs.getBests([])).size).toBe(0);
+
+    await songs.deleteSong(id);
+    expect(await songs.getBest(id, 'all', 'mix')).toBeNull();
+    expect([...(await songs.getBests())]).toEqual([[other, 40]]);
+  });
+
+  it('remembers the gap game choices on this device, with Wait and Sound on and Read / One until chosen', async () => {
+    const state = require('../deviceState');
+    expect(await state.getGapSound()).toBe(true);
+    expect(await state.getGapWait()).toBe(true);
+    expect(await state.getGapMode()).toBe('read');
+    expect(await state.getGapLevel()).toBe('one');
+    await state.setGapSound(false);
+    await state.setGapWait(false);
+    await state.setGapMode('mix');
+    await state.setGapLevel('all');
+    expect(await state.getGapSound()).toBe(false);
+    expect(await state.getGapWait()).toBe(false);
+    expect(await state.getGapMode()).toBe('mix');
+    expect(await state.getGapLevel()).toBe('all');
+    await mockDb.runAsync("UPDATE device_state SET value = 'nonsense' WHERE key IN ('gapMode', 'gapLevel')");
+    expect(await state.getGapMode()).toBe('read');
+    expect(await state.getGapLevel()).toBe('one');
+  });
+
   it('keeps the song tables out of backups', async () => {
     await songs.addSong(NEW_SONG, at);
     const { TABLE_COLUMNS: USER_TABLES } = require('../userTables');
     const names = JSON.stringify(USER_TABLES);
-    expect(names).not.toMatch(/song_meets|"songs"|'songs'/);
+    expect(names).not.toMatch(/song_meets|song_best|"songs"|'songs'/);
   });
 
   it('caps meets at 3', async () => {
