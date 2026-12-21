@@ -19,7 +19,7 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 | [stats.md](stats.md) | The phone's Stats page (2.25.0): keeping up (study calendar), next 14 days, is it sticking, where it slips; what is shared with the PC and what stays there |
 | [number-listening.md](number-listening.md) | Number listening (2.23.0): hear a number, price, time, date or counted thing and type it, from Counters & numbers in both apps; the generator and its seeded randomness |
 | [grammar-drill.md](grammar-drill.md) | The lesson grammar drill as built (2.21.0): particles and forms from the lesson page, an offline sentence pool, `practice_log` v24, backup v17, noun and adjective forms |
-| [songs.md](songs.md) | Planned: Songs and Scroll (lyrics of songs the learner picks, barred words that open as words are learned, a swipe feed) and three throwaway PC prototypes to judge it |
+| [songs.md](songs.md) | Songs: lyric reels (built, section 11) and the gap game (next), from songs the learner adds; the PC prototypes (section 9) and the decisions after them (10) |
 | [later.md](later.md) | Designs not built yet: the Dynamic Island, the Japanese house, more roads, daily games on the phone, more PC sources |
 | [testing-checklist.md](testing-checklist.md) | What to try by hand after installing a build, and what the reader's e2e can't reach |
 

@@ -127,6 +127,20 @@ Onigi Reader, the PC app (`reader/`; as built: docs/pc-reader.md; its sources: d
 - e2e: `npm run e2e` in `reader/` after a build; `ONLY=player|text|anypage|data` runs one part. Since 18 November 2026 the learner runs it (and the look tool) in their own Chrome; sessions don't.
 - Look tool (`reader/scripts/look.mjs`, `look-tour.mjs`, Chrome plumbing in `chrome.mjs` shared with the e2e; docs/pc-redesign.md 7): `npm run look` in `reader/` after a build starts the real extension on a kept profile (`.e2e/review-profile`) and answers commands on `127.0.0.1:5199` (open, shot, click, text, measure, css, tour…). Development only, never in the package.
 
+### 19. Songs (lyric reels)
+
+Songs (docs/songs.md 11): songs the learner adds (LRCLIB search, `services/lrclib.ts`, the app's only network call besides
+what the learner opens) are broken down at import (`services/db/songImport.ts`) and played as **lyric reels**
+(`app/reels.tsx`, `components/songs/reels/`; logic in `utils/reelsFeed.ts`, `reelsPlay.ts`, `reelsView.ts`,
+`reelsSession.ts`; LRC parsing `utils/lrc.ts`, shared with the reader). The music is the official video in a web view
+(`components/songs/YouTubePlayer.tsx`, `react-native-webview`; bridge `utils/youtubeBridge.ts`; Settings → Video test
+tries the embed strategies). `songs` and `song_meets` are device-local (created on demand, never in a backup or sync):
+lyrics are fetched again, never bundled or committed; tests use invented lines only. Saving a word is the app's own data,
+never a copy: My words + the list "Artist · Title" + a saved line (`saveSongWord`, one transaction; Undo by receipt takes
+back only what it added; a saved line's source is `youtube` + video id, or `song` + `lrclib:<id>`, never bare digits).
+Underlines read `getWordKnowledge`. Reels is the one dark, lively screen (the learner's call, 20 Dec 2026); vermilion
+only for a wrong quiz pick; no coins; word glosses only (no translation); Reduce Motion: no sweep, flight or pulse.
+
 ## UI design standards
 
 - Before any UI change read the standard for that app and finish with its checklist: `docs/ui-standard-phone.md` (phone, iPad) or `docs/ui-standard-pc.md` (`reader/`). They hold the detail of the rules below, what the review skills' defaults don't apply, and the known gaps (fix one only in a file you're already changing).

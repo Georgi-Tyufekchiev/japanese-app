@@ -237,11 +237,11 @@ where this section and the prototype disagree, this section wins. C comes after 
 
 ### 11.1 What the learner gets
 
-- **Songs** (`app/songs/index.tsx`, a row on the Words tab next to My words): the songs added, each with the video's
+- **Songs** (`app/(tabs)/words/songs/index.tsx`, a row on the Words tab next to My words): the songs added, each with the video's
   thumbnail, title, artist and "N new words". One filled button, **Play reels** (all songs mixed); a song's row plays
   that song only. **Add a song**: search "artist title" on LRCLIB → results (synced first, with length) → pick →
   **Video**: a field plus a **Paste** button (YouTube app → Share → Copy link), or **No video**. Saved on the device.
-- **Reels** (`app/songs/reels.tsx`): full-screen, swipe up for the next line. Exactly the prototype: the line over its
+- **Reels** (`app/reels.tsx`): full-screen, swipe up for the next line. Exactly the prototype: the line over its
   clip with furigana and the karaoke sweep; new words amber-underlined, saved ones dotted sage; tap a word → bubble
   (meaning, **Save**, **Hear it**); double-tap = save with the word flying into **Words**; the rail (Explain, Words,
   Save all, Replay, Timing, Sound); quizzes ("Which word did you hear?", "What does this mean?"); **Remember?** cards;
@@ -275,7 +275,7 @@ where this section and the prototype disagree, this section wins. C comes after 
 | LRCLIB | `services/lrclib.ts` | search and get by id, 10 s timeout, a generic client name, nothing about the learner sent; the app's first network call, so offline shows one line, not an error page |
 | Player | `components/songs/YouTubePlayer.tsx` | `react-native-webview` (Expo library, autolinked; none of our native code) holding the YouTube IFrame API page; one player behind the whole feed, cards scroll over it; bridge: ready, time every 250 ms, state; commands: cue, seek, play, pause, mute, volume. Jest mocks it. `allowsInlineMediaPlayback`, no user action needed for playback |
 | Paste | `expo-clipboard` | the Paste button; parse the id with the prototype's `parseId` rules |
-| Screens | `app/songs/index.tsx`, `app/songs/add.tsx`, `app/songs/reels.tsx`, `components/songs/*` | the Words tab row; Reels is a full-screen stack screen |
+| Screens | `app/(tabs)/words/songs/index.tsx`, `…/songs/add.tsx`, `app/reels.tsx`, `components/songs/*` | the Words tab row; Reels is a full-screen stack screen |
 
 ### 11.5 How B links to the app's data (existing calls; no parallel copies)
 
