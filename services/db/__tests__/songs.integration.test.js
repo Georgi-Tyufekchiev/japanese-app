@@ -105,6 +105,46 @@ describeIfBuilt('songs', () => {
     expect(await state.getGapLevel()).toBe('one');
   });
 
+  it('remembers when groups were shown, the last quiz result per word and the last keys; deleting a song clears its groups', async () => {
+    const id = await songs.addSong(NEW_SONG, at);
+    const other = await songs.addSong({ ...NEW_SONG, lrclibId: 77, title: 'Second' }, at);
+    expect((await songs.getGroupSeen()).size).toBe(0);
+    expect((await songs.getWordQuiz()).size).toBe(0);
+    expect(await songs.getRecentKeys()).toEqual([]);
+
+    await songs.markGroupsSeen([`${id}:0`, `${id}:4`, `${other}:0`, `${id}:0`], 1000);
+    await songs.markGroupsSeen([`${id}:4`], 2500.4);
+    expect([...(await songs.getGroupSeen())].sort()).toEqual([[`${id}:0`, 1000], [`${id}:4`, 2500], [`${other}:0`, 1000]].sort());
+    await songs.markGroupsSeen([], 3000);
+
+    await songs.recordWordQuiz(55, false, 100);
+    await songs.recordWordQuiz(66, true, 200);
+    await songs.recordWordQuiz(55, true, 300); // the latest result replaces the earlier one
+    await songs.recordWordQuiz(77, false, 400);
+    const quiz = await songs.getWordQuiz();
+    expect(quiz.get(55)).toEqual({ result: 'right', at: 300 });
+    expect(quiz.get(66)).toEqual({ result: 'right', at: 200 });
+    expect(quiz.get(77)).toEqual({ result: 'wrong', at: 400 });
+    expect(quiz.size).toBe(3);
+
+    await songs.setRecentKeys([`${id}:0`, `${other}:0`]);
+    await songs.setRecentKeys(Array.from({ length: 25 }, (_, n) => `${id}:${n}`));
+    const recent = await songs.getRecentKeys();
+    expect(recent).toHaveLength(20);
+    expect(recent[19]).toBe(`${id}:24`);
+    await mockDb.runAsync("UPDATE reel_recent SET keys_json = 'nonsense'");
+    expect(await songs.getRecentKeys()).toEqual([]);
+    await mockDb.runAsync("UPDATE reel_recent SET keys_json = '{\"a\":1}'");
+    expect(await songs.getRecentKeys()).toEqual([]);
+
+    // song 1's groups go with it (the prefix is "1:", not "11:"); the other song's and the word results stay
+    await songs.markGroupsSeen([`${id * 10 + 1}:0`], 5);
+    await songs.deleteSong(id);
+    const left = await songs.getGroupSeen();
+    expect([...left.keys()].sort()).toEqual([`${id * 10 + 1}:0`, `${other}:0`].sort());
+    expect((await songs.getWordQuiz()).size).toBe(3);
+  });
+
   it('keeps the song tables out of backups', async () => {
     await songs.addSong(NEW_SONG, at);
     const { TABLE_COLUMNS: USER_TABLES } = require('../userTables');

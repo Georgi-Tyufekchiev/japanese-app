@@ -410,7 +410,7 @@ describe('meets', () => {
   });
 
   it('a Remember card earns pips for its line like a line card', () => {
-    const rem: FeedCard = { type: 'remember', slug: 'mt', line, key: 'mt:0', answerPiece: line.pieces[0] };
+    const rem: FeedCard = { type: 'remember', kind: 'meaning', slug: 'mt', line, key: 'mt:0', answerPiece: line.pieces[0], choices: [line.pieces[0], line.pieces[2], line.pieces[4]] };
     expect(meetIds(rem, kn, { kind: 'play' })).toEqual([501, 502]);
   });
 
@@ -539,5 +539,196 @@ describe('clips and timing', () => {
     expect(roundOffsetMs(1250)).toBe(1300);
     expect(roundOffsetMs(-340)).toBe(-300);
     expect(roundOffsetMs(Number.NaN)).toBe(0);
+  });
+});
+
+describe('card memory (docs/songs.md 13.1)', () => {
+  /** n lines of two new words each (2n+1, 2n+2): every line can be asked. */
+  const plain = (slug: string, n: number): FeedSong => makeSong(slug, Array.from({ length: n }, (_, k) => ({ w: [2 * k + 1, 2 * k + 2] })));
+  const quizzes = (cards: FeedCard[]) => cards.filter((c): c is QuizCard => c.type === 'quiz');
+
+  describe('Remember cards carry choices', () => {
+    const song = (): FeedSong => {
+      const specs: Spec[] = [];
+      [501, 502, 503].forEach((id) => {
+        for (let n = 0; n < 4; n++) specs.push({ w: [id, 20 + id * 10 + n] });
+      });
+      for (let n = 0; n < 24; n++) specs.push({ w: [n + 1] });
+      return makeSong('r', specs);
+    };
+    const remembers = (cards: FeedCard[]) => cards.filter((c): c is RememberCard => c.type === 'remember');
+
+    it('three distinct choices with the answer; hear when the song has a video, else meaning', () => {
+      const noVideo = remembers(buildFeed([song()], kn, { seed: 2, count: 21 }));
+      const withVideo = remembers(buildFeed([song()], kn, { seed: 2, count: 21, video: ['r'] }));
+      expect(noVideo).toHaveLength(3);
+      expect(withVideo).toHaveLength(3);
+      noVideo.forEach((c) => expect(c.kind).toBe('meaning'));
+      withVideo.forEach((c) => expect(c.kind).toBe('hear'));
+      [...noVideo, ...withVideo].forEach((c) => {
+        expect(c.choices).toHaveLength(3);
+        expect(c.choices.some((p) => p.wordId === c.answerPiece.wordId)).toBe(true);
+        expect(new Set(c.choices.map((p) => p.wordId)).size).toBe(3);
+        expect(new Set(c.choices.map((p) => (c.kind === 'hear' ? p.surface : shortGloss(p.gloss)))).size).toBe(3);
+      });
+    });
+
+    it('makeRemember carries them too; a hearing test falls back to meaning when no three words can be made', () => {
+      const card = makeRemember([song()], kn, 501, { video: ['r'], seed: 4 });
+      expect(card?.kind).toBe('hear');
+      expect(card?.choices).toHaveLength(3);
+      expect(makeRemember([song()], kn, 501, { seed: 4 })?.kind).toBe('meaning');
+      // every word of the song looks the same: nothing to hear apart, but the meanings differ
+      const same = mapPieces(song(), (p) => ({ ...p, surface: 'ご' }));
+      const fallback = makeRemember([same], kn, 501, { video: ['r'] });
+      expect(fallback?.kind).toBe('meaning');
+      expect(fallback?.choices).toHaveLength(3);
+    });
+
+    it('no three choices at all: no Remember card (the slot is another card), makeRemember gives null', () => {
+      const flat = mapPieces(song(), (p) => withGloss(p, 'same'));
+      expect(makeRemember([flat], kn, 501)).toBeNull();
+      const cards = buildFeed([flat], kn, { seed: 2, count: 21 });
+      expect(cards).toHaveLength(21);
+      cards.forEach((c) => expect(c.type).not.toBe('remember'));
+    });
+  });
+
+  describe('a quiz blanks the word that needs it', () => {
+    it('a word last missed before one never asked before one asked long ago', () => {
+      const song = plain('n', 40);
+      const first = (wq: Map<number, { result: 'right' | 'wrong'; at: number }>, video?: string[]) =>
+        quizzes(buildFeed([song], kn, { seed: 6, count: 30, wordQuiz: wq, video })).map((c) => c.answerPiece.wordId as number);
+      const odd = (id: number) => id % 2 === 1;
+      const missedEven = new Map<number, { result: 'right' | 'wrong'; at: number }>();
+      const rightOdd = new Map<number, { result: 'right' | 'wrong'; at: number }>();
+      for (let id = 1; id <= 80; id++) (odd(id) ? rightOdd : missedEven).set(id, { result: odd(id) ? 'right' : 'wrong', at: 100 + id });
+      // every line has one word answered right and one missed: the missed one is asked
+      const both = new Map([...rightOdd, ...missedEven]);
+      expect(first(both)).toHaveLength(6);
+      first(both).forEach((id) => expect(odd(id)).toBe(false));
+      first(both, ['n']).forEach((id) => expect(odd(id)).toBe(false));
+      // one answered right, the other never asked: the never asked one
+      first(rightOdd).forEach((id) => expect(odd(id)).toBe(false));
+      // both answered right: the one asked longest ago
+      const old = new Map<number, { result: 'right' | 'wrong'; at: number }>();
+      for (let id = 1; id <= 80; id++) old.set(id, { result: 'right', at: odd(id) ? 10_000 : 5000 + id });
+      first(old).forEach((id) => expect(odd(id)).toBe(false));
+    });
+
+    it('the same line asks different words over time', () => {
+      const asked = new Set<number>();
+      let wq = new Map<number, { result: 'right' | 'wrong'; at: number }>();
+      for (let round = 0; round < 2; round++) {
+        const card = quizzes(buildFeed([plain('t', 12)], kn, { seed: 3 + round, count: 5, wordQuiz: wq }))[0];
+        expect(card).toBeDefined();
+        const id = card.answerPiece.wordId as number;
+        asked.add(id);
+        wq = new Map(wq).set(id, { result: 'right', at: round + 1 });
+        // the other word of that same line is now the one never asked
+        const other = card.line.pieces.find((p) => p.kind === 'word' && p.wordId !== id) as SongPiece;
+        const again = quizzes(buildFeed([plain('t', 12)], kn, { seed: 50 + round, count: 5, wordQuiz: wq, recent: [] })).find((c) => c.key === card.key);
+        if (again) expect(again.answerPiece.wordId).toBe(other.wordId);
+      }
+      expect(asked.size).toBe(2);
+    });
+  });
+
+  describe('missed words come first in the quiz slots', () => {
+    it('each missed word is asked in a line that has it, the most recent miss first, in the kind its song allows', () => {
+      const song = plain('m', 40);
+      const cards = buildFeed([song], kn, { seed: 5, count: 30, missedFirst: [41, 7, 9999, 23] });
+      const q = quizzes(cards);
+      expect(q.slice(0, 3).map((c) => c.answerPiece.wordId)).toEqual([41, 7, 23]); // 9999 is in no line: skipped
+      expect(q[0].line.pieces).toContain(q[0].answerPiece);
+      q.slice(0, 3).forEach((c) => expect(c.kind).toBe('meaning')); // no video
+      const withVideo = quizzes(buildFeed([song], kn, { seed: 5, count: 30, missedFirst: [41, 7], video: ['m'] }));
+      expect(withVideo.slice(0, 2).map((c) => [c.answerPiece.wordId, c.kind])).toEqual([[41, 'hear'], [7, 'hear']]);
+      expect(withVideo[0].choices).toHaveLength(3);
+    });
+
+    it('a missed word asked is dropped from the next batch', () => {
+      const state = createState([plain('m', 40)], kn, { seed: 5, count: 30, missedFirst: [41, 7] });
+      const one = nextCards(state);
+      expect(one.state.missedFirst).toEqual([]);
+      expect(state.missedFirst).toEqual([41, 7]);
+    });
+
+    it('a word that is now known is not asked', () => {
+      const known: Knowledge = (id) => (id === 41 || id === 42 ? 'known' : 'new');
+      const q = quizzes(buildFeed([plain('m', 40)], known, { seed: 5, count: 30, missedFirst: [41, 7] }));
+      expect(q[0].answerPiece.wordId).toBe(7);
+    });
+  });
+
+  describe('never shown before long ago', () => {
+    const song = plain('s', 30);
+
+    it('a group never shown comes before shown ones; with everything shown the longest ago comes first', () => {
+      const partly = new Map(Array.from({ length: 10 }, (_, k) => [`s:${k}`, 1000 + k] as [string, number]));
+      const cards = buildFeed([song], kn, { seed: 8, count: 4, groupSeen: partly });
+      cards.forEach((c) => expect(partly.has(c.key)).toBe(false));
+      const all = new Map(Array.from({ length: 30 }, (_, k) => [`s:${k}`, (30 - k) * 100] as [string, number]));
+      expect(buildFeed([song], kn, { seed: 8, count: 1, groupSeen: all })[0].key).toBe('s:29');
+      expect(buildFeed([song], kn, { seed: 8, count: 3, groupSeen: all }).map((c) => c.key)).toEqual(['s:29', 's:28', 's:27']);
+    });
+
+    it('keeps the tiers: few-new lines still come before many-new ones, shown or not', () => {
+      const tiers = makeSong('t', [{ w: [1, 2, 3] }, { w: [4] }, { w: [5, 6] }, { w: [7, 8, 9, 10] }]);
+      const seen = new Map([['t:1', 1], ['t:2', 2]]); // both few-new lines were shown; the many-new ones were not
+      const first = buildFeed([tiers], kn, { seed: 1, count: 2, groupSeen: seen }).map((c) => c.line.firstIndex);
+      expect(first).toEqual([1, 2]); // few-new first (the longest ago first), then many-new
+    });
+
+    it('without memory the feed is what it was', () => {
+      const a = buildFeed([song], kn, { seed: 8, count: 30 });
+      const b = buildFeed([song], kn, { seed: 8, count: 30, groupSeen: new Map(), wordQuiz: new Map(), missedFirst: [] });
+      expect(b.map((c) => c.key + c.type)).toEqual(a.map((c) => c.key + c.type));
+    });
+  });
+
+  describe('nothing is used up', () => {
+    it('over a long feed every group comes, and a group that was a quiz comes again', () => {
+      const song = plain('u', 14);
+      const cards = buildFeed([song], kn, { seed: 4, count: 200, video: ['u'] });
+      expect(new Set(cards.map((c) => c.key)).size).toBe(14);
+      const quizKeys = new Set(quizzes(cards).map((c) => c.key));
+      expect(quizKeys.size).toBeGreaterThan(3);
+      quizKeys.forEach((key) => {
+        const at = cards.findIndex((c) => c.type === 'quiz' && c.key === key);
+        expect(cards.slice(at + 1).some((c) => c.key === key)).toBe(true);
+        expect(cards.some((c) => c.key === key && c.type === 'line')).toBe(true); // and as a plain line too
+      });
+    });
+
+    it('a group that was asked is not asked the same word again while another needs it more', () => {
+      const song = plain('u', 14);
+      let wq = new Map<number, { result: 'right' | 'wrong'; at: number }>();
+      const seen = new Set<string>();
+      for (let n = 0; n < 6; n++) {
+        const q = quizzes(buildFeed([song], kn, { seed: 20 + n, count: 5, wordQuiz: wq }))[0];
+        expect(q).toBeDefined();
+        seen.add(`${q.key}/${q.answerPiece.wordId}`);
+        wq = new Map(wq).set(q.answerPiece.wordId as number, { result: 'right', at: n + 1 });
+      }
+      expect(seen.size).toBe(6); // six different questions, never the same one twice
+    });
+  });
+
+  it('is deterministic by seed, memory included', () => {
+    const song = plain('d', 40);
+    const memory = {
+      groupSeen: new Map([['d:3', 10], ['d:9', 5]]),
+      wordQuiz: new Map<number, { result: 'right' | 'wrong'; at: number }>([[11, { result: 'wrong', at: 7 }], [12, { result: 'right', at: 3 }]]),
+      missedFirst: [11],
+      recent: ['d:0', 'd:1'],
+      video: ['d'],
+    };
+    const a = buildFeed([song], kn, { seed: 12, count: 30, ...memory });
+    const b = buildFeed([song], kn, { seed: 12, count: 30, ...memory });
+    const c = buildFeed([song], kn, { seed: 13, count: 30, ...memory });
+    const sig = (cards: FeedCard[]) => cards.map((x) => `${x.key}${x.type}${x.type === 'quiz' ? x.answerPiece.wordId : ''}`);
+    expect(sig(a)).toEqual(sig(b));
+    expect(sig(c)).not.toEqual(sig(a));
   });
 });

@@ -1,5 +1,6 @@
 import { playable } from './reelsQuiz';
-import { createState, nextCards, type FeedCard, type FeedState, type Knowledge, type SongsInput } from './reelsFeed';
+import { createState, nextCards, shuffle, type FeedCard, type FeedState, type Knowledge, type SongsInput } from './reelsFeed';
+import { LAST_KEYS, returnSlot, startQuizWords, type GroupSeen, type WordQuiz } from './reelsMemory';
 
 /**
  * The endless list of cards the reels pager shows. `buildFeed` makes batches of every card type (line, quiz, Remember,
@@ -26,16 +27,39 @@ export interface SessionInputs {
   video: readonly string[];
   /** wordId -> the key of the line it was saved from. */
   savedFrom: Readonly<Record<number, string>>;
+  /** The last 20 group keys of the previous session (`lastKeysOf`), oldest first: they stay away at the start. */
+  lastKeys?: readonly string[];
+  /** When each group was last shown (device-local, reelsMemory): never-shown groups come before long-ago ones. */
+  groupSeen?: GroupSeen;
+  /** The last quiz result per word: a quiz blanks the word that needs it; words last missed open the quiz slots. */
+  wordQuiz?: WordQuiz;
 }
 
 export function startSession(songs: SongsInput, inputs: SessionInputs, seed: number): FeedSession {
-  const state = createState(songs, inputs.knowledge, { seed: seed >>> 0 || 1, count: 30, video: inputs.video, savedFrom: inputs.savedFrom, review: {} });
+  const state = createState(songs, inputs.knowledge, {
+    seed: seed >>> 0 || 1,
+    count: 30,
+    video: inputs.video,
+    savedFrom: inputs.savedFrom,
+    review: {},
+    recent: inputs.lastKeys ?? [],
+    groupSeen: inputs.groupSeen,
+    wordQuiz: inputs.wordQuiz,
+    missedFirst: startQuizWords(inputs.wordQuiz),
+  });
   return moreCards({ state, cards: [] }, inputs);
 }
 
 /** The session with another batch (or more) of cards added; unchanged when the songs have nothing more to give. */
 export function moreCards(session: FeedSession, inputs: SessionInputs): FeedSession {
-  let state: FeedState = { ...session.state, knowledge: inputs.knowledge, video: inputs.video, savedFrom: inputs.savedFrom };
+  let state: FeedState = {
+    ...session.state,
+    knowledge: inputs.knowledge,
+    video: inputs.video,
+    savedFrom: inputs.savedFrom,
+    groupSeen: inputs.groupSeen ?? session.state.groupSeen,
+    wordQuiz: inputs.wordQuiz ?? session.state.wordQuiz,
+  };
   const added: FeedCard[] = [];
   for (let round = 0; round < MAX_ROUNDS && added.length < MIN_BATCH; round++) {
     const next = nextCards(state);
@@ -67,5 +91,45 @@ export function markReviewed(session: FeedSession, wordId: number, at: number): 
   return { ...session, state: { ...session.state, review: { ...session.state.review, [wordId]: at } } };
 }
 
-/** Where a word that was "Not yet" comes back: this many cards after the one it was on. */
+/**
+ * Where a "Not yet" word came back before Remember became a test (5 cards later). Kept only until the screen uses
+ * `scheduleReturn` (docs/songs.md 13, B2-2); nothing else reads it.
+ */
 export const NOT_YET_AFTER = 5;
+
+/**
+ * A missed quiz or Remember card comes back (docs/songs.md 13.1): a fresh copy of the same question (same line, same
+ * answer, the choices in a new order) is put 5 to 8 cards after `at`, the index of the card that was missed. A card
+ * that is not a question gives the session back unchanged.
+ */
+export function scheduleReturn(session: FeedSession, at: number, card: FeedCard, rand: () => number): FeedSession {
+  if (card.type === 'line') return session;
+  const again: FeedCard = { ...card, choices: shuffle(card.choices, rand) };
+  return withCardAt(session, returnSlot(at, rand), again);
+}
+
+/** The session knowing a word's quiz result: the next quiz of a line with it asks the word by need. */
+export function recordQuizResult(session: FeedSession, wordId: number, right: boolean, at: number): FeedSession {
+  const wordQuiz = new Map(session.state.wordQuiz);
+  wordQuiz.set(wordId, { result: right ? 'right' : 'wrong', at });
+  return { ...session, state: { ...session.state, wordQuiz } };
+}
+
+/** The session knowing groups were shown at `at` (ms). */
+export function markShown(session: FeedSession, keys: readonly string[], at: number): FeedSession {
+  const groupSeen = new Map(session.state.groupSeen);
+  for (const key of keys) groupSeen.set(key, at);
+  return { ...session, state: { ...session.state, groupSeen } };
+}
+
+/**
+ * The last 20 distinct group keys shown, oldest first, up to and with the card at index `upTo` (the last one the
+ * learner reached): what to save at the end of a session for the next one's start.
+ */
+export function lastKeysOf(cards: readonly FeedCard[], upTo: number): string[] {
+  const out: string[] = [];
+  for (let i = Math.min(upTo, cards.length - 1); i >= 0 && out.length < LAST_KEYS; i--) {
+    if (!out.includes(cards[i].key)) out.push(cards[i].key);
+  }
+  return out.reverse();
+}

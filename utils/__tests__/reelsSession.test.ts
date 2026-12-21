@@ -1,5 +1,5 @@
-import type { FeedLine, FeedSong, SongPiece } from '../reelsFeed';
-import { MIN_BATCH, PREFETCH, insertCard, markReviewed, moreCards, needsMore, startSession, withCardAt } from '../reelsSession';
+import { mulberry32, type FeedCard, type FeedLine, type FeedSong, type SongPiece } from '../reelsFeed';
+import { MIN_BATCH, PREFETCH, insertCard, lastKeysOf, markReviewed, markShown, moreCards, needsMore, recordQuizResult, scheduleReturn, startSession, withCardAt } from '../reelsSession';
 
 const piece = (id: number): SongPiece => ({ surface: `ご${id}`, reading: null, kind: 'word', wordId: id, gloss: `gloss ${id}`, furigana: [{ text: `ご${id}`, reading: null }] });
 
@@ -102,5 +102,118 @@ describe('the reels session', () => {
     expect(needsMore(0, 30)).toBe(false);
     expect(needsMore(30 - PREFETCH, 30)).toBe(true);
     expect(needsMore(29, 30)).toBe(true);
+  });
+});
+
+describe('card memory in the session', () => {
+  const quizAt = (s: { cards: FeedCard[] }) => s.cards.findIndex((c) => c.type === 'quiz');
+
+  it('the last session\'s keys stay away at the start, and groups shown before come after never-shown ones', () => {
+    const lastKeys = Array.from({ length: 20 }, (_, n) => `1:${n}`);
+    const s = startSession([song('1', 40)], { ...inputs, lastKeys }, 7);
+    s.cards.slice(0, 15).forEach((c) => expect(lastKeys).not.toContain(c.key));
+    const seen = new Map(Array.from({ length: 30 }, (_, n) => [`1:${n}`, 1000 + n] as [string, number]));
+    const t = startSession([song('1', 40)], { ...inputs, groupSeen: seen }, 7);
+    t.cards.slice(0, 8).forEach((c) => expect(seen.has(c.key)).toBe(false)); // lines 30-39 were never shown
+  });
+
+  it('words last missed open the quiz slots, the most recent miss first', () => {
+    const wordQuiz = new Map<number, { result: 'right' | 'wrong'; at: number }>([
+      [41, { result: 'wrong', at: 100 }],
+      [21, { result: 'wrong', at: 200 }],
+      [7, { result: 'right', at: 300 }],
+    ]);
+    const s = startSession([song('1', 40)], { ...inputs, wordQuiz }, 7);
+    const asked = s.cards.flatMap((c) => (c.type === 'quiz' ? [c.answerPiece.wordId] : []));
+    expect(asked[0]).toBe(21); // the most recent miss, in the first quiz slot
+    expect(asked).toContain(41); // a line that was shown a moment ago waits for a later slot
+    // the next batch does not ask them again first
+    expect(moreCards(s, inputs).state.missedFirst).toEqual([]);
+  });
+
+  it('a recorded result and shown groups reach the next batch', () => {
+    const a = startSession([song('1', 40)], inputs, 7);
+    const b = recordQuizResult(markShown(a, ['1:3'], 500), 5, false, 600);
+    expect(b.state.wordQuiz.get(5)).toEqual({ result: 'wrong', at: 600 });
+    expect(b.state.groupSeen.get('1:3')).toBe(500);
+    expect(a.state.wordQuiz.size).toBe(0);
+    expect(a.state.groupSeen.size).toBe(0);
+    expect(moreCards(b, inputs).state.wordQuiz.get(5)?.result).toBe('wrong');
+  });
+
+  describe('a missed question comes back', () => {
+    it('as the same question 5 to 8 cards later, the choices in another order; the rest moves on', () => {
+      const a = startSession([song('1', 40)], { ...inputs, video: ['1'] }, 7);
+      const at = quizAt(a);
+      const card = a.cards[at];
+      if (card.type !== 'quiz') throw new Error('expected a quiz');
+      const places = new Set<number>();
+      for (let r = 1; r <= 40; r++) {
+        const b = scheduleReturn(a, at, card, mulberry32(r));
+        expect(b.cards).toHaveLength(a.cards.length + 1);
+        const place = b.cards.findIndex((c, n) => n > at && c !== a.cards[n]);
+        places.add(place - at);
+        const again = b.cards[place];
+        if (again.type !== 'quiz') throw new Error('expected a quiz');
+        expect(again).not.toBe(card);
+        expect(again.kind).toBe(card.kind);
+        expect(again.key).toBe(card.key);
+        expect(again.line).toBe(card.line);
+        expect(again.answerPiece).toBe(card.answerPiece);
+        expect(again.choices.map((p) => p.wordId).sort()).toEqual(card.choices.map((p) => p.wordId).sort());
+        expect(b.cards.slice(0, place)).toEqual(a.cards.slice(0, place));
+        expect(b.cards.slice(place + 1)).toEqual(a.cards.slice(place));
+      }
+      expect([...places].sort()).toEqual([5, 6, 7, 8]);
+      expect(a.cards).toHaveLength(startSession([song('1', 40)], { ...inputs, video: ['1'] }, 7).cards.length); // not changed
+    });
+
+    it('a Remember card returns too; a line card does not', () => {
+      const knowledge = new Map<number, 'new' | 'learning' | 'known'>(Array.from({ length: 30 }, (_, n) => [n * 2 + 1, 'learning']));
+      const a = startSession([song('1', 40)], { ...inputs, knowledge }, 7);
+      const card = a.cards[6];
+      if (card.type !== 'remember') throw new Error('expected a Remember card');
+      const b = scheduleReturn(a, 6, card, mulberry32(3));
+      const place = b.cards.findIndex((c, n) => n > 6 && c !== a.cards[n]);
+      expect(place - 6).toBeGreaterThanOrEqual(5);
+      expect(place - 6).toBeLessThanOrEqual(8);
+      const again = b.cards[place];
+      expect(again.type).toBe('remember');
+      if (again.type === 'remember') {
+        expect(again.answerPiece).toBe(card.answerPiece);
+        expect(again.choices).toHaveLength(3);
+      }
+      expect(scheduleReturn(a, 0, a.cards.find((c) => c.type === 'line') as FeedCard, mulberry32(3))).toBe(a);
+    });
+
+    it('near the end of the list it is put last', () => {
+      const a = startSession([song('1', 40)], inputs, 7);
+      const at = a.cards.length - 2;
+      const card = a.cards.find((c) => c.type === 'quiz') as FeedCard;
+      const b = scheduleReturn(a, at, card, mulberry32(1));
+      expect(b.cards).toHaveLength(a.cards.length + 1);
+      expect(b.cards[b.cards.length - 1].key).toBe(card.key);
+    });
+  });
+
+  describe('lastKeysOf', () => {
+    const a = startSession([song('1', 40)], inputs, 7);
+
+    it('the last 20 distinct keys up to the card reached, oldest first', () => {
+      const keys = lastKeysOf(a.cards, 25);
+      expect(keys).toHaveLength(20);
+      expect(keys[keys.length - 1]).toBe(a.cards[25].key);
+      expect(new Set(keys).size).toBe(20);
+      expect(lastKeysOf(a.cards, 25)).toEqual(a.cards.slice(6, 26).map((c) => c.key));
+    });
+
+    it('fewer cards give fewer keys; a repeat counts once; nothing gives none', () => {
+      expect(lastKeysOf(a.cards, 2)).toEqual(a.cards.slice(0, 3).map((c) => c.key));
+      const dup = [a.cards[0], a.cards[1], a.cards[0]];
+      expect(lastKeysOf(dup, 2)).toEqual([a.cards[1].key, a.cards[0].key]);
+      expect(lastKeysOf(a.cards, 999)).toHaveLength(20);
+      expect(lastKeysOf([], 5)).toEqual([]);
+      expect(lastKeysOf(a.cards, -1)).toEqual([]);
+    });
   });
 });

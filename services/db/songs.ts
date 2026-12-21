@@ -35,7 +35,10 @@ async function ensureTables(): Promise<void> {
        rank    TEXT NOT NULL,
        at      TEXT NOT NULL,
        PRIMARY KEY (song_id, level, mode)
-     );`,
+     );
+     CREATE TABLE IF NOT EXISTS reel_group_seen (group_key TEXT PRIMARY KEY, shown_at INTEGER NOT NULL);
+     CREATE TABLE IF NOT EXISTS reel_word_quiz (word_id INTEGER PRIMARY KEY, result TEXT NOT NULL, at INTEGER NOT NULL);
+     CREATE TABLE IF NOT EXISTS reel_recent (id INTEGER PRIMARY KEY CHECK (id = 1), keys_json TEXT NOT NULL);`,
   );
 }
 
@@ -160,14 +163,82 @@ export async function setSongLines(id: number, linesJson: string, dictVersion: s
 }
 
 /**
- * Deletes the song and its best scores. Its list and the lines saved from it stay: they are the learner's. The
- * meets (`song_meets`) are per word, not per song, so they stay too.
+ * Deletes the song, its best scores and the times its line groups were shown (their keys start with `<id>:`). Its list
+ * and the lines saved from it stay: they are the learner's. The meets (`song_meets`) and the quiz results
+ * (`reel_word_quiz`) are per word, not per song, so they stay too.
  */
 export async function deleteSong(id: number): Promise<void> {
   await ensureTables();
   const db = getDatabase();
   await db.runAsync('DELETE FROM songs WHERE id = ?', id);
   await db.runAsync('DELETE FROM song_best WHERE song_id = ?', id);
+  const prefix = `${id}:`;
+  await db.runAsync('DELETE FROM reel_group_seen WHERE substr(group_key, 1, ?) = ?', prefix.length, prefix);
+}
+
+// ---- what the reels remember (docs/songs.md 13.1; pure rules in utils/reelsMemory.ts) ----
+
+/** Marks line groups as shown at `now` (ms): `<song id>:<first line index>` keys. */
+export async function markGroupsSeen(keys: readonly string[], now: number): Promise<void> {
+  await ensureTables();
+  const unique = [...new Set(keys)];
+  if (unique.length === 0) return;
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    for (const key of unique) {
+      await txn.runAsync(
+        'INSERT INTO reel_group_seen (group_key, shown_at) VALUES (?, ?) ON CONFLICT (group_key) DO UPDATE SET shown_at = excluded.shown_at',
+        key,
+        Math.round(now),
+      );
+    }
+  });
+}
+
+/** When each group was last shown (ms); a group never shown is absent. */
+export async function getGroupSeen(): Promise<Map<string, number>> {
+  await ensureTables();
+  const rows = await getDatabase().getAllAsync<{ group_key: string; shown_at: number }>('SELECT group_key, shown_at FROM reel_group_seen');
+  return new Map(rows.map((r) => [r.group_key, r.shown_at]));
+}
+
+/** The result of the latest quiz (or Remember test) on a word, at `now` (ms). */
+export async function recordWordQuiz(wordId: number, right: boolean, now: number): Promise<void> {
+  await ensureTables();
+  await getDatabase().runAsync(
+    'INSERT INTO reel_word_quiz (word_id, result, at) VALUES (?, ?, ?) ON CONFLICT (word_id) DO UPDATE SET result = excluded.result, at = excluded.at',
+    wordId,
+    right ? 'right' : 'wrong',
+    Math.round(now),
+  );
+}
+
+/** The last quiz result per word; a word never asked is absent. */
+export async function getWordQuiz(): Promise<Map<number, { result: 'right' | 'wrong'; at: number }>> {
+  await ensureTables();
+  const rows = await getDatabase().getAllAsync<{ word_id: number; result: string; at: number }>('SELECT word_id, result, at FROM reel_word_quiz');
+  return new Map(rows.map((r) => [r.word_id, { result: r.result === 'right' ? ('right' as const) : ('wrong' as const), at: r.at }]));
+}
+
+/** The last group keys shown in the session that ended (oldest first), for the next session's start. */
+export async function setRecentKeys(keys: readonly string[]): Promise<void> {
+  await ensureTables();
+  await getDatabase().runAsync(
+    'INSERT INTO reel_recent (id, keys_json) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET keys_json = excluded.keys_json',
+    JSON.stringify(keys.slice(-20)),
+  );
+}
+
+/** The keys `setRecentKeys` saved; none when nothing was saved or the value is not a list of text. */
+export async function getRecentKeys(): Promise<string[]> {
+  await ensureTables();
+  const row = await getDatabase().getFirstAsync<{ keys_json: string }>('SELECT keys_json FROM reel_recent WHERE id = 1');
+  if (!row) return [];
+  try {
+    const parsed: unknown = JSON.parse(row.keys_json);
+    return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 /** The gap game (docs/songs.md 12): one gap per line, or every gap. */

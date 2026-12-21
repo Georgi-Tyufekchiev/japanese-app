@@ -1,3 +1,4 @@
+import { quizWordByNeed, rankGroups, type GroupSeen, type WordQuiz } from './reelsMemory';
 import type { SongLine } from './songLines';
 
 /**
@@ -5,6 +6,10 @@ import type { SongLine } from './songLines';
  * quizzes, Remember cards and the pips a saved word earns. A port of `prototypes/songs/b-feed.js` and the parts of
  * `unlock.js` and `player.js` it uses. Seeded and deterministic: the same inputs give the same feed (never
  * `Math.random`). State the prototype kept in localStorage is plain inputs and outputs here.
+ *
+ * Card memory (docs/songs.md 13.1, `reelsMemory.ts`): `groupSeen` puts never-shown groups before long-ago ones inside
+ * each rank tier; `wordQuiz` makes a quiz blank the word that needs it; `missedFirst` opens the quiz slots with missed
+ * words; a Remember card is a test with three choices. Nothing is used up: a group only stays away for `GAP` cards.
  *
  * Cards: a `line`; a `quiz` ("Which word did you hear?" needs a video; "What does this mean?" needs none); a
  * `remember` card for a saved word. Order: lines with 1-2 new words first (repeats / choruses first), then lines with
@@ -65,11 +70,14 @@ export interface QuizCard {
   choices: SongPiece[];
   key: string;
 }
+/** A saved word's card is a test (docs/songs.md 13.3): hear (the song has a video) or meaning, three choices. */
 export interface RememberCard {
   type: 'remember';
+  kind: 'hear' | 'meaning';
   slug: string;
   line: FeedLine;
   answerPiece: SongPiece;
+  choices: SongPiece[];
   key: string;
 }
 export type FeedCard = LineCard | QuizCard | RememberCard;
@@ -104,7 +112,7 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-function shuffle<T>(items: readonly T[], rand: () => number): T[] {
+export function shuffle<T>(items: readonly T[], rand: () => number): T[] {
   const a = items.slice();
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -290,15 +298,21 @@ export function newCount(line: FeedLine, knowledge: Knowledge): number {
   return seen.size;
 }
 
-/** The piece to blank in a quiz: the first new word, else the first word being learned; null when there is none. */
-function blankPiece(line: FeedLine, knowledge: Knowledge): SongPiece | null {
-  let learning: SongPiece | null = null;
+/**
+ * The words of a line a quiz may blank: each distinct new word, then each distinct word being learned, in line order
+ * (the first is the line's default blank). The word the quiz really blanks is chosen by need (`quizWordByNeed`).
+ */
+function quizzableWords(line: FeedLine, knowledge: Knowledge): SongPiece[] {
+  const seen = new Set<number>();
+  const barred: SongPiece[] = [];
+  const learning: SongPiece[] = [];
   for (const p of line.pieces) {
     const s = pieceState(p, knowledge);
-    if (s === 'barred') return p;
-    if (s === 'learning' && !learning) learning = p;
+    if (s === 'clear' || seen.has(p.wordId as number)) continue;
+    seen.add(p.wordId as number);
+    (s === 'barred' ? barred : learning).push(p);
   }
-  return learning;
+  return [...barred, ...learning];
 }
 
 /** Every distinct word piece of the song's Japanese lines (one per wordId). */
@@ -400,7 +414,10 @@ interface QuizCand {
   key: LineKey;
   tier: number;
   jitter: number;
+  /** The line's default blank (the first of `words`). */
   blank: SongPiece;
+  /** The line's words this kind of quiz can ask (choices can be made for each); the quiz picks one by need. */
+  words: SongPiece[];
 }
 /** A saved word seen in a line. */
 export interface LearnEntry {
@@ -465,11 +482,16 @@ function analyseSong(song: FeedSong, knowledge: Knowledge, rand: () => number): 
       saved.push(cand);
       for (const p of lp) learn.push({ wordId: p.wordId as number, piece: p, slug: cand.slug, line, key: cand.key });
     }
-    const blank = blankPiece(line, knowledge);
-    const qc = (b: SongPiece): QuizCand => ({ slug: cand.slug, line, repeat: cand.repeat, key: cand.key, tier, jitter: cand.jitter, blank: b });
-    if (blank && blank.wordId != null && distractorPool(words, blank).length >= 2) quiz.push(qc(blank));
+    const asks = quizzableWords(line, knowledge);
+    const qc = (ws: SongPiece[]): QuizCand => ({ slug: cand.slug, line, repeat: cand.repeat, key: cand.key, tier, jitter: cand.jitter, blank: ws[0], words: ws });
+    // The first word is the line's default blank: its meaning check draws from `rand` as before (the ranking jitter of
+    // later lines stays the same); the other words are checked with a fixed function, the result does not depend on it.
+    const first = asks[0];
+    const hearOk = asks.filter((p) => distractorPool(words, p).length >= 2);
+    const meaningOk = asks.filter((p, n) => glossKey(p) && (n === 0 ? glossDistractors(p, glosses, rand) : glossDistractors(p, glosses, () => 0)));
+    if (first && hearOk.length) quiz.push(qc(hearOk));
     // a meaning quiz needs no video: the blank word and two other glosses of the song
-    if (blank && blank.wordId != null && glossKey(blank) && glossDistractors(blank, glosses, rand)) meaning.push(qc(blank));
+    if (first && meaningOk.length) meaning.push(qc(meaningOk));
   }
   few.sort(byRepeat);
   many.sort((a, b) => (a.repeat !== b.repeat ? b.repeat - a.repeat : a.nNew !== b.nNew ? a.nNew - b.nNew : a.jitter - b.jitter));
@@ -506,18 +528,49 @@ function weave<T extends { slug: string }>(list: readonly T[], prefer: readonly 
   return out;
 }
 
-/** Where the saved words are: wordId -> entries over the songs, in song and line order. */
-function learnEntries(songs: SongsInput, knowledge: Knowledge): Map<number, LearnEntry[]> {
+/** Where the saved words are (wordId -> entries over the songs, in song and line order), and each song's words and glosses for choices. */
+function learnEntries(songs: SongsInput, knowledge: Knowledge): { byId: Map<number, LearnEntry[]>; wordsOf: Map<string, SongPiece[]>; glossesOf: Map<string, SongPiece[]> } {
   const rand = mulberry32(1);
   const byId = new Map<number, LearnEntry[]>();
+  const wordsOf = new Map<string, SongPiece[]>();
+  const glossesOf = new Map<string, SongPiece[]>();
   for (const song of songArray(songs)) {
-    for (const e of analyseSong(song, knowledge, rand).learn) {
+    const analysis = analyseSong(song, knowledge, rand);
+    wordsOf.set(song.slug, analysis.words);
+    glossesOf.set(song.slug, analysis.glosses);
+    for (const e of analysis.learn) {
       const list = byId.get(e.wordId);
       if (list) list.push(e);
       else byId.set(e.wordId, [e]);
     }
   }
-  return byId;
+  return { byId, wordsOf, glossesOf };
+}
+
+/** Can a test (hear with a video, else meaning) with three choices be made for this saved word? Needs no randomness. */
+function rememberKinds(piece: SongPiece, slug: string, hasVideo: boolean, wordsOf: ReadonlyMap<string, SongPiece[]>, glossesOf: ReadonlyMap<string, SongPiece[]>): ('hear' | 'meaning')[] {
+  const kinds: ('hear' | 'meaning')[] = [];
+  if (hasVideo && distractorPool(wordsOf.get(slug) ?? [], piece).length >= 2) kinds.push('hear');
+  if (glossChoices(piece, glossesOf.get(slug) ?? [], () => 0)) kinds.push('meaning');
+  return kinds;
+}
+
+/**
+ * The kind and the three choices of a Remember card: hear when the song has a video, else meaning; when hear cannot be
+ * made, meaning (a hearing test never comes without a video). null when no three choices can be made.
+ */
+function rememberChoices(
+  piece: SongPiece,
+  slug: string,
+  hasVideo: boolean,
+  wordsOf: ReadonlyMap<string, SongPiece[]>,
+  glossesOf: ReadonlyMap<string, SongPiece[]>,
+  rand: () => number,
+): { kind: 'hear' | 'meaning'; choices: SongPiece[] } | null {
+  const kind = rememberKinds(piece, slug, hasVideo, wordsOf, glossesOf)[0];
+  if (!kind) return null;
+  const choices = kind === 'hear' ? makeChoices(piece, wordsOf.get(slug) ?? [], rand) : glossChoices(piece, glossesOf.get(slug) ?? [], rand);
+  return choices && choices.length === 3 ? { kind, choices } : null;
 }
 
 /** The best entry for a word: another line than where it was saved, and not the avoided line; else any other. */
@@ -531,15 +584,23 @@ export interface RememberOptions {
   savedFrom?: Readonly<Record<number, string>>;
   /** A line key to keep away from (the card just shown). */
   avoidKey?: string | null;
+  /** Slugs of the songs that have a video (a hearing test needs one). */
+  video?: readonly string[];
+  /** Seeds the choices' order. */
+  seed?: number;
 }
 
 /**
- * A Remember card for one saved word (used to bring a "Not yet" word back soon). null when the word is not saved
- * or has no line.
+ * A Remember card for one saved word. null when the word is not saved, has no line, or no three choices can be made.
  */
 export function makeRemember(songs: SongsInput, knowledge: Knowledge, wordId: number, options?: RememberOptions): RememberCard | null {
-  const e = bestEntry(learnEntries(songs, knowledge).get(wordId), options?.savedFrom?.[wordId], options?.avoidKey);
-  return e ? { type: 'remember', slug: e.slug, line: e.line, answerPiece: e.piece, key: e.key } : null;
+  const { byId, wordsOf, glossesOf } = learnEntries(songs, knowledge);
+  const video = options?.video ?? [];
+  const entries = (byId.get(wordId) ?? []).filter((x) => rememberKinds(x.piece, x.slug, video.includes(x.slug), wordsOf, glossesOf).length > 0);
+  const e = bestEntry(entries, options?.savedFrom?.[wordId], options?.avoidKey);
+  if (!e) return null;
+  const made = rememberChoices(e.piece, e.slug, video.includes(e.slug), wordsOf, glossesOf, mulberry32(options?.seed ?? 1));
+  return made ? { type: 'remember', kind: made.kind, slug: e.slug, line: e.line, answerPiece: e.piece, choices: made.choices, key: e.key } : null;
 }
 
 // ---- the feed ----
@@ -557,16 +618,23 @@ export interface FeedOptions {
   savedFrom?: Readonly<Record<number, string>>;
   /** wordId -> when it was last reviewed (a larger number is later); the word reviewed longest ago comes first. */
   review?: Readonly<Record<number, number>>;
+  /** Group key -> when it was last shown, in earlier sessions too (reelsMemory): never-shown groups come before long-ago ones. */
+  groupSeen?: GroupSeen;
+  /** wordId -> the last quiz result (reelsMemory): a quiz blanks the word that needs it most. */
+  wordQuiz?: WordQuiz;
+  /** Word ids last missed, most recent first: the first quiz slots ask them (each in a line that has it). */
+  missedFirst?: readonly number[];
 }
 
 function quizChoicesFor(
   kind: 'hear' | 'meaning',
-  cand: QuizCand,
+  slug: string,
+  piece: SongPiece,
   wordsOf: ReadonlyMap<string, SongPiece[]>,
   glossesOf: ReadonlyMap<string, SongPiece[]>,
   rand: () => number,
 ): SongPiece[] | null {
-  const out = kind === 'hear' ? makeChoices(cand.blank, wordsOf.get(cand.slug) ?? [], rand) : glossChoices(cand.blank, glossesOf.get(cand.slug) ?? [], rand);
+  const out = kind === 'hear' ? makeChoices(piece, wordsOf.get(slug) ?? [], rand) : glossChoices(piece, glossesOf.get(slug) ?? [], rand);
   return out && out.length === 3 ? out : null;
 }
 
@@ -580,6 +648,9 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   const video = o.video ?? [];
   const savedFrom = o.savedFrom ?? {};
   const review = o.review ?? {};
+  const groupSeen = o.groupSeen;
+  const wordQuiz = o.wordQuiz;
+  const missed = (o.missedFirst ?? []).slice();
   const rand = mulberry32(seed);
 
   const list = songArray(songs);
@@ -592,8 +663,15 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   });
   const videoHere = video.filter((slug) => list.some((s) => s.slug === slug));
   const prefer = videoHere.length && videoHere.length < list.length ? videoHere : [];
-  const pool = <K extends 'few' | 'many' | 'known' | 'saved'>(field: K): Cand[] => weave(interleave(per.map((p) => p[field])), prefer);
-  const poolQuiz = (field: 'quiz' | 'meaning'): QuizCand[] => weave(interleave(per.map((p) => p[field])), prefer);
+  // Each pool keeps its rank tier (few-new before many-new, known and saved apart); inside one, a group never shown
+  // comes before one shown long ago (the longest ago first). With no memory the order is the plain rank order.
+  const pool = <K extends 'few' | 'many' | 'known' | 'saved'>(field: K): Cand[] => rankGroups(weave(interleave(per.map((p) => p[field])), prefer), groupSeen);
+  // a quiz list keeps its tiers too: never-shown before long-ago inside each tier
+  const poolQuiz = (field: 'quiz' | 'meaning'): QuizCand[] => {
+    const ranked = weave(interleave(per.map((p) => p[field])), prefer);
+    if (!groupSeen || groupSeen.size === 0) return ranked;
+    return [0, 1, 2].flatMap((tier) => rankGroups(ranked.filter((c) => c.tier === tier), groupSeen));
+  };
   const mainList = [...pool('few'), ...pool('many')];
   const knownList = pool('known');
   const allList = [...mainList, ...knownList];
@@ -657,9 +735,30 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   const pickRemember = (slot: number): LearnEntry | null => {
     const ids = learnIds.slice().sort((a, b) => (reviewed.get(a) || review[a] || 0) - (reviewed.get(b) || review[b] || 0));
     for (const id of ids) {
-      const entries = (learnMap.get(id) as LearnEntry[]).filter((e) => e.key !== prevKey && ago(e, slot) >= SMALL_GAP);
+      const entries = (learnMap.get(id) as LearnEntry[]).filter(
+        (e) => e.key !== prevKey && ago(e, slot) >= SMALL_GAP && rememberKinds(e.piece, e.slug, videoHere.includes(e.slug), wordsOf, glossesOf).length > 0,
+      );
       const e = bestEntry(entries, savedFrom[id], null);
       if (e) return e;
+    }
+    return null;
+  };
+  /**
+   * A line to ask a missed word in: the first missed word (most recent first) that a quiz line has, a hearing quiz when
+   * its song has a video, else a meaning quiz. The line is one not shown lately. Each missed word is asked once.
+   */
+  const servedMissed = new Set<number>();
+  const pickMissed = (slot: number): { cand: QuizCand; kind: 'hear' | 'meaning'; piece: SongPiece } | null => {
+    for (const id of missed) {
+      if (servedMissed.has(id)) continue;
+      for (const kind of ['hear', 'meaning'] as const) {
+        const withWord = (kind === 'hear' ? quizList : meaningList).filter((c) => c.words.some((w) => w.wordId === id));
+        const cand = pickByRank(withWord, slot, GAP) ?? pickByRank(withWord, slot, SMALL_GAP);
+        if (cand) {
+          servedMissed.add(id);
+          return { cand, kind, piece: cand.words.find((w) => w.wordId === id) as SongPiece };
+        }
+      }
     }
     return null;
   };
@@ -671,12 +770,20 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
     let remember: LearnEntry | null = null;
     let quizCand: QuizCand | null = null;
     let quizKind: 'hear' | 'meaning' | null = null;
+    let quizPiece: SongPiece | null = null;
     let why: 'saved' | null = null;
     if (n % REMEMBER_EVERY === 0 && learnIds.length >= REMEMBER_MIN) {
-      remember = pickRemember(slot);
+      remember = pickRemember(slot); // only a line a test can be made for; none: this slot is another card
       cand = remember;
     }
     if (!cand && n % QUIZ_EVERY === 0) {
+      const missedHit = pickMissed(slot);
+      if (missedHit) {
+        quizCand = missedHit.cand;
+        quizKind = missedHit.kind;
+        quizPiece = missedHit.piece;
+        cand = quizCand;
+      }
       // hearing (needs a video) and meaning (needs none) alternate; a kind with nothing to offer gives way to the other
       const kinds: ('hear' | 'meaning')[] = Math.floor(n / QUIZ_EVERY) % 2 === 1 ? ['hear', 'meaning'] : ['meaning', 'hear'];
       for (let q = 0; q < kinds.length && !cand; q++) {
@@ -685,6 +792,8 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
         cand = quizCand;
         if (cand) quizKind = kinds[q];
       }
+      // the word to blank is the one that needs it most (a miss first, then never asked, then asked longest ago)
+      if (quizCand && !quizPiece) quizPiece = quizWordByNeed(quizCand.words, wordQuiz, rand) ?? quizCand.blank;
     }
     if (!cand && n % SAVED_EVERY === 0 && savedList.length) {
       cand = pickByRank(savedList, slot, SMALL_GAP);
@@ -695,11 +804,12 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
     if (!cand) break;
 
     let choices: SongPiece[] | null = null;
-    if (remember) {
-      cards.push({ type: 'remember', slug: remember.slug, line: remember.line, answerPiece: remember.piece, key: remember.key });
+    const made = remember ? rememberChoices(remember.piece, remember.slug, videoHere.includes(remember.slug), wordsOf, glossesOf, rand) : null;
+    if (remember && made) {
+      cards.push({ type: 'remember', kind: made.kind, slug: remember.slug, line: remember.line, answerPiece: remember.piece, choices: made.choices, key: remember.key });
       reviewed.set(remember.wordId, 1e15 + slot);
-    } else if (quizKind && quizCand && (choices = quizChoicesFor(quizKind, quizCand, wordsOf, glossesOf, rand))) {
-      cards.push({ type: 'quiz', kind: quizKind, slug: cand.slug, line: cand.line, answerPiece: quizCand.blank, choices, key: cand.key });
+    } else if (quizKind && quizCand && quizPiece && (choices = quizChoicesFor(quizKind, quizCand.slug, quizPiece, wordsOf, glossesOf, rand))) {
+      cards.push({ type: 'quiz', kind: quizKind, slug: cand.slug, line: cand.line, answerPiece: quizPiece, choices, key: cand.key });
     } else {
       const card: LineCard = { type: 'line', slug: cand.slug, line: cand.line, key: cand.key };
       if (why) card.why = why;
@@ -725,9 +835,18 @@ export interface FeedState {
   review: Readonly<Record<number, number>>;
   recent: readonly string[];
   shown: number;
+  /** What earlier sessions and this one remember (reelsMemory); see `FeedOptions`. */
+  groupSeen: GroupSeen;
+  wordQuiz: WordQuiz;
+  /** Missed words not yet asked in a quiz slot (the ones asked are dropped after each batch). */
+  missedFirst: readonly number[];
 }
 
-export function createState(songs: SongsInput, knowledge: Knowledge, options?: Pick<FeedOptions, 'seed' | 'count' | 'video' | 'savedFrom' | 'review'>): FeedState {
+export function createState(
+  songs: SongsInput,
+  knowledge: Knowledge,
+  options?: Pick<FeedOptions, 'seed' | 'count' | 'video' | 'savedFrom' | 'review' | 'recent' | 'groupSeen' | 'wordQuiz' | 'missedFirst'>,
+): FeedState {
   const o = options ?? {};
   return {
     songs,
@@ -737,8 +856,11 @@ export function createState(songs: SongsInput, knowledge: Knowledge, options?: P
     video: o.video ?? [],
     savedFrom: o.savedFrom ?? {},
     review: o.review ?? {},
-    recent: [],
+    recent: o.recent ?? [],
     shown: 0,
+    groupSeen: o.groupSeen ?? new Map(),
+    wordQuiz: o.wordQuiz ?? new Map(),
+    missedFirst: o.missedFirst ?? [],
   };
 }
 
@@ -752,11 +874,16 @@ export function nextCards(state: FeedState): { cards: FeedCard[]; state: FeedSta
     video: state.video,
     savedFrom: state.savedFrom,
     review: state.review,
+    groupSeen: state.groupSeen,
+    wordQuiz: state.wordQuiz,
+    missedFirst: state.missedFirst,
   });
+  const asked = new Set(cards.flatMap((c) => (c.type === 'quiz' && c.answerPiece.wordId != null ? [c.answerPiece.wordId] : [])));
   return {
     cards,
     state: {
       ...state,
+      missedFirst: state.missedFirst.filter((id) => !asked.has(id)),
       seed: (state.seed + 0x9e3779b9) >>> 0,
       recent: [...state.recent, ...cards.map((c) => c.key)].slice(-60),
       shown: state.shown + cards.length,
