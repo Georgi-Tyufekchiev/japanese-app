@@ -107,3 +107,41 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
   step ad-hoc signs the app and the extension with their entitlements, so SideStore knows to register
   the group.
 - Widget changes can only be tried in an installed build: `expo prebuild` for iOS doesn't run on Windows.
+
+## Sentence of the day and Lyric of the day (plan, 21 Dec 2026)
+
+The learner asked for a sentence of the day and a lyric of the day, as widgets and in the app. Their choices: **two
+widgets**; the sentence **uses a word they are learning**; the lyric is **a saved song line** (a line they saved a word
+from in Reels); in the app, **a card on Today**. Both are new widget kinds in the existing extension (no new app
+extension, no new slot).
+
+**What each shows.**
+- *Sentence of the day*: a human Tatoeba sentence (never AI, never ✦) containing one My words word, picked by
+  `dailyRotation` over My words (the date alone decides, so the widget can show the next two days), the sentence from
+  `getWordExamples(wordId, 1)` (the best for this learner). Shows the sentence with the word marked, the word's reading
+  and meaning, and the sentence's English. Tap: the word's page (`kanjiapp:///words/<id>`). A word with no sentence is
+  skipped (the next in the rotation). No My words, or none with a sentence: the widget says so in one line, the Today
+  row is not shown.
+- *Lyric of the day*: a saved line whose `sourceKind` is `youtube` or `song`, picked by `dailyRotation` over those lines
+  (oldest first, so the order is stable). Shows the line with the saved word marked, the word's reading and meaning,
+  the song's title and artist, and the line's **human** translation when the song has one (LyricsTranslate / Color
+  Coded Lyrics, matched by the line's text; never the machine ✦ one), credited by site. Tap: Reels on that song,
+  starting at that line (`/reels?songId=N&at=<startMs>`). No saved song line: the widget shows the sentence of the
+  day instead, the Today row is not shown.
+- Lyrics stay device-local: the snapshot lives in the App Group container, never in a backup or sync.
+
+**Sizes.** Home Screen small (the line, the word marked; small type, up to 4 lines) and medium (adds reading, meaning,
+English, the song); Lock Screen rectangular (the line, 2 lines, then the word · meaning) and inline (the word ·
+meaning). No furigana in the widget (SwiftUI has no ruby): the marked word's reading is shown beside it.
+
+**Steps.**
+- **D1, data** (TypeScript, with `Snapshot.swift` decoding only): `utils/dailyLines.ts` (pure: the picks, the marked
+  range, the translation match), `services/dailyLines.ts` (reads My words, examples, saved lines, songs,
+  translations), `WidgetDay.sentence` and `WidgetDay.lyric` (optional; older snapshots decode without them, no version
+  bump), filled by `buildWidgetSnapshot` for each day. Tests on the pure part.
+- **D2, widgets** (SwiftUI, `KanjiWidgets.swift`): `SentenceOfTheDay` and `LyricOfTheDay` in the bundle, the sizes
+  above, links in `routes.test.ts`. Only the installed app can show them.
+- **D3, Today card + Reels `at`**: one quiet card on Today under the kanji of the day with the two rows (furigana on
+  every kanji, tap a word for its meaning, Hear for the sentence via `utils/speech.ts`, the lyric row opens Reels at
+  the line); `app/reels.tsx` takes `at` and starts on the first card of that line.
+- Then docs (this section to "built", the table at the top), version bump.
