@@ -24,7 +24,7 @@ export const TIMING_STEP_MS = 500;
 
 /** All in the video's clock (ms). */
 export interface ReelClip {
-  /** Where the clip starts (a short lead-in before the line) and ends. */
+  /** Where the clip starts (a short lead-in before the line) and ends (a little after it). */
   startMs: number;
   endMs: number;
   /** When the line itself starts, and how long the karaoke sweep takes (the line's own span, at most half a second a character). */
@@ -38,15 +38,14 @@ export function pieceChars(pieces: readonly { surface: string }[]): number {
 }
 
 /**
- * The clip of line `i`: `clipSpan` shifted by the song's offset. null for a line with no timing (plain lyrics) or a clip
- * under a second.
+ * The clip of line `i` (`clipSpan`, with the song's offset, inside the video) plus where the sweep runs. null for a line
+ * with no timing (plain lyrics) or a clip under a second.
  */
-export function reelClip(lines: readonly TimedLine[], i: number, offsetMs: number, chars: number): ReelClip | null {
-  const clip = clipSpan(lines, i);
+export function reelClip(lines: readonly TimedLine[], i: number, offsetMs: number, chars: number, videoMs?: number | null): ReelClip | null {
+  const clip = clipSpan(lines, i, offsetMs, videoMs);
   const line = lineSpan(lines, i);
   if (!clip || !line) return null;
-  const startMs = Math.max(0, clip.startMs + offsetMs);
-  const endMs = clip.endMs + offsetMs;
+  const { startMs, endMs } = clip;
   if (endMs - startMs < MIN_CLIP_MS) return null;
   const sweepMs = Math.max(1, Math.min(line.endMs - line.startMs, Math.max(2500, chars * 500)));
   return { startMs, endMs, lineStartMs: line.startMs + offsetMs, sweepMs };

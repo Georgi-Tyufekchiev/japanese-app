@@ -505,15 +505,23 @@ describe('clips and timing', () => {
     expect(lineSpan(song, 99)).toBeNull();
   });
 
-  it('clipSpan: lead, min and max', () => {
+  it('clipSpan: the whole line, 0.6 s before it and 0.8 s after it', () => {
     const s = ms(100, 1000, 20_000, 40_000, 41_000, 60_000);
-    expect(clipSpan(s, 0)).toEqual({ startMs: 0, endMs: 4000 }); // lead floored at zero; span too short, min 4 s
-    expect(clipSpan(s, 3)).toEqual({ startMs: 39_700, endMs: 43_700 }); // short span extended to min
-    expect(clipSpan(s, 1)).toEqual({ startMs: 700, endMs: 8700 }); // long span cut to max
-    expect(clipSpan(ms(10_000, 16_000), 0)).toEqual({ startMs: 9700, endMs: 16_000 }); // in range stays
-    expect(clipSpan(ms(10_000, 16_000), 0, { minMs: 1000, maxMs: 3000, leadMs: 0 })).toEqual({ startMs: 10_000, endMs: 13_000 });
-    expect(clipSpan(ms(50_000), 0, { leadMs: 0 })).toEqual({ startMs: 50_000, endMs: 56_000 }); // last line
+    expect(clipSpan(s, 0)).toEqual({ startMs: 0, endMs: 1800 }); // lead floored at zero
+    expect(clipSpan(s, 3)).toEqual({ startMs: 39_400, endMs: 41_800 });
+    expect(clipSpan(s, 1)).toEqual({ startMs: 400, endMs: 13_800 }); // an instrumental break: at most 12 s of line
+    expect(clipSpan(ms(10_000, 16_000), 0)).toEqual({ startMs: 9400, endMs: 16_800 });
+    expect(clipSpan(ms(50_000), 0)).toEqual({ startMs: 49_400, endMs: 56_800 }); // last line
     expect(clipSpan(song, 2)).toBeNull();
+  });
+
+  it('clipSpan: the offset is added once, and the clip stays inside the video', () => {
+    const s = ms(10_000, 16_000);
+    expect(clipSpan(s, 0, 2000)).toEqual({ startMs: 11_400, endMs: 18_800 });
+    expect(clipSpan(s, 0, -9800)).toEqual({ startMs: 0, endMs: 7000 });
+    expect(clipSpan(s, 0, 2000, 15_000)).toEqual({ startMs: 11_400, endMs: 15_000 });
+    expect(clipSpan(s, 0, 2000, 9000)).toEqual({ startMs: 9000, endMs: 9000 });
+    expect(clipSpan(s, 0, 2000, null)).toEqual({ startMs: 11_400, endMs: 18_800 });
   });
 
   it('lyric and video time are inverses', () => {
@@ -523,13 +531,13 @@ describe('clips and timing', () => {
     expect(videoTimeMs(lyricTimeMs(33_300, 700), 700)).toBe(33_300);
   });
 
-  it('autoOffsetMs: video longer than the song by 1.5-40 s, to a tenth of a second', () => {
+  it('autoOffsetMs: video longer than the song by 1.5-15 s, to a tenth of a second', () => {
     expect(autoOffsetMs(215_000, 200_000)).toBe(15_000);
     expect(autoOffsetMs(201_500, 200_000)).toBe(1500);
-    expect(autoOffsetMs(240_000, 200_000)).toBe(40_000);
+    expect(autoOffsetMs(216_000, 200_000)).toBeNull(); // too much to be only an intro
     expect(autoOffsetMs(213_340, 200_000)).toBe(13_300);
     expect(autoOffsetMs(201_000, 200_000)).toBeNull(); // too close
-    expect(autoOffsetMs(241_000, 200_000)).toBeNull(); // too long: another video
+    expect(autoOffsetMs(241_000, 200_000)).toBeNull(); // another video
     expect(autoOffsetMs(190_000, 200_000)).toBeNull();
     expect(autoOffsetMs(0, 200_000)).toBeNull(); // not loaded yet
     expect(autoOffsetMs(215_000, null)).toBeNull();

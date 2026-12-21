@@ -32,9 +32,9 @@ const lines = [
 describe('reelClip', () => {
   it('shifts the clip by the offset and keeps the line start for the sweep', () => {
     const c = reelClip(lines, 0, 2000, 10) as ReelClip;
-    // clipSpan: lead 300 ms before 10 s, 4 s at least: 9.7 s .. 13.7 s, then the offset
-    expect(c.startMs).toBe(11_700);
-    expect(c.endMs).toBe(16_000);
+    // clipSpan: the line is 10 s .. 14 s; offset 2 s, 0.6 s before, 0.8 s after
+    expect(c.startMs).toBe(11_400);
+    expect(c.endMs).toBe(16_800);
     expect(c.lineStartMs).toBe(12_000);
     // the line's own span is 4 s; 10 characters take 5 s at most, 2.5 s at least: the span wins
     expect(c.sweepMs).toBe(4000);
@@ -61,6 +61,10 @@ describe('reelClip', () => {
 });
 
 describe('offsets', () => {
+  it('does not trust a long difference: the extra may be an outro or another cut', () => {
+    expect(effectiveOffsetMs(null, 222, 200)).toBe(0);
+  });
+
   it('uses the stored offset, else the one the video length suggests, else none', () => {
     expect(effectiveOffsetMs(1500, 250, 200)).toBe(1500);
     expect(effectiveOffsetMs(null, 212.04, 200)).toBe(12_000);

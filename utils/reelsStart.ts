@@ -15,8 +15,7 @@ const SLACK_MS = 500;
 /** The time `ReelsScreen` would keep for line `i`: the clip's start on the video clock (`videoOffsetMs` set), else the line's time. */
 export function savedStartMs(lines: readonly FeedLine[], i: number, videoOffsetMs: number | null): number | null {
   if (videoOffsetMs !== null) {
-    const clip = clipSpan(lines, i);
-    return clip ? Math.max(0, clip.startMs + videoOffsetMs) : null;
+    return clipSpan(lines, i, videoOffsetMs)?.startMs ?? null;
   }
   return lineSpan(lines, i)?.startMs ?? null;
 }

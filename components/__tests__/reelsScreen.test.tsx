@@ -246,8 +246,8 @@ describe('Reels screen', () => {
   it('seeks to the clip and plays when a card settles; the poster leaves when the player plays; the clip ends in a pause and a meet', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
-    // clip of line 0: 300 ms lead-in before 10 s, 5 s long (to the next line)
-    expect(sent()).toEqual(expect.arrayContaining(['window.kp&&window.kp.seek(9.7);true;', 'window.kp&&window.kp.play();true;']));
+    // clip of line 0: 600 ms before 10 s, to 800 ms after the next line starts
+    expect(sent()).toEqual(expect.arrayContaining(['window.kp&&window.kp.seek(9.4);true;', 'window.kp&&window.kp.play();true;']));
     const poster = () => all(root, (n) => n.type === 'Image')[0];
     expect(poster()).toBeDefined();
 
@@ -260,7 +260,7 @@ describe('Reels screen', () => {
     await send(root, { t: 'time', ms: 14_800 });
     expect(sent()).toEqual([]);
     now += 400;
-    await send(root, { t: 'time', ms: 15_100 });
+    await send(root, { t: 'time', ms: 15_900 });
     expect(sent()).toContain('window.kp&&window.kp.pause();true;');
     await flush();
     // the saved word of the line (2) is met again, once
@@ -290,7 +290,7 @@ describe('Reels screen', () => {
     await wait(230);
     await press(root, 'Save');
     await flush();
-    expect(songs.saveSongWord).toHaveBeenCalledWith({ songId: 1, wordId: 1, lineText: 'ほし ひかり うた', startMs: 9700, endMs: 15_000 });
+    expect(songs.saveSongWord).toHaveBeenCalledWith({ songId: 1, wordId: 1, lineText: 'ほし ひかり うた', startMs: 9400, endMs: 15_800 });
     expect(wordStates.getWordKnowledge.mock.calls.length).toBeGreaterThan(1); // knowledge was read again after the save
     expect(texts(root)).toEqual(expect.arrayContaining(['Saved', 'Undo']));
     await press(root, 'Undo');
@@ -373,7 +373,7 @@ describe('Reels screen', () => {
     await flush();
     expect(songs.setSongOffset).toHaveBeenCalledWith(1, 500);
     expect(texts(root)).toContain('+0.5 s');
-    expect(sent()).toContain('window.kp&&window.kp.seek(10.2);true;');
+    expect(sent()).toContain('window.kp&&window.kp.seek(9.9);true;');
   });
 
   it('Sound mutes and unmutes the player', async () => {
@@ -431,14 +431,14 @@ describe('Reels screen', () => {
     injectJavaScript.mockClear();
     await send(root, { t: 'duration', sec: 42 }); // the song is 30 s: 12 s of intro
     expect(texts(root)).toContain('Timing adjusted +12.0 s. Fix it in Timing');
-    expect(sent()).toContain('window.kp&&window.kp.seek(21.7);true;');
+    expect(sent()).toContain('window.kp&&window.kp.seek(21.4);true;');
   });
 
   it('a stored offset is used as it is', async () => {
     songImport.loadReelSong.mockResolvedValue({ ...reelSong(VIDEO), offsetMs: 2000 });
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
-    expect(sent()).toContain('window.kp&&window.kp.seek(11.7);true;');
+    expect(sent()).toContain('window.kp&&window.kp.seek(11.4);true;');
   });
 
   it('the thumbnail cover goes when the player plays (and a tap on the card then pauses and resumes it)', async () => {
@@ -1005,8 +1005,8 @@ describe('Reels timing and insets', () => {
     now += 900;
     await send(root, { t: 'time', ms: 10_400 });
     injectJavaScript.mockClear();
-    now += 4300;
-    await send(root, { t: 'time', ms: 14_800 }); // the clip ends at 15 000: 200 ms to go, no further report
+    now += 5100;
+    await send(root, { t: 'time', ms: 15_600 }); // the clip ends at 15 800: 200 ms to go, no further report
     expect(sent()).not.toContain('window.kp&&window.kp.pause();true;');
     await wait(260);
     expect(sent()).toContain('window.kp&&window.kp.pause();true;');

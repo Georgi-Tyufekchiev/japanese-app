@@ -361,7 +361,8 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     const card = live.current.cards[i];
     const song = songOf(i);
     if (!card || !song || !song.videoId) return null;
-    return reelClip(song.lines, card.line.i, offsetOf(song), pieceChars(card.line.pieces));
+    const sec = live.current.durations[song.videoId];
+    return reelClip(song.lines, card.line.i, offsetOf(song), pieceChars(card.line.pieces), sec ? sec * 1000 : null);
   };
 
   const showToast = (text: string, undo?: () => void, tone?: 'amber') => {
