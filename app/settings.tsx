@@ -512,6 +512,11 @@ export default function SettingsScreen() {
           Foundation) and Minna no Nihongo, written in our own words.
         </Text>
       </Card>
+      <Card>
+        <SettingRow name="Video test" onPress={() => router.navigate('/video-test')}>
+          <ChevronRight color={colors.textSecondary} size={IconSize.md} />
+        </SettingRow>
+      </Card>
       <ReviewSettingsSheet visible={reviewSettingsOpen} onClose={() => setReviewSettingsOpen(false)} />
     </ScrollView>
   );
