@@ -14,6 +14,9 @@ interface WordBubbleProps {
   knowledge: WordKnowledge;
   /** How often the saved word has been met again, 0..3. */
   pips: number;
+  /** The three pips just filled: they pulse. */
+  pulse?: boolean;
+  reduceMotion?: boolean;
   /** The word's place on the screen (window coordinates). */
   anchor: Rect;
   screen: Size;
@@ -28,7 +31,7 @@ interface WordBubbleProps {
  * The bubble over a tapped word: the word with furigana, its gloss, Save (or "Saved ✓" with its three pips), Hear it and
  * "I know this". Placed above the word (below when there is no room), clear of the rail.
  */
-export function WordBubble({ piece, knowledge, pips, anchor, screen, topInset, bottomInset, onSave, onHear, onKnow }: WordBubbleProps) {
+export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor, screen, topInset, bottomInset, onSave, onHear, onKnow }: WordBubbleProps) {
   const [size, setSize] = useState<Size | null>(null);
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -64,7 +67,7 @@ export function WordBubble({ piece, knowledge, pips, anchor, screen, topInset, b
           {piece.gloss}
         </Text>
       ) : null}
-      {saved ? <Pips count={pips} /> : null}
+      {saved ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} /> : null}
       <View style={styles.actions}>
         {known ? (
           <View style={[styles.button, styles.disabled]} accessibilityRole="text">

@@ -36,7 +36,7 @@ const DOT = 3;
 const DOT_GAP = 3;
 
 /** The amber bar or the dotted sage line under a word (clipped to the word's width, so any word fits). */
-function UnderlineBar({ kind, chars, fontSize }: { kind: Underline; chars: number; fontSize: number }) {
+export function UnderlineBar({ kind, chars, fontSize }: { kind: Underline; chars: number; fontSize: number }) {
   if (kind === 'none') return <View style={styles.bar} />;
   if (kind === 'new') return <View style={[styles.bar, styles.barNew]} />;
   const count = Math.ceil((Math.max(1, chars) * fontSize) / (DOT + DOT_GAP)) + 2;
@@ -50,10 +50,11 @@ function UnderlineBar({ kind, chars, fontSize }: { kind: Underline; chars: numbe
 }
 
 /** One piece: furigana over its base (per part), the underline under it. Never breaks inside. */
-function PieceBody({ piece, kind, furigana, fontSize }: { piece: SongPiece; kind: Underline; furigana: boolean; fontSize: number }) {
+function PieceBody({ piece, kind, furigana, reserve, fontSize }: { piece: SongPiece; kind: Underline; furigana: boolean; reserve: boolean; fontSize: number }) {
   const readingSize = Math.max(Type.xs, Math.round(fontSize * 0.42));
   const parts = piece.furigana.length > 0 ? piece.furigana : [{ text: piece.surface, reading: null }];
-  const anyReading = furigana && parts.some((p) => p.reading);
+  // Every piece of a line with furigana keeps the row for it, so the letters of all the pieces stand on one line.
+  const anyReading = reserve;
   return (
     <View style={styles.pieceBody}>
       <View style={styles.units}>
@@ -83,17 +84,19 @@ interface PieceViewProps {
   index: number;
   kind: Underline;
   furigana: boolean;
+  /** Some piece of the line has a reading to show (so every piece keeps the row for it). */
+  reserve: boolean;
   explain: boolean;
   fontSize: number;
   opacity: Animated.AnimatedInterpolation<number> | number;
   onWordPress: (tap: WordTap) => void;
 }
 
-function PieceView({ piece, index, kind, furigana, explain, fontSize, opacity, onWordPress }: PieceViewProps) {
+function PieceView({ piece, index, kind, furigana, reserve, explain, fontSize, opacity, onWordPress }: PieceViewProps) {
   const node = useRef<MeasurableNode | null>(null);
   const isWord = piece.kind === 'word' && piece.wordId != null;
   const gloss = explain && (piece.kind === 'word' || piece.kind === 'grammar') ? glossLabel(piece.gloss) : '';
-  const body = <PieceBody piece={piece} kind={kind} furigana={furigana} fontSize={fontSize} />;
+  const body = <PieceBody piece={piece} kind={kind} furigana={furigana} reserve={reserve} fontSize={fontSize} />;
   return (
     <Animated.View style={[styles.piece, { opacity }]}>
       {isWord ? (
@@ -139,6 +142,7 @@ export const LyricLine = memo(function LyricLine({ pieces, text, knowledge, furi
     );
   }
   const windows = pieceWindows(pieces);
+  const reserve = furigana && pieces.some((p) => p.furigana.some((part) => part.reading));
   return (
     <View style={styles.line}>
       {pieces.map((piece, n) => {
@@ -153,6 +157,7 @@ export const LyricLine = memo(function LyricLine({ pieces, text, knowledge, furi
             index={n}
             kind={underlineOf(piece, knowledge)}
             furigana={furigana}
+            reserve={reserve}
             explain={explain}
             fontSize={fontSize}
             opacity={opacity}

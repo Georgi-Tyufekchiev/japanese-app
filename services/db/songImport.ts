@@ -127,7 +127,8 @@ export interface ReelSong extends FeedSong {
   durationSec: number;
   synced: boolean;
   videoId: string | null;
-  offsetMs: number;
+  /** The learner's stored offset; null: never set. */
+  offsetMs: number | null;
   listId: number | null;
   lines: readonly FeedLine[];
 }

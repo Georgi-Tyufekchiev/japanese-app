@@ -1,4 +1,4 @@
-import type { FeedCard, FeedLine, SongPiece, WordKnowledge } from '../reelsFeed';
+import type { FeedLine, SongPiece, WordKnowledge } from '../reelsFeed';
 import {
   SWEEP_DIM,
   VIDEO_OVERSCAN,
@@ -6,7 +6,6 @@ import {
   glossLabel,
   hashOf,
   hslToHex,
-  lineCards,
   lineStatus,
   lyricFontSize,
   newWordIds,
@@ -131,16 +130,6 @@ describe('the screen', () => {
     expect(songTitleOnly('Invented', 'Invented - Song')).toBe('Song');
     expect(songTitleOnly('Invented', 'Song')).toBe('Song');
     expect(songTitleOnly('', 'A - B')).toBe('A - B');
-  });
-
-  it('keeps only line cards (R5)', () => {
-    const l = line([piece(1)]);
-    const cards: FeedCard[] = [
-      { type: 'line', slug: 'a', line: l, key: 'a:0' },
-      { type: 'remember', slug: 'a', line: l, answerPiece: piece(1), key: 'a:0' },
-      { type: 'quiz', kind: 'hear', slug: 'a', line: l, answerPiece: piece(1), choices: [piece(1), piece(2), piece(3)], key: 'a:0' },
-    ];
-    expect(lineCards(cards).map((c) => c.type)).toEqual(['line']);
   });
 });
 

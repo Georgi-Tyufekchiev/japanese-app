@@ -32,3 +32,16 @@ export const LYRIC_SHADOW = {
   textShadowOffset: { width: 0, height: 2 },
   textShadowRadius: 10,
 } as const;
+
+/** The tints behind a highlighted word (a quiz's word, a Remember card's word) and the dark pills of the quiz choices. */
+export const Tint = {
+  amber: 'rgba(255,178,36,0.28)',
+  amberSlot: 'rgba(255,178,36,0.32)',
+  sage: 'rgba(61,214,140,0.2)',
+  sageGlow: 'rgba(61,214,140,0.9)',
+  pill: 'rgba(20,18,30,0.94)',
+  pillBorder: 'rgba(255,255,255,0.3)',
+} as const;
+
+/** A choice and a button under a quiz are at least this tall (above the 44 minimum: the quiz is played by thumb). */
+export const CHOICE_HEIGHT = 56;

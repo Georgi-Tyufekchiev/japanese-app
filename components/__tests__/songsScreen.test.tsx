@@ -82,7 +82,7 @@ const song = (over: Partial<Song>): Song => ({
   linesJson: null,
   dictVersion: null,
   videoId: 'dQw4w9WgXcQ',
-  offsetMs: 0,
+  offsetMs: null,
   listId: null,
   addedAt: '2026-12-21T00:00:00.000Z',
   ...over,

@@ -88,6 +88,16 @@ export async function isMyWord(wordId: number): Promise<boolean> {
   return row !== null;
 }
 
+/** Which of these words are in My words (a word with a card but not in My words is not). */
+export async function myWordIdsAmong(wordIds: readonly number[]): Promise<Set<number>> {
+  if (wordIds.length === 0) return new Set();
+  const rows = await getDatabase().getAllAsync<{ word_id: number }>(
+    'SELECT m.word_id FROM json_each(?) j JOIN my_words m ON m.word_id = j.value',
+    JSON.stringify([...new Set(wordIds)]),
+  );
+  return new Set(rows.map((row) => row.word_id));
+}
+
 /** How many words a list has that are not in My words yet. */
 export async function countListWordsNotMine(listId: number): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(

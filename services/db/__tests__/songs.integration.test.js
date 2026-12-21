@@ -36,7 +36,7 @@ describeIfBuilt('songs', () => {
     expect(await songs.addSong(NEW_SONG, at)).toBe(id);
     const second = await songs.addSong({ ...NEW_SONG, lrclibId: 77, title: 'Second', synced: false, lrc: null }, new Date(2026, 11, 22));
     expect((await songs.listSongs()).map((s) => s.id)).toEqual([second, id]);
-    expect(await songs.getSong(id)).toMatchObject({ artist: 'Test Band', title: 'Blue Moon Road', synced: true, videoId: null, offsetMs: 0, listId: null, linesJson: null });
+    expect(await songs.getSong(id)).toMatchObject({ artist: 'Test Band', title: 'Blue Moon Road', synced: true, videoId: null, offsetMs: null, listId: null, linesJson: null });
 
     await songs.setSongVideo(id, 'abcDEF12345');
     await songs.setSongOffset(id, -350);
@@ -44,6 +44,11 @@ describeIfBuilt('songs', () => {
     expect(await songs.getSong(id)).toMatchObject({ videoId: 'abcDEF12345', offsetMs: -350, linesJson: '[{"t":1}]', dictVersion: 'v1' });
     await songs.setSongVideo(id, null);
     expect((await songs.getSong(id)).videoId).toBeNull();
+    // 0 is a real offset, not "unset"; null puts it back to unset
+    await songs.setSongOffset(id, 0);
+    expect((await songs.getSong(id)).offsetMs).toBe(0);
+    await songs.setSongOffset(id, null);
+    expect((await songs.getSong(id)).offsetMs).toBeNull();
 
     await songs.deleteSong(id);
     expect(await songs.getSong(id)).toBeNull();
@@ -76,6 +81,8 @@ describeIfBuilt('songs', () => {
     expect(receipt.savedLineKey).toEqual(expect.any(String));
 
     expect(await myWords.isMyWord(tsuki.id)).toBe(true);
+    expect([...(await myWords.myWordIdsAmong([tsuki.id, 999_999_999]))]).toEqual([tsuki.id]);
+    expect((await myWords.myWordIdsAmong([])).size).toBe(0);
     const song = await songs.getSong(id);
     expect(song.listId).toBe(receipt.listId);
     expect(await queries.getCustomList(song.listId)).toMatchObject({ name: 'Test Band · Blue Moon Road' });

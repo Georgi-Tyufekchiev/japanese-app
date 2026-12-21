@@ -57,9 +57,9 @@ export function lyricSpan(lines: readonly TimedLine[], i: number): Span | null {
   return lineSpan(lines, i);
 }
 
-/** The offset in use: the one the learner stored (anything but 0), else the one the video's length suggests, else 0. */
-export function effectiveOffsetMs(storedMs: number, videoDurationSec: number | null | undefined, songDurationSec: number): number {
-  if (storedMs !== 0) return storedMs;
+/** The offset in use: the one the learner stored (0 included; null is "never set"), else the one the video's length suggests, else 0. */
+export function effectiveOffsetMs(storedMs: number | null | undefined, videoDurationSec: number | null | undefined, songDurationSec: number): number {
+  if (storedMs != null) return storedMs;
   if (!videoDurationSec || videoDurationSec <= 0) return 0;
   return autoOffsetMs(videoDurationSec * 1000, songDurationSec * 1000) ?? 0;
 }
@@ -144,6 +144,23 @@ export function playStep(prev: PlayState, event: PlayEvent): PlayStep {
       return same;
     }
   }
+}
+
+/**
+ * How long until the clip ends when the player reported `videoMs` (at normal speed): the pause is timed from this, so it
+ * lands at the clip's end and not up to a report later. 0 when the clip is over already.
+ */
+export function msUntilClipEnd(videoMs: number, clip: ReelClip): number {
+  return Math.max(0, Math.round(clip.endMs - videoMs));
+}
+
+/** The pause is timed only when the clip ends within this long (the player reports every 250 ms, so a report always comes first otherwise: a stalled video is not paused early). */
+export const END_TIMER_WINDOW_MS = 600;
+
+/** The delay of the pause timer set from a report at `videoMs`, or null when the clip ends later than the window (the next report sets it). */
+export function endTimerDelay(videoMs: number, clip: ReelClip): number | null {
+  const wait = msUntilClipEnd(videoMs, clip);
+  return wait <= END_TIMER_WINDOW_MS ? wait : null;
 }
 
 /** The poster of the card leaves once the video is really playing (and stays away when the clip has ended on its last frame). */

@@ -22,7 +22,7 @@ async function ensureTables(): Promise<void> {
        lines_json   TEXT,
        dict_version TEXT,
        video_id     TEXT,
-       offset_ms    INTEGER NOT NULL DEFAULT 0,
+       offset_ms    INTEGER,
        list_id      INTEGER,
        added_at     TEXT NOT NULL
      );
@@ -41,7 +41,7 @@ interface SongRow {
   lines_json: string | null;
   dict_version: string | null;
   video_id: string | null;
-  offset_ms: number;
+  offset_ms: number | null;
   list_id: number | null;
   added_at: string;
 }
@@ -60,7 +60,8 @@ export interface Song {
   dictVersion: string | null;
   /** The YouTube video id, or null for "No video". */
   videoId: string | null;
-  offsetMs: number;
+  /** What the learner set with Timing (0 is a real choice); null: never set, so the video's length may suggest one. */
+  offsetMs: number | null;
   /** The list "Artist · Title" saved words go to; null until the first save. */
   listId: number | null;
   addedAt: string;
@@ -137,10 +138,10 @@ export async function setSongVideo(id: number, videoId: string | null): Promise<
   await getDatabase().runAsync('UPDATE songs SET video_id = ? WHERE id = ?', videoId, id);
 }
 
-/** How far the lyrics are shifted against the video (the Timing button), in milliseconds. */
-export async function setSongOffset(id: number, offsetMs: number): Promise<void> {
+/** How far the lyrics are shifted against the video (the Timing button), in milliseconds; null puts it back to unset. */
+export async function setSongOffset(id: number, offsetMs: number | null): Promise<void> {
   await ensureTables();
-  await getDatabase().runAsync('UPDATE songs SET offset_ms = ? WHERE id = ?', Math.round(offsetMs), id);
+  await getDatabase().runAsync('UPDATE songs SET offset_ms = ? WHERE id = ?', offsetMs === null ? null : Math.round(offsetMs), id);
 }
 
 /** The broken-down lines, with the dictionary version they were made with (redone when `dict.db` changes). */

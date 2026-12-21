@@ -1,8 +1,8 @@
-import { isBarrable, knowledgeOf, newCount, type FeedCard, type FeedLine, type Knowledge, type LineCard, type SongPiece } from './reelsFeed';
+import { isBarrable, knowledgeOf, newCount, type FeedLine, type Knowledge, type SongPiece } from './reelsFeed';
 
 /**
  * Layout and display rules of the lyric reels that need no React: the word bubble's place, the karaoke windows of the
- * pieces, the colours of a song without a video, the status line and which cards R5 shows.
+ * pieces, the colours of a song without a video and the status line.
  */
 
 // ---- the word bubble ----
@@ -140,17 +140,6 @@ export function lyricFontSize(screenWidth: number): number {
 export function songTitleOnly(artist: string, title: string): string {
   const prefix = `${artist} - `;
   return artist && title.startsWith(prefix) ? title.slice(prefix.length) : title;
-}
-
-// ---- the card list (R5 shows line cards only) ----
-
-/** The cards R5 can show. Quiz and Remember cards come with R6. */
-export function isLineCard(card: FeedCard): card is LineCard {
-  return card.type === 'line';
-}
-
-export function lineCards(cards: readonly FeedCard[]): LineCard[] {
-  return cards.filter(isLineCard);
 }
 
 // ---- the colours of a song without a video ----

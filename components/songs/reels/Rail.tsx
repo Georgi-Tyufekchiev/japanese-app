@@ -67,7 +67,11 @@ function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, re
   );
 }
 
+/** What the card on screen is: a quiz has only Replay, Timing and Sound; a Remember card has no line tools. */
+export type RailMode = 'line' | 'quiz' | 'remember';
+
 interface RailProps {
+  mode: RailMode;
   bottomInset: number;
   explain: boolean;
   onExplain: () => void;
@@ -101,26 +105,37 @@ export function Rail(props: RailProps) {
         style={styles.scrim}
       />
       <View style={[styles.rail, { bottom: props.bottomInset + 76 }]} pointerEvents="box-none">
-        <RailButton Icon={Languages} label="Explain" onPress={props.onExplain} active={props.explain} accessibilityLabel={props.explain ? 'Explain, on' : 'Explain'} />
-        <RailButton
-          Icon={BookMarked}
-          label="Words"
-          onPress={props.onWords}
-          badge={props.wordsCount}
-          bumpKey={props.wordsBump}
-          reduceMotion={props.reduceMotion}
-          buttonRef={props.wordsRef}
-          accessibilityLabel={props.wordsCount > 0 ? `Words, ${props.wordsCount} saved` : 'Words'}
-        />
-        <RailButton
-          Icon={ListPlus}
-          label={props.savedAll ? 'Saved all' : 'Save all'}
-          onPress={props.onSaveAll}
-          active={false}
-          disabled={props.saveAllDisabled}
-          tint={props.savedAll ? R.sageText : undefined}
-          accessibilityLabel={props.savedAll ? 'Saved all, tap to take back' : 'Save all new words'}
-        />
+        {props.mode !== 'quiz' ? (
+          <>
+            <RailButton
+              Icon={Languages}
+              label="Explain"
+              onPress={props.onExplain}
+              active={props.explain}
+              disabled={props.mode !== 'line'}
+              accessibilityLabel={props.explain ? 'Explain, on' : 'Explain'}
+            />
+            <RailButton
+              Icon={BookMarked}
+              label="Words"
+              onPress={props.onWords}
+              badge={props.wordsCount}
+              bumpKey={props.wordsBump}
+              reduceMotion={props.reduceMotion}
+              buttonRef={props.wordsRef}
+              accessibilityLabel={props.wordsCount > 0 ? `Words, ${props.wordsCount} saved` : 'Words'}
+            />
+            <RailButton
+              Icon={ListPlus}
+              label={props.savedAll ? 'Saved all' : 'Save all'}
+              onPress={props.onSaveAll}
+              active={false}
+              disabled={props.mode !== 'line' || props.saveAllDisabled}
+              tint={props.savedAll ? R.sageText : undefined}
+              accessibilityLabel={props.savedAll ? 'Saved all, tap to take back' : 'Save all new words'}
+            />
+          </>
+        ) : null}
         <RailButton Icon={RotateCcw} label="Replay" onPress={props.onReplay} />
         <RailButton Icon={Clock} label="Timing" onPress={props.onTiming} />
         <RailButton

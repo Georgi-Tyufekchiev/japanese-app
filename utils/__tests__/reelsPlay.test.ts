@@ -5,7 +5,9 @@ import {
   SEEK_GRACE_MS,
   classifyTap,
   effectiveOffsetMs,
+  endTimerDelay,
   formatOffset,
+  msUntilClipEnd,
   nudgeOffsetMs,
   offsetForLineNow,
   pieceChars,
@@ -61,10 +63,12 @@ describe('reelClip', () => {
 describe('offsets', () => {
   it('uses the stored offset, else the one the video length suggests, else none', () => {
     expect(effectiveOffsetMs(1500, 250, 200)).toBe(1500);
-    expect(effectiveOffsetMs(0, 212.04, 200)).toBe(12_000);
-    expect(effectiveOffsetMs(0, null, 200)).toBe(0);
-    expect(effectiveOffsetMs(0, 200.5, 200)).toBe(0); // under 1.5 s longer: not an intro
-    expect(effectiveOffsetMs(0, 300, 200)).toBe(0); // over 40 s longer: another video
+    expect(effectiveOffsetMs(null, 212.04, 200)).toBe(12_000);
+    expect(effectiveOffsetMs(undefined, 212.04, 200)).toBe(12_000);
+    expect(effectiveOffsetMs(null, null, 200)).toBe(0);
+    expect(effectiveOffsetMs(null, 200.5, 200)).toBe(0); // under 1.5 s longer: not an intro
+    expect(effectiveOffsetMs(null, 300, 200)).toBe(0); // over 40 s longer: another video
+    expect(effectiveOffsetMs(0, 212.04, 200)).toBe(0); // the learner chose 0: the video's length is not asked
   });
 
   it('"This line is now" puts the line start at the video time, in tenths of a second', () => {
@@ -154,6 +158,23 @@ describe('playStep: swipe, seek, play, clip end, pause', () => {
     expect(playStep(IDLE_PLAY, { type: 'time', ms: 1, now: 5, clip: null }).state).toBe(IDLE_PLAY);
     const ended = run([{ type: 'state', state: 'playing' }, start(0), time(20_300, 800), time(24_100, 900)]).state;
     expect(run([time(30_000, 2000)], ended).pauses).toBe(0);
+  });
+});
+
+describe('msUntilClipEnd', () => {
+  const clip = { startMs: 9700, endMs: 15_000, lineStartMs: 10_000, sweepMs: 3000 };
+  it('is the time from the last report to the clip end, never below 0', () => {
+    expect(msUntilClipEnd(14_800, clip)).toBe(200);
+    expect(msUntilClipEnd(10_000, clip)).toBe(5000);
+    expect(msUntilClipEnd(15_000, clip)).toBe(0);
+    expect(msUntilClipEnd(16_200, clip)).toBe(0);
+  });
+
+  it('sets the pause timer only when the end is near, so a stalled video is not paused early', () => {
+    expect(endTimerDelay(14_800, clip)).toBe(200);
+    expect(endTimerDelay(14_400, clip)).toBe(600);
+    expect(endTimerDelay(14_399, clip)).toBeNull();
+    expect(endTimerDelay(15_300, clip)).toBe(0);
   });
 });
 
