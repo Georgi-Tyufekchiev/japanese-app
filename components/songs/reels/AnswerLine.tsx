@@ -1,42 +1,37 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, Type } from '@/constants/theme';
 import { knowledgeOf, type FuriganaPart, type Knowledge, type SongPiece } from '@/utils/reelsFeed';
 import { isAnswerPiece } from '@/utils/reelsQuiz';
+import { pieceWindows, SWEEP_DIM } from '@/utils/reelsView';
 
 import { UnderlineBar } from './LyricLine';
 import { LYRIC_SHADOW, R, TEXT_SHADOW, Tint } from './palette';
 
 /**
- * How the line of a quiz or a Remember card shows its word:
- *   blank: the word is an amber box on the baseline (a hearing quiz); once answered, the word drops into it in sage;
- *   highlight: the word stands out (a meaning quiz), amber when new, sage when saved;
- *   target: a saved word, white with a sage glow and dotted line (a Remember card); its furigana waits for the answer.
+ * How the line of a quiz or Remember card shows its word (docs/songs.md 13.2):
+ *   blank: the word is an amber box on the baseline (a hearing question); after a wrong pick (`hint`) the word stands in
+ *     it in amber and lights up as the sweep reaches it (no sweep under Reduce Motion: it just shows);
+ *   highlight: the word stands out (a meaning question), amber when new, sage when saved.
+ * Once the right word is picked the card is a plain line card (LyricLine), not this.
  */
-export type AnswerMode = 'blank' | 'highlight' | 'target';
+export type AnswerMode = 'blank' | 'highlight';
 
 interface AnswerLineProps {
   pieces: readonly SongPiece[];
   answer: SongPiece;
   mode: AnswerMode;
-  /** Answered (quiz) or shown (Remember). */
-  settled: boolean;
+  /** A wrong pick was made: the answer shows in the blank. */
+  hint: boolean;
+  /** 0 → 1 while the clip plays (the pieces brighten one by one); null: none. */
+  sweep: Animated.Value | null;
   knowledge: Knowledge;
   furigana: boolean;
   fontSize: number;
-  reduceMotion: boolean;
 }
 
 const partsOf = (piece: SongPiece): FuriganaPart[] => (piece.furigana.length > 0 ? piece.furigana : [{ text: piece.surface, reading: null }]);
-
-/** Does this piece show its readings? Every piece when the learner's furigana is on; the answer's own rule decides for the answer. */
-function readingsShown(piece: SongPiece, answer: SongPiece, mode: AnswerMode, settled: boolean, furigana: boolean): boolean {
-  if (!isAnswerPiece(piece, answer)) return furigana;
-  if (mode === 'blank') return settled;
-  if (mode === 'highlight') return true;
-  return settled;
-}
 
 /** The letters of a piece with their readings over them (a row of readings is kept when `reserve`, so all pieces stand level). */
 function Glyphs({ piece, readings, reserve, fontSize, color, shadow }: { piece: SongPiece; readings: boolean; reserve: boolean; fontSize: number; color: string; shadow: object }) {
@@ -59,35 +54,33 @@ function Glyphs({ piece, readings, reserve, fontSize, color, shadow }: { piece: 
   );
 }
 
-/** The word in its box after the answer: it drops in from above (no drop under Reduce Motion). */
-function Dropped({ children, reduceMotion }: { children: ReactNode; reduceMotion: boolean }) {
-  const [drop] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
-  useEffect(() => {
-    if (reduceMotion) return;
-    const animation = Animated.timing(drop, { toValue: 1, duration: 480, easing: Easing.out(Easing.back(1.6)), useNativeDriver: true });
-    animation.start();
-    return () => animation.stop();
-  }, [drop, reduceMotion]);
-  const translateY = drop.interpolate({ inputRange: [0, 1], outputRange: [-46, 0] });
-  return <Animated.View style={{ opacity: drop, transform: [{ translateY }] }}>{children}</Animated.View>;
+/** One piece's place in the line: its opacity follows the sweep over its share of the line. */
+function Lit({ sweep, start, end, from, children }: { sweep: Animated.Value | null; start: number; end: number; from: number; children: ReactNode }) {
+  if (!sweep) return <View style={styles.piece}>{children}</View>;
+  const opacity = sweep.interpolate({ inputRange: [start, Math.max(end, start + 0.0001)], outputRange: [from, 1], extrapolate: 'clamp' });
+  return <Animated.View style={[styles.piece, { opacity }]}>{children}</Animated.View>;
 }
 
-export function AnswerLine({ pieces, answer, mode, settled, knowledge, furigana, fontSize, reduceMotion }: AnswerLineProps) {
-  const reserve = pieces.some((p) => readingsShown(p, answer, mode, settled, furigana) && partsOf(p).some((part) => part.reading));
+export function AnswerLine({ pieces, answer, mode, hint, sweep, knowledge, furigana, fontSize }: AnswerLineProps) {
+  // The answer's readings show when it does (a meaning question, or the word lit); the others by the learner's setting.
+  const answerReadings = mode === 'highlight' || hint;
+  const reserve = pieces.some((p) => (isAnswerPiece(p, answer) ? answerReadings : furigana) && partsOf(p).some((part) => part.reading));
+  const windows = pieceWindows(pieces);
   const bar = <View style={styles.bar} />;
   return (
     <View style={styles.line}>
       {pieces.map((piece, n) => {
+        const w = windows[n];
         if (!isAnswerPiece(piece, answer)) {
           return (
-            <View key={n} style={styles.piece}>
+            <Lit key={n} sweep={sweep} start={w.start} end={w.end} from={SWEEP_DIM}>
               <Glyphs piece={piece} readings={furigana} reserve={reserve} fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
               {bar}
-            </View>
+            </Lit>
           );
         }
         const chars = Math.max(1, Array.from(piece.surface).length);
-        if (mode === 'blank' && !settled) {
+        if (mode === 'blank' && !hint) {
           const readingSize = Math.max(Type.xs, Math.round(fontSize * 0.42));
           return (
             <View key={n} style={styles.piece} accessible accessibilityLabel="blank">
@@ -99,27 +92,17 @@ export function AnswerLine({ pieces, answer, mode, settled, knowledge, furigana,
         }
         if (mode === 'blank') {
           return (
-            <Dropped key={n} reduceMotion={reduceMotion}>
-              <View style={styles.piece}>
-                <Glyphs piece={piece} readings reserve={reserve} fontSize={fontSize} color={R.sageText} shadow={LYRIC_SHADOW} />
-                <View style={[styles.bar, styles.barSage]} />
-              </View>
-            </Dropped>
+            <Lit key={n} sweep={sweep} start={w.start} end={w.end} from={0.25}>
+              <Glyphs piece={piece} readings reserve={reserve} fontSize={fontSize} color={R.amberText} shadow={LYRIC_SHADOW} />
+              <View style={[styles.bar, styles.barAmber]} />
+            </Lit>
           );
         }
-        if (mode === 'highlight') {
-          const saved = knowledgeOf(knowledge, piece.wordId as number) === 'learning';
-          return (
-            <View key={n} style={[styles.piece, styles.highlight, { backgroundColor: saved ? Tint.sage : Tint.amber }]}>
-              <Glyphs piece={piece} readings reserve={reserve} fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
-              <UnderlineBar kind={saved ? 'saved' : 'new'} chars={chars} fontSize={fontSize} />
-            </View>
-          );
-        }
+        const saved = knowledgeOf(knowledge, piece.wordId as number) === 'learning';
         return (
-          <View key={n} style={[styles.piece, styles.target]}>
-            <Glyphs piece={piece} readings={settled} reserve={reserve} fontSize={fontSize} color={R.text} shadow={styles.glow} />
-            <UnderlineBar kind="saved" chars={chars} fontSize={fontSize} />
+          <View key={n} style={[styles.piece, styles.highlight, { backgroundColor: saved ? Tint.sage : Tint.amber }]}>
+            <Glyphs piece={piece} readings reserve={reserve} fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
+            <UnderlineBar kind={saved ? 'saved' : 'new'} chars={chars} fontSize={fontSize} />
           </View>
         );
       })}
@@ -159,8 +142,8 @@ const styles = StyleSheet.create({
     height: 3,
     marginTop: 4,
   },
-  barSage: {
-    backgroundColor: R.sageText,
+  barAmber: {
+    backgroundColor: R.amberText,
     borderRadius: 2,
   },
   slot: {
@@ -173,13 +156,5 @@ const styles = StyleSheet.create({
   highlight: {
     paddingHorizontal: 5,
     borderRadius: 8,
-  },
-  target: {
-    paddingHorizontal: 6,
-  },
-  glow: {
-    textShadowColor: Tint.sageGlow,
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 18,
   },
 });

@@ -26,6 +26,12 @@ jest.mock('@/services/db/songs', () => ({
   saveSongWord: jest.fn(),
   undoSongWord: jest.fn(),
   setSongOffset: jest.fn(),
+  getRecentKeys: jest.fn(),
+  getGroupSeen: jest.fn(),
+  getWordQuiz: jest.fn(),
+  markGroupsSeen: jest.fn(),
+  recordWordQuiz: jest.fn(),
+  setRecentKeys: jest.fn(),
 }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), setWordKnown: jest.fn() }));
@@ -34,7 +40,7 @@ jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), set
 const Haptics = jest.requireMock('expo-haptics') as { impactAsync: jest.Mock; notificationAsync: jest.Mock };
 const myWords = jest.requireMock('@/services/db/myWords') as Record<'myWordIdsAmong' | 'removeMyWord' | 'addMyWords', jest.Mock>;
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
-const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'getMeets' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset', jest.Mock>;
+const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'getMeets' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'getRecentKeys' | 'getGroupSeen' | 'getWordQuiz' | 'markGroupsSeen' | 'recordWordQuiz' | 'setRecentKeys', jest.Mock>;
 const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'setWordKnown', jest.Mock>;
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana', jest.Mock>;
 const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock };
@@ -144,6 +150,12 @@ beforeEach(() => {
   songs.getMeets.mockResolvedValue(new Map([[2, 1]]));
   songs.bumpMeet.mockResolvedValue(2);
   songs.setSongOffset.mockResolvedValue(undefined);
+  songs.getRecentKeys.mockResolvedValue([]);
+  songs.getGroupSeen.mockResolvedValue(new Map());
+  songs.getWordQuiz.mockResolvedValue(new Map());
+  songs.markGroupsSeen.mockResolvedValue(undefined);
+  songs.recordWordQuiz.mockResolvedValue(undefined);
+  songs.setRecentKeys.mockResolvedValue(undefined);
   songs.saveSongWord.mockImplementation(async (s: { wordId: number }) => ({ songId: 1, wordId: s.wordId, listId: 7, addedToMyWords: true, addedToList: true, savedLineKey: `k${s.wordId}` }));
   songs.undoSongWord.mockResolvedValue(undefined);
   deviceState.getReelsFurigana.mockResolvedValue(true);
@@ -532,10 +544,13 @@ const scrollTo = async (root: { container: TestInstance }, k: number) => {
   await wait(150);
 };
 const choicesOf = (root: { container: TestInstance }) => {
-  const group = all(root, (n) => n.props.accessibilityLabel === 'Choices')[0];
+  // The list keeps cards it has shown mounted: the last group is the card the learner is on.
+  const groups = all(root, (n) => n.props.accessibilityLabel === 'Choices');
+  const group = groups[groups.length - 1];
   return all({ container: group }, (n) => n.props.accessibilityRole === 'button');
 };
 const choiceNamed = (root: { container: TestInstance }, label: string) => choicesOf(root).find((n) => n.props.accessibilityLabel === label) as TestInstance;
+const blanksOf = (root: { container: TestInstance }) => all(root, (n) => n.props.accessibilityLabel === 'blank').length;
 const hasButton = (root: { container: TestInstance }, label: string) => all(root, (n) => n.props.accessibilityRole === 'button' && n.props.accessibilityLabel === label).length > 0;
 const gloss = (g: string | null) => String(g ?? '').split(/[;,(]/)[0].trim();
 
@@ -600,57 +615,126 @@ describe('Reels quiz cards', () => {
     for (const choice of choicesOf(root)) expect(flat(choice).minHeight).toBeGreaterThanOrEqual(56);
   });
 
-  it('a right pick is sage with the gloss under the line, a success haptic and a Next button; no pip for a word that is not saved', async () => {
+  /** The line's own word buttons (a card that is a line, or an opened quiz): "surface, gloss". */
+  const wordButtons = (root: { container: TestInstance }) => all(root, (n) => n.props.accessibilityRole === 'button' && /^かたち\d+, form /.test(String(n.props.accessibilityLabel ?? '')));
+  const blanks = (root: { container: TestInstance }) => all(root, (n) => n.props.accessibilityLabel === 'blank').length;
+  const withVermilion = (root: { container: TestInstance }) => all(root, (n) => [flat(n).backgroundColor, flat(n).borderColor].some((c) => c === R.vermilionFill || c === R.vermilionText)).length;
+  const occurrences = (root: { container: TestInstance }, text: string) => texts(root).filter((t) => t === text).length;
+
+  it('a right first pick opens the card as a line: tick, tappable words, Explain, no Next, no vermilion, nothing comes back', async () => {
     const { card, at, mountRoot } = await onQuiz(VIDEO);
     const root = await mountRoot();
     await scrollTo(root, at);
-    expect(hasButton(root, 'Next')).toBe(false);
+    const before = dataOf(root).length;
+    const wordsBefore = wordButtons(root).length;
+    expect(hasButton(root, 'Explain')).toBe(false);
     await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
-    expect(flat(choiceNamed(root, card.answerPiece.surface)).backgroundColor).toBe(R.sageFill);
-    expect(texts(root)).toContain(gloss(card.answerPiece.gloss));
-    expect(hasButton(root, 'Next')).toBe(true);
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Choices')).toHaveLength(0); // the choices are gone: it is a line now
+    expect(blanks(root)).toBe(0);
+    expect(wordButtons(root).length - wordsBefore).toBe(2); // both words of the line can be tapped now
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Right').length).toBe(1); // the sage tick
+    expect(texts(root)).toContain('✓');
+    expect(hasButton(root, 'Next')).toBe(false);
+    for (const label of ['Explain', 'Save all new words', 'Replay']) expect(hasButton(root, label)).toBe(true);
+    expect(withVermilion(root)).toBe(0);
     await flush();
-    expect(songs.bumpMeet).not.toHaveBeenCalled();
-    // one answer: a second pick does nothing
-    Haptics.notificationAsync.mockClear();
-    await act(async () => choiceNamed(root, wrongOnes(card, surface)[0].surface).props.onClick(CLICK));
-    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    expect(songs.recordWordQuiz).toHaveBeenCalledTimes(1);
+    expect(songs.recordWordQuiz).toHaveBeenCalledWith(card.answerPiece.wordId, true, 1_000_000);
+    expect(songs.bumpMeet).not.toHaveBeenCalled(); // the word is not saved: no pip
+    expect(dataOf(root)).toHaveLength(before); // right: nothing is scheduled to come back
   });
 
-  it('a wrong pick is vermilion, the right one sage, then Next; no timer, no pip, and the clip plays again', async () => {
+  it('an opened quiz: a word tap opens the same bubble, and Replay plays the clip again', async () => {
+    const { card, at, mountRoot } = await onQuiz(VIDEO);
+    const root = await mountRoot();
+    await act(async () => web(root).props.onLoadEnd());
+    await scrollTo(root, at);
+    await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
+    await act(async () => wordButtons(root)[0].props.onClick(CLICK));
+    await wait(230);
+    expect(texts(root)).toEqual(expect.arrayContaining(['Save', 'Hear it', 'I know this']));
+    injectJavaScript.mockClear();
+    await press(root, 'Replay');
+    expect(sent().some((c) => c.includes('.seek('))).toBe(true);
+    await press(root, 'Explain');
+    expect(hasButton(root, 'Explain, on')).toBe(true);
+  });
+
+  it('a wrong pick is vermilion and dimmed, cannot be picked again, lights the right word in the blank and plays the clip; the learner tries again', async () => {
     const { card, at, mountRoot } = await onQuiz(VIDEO);
     const root = await mountRoot();
     await act(async () => web(root).props.onLoadEnd());
     await scrollTo(root, at);
     const wrong = wrongOnes(card, surface);
+    const wordsBefore = wordButtons(root).length;
+    expect(blanks(root)).toBe(1);
     injectJavaScript.mockClear();
     await act(async () => choiceNamed(root, wrong[0].surface).props.onClick(CLICK));
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('warning');
-    expect(flat(choiceNamed(root, wrong[0].surface)).backgroundColor).toBe(R.vermilionFill);
-    expect(flat(choiceNamed(root, card.answerPiece.surface)).backgroundColor).toBe(R.sageFill);
-    expect(flat(choiceNamed(root, wrong[1].surface)).opacity).toBe(0.5);
-    expect(hasButton(root, 'Next')).toBe(true);
-    expect(sent().some((c) => c.includes('.seek('))).toBe(true); // the line again, so the answer is heard
+    const picked = choiceNamed(root, wrong[0].surface);
+    expect(flat(picked).backgroundColor).toBe(R.vermilionFill);
+    expect(flat(picked).opacity).toBeLessThan(1);
+    expect(picked.props.accessibilityState).toMatchObject({ disabled: true });
+    // the others can still be picked; the card has not opened
+    expect(flat(choiceNamed(root, card.answerPiece.surface)).backgroundColor).not.toBe(R.sageFill);
+    expect(choiceNamed(root, card.answerPiece.surface).props.accessibilityState).toMatchObject({ disabled: false });
+    expect(choicesOf(root)).toHaveLength(3);
+    expect(hasButton(root, 'Next')).toBe(false);
+    expect(blanks(root)).toBe(0); // the answer stands in the blank, lit
+    expect(sent().some((c) => c.includes('.seek('))).toBe(true); // the clip again, so the answer is heard
     await flush();
     expect(songs.bumpMeet).not.toHaveBeenCalled();
-    // nothing moves on its own
-    await wait(300);
-    expect(hasButton(root, 'Next')).toBe(true);
-    // Next goes to the next card
-    const scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
-    await press(root, 'Next');
-    expect(scroll).toHaveBeenCalledWith({ index: at + 1, animated: true });
+    expect(songs.recordWordQuiz).toHaveBeenCalledWith(card.answerPiece.wordId, false, 1_000_000);
+    // a second pick on the dim choice does nothing
+    Haptics.notificationAsync.mockClear();
+    await act(async () => picked.props.onClick(CLICK));
+    expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    // the right pick on the retry opens the card: "Again soon", and the first answer stays the only one recorded
+    await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Again soon').length).toBe(1);
+    expect(wordButtons(root).length - wordsBefore).toBe(2);
+    await flush();
+    expect(songs.recordWordQuiz).toHaveBeenCalledTimes(1);
   });
 
-  it('vermilion is only on a wrong quiz pick: a right pick has none', async () => {
+  it('a wrong answer comes back as the same question 5 to 8 cards later; a right one does not', async () => {
+    const { card, at, mountRoot } = await onQuiz(VIDEO);
+    const root = await mountRoot();
+    await scrollTo(root, at);
+    const before = dataOf(root).length;
+    await act(async () => choiceNamed(root, wrongOnes(card, surface)[0].surface).props.onClick(CLICK));
+    const after = dataOf(root);
+    expect(after).toHaveLength(before + 1);
+    const again = after.slice(at + 5, at + 9).filter((c) => c.type === 'quiz' && c.key === card.key && c.answerPiece.wordId === card.answerPiece.wordId);
+    expect(again).toHaveLength(1);
+    expect(again[0]).not.toBe(card); // a fresh copy (its own state)
+    // a second wrong pick and the right retry add nothing more
+    await act(async () => choiceNamed(root, wrongOnes(card, surface)[1].surface).props.onClick(CLICK));
+    await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
+    expect(dataOf(root)).toHaveLength(before + 1);
+  });
+
+  it('a meaning quiz without a video shows the right meaning next to the word after a wrong pick', async () => {
+    const { card, at, mountRoot } = await onQuiz(null);
+    const root = await mountRoot();
+    await scrollTo(root, at);
+    const right = gloss(card.answerPiece.gloss);
+    const wrongGloss = gloss(wrongOnes(card, (p) => gloss(p.gloss))[0].gloss);
+    expect(occurrences(root, right)).toBe(1); // only on its choice
+    await act(async () => choiceNamed(root, wrongGloss).props.onClick(CLICK));
+    expect(occurrences(root, right)).toBe(2); // and under the line
+    expect(speech.speakJapanese).not.toHaveBeenCalled();
+    await act(async () => choiceNamed(root, right).props.onClick(CLICK));
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Choices')).toHaveLength(0);
+  });
+
+  it('no vermilion anywhere on a right first pick', async () => {
     const { card, at, mountRoot } = await onQuiz(VIDEO);
     const root = await mountRoot();
     await scrollTo(root, at);
     await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
-    const colours = choicesOf(root).flatMap((n) => [flat(n).backgroundColor, flat(n).borderColor]);
-    expect(colours).not.toContain(R.vermilionFill);
-    expect(colours).not.toContain(R.vermilionText);
+    expect(withVermilion(root)).toBe(0);
   });
 
   it('a right answer on a saved word fills one pip, pulses when the third fills, and the clip end does not count it again', async () => {
@@ -691,6 +775,16 @@ describe('Reels quiz cards', () => {
     expect(flat(pips[0]).shadowOpacity).toBeUndefined();
   });
 
+  it('a right retry on a saved word gives no pip', async () => {
+    const { card, at, mountRoot } = await onQuiz(VIDEO, bigIds.map((id) => [id, 'learning']));
+    const root = await mountRoot();
+    await scrollTo(root, at);
+    await act(async () => choiceNamed(root, wrongOnes(card, surface)[0].surface).props.onClick(CLICK));
+    await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
+    await flush();
+    expect(songs.bumpMeet).not.toHaveBeenCalled();
+  });
+
   it('a song without a video has meaning quizzes only: the word highlighted and three glosses', async () => {
     const { cards, card, at, mountRoot } = await onQuiz(null);
     const root = await mountRoot();
@@ -703,8 +797,8 @@ describe('Reels quiz cards', () => {
     expect(texts(root)).not.toContain('Which word did you hear?');
     expect(choicesOf(root).map((n) => n.props.accessibilityLabel).sort()).toEqual(card.choices.map((c) => gloss(c.gloss)).sort());
     await act(async () => choiceNamed(root, gloss(card.answerPiece.gloss)).props.onClick(CLICK));
-    expect(flat(choiceNamed(root, gloss(card.answerPiece.gloss))).backgroundColor).toBe(R.sageFill);
-    expect(hasButton(root, 'Next')).toBe(true);
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Choices')).toHaveLength(0); // opened as a line
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Right').length).toBe(1);
   });
 
   it('a quiz with fewer than three distinct choices comes as a plain line', async () => {
@@ -731,54 +825,122 @@ describe('Reels quiz cards', () => {
 
 describe('Reels Remember cards', () => {
   const rememberAt = 6;
-  async function onRemember() {
+  async function onRemember(video: string | null = VIDEO) {
     setKnowledge(bigIds.map((id) => [id, 'learning']));
-    songImport.loadReelSong.mockResolvedValue(bigSong(VIDEO));
+    songImport.loadReelSong.mockResolvedValue(bigSong(video));
     const root = await mount({ songId: 1 });
+    await act(async () => web(root)?.props.onLoadEnd?.());
     await scrollTo(root, rememberAt);
     return root;
   }
-
-  it('a saved word comes back as "Remember this word?" with its line; tap reveals the meaning', async () => {
-    const root = await onRemember();
+  const remember = (root: { container: TestInstance }) => {
     const card = dataOf(root)[rememberAt];
-    expect(card.type).toBe('remember');
-    if (card.type !== 'remember') return;
-    expect(texts(root)).toContain('Remember this word?');
-    expect(texts(root)).not.toContain(gloss(card.answerPiece.gloss));
-    expect(hasButton(root, 'Got it')).toBe(false);
-    await press(root, 'Show meaning');
-    expect(texts(root)).toContain(gloss(card.answerPiece.gloss));
-    expect(hasButton(root, 'Got it')).toBe(true);
-    expect(hasButton(root, 'Not yet')).toBe(true);
-    expect(hasButton(root, 'Show meaning')).toBe(false);
+    if (card.type !== 'remember') throw new Error('not a Remember card');
+    return card;
+  };
+  const wrongOf = (card: ReturnType<typeof remember>) => card.choices.filter((c) => c.surface !== card.answerPiece.surface);
+
+  it('is a quiz on the saved word: three choices, its pips, and no reveal, Not yet or Got it', async () => {
+    songs.getMeets.mockResolvedValue(new Map(bigIds.map((id) => [id, 1])));
+    const root = await onRemember();
+    const card = remember(root);
+    expect(card.kind).toBe('hear');
+    expect(texts(root)).toContain('Which word did you hear?');
+    expect(texts(root)).not.toContain('Remember this word?');
+    expect(choicesOf(root)).toHaveLength(3);
+    expect(blanksOf(root)).toBeGreaterThan(0); // the word is hidden, like a hearing quiz
+    expect(all(root, (n) => n.props.accessibilityLabel === '1 of 3 meetings').length).toBeGreaterThan(0);
+    for (const label of ['Show meaning', 'Got it', 'Not yet', 'Next']) expect(hasButton(root, label)).toBe(false);
+    // a quiz's rail: Replay, Timing, Sound
+    expect(hasButton(root, 'Explain')).toBe(false);
+    expect(hasButton(root, 'Replay')).toBe(true);
   });
 
-  it('Got it moves on and brings nothing back', async () => {
+  it('without a video it asks what the word means', async () => {
+    const root = await onRemember(null);
+    const card = remember(root);
+    expect(card.kind).toBe('meaning');
+    expect(texts(root)).toContain('What does this mean?');
+    expect(choicesOf(root).map((n) => n.props.accessibilityLabel).sort()).toEqual(card.choices.map((c) => gloss(c.gloss)).sort());
+  });
+
+  it('a right answer fills a pip, opens the card as a line and adds nothing', async () => {
     const root = await onRemember();
-    await press(root, 'Show meaning');
+    const card = remember(root);
+    const id = card.answerPiece.wordId as number;
     const before = dataOf(root).length;
-    const scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
-    await press(root, 'Got it');
-    expect(dataOf(root)).toHaveLength(before);
-    expect(scroll).toHaveBeenCalledWith({ index: rememberAt + 1, animated: true });
+    const groupsBefore = all(root, (n) => n.props.accessibilityLabel === 'Choices').length;
+    await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
+    await flush();
+    expect(songs.bumpMeet).toHaveBeenCalledTimes(1);
+    expect(songs.bumpMeet).toHaveBeenCalledWith(id);
+    expect(songs.recordWordQuiz).toHaveBeenCalledWith(id, true, 1_000_000);
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Choices')).toHaveLength(groupsBefore - 1); // this card's choices are gone
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Right').length).toBe(1);
+    expect(hasButton(root, 'Explain')).toBe(true);
+    expect(dataOf(root)).toHaveLength(before);
   });
 
-  it('Not yet brings the word back as another Remember card five cards on, and answering twice does not add two', async () => {
+  it('a wrong answer takes no pip, plays the clip again and comes back 5 to 8 cards later; a right retry opens it', async () => {
     const root = await onRemember();
-    const card = dataOf(root)[rememberAt];
-    await press(root, 'Show meaning');
+    const card = remember(root);
     const before = dataOf(root).length;
-    const scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
-    await press(root, 'Not yet');
+    injectJavaScript.mockClear();
+    const blanksBefore = blanksOf(root);
+    await act(async () => choiceNamed(root, wrongOf(card)[0].surface).props.onClick(CLICK));
+    await flush();
+    expect(blanksOf(root)).toBe(blanksBefore - 1); // the right word shows, lit, where the blank was
+    expect(songs.bumpMeet).not.toHaveBeenCalled();
+    expect(songs.recordWordQuiz).toHaveBeenCalledWith(card.answerPiece.wordId, false, 1_000_000);
+    expect(sent().some((c) => c.includes('.seek('))).toBe(true);
     const after = dataOf(root);
     expect(after).toHaveLength(before + 1);
-    const again = after[rememberAt + 5];
-    expect(again.type).toBe('remember');
-    if (card.type === 'remember' && again.type === 'remember') expect(again.answerPiece.wordId).toBe(card.answerPiece.wordId);
-    expect(scroll).toHaveBeenCalledWith({ index: rememberAt + 1, animated: true });
-    expect(hasButton(root, 'Not yet')).toBe(false); // answered: the buttons are gone
+    const back = after.slice(rememberAt + 5, rememberAt + 9).filter((c) => c.type === 'remember' && c.answerPiece.wordId === card.answerPiece.wordId);
+    expect(back).toHaveLength(1);
+    await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
+    await flush();
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Again soon').length).toBe(1);
+    expect(songs.bumpMeet).not.toHaveBeenCalled(); // no pip on a retry
+  });
+});
+
+describe('Reels card memory', () => {
+  it('reads what earlier sessions remember when it starts; the groups shown in the last 20 cards stay away from the opening', async () => {
+    const song = bigSong(VIDEO);
+    const knowledge = setKnowledge([]);
+    songImport.loadReelSong.mockResolvedValue(song);
+    const plain = feedOf(song, knowledge, true);
+    const skipKey = plain[0].key;
+    songs.getRecentKeys.mockResolvedValue([skipKey]);
+    songs.getGroupSeen.mockResolvedValue(new Map([[plain[1].key, 5]]));
+    const root = await mount({ songId: 1 });
+    expect(songs.getRecentKeys).toHaveBeenCalled();
+    expect(songs.getGroupSeen).toHaveBeenCalled();
+    expect(songs.getWordQuiz).toHaveBeenCalled();
+    expect(dataOf(root)[0].key).not.toBe(skipKey);
+  });
+
+  it('marks the group of each card shown and saves the recent keys when the screen ends', async () => {
+    songImport.loadReelSong.mockResolvedValue(bigSong(VIDEO));
+    setKnowledge([]);
+    const root = await mount({ songId: 1 });
+    const first = dataOf(root)[0];
+    expect(songs.markGroupsSeen).toHaveBeenCalledWith([first.key], 1_000_000);
+    await scrollTo(root, 1);
+    const second = dataOf(root)[1];
+    expect(songs.markGroupsSeen).toHaveBeenCalledWith([second.key], 1_000_000);
+    expect(songs.setRecentKeys).not.toHaveBeenCalled();
+    await act(async () => roots.splice(0).forEach((r) => r.unmount()));
+    expect(songs.setRecentKeys).toHaveBeenCalledWith([first.key, second.key]);
+  });
+
+  it('a failure to read the memory does not stop the reels', async () => {
+    songs.getRecentKeys.mockRejectedValue(new Error('db'));
+    songs.getGroupSeen.mockRejectedValue(new Error('db'));
+    songs.getWordQuiz.mockRejectedValue(new Error('db'));
+    const root = await mount({ songId: 1 });
+    expect(texts(root)).toContain('ほし');
   });
 });
 

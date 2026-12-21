@@ -412,6 +412,12 @@ slow on the phone too.
 | B2-1 | `utils/reelsMemory.ts` (pure rules 13.1) + `buildFeed` / session use it; device-local tables in `services/db/songs.ts` (`reel_group_seen`, `reel_word_quiz`); Remember cards carry choices | tests: across-session start, quiz word by need, a miss returns in 5-8 cards, nothing used up |
 | B2-2 | Quiz and Remember UI (13.2, 13.3) in `QuizCards`, `ReelCard`, `ReelsScreen`; record results; the PC prototype plays a clip once like the app | screen tests; the loop as written |
 
+B2-2 is built: `utils/reelsQuiz.ts` holds the picks (`tries`, `wrongPicks`, `open`; the FIRST pick decides the pip and the return); a wrong
+pick is dimmed and the answer shows (the word lit in the blank as the clip is sung, or the gloss under a meaning question), a
+right pick opens the card as a line card (tick or amber "Again soon"); a clip played to its end on a quiz, Remember or opened
+card gives no pip, only a right first answer does. The screen reads and writes the card memory (recent keys at start and at the
+end, groups seen when a card shows, the word's quiz result at the first answer).
+
 These go into 2.28.0 (not yet pushed) with the gap game.
 
 ## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)

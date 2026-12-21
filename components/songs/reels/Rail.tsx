@@ -67,8 +67,8 @@ function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, re
   );
 }
 
-/** What the card on screen is: a quiz has only Replay, Timing and Sound; a Remember card has no line tools. */
-export type RailMode = 'line' | 'quiz' | 'remember';
+/** What the card on screen is: a question not answered yet has only Replay, Timing and Sound; a line (or an opened question) has them all. */
+export type RailMode = 'line' | 'quiz';
 
 interface RailProps {
   mode: RailMode;
@@ -112,7 +112,6 @@ export function Rail(props: RailProps) {
               label="Explain"
               onPress={props.onExplain}
               active={props.explain}
-              disabled={props.mode !== 'line'}
               accessibilityLabel={props.explain ? 'Explain, on' : 'Explain'}
             />
             <RailButton
@@ -130,7 +129,7 @@ export function Rail(props: RailProps) {
               label={props.savedAll ? 'Saved all' : 'Save all'}
               onPress={props.onSaveAll}
               active={false}
-              disabled={props.mode !== 'line' || props.saveAllDisabled}
+              disabled={props.saveAllDisabled}
               tint={props.savedAll ? R.sageText : undefined}
               accessibilityLabel={props.savedAll ? 'Saved all, tap to take back' : 'Save all new words'}
             />

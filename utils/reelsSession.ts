@@ -92,12 +92,6 @@ export function markReviewed(session: FeedSession, wordId: number, at: number): 
 }
 
 /**
- * Where a "Not yet" word came back before Remember became a test (5 cards later). Kept only until the screen uses
- * `scheduleReturn` (docs/songs.md 13, B2-2); nothing else reads it.
- */
-export const NOT_YET_AFTER = 5;
-
-/**
  * A missed quiz or Remember card comes back (docs/songs.md 13.1): a fresh copy of the same question (same line, same
  * answer, the choices in a new order) is put 5 to 8 cards after `at`, the index of the card that was missed. A card
  * that is not a question gives the session back unchanged.

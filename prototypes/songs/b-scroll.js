@@ -92,6 +92,7 @@
     el: null,
     wantPlay: false,
     needGesture: false,
+    clipDone: false, // the card's clip has played once and stopped: a tap plays it again
     userPaused: false,
     lastAct: 0,
     lastWheelEvent: 0,
@@ -583,7 +584,7 @@
     }, SLIDE_MS + 30);
   }
 
-  /** Play a lyric-time span of a song in a loop (seconds in the lyrics' clock) until the next call. Only this song plays. */
+  /** Play a lyric-time span of a song once, then stop (seconds in the lyrics' clock); a tap on the card or Replay plays it again. Only this song plays. */
   function playSpan(slug, lyricStart, lyricEnd, card) {
     Object.keys(st.handles).forEach(function (s) {
       if (s !== slug) pauseHandle(st.handles[s]);
@@ -603,6 +604,7 @@
     st.wantPlay = false;
     st.userPaused = false;
     st.needGesture = false;
+    st.clipDone = false;
     showPaused(false);
     try {
       setIframeMute(h, st.mute);
@@ -613,9 +615,14 @@
         if (my !== st.token) return;
         if (performance.now() - h.seekAt < 700) return; // a seek takes a moment: ignore the old time
         if (t >= ve) {
+          // the clip played once: stop at its end (the phone app does the same)
+          if (h.unsub) {
+            h.unsub();
+            h.unsub = null;
+          }
+          st.clipDone = true;
+          h.player.pause();
           if (card) clipEnded(card);
-          h.seekAt = performance.now();
-          h.player.seek(vs);
         }
       });
     } catch (e) {
@@ -1466,6 +1473,8 @@
     if (st.needGesture) {
       st.needGesture = false;
       playCard(card);
+    } else if (st.clipDone) {
+      replay();
     } else {
       togglePause();
     }

@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
-import type { QuizCard, RememberCard, SongPiece } from '@/utils/reelsFeed';
-import { choiceState, quizTitle, spokenQuizLine, type ChoiceState } from '@/utils/reelsQuiz';
+import type { SongPiece } from '@/utils/reelsFeed';
+import { choiceState, quizTitle, showsAnswer, spokenQuizLine, type ChoiceState, type QuestionCard } from '@/utils/reelsQuiz';
 import { glossLabel, songTitleOnly } from '@/utils/reelsView';
 
 import { AnswerLine } from './AnswerLine';
@@ -53,27 +53,25 @@ interface ChoiceProps {
   piece: SongPiece;
   gloss: boolean;
   state: ChoiceState;
-  picked: boolean;
-  answered: boolean;
   onPress: () => void;
 }
 
-/** One solid dark pill, at least 56 tall. Right: sage. The wrong one picked: vermilion (the only vermilion of the feature). */
-function Choice({ piece, gloss, state, picked, answered, onPress }: ChoiceProps) {
-  const onSolid = state === 'right' || state === 'wrong';
-  const color = onSolid ? R.onSolid : R.text;
+/** One solid dark pill, at least 56 tall. A wrong pick: vermilion and dimmed, and it cannot be picked again (the only vermilion of the feature). */
+function Choice({ piece, gloss, state, onPress }: ChoiceProps) {
+  const wrong = state === 'wrong';
+  const color = wrong || state === 'right' ? R.onSolid : R.text;
   const label = gloss ? glossLabel(piece.gloss) : `${piece.surface}${piece.reading && piece.reading !== piece.surface ? `, ${piece.reading}` : ''}`;
   return (
     <Pressable
       onPress={onPress}
-      disabled={answered}
+      disabled={state !== 'idle'}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: answered, selected: picked }}
+      accessibilityState={{ disabled: state !== 'idle', selected: wrong }}
       style={({ pressed }) => [
         styles.choice,
         state === 'right' && styles.choiceRight,
-        state === 'wrong' && styles.choiceWrong,
+        wrong && styles.choiceWrong,
         state === 'dim' && styles.choiceDim,
         pressed && styles.pressed,
       ]}
@@ -85,21 +83,6 @@ function Choice({ piece, gloss, state, picked, answered, onPress }: ChoiceProps)
       ) : (
         <ChoiceWord piece={piece} color={color} />
       )}
-    </Pressable>
-  );
-}
-
-function BigButton({ label, onPress, tone }: { label: string; onPress: () => void; tone: 'plain' | 'sage' | 'amber' }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.big, tone === 'sage' && styles.bigSage, tone === 'amber' && styles.bigAmber, pressed && styles.pressed]}
-    >
-      <Text style={[styles.bigLabel, tone === 'sage' && styles.bigLabelOnSage, tone === 'amber' && styles.bigLabelOnAmber]} maxFontSizeMultiplier={1.3}>
-        {label}
-      </Text>
     </Pressable>
   );
 }
@@ -119,23 +102,21 @@ function cardActions(props: ReelCardProps) {
 }
 
 /**
- * "Which word did you hear?" (a blank in the line, three words) or "What does this mean?" (the word highlighted, three
- * glosses). One answer, no timer; a miss shows the right one and a Next button.
+ * A quiz ("Which word did you hear?" with a blank in the line, "What does this mean?" with the word highlighted) or a
+ * saved word's Remember card (the same question, with the word's pips). A wrong pick is dimmed and shows the answer (the
+ * word lit in the line, or its meaning), and the learner tries again; the right pick opens the card as a line card
+ * (ReelCard does that). No timer, no Next button: a swipe moves on.
  */
-export function QuizCardView(props: ReelCardProps & { card: QuizCard }) {
-  const { card, song, width, height, topInset, bottomInset, current, revealed, paused, knowledge, furigana, fontSize, reduceMotion, ui, pips, pulse } = props;
+export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) {
+  const { card, song, width, height, topInset, bottomInset, current, revealed, paused, knowledge, furigana, fontSize, sweep, reduceMotion, ui, pips } = props;
   const meaning = card.kind === 'meaning';
-  const answered = ui.result !== null;
+  const hint = showsAnswer(ui);
   const gloss = glossLabel(card.answerPiece.gloss);
   return (
     <View style={{ width, height }}>
       <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="both" paused={current && paused} onPress={props.onBackgroundPress} />
       <View style={[SIDE, { paddingTop: Math.max(topInset + 64, Math.round(height * 0.14)) }]} pointerEvents="box-none">
-        <View
-          accessible
-          accessibilityLabel={`${quizTitle(card)} ${spokenQuizLine(card, answered)}`}
-          {...cardActions(props)}
-        >
+        <View accessible accessibilityLabel={`${quizTitle(card)} ${spokenQuizLine(card, false)}`} {...cardActions(props)}>
           <Text style={styles.title} maxFontSizeMultiplier={1.3}>
             {quizTitle(card)}
           </Text>
@@ -143,99 +124,28 @@ export function QuizCardView(props: ReelCardProps & { card: QuizCard }) {
             pieces={card.line.pieces}
             answer={card.answerPiece}
             mode={meaning ? 'highlight' : 'blank'}
-            settled={answered}
+            hint={hint}
+            sweep={current ? sweep : null}
             knowledge={knowledge}
             furigana={furigana}
             fontSize={fontSize}
-            reduceMotion={reduceMotion}
           />
         </View>
-        {answered && !meaning && gloss ? (
+        {hint && meaning && gloss ? (
           <Text style={styles.answerGloss} maxFontSizeMultiplier={1.3}>
             {gloss}
           </Text>
         ) : null}
-        {ui.result === 'right' && pips !== null ? (
-          <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} center />
-        ) : null}
+        {card.type === 'remember' && pips !== null ? <Pips count={pips} reduceMotion={reduceMotion} center /> : null}
       </View>
       <View style={[styles.under, SIDE, { paddingBottom: bottomInset + Spacing.md + 2 }]} pointerEvents="box-none">
         <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Choices">
           {card.choices.map((choice, i) => (
-            <Choice
-              key={i}
-              piece={choice}
-              gloss={meaning}
-              state={choiceState(card, ui, i)}
-              picked={ui.picked === i}
-              answered={answered}
-              onPress={() => props.onChoose(i)}
-            />
+            <Choice key={i} piece={choice} gloss={meaning} state={choiceState(card, ui, i)} onPress={() => props.onChoose(i)} />
           ))}
         </View>
-        {answered ? <BigButton label="Next" tone="plain" onPress={props.onNext} /> : null}
         <View style={styles.caption}>
-          <Caption song={song} sub="Quiz" />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-/** A saved word comes back: "Remember this word?" with its line. Show the meaning, then "Got it" or "Not yet". */
-export function RememberCardView(props: ReelCardProps & { card: RememberCard }) {
-  const { card, song, width, height, bottomInset, current, revealed, paused, knowledge, furigana, fontSize, reduceMotion, ui } = props;
-  const word = card.answerPiece;
-  const reading = word.reading && word.reading !== word.surface ? word.reading : null;
-  return (
-    <View style={{ width, height }}>
-      <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="foot" paused={current && paused} onPress={props.onBackgroundPress} />
-      <View style={[styles.foot, SIDE, { paddingBottom: bottomInset + Spacing.md + 2 }]} pointerEvents="box-none">
-        <View style={styles.body} accessible accessibilityLabel={`Remember this word? ${card.line.text}`} {...cardActions(props)}>
-          <Text style={styles.title} maxFontSizeMultiplier={1.3}>
-            Remember this word?
-          </Text>
-          <AnswerLine
-            pieces={card.line.pieces}
-            answer={word}
-            mode="target"
-            settled={ui.revealed}
-            knowledge={knowledge}
-            furigana={furigana}
-            fontSize={Math.round(fontSize * 1.1)}
-            reduceMotion={reduceMotion}
-          />
-        </View>
-        {ui.revealed ? (
-          <>
-            <View style={styles.reveal} accessible accessibilityLabel={`${reading ?? word.surface}, ${glossLabel(word.gloss)}`}>
-              {reading ? (
-                <Text style={styles.revealReading} maxFontSizeMultiplier={1.3}>
-                  {reading}
-                </Text>
-              ) : null}
-              <Text style={styles.revealGloss} maxFontSizeMultiplier={1.3}>
-                {glossLabel(word.gloss)}
-              </Text>
-            </View>
-            {ui.result === null ? (
-              <View style={styles.pair}>
-                <View style={styles.half}>
-                  <BigButton label="Not yet" tone="amber" onPress={() => props.onRemembered(false)} />
-                </View>
-                <View style={styles.half}>
-                  <BigButton label="Got it" tone="sage" onPress={() => props.onRemembered(true)} />
-                </View>
-              </View>
-            ) : (
-              <BigButton label="Next" tone="plain" onPress={props.onNext} />
-            )}
-          </>
-        ) : (
-          <BigButton label="Show meaning" tone="plain" onPress={props.onReveal} />
-        )}
-        <View style={styles.caption}>
-          <Caption song={song} sub="Remember" />
+          <Caption song={song} sub={card.type === 'remember' ? 'Remember' : 'Quiz'} />
         </View>
       </View>
     </View>
@@ -286,6 +196,7 @@ const styles = StyleSheet.create({
   choiceWrong: {
     backgroundColor: R.vermilionFill,
     borderColor: R.vermilionText,
+    opacity: 0.6,
   },
   choiceDim: {
     opacity: 0.5,
@@ -314,64 +225,8 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.lg,
   },
-  big: {
-    minHeight: CHOICE_HEIGHT,
-    marginTop: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    backgroundColor: R.text,
-  },
-  bigSage: {
-    backgroundColor: R.sageFill,
-  },
-  bigAmber: {
-    backgroundColor: R.amberFill,
-  },
-  bigLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    color: R.background,
-  },
-  bigLabelOnSage: {
-    color: R.onSolid,
-  },
-  bigLabelOnAmber: {
-    color: R.onAmberFill,
-  },
   caption: {
     marginTop: Spacing.md,
-  },
-  foot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  body: {
-    marginBottom: Spacing.md,
-  },
-  reveal: {
-    alignItems: 'center',
-    marginBottom: 2,
-  },
-  revealReading: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xl,
-    color: R.indigoText,
-    ...TEXT_SHADOW,
-  },
-  revealGloss: {
-    textAlign: 'center',
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xl,
-    color: R.text,
-    ...TEXT_SHADOW,
-  },
-  pair: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  half: {
-    flex: 1,
   },
   name: {
     fontFamily: Fonts.uiBold,

@@ -1,5 +1,5 @@
-import { buildFeed, type FeedCard, type FeedLine, type FeedSong, type Knowledge, type QuizCard, type SongPiece } from '../reelsFeed';
-import { FRESH_UI, answerQuiz, choiceState, isAnswerPiece, lineCardOf, playable, quizMeets, quizTitle, quizUsable, revealMeaning, spokenQuizLine } from '../reelsQuiz';
+import { buildFeed, type FeedCard, type FeedLine, type FeedSong, type Knowledge, type QuizCard, type RememberCard, type SongPiece } from '../reelsFeed';
+import { FRESH_UI, answerQuiz, choiceState, isAnswerPiece, lineCardOf, playable, quizMeets, quizTitle, quizUsable, resultTag, showsAnswer, spokenQuizLine } from '../reelsQuiz';
 
 // Invented words only.
 const piece = (id: number, gloss = `gloss ${id}`): SongPiece => ({ surface: `ご${id}`, reading: null, kind: 'word', wordId: id, gloss, furigana: [{ text: `ご${id}`, reading: null }] });
@@ -16,26 +16,59 @@ const quiz = (kind: 'hear' | 'meaning', answer = 1, others = [2, 3]): QuizCard =
 const learning: Knowledge = new Map([[1, 'learning']]);
 
 describe('a quiz answer', () => {
-  it('a right pick is sage, the others dim, and the answer is final', () => {
+  it('a right first pick opens the card: the right choice is sage, the others dim', () => {
     const card = quiz('hear');
     const r = answerQuiz(card, FRESH_UI, 1);
-    expect(r).toMatchObject({ right: true, ui: { picked: 1, result: 'right' } });
+    expect(r).toMatchObject({ right: true, first: true, ui: { picked: 1, result: 'right', tries: 1, wrongPicks: [], open: true } });
     const ui = r!.ui;
     expect([0, 1, 2].map((i) => choiceState(card, ui, i))).toEqual(['dim', 'right', 'dim']);
-    expect(answerQuiz(card, ui, 0)).toBeNull(); // no second try
+    expect(answerQuiz(card, ui, 0)).toBeNull(); // open: nothing more to pick
+    expect(resultTag(ui)).toBe('right');
   });
 
-  it('a wrong pick is the one wrong choice, the right one shows in sage, the third is dim', () => {
+  it('a wrong pick is vermilion and out; the answer shows; the card is not open and a second try is allowed', () => {
     const card = quiz('meaning');
     const r = answerQuiz(card, FRESH_UI, 0)!;
-    expect(r.right).toBe(false);
-    expect(r.ui).toMatchObject({ picked: 0, result: 'wrong' });
-    expect([0, 1, 2].map((i) => choiceState(card, r.ui, i))).toEqual(['wrong', 'right', 'dim']);
+    expect(r).toMatchObject({ right: false, first: true });
+    expect(r.ui).toMatchObject({ picked: 0, result: 'wrong', tries: 1, wrongPicks: [0], open: false });
+    expect([0, 1, 2].map((i) => choiceState(card, r.ui, i))).toEqual(['wrong', 'idle', 'idle']);
+    expect(showsAnswer(r.ui)).toBe(true);
+    expect(resultTag(r.ui)).toBeNull();
+    expect(answerQuiz(card, r.ui, 0)).toBeNull(); // a wrong choice cannot be picked again
+  });
+
+  it('a right second try opens the card but keeps the first answer: wrong (it comes back, no pip)', () => {
+    const card = quiz('hear');
+    const first = answerQuiz(card, FRESH_UI, 0)!;
+    const second = answerQuiz(card, first.ui, 1)!;
+    expect(second).toMatchObject({ right: true, first: false });
+    expect(second.ui).toMatchObject({ result: 'wrong', tries: 2, wrongPicks: [0], open: true });
+    expect([0, 1, 2].map((i) => choiceState(card, second.ui, i))).toEqual(['wrong', 'right', 'dim']);
+    expect(showsAnswer(second.ui)).toBe(false);
+    expect(resultTag(second.ui)).toBe('again');
+    expect(quizMeets(card, second.ui, learning, {})).toEqual([]);
+  });
+
+  it('two wrong picks leave only the right one; a wrong second pick is not a first answer', () => {
+    const card = quiz('hear');
+    const a = answerQuiz(card, FRESH_UI, 0)!;
+    const b = answerQuiz(card, a.ui, 2)!;
+    expect(b).toMatchObject({ right: false, first: false });
+    expect(b.ui).toMatchObject({ result: 'wrong', wrongPicks: [0, 2], open: false });
+    expect(answerQuiz(card, b.ui, 1)!.ui.open).toBe(true);
+  });
+
+  it('a Remember card answers the same way', () => {
+    const rem: RememberCard = { ...quiz('meaning'), type: 'remember' };
+    expect(answerQuiz(rem, FRESH_UI, 1)).toMatchObject({ right: true, first: true });
+    expect(answerQuiz(rem, FRESH_UI, 2)).toMatchObject({ right: false, first: true });
   });
 
   it('before an answer every choice is plain; a bad index does nothing', () => {
     const card = quiz('hear');
     expect([0, 1, 2].map((i) => choiceState(card, FRESH_UI, i))).toEqual(['idle', 'idle', 'idle']);
+    expect(showsAnswer(FRESH_UI)).toBe(false);
+    expect(resultTag(FRESH_UI)).toBeNull();
     expect(answerQuiz(card, FRESH_UI, 3)).toBeNull();
     expect(answerQuiz(card, FRESH_UI, -1)).toBeNull();
     expect(answerQuiz(card, FRESH_UI, 1.5)).toBeNull();
@@ -51,13 +84,15 @@ describe('a quiz answer', () => {
 });
 
 describe('the pip a quiz gives', () => {
-  it('a right answer on a saved word gives one pip; a wrong one none', () => {
+  it('a right first answer on a saved word gives one pip; a wrong one none; a Remember card too', () => {
     const card = quiz('hear');
     const right = answerQuiz(card, FRESH_UI, 1)!.ui;
     const wrong = answerQuiz(card, FRESH_UI, 0)!.ui;
     expect(quizMeets(card, right, learning, {})).toEqual([1]);
     expect(quizMeets(card, wrong, learning, {})).toEqual([]);
     expect(quizMeets(card, FRESH_UI, learning, {})).toEqual([]);
+    const rem: RememberCard = { ...card, type: 'remember' };
+    expect(quizMeets(rem, answerQuiz(rem, FRESH_UI, 1)!.ui, learning, {})).toEqual([1]);
   });
 
   it('a word that is not saved gets none', () => {
@@ -106,12 +141,6 @@ describe('a quiz that cannot be one', () => {
 });
 
 describe('the cards\' words', () => {
-  it('Remember reveals the meaning once', () => {
-    const shown = revealMeaning(FRESH_UI);
-    expect(shown.revealed).toBe(true);
-    expect(revealMeaning(shown)).toBe(shown);
-  });
-
   it('VoiceOver does not hear the blank\'s answer before the answer', () => {
     const card = quiz('hear');
     expect(spokenQuizLine(card, false)).toBe('blank ご7');

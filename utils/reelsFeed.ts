@@ -895,8 +895,8 @@ export function nextCards(state: FeedState): { cards: FeedCard[]; state: FeedSta
 
 /**
  * The saved (learning) word ids that earn a pip from this card.
- *   kind 'play': the card's clip played to its end: every distinct saved word of the line (line and Remember cards);
- *   kind 'quiz': a correct quiz answer (`right`): the answer word only.
+ *   kind 'play': the card's clip played to its end: every distinct saved word of the line (line cards only);
+ *   kind 'quiz': a right first answer (`right`) on a quiz or Remember card: the answer word only.
  * `skip`: ids saved on this very card (not "met again"); `done`: ids that already got a pip from this card (at most
  * one pip per word per card). Words already at MEETS_MAX still come back: `bumpMeets` keeps them at the top.
  */
@@ -917,8 +917,8 @@ export function meetIds(
   };
   if (!card) return out;
   if (opts.kind === 'quiz') {
-    if (opts.right && card.type === 'quiz') take(card.answerPiece);
-  } else if (card.type === 'line' || card.type === 'remember') {
+    if (opts.right && card.type !== 'line') take(card.answerPiece);
+  } else if (card.type === 'line') {
     card.line.pieces.forEach(take);
   }
   return out;

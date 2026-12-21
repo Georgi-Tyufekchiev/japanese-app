@@ -12,10 +12,12 @@ interface PipsProps {
   reduceMotion?: boolean;
   /** Centred in its row (under a quiz line); else at the start. */
   center?: boolean;
+  /** Sits in a row beside something else (no space above). */
+  inline?: boolean;
 }
 
 /** The three pips of a saved word: one more is filled each time its line plays to the end again or a quiz on it is answered. */
-export function Pips({ count, pulse = false, reduceMotion = false, center = false }: PipsProps) {
+export function Pips({ count, pulse = false, reduceMotion = false, center = false, inline = false }: PipsProps) {
   const n = Math.max(0, Math.min(MEETS_MAX, count));
   const [scale] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -29,7 +31,7 @@ export function Pips({ count, pulse = false, reduceMotion = false, center = fals
     return () => animation.stop();
   }, [pulse, reduceMotion, scale]);
   return (
-    <View style={[styles.wrap, center && styles.centered]}>
+    <View style={[styles.wrap, center && styles.centered, inline && styles.inlined]}>
       <Animated.View
         style={[styles.row, { transform: [{ scale }] }, pulse && !reduceMotion && styles.glow]}
         accessible
@@ -51,6 +53,9 @@ const styles = StyleSheet.create({
   },
   centered: {
     justifyContent: 'center',
+  },
+  inlined: {
+    marginTop: 0,
   },
   row: {
     flexDirection: 'row',

@@ -409,9 +409,11 @@ describe('meets', () => {
     expect(meetIds(null, kn, { kind: 'play' })).toEqual([]);
   });
 
-  it('a Remember card earns pips for its line like a line card', () => {
+  it('a Remember card is a test: its clip earns nothing, a right first answer earns its word one pip', () => {
     const rem: FeedCard = { type: 'remember', kind: 'meaning', slug: 'mt', line, key: 'mt:0', answerPiece: line.pieces[0], choices: [line.pieces[0], line.pieces[2], line.pieces[4]] };
-    expect(meetIds(rem, kn, { kind: 'play' })).toEqual([501, 502]);
+    expect(meetIds(rem, kn, { kind: 'play' })).toEqual([]);
+    expect(meetIds(rem, kn, { kind: 'quiz', right: true })).toEqual([501]);
+    expect(meetIds(rem, kn, { kind: 'quiz', right: false })).toEqual([]);
   });
 
   it('bumpMeets: +1 per id, stops at 3, reports the words that just filled; the input is not changed', () => {

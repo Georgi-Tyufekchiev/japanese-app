@@ -1,15 +1,16 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { Animated, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 
-import { Fonts, Spacing, Type } from '@/constants/theme';
-import type { FeedCard, Knowledge } from '@/utils/reelsFeed';
-import type { CardUi } from '@/utils/reelsQuiz';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import type { FeedCard, Knowledge, LineCard } from '@/utils/reelsFeed';
+import { resultTag, type CardUi } from '@/utils/reelsQuiz';
 import { lineStatus, songTitleOnly, statusParts } from '@/utils/reelsView';
 
 import { Backdrop, type CardSong } from './CardBackdrop';
 import { LyricLine, type WordTap } from './LyricLine';
-import { QuizCardView, RememberCardView } from './QuizCards';
-import { R, RAIL_ZONE, TEXT_SHADOW } from './palette';
+import { Pips } from './Pips';
+import { QuestionCardView } from './QuizCards';
+import { R, RAIL_ZONE, TEXT_SHADOW, Tint } from './palette';
 
 export type { CardSong };
 
@@ -39,20 +40,29 @@ export interface ReelCardProps {
   onPrevious: () => void;
   onSaveAll: () => void;
   onExplain: () => void;
-  /** What the learner did on this card (a quiz answer, a Remember card's meaning shown). */
+  /** What the learner did on this card (the picks of a quiz or Remember card). */
   ui: CardUi;
-  /** A quiz's word, when it is saved: its pips (shown after a right answer); null when it is not saved. */
+  /** The question's word, when it is saved: its pips; null when it is not saved. */
   pips: number | null;
   /** The pips of this card's word just filled: they pulse. */
   pulse: boolean;
   onChoose: (index: number) => void;
-  onReveal: () => void;
-  /** A Remember card answered: true "Got it", false "Not yet". */
-  onRemembered: (got: boolean) => void;
 }
 
-function LineCardView(props: ReelCardProps & { card: Extract<FeedCard, { type: 'line' }> }) {
-  const { card, song, width, height, bottomInset, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion } = props;
+/** What an opened quiz or Remember card says about the answer: a sage tick (right first time) or amber "Again soon". */
+function ResultTag({ tag }: { tag: 'right' | 'again' }) {
+  const right = tag === 'right';
+  return (
+    <View style={[styles.tag, right ? styles.tagRight : styles.tagAgain]} accessible accessibilityLabel={right ? 'Right' : 'Again soon'}>
+      <Text style={[styles.tagText, { color: right ? R.sageText : R.amberText }]} maxFontSizeMultiplier={1.3}>
+        {right ? '✓' : 'Again soon'}
+      </Text>
+    </View>
+  );
+}
+
+function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | 'again' | null }) {
+  const { card, song, width, height, bottomInset, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse } = props;
   const status = lineStatus(card.line, knowledge);
   const parts = statusParts(status);
   const name = `${song.artist ? `${song.artist} · ` : ''}${songTitleOnly(song.artist, song.title)}`;
@@ -84,6 +94,12 @@ function LineCardView(props: ReelCardProps & { card: Extract<FeedCard, { type: '
             sweep={current ? sweep : null}
             onWordPress={props.onWordPress}
           />
+          {tag ? (
+            <View style={styles.result}>
+              <ResultTag tag={tag} />
+              {pips !== null ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} inline /> : null}
+            </View>
+          ) : null}
         </View>
         <View
           accessible
@@ -113,17 +129,19 @@ function LineCardView(props: ReelCardProps & { card: Extract<FeedCard, { type: '
   );
 }
 
+/** An answered quiz or Remember card opens as a full line card: every word can be tapped, Explain and Replay work. */
+function OpenedCardView(props: ReelCardProps & { card: Exclude<FeedCard, LineCard> }) {
+  const { card } = props;
+  const line = useMemo<LineCard>(() => ({ type: 'line', slug: card.slug, line: card.line, key: card.key }), [card]);
+  return <LineCardView {...props} card={line} tag={resultTag(props.ui)} />;
+}
+
 /** One card of the feed: a line, a quiz ("Which word did you hear?" / "What does this mean?") or a Remember card. */
 export const ReelCard = memo(function ReelCard(props: ReelCardProps) {
   const card = props.card;
-  switch (card.type) {
-    case 'line':
-      return <LineCardView {...props} card={card} />;
-    case 'quiz':
-      return <QuizCardView {...props} card={card} />;
-    case 'remember':
-      return <RememberCardView {...props} card={card} />;
-  }
+  if (card.type === 'line') return <LineCardView {...props} card={card} />;
+  if (props.ui.open) return <OpenedCardView {...props} card={card} />;
+  return <QuestionCardView {...props} card={card} />;
 });
 
 const styles = StyleSheet.create({
@@ -154,5 +172,32 @@ const styles = StyleSheet.create({
   },
   toneSaved: {
     color: R.sageText,
+  },
+  result: {
+    marginTop: Spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+  },
+  tag: {
+    minHeight: 28,
+    paddingHorizontal: Spacing.sm + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+  },
+  tagRight: {
+    borderColor: R.sageText,
+    backgroundColor: Tint.sage,
+  },
+  tagAgain: {
+    borderColor: R.amberText,
+    backgroundColor: Tint.amber,
+  },
+  tagText: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.sm,
   },
 });
