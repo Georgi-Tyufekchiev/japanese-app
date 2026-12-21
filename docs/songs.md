@@ -1,4 +1,4 @@
-# Songs and Scroll (plan; B is being built, section 11)
+# Songs and Scroll (B built as 2.27.0, section 11; C being built, section 12)
 
 Status: **plan**, 20 December 2026. Nothing here is built. Rules that stay: CLAUDE.md, rules.md 13 / 15, `ui-standard-phone.md`.
 
@@ -308,3 +308,62 @@ Tests: an integration test saves a word from an invented song line and checks My
 
 R1 and R3 touch different files and can run in parallel; R2 after R1; R4-R6 in order. Play-testing: the pure parts by
 tests; the screens on the installed app (the learner); the prototype stays the reference to compare against.
+
+## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
+
+The prototype (`prototypes/songs/c-game.*`, `c-gaps.js`, after the phone-polish round) is the spec for the look, the
+rules and the feel; where this section and the prototype disagree, this section wins. C stands on B's pieces: the same
+songs, breakdown, player, offset, furigana setting, saved pool and `saveSongWord`.
+
+### 12.1 What the learner gets
+
+- **Gap game** (`app/gaps.tsx`, full-screen, dark like Reels): from **Songs** (a second button next to Play reels,
+  and **Gap game** in a song's menu, which opens with that song picked).
+- **Start:** the songs as cards (thumbnail, title, best score), **Read / Meaning / Listen / Mix**, **One / All**, one
+  **Play** button, a gear for the settings sheet (Wait for me, Furigana, Sound effects, Video volume, Timing).
+  Listen (and Mix's listen lines) only with a video.
+- **Play:** the video on top (16:9), under it the lyrics karaoke-style with the gaps, and under them four choices
+  with furigana (Read: the word; Meaning: the gloss; Listen: the word, shown at the pause after the line was sung).
+  Replay line is free. Wait for me (on) pauses at the line's end. Score, combo, Fever at 10, the judgement pop
+  (Perfect / Great / Good), the word card after every answer (word, reading, gloss: every answer teaches), a missed
+  word comes back later in the round, Echo (+20) when an answered word is sung again. A countdown 3-2-1 at the start.
+  Without a video: text mode, a line at a time with Next.
+- **End:** a quick review of the missed and slow words (Meaning, 3 choices, no timer), then the seal
+  (よくできました / がんばりました), the rank, the score counting up, New best, max combo, accuracy, **Readable % before → after**, the
+  counts, **Play again**, **Retry my misses**, and **Words from this song** with **Keep** / **Keep all**.
+- **Sound:** short synthesised tones (hit, rising with the combo; miss; line clear; countdown), quiet, off with the
+  switch; haptics with them (light on a hit, an error buzz on a miss, success on the end).
+
+### 12.2 How C links to the app's data
+
+| Need | Use | Notes |
+|---|---|---|
+| which words are gaps | `knowledgeSql` via the same knowledge map Reels uses | learning (My words, cards) first, then new: C practises what B saved |
+| Keep / Keep all | `saveSongWord` (My words + the song's list + the line as saved line), `undoSongWord` for Undo | **a right answer does not save a word** (the prototype's auto-save was a stand-in): saving is the learner's Keep |
+| pips | `bumpMeet` once per round for a saved word answered right | the same pips as Reels |
+| best scores | new device-local table `song_best (song_id, level, mode, score, rank, at)` in `services/db/songs.ts`, created on demand | not in backups or sync, like `songs` |
+| timing | `songs.offset_ms` + `effectiveOffsetMs`, the Timing sheet | one offset for both games |
+| furigana | `getReelsFurigana` / `setReelsFurigana` | one setting for both games |
+| reviews | none | the game logs no reviews and touches no FSRS state; Keep hands words to flashcards |
+
+Rules kept: no AI text, no coins or shops, vermilion only for a miss, Reduce Motion (no pops, flights, bursts or
+sweep; the score is set, not counted), `typeScaleGuard`, colours from the theme (the Reels palette).
+
+### 12.3 Pieces
+
+| Piece | File | Notes |
+|---|---|---|
+| Gap rules | `utils/gapGame.ts` | the port of `c-gaps.js` (gaps, choices, distractors, retry, line end, pause point, replay range, judge, scoring, rank, Mix types, Echo, wrap units, readable share), times in ms, on `FeedSong`; tests port `c-gaps.nodetest.js` with invented lines |
+| Round | `utils/gapRound.ts` | a pure reducer for one round (start, tick(lyricMs) → commands pause / seek / finish, answer, replay, leave line, text-mode next, retry plan, end summary, review): the screen only renders and sends commands to the player |
+| Sound | `scripts/make-sfx.js` → `assets/sfx/*.wav` (generated tones, committed), `services/sfx.ts` (expo-audio players, mixing with the video, volume low) | risk: the audio session against the web view's video; haptics stay if sound has to go |
+| Best scores | `services/db/songs.ts` | `getBest`, `recordBest` |
+| Screens | `app/gaps.tsx`, `components/songs/gaps/*`; the Songs button and menu row | reuses `YouTubePlayer`, `TimingSheet`, `Sheet`, `palette` |
+
+### 12.4 Steps (Opus plans and audits, Sonnet builds; each step: tests, typecheck, lint, one commit)
+
+| # | Step | Done when |
+|---|---|---|
+| G1 | `utils/gapGame.ts` + `utils/gapRound.ts` + tests | the ported prototype tests and the round tests pass |
+| G2 | `song_best` + `services/sfx.ts` + generated tones (parallel with G1: different files) | integration test for best scores; sfx mocked in Jest |
+| G3 | Start and play screens, text mode, entries from Songs | a song plays as the game, answers score, the word card shows |
+| G4 | Review, end screen, Keep / Keep all with Undo, pips, best; 2.28.0, rules.md 19, README, work plan | the prototype's loop is all there; the learner installs |
