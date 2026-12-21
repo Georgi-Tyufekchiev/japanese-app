@@ -1011,7 +1011,8 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         topInset={insets.top}
         bottomInset={insets.bottom}
         current={here}
-        revealed={here && revealed && !(song.videoId && failed.includes(song.videoId))}
+        // Paused by the learner: the poster comes back over the video, so YouTube's own pause mark never shows beside ours.
+        revealed={here && revealed && !userPaused && !(song.videoId && failed.includes(song.videoId))}
         paused={userPaused}
         knowledge={knowledge}
         furigana={furigana}

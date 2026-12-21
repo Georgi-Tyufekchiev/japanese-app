@@ -144,7 +144,7 @@ describe('buildPlayerHtml', () => {
   it('puts the player variables, the origin and the id in the page', () => {
     const html = buildPlayerHtml({ videoId: ID, strategy: 'html-youtube' });
     expect(html).toContain(`videoId: "${ID}"`);
-    expect(html).toContain('controls: 0, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1');
+    expect(html).toContain('controls: 0, playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3, fs: 0, disablekb: 1, enablejsapi: 1');
     expect(html).toContain('origin: "https://www.youtube.com"');
     expect(html).toContain('src = "https://www.youtube.com/iframe_api"');
     expect(html).toContain('startVolume = 20');
@@ -154,7 +154,7 @@ describe('buildPlayerHtml', () => {
   it('html-app makes its own iframe with the app origin and the referrer policy, and attaches the player to it', () => {
     const html = buildPlayerHtml({ videoId: ID, strategy: 'html-app', startSec: 9 });
     expect(html).toContain('<meta name="referrer" content="strict-origin-when-cross-origin">');
-    expect(html).toContain(`<iframe id="yt" src="https://www.youtube.com/embed/${ID}?enablejsapi=1&playsinline=1&controls=0&rel=0&modestbranding=1&origin=https%3A%2F%2Fcom.personal.kanjiapp&start=9"`);
+    expect(html).toContain(`<iframe id="yt" src="https://www.youtube.com/embed/${ID}?enablejsapi=1&playsinline=1&controls=0&rel=0&modestbranding=1&cc_load_policy=0&iv_load_policy=3&fs=0&disablekb=1&origin=https%3A%2F%2Fcom.personal.kanjiapp&start=9"`);
     expect(html).toContain('referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media"');
     expect(html).toContain("new YT.Player('yt', {");
     expect(buildPlayerHtml({ videoId: ID, strategy: 'html-local' })).not.toContain('<iframe');

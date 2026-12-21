@@ -31,7 +31,7 @@ function whole(sec: number): number {
 }
 
 export function embedTopUrl(id: string, startSec = 0, autoplay = false): string {
-  const params = `playsinline=1&enablejsapi=1&controls=0&rel=0&modestbranding=1&start=${whole(startSec)}${autoplay ? '&autoplay=1' : ''}`;
+  const params = `playsinline=1&enablejsapi=1&controls=0&rel=0&modestbranding=1&cc_load_policy=0&iv_load_policy=3&fs=0&disablekb=1&start=${whole(startSec)}${autoplay ? '&autoplay=1' : ''}`;
   return `https://www.youtube.com/embed/${assertId(id)}?${params}`;
 }
 

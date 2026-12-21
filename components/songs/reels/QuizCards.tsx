@@ -113,7 +113,7 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
   const hint = showsAnswer(ui);
   const gloss = glossLabel(card.answerPiece.gloss);
   return (
-    <View style={{ width, height }}>
+    <View style={{ width, height, overflow: 'hidden' }}>
       <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="both" paused={current && paused} onPress={props.onBackgroundPress} />
       <View style={[SIDE, { paddingTop: Math.max(topInset + 64, Math.round(height * 0.14)) }]} pointerEvents="box-none">
         <View accessible accessibilityLabel={`${quizTitle(card)} ${spokenQuizLine(card, false)}`} {...cardActions(props)}>

@@ -18,7 +18,7 @@ const ID = 'dQw4w9WgXcQ';
 describe('the page addresses', () => {
   it('embed-top is the embed page with the player parameters and the start', () => {
     expect(embedTopUrl(ID, 30.9)).toBe(
-      `https://www.youtube.com/embed/${ID}?playsinline=1&enablejsapi=1&controls=0&rel=0&modestbranding=1&start=30`,
+      `https://www.youtube.com/embed/${ID}?playsinline=1&enablejsapi=1&controls=0&rel=0&modestbranding=1&cc_load_policy=0&iv_load_policy=3&fs=0&disablekb=1&start=30`,
     );
     expect(embedTopUrl(ID, 0, true)).toContain('&autoplay=1');
     expect(embedTopUrl(ID, -4)).toContain('start=0');

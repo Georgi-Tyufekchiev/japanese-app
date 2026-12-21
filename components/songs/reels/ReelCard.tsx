@@ -119,8 +119,10 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
       ) : null}
     </View>
   ) : null;
+  // Clipped: the poster overhangs the card (it lines up with the oversized video), and unclipped it drew over the
+  // neighbouring cards (the next card's letterbox covered the bottom third of this one). QuizCards does the same.
   return (
-    <View style={{ width, height }}>
+    <View style={{ width, height, overflow: 'hidden' }}>
       <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="foot" paused={current && paused} onPress={props.onBackgroundPress} />
       <View style={[styles.foot, { paddingBottom: bottomInset + Spacing.md + 2 }]} pointerEvents="box-none">
         <View style={styles.body} pointerEvents="box-none">

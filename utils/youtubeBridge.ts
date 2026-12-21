@@ -217,7 +217,7 @@ export function buildPlayerHtml({ videoId, strategy, startVolume = START_VOLUME,
   const cfg = embedConfig(strategy);
   const own = strategy === 'html-app';
   const start = Number.isFinite(startSec) && startSec > 0 ? Math.floor(startSec) : 0;
-  const iframeSrc = `${cfg.apiHost}/embed/${videoId}?enablejsapi=1&playsinline=1&controls=0&rel=0&modestbranding=1&origin=${encodeURIComponent(cfg.origin)}&start=${start}`;
+  const iframeSrc = `${cfg.apiHost}/embed/${videoId}?enablejsapi=1&playsinline=1&controls=0&rel=0&modestbranding=1&cc_load_policy=0&iv_load_policy=3&fs=0&disablekb=1&origin=${encodeURIComponent(cfg.origin)}&start=${start}`;
   const volume = startVolume == null ? 'null' : String(Math.max(0, Math.min(100, Math.round(startVolume))));
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
@@ -264,7 +264,7 @@ export function buildPlayerHtml({ videoId, strategy, startVolume = START_VOLUME,
       host: ${jsString(cfg.apiHost)},
       width: '100%',
       height: '100%',
-      playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, enablejsapi: 1, origin: ${jsString(cfg.origin)} },`
+      playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3, fs: 0, disablekb: 1, enablejsapi: 1, origin: ${jsString(cfg.origin)} },`
     }
       events: {
         onReady: function () {
@@ -278,6 +278,8 @@ export function buildPlayerHtml({ videoId, strategy, startVolume = START_VOLUME,
           state = e.data;
           post({ t: 'state', s: state });
           postDuration();
+          // A channel's own captions can be on by default (cc_load_policy=0 does not stop them): the line is ours to show.
+          if (state === 1) { try { yt.unloadModule('captions'); yt.unloadModule('cc'); } catch (e) {} }
           if (state === 1) { postTime(); startPolling(); } else { stopPolling(); postTime(); }
         },
         onError: function (e) { post({ t: 'error', code: e.data, text: 'player error' }); }
