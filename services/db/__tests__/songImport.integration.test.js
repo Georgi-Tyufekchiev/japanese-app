@@ -44,6 +44,16 @@ describeIfBuilt('songImport', () => {
   });
   afterEach(() => breakSpy.mockRestore());
 
+  it('reads a final なの and なんだ as explaining, not as の of two nouns or な before a noun', async () => {
+    const [nano, nanda] = (await breakdown.breakDownTexts(['海が好きなのよ', '海が好きなんだ'])).map((b) => songImport.toSongPieces(b.pieces));
+    for (const pieces of [nano, nanda]) {
+      const word = pieces.find((p) => p.surface.startsWith('好き'));
+      expect(word.form).toBeUndefined();
+      expect(pieces.filter((p) => p.patterns?.includes('n-desu'))).toHaveLength(1);
+      expect(pieces.some((p) => p.patterns?.includes('no-possessive'))).toBe(false);
+    }
+  });
+
   it('imports synced lyrics: lines, repeats broken down once, pieces with word ids that exist', async () => {
     const id = await songImport.importSong(4242, at);
     expect(breakSpy).toHaveBeenCalledTimes(1);

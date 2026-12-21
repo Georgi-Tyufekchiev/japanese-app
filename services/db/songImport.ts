@@ -94,7 +94,30 @@ export function toSongPieces(pieces: readonly Piece[]): SongPiece[] {
   for (const pattern of patternsInLine(pieces)) {
     for (const at of findPattern(pattern, pieces)) (made[at].patterns ??= []).push(pattern.id);
   }
+  made.forEach((piece, i) => explaining(made, piece, i));
   return made;
+}
+
+/**
+ * なの, なのよ, 行くの at the end of a line is the casual んです (the n-desu refresher: casual 〜んだ / 〜の), not the
+ * の that links two nouns; and the な of 好きなんだ or 好きなの is not the な "before a noun".
+ */
+function explaining(made: SongPiece[], piece: SongPiece, i: number): void {
+  if (piece.kind !== 'grammar') return;
+  const before = made[i - 1];
+  if (!before) return;
+  const last = made.slice(i + 1).every((p) => p.kind === 'punct' || p.surface === 'よ' || p.surface === 'ね');
+  const final = piece.surface === 'の' && last && (before.surface === 'な' || !!before.predicate) && !piece.patterns?.includes('no-question');
+  if (final) {
+    piece.patterns = ['n-desu'];
+    piece.gloss = 'explanation (plain)';
+    piece.grammarKind = 'ending';
+  }
+  if ((final || piece.surface === 'んだ') && before.kind === 'word' && before.surface.endsWith('な')) {
+    delete before.form;
+    delete before.base;
+    delete before.patterns;
+  }
 }
 
 /** The lines of an LRC (or plain) text with their pieces; the Japanese lines are broken down in one call, repeats once. */
