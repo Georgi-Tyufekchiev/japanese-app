@@ -1,6 +1,6 @@
 # Home Screen and Lock Screen widgets
 
-KanjiApp has three widgets. They exist in the installed app (the IPA built on GitHub and installed with
+KanjiApp has five widgets. They exist in the installed app (the IPA built on GitHub and installed with
 SideStore).
 
 | Widget | Home Screen (small, medium) | Lock Screen |
@@ -8,6 +8,8 @@ SideStore).
 | **Today** | Writing and flashcards left, or "All done", plus the study streak. The medium size adds the kanji of the day. | Circle: reviews left (✓ when done). Rectangle: reviews left, writing / cards, streak. Inline (above the clock): "12 writing · 30 cards". |
 | **Kanji of the day** | The same kanji as Today, its meaning and (medium) on / kun readings and JLPT level. | Circle: the kanji. Rectangle: kanji, meaning, reading. Inline: "水 · water". |
 | **Tama** | At home: Tama's basket (napping, peeking, back with a postcard), Yuki beside it once Yuki has come home. Once today's set is done: Tama on the road in a straw hat with a bundle, Yuki trotting alongside, walking towards the next station's name. A short line (medium: what Tama is up to, as on the journey screen). | Drawn in one tint, as the Lock Screen wants. Circle: the basket, or Tama walking. Rectangle: the basket with Yuki asleep beside it and Tama's line, or the road scene. Inline: the line. |
+| **Sentence of the day** | A real (Tatoeba) sentence with one of your My words words marked, the word's reading and meaning, (medium) the English. A new one each day. | Rectangle: the sentence, then word · meaning. Inline: word · meaning. |
+| **Lyric of the day** | A song line you saved a word from in Reels, the word marked, its reading and meaning, (medium) the line's human translation with its site, and the song. With no saved song line yet: the sentence of the day. | Rectangle: the line, then word · meaning. Inline: ♪ word · meaning. |
 
 The **Today** widget's Home Screen sizes also show Tama (and Yuki) small, in the top corner.
 
@@ -15,7 +17,7 @@ The **Today** widget's Home Screen sizes also show Tama (and Yuki) small, in the
 picture every half hour, with Tama a little further along: setting off at 6:00, at the station by 23:00.
 iOS slides Tama to the new spot when it changes, so over the day Tama walks across the widget.
 
-Tapping **Today** opens the Review tab. Tapping **Kanji of the day** opens that kanji's page. Tapping **Tama** opens Tama's journey, or the postcard when Tama is back.
+Tapping **Today** opens the Review tab. Tapping **Kanji of the day** opens that kanji's page. Tapping **Tama** opens Tama's journey, or the postcard when Tama is back. Tapping **Sentence of the day** opens the word's page; **Lyric of the day** opens Reels on that song, starting on that line.
 
 These links did not change when the tabs were reorganised (Today, Lessons, Kanji, Words, Review; Settings is the gear on Today): `kanjiapp:///review`, `kanjiapp:///kanji/<k>`, `/journey` and `/journey/postcard/N` still open the same pages. `utils/__tests__/routes.test.ts` fails if a widget link (the URLs in `KanjiWidgets.swift` and `utils/widgetSnapshot.ts`) stops resolving to a route file, and the `/garden` redirects were deleted in 2.17.0.
 
@@ -108,7 +110,7 @@ The weekly SideStore **Refresh All** refreshes the app and its widget together. 
   the group.
 - Widget changes can only be tried in an installed build: `expo prebuild` for iOS doesn't run on Windows.
 
-## Sentence of the day and Lyric of the day (plan, 21 Dec 2026)
+## Sentence of the day and Lyric of the day (built 21 Dec 2026, KanjiApp 2.29.0)
 
 The learner asked for a sentence of the day and a lyric of the day, as widgets and in the app. Their choices: **two
 widgets**; the sentence **uses a word they are learning**; the lyric is **a saved song line** (a line they saved a word
@@ -126,8 +128,10 @@ extension, no new slot).
   (oldest first, so the order is stable). Shows the line with the saved word marked, the word's reading and meaning,
   the song's title and artist, and the line's **human** translation when the song has one (LyricsTranslate / Color
   Coded Lyrics, matched by the line's text; never the machine ✦ one), credited by site. Tap: Reels on that song,
-  starting at that line (`/reels?songId=N&at=<startMs>`). No saved song line: the widget shows the sentence of the
-  day instead, the Today row is not shown.
+  starting at that line: `/reels?songId=N&line=<i>`, the song line with the saved text (of repeats, the one nearest
+  the saved time). `&at=<ms>` only when no line matches: a saved time is on the video clock and needs the song's
+  offset, which may only be known once the video plays (`effectiveOffsetMs`). No saved song line: the widget shows the
+  sentence of the day instead, the Today row is not shown.
 - Lyrics stay device-local: the snapshot lives in the App Group container, never in a backup or sync.
 
 **Sizes.** Home Screen small (the line, the word marked; small type, up to 4 lines) and medium (adds reading, meaning,
@@ -143,5 +147,9 @@ meaning). No furigana in the widget (SwiftUI has no ruby): the marked word's rea
   above, links in `routes.test.ts`. Only the installed app can show them.
 - **D3, Today card + Reels `at`**: one quiet card on Today under the kanji of the day with the two rows (furigana on
   every kanji, tap a word for its meaning, Hear for the sentence via `utils/speech.ts`, the lyric row opens Reels at
-  the line); `app/reels.tsx` takes `at` and starts on the first card of that line.
-- Then docs (this section to "built", the table at the top), version bump.
+  the line); `app/reels.tsx` takes `line` (or `at`) and the session starts on that line's card (`utils/reelsStart.ts`).
+
+Built: D1 1034888 (`utils/dailyLines.ts`, `services/dailyLines.ts`, the snapshot fields), D2 597ce2d
+(`KanjiWidgets.swift`: `SentenceOfTheDayWidget`, `LyricOfTheDayWidget`, one `DailyLineView`), D3 1d8df00
+(`components/today/OfTheDay.tsx`, the Reels start), then the line-number link. Only the installed app can show the
+widgets and the Today card's layout.
