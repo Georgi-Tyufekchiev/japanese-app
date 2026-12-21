@@ -1,5 +1,6 @@
 import type { KanjiSummary } from '@/types/kanji';
 
+import { clipMarked, clipText, type DailyLyric, type DailySentence } from './dailyLines';
 import { giftsFor } from './gifts';
 import { catState, legsWalked, tamaPose, tamaShortLine, tamaStatus, type JourneyFacts, type TamaPose } from './journey';
 
@@ -32,12 +33,50 @@ export interface WidgetTama {
   link: string;
 }
 
+/** The line of the day's longest text on the widgets (the line is cut around the marked word). */
+export const WIDGET_LINE_MAX = 120;
+
+/** Sentence of the day on the widgets (docs/widgets.md): a human Tatoeba sentence with a My words word marked. */
+export interface WidgetSentence {
+  word: string;
+  reading: string;
+  meaning: string;
+  /** The Japanese sentence in three parts: `marked` is the word. */
+  before: string;
+  marked: string;
+  after: string;
+  english: string;
+  /** Where a tap leads: the word's page. */
+  link: string;
+}
+
+/** Lyric of the day on the widgets (docs/widgets.md): a saved song line, its word marked. */
+export interface WidgetLyric {
+  word: string;
+  reading: string;
+  meaning: string;
+  before: string;
+  marked: string;
+  after: string;
+  /** The line's human English (never the machine's), with who it is from; both null without one. */
+  translation: string | null;
+  translationBy: string | null;
+  songTitle: string;
+  artist: string;
+  /** Where a tap leads: Reels on the song at the line (`/reels?songId=N&at=MS`). */
+  link: string;
+}
+
 export interface WidgetDay {
   /** Local date YYYY-MM-DD. */
   date: string;
   kanji: WidgetKanji | null;
   /** Missing in snapshots from before Tama joined the widgets. */
   tama: WidgetTama | null;
+  /** Missing in snapshots from before the sentence of the day; null with no My words word that has a sentence. */
+  sentence: WidgetSentence | null;
+  /** Missing in snapshots from before the lyric of the day; null with no saved song line. */
+  lyric: WidgetLyric | null;
   /** Writing and flashcards (both decks) left that day (due + new). */
   writing: number;
   flashcards: number;
@@ -96,16 +135,50 @@ export function widgetTama(journey: JourneyFacts): WidgetTama {
   };
 }
 
+export function widgetSentence(sentence: DailySentence): WidgetSentence {
+  const line = clipMarked(sentence, WIDGET_LINE_MAX);
+  return {
+    word: sentence.word,
+    reading: sentence.reading,
+    meaning: sentence.meaning,
+    before: line.before,
+    marked: line.marked,
+    after: line.after,
+    english: clipText(sentence.english, WIDGET_LINE_MAX),
+    link: `/words/${sentence.wordId}`,
+  };
+}
+
+export function widgetLyric(lyric: DailyLyric): WidgetLyric {
+  const line = clipMarked(lyric, WIDGET_LINE_MAX);
+  return {
+    word: lyric.word,
+    reading: lyric.reading,
+    meaning: lyric.meaning,
+    before: line.before,
+    marked: line.marked,
+    after: line.after,
+    translation: lyric.translation === null ? null : clipText(lyric.translation, WIDGET_LINE_MAX),
+    translationBy: lyric.translation === null ? null : lyric.translationBy,
+    songTitle: clipText(lyric.songTitle, 60),
+    artist: clipText(lyric.artist, 60),
+    link: lyric.link,
+  };
+}
+
 export function widgetDay(
   date: string,
   plan: WidgetDayPlan,
   kanji: KanjiSummary | null,
   journey: JourneyFacts | null = null,
+  daily: { sentence?: DailySentence | null; lyric?: DailyLyric | null } = {},
 ): WidgetDay {
   return {
     date,
     kanji: kanji ? widgetKanji(kanji) : null,
     tama: journey ? widgetTama(journey) : null,
+    sentence: daily.sentence ? widgetSentence(daily.sentence) : null,
+    lyric: daily.lyric ? widgetLyric(daily.lyric) : null,
     writing: plan.writing.due + plan.writing.fresh,
     flashcards: plan.flashcards.due + plan.flashcards.fresh + plan.myWords.due + plan.myWords.fresh,
     done: plan.done.writing + plan.done.flashcards,

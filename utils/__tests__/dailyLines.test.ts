@@ -1,0 +1,130 @@
+import {
+  clipMarked,
+  clipText,
+  lineTranslation,
+  lyricCandidates,
+  lyricLink,
+  lyricPool,
+  markFromPieces,
+  markWord,
+  rotationCandidates,
+  sentenceWordCandidates,
+  songMatchLines,
+  translationCredit,
+  type MatchLine,
+} from '../dailyLines';
+
+// Invented lines only: no real lyrics in the repository.
+const songLines: MatchLine[] = [
+  { i: 0, tMs: 1000, text: 'そらにうたう、ことり' },
+  { i: 1, tMs: 5000, text: 'みちを歩こう' },
+  { i: 2, tMs: 9000, text: 'みちを歩こう' },
+];
+
+describe('rotation', () => {
+  it('lists every index once, starting at the day`s pick, and is stable', () => {
+    const a = rotationCandidates('2026-12-21', 7);
+    expect(a).toEqual(rotationCandidates('2026-12-21', 7));
+    expect([...a].sort()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(rotationCandidates('2026-12-21', 7, 3)).toEqual(a.slice(0, 3));
+    expect(rotationCandidates('2026-12-21', 0)).toEqual([]);
+  });
+
+  it('picks the sentence word from the ids sorted, whatever the order given', () => {
+    const ids = [300, 100, 200, 100];
+    expect(sentenceWordCandidates(ids, '2026-12-21')).toEqual(sentenceWordCandidates([100, 200, 300], '2026-12-21'));
+    expect(sentenceWordCandidates(ids, '2026-12-21')).toHaveLength(3);
+    expect(sentenceWordCandidates([], '2026-12-21')).toEqual([]);
+  });
+
+  it('pools only song and youtube lines with a word, oldest first', () => {
+    const line = (key: string, createdAt: string, sourceKind = 'song', wordId: number | null = 1) => ({ key, createdAt, sourceKind, wordId });
+    const pool = lyricPool([
+      line('c', '2026-03-01'),
+      line('b', '2026-02-01', 'youtube'),
+      line('x', '2026-01-01', 'netflix'),
+      line('n', '2026-01-02', 'song', null),
+      line('a', '2026-02-01', 'song'),
+    ]);
+    expect(pool.map((l) => l.key)).toEqual(['a', 'b', 'c']);
+    expect(lyricCandidates(pool, '2026-12-21')).toHaveLength(3);
+    expect(lyricCandidates([], '2026-12-21')).toEqual([]);
+  });
+});
+
+describe('marking', () => {
+  it('cuts around the highlighted pieces', () => {
+    const pieces = [
+      { text: 'これは', start: 0 },
+      { text: '見本', start: 3 },
+      { text: 'です。', start: 5 },
+    ];
+    expect(markFromPieces('これは見本です。', pieces, [1])).toEqual({ before: 'これは', marked: '見本', after: 'です。' });
+    expect(markFromPieces('これは見本です。', pieces, [])).toBeNull();
+    expect(markFromPieces('短い', pieces, [2])).toBeNull();
+  });
+
+  it('finds the written form or the reading in a saved line', () => {
+    expect(markWord('ここに見本がある', { word: '見本', reading: 'みほん' })).toEqual({ before: 'ここに', marked: '見本', after: 'がある' });
+    expect(markWord('ここにみほんがある', { word: '見本', reading: 'みほん' })).toEqual({ before: 'ここに', marked: 'みほん', after: 'がある' });
+  });
+
+  it('marks the stem of a conjugated word, but not a short kana stem', () => {
+    expect(markWord('みちを歩いた', { word: '歩く', reading: 'あるく' })).toEqual({ before: 'みちを', marked: '歩', after: 'いた' });
+    expect(markWord('たべたい', { word: 'たべる', reading: 'たべる' })).toEqual({ before: 'たべたい', marked: '', after: '' });
+  });
+
+  it('leaves the line whole when the word is not in it', () => {
+    expect(markWord('そらにうたう', { word: '見本', reading: 'みほん' })).toEqual({ before: 'そらにうたう', marked: '', after: '' });
+  });
+
+  it('cuts a long line around the word and keeps short ones', () => {
+    const line = { before: 'あ'.repeat(100), marked: '見本', after: 'い'.repeat(100) };
+    const cut = clipMarked(line, 40);
+    expect(cut.marked).toBe('見本');
+    expect(Array.from(cut.before + cut.marked + cut.after).length).toBeLessThanOrEqual(42);
+    expect(cut.before.startsWith('\u2026')).toBe(true);
+    expect(cut.after.endsWith('\u2026')).toBe(true);
+    const short = { before: 'a', marked: 'b', after: 'c' };
+    expect(clipMarked(short, 40)).toBe(short);
+    expect(clipText('abcdef', 4)).toBe('abc\u2026');
+  });
+});
+
+describe('translation of a saved line', () => {
+  const human = { source: 'lyricstranslate', lines: { 0: 'Singing in the sky, little bird', 1: 'Let us walk the road', 2: 'Let us walk the road again' } };
+
+  it('finds the song line by its text and returns the credit', () => {
+    expect(lineTranslation(songLines, human, 'そらに うたう、ことり', null)).toEqual({ text: 'Singing in the sky, little bird', by: 'LyricsTranslate' });
+  });
+
+  it('takes the repeat nearest the saved time', () => {
+    expect(lineTranslation(songLines, human, 'みちを歩こう', 8800)?.text).toBe('Let us walk the road again');
+    expect(lineTranslation(songLines, human, 'みちを歩こう', 5200)?.text).toBe('Let us walk the road');
+  });
+
+  it('refuses a machine translation', () => {
+    expect(lineTranslation(songLines, { ...human, source: 'machine' }, 'みちを歩こう', null)).toBeNull();
+    expect(translationCredit('machine')).toBeNull();
+    expect(translationCredit('ccl')).toBe('Color Coded Lyrics');
+  });
+
+  it('gives nothing for a line the song lacks, an empty English line or no translation', () => {
+    expect(lineTranslation(songLines, human, 'ぜんぜんちがう', null)).toBeNull();
+    expect(lineTranslation(songLines, { source: 'ccl', lines: { 0: '  ' } }, 'そらにうたう、ことり', null)).toBeNull();
+    expect(lineTranslation(songLines, null, 'みちを歩こう', null)).toBeNull();
+  });
+
+  it('reads the stored lines, else makes them from the LRC', () => {
+    const stored = JSON.stringify([{ i: 0, tMs: 100, text: 'ひとつ', jp: true, pieces: [] }]);
+    expect(songMatchLines({ linesJson: stored, lrc: null, durationSec: 0 })).toEqual([{ i: 0, tMs: 100, text: 'ひとつ' }]);
+    const fromLrc = songMatchLines({ linesJson: 'not json', lrc: '[00:01.00]ひとつ\n[00:05.00]ふたつ', durationSec: 10 });
+    expect(fromLrc.map((l) => l.text)).toEqual(['ひとつ', 'ふたつ']);
+    expect(songMatchLines({ linesJson: null, lrc: null, durationSec: 0 })).toEqual([]);
+  });
+
+  it('builds the Reels link', () => {
+    expect(lyricLink(3, 61_500)).toBe('/reels?songId=3&at=61500');
+    expect(lyricLink(3, null)).toBe('/reels?songId=3');
+  });
+});

@@ -65,7 +65,8 @@ function widgetLinks(): string[] {
   const swift = read('targets/widget/KanjiWidgets.swift');
   for (const m of swift.matchAll(/kanjiapp:\/\/(\/[^"]*)/g)) links.add(m[1].replace(/\\\([^)]*\)/g, 'x'));
   for (const m of swift.matchAll(/\?\? "(\/[^"]*)"/g)) links.add(m[1]);
-  const snapshot = read('utils/widgetSnapshot.ts');
+  // The links the snapshot carries are written in widgetSnapshot.ts (words) and dailyLines.ts (the lyric's Reels link).
+  const snapshot = `${read('utils/widgetSnapshot.ts')}\n${read('utils/dailyLines.ts')}`;
   for (const m of snapshot.matchAll(/[`'](\/[a-z][^`'\s]*)[`']/g)) links.add(m[1].replace(/\$\{[^}]*\}/g, '1'));
   return [...links].map((l) => l.split('?')[0]).map((l) => (l.length > 1 ? l.replace(/\/$/, '') : l));
 }
@@ -73,7 +74,7 @@ function widgetLinks(): string[] {
 describe('routes', () => {
   it('finds the widget links', () => {
     const links = widgetLinks();
-    for (const l of ['/', '/review', '/journey', '/kanji/x']) expect(links).toContain(l);
+    for (const l of ['/', '/review', '/journey', '/kanji/x', '/words/1', '/reels']) expect(links).toContain(l);
   });
 
   it('every widget link resolves to a route file', () => {

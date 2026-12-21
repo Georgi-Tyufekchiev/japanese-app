@@ -14,6 +14,10 @@ struct SnapshotDay: Decodable {
   let kanji: SnapshotKanji?
   /// Nil in snapshots written before Tama joined the widgets.
   let tama: SnapshotTama?
+  /// Nil in snapshots written before the sentence of the day, or when there is none.
+  let sentence: SnapshotSentence?
+  /// Nil in snapshots written before the lyric of the day, or when there is none.
+  let lyric: SnapshotLyric?
   let writing: Int
   let flashcards: Int
   let done: Int
@@ -41,6 +45,36 @@ struct SnapshotTama: Decodable {
   let line: String
   let yuki: Bool
   /// An app path: "/journey", or a postcard's.
+  let link: String
+}
+
+/// Sentence of the day (docs/widgets.md): a Tatoeba sentence in three parts, `marked` being the My words word.
+struct SnapshotSentence: Decodable {
+  let word: String
+  let reading: String
+  let meaning: String
+  let before: String
+  let marked: String
+  let after: String
+  let english: String
+  /// An app path: the word's page.
+  let link: String
+}
+
+/// Lyric of the day (docs/widgets.md): a saved song line in three parts, with the human translation when the song has one.
+struct SnapshotLyric: Decodable {
+  let word: String
+  let reading: String
+  let meaning: String
+  let before: String
+  let marked: String
+  let after: String
+  let translation: String?
+  /// Who the translation is from ("LyricsTranslate"); nil with no translation.
+  let translationBy: String?
+  let songTitle: String
+  let artist: String
+  /// An app path: Reels on the song at the line.
   let link: String
 }
 
@@ -119,6 +153,8 @@ extension SnapshotDay {
       yuki: true,
       link: "/journey"
     ),
+    sentence: nil,
+    lyric: nil,
     writing: 8,
     flashcards: 24,
     done: 0,

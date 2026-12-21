@@ -7,6 +7,7 @@ import {
   getUiSettings,
   getUsableWritingSource,
 } from '@/services/db';
+import { getLyricOfTheDay, getSentenceOfTheDay } from '@/services/dailyLines';
 import { localDateString } from '@/services/srs/dates';
 import { WIDGET_DAYS, WIDGET_SNAPSHOT_VERSION, widgetDay, type WidgetSnapshot } from '@/utils/widgetSnapshot';
 
@@ -45,7 +46,9 @@ export async function buildWidgetSnapshot(now: Date = new Date()): Promise<Widge
     const at = offset === 0 ? now : new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12);
     const [{ plan, studyDays: read }, kanji] = await Promise.all([getTodayPlanWithStudyDays(at), getKanjiOfTheDay(source, at)]);
     studyDays ??= read;
-    days.push(widgetDay(localDateString(at), plan, kanji, await getJourneyFacts(at, plan, studyDays)));
+    // A failure in the new lines never costs the widgets their kanji and Tama.
+    const [sentence, lyric] = await Promise.all([getSentenceOfTheDay(at).catch(() => null), getLyricOfTheDay(at).catch(() => null)]);
+    days.push(widgetDay(localDateString(at), plan, kanji, await getJourneyFacts(at, plan, studyDays), { sentence, lyric }));
   }
   return { version: WIDGET_SNAPSHOT_VERSION, updatedAt: now.toISOString(), days };
 }
