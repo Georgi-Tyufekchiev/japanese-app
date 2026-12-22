@@ -1,3 +1,4 @@
+import type { GrammarKind } from './grammar';
 import { quizWordByNeed, rankGroups, type GroupSeen, type WordQuiz } from './reelsMemory';
 import type { SongLine } from './songLines';
 
@@ -36,6 +37,15 @@ export interface SongPiece {
   wordId: number | null;
   gloss: string | null;
   furigana: FuriganaPart[];
+  /** A conjugated word: its dictionary form (with furigana) and the form's name ("て-form"). */
+  base?: FuriganaPart[];
+  form?: string;
+  /** A verb or adjective: the grammar after it is its ending. */
+  predicate?: true;
+  /** A grammar piece's kind in the grammar table. */
+  grammarKind?: GrammarKind;
+  /** The ids of the grammar patterns found at this piece. */
+  patterns?: string[];
 }
 
 /** A song line with its pieces (empty for a line without Japanese). */
@@ -206,7 +216,7 @@ export interface TimedLine {
 const LAST_LINE_MS = 6000;
 const OFFSET_STEP_MS = 100;
 const AUTO_OFFSET_MIN_MS = 1500;
-const AUTO_OFFSET_MAX_MS = 40_000;
+const AUTO_OFFSET_MAX_MS = 15_000;
 
 /** The lyric clock at a video time, and back. */
 export const lyricTimeMs = (videoMs: number, offsetMs = 0): number => videoMs - offsetMs;
@@ -243,20 +253,32 @@ export function lineSpan(lines: readonly TimedLine[], i: number): Span | null {
   return { startMs, endMs };
 }
 
-/** The clip to play: a short lead-in before the line, at least `minMs` and at most `maxMs` long. */
-export function clipSpan(lines: readonly TimedLine[], i: number, opts?: { minMs?: number; maxMs?: number; leadMs?: number }): Span | null {
-  const minMs = opts?.minMs ?? 4000;
-  const maxMs = opts?.maxMs ?? 8000;
-  const leadMs = opts?.leadMs ?? 300;
-  const span = lineSpan(lines, i);
-  if (!span) return null;
-  const startMs = Math.max(0, span.startMs - leadMs);
-  return { startMs, endMs: Math.min(Math.max(span.endMs, startMs + minMs), startMs + maxMs) };
+/** A clip starts this long before its line and ends this long after it: LRC times are a little loose and words run over. */
+export const CLIP_LEAD_MS = 600;
+export const CLIP_TAIL_MS = 800;
+/** A line is never sung longer than this: a longer gap to the next one is an instrumental break. */
+export const CLIP_MAX_LINE_MS = 12_000;
+
+/**
+ * The clip of line `i`, for both games: the whole line with its padding, on the VIDEO clock. `offsetMs` is added here and
+ * nowhere else; the clip stays inside the video (from 0, to `videoMs` when known). With no offset this is the lyric clock.
+ * null for a line without a time.
+ */
+export function clipSpan(lines: readonly TimedLine[], i: number, offsetMs = 0, videoMs?: number | null): Span | null {
+  const line = lineSpan(lines, i);
+  if (!line) return null;
+  const lineEndMs = Math.min(line.endMs, line.startMs + CLIP_MAX_LINE_MS);
+  const limit = videoMs && videoMs > 0 ? videoMs : Infinity;
+  const startMs = Math.min(limit, Math.max(0, line.startMs + offsetMs - CLIP_LEAD_MS));
+  const endMs = Math.min(limit, Math.max(startMs, lineEndMs + offsetMs + CLIP_TAIL_MS));
+  return { startMs, endMs };
 }
 
 /**
- * The first time a video is mounted with no saved offset: a music video is usually longer than the song by its
- * intro. The offset (rounded to a tenth of a second) when the video is 1.5-40 s longer than the song, else null.
+ * A guess for a video with no stored offset: a music video longer than the song by its intro. The difference (to a tenth
+ * of a second) when it is 1.5-15 s, else null. The length cannot say where the extra time is (an intro, or an outro and
+ * credits), so only a small difference is trusted: a larger one is more likely another cut, and a wrong shift makes a clip
+ * miss its line altogether.
  */
 export function autoOffsetMs(videoDurationMs: number, songDurationMs: number | null | undefined): number | null {
   if (!songDurationMs || songDurationMs <= 0 || !(videoDurationMs > 0)) return null;

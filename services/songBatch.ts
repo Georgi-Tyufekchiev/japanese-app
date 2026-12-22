@@ -9,6 +9,7 @@ import type { AddItem } from '@/utils/songStarter';
 
 import { importSong, SongImportError } from './db/songImport';
 import { setSongNames, setSongVideo } from './db/songs';
+import { getSongTranslation } from './db/songTranslations';
 import { LrclibError } from './lrclib';
 import { fetchTranslationForSong, type TranslationResult } from './songTranslation';
 
@@ -72,7 +73,8 @@ export interface BatchHooks<P> {
 
 /**
  * Finds a translation for each of the songs, one after another; stops when LyricsTranslate is busy or the phone is
- * offline. A song that has only a machine translation is tried again for a human one (which replaces it).
+ * offline. A song that has only a machine translation is tried again for a human one (which replaces it). A pasted
+ * one that is no longer shown is left alone: only the learner replaces their own paste.
  */
 export async function findTranslations(songIds: readonly number[], hooks: BatchHooks<{ index: number; total: number }> = {}): Promise<FindReport> {
   const report: FindReport = { done: 0, found: 0, busy: false, offline: false, cancelled: false, machineNotDownloaded: false };
@@ -81,6 +83,8 @@ export async function findTranslations(songIds: readonly number[], hooks: BatchH
       report.cancelled = true;
       break;
     }
+    const stored = await getSongTranslation(songIds[n], { includeStale: true })?.catch(() => null);
+    if (stored?.stale && stored.source === 'paste') continue;
     // The slot first, so the count shows the song being fetched, not the one waiting for its turn.
     await takeTranslationSlot();
     if (hooks.isCancelled?.()) {

@@ -4,6 +4,7 @@ import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWin
 
 import { SquishPressable } from '@/components/Motion';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { getSongSaveTo } from '@/services/db/deviceState';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { bumpMeet, getBest, recordBest, saveSongWord, undoSongWord, type SongWordReceipt } from '@/services/db/songs';
 import { shortGlossMax, readableShare } from '@/utils/gapGame';
@@ -136,6 +137,8 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
   const keep = async (words: readonly WordResult[]) => {
     const saved: SongWordReceipt[] = [];
     let failed = false;
+    // Where Reels' Save puts words too, so they don't land in two places.
+    const to = await getSongSaveTo().catch(() => 'song' as const);
     for (const word of words) {
       const id = word.wordId;
       const li = gapLineOf(round, id);
@@ -143,7 +146,7 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
       saving.current.add(id);
       try {
         const span = spanOf(li);
-        const receipt = await saveSongWord({ songId, wordId: id, lineText: round.song.lines[li].text, startMs: Math.round(span.startMs), endMs: Math.round(span.endMs) });
+        const receipt = await saveSongWord({ songId, wordId: id, lineText: round.song.lines[li].text, startMs: Math.round(span.startMs), endMs: Math.round(span.endMs), to });
         receipts.current.set(id, receipt);
         saved.push(receipt);
         if (alive.current) setKept((set) => new Set(set).add(id));
@@ -176,7 +179,7 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
       <View style={styles.scoreRow}>
         <CountUp from={0} to={end.score} ms={SCORE_MS} reduceMotion={reduceMotion} style={styles.score} label={`Score ${end.score}`} />
         {best?.isBest ? (
-          <View style={styles.newBest} accessibilityLabel="New best">
+          <View style={styles.newBest} accessible accessibilityLabel="New best">
             <Text style={styles.newBestLabel}>New best</Text>
           </View>
         ) : best && !end.retry && best.best > 0 ? (
@@ -187,7 +190,7 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
       <View style={styles.stats}>
         <Stat label="Max combo" value={`x${end.maxCombo}`} />
         <Stat label="Accuracy" value={`${end.accuracy}%`} />
-        <View style={[styles.stat, styles.statWide]} accessibilityLabel={`Readable ${end.shareBefore}% to ${share.to}%`}>
+        <View style={[styles.stat, styles.statWide]} accessible accessibilityLabel={`Readable ${end.shareBefore}% to ${share.to}%`}>
           <View style={styles.shareRow}>
             <Text style={styles.statValue}>{`${end.shareBefore}%`}</Text>
             <Text style={styles.arrow} accessibilityElementsHidden>
@@ -253,7 +256,7 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.stat} accessibilityLabel={`${label} ${value}`}>
+    <View style={styles.stat} accessible accessibilityLabel={`${label} ${value}`}>
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>

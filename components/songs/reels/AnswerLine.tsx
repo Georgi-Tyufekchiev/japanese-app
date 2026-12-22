@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Type } from '@/constants/theme';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { knowledgeOf, type FuriganaPart, type Knowledge, type SongPiece } from '@/utils/reelsFeed';
 import { isAnswerPiece } from '@/utils/reelsQuiz';
 import { pieceWindows, SWEEP_DIM } from '@/utils/reelsView';
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 8,
   },
   highlight: {
-    paddingHorizontal: 5,
+    paddingHorizontal: Spacing.xs,
     borderRadius: 8,
   },
 });

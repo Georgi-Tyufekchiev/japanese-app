@@ -252,10 +252,27 @@ export function pairStanzas(
   return { pairs, dropped };
 }
 
-/** The Japanese column paired with the translation column; empty when either is missing. */
+/**
+ * The Japanese column paired with the translation column; empty when either is missing. Places inside a stanza whose
+ * line counts differ are a guess, so such a stanza gives nothing; when the stanza counts differ too, stanzas after the
+ * first such one may be shifted and give nothing either (equal line totals pair straight through, `pairStanzas`).
+ */
 export function pairsFromColumns(columns: CclColumns): LinePair[] {
-  if (!columns.japanese || !columns.translation) return [];
-  return pairStanzas(columns.japanese, columns.translation).pairs.filter((p) => p.jp !== '' && p.en !== '');
+  const { japanese: jp, translation: en } = columns;
+  if (!jp || !en) return [];
+  let sureJp = jp;
+  let sureEn = en;
+  if (jp.length === en.length || countLines(jp) !== countLines(en)) {
+    const stanzas = Math.min(jp.length, en.length);
+    const keep: number[] = [];
+    for (let s = 0; s < stanzas; s++) {
+      if (jp[s].length === en[s].length) keep.push(s);
+      else if (jp.length !== en.length) break;
+    }
+    sureJp = keep.map((s) => jp[s]);
+    sureEn = keep.map((s) => en[s]);
+  }
+  return pairStanzas(sureJp, sureEn).pairs.filter((p) => p.jp !== '' && p.en !== '');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -332,15 +349,24 @@ export interface TranslationLink {
   label: string;
 }
 
+const HTML_PAGE = /\.html(?:-\d+)?(?:[?#]|$)/i;
+/** Newer song pages have no ".html": `/en/<two-words-or-more>`, and not an original's "-lyrics" address. */
+const BARE_PAGE = /^(?:https?:\/\/(?:www\.)?lyricstranslate\.com)?\/en\/(?![^/?#]*-lyrics(?:[?#]|$))[^/?#.]+-[^/?#.]+(?:[?#]|$)/i;
+
 /**
  * The English translations a LyricsTranslate song page lists: links whose text is "English", and the "#2", "#3" links
- * that follow it. The first one is the site's own default.
+ * that follow it. The first one is the site's own default. Addresses without ".html" count only when none has it.
  */
 export function translationLinks(songPageHtml: string): TranslationLink[] {
+  const found = anchors(songPageHtml);
+  const html = englishLinks(found.filter((a) => HTML_PAGE.test(a.href)));
+  return html.length > 0 ? html : englishLinks(found.filter((a) => BARE_PAGE.test(a.href)));
+}
+
+function englishLinks(found: readonly Anchor[]): TranslationLink[] {
   const links: TranslationLink[] = [];
   let language = '';
-  for (const a of anchors(songPageHtml)) {
-    if (!/\.html(?:-\d+)?(?:[?#]|$)/i.test(a.href)) continue;
+  for (const a of found) {
     if (/^#\d+$/.test(a.text)) {
       if (language === 'english') {
         links.push({ url: absolute(a.href), label: `English ${a.text}` });
@@ -362,12 +388,12 @@ export interface ArtistSongLink {
   url: string;
 }
 
-/** The songs an artist page lists (`/en/<artist>-<song>-lyrics.html`); `artistSlug` narrows them to that artist. */
+/** The songs an artist page lists (`/en/<artist>-<song>-lyrics`, with or without ".html"); `artistSlug` narrows them. */
 export function artistSongLinks(artistPageHtml: string, artistSlug?: string): ArtistSongLink[] {
   const songs: ArtistSongLink[] = [];
   for (const a of anchors(artistPageHtml)) {
     const path = a.href.replace(/^https?:\/\/[^/]+/i, '');
-    const m = /^\/en\/([^/?#]+)-lyrics\.html$/i.exec(path);
+    const m = /^\/en\/([^/?#]+)-lyrics(?:\.html)?$/i.exec(path);
     if (!m || !a.text) continue;
     if (artistSlug && !m[1].toLowerCase().startsWith(`${artistSlug.toLowerCase()}-`)) continue;
     const url = absolute(path);
@@ -385,6 +411,32 @@ export function artistNextPage(artistPageHtml: string): string | null {
   }
   const pager = anchors(artistPageHtml).find((a) => /^(next|next\s*[›»>]|[›»]|next page)$/i.test(a.text) && /[?&]page=\d+/.test(a.href));
   return pager ? absolute(pager.href) : null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// A pasted link
+
+export type TranslationUrl =
+  | { source: 'lyricstranslate'; url: string }
+  /** A Color Coded Lyrics page is read through the REST API: by its `?p=` number, else by the last part of its path. */
+  | { source: 'ccl'; postId: number }
+  | { source: 'ccl'; slug: string };
+
+/**
+ * A page address the learner pasted: https, and exactly one of the two sites' hosts (with or without "www."); null for
+ * anything else. Read with a pattern, not `URL`, which React Native only half has.
+ */
+export function parseTranslationUrl(input: string): TranslationUrl | null {
+  const m = /^https:\/\/([^/?#\s]+)(\/[^?#\s]*)?(\?[^#\s]*)?(?:#\S*)?$/i.exec(input.trim());
+  if (!m) return null;
+  const host = m[1].toLowerCase().replace(/^www\./, '');
+  const path = m[2] ?? '/';
+  if (host === 'lyricstranslate.com') return path.length > 1 ? { source: 'lyricstranslate', url: `https://lyricstranslate.com${path}` } : null;
+  if (host !== 'colorcodedlyrics.com') return null;
+  const id = /[?&]p=(\d+)(?:&|$)/.exec(m[3] ?? '');
+  if (id) return { source: 'ccl', postId: Number(id[1]) };
+  const slug = path.split('/').filter(Boolean).pop();
+  return slug && !/^(?:wp-json|category|tag|\d+)$/i.test(slug) ? { source: 'ccl', slug } : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -513,13 +565,41 @@ export interface Alignment {
   total: number;
 }
 
-export const ALIGN_THRESHOLD = 0.6;
-const LOOSE_THRESHOLD = 0.85;
+/** A song line and a page line are the same line: this alike, and close in length (so neither is a part of the other). */
+export const ALIGN_THRESHOLD = 0.7;
+const ALIGN_LENGTH_RATIO = 0.75;
+/** Two lines joined must be this alike with the one line, and clearly more alike than either half alone. */
+const MERGE_THRESHOLD = 0.85;
+const MERGE_MARGIN = 0.05;
+/** A line out of order is taken only when near-identical. */
+const LOOSE_THRESHOLD = 0.9;
+
+const lengthRatio = (a: string, b: string): number => Math.min(a.length, b.length) / Math.max(a.length, b.length, 1);
+
+function sameLine(a: string, b: string): number {
+  if (a === '' || b === '') return 0;
+  const s = bigramDice(a, b);
+  return s === 1 || (s >= ALIGN_THRESHOLD && lengthRatio(a, b) >= ALIGN_LENGTH_RATIO) ? s : 0;
+}
+
+/** How alike `first + second` is with `whole`; 0 unless that is clearly better than either half. */
+function joinedLine(first: string, second: string, whole: string): number {
+  if (first === '' || second === '' || whole === '') return 0;
+  const s = bigramDice(first + second, whole);
+  const half = Math.max(bigramDice(first, whole), bigramDice(second, whole));
+  return s >= MERGE_THRESHOLD && s > half + MERGE_MARGIN ? s : 0;
+}
+
+/** One step of the alignment: this many song lines against this many pairs. */
+type Step = readonly [songLines: number, pairLines: number];
+const STEPS: readonly Step[] = [[1, 1], [2, 1], [1, 2]];
 
 /**
- * Fits translation pairs to a song's lines. Both run in order, so the best in-order matching by similarity is taken
- * (a line counts when its bigram Dice with the pair's Japanese is at least 0.6). A repeated line takes the
- * translation of its first sung time; a line still unmatched takes a near-identical pair from anywhere. Lines in
+ * Fits translation pairs to a song's lines by the pairs' own Japanese (docs/songs.md 14). Both run in order, and the
+ * song's lyrics may split or join lines differently from the page: one line to one, two song lines to one page line
+ * (the translation shows on the first only), or one song line to two page lines (both translations). Steps are weighed
+ * by similarity times the characters they cover. A repeated line takes the translation of another time it was matched
+ * whole; a line still unmatched takes a near-identical pair from anywhere. Whatever is unsure gets nothing. Lines in
  * another script than Japanese are left alone.
  */
 export function alignTranslation(songLines: readonly AlignSongLine[], pairs: readonly LinePair[]): Alignment {
@@ -528,57 +608,95 @@ export function alignTranslation(songLines: readonly AlignSongLine[], pairs: rea
   const pairKeys = pairs.map((p) => normaliseForMatch(p.jp));
   const n = lines.length;
   const m = pairs.length;
+  // Two song lines are one thought only when nothing (an English line) stands between them.
+  const adjacent = (a: number): boolean => lines[a + 1].i === lines[a].i + 1;
 
-  const sim: number[][] = keys.map((k) => pairKeys.map((p) => (k === '' || p === '' ? 0 : bigramDice(k, p))));
-  // Best total similarity of an in-order matching of the first a lines with the first b pairs.
+  /** The worth of a step ending before song line `a` and pair `b`; 0 when it is not allowed. */
+  const worth = (a: number, b: number, [x, y]: Step): number => {
+    if (a < x || b < y) return 0;
+    let s: number;
+    if (x === 2) s = adjacent(a - 2) ? joinedLine(keys[a - 2], keys[a - 1], pairKeys[b - 1]) : 0;
+    else if (y === 2) s = joinedLine(pairKeys[b - 2], pairKeys[b - 1], keys[a - 1]);
+    else s = sameLine(keys[a - 1], pairKeys[b - 1]);
+    const chars = keys.slice(a - x, a).join('').length + pairKeys.slice(b - y, b).join('').length;
+    return s * chars;
+  };
+
   const best: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  const taken: (Step | null)[][] = Array.from({ length: n + 1 }, () => new Array<Step | null>(m + 1).fill(null));
   for (let a = 1; a <= n; a++) {
     for (let b = 1; b <= m; b++) {
-      const s = sim[a - 1][b - 1];
-      const take = s >= ALIGN_THRESHOLD ? best[a - 1][b - 1] + s : -1;
-      best[a][b] = Math.max(best[a - 1][b], best[a][b - 1], take);
+      best[a][b] = Math.max(best[a - 1][b], best[a][b - 1]);
+      for (const step of STEPS) {
+        const w = worth(a, b, step);
+        if (w > 0 && best[a - step[0]][b - step[1]] + w >= best[a][b]) {
+          best[a][b] = best[a - step[0]][b - step[1]] + w;
+          taken[a][b] = step;
+        }
+      }
     }
   }
 
   const byLine = new Map<number, string>();
+  /** Second lines of a joined pair: their translation is on the line above. */
+  const covered = new Set<number>();
+  /** Translations that belong to one whole line (by `firstIndex`), and to two lines together: repeats take them. */
+  const whole = new Map<number, string>();
+  const joined: { first: number; second: number; en: string }[] = [];
   let a = n;
   let b = m;
   while (a > 0 && b > 0) {
-    const s = sim[a - 1][b - 1];
-    if (s >= ALIGN_THRESHOLD && best[a][b] === best[a - 1][b - 1] + s) {
-      if (pairs[b - 1].en) byLine.set(lines[a - 1].i, pairs[b - 1].en);
-      a -= 1;
-      b -= 1;
-    } else if (best[a][b] === best[a - 1][b]) a -= 1;
-    else b -= 1;
-  }
-
-  for (const line of lines) {
-    if (byLine.has(line.i)) continue;
-    const shared = byLine.get(line.firstIndex);
-    if (shared !== undefined) {
-      byLine.set(line.i, shared);
+    const step = taken[a][b];
+    if (!step) {
+      if (best[a][b] === best[a - 1][b]) a -= 1;
+      else b -= 1;
       continue;
     }
-    const row = sim[lines.indexOf(line)];
+    const [x, y] = step;
+    const en = pairs.slice(b - y, b).map((p) => p.en).filter(Boolean).join(' ');
+    const line = lines[a - x];
+    if (en) {
+      byLine.set(line.i, en);
+      if (x === 1) whole.set(line.firstIndex, en);
+      else {
+        covered.add(lines[a - 1].i);
+        joined.push({ first: line.firstIndex, second: lines[a - 1].firstIndex, en });
+      }
+    }
+    a -= x;
+    b -= y;
+  }
+
+  const open = (l: AlignSongLine): boolean => !byLine.has(l.i) && !covered.has(l.i);
+  for (let k = 0; k + 1 < n; k++) {
+    if (!open(lines[k]) || !open(lines[k + 1]) || !adjacent(k)) continue;
+    const group = joined.find((g) => g.first === lines[k].firstIndex && g.second === lines[k + 1].firstIndex);
+    if (!group) continue;
+    byLine.set(lines[k].i, group.en);
+    covered.add(lines[k + 1].i);
+  }
+  lines.forEach((line, k) => {
+    if (!open(line)) return;
+    const shared = whole.get(line.firstIndex);
+    if (shared !== undefined) {
+      byLine.set(line.i, shared);
+      return;
+    }
     let top = -1;
-    let topSim = LOOSE_THRESHOLD - 1e-9;
-    row.forEach((s, p) => {
-      if (s > topSim && pairs[p].en) {
+    let topSim = LOOSE_THRESHOLD;
+    pairKeys.forEach((key, p) => {
+      const s = sameLine(keys[k], key);
+      if (s >= topSim && pairs[p].en && (top < 0 || s > topSim)) {
         top = p;
         topSim = s;
       }
     });
-    if (top >= 0) byLine.set(line.i, pairs[top].en);
-  }
-  // A repeat whose first sung time was matched only now.
-  for (const line of lines) {
-    if (!byLine.has(line.i)) {
-      const shared = byLine.get(line.firstIndex);
-      if (shared !== undefined) byLine.set(line.i, shared);
+    if (top >= 0) {
+      byLine.set(line.i, pairs[top].en);
+      whole.set(line.firstIndex, pairs[top].en);
     }
-  }
-  return { byLine, matched: lines.filter((l) => byLine.has(l.i)).length, total: n };
+  });
+  return { byLine, matched: byLine.size, total: n };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -592,11 +710,13 @@ export interface TitleCandidate<T> {
   score: number;
 }
 
-const JAPANESE_VERSION = /[(（[]?\s*(?:japanese|japan)\s*(?:version|ver\.?)\s*[)）\]]?/i;
+const JAPANESE_VERSION = /[([~〜-]?\s*(?:(?:japanese|japan|jpn?)\b|日本語?)\s*(?:version\b|ver\b\.?|バージョン)\s*[)\]~〜-]?/i;
+const FEATURING = /\s*[([]\s*(?:feat\b|ft\.|featuring\b)[^)\]]*[)\]]|\s+(?:feat\.|ft\.|featuring\b).*$/gi;
 
 /** A page or post title cleaned for matching: decoded, without "ARTIST –", and whether it is the Japanese version. */
 export function cleanSongTitle(raw: string, artist: string): { title: string; japanese: boolean } {
-  let title = cleanLine(decodeEntities(raw.replace(/<[^>]*>/g, '')));
+  // NFKC first: full-width letters and brackets become the plain ones.
+  let title = cleanLine(decodeEntities(raw.replace(/<[^>]*>/g, '')).normalize('NFKC'));
   const split = /^(.*?)\s+[–—-]\s+(.+)$/.exec(title);
   if (split) {
     const head = normaliseForMatch(split[1]);
@@ -604,17 +724,27 @@ export function cleanSongTitle(raw: string, artist: string): { title: string; ja
     if (who !== '' && head !== '' && (head.includes(who) || who.includes(head))) title = split[2];
   }
   const japanese = JAPANESE_VERSION.test(title);
-  return { title: cleanLine(title.replace(JAPANESE_VERSION, ' ')), japanese };
+  if (japanese) title = title.replace(JAPANESE_VERSION, ' ').replace(/\s+[-–—~〜]*\s*$/, '');
+  return { title: cleanLine(title.replace(FEATURING, '')), japanese };
 }
 
 const withoutBrackets = (text: string): string => text.replace(/[(（[][^)）\]]*[)）\]]/g, ' ');
+const titleKey = (text: string): string => normaliseForMatch(text.replace(/&/g, ' and '));
+
+/** Other names a title carries: what stands in brackets ("ピーチソーダ (Peach Soda)"), or either side of a slash. */
+function titleAliases(title: string): string[] {
+  const inBrackets = [...title.matchAll(/[([]([^)\]]*)[)\]]/g)].map((m) => m[1]);
+  const sides = /[/|]/.test(title) ? title.split(/[/|]/) : [];
+  return [...inBrackets, ...sides].map(titleKey).filter(Boolean);
+}
 
 /**
  * Ranks titles (Color Coded Lyrics posts, LyricsTranslate song links) against a song: an equal title first, then one
- * that differs only by a bracketed note, then a close one. The Japanese version is preferred when `preferJapanese`
+ * that differs only by a bracketed note, then one of its other names (`alias`: a page address's words, for a title
+ * written in katakana), then a close one. The Japanese version is preferred when `preferJapanese`
  * (or when the song's own title says so), the original otherwise.
  */
-export function matchSongTitles<T extends { title: string }>(
+export function matchSongTitles<T extends { title: string; alias?: string }>(
   items: readonly T[],
   artist: string,
   songTitle: string,
@@ -622,24 +752,30 @@ export function matchSongTitles<T extends { title: string }>(
 ): TitleCandidate<T>[] {
   const own = cleanSongTitle(songTitle, artist);
   const wantJapanese = preferJapanese || own.japanese;
-  const key = normaliseForMatch(own.title);
-  const loose = normaliseForMatch(withoutBrackets(own.title));
+  const key = titleKey(own.title);
+  const loose = titleKey(withoutBrackets(own.title));
+  const ownNames = [key, loose].filter(Boolean);
+  const ownAliases = titleAliases(own.title);
   const ranked: TitleCandidate<T>[] = [];
   for (const item of items) {
     const c = cleanSongTitle(item.title, artist);
-    const ck = normaliseForMatch(c.title);
+    const ck = titleKey(c.title);
     if (ck === '' || key === '') continue;
-    const cl = normaliseForMatch(withoutBrackets(c.title));
+    const cl = titleKey(withoutBrackets(c.title));
+    const alias = item.alias ? cleanSongTitle(item.alias, artist) : null;
+    const aliases = [...titleAliases(c.title), ...(alias ? [titleKey(alias.title)] : [])];
+    const japanese = c.japanese || (alias?.japanese ?? false);
     let base = 0;
     if (ck === key) base = 1;
     else if (cl !== '' && cl === loose) base = 0.9;
+    else if (aliases.some((a) => ownNames.includes(a)) || ownAliases.some((a) => a === ck || a === cl)) base = 0.85;
     else {
       const d = bigramDice(ck, key);
       if (d >= 0.8) base = 0.7 * d;
     }
     if (base === 0) continue;
-    const score = base + (c.japanese === wantJapanese ? 0.2 : c.japanese ? -0.2 : 0);
-    ranked.push({ item, title: c.title, japanese: c.japanese, score });
+    const score = base + (japanese === wantJapanese ? 0.2 : japanese ? -0.2 : 0);
+    ranked.push({ item, title: c.title, japanese, score });
   }
   return ranked.map((r, n) => ({ r, n })).sort((a, b) => b.r.score - a.r.score || a.n - b.n).map(({ r }) => r);
 }

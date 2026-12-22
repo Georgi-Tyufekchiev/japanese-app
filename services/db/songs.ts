@@ -366,13 +366,19 @@ export interface SongWordSave {
   lineText: string;
   startMs: number;
   endMs: number;
+  /** Where besides My words; the song's list when not given. */
+  to?: SaveDestination;
 }
+
+/** `song`: My words and the song's list. `mine`: My words only. A number: My words and that list. */
+export type SaveDestination = 'song' | 'mine' | number;
 
 /** What one save actually added, so Undo takes back only that. */
 export interface SongWordReceipt {
   songId: number;
   wordId: number;
-  listId: number;
+  /** Null when the word went to My words only. */
+  listId: number | null;
   addedToMyWords: boolean;
   addedToList: boolean;
   /** The key of the saved line this save created, or null when the same line was already saved. */
@@ -380,8 +386,9 @@ export interface SongWordReceipt {
 }
 
 /**
- * Save from a song (docs/songs.md 11.5), all in one transaction: the word joins My words and the song's list (made on
- * the first save, made again if the learner deleted it), and the line is kept as the word's saved line, linked to the
+ * Save from a song (docs/songs.md 11.5), all in one transaction: the word joins My words and the chosen list (`to`; by
+ * default the song's list, made on the first save and made again if the learner deleted it, which is also where a
+ * chosen list that no longer exists falls back to), and the line is kept as the word's saved line, linked to the
  * video when the song has one.
  */
 export async function saveSongWord(save: SongWordSave, now: Date = new Date()): Promise<SongWordReceipt> {
@@ -391,13 +398,17 @@ export async function saveSongWord(save: SongWordSave, now: Date = new Date()): 
   if (!song) throw new Error(`Unknown song ${save.songId}`);
   if (!(await db.getFirstAsync('SELECT id FROM words WHERE id = ?', save.wordId))) throw new Error(`Unknown word ${save.wordId}`);
   return runInTransactionAsync(db, async (txn) => {
-    let listId = song.listId !== null && (await getCustomList(song.listId)) ? song.listId : null;
-    if (listId === null) {
-      listId = await createCustomList(songListName(song));
-      await txn.runAsync('UPDATE songs SET list_id = ? WHERE id = ?', listId, song.id);
+    const to = save.to ?? 'song';
+    let listId: number | null = typeof to === 'number' && (await getCustomList(to)) ? to : null;
+    if (listId === null && to !== 'mine') {
+      listId = song.listId !== null && (await getCustomList(song.listId)) ? song.listId : null;
+      if (listId === null) {
+        listId = await createCustomList(songListName(song));
+        await txn.runAsync('UPDATE songs SET list_id = ? WHERE id = ?', listId, song.id);
+      }
     }
     const addedToMyWords = (await addMyWordsIn(txn, [save.wordId], now)) > 0;
-    const addedToList = (await addWordsToListIn(txn, listId, [save.wordId], now)) > 0;
+    const addedToList = listId !== null && (await addWordsToListIn(txn, listId, [save.wordId], now)) > 0;
     const line = await saveLineIn(
       txn,
       {
@@ -429,6 +440,6 @@ export async function saveSongWord(save: SongWordSave, now: Date = new Date()): 
 /** Undo of one `saveSongWord`: takes back only what that save added (a word already in My words stays there). */
 export async function undoSongWord(receipt: SongWordReceipt): Promise<void> {
   if (receipt.savedLineKey) await deleteSavedLine(receipt.savedLineKey);
-  if (receipt.addedToList) await setWordInList(receipt.listId, receipt.wordId, false);
+  if (receipt.addedToList && receipt.listId !== null) await setWordInList(receipt.listId, receipt.wordId, false);
   if (receipt.addedToMyWords) await removeMyWord(receipt.wordId);
 }

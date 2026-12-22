@@ -8,7 +8,7 @@ import { SquishPressable } from '@/components/Motion';
 import { SongThumb } from '@/components/songs/SongThumb';
 import { Gradient } from '@/components/songs/reels/Gradient';
 import { R } from '@/components/songs/reels/palette';
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { loadReelSong } from '@/services/db/songImport';
@@ -109,11 +109,11 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
       {/* The card's padding lives in a plain row inside it, so the pressable only clips the gradient to the corners. */}
       <View style={styles.heroRow}>
         <View style={styles.heroPlay}>
-          <Play color={R.onSolid} size={28} fill={R.onSolid} />
+          <Play color={R.onSolid} size={IconSize.lg} fill={R.onSolid} />
         </View>
         <View style={styles.heroText}>
           <Text style={styles.heroTitle}>Play reels</Text>
-          <Text style={styles.heroFacts} numberOfLines={1}>
+          <Text style={styles.heroFacts}>
             {facts.join(' · ')}
           </Text>
         </View>
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
   heroFacts: {
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
-    lineHeight: 20,
+    lineHeight: 18,
     color: R.textSecondary,
     fontVariant: ['tabular-nums'],
   },

@@ -1,3 +1,4 @@
+import type { SaveDestination } from './songs';
 import { getDatabase } from './connection';
 import { readSettingObject } from './settings';
 import { DEFAULT_EMBED_STRATEGY, parseEmbedStrategy, type EmbedStrategy } from '@/utils/youtubeBridge';
@@ -81,6 +82,20 @@ export async function getReelsTranslation(): Promise<boolean> {
 export async function setReelsTranslation(on: boolean): Promise<void> {
   await ensureTable();
   await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', REELS_TRANSLATION_KEY, on ? '1' : '0');
+}
+
+const SONG_SAVE_TO_KEY = 'songSaveTo';
+
+/** Where Save puts a word from the reels (`services/db/songs.ts` `saveSongWord`): the song's list until changed. */
+export async function getSongSaveTo(): Promise<SaveDestination> {
+  const value = await getDeviceValue(SONG_SAVE_TO_KEY);
+  if (value === 'mine') return 'mine';
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : 'song';
+}
+
+export async function setSongSaveTo(to: SaveDestination): Promise<void> {
+  await setDeviceValue(SONG_SAVE_TO_KEY, String(to));
 }
 
 /** The gap game's start-screen choices (docs/songs.md 12), kept on this device so the screen opens as it was left. */

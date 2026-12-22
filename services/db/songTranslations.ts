@@ -6,6 +6,14 @@ import { runInTransactionAsync } from './transaction';
  * a backup or a sync, because the pages can be fetched again (or pasted again). `deleteSong` should call
  * `deleteSongTranslation`.
  */
+
+/**
+ * Raised when the aligner changes so much that stored line numbers cannot be trusted. A fetched or pasted row from an
+ * older one is not shown (it is kept until something replaces it). Apple's lines are made line by line: always right.
+ */
+export const ALIGN_VERSION = 2;
+const CURRENT = `(source = 'machine' OR aligned >= ${ALIGN_VERSION})`;
+
 async function ensureTable(): Promise<void> {
   await getDatabase().execAsync(
     `CREATE TABLE IF NOT EXISTS song_translations (
@@ -16,9 +24,18 @@ async function ensureTable(): Promise<void> {
        lines_json TEXT NOT NULL,
        matched    INTEGER NOT NULL,
        total      INTEGER NOT NULL,
-       fetched_at TEXT NOT NULL
+       fetched_at TEXT NOT NULL,
+       aligned    INTEGER
      )`,
   );
+  const columns = await getDatabase().getAllAsync<{ name: string }>('PRAGMA table_info(song_translations)');
+  if (!columns.some((c) => c.name === 'aligned')) {
+    try {
+      await getDatabase().execAsync('ALTER TABLE song_translations ADD COLUMN aligned INTEGER');
+    } catch {
+      // another read added it first
+    }
+  }
 }
 
 /** 'machine' is Apple's on-device translation (docs/songs.md 14): marked ✦, never in a quiz or the gap game. */
@@ -36,6 +53,8 @@ export interface SongTranslation {
   matched: number;
   total: number;
   fetchedAt: string;
+  /** Only with `includeStale`: aligned by an older aligner, so `lines` is empty. */
+  stale?: true;
 }
 
 export interface NewSongTranslation {
@@ -57,6 +76,7 @@ interface Row {
   matched: number;
   total: number;
   fetched_at: string;
+  current: number | null;
 }
 
 const SOURCES: readonly string[] = ['lyricstranslate', 'ccl', 'paste', 'machine'];
@@ -82,7 +102,7 @@ export async function setSongTranslation(translation: NewSongTranslation, now: D
   const db = getDatabase();
   await runInTransactionAsync(db, (txn) =>
     txn.runAsync(
-      'INSERT OR REPLACE INTO song_translations (song_id, source, url, title, lines_json, matched, total, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT OR REPLACE INTO song_translations (song_id, source, url, title, lines_json, matched, total, fetched_at, aligned) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       translation.songId,
       translation.source,
       translation.url ?? null,
@@ -91,26 +111,31 @@ export async function setSongTranslation(translation: NewSongTranslation, now: D
       translation.matched,
       translation.total,
       now.toISOString(),
+      ALIGN_VERSION,
     ),
   );
 }
 
-export async function getSongTranslation(songId: number): Promise<SongTranslation | null> {
+/** The song's translation; null for none, and for one that may be misaligned unless `includeStale` asks to know. */
+export async function getSongTranslation(songId: number, { includeStale = false }: { includeStale?: boolean } = {}): Promise<SongTranslation | null> {
   await ensureTable();
   const row = await getDatabase().getFirstAsync<Row>(
-    'SELECT song_id, source, url, title, lines_json, matched, total, fetched_at FROM song_translations WHERE song_id = ?',
+    `SELECT song_id, source, url, title, lines_json, matched, total, fetched_at, ${CURRENT} AS current FROM song_translations WHERE song_id = ?`,
     songId,
   );
   if (!row || !SOURCES.includes(row.source)) return null;
+  const stale = !row.current;
+  if (stale && !includeStale) return null;
   return {
     songId: row.song_id,
     source: row.source as TranslationSource,
     url: row.url,
     title: row.title,
-    lines: parseLines(row.lines_json),
+    lines: stale ? {} : parseLines(row.lines_json),
     matched: row.matched,
     total: row.total,
     fetchedAt: row.fetched_at,
+    ...(stale ? { stale: true as const } : {}),
   };
 }
 
@@ -122,7 +147,7 @@ export async function deleteSongTranslation(songId: number): Promise<void> {
 /** The ids of the songs that have a translation. */
 export async function songsWithTranslation(): Promise<Set<number>> {
   await ensureTable();
-  const rows = await getDatabase().getAllAsync<{ song_id: number }>('SELECT song_id FROM song_translations');
+  const rows = await getDatabase().getAllAsync<{ song_id: number }>(`SELECT song_id FROM song_translations WHERE ${CURRENT}`);
   return new Set(rows.map((r) => r.song_id));
 }
 

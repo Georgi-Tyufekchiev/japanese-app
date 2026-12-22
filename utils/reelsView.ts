@@ -1,4 +1,5 @@
 import { isBarrable, knowledgeOf, newCount, type FeedLine, type Knowledge, type SongPiece } from './reelsFeed';
+import { newEndingCount } from './songEndings';
 
 /**
  * Layout and display rules of the lyric reels that need no React: the word bubble's place, the karaoke windows of the
@@ -111,23 +112,28 @@ export function glossLabel(gloss: string | null | undefined): string {
 export interface LineStatus {
   newWords: number;
   savedWords: number;
+  /** Grammar past the learner's lesson in the words' endings (`utils/songEndings.ts`). */
+  newEndings: number;
 }
 
-/** "N new words" and "M saved" of a line; both 0 means "All words known". */
-export function lineStatus(line: FeedLine, knowledge: Knowledge): LineStatus {
+/** "N new words" and "M saved" of a line (both 0 means "All words known"), and its new endings. */
+export function lineStatus(line: FeedLine, knowledge: Knowledge, lesson: number | null = null): LineStatus {
   const saved = new Set<number>();
   for (const piece of line.pieces) {
     if (underlineOf(piece, knowledge) === 'saved') saved.add(piece.wordId as number);
   }
-  return { newWords: newCount(line, knowledge), savedWords: saved.size };
+  return { newWords: newCount(line, knowledge), savedWords: saved.size, newEndings: newEndingCount(line.pieces, lesson) };
 }
 
+export type StatusTone = 'new' | 'saved' | 'known' | 'ending';
+
 /** What the status line says, as parts so the screen can colour them: amber, sage, or sage "All words known". */
-export function statusParts(status: LineStatus): { tone: 'new' | 'saved' | 'known'; text: string }[] {
-  const parts: { tone: 'new' | 'saved' | 'known'; text: string }[] = [];
+export function statusParts(status: LineStatus): { tone: StatusTone; text: string }[] {
+  const parts: { tone: StatusTone; text: string }[] = [];
   if (status.newWords > 0) parts.push({ tone: 'new', text: `${status.newWords} new ${status.newWords === 1 ? 'word' : 'words'}` });
   if (status.savedWords > 0) parts.push({ tone: 'saved', text: `${status.savedWords} saved` });
   if (parts.length === 0) parts.push({ tone: 'known', text: 'All words known' });
+  if (status.newEndings > 0) parts.push({ tone: 'ending', text: `${status.newEndings} new ${status.newEndings === 1 ? 'ending' : 'endings'}` });
   return parts;
 }
 

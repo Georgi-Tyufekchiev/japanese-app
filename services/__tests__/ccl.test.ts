@@ -54,6 +54,7 @@ describe('Color Coded Lyrics client', () => {
     const fetchFn = asFetch(
       route({
         'categories?search=': { body: [{ id: 40, count: 3, name: 'Test Band (テスト)' }] },
+        'posts?search=': { body: [] },
         'posts?categories=40': { body: [{ id: 11, link: 'https://example.test/a', title: { rendered: 'Test Band &#8211; Song A' } }, { id: 12, link: 'https://example.test/b', title: { rendered: 'Test Band &#8211; Song A (Japanese Ver.)' } }] },
       }),
     );
@@ -94,5 +95,23 @@ describe('Color Coded Lyrics client', () => {
     const init = fetchFn.mock.calls[0][1] as { headers: Record<string, string> };
     expect(Object.keys(init.headers).sort()).toEqual(['Accept', 'User-Agent']);
     expect(init.headers['User-Agent']).toBe('KanjiApp');
+  });
+});
+
+describe('a song outside the artist category', () => {
+  it('is found by the search, keeping only posts headed by the artist', async () => {
+    const fetchFn = asFetch(
+      route({
+        'categories?search=': { body: [{ id: 40, count: 1, name: 'Test Band' }] },
+        'posts?categories=40': { body: [{ id: 1, link: 'a', title: { rendered: 'Test Band &#8211; Other Song' } }] },
+        'posts?search=': {
+          body: [
+            { id: 2, link: 'b', title: { rendered: 'Someone Else &#8211; Blue Moon' } },
+            { id: 3, link: 'c', title: { rendered: 'Test Band &#8211; Blue Moon' } },
+          ],
+        },
+      }),
+    );
+    expect((await findCclCandidates('Test Band', 'Blue Moon', true, { fetchFn })).map((c) => c.id)).toEqual([3]);
   });
 });

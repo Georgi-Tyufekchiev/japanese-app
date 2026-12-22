@@ -4,11 +4,11 @@
  * The learner's request starts every fetch; nothing about the learner is sent. A song with no human translation gets
  * Apple's on-device one instead when the phone has it (`source: 'machine'`, marked ✦); a human one found later replaces it.
  */
-import { alignTranslation, parsePastedTranslation, pairsFromColumns, type Alignment, type AlignSongLine, type LinePair, type PasteShape } from '../utils/lyricTranslation';
+import { alignTranslation, parsePastedTranslation, parseTranslationUrl, pairsFromColumns, type Alignment, type AlignSongLine, type LinePair, type PasteShape } from '../utils/lyricTranslation';
 import { getSong, type Song } from './db/songs';
 import { loadReelSong } from './db/songImport';
 import { getSongTranslation, setSongTranslation, type TranslationSource } from './db/songTranslations';
-import { findCclCandidates, getCclPost, type CclOptions } from './ccl';
+import { findCclCandidates, getCclPost, getCclPostBySlug, type CclOptions } from './ccl';
 import { findLyricsTranslateSongs, getLyricsTranslatePage, getTranslationLinks } from './lyricstranslate';
 import { SourceError, type SourceErrorCode } from './lyricSources';
 import { machineTranslate, machineTranslationAvailability } from '../modules/kanji-translate/src';
@@ -24,6 +24,8 @@ export interface TranslationChoice {
 export type TranslationResult =
   | { status: 'ok'; source: TranslationSource; matched: number; total: number; url: string | null; title: string | null; shape?: PasteShape }
   | { status: 'no-song' | 'no-match' | Exclude<SourceErrorCode, 'not-found'> }
+  /** A pasted link: not one of the two sites' https pages, a page that is not there, or a Color Coded Lyrics error. */
+  | { status: 'bad-link' | 'no-page' | 'site-error' }
   /** No human translation, and Apple's Japanese and English are not on the phone yet (Settings, to download them). */
   | { status: 'machine-not-downloaded' }
   /** Machine translation was asked for and cannot be done here (iOS before 26, or it failed). */
@@ -63,6 +65,8 @@ function fit(loaded: Loaded, pairs: readonly LinePair[], source: FetchSource, ur
   return { source, url, title, alignment: alignTranslation(loaded.lines, pairs) };
 }
 
+const isUnreachable = (error: unknown): boolean => error instanceof SourceError && error.code !== 'not-found' && error.code !== 'no-translation';
+
 async function tryLyricsTranslate(loaded: Loaded, ref: string | number | undefined, options: CclOptions): Promise<Found> {
   if (ref !== undefined) {
     const page = await getLyricsTranslatePage(String(ref), options);
@@ -81,7 +85,11 @@ async function tryLyricsTranslate(loaded: Loaded, ref: string | number | undefin
       if (share(found) >= GOOD_SHARE) break;
     } catch (error) {
       failure = error;
-      if (error instanceof SourceError && (error.code === 'offline' || error.code === 'timeout')) throw error;
+      // A site that is out of reach or turning requests away is not asked for the next candidate.
+      if (isUnreachable(error)) {
+        if (best) break;
+        throw error;
+      }
     }
   }
   if (best) return best;
@@ -104,7 +112,11 @@ async function tryCcl(loaded: Loaded, ref: string | number | undefined, options:
       if (share(found) >= GOOD_SHARE) break;
     } catch (error) {
       failure = error;
-      if (error instanceof SourceError && (error.code === 'offline' || error.code === 'timeout')) throw error;
+      // A site that is out of reach or turning requests away is not asked for the next candidate.
+      if (isUnreachable(error)) {
+        if (best) break;
+        throw error;
+      }
     }
   }
   if (best) return best;
@@ -179,7 +191,8 @@ export async function fetchTranslationForSong(songId: number, choice?: Translati
   const order: Exclude<FetchSource, 'machine'>[] = choice ? [choice.source] : ['lyricstranslate', 'ccl'];
   let best: Found | null = null;
   let failure: unknown = null;
-  let unreachable = false;
+  // The first "could not reach" wins over a later "does not know the song", so busy is not shown as not found.
+  let unreachable: unknown = null;
   for (const source of order) {
     try {
       const found = source === 'lyricstranslate' ? await tryLyricsTranslate(loaded, choice?.ref, options) : await tryCcl(loaded, choice?.ref, options);
@@ -187,16 +200,17 @@ export async function fetchTranslationForSong(songId: number, choice?: Translati
       if (share(found) >= GOOD_SHARE) break;
     } catch (error) {
       failure = error;
-      if (error instanceof SourceError && error.code !== 'not-found' && error.code !== 'no-translation') unreachable = true;
+      if (isUnreachable(error)) unreachable ??= error;
       if (error instanceof SourceError && error.code === 'offline') break;
     }
   }
   if (!best || best.alignment.matched === 0) {
     // A source that answered with a page that matches no line is a miss, not "no translation" of the song.
-    const missed: TranslationResult = { status: best ? 'no-match' : failure ? errorStatus(failure) : 'no-match' };
+    const why = unreachable ?? failure;
+    const missed: TranslationResult = { status: best ? 'no-match' : why ? errorStatus(why) : 'no-match' };
     if (choice || unreachable || !NOTHING_FOUND.includes(missed.status)) return missed;
     // Both sites knew nothing of the song. Without any translation yet, Apple's stands in (an earlier one of either kind stays).
-    const earlier = await getSongTranslation(songId).catch(() => null);
+    const earlier = await getSongTranslation(songId, { includeStale: true }).catch(() => null);
     if (earlier) return missed;
     const machine = await tryMachine(loaded, songId);
     return machine.status === 'unsupported' ? missed : machine;
@@ -240,4 +254,30 @@ export async function pasteTranslationForSong(songId: number, text: string): Pro
   if (alignment.matched === 0) return { status: 'no-match' };
   await store(songId, 'paste', null, null, alignment);
   return { status: 'ok', source: 'paste', matched: alignment.matched, total: alignment.total, url: null, title: null, shape };
+}
+
+/**
+ * The one page whose address the learner pasted: one fetch, the same parser and aligner as Find. Nothing else is looked
+ * up and no machine translation stands in.
+ */
+export async function linkTranslationForSong(songId: number, link: string, options: CclOptions = {}): Promise<TranslationResult> {
+  const target = parseTranslationUrl(link);
+  if (!target) return { status: 'bad-link' };
+  const loaded = await load(songId);
+  if (!loaded) return { status: 'no-song' };
+  try {
+    let found: Found;
+    if (target.source === 'lyricstranslate') found = await tryLyricsTranslate(loaded, target.url, options);
+    else {
+      const page = 'slug' in target ? await getCclPostBySlug(target.slug, options) : await getCclPost(target.postId, options);
+      found = fit(loaded, pairsFromColumns(page.columns), 'ccl', page.link || null, page.title || null);
+    }
+    if (found.alignment.matched === 0) return { status: 'no-match' };
+    await store(songId, found.source, found.url, found.title, found.alignment);
+    return { status: 'ok', source: found.source, matched: found.alignment.matched, total: found.alignment.total, url: found.url, title: found.title };
+  } catch (error) {
+    if (error instanceof SourceError && error.code === 'not-found') return { status: 'no-page' };
+    const status = errorStatus(error);
+    return { status: status === 'bad-response' && target.source === 'ccl' ? 'site-error' : status };
+  }
 }

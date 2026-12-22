@@ -33,6 +33,7 @@ jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({
+  getSongSaveTo: jest.fn(async () => 'song'),
   getGapLevel: jest.fn(),
   getGapMode: jest.fn(),
   getGapSong: jest.fn(),
@@ -179,6 +180,7 @@ beforeEach(() => {
   deviceState.getGapVolume.mockImplementation(async (fallback: number) => fallback);
   deviceState.getGapWait.mockResolvedValue(true);
   deviceState.getReelsFurigana.mockResolvedValue(true);
+  deviceState.getSongSaveTo.mockResolvedValue('song');
   for (const key of Object.keys(deviceState)) if (key.startsWith('set')) deviceState[key].mockResolvedValue(undefined);
 });
 
@@ -446,6 +448,52 @@ describe('Gap game with a video', () => {
     expect(texts(root)).not.toContain('Paused');
     expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
   }, 15_000);
+
+  /** A running video round, 16 s in: the first line's gap is answered before its pause, the video should be playing. */
+  async function running() {
+    deviceState.getGapSong.mockResolvedValue(2);
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    const web = all(root, (n) => n.type === 'WebView')[0];
+    const message = (o: object) => act(async () => web.props.onMessage({ nativeEvent: { data: JSON.stringify(o) } }));
+    await act(async () => web.props.onLoadEnd());
+    await message({ t: 'ready' });
+    await wait(2600);
+    await message({ t: 'state', s: 1 });
+    const calls = () => injectJavaScript.mock.calls.map((c) => String(c[0]));
+    return { root, message, calls };
+  }
+
+  it('a video that stops by itself mid-round is told to play, once', async () => {
+    const { message, calls } = await running();
+    await message({ t: 'time', ms: 10_500 });
+    injectJavaScript.mockClear();
+    await message({ t: 'state', s: 2 }); // the audio session was taken from it
+    expect(calls().filter((js) => js.includes('kp.play()'))).toHaveLength(1);
+    await message({ t: 'state', s: 2 });
+    expect(calls().filter((js) => js.includes('kp.play()'))).toHaveLength(1);
+  }, 15_000);
+
+  it('the pause we asked for at the line end is left alone', async () => {
+    const { message, calls } = await running();
+    await message({ t: 'time', ms: 10_500 });
+    await message({ t: 'time', ms: 16_000 });
+    injectJavaScript.mockClear();
+    await message({ t: 'state', s: 2 });
+    expect(calls().some((js) => js.includes('kp.play()'))).toBe(false);
+  }, 15_000);
+
+  it('a length learnt mid-round moves the video along with the lyrics, and a report from before the seek is ignored', async () => {
+    const { root, message, calls } = await running();
+    await message({ t: 'time', ms: 10_500 });
+    injectJavaScript.mockClear();
+    await message({ t: 'duration', sec: 42 }); // the song is 30 s: 12 s of intro
+    expect(calls()).toContain('window.kp&&window.kp.seek(22.5);true;');
+    await message({ t: 'time', ms: 10_600 }); // where it was: not taken as lyric time -1.4 s
+    expect(texts(root)).toContain('そらいろ');
+    expect(find(root, 'あおぞら').length).toBe(1);
+  }, 15_000);
 });
 
 // ---- the review and the end ----
@@ -576,6 +624,17 @@ describe('Gap game review and end', () => {
     expect(songsDb.undoSongWord).toHaveBeenCalledWith(expect.objectContaining({ wordId: 3, savedLineKey: 'line-3' }));
     expect(find(root, 'Keep ひかり').length).toBe(1);
     expect(texts(root)).toContain('Taken back');
+  });
+
+  it('Keep saves to the destination Reels remembers', async () => {
+    deviceState.getSongSaveTo.mockResolvedValueOnce(12);
+    const root = await mount();
+    await playText(root, true);
+    await press(root, 'Skip review');
+    await wait(60);
+    await press(root, 'Keep ひかり');
+    await wait(20);
+    expect(songsDb.saveSongWord.mock.calls[0][0]).toMatchObject({ wordId: 3, to: 12 });
   });
 
   it('Keep all saves every new word in turn with one Undo, and is then disabled', async () => {

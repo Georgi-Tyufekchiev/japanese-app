@@ -178,7 +178,7 @@ export function ListImport({ onBack, onAdded }: ListImportProps) {
       ) : null}
       {checking ? (
         <View style={styles.progress} accessibilityLiveRegion="polite">
-          <ActivityIndicator color={colors.indigo} />
+          <ActivityIndicator color={colors.indigo} accessibilityLabel="Checking" />
           <Text style={[styles.note, { color: colors.textSecondary }]}>{`Checking ${checking.index} / ${checking.total}`}</Text>
         </View>
       ) : null}
@@ -190,9 +190,9 @@ export function ListImport({ onBack, onAdded }: ListImportProps) {
           renderItem={({ item }) => {
             const state = item.match === null ? 'Not found' : item.added ? 'Added' : 'Found';
             return (
-              <View style={[styles.row, { borderBottomColor: colors.border }, state !== 'Found' && styles.grey]}>
+              <View style={[styles.row, { borderBottomColor: colors.border }]}>
                 <View style={styles.rowText}>
-                  <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
+                  <Text style={[styles.title, { color: state === 'Found' ? colors.text : colors.textSecondary }]} numberOfLines={2}>
                     {item.entry.title}
                   </Text>
                   <Text style={[styles.note, { color: colors.textSecondary }]} numberOfLines={1}>
@@ -282,6 +282,8 @@ const styles = StyleSheet.create({
   },
   list: {
     flexGrow: 0,
+    // gives up height first, so the buttons under it stay on screen
+    flexShrink: 1,
     maxHeight: 280,
   },
   row: {
@@ -295,9 +297,6 @@ const styles = StyleSheet.create({
   rowText: {
     flex: 1,
     gap: 2,
-  },
-  grey: {
-    opacity: 0.55,
   },
   title: {
     fontFamily: Fonts.ui,

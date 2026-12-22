@@ -48,6 +48,7 @@ describeIfBuilt('song translations', () => {
     mockDb = createNodeDatabase();
     ccl.clearCclCache();
     lt.clearLyricsTranslateCache();
+    lt.setLyricsTranslateGap(0);
   });
   afterAll(() => {
     global.fetch = realFetch;
@@ -65,6 +66,19 @@ describeIfBuilt('song translations', () => {
     expect([...(await store.songsWithTranslation())].sort()).toEqual([1, 2]);
     await store.deleteSongTranslation(1);
     expect(await store.getSongTranslation(1)).toBeNull();
+    expect([...(await store.songsWithTranslation())]).toEqual([2]);
+  });
+
+  it('does not show a row an older aligner wrote, but keeps it; a machine one stays', async () => {
+    await mockDb.execAsync(
+      'CREATE TABLE song_translations (song_id INTEGER PRIMARY KEY, source TEXT NOT NULL, url TEXT, title TEXT, lines_json TEXT NOT NULL, matched INTEGER NOT NULL, total INTEGER NOT NULL, fetched_at TEXT NOT NULL)',
+    );
+    for (const [id, source] of [[1, 'paste'], [2, 'machine']]) {
+      await mockDb.runAsync('INSERT INTO song_translations VALUES (?, ?, NULL, NULL, ?, 1, 1, ?)', id, source, '{"0":"a"}', '2026-01-01');
+    }
+    expect(await store.getSongTranslation(1)).toBeNull();
+    expect(await store.getSongTranslation(1, { includeStale: true })).toMatchObject({ source: 'paste', lines: {}, stale: true });
+    expect(await store.getSongTranslation(2)).toMatchObject({ lines: { 0: 'a' } });
     expect([...(await store.songsWithTranslation())]).toEqual([2]);
   });
 
@@ -145,6 +159,17 @@ describeIfBuilt('song translations', () => {
     expect((await store.getSongTranslation(id)).lines).toEqual({ 0: 'Paste moon', 1: 'Paste sea', 2: 'Paste wind', 3: 'Paste moon' });
     expect(await helper.pasteTranslationForSong(id, 'only english here')).toEqual({ status: 'no-translation' });
     expect(await helper.pasteTranslationForSong(id, '全然違う言葉\nSomething else')).toEqual({ status: 'no-match' });
+  });
+
+  it('takes a pasted link with one fetch, and says why it cannot', async () => {
+    const id = await songs.addSong(NEW_SONG);
+    installFetch({
+      'https://colorcodedlyrics.com/wp-json/wp/v2/posts?slug=blue-moon&*': [{ link: 'https://example.test/ccl', title: { rendered: 'T' }, content: { rendered: CCL_POST } }],
+    });
+    expect(await helper.linkTranslationForSong(id, 'https://colorcodedlyrics.com/2023/05/blue-moon/')).toMatchObject({ status: 'ok', source: 'ccl', matched: 4 });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect((await helper.linkTranslationForSong(id, 'https://example.test/x')).status).toBe('bad-link');
+    expect((await helper.linkTranslationForSong(id, 'https://lyricstranslate.com/en/gone-song')).status).toBe('no-page');
   });
 
   it('deleting a song takes its translation with it, and only its own', async () => {

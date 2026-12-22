@@ -224,7 +224,7 @@ export function SongsLibrary() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {songs === null && !error ? (
         <View style={styles.center}>
-          <ActivityIndicator color={colors.indigo} />
+          <ActivityIndicator color={colors.indigo} accessibilityLabel="Loading" />
         </View>
       ) : (
         <FlatList
@@ -364,7 +364,7 @@ function SongRow({
             </Text>
           ) : null}
           {facts.length > 0 ? (
-            <Text style={[styles.detail, styles.numbers, { color: colors.textSecondary }]} numberOfLines={1}>
+            <Text style={[styles.detail, styles.numbers, { color: colors.textSecondary }]}>
               {facts.join(' · ')}
               {translated && machine ? <Text style={{ color: colors.amberText }}> ✦</Text> : null}
             </Text>
@@ -443,6 +443,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   textActionLabel: {
+    flexShrink: 1,
     fontFamily: Fonts.latin,
     fontSize: Type.md,
     fontWeight: '600',
@@ -462,7 +463,8 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
+    // two targets side by side: 8 apart
+    gap: Spacing.sm,
     paddingVertical: Spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },

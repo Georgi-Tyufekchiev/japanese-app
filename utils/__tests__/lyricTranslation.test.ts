@@ -7,12 +7,14 @@ import {
   decodeEntities,
   looksLikeRomaji,
   matchCclPost,
+  matchSongTitles,
   normaliseForMatch,
   pairsFromColumns,
   pairStanzas,
   parseCclContent,
   parseLyricsTranslatePage,
   parsePastedTranslation,
+  parseTranslationUrl,
   translationLinks,
 } from '../lyricTranslation';
 
@@ -324,5 +326,102 @@ describe('matching a song to a title', () => {
     expect(matchCclPost(posts, 'TWICE', "Don't Stop & Go", false).map((c) => c.item.id)).toEqual([5]);
     expect(matchCclPost(posts, 'TWICE', 'Something Else', false)).toEqual([]);
     expect(matchCclPost(posts, 'TWICE', '', false)).toEqual([]);
+  });
+});
+
+describe('title forms that should still match', () => {
+  const ids = (items: { title: string; alias?: string }[], title: string) =>
+    matchSongTitles(items, 'Test Band', title, true).map((c) => c.item.title);
+
+  it('full-width letters, a tilde version note, feat. outside brackets and "and"', () => {
+    expect(cleanSongTitle('Ｂｌｕｅ Ｍｏｏｎ　～Japanese ver.～', 'Test Band')).toEqual({ title: 'Blue Moon', japanese: true });
+    expect(cleanSongTitle('Blue Moon feat. Somebody', 'Test Band').title).toBe('Blue Moon');
+    expect(cleanSongTitle('Blue Moon -JPN ver.-', 'Test Band')).toEqual({ title: 'Blue Moon', japanese: true });
+    expect(ids([{ title: 'Sun & Rain' }], 'Sun and Rain')).toEqual(['Sun & Rain']);
+  });
+
+  it('a katakana title through its brackets or its address words', () => {
+    expect(ids([{ title: 'ブルームーン (Blue Moon)' }], 'Blue Moon')).toHaveLength(1);
+    expect(ids([{ title: 'ブルームーン', alias: 'blue moon' }, { title: 'ソーダ', alias: 'green soda' }], 'Blue Moon')).toEqual(['ブルームーン']);
+  });
+});
+
+describe('newer LyricsTranslate addresses without .html', () => {
+  it('lists songs and English translations', () => {
+    expect(artistSongLinks('<a href="/en/test-band-blue-moon-lyrics">Blue Moon</a>', 'test-band')).toEqual([
+      { title: 'Blue Moon', url: 'https://lyricstranslate.com/en/test-band-blue-moon-lyrics' },
+    ]);
+    const page = '<a href="/en/test-band-blue-moon-lyrics">English</a><a href="/en/blue-moon-blue-moon">English</a><a href="/en/translations">English</a>';
+    expect(translationLinks(page)).toEqual([{ url: 'https://lyricstranslate.com/en/blue-moon-blue-moon', label: 'English' }]);
+  });
+});
+
+describe('lines split or joined differently from the page', () => {
+  const lines = (...texts: string[]) => texts.map((text, i) => ({ i, text, jp: true, firstIndex: texts.indexOf(text) }));
+  const shown = (songLines: ReturnType<typeof lines>, pairs: { jp: string; en: string }[]) => [...alignTranslation(songLines, pairs).byLine].sort((a, b) => a[0] - b[0]);
+
+  it('one page line over two song lines shows on the first only', () => {
+    const pairs = [{ jp: '青い傘の形をした影がある', en: 'There is a shadow shaped like a blue umbrella' }, { jp: '窓を開ける', en: 'I open the window' }];
+    expect(shown(lines('青い傘の形をした', '影がある', '窓を開ける'), pairs)).toEqual([
+      [0, pairs[0].en],
+      [2, pairs[1].en],
+    ]);
+  });
+
+  it('two page lines in one song line show both', () => {
+    const pairs = [{ jp: '青い傘の形をした', en: 'Shaped like a blue umbrella' }, { jp: '影がある', en: 'there is a shadow' }];
+    expect(shown(lines('青い傘の形をした影がある'), pairs)).toEqual([[0, 'Shaped like a blue umbrella there is a shadow']]);
+  });
+
+  it('a repeat of the two lines takes it on its first again, and neither half takes it alone', () => {
+    const pairs = [{ jp: '青い傘の形をした影がある', en: 'A shadow' }];
+    const song = lines('青い傘の形をした', '影がある', '青い傘の形をした', '影がある', '青い傘の形をした');
+    expect(shown(song, pairs)).toEqual([
+      [0, 'A shadow'],
+      [2, 'A shadow'],
+    ]);
+  });
+
+  it('shows nothing for a part of a page line it cannot join', () => {
+    expect(shown(lines('青い傘の形をした', '遠い町へ行く'), [{ jp: '青い傘の形をした影がある', en: 'A shadow' }])).toEqual([]);
+  });
+
+  it('does not join lines with an English line between them', () => {
+    const song = [
+      { i: 0, text: '青い傘の形をした', jp: true, firstIndex: 0 },
+      { i: 1, text: 'la la', jp: false, firstIndex: 1 },
+      { i: 2, text: '影がある', jp: true, firstIndex: 2 },
+    ];
+    expect(alignTranslation(song, [{ jp: '青い傘の形をした影がある', en: 'A shadow' }]).matched).toBe(0);
+  });
+
+  it('a stanza with unequal line counts gives no pairs; the others do', () => {
+    expect(pairsFromColumns({ japanese: [['あ', 'い'], ['う']], translation: [['A'], ['C']] })).toEqual([{ jp: 'う', en: 'C' }]);
+    expect(pairsFromColumns({ japanese: [['あ'], ['い', 'う'], ['え']], translation: [['A'], ['B']] })).toEqual([{ jp: 'あ', en: 'A' }]);
+  });
+});
+
+describe('a pasted link', () => {
+  it('takes https pages of the two sites only', () => {
+    expect(parseTranslationUrl(' https://www.lyricstranslate.com/en/blue-moon-test-band.html#x ')).toEqual({
+      source: 'lyricstranslate',
+      url: 'https://lyricstranslate.com/en/blue-moon-test-band.html',
+    });
+    expect(parseTranslationUrl('https://colorcodedlyrics.com/2023/05/19/test-band-blue-moon/')).toEqual({ source: 'ccl', slug: 'test-band-blue-moon' });
+    expect(parseTranslationUrl('https://colorcodedlyrics.com/?p=123')).toEqual({ source: 'ccl', postId: 123 });
+  });
+
+  it.each([
+    'http://lyricstranslate.com/en/x',
+    'https://lyricstranslate.com.example.test/en/x',
+    'https://example.test/https://lyricstranslate.com/en/x',
+    'https://user@lyricstranslate.com/en/x',
+    'https://lyricstranslate.com:8443/en/x',
+    'https://lyricstranslate.com/',
+    'https://colorcodedlyrics.com/2023/05/',
+    'lyricstranslate.com/en/x',
+    'see https://lyricstranslate.com/en/x',
+  ])('refuses %s', (link) => {
+    expect(parseTranslationUrl(link)).toBeNull();
   });
 });

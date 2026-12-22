@@ -1,4 +1,5 @@
 import {
+  clipSpan,
   lineSpan,
   lineState,
   mulberry32,
@@ -320,7 +321,6 @@ export function lineEnd(song: FeedSong | null | undefined, li: number): number |
 
 export const GRACE_MS = 500; // the line may be sung a little past the next line's timestamp
 export const MIN_AFTER_START_MS = 1200; // never wait this soon after a line begins
-export const REPLAY_LEAD_MS = 400; // a replay starts a little before the line
 const BEFORE_NEXT_MS = 50;
 
 /**
@@ -342,12 +342,10 @@ export function pausePoint(song: FeedSong, li: number): number | null {
   return Math.max(point, line.tMs + MIN_AFTER_START_MS);
 }
 
-/** { fromMs, toMs } for "Replay line": from 0.4 s before the line to where the video would wait. */
+/** { fromMs, toMs } on the lyric clock for "Replay line": the same clip as a Reels card (`clipSpan`; the screen adds the offset). */
 export function replayRange(song: FeedSong, li: number): { fromMs: number; toMs: number } | null {
-  const line = findLine(song, li);
-  const toMs = pausePoint(song, li);
-  if (!line || !hasTime(line) || toMs == null) return null;
-  return { fromMs: Math.max(0, line.tMs - REPLAY_LEAD_MS), toMs };
+  const clip = clipSpan(song.lines, findLineIndex(song, li));
+  return clip ? { fromMs: clip.startMs, toMs: clip.endMs } : null;
 }
 
 // ---- scoring (rhythm-game style) ----

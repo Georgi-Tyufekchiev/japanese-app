@@ -110,7 +110,8 @@ export function StarterPanel({ list, addedLrclibIds, onChanged, onClose }: Start
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked, disabled: running }}
                 accessibilityLabel={`${album.title}, ${plural(album.tracks.length, 'track', 'tracks')}`}
-                style={({ pressed }) => [styles.albumRow, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                disabled={running}
+                style={({ pressed }) => [styles.albumRow, { opacity: pressed ? PRESSED_OPACITY : 1 }, running && styles.off]}
               >
                 <View style={styles.box}>
                   <Square color={checked ? colors.indigo : colors.textSecondary} size={IconSize.md} />
@@ -128,8 +129,8 @@ export function StarterPanel({ list, addedLrclibIds, onChanged, onClose }: Start
               {album.tracks.map((track) => {
                 const state = trackState(track, addedLrclibIds);
                 return (
-                  <View key={`${album.title}:${track.n}:${track.title}`} style={[styles.track, state !== 'new' && styles.grey]}>
-                    <Text style={[styles.trackTitle, { color: colors.text }]} numberOfLines={1}>
+                  <View key={`${album.title}:${track.n}:${track.title}`} style={styles.track}>
+                    <Text style={[styles.trackTitle, { color: state === 'new' ? colors.text : colors.textSecondary }]} numberOfLines={2}>
                       {track.title}
                     </Text>
                     {state !== 'new' ? (
@@ -227,8 +228,8 @@ const styles = StyleSheet.create({
     paddingLeft: IconSize.md + Spacing.md,
     minHeight: 28,
   },
-  grey: {
-    opacity: 0.5,
+  off: {
+    opacity: 0.4,
   },
   trackTitle: {
     flex: 1,

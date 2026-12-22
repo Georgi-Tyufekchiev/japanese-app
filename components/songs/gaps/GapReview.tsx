@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
 import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
@@ -70,7 +70,8 @@ export function GapReview({ round, onStep, translation = null }: ReviewProps) {
   const lineText = li === null ? null : (translation?.[round.song.lines[li]?.i] ?? null);
 
   return (
-    <View style={styles.root}>
+    // Scrolls when large text makes the question taller than the screen.
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.root} showsVerticalScrollIndicator={false}>
       <View style={styles.head}>
         <Text style={styles.title}>Quick review</Text>
         <Text style={styles.count} accessibilityLabel={`${review.pos + 1} of ${review.ids.length}`}>
@@ -96,13 +97,16 @@ export function GapReview({ round, onStep, translation = null }: ReviewProps) {
           <Text style={styles.skipLabel}>Skip review</Text>
         </Pressable>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
+  scroll: {
     flex: 1,
+  },
+  root: {
+    flexGrow: 1,
     justifyContent: 'center',
     gap: Spacing.md,
   },

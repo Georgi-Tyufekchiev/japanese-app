@@ -172,7 +172,8 @@ no AI text, Reduce Motion, everything works without a video.
 **B. Lyric reels** (`b-scroll.html`). *Bet: doomscrolling, but every card is a line of your songs.* (As built after
 three rounds of the learner's notes; the first "bars over unknown words" version confused.)
 - One **line** per full-screen card over its video clip, with furigana; new words underlined amber, saved ones dotted
-  sage. Tap a word for its meaning and Save; Explain glosses the whole line; the Words rail lists the saved pool.
+  sage. Tap a word for its meaning and Save (the control beside it picks where); Explain glosses the line's words, not its
+  particles and endings; the gear's Underlines row says what the underlines mean; the Words rail lists the saved pool.
 - Every few cards a quiz ("Which word did you hear?", or "What does this mean?" when there is no video), a
   "Remember?" card for saved words, and saved words' lines come back. No end, no count.
 - Judge: does it hold you? Does saving a word feel worth it?
@@ -446,9 +447,19 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
   songs without one. A page without a translation column says so.
 - **Paste a translation** (any site: lyricstranslate, Genius, blogs): the learner copies the page (Japanese and
   English) and pastes; the same aligner pairs the lines.
-- **Align:** the page's Japanese column paired with its translation stanza by stanza, line by line; then the pairs
-  matched to the song's LRC lines by normalised text (kana/kanji kept, spaces and punctuation dropped), in order;
-  repeats take the same translation. Lines left without one show nothing; a count shows how many matched.
+- **Align:** the page's Japanese column paired with its translation stanza by stanza, line by line (a stanza whose
+  line counts differ gives nothing); then the pairs matched to the song's LRC lines by the page's Japanese, as
+  normalised text (width and case folded, katakana as hiragana, spaces and punctuation dropped), in order. LRCLIB
+  splits and joins lines differently from the pages, so a step is 1:1, two LRC lines to one page line, or one LRC line
+  to two page lines (both translations, joined). **One page line over two LRC lines shows on the first only**: the
+  English is one sentence and cannot be cut honestly, and showing it twice reads as two lines. Repeats take the same
+  translation. Whatever is unsure shows nothing; a count shows how many matched. All of it is pure
+  (`utils/lyricTranslation.ts`).
+- **Stored rows carry the aligner's version** (`ALIGN_VERSION`, `services/db/songTranslations.ts`). A fetched or pasted
+  row from an older one is not shown; Find (or Find translations) fetches it again. An old paste is kept, and only the
+  learner replaces it. The page's own lines are not stored.
+- **Paste a link:** a LyricsTranslate translation page or a Color Coded Lyrics post. `https` and the exact host only
+  (`parseTranslationUrl`), one fetch, the same parser and aligner as Find.
 - **Shown:** in Reels under the line when the **EN** switch on the rail is on (remembered), and in Explain; in the gap
   game on the word card's line and the end screen's review. Never in quizzes before they are answered.
 
@@ -457,7 +468,7 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
 | T1 | `services/ccl.ts` (REST client, 10 s timeout, generic client name), `utils/lyricTranslation.ts` (parse both layouts from HTML text with no DOM, paste parser, aligner), `services/db/songTranslations.ts` (device-local table) | tests with invented HTML fixtures of both layouts (never real lyrics); the aligner on invented songs |
 | T2 | UI: Songs (Find / Paste / Remove translation, Find translations for all), Reels EN switch + Explain, gap game card and review | screen tests; after B2-2 (both touch ReelsScreen) |
 
-T2 is built: Songs' menu has a **Translation** sheet (`components/songs/TranslationPanel.tsx`: the current one with its credit, Find, Other versions, Paste a translation, Remove); rows show an **EN** fact; **Find translations** runs the songs without one, one after another, 3 s apart (`services/songBatch.ts`), and stops on a busy answer; **Add TWICE albums** (`StarterPanel`, from `assets/songs-starter.json`) and **Paste a list** on Add a song (`ListImport`) add songs one after another (lyrics, video, translation) with Cancel; adding a song tries a translation once in the background. Reels has an **EN** switch (`getReelsTranslation`, default on), Explain shows the translation above the glosses with a credit link, an unanswered quiz never shows it; the gap game shows it on the word card and in the review.
+T2 is built: Songs' menu has a **Translation** sheet (`components/songs/TranslationPanel.tsx`: the current one with its credit, Find, Other versions, Paste a translation, Paste a link, Remove); rows show an **EN** fact; **Find translations** runs the songs without one, one after another, 3 s apart (`services/songBatch.ts`), and stops on a busy answer; **Add TWICE albums** (`StarterPanel`, from `assets/songs-starter.json`) and **Paste a list** on Add a song (`ListImport`) add songs one after another (lyrics, video, translation) with Cancel; adding a song tries a translation once in the background. Reels has an **EN** switch (`getReelsTranslation`, default on), Explain shows the translation above the glosses with a credit link, an unanswered quiz never shows it; the gap game shows it on the word card and in the review.
 
 ## 15. The Songs tab (21 Dec 2026)
 

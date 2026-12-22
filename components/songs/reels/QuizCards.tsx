@@ -1,6 +1,7 @@
+import { Check, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
 
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { SongPiece } from '@/utils/reelsFeed';
 import { choiceState, quizTitle, showsAnswer, spokenQuizLine, type ChoiceState, type QuestionCard } from '@/utils/reelsQuiz';
 import { glossLabel, songTitleOnly } from '@/utils/reelsView';
@@ -10,17 +11,18 @@ import { Backdrop } from './CardBackdrop';
 import { CHOICE_HEIGHT, R, RAIL_ZONE, TEXT_SHADOW, Tint } from './palette';
 import { Pips } from './Pips';
 import type { ReelCardProps } from './ReelCard';
+import { SHARED } from './shared';
 
 const SIDE = { paddingLeft: Spacing.md, paddingRight: RAIL_ZONE - 4 } as const;
 
 function Caption({ song, sub }: { song: ReelCardProps['song']; sub: string }) {
   return (
     <View accessible accessibilityLabel={`${song.artist ? `${song.artist}, ` : ''}${songTitleOnly(song.artist, song.title)}, ${sub}`}>
-      <Text style={styles.name} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+      <Text style={SHARED.captionName} numberOfLines={1} maxFontSizeMultiplier={1.3}>
         {song.artist ? `${song.artist} · ` : ''}
         {songTitleOnly(song.artist, song.title)}
       </Text>
-      <Text style={styles.sub} maxFontSizeMultiplier={1.3}>
+      <Text style={SHARED.captionSub} maxFontSizeMultiplier={1.3}>
         {sub}
       </Text>
     </View>
@@ -83,6 +85,10 @@ function Choice({ piece, gloss, state, onPress }: ChoiceProps) {
       ) : (
         <ChoiceWord piece={piece} color={color} />
       )}
+      {/* a mark beside the colour */}
+      {state === 'right' || wrong ? (
+        <View style={styles.mark}>{wrong ? <X size={IconSize.md} color={color} strokeWidth={2} /> : <Check size={IconSize.md} color={color} strokeWidth={2} />}</View>
+      ) : null}
     </Pressable>
   );
 }
@@ -138,7 +144,7 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
         ) : null}
         {card.type === 'remember' && pips !== null ? <Pips count={pips} reduceMotion={reduceMotion} center /> : null}
       </View>
-      <View style={[styles.under, SIDE, { paddingBottom: bottomInset + Spacing.md + 2 }]} pointerEvents="box-none">
+      <View style={[styles.under, SIDE, { paddingBottom: bottomInset + Spacing.md }]} pointerEvents="box-none">
         <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Choices">
           {card.choices.map((choice, i) => (
             <Choice key={i} piece={choice} gloss={meaning} state={choiceState(card, ui, i)} onPress={() => props.onChoose(i)} />
@@ -154,7 +160,7 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
 
 const styles = StyleSheet.create({
   title: {
-    marginBottom: 6,
+    marginBottom: Spacing.sm,
     textAlign: 'center',
     fontFamily: Fonts.uiBold,
     fontSize: Type.lg,
@@ -162,7 +168,7 @@ const styles = StyleSheet.create({
     ...TEXT_SHADOW,
   },
   answerGloss: {
-    marginTop: 6,
+    marginTop: Spacing.sm,
     textAlign: 'center',
     fontFamily: Fonts.uiBold,
     fontSize: Type.xl,
@@ -176,11 +182,11 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   choices: {
-    gap: 10,
+    gap: Spacing.sm,
   },
   choice: {
     minHeight: CHOICE_HEIGHT,
-    paddingVertical: 6,
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
@@ -188,6 +194,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Tint.pillBorder,
     backgroundColor: Tint.pill,
+  },
+  mark: {
+    position: 'absolute',
+    right: Spacing.md,
   },
   choiceRight: {
     backgroundColor: R.sageFill,
@@ -227,18 +237,5 @@ const styles = StyleSheet.create({
   },
   caption: {
     marginTop: Spacing.md,
-  },
-  name: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    color: R.text,
-    ...TEXT_SHADOW,
-  },
-  sub: {
-    marginTop: 2,
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.text,
-    ...TEXT_SHADOW,
   },
 });

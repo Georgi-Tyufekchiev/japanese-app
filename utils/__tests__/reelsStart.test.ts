@@ -6,8 +6,8 @@ const line = (i: number, tMs: number | null, extra: Partial<FeedLine> = {}): Fee
 const lines = [line(0, 10_000), line(1, 14_000), line(2, 18_000), line(3, 22_000, { firstIndex: 1 }), line(4, 26_000)];
 
 describe('savedStartMs', () => {
-  it('is the clip start on the video clock for a song with a video (lead-in 300 ms, plus the offset)', () => {
-    expect(savedStartMs(lines, 1, 2000)).toBe(14_000 - 300 + 2000);
+  it('is the clip start on the video clock for a song with a video (lead-in 600 ms, plus the offset)', () => {
+    expect(savedStartMs(lines, 1, 2000)).toBe(14_000 - 600 + 2000);
     expect(savedStartMs(lines, 1, -20_000)).toBe(0);
   });
   it('is the line time on the lyric clock without a video', () => {

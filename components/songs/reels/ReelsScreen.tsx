@@ -21,8 +21,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SquishPressable, useReducedMotion } from '@/components/Motion';
 import { YouTubePlayer, type PlayerState, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
-import { getReelsFurigana, getReelsTranslation, setReelsFurigana, setReelsTranslation } from '@/services/db/deviceState';
+import { getReelsFurigana, getReelsTranslation, getSongSaveTo, setReelsFurigana, setReelsTranslation, setSongSaveTo } from '@/services/db/deviceState';
+import { getCustomList } from '@/services/db/queries';
 import { addMyWords, myWordIdsAmong, removeMyWord } from '@/services/db/myWords';
+import { getGrammarSettings } from '@/services/db/grammarSettings';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 import {
   bumpMeet,
@@ -34,6 +36,7 @@ import {
   markGroupsSeen,
   recordWordQuiz,
   saveSongWord,
+  type SaveDestination,
   setRecentKeys,
   setSongOffset,
   undoSongWord,
@@ -76,6 +79,7 @@ import {
   withCardAt,
   type FeedSession,
 } from '@/utils/reelsSession';
+import { wordEnding } from '@/utils/songEndings';
 import { startLineAt, startLineByIndex, startSessionOn } from '@/utils/reelsStart';
 import { coverFrame, lyricFontSize, newWordIds, songTitleOnly, type Rect } from '@/utils/reelsView';
 import { wordRows, type WordRow } from '@/utils/reelsWords';
@@ -87,6 +91,7 @@ import { type WordTap } from './LyricLine';
 import { R } from './palette';
 import { Rail, type PressableNode } from './Rail';
 import { ReelCard, type CardSong, type TranslationCredit } from './ReelCard';
+import { SaveToSheet } from './SaveToSheet';
 import { TimingSheet } from './TimingSheet';
 import { Toast, type ToastData } from './Toast';
 import { WordBubble } from './WordBubble';
@@ -106,6 +111,26 @@ interface Boot {
   translations: ReadonlyMap<string, SongTranslation>;
   /** The rail's EN switch as the learner left it. */
   showTranslation: boolean;
+  /** The lesson of the learner's course (Lessons): grammar past it is new. */
+  lesson: number | null;
+  /** Where Save puts a word, and its name (null for the song's list). */
+  saveTo: Destination;
+}
+
+interface Destination {
+  to: SaveDestination;
+  name: string | null;
+}
+
+const SONG_LIST: Destination = { to: 'song', name: null };
+
+/** The remembered destination; a list deleted since is the song's list again. */
+async function loadDestination(): Promise<Destination> {
+  const to = await getSongSaveTo();
+  if (to === 'mine') return { to, name: 'My words' };
+  if (typeof to !== 'number') return SONG_LIST;
+  const list = await getCustomList(to);
+  return list ? { to, name: list.name } : SONG_LIST;
 }
 
 const SOURCE_LABEL = { lyricstranslate: 'LyricsTranslate', ccl: 'Color Coded Lyrics', paste: 'pasted', machine: 'Apple (machine)' } as const;
@@ -151,11 +176,16 @@ async function loadBoot(songId: number | undefined, at?: number, line?: number):
     songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
   }
   if (songs.length === 0) return { status: 'empty', hasSongs: false };
-  const [knowledge, furigana, translations, showTranslation] = await Promise.all([
+  const [knowledge, furigana, translations, showTranslation, lesson, saveTo] = await Promise.all([
     getWordKnowledge(wordIdsOf(songs)),
     getReelsFurigana(),
     loadTranslations(songs),
     getReelsTranslation().catch(() => true),
+    getGrammarSettings().then(
+      (s) => s.lesson,
+      () => null,
+    ),
+    loadDestination().catch(() => SONG_LIST),
   ]);
   const [meets, mine] = await Promise.all([getMeets(learningIds(knowledge)), myWordIdsAmong(learningIds(knowledge))]);
   // What the earlier sessions remember (docs/songs.md 13.1); a failure to read it never blocks the reels.
@@ -171,7 +201,7 @@ async function loadBoot(songId: number | undefined, at?: number, line?: number):
   const start = !only ? null : ((line !== undefined ? startLineByIndex(only.lines, line) : null) ?? (at !== undefined ? startLineAt(only.lines, at, only.videoId ? (only.offsetMs ?? 0) : null) : null));
   if (only && start) session = startSessionOn(session, only.slug, start);
   if (session.cards.length === 0) return { status: 'empty', hasSongs: true };
-  return { status: 'ready', boot: { songs, knowledge, meets, mine, furigana, session, translations, showTranslation } };
+  return { status: 'ready', boot: { songs, knowledge, meets, mine, furigana, session, translations, showTranslation, lesson, saveTo } };
 }
 
 // ---- the screen ----
@@ -294,7 +324,8 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   const [revealed, setRevealed] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [bubble, setBubble] = useState<BubbleState | null>(null);
-  const [sheet, setSheet] = useState<'words' | 'timing' | null>(null);
+  const [destination, setDestination] = useState<Destination>(() => boot.saveTo);
+  const [sheet, setSheet] = useState<'words' | 'timing' | 'saveTo' | null>(null);
   const [gear, setGear] = useState(false);
   const [toast, setToast] = useState<ToastData | null>(null);
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -361,7 +392,8 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     const card = live.current.cards[i];
     const song = songOf(i);
     if (!card || !song || !song.videoId) return null;
-    return reelClip(song.lines, card.line.i, offsetOf(song), pieceChars(card.line.pieces));
+    const sec = live.current.durations[song.videoId];
+    return reelClip(song.lines, card.line.i, offsetOf(song), pieceChars(card.line.pieces), sec ? sec * 1000 : null);
   };
 
   const showToast = (text: string, undo?: () => void, tone?: 'amber') => {
@@ -595,7 +627,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
       if (saving.current.has(wordId)) continue;
       saving.current.add(wordId);
       try {
-        receipts.push(await saveSongWord({ songId: song.songId, wordId, lineText: card.line.text, startMs: span.startMs, endMs: span.endMs }));
+        receipts.push(await saveSongWord({ songId: song.songId, wordId, lineText: card.line.text, startMs: span.startMs, endMs: span.endMs, to: destination.to }));
         savedFrom.current[wordId] = card.key;
         setSavedFromView({ ...savedFrom.current });
         memoryOf(card).savedHere.add(wordId);
@@ -763,6 +795,8 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
       } else if (live.current.userPaused) {
         player.current?.play();
         setUserPaused(false);
+      } else if (phase === 'playing' && !play.current.showing) {
+        player.current?.play(); // it stopped by itself (the poster is over it): a tap goes on
       } else {
         pauseNow();
       }
@@ -1025,6 +1059,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         revealed={here && revealed && !userPaused && !(song.videoId && failed.includes(song.videoId))}
         paused={userPaused}
         knowledge={knowledge}
+        lesson={boot.lesson}
         furigana={furigana}
         explain={explain}
         fontSize={fontSize}
@@ -1127,6 +1162,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         <WordBubble
           key={`${bubble.index}:${bubble.pieceIndex}`}
           piece={bubblePiece}
+          ending={wordEnding(cards[bubble.index].line.pieces, bubble.pieceIndex, boot.lesson)}
           knowledge={knowledgeOf(knowledge, bubbleWordId)}
           pips={meets.get(bubbleWordId) ?? 0}
           pulse={pulse.has(bubbleWordId)}
@@ -1135,7 +1171,9 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
           screen={box}
           topInset={insets.top + 8 + 52}
           bottomInset={insets.bottom + 8}
-          onSave={() => void saveWithToast([bubbleWordId], 'Saved')}
+          saveName={destination.name}
+          onChooseList={() => setSheet('saveTo')}
+          onSave={() => void saveWithToast([bubbleWordId], destination.name ? `Saved to ${destination.name}` : 'Saved')}
           onHear={() => hearWord(bubble.pieceIndex)}
           onKnow={() => {
             const id = bubbleWordId;
@@ -1198,6 +1236,21 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
           hasVideo={!!currentSong.videoId}
           onNudge={nudge}
           onLineNow={lineNow}
+          onClose={() => setSheet(null)}
+          bottomInset={insets.bottom}
+          reduceMotion={reduced}
+        />
+      ) : null}
+
+      {sheet === 'saveTo' && currentSong ? (
+        <SaveToSheet
+          selected={destination.to}
+          songListId={currentSong.listId}
+          onPick={(to, name) => {
+            setDestination({ to, name });
+            setSheet(null);
+            void setSongSaveTo(to).catch(() => undefined);
+          }}
           onClose={() => setSheet(null)}
           bottomInset={insets.bottom}
           reduceMotion={reduced}

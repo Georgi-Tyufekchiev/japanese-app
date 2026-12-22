@@ -1,4 +1,4 @@
-import { Check, Play } from 'lucide-react-native';
+import { Check, ChevronDown, Play } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
@@ -6,12 +6,15 @@ import { SquishPressable } from '@/components/Motion';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { SongPiece, WordKnowledge } from '@/utils/reelsFeed';
 import { placeBubble, type Rect, type Size } from '@/utils/reelsView';
+import type { WordEnding } from '@/utils/songEndings';
 
 import { RAIL_ZONE, R, Scrim } from './palette';
 import { Pips } from './Pips';
 
 interface WordBubbleProps {
   piece: SongPiece;
+  /** The word's form and what follows it; null: sung as the dictionary has it, with nothing after. */
+  ending: WordEnding | null;
   knowledge: WordKnowledge;
   /** How often the saved word has been met again, 0..3. */
   pips: number;
@@ -24,6 +27,9 @@ interface WordBubbleProps {
   topInset: number;
   bottomInset: number;
   onSave: () => void;
+  /** Where Save puts the word; null for the song's list (the default, not spelled out). */
+  saveName: string | null;
+  onChooseList: () => void;
   onHear: () => void;
   onKnow: () => void;
 }
@@ -32,7 +38,7 @@ interface WordBubbleProps {
  * The bubble over a tapped word: the word with furigana, its gloss, Save (or "Saved" with its three pips), Hear it and
  * "I know this". Placed above the word (below when there is no room), clear of the rail.
  */
-export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor, screen, topInset, bottomInset, onSave, onHear, onKnow }: WordBubbleProps) {
+export function WordBubble({ piece, ending, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, anchor, screen, topInset, bottomInset, onSave, onHear, onKnow }: WordBubbleProps) {
   const [size, setSize] = useState<Size | null>(null);
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -43,6 +49,7 @@ export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor
   const anyReading = parts.some((p) => p.reading);
   const saved = knowledge === 'learning';
   const known = knowledge === 'known';
+  const newEnding = !!ending && ending.newPatterns.length > 0;
 
   return (
     <View
@@ -68,11 +75,12 @@ export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor
           {piece.gloss}
         </Text>
       ) : null}
+      {ending ? <Ending ending={ending} /> : null}
       {saved ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} /> : null}
       <View style={styles.actions}>
         {known ? (
           <View style={[styles.button, styles.disabled]} accessibilityRole="text">
-            <Text style={styles.disabledLabel}>Known</Text>
+            <Text style={styles.disabledLabel}>{newEnding ? 'Word known · new ending' : 'Known'}</Text>
           </View>
         ) : saved ? (
           <View style={[styles.button, styles.savedButton]} accessible accessibilityLabel="Saved" accessibilityRole="text">
@@ -80,9 +88,19 @@ export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor
             <Text style={styles.savedLabel}>Saved</Text>
           </View>
         ) : (
-          <SquishPressable onPress={onSave} accessibilityRole="button" style={[styles.button, styles.saveButton]}>
-            <Text style={styles.saveLabel}>Save</Text>
-          </SquishPressable>
+          <View style={styles.saveGroup}>
+            <SquishPressable onPress={onSave} accessibilityRole="button" style={[styles.button, styles.saveButton]}>
+              <Text style={styles.saveLabel}>Save</Text>
+            </SquishPressable>
+            <Pressable
+              onPress={onChooseList}
+              accessibilityRole="button"
+              accessibilityLabel={`Choose where to save, now ${saveName ?? 'the song’s list'}`}
+              style={({ pressed }) => [styles.choose, pressed && styles.pressed]}
+            >
+              <ChevronDown size={IconSize.md} color={R.text} strokeWidth={2} />
+            </Pressable>
+          </View>
         )}
         <SquishPressable onPress={onHear} accessibilityRole="button" style={[styles.button, styles.hearButton]}>
           <Play size={IconSize.sm} color={R.indigoText} fill={R.indigoText} />
@@ -94,19 +112,114 @@ export function WordBubble({ piece, knowledge, pips, pulse, reduceMotion, anchor
           </Pressable>
         )}
       </View>
+      {!known && !saved && saveName ? (
+        <Text style={styles.saveTo} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          to {saveName}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** "笑う · て-form" with furigana, then each ending on its own line with its short meaning (amber: not met yet). */
+function Ending({ ending }: { ending: WordEnding }) {
+  const { base, parts } = ending;
+  const reading = base ? base.parts.map((p) => p.reading ?? p.text).join('') : '';
+  const spelled = base ? base.parts.map((p) => p.text).join('') : '';
+  return (
+    <View style={styles.ending}>
+      {base ? (
+        <View style={styles.baseRow} accessible accessibilityLabel={`${reading}, ${base.form}`}>
+          {base.parts.map((part, n) => (
+            <View key={n} style={styles.unit}>
+              {reading !== spelled ? (
+                <Text style={styles.reading} maxFontSizeMultiplier={1.2}>
+                  {part.reading ?? ' '}
+                </Text>
+              ) : null}
+              <Text style={styles.baseForm} maxFontSizeMultiplier={1.3}>
+                {part.text}
+              </Text>
+            </View>
+          ))}
+          <Text style={styles.baseForm} maxFontSizeMultiplier={1.3}>{` · ${base.form}`}</Text>
+        </View>
+      ) : null}
+      {parts.map((part, n) =>
+        // A conjugated ending with no meaning to give is already named by the form above.
+        part.meaning === null && base ? null : (
+          <Text key={n} style={styles.endingPart} maxFontSizeMultiplier={1.3} accessibilityLabel={`${part.text}${part.meaning ? `, ${part.meaning}` : ''}${part.isNew ? ', new' : ''}`}>
+            <Text style={part.isNew ? styles.endingNew : styles.endingText}>{part.text}</Text>
+            {part.meaning ? `  ${part.meaning}` : ''}
+            {part.isNew ? <Text style={styles.endingNew}> · new</Text> : null}
+          </Text>
+        ),
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  ending: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Scrim.hairline,
+    gap: Spacing.xs,
+  },
+  baseRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  baseForm: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.md,
+    color: R.text,
+  },
+  endingPart: {
+    textAlign: 'center',
+    fontFamily: Fonts.ui,
+    fontSize: Type.sm,
+    color: R.textSecondary,
+  },
+  endingText: {
+    fontFamily: Fonts.uiBold,
+    color: R.indigoText,
+  },
+  endingNew: {
+    fontFamily: Fonts.uiBold,
+    color: R.amberText,
+  },
+  saveGroup: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  choose: {
+    width: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: Scrim.hairline,
+  },
+  saveTo: {
+    marginTop: Spacing.xs,
+    fontFamily: Fonts.ui,
+    fontSize: Type.xs,
+    color: R.textSecondary,
+  },
   bubble: {
     position: 'absolute',
     minWidth: 200,
-    paddingHorizontal: Spacing.md - 2,
-    paddingTop: Spacing.sm + 2,
-    paddingBottom: Spacing.md - 2,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
     alignItems: 'center',
-    backgroundColor: Scrim.glass,
+    backgroundColor: Scrim.bubble,
     borderColor: Scrim.hairline,
     borderWidth: 1,
     borderRadius: Radius.lg,
@@ -145,14 +258,14 @@ const styles = StyleSheet.create({
   },
   actions: {
     alignSelf: 'stretch',
-    marginTop: Spacing.sm + 2,
+    marginTop: Spacing.sm,
     gap: Spacing.sm,
   },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: Spacing.sm,
     minHeight: 44,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.pill,

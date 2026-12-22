@@ -20,7 +20,8 @@ export interface CardSong {
 function Cover({ song, width, height, revealed, reduceMotion }: { song: CardSong; width: number; height: number; revealed: boolean; reduceMotion: boolean }) {
   const [opacity] = useState(() => new Animated.Value(revealed ? 0 : 1));
   useEffect(() => {
-    const animation = Animated.timing(opacity, { toValue: revealed ? 0 : 1, duration: reduceMotion ? 0 : 300, easing: Easing.out(Easing.quad), useNativeDriver: true });
+    // It covers at once: a fade would show YouTube's button for a moment.
+    const animation = Animated.timing(opacity, { toValue: revealed ? 0 : 1, duration: reduceMotion || !revealed ? 0 : 300, easing: Easing.out(Easing.quad), useNativeDriver: true });
     animation.start();
     return () => animation.stop();
   }, [revealed, reduceMotion, opacity]);
@@ -79,8 +80,10 @@ export function Backdrop({ song, width, height, revealed, reduceMotion, shade, p
           shade === 'foot'
             ? [
                 { offset: 0, color: '#000000', opacity: 0 },
-                { offset: 0.56, color: '#000000', opacity: 0 },
-                { offset: 0.8, color: '#000000', opacity: 0.62 },
+                // the lyric itself starts about here
+                { offset: 0.42, color: '#000000', opacity: 0 },
+                { offset: 0.6, color: '#000000', opacity: 0.45 },
+                { offset: 0.8, color: '#000000', opacity: 0.7 },
                 { offset: 1, color: '#000000', opacity: 0.86 },
               ]
             : [

@@ -517,9 +517,14 @@ describe('Songs: Add TWICE albums', () => {
     expect(strings).toContain('2021 · 3 tracks · 2 new');
     expect(strings).toContain('2022 · 2 tracks · 1 new');
     expect(checkbox(root, 'Invented Album One, 3 tracks').props.accessibilityState.checked).toBe(true);
-    // the greyed rows are Epsilon (Added) and Gamma (No lyrics)
-    const grey = all(root, (n) => JSON.stringify(n.props.style ?? '').includes('"opacity":0.5'));
-    expect(grey.map((n) => texts(n).join(' ')).sort()).toEqual(['Epsilon Added', 'Gamma No lyrics']);
+    // the greyed titles are Epsilon (Added) and Gamma (No lyrics): the secondary text colour, not a faded row
+    const colourOf = (title: string) => JSON.stringify(all(root, (n) => n.props.numberOfLines === 2 && texts(n).join('') === title).map((n) => n.props.style));
+    const grey = ['Alpha', 'Delta', 'Epsilon', 'Gamma'].filter((t) => /#(6F685E|A39A8D)/i.test(colourOf(t)));
+    expect(grey).toEqual(['Epsilon', 'Gamma']);
+    // and each row says why, so the colour is not the only cue
+    const rowOf = (title: string) => all(root, (n) => texts(n).join(' ').startsWith(`${title} `)).map((n) => texts(n).join(' '));
+    expect(rowOf('Epsilon')).toContain('Epsilon Added');
+    expect(rowOf('Gamma')).toContain('Gamma No lyrics');
     await act(async () => checkbox(root, 'Invented Album Two, 2 tracks').props.onClick(CLICK));
     expect(texts(root)).toContain('Add 2 songs');
     expect(checkbox(root, 'Invented Album Two, 2 tracks').props.accessibilityState.checked).toBe(false);

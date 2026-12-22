@@ -12,6 +12,7 @@ import { deleteSongTranslation, getSongTranslation, type SongTranslation } from 
 import { BUSY_MESSAGE, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
 import {
   fetchTranslationForSong,
+  linkTranslationForSong,
   listTranslationOptions,
   pasteTranslationForSong,
   type TranslationChoice,
@@ -36,6 +37,12 @@ export function translationErrorMessage(status: Exclude<TranslationResult['statu
       return MACHINE_DOWNLOAD_MESSAGE;
     case 'machine-unavailable':
       return 'Machine translation needs iOS 26';
+    case 'bad-link':
+      return 'Not a LyricsTranslate or Color Coded Lyrics https link';
+    case 'no-page':
+      return 'Page not found';
+    case 'site-error':
+      return 'Color Coded Lyrics could not be read';
     default:
       return 'No translation matched this song';
   }
@@ -48,7 +55,7 @@ export function translationSummary(t: Pick<SongTranslation, 'source' | 'matched'
   return `${SOURCE_NAME[t.source]} · ${t.matched} / ${t.total} lines`;
 }
 
-type Pane = 'main' | 'versions' | 'paste';
+type Pane = 'main' | 'versions' | 'paste' | 'link';
 type Busy = 'find' | 'versions' | 'pick' | 'save' | null;
 
 interface PanelProps {
@@ -66,6 +73,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [options, setOptions] = useState<TranslationOptions | null>(null);
   const [text, setText] = useState('');
+  const [link, setLink] = useState('');
   // Apple's on-device translation: offered when the phone has it (or could have it) and no translation exists yet.
   const [machine, setMachine] = useState<MachineAvailability>('unsupported');
   const alive = useRef(true);
@@ -91,7 +99,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
 
   const reload = useCallback(async () => {
     try {
-      const row = await getSongTranslation(songId);
+      const row = await getSongTranslation(songId, { includeStale: true });
       if (alive.current) setCurrent(row);
     } catch {
       if (alive.current) setCurrent(null);
@@ -99,7 +107,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
   }, [songId]);
   useEffect(() => {
     let active = true;
-    getSongTranslation(songId)
+    getSongTranslation(songId, { includeStale: true })
       .then((row) => {
         if (active) setCurrent(row);
       })
@@ -119,6 +127,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       setMessage(null);
       setView('main');
       setText('');
+      setLink('');
       await reload();
       onChanged();
     } else {
@@ -138,6 +147,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
   const find = () => run('find', () => fetchTranslationForSong(songId));
   const pick = (choice: TranslationChoice) => run('pick', () => fetchTranslationForSong(songId, choice));
   const save = () => run('save', () => pasteTranslationForSong(songId, text));
+  const useLink = () => run('save', () => linkTranslationForSong(songId, link));
 
   const showVersions = () => {
     if (busy) return;
@@ -171,9 +181,9 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       });
   };
 
-  const paste = async () => {
+  const paste = async (into: (value: string) => void = setText) => {
     try {
-      setText(await Clipboard.getStringAsync());
+      into(await Clipboard.getStringAsync());
     } catch {
       // No clipboard access: the learner long-presses the field instead.
     }
@@ -245,6 +255,31 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
     );
   }
 
+  if (view === 'link') {
+    return (
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.body}>
+        <TextInput
+          value={link}
+          onChangeText={setLink}
+          placeholder="https://…"
+          placeholderTextColor={colors.textSecondary}
+          style={[styles.field, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          accessibilityLabel="Page link"
+        />
+        {busy === 'save' ? <ActivityIndicator color={colors.indigo} accessibilityLabel="Fetching" /> : null}
+        {note}
+        <View style={styles.buttons}>
+          <FilledButton label="Paste" icon={ClipboardPaste} variant="outline" onPress={() => void paste(setLink)} style={styles.button} />
+          <FilledButton label="Save" disabled={busy !== null || link.trim() === ''} onPress={useLink} style={styles.button} />
+        </View>
+        <FilledButton label="Back" variant="outline" disabled={busy !== null} onPress={() => setView('main')} />
+      </KeyboardAvoidingView>
+    );
+  }
+
   const open = () => {
     if (current?.url) void Linking.openURL(current.url).catch(() => undefined);
   };
@@ -267,7 +302,9 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
               Machine translation <Text style={{ color: colors.amberText }}>✦</Text>
             </Text>
           ) : null}
-          <Text style={[styles.current, { color: colors.text }]}>{translationSummary(current)}</Text>
+          <Text style={[styles.current, { color: colors.text }]}>
+            {current.stale ? `${SOURCE_NAME[current.source]} · out of date` : translationSummary(current)}
+          </Text>
           {translator || page ? (
             <Text style={[styles.credit, { color: current.url ? colors.indigoText : colors.textSecondary }]} numberOfLines={2}>
               {translator ? `by ${translator}` : page}
@@ -291,6 +328,15 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         onPress={() => {
           setMessage(null);
           setView('paste');
+        }}
+      />
+      <FilledButton
+        label="Paste a link"
+        variant="outline"
+        disabled={busy !== null}
+        onPress={() => {
+          setMessage(null);
+          setView('link');
         }}
       />
       {current ? <FilledButton label="Remove" variant="outline" disabled={busy !== null} onPress={remove} /> : null}
@@ -333,6 +379,14 @@ const styles = StyleSheet.create({
     maxHeight: 220,
     padding: Spacing.md,
     textAlignVertical: 'top',
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    fontFamily: Fonts.ui,
+    fontSize: Type.md,
+  },
+  field: {
+    minHeight: 44,
+    paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     fontFamily: Fonts.ui,

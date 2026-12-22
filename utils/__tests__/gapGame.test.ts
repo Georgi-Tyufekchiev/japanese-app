@@ -506,10 +506,10 @@ test('pausePoint: no time, an unknown line or an empty song is null', () => {
   expect(pausePoint(song1([]), 0)).toBeNull();
 });
 
-test('replayRange: from 0.4 s before the line to the pause point; never before 0', () => {
+test('replayRange: the line with 0.6 s before and 0.8 s after it; never before 0', () => {
   const s = timed(0, 5, 10);
-  expect(replayRange(s, 1)).toEqual({ fromMs: 4600, toMs: 10500 });
-  expect(replayRange(s, 0)).toEqual({ fromMs: 0, toMs: 5500 });
+  expect(replayRange(s, 1)).toEqual({ fromMs: 4400, toMs: 10800 });
+  expect(replayRange(s, 0)).toEqual({ fromMs: 0, toMs: 5800 });
   expect(replayRange(s, 7)).toBeNull();
 });
 
