@@ -1,6 +1,6 @@
 # Songs and Scroll (B built as 2.27.0, section 11; C built as 2.28.0, section 12)
 
-Status: **plan**, 20 December 2026. Nothing here is built. Rules that stay: CLAUDE.md, rules.md 13 / 15, `ui-standard-phone.md`.
+Status: sections 1–8 are the plan of 20 December 2026; what was built is in sections 11 to 15. Rules that stay: CLAUDE.md, rules.md 13 / 15, `ui-standard-phone.md`.
 
 ## 1. Why
 

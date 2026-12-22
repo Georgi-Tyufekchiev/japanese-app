@@ -339,11 +339,12 @@ The measurement above, kept in the repo so every step can show its before and af
     in expo-sqlite's build, which is unknown.
   - Keep the copy as the fallback when the attach fails.
   - Only worth it if the learner cares about the space, and only if it is confirmed on the device.
-- **A contentless `words_fts`**: `words_fts_content` holds 3.5 MB of copied text.
-  - If no query reads `words_fts` columns (`snippet`, `highlight`, selected columns), rebuild it in the ETL as
-    `content=''`, so it returns only rowids.
-  - That is a dictionary schema bump (`SUPPORTED_DICTIONARY_SCHEMA` in `services/db/prepare.ts`); keep the search
-    tests passing.
+- **A contentless `words_fts`** (in the ETL since 22 December 2026, `scripts/etl/database.js`; in `dict.db` from the next
+  `npm run db:build`): it held an 11 MB copy of the words' text that no query reads. The committed `dict.db` rewritten
+  this way went from 92.9 to 82.1 MB with the same search results.
+  - No schema bump: the queries (`rowid IN (… MATCH ?)`) are the same on the old table and the new one.
+  - `kanji_fts` keeps its text: it is small.
+  - Left: after that rebuild, a word search in kana, romaji and English on the installed app.
 - Done when: a short note of the result goes into this doc, and the change is made only if it holds on the device.
 
 ### D7. The lesson page (19 November 2026)

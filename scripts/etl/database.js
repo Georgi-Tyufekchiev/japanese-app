@@ -134,7 +134,9 @@ CREATE TABLE verb_pairs (
 CREATE INDEX idx_verb_pairs_transitive ON verb_pairs (transitive_id);
 
 CREATE VIRTUAL TABLE kanji_fts USING fts5(literal, onyomi, kunyomi, meanings, tokenize='unicode61');
-CREATE VIRTUAL TABLE words_fts USING fts5(word, reading, meanings, tokenize='unicode61');
+-- Contentless: search reads only its rowids (services/db/words.ts, listSearch.ts), so no second copy of the text is kept
+-- (about 11 MB). Its columns read as NULL; join words for the text.
+CREATE VIRTUAL TABLE words_fts USING fts5(word, reading, meanings, tokenize='unicode61', content='');
 `;
 
 /** Search text for readings: both kana scripts for on'yomi (users type either), full word + stem for kun'yomi. */

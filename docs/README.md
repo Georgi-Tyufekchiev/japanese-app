@@ -11,7 +11,7 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 | [rules.md](rules.md) | The architecture and every feature's rules in detail (CLAUDE.md is the short form): read the item for the area you change |
 | [lesson-and-speaking.md](lesson-and-speaking.md) | The lesson page and lesson notes (2.15.0, built) |
 | [speaking.md](speaking.md) | Cards answered aloud, the one speaking feature (the rest removed in 2.19.0) |
-| [navigation-redesign.md](navigation-redesign.md) | As built: the five tabs (Today, Lessons, Kanji, Words, Review), Settings as a gear, the iPad column, the old routes as redirects |
+| [navigation-redesign.md](navigation-redesign.md) | As built: the tabs (Today, Lessons, Kanji, Words, Review; Songs came later, songs.md 15), Settings as a gear, the iPad column, the old routes as redirects |
 | [example-sentences.md](example-sentences.md) | As built: a quality score for every corpus sentence (ETL) and one learner-aware rule for choosing examples |
 | [tatoeba.md](tatoeba.md) | The switch of the stored sentences from the Tanaka file to Tatoeba: sources, linking, the store, attribution, AI-written lines (T1-T6) |
 | [example-words.md](example-words.md) | As built: a word score for a kanji's example words and new word cards (`learn_rank`), the reading-match fixes, word JLPT levels from Waller's lists |

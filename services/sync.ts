@@ -117,7 +117,7 @@ export const useSyncStore = create<SyncState>()((set) => ({
   set: (changes) => set(changes),
 }));
 
-/** Run when the last open review session ends with no sync waiting: the reviews just made go out. */
+/** Run when the last open review session ends, after any sync that waited for it: the reviews just made go out. */
 const afterSessionHandlers: (() => Promise<void>)[] = [];
 
 /** Sends this device's data after each review session (Multipeer here, the link in services/link.ts). */
@@ -130,12 +130,14 @@ export function holdSync(): () => void {
   useSyncStore.setState((s) => ({ sessions: s.sessions + 1 }));
   return () => {
     useSyncStore.setState((s) => ({ sessions: Math.max(0, s.sessions - 1) }));
-    // A waiting sync replies with the merged data, reviews included; otherwise send them now.
-    const waiting = pending.length > 0;
-    void applyPending();
-    if (!waiting && useSyncStore.getState().sessions === 0) {
+    const sendReviews = () => {
+      if (useSyncStore.getState().sessions > 0) return;
       for (const send of afterSessionHandlers) void send().catch(() => undefined);
-    }
+    };
+    // A waiting sync goes first. The reviews are sent after it all the same: it answers only a `snapshot`, and only the
+    // device that sent it (a second copy of the same data changes nothing there).
+    if (pending.length === 0) sendReviews();
+    else void applyPending().then(sendReviews);
   };
 }
 
@@ -200,8 +202,16 @@ export async function syncNow(to?: string): Promise<void> {
   if (targets.length === 0) return;
   for (const id of targets) lastSent.set(id, now);
   useSyncStore.getState().set({ status: 'syncing', message: null });
-  const snapshot = await createUserDataSnapshot();
-  for (const id of targets) await sendTo(id, 'snapshot', snapshot);
+  try {
+    const snapshot = await createUserDataSnapshot();
+    for (const id of targets) await sendTo(id, 'snapshot', snapshot);
+  } catch (error) {
+    // Not sent: the next trigger may try again at once.
+    for (const id of targets) lastSent.delete(id);
+    // A merge running meanwhile, or the device leaving, has set the status already.
+    if (!busy && useSyncStore.getState().status === 'syncing') showSendFailure(error);
+    throw error;
+  }
   // The other device replies with the merged data (or a refusal); until then this one is just connected.
   if (useSyncStore.getState().status === 'syncing') useSyncStore.getState().set({ status: 'connected' });
 }
@@ -242,6 +252,17 @@ function idleStatus(): SyncStatus {
   return native?.connected().length ? 'connected' : 'looking';
 }
 
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/**
+ * After a send that failed: back to connected, saying why, so Sync now can try again; or, when the device has left,
+ * looking for it again (the two sync when it is back, so there is nothing to report).
+ */
+function showSendFailure(error: unknown): void {
+  const status = idleStatus();
+  useSyncStore.getState().set({ status, message: status === 'connected' ? errorText(error) : null });
+}
+
 /** Merges and applies incoming data, or keeps it until the open review session ends. */
 export async function applyIncoming(incoming: IncomingSync): Promise<void> {
   if (useSyncStore.getState().sessions > 0 || busy) {
@@ -257,15 +278,24 @@ export async function applyIncoming(incoming: IncomingSync): Promise<void> {
     // Undo is always possible: the data as it was before this sync is kept as a safety copy. If it can't
     // be saved, the sync doesn't happen. A sync that changes nothing writes nothing, and saves no copy.
     const merged = await mergeAndApply(incoming.snapshot, { beforeApply: () => saveSafetyCopy('sync') });
-    if (incoming.type === 'snapshot') await incoming.reply(merged);
-    await updateSyncSettings({ lastSyncAt: new Date().toISOString(), lastPeer: incoming.device });
-    useSyncStore.getState().set({ status: idleStatus() });
-    // Today and Review show the merged data without waiting to be opened again.
+    // Stored: Today and Review show the merged data without waiting to be opened again, whether or not the reply goes.
     notifyDataChanged();
     void refreshWidgets();
+    try {
+      if (incoming.type === 'snapshot') await incoming.reply(merged);
+    } catch (e) {
+      failure = e;
+    }
+    if (failure) {
+      // This device has the other's data, but not the other way round: not a finished sync, so its time stays.
+      showSendFailure(failure);
+    } else {
+      await updateSyncSettings({ lastSyncAt: new Date().toISOString(), lastPeer: incoming.device });
+      useSyncStore.getState().set({ status: idleStatus() });
+    }
   } catch (e) {
     failure = e;
-    useSyncStore.getState().set({ status: 'error', message: e instanceof Error ? e.message : String(e) });
+    useSyncStore.getState().set({ status: 'error', message: errorText(e) });
   } finally {
     busy = false;
   }
