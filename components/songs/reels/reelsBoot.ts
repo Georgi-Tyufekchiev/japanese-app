@@ -1,0 +1,120 @@
+import { getReelsFurigana, getReelsTranslation, getSongSaveTo } from '@/services/db/deviceState';
+import { getGrammarSettings } from '@/services/db/grammarSettings';
+import { myWordIdsAmong } from '@/services/db/myWords';
+import { getCustomList } from '@/services/db/queries';
+import { loadReelSong, type ReelSong } from '@/services/db/songImport';
+import { getGroupSeen, getMeets, getRecentKeys, getWordQuiz, listSongs, type SaveDestination } from '@/services/db/songs';
+import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
+import { getWordKnowledge } from '@/services/db/wordStates';
+import type { WordKnowledge } from '@/utils/reelsFeed';
+import { startSession, type FeedSession } from '@/utils/reelsSession';
+import { startLineAt, startLineByIndex, startSessionOn } from '@/utils/reelsStart';
+
+import type { TranslationCredit } from './ReelCard';
+
+// What the reels read before the first card shows.
+
+export interface Boot {
+  songs: ReelSong[];
+  knowledge: Map<number, WordKnowledge>;
+  meets: Map<number, number>;
+  /** Which of the learning words are in My words (the Words sheet lists those). */
+  mine: Set<number>;
+  furigana: boolean;
+  session: FeedSession;
+  /** Each song's line translation (by the song's slug); songs without one are left out. */
+  translations: ReadonlyMap<string, SongTranslation>;
+  /** The rail's EN switch as the learner left it. */
+  showTranslation: boolean;
+  /** The lesson of the learner's course (Lessons): grammar past it is new. */
+  lesson: number | null;
+  /** Where Save puts a word, and its name (null for the song's list). */
+  saveTo: Destination;
+}
+
+export interface Destination {
+  to: SaveDestination;
+  name: string | null;
+}
+
+const SONG_LIST: Destination = { to: 'song', name: null };
+
+/** The remembered destination; a list deleted since is the song's list again. */
+async function loadDestination(): Promise<Destination> {
+  const to = await getSongSaveTo();
+  if (to === 'mine') return { to, name: 'My words' };
+  if (typeof to !== 'number') return SONG_LIST;
+  const list = await getCustomList(to);
+  return list ? { to, name: list.name } : SONG_LIST;
+}
+
+const SOURCE_LABEL = { lyricstranslate: 'LyricsTranslate', ccl: 'Color Coded Lyrics', paste: 'pasted', machine: 'Apple (machine)' } as const;
+
+/** The credit shown with a translation: "Translation: LyricsTranslate", a link when the page is known. */
+export const creditOf = (t: SongTranslation): TranslationCredit => ({ label: `Translation: ${SOURCE_LABEL[t.source]}`, url: t.url });
+
+/** The translations of the songs, one query each; a failure to read one only leaves that song without. */
+async function loadTranslations(songs: readonly ReelSong[]): Promise<Map<string, SongTranslation>> {
+  const found = await Promise.all(songs.map((s) => getSongTranslation(s.songId).catch(() => null)));
+  const map = new Map<string, SongTranslation>();
+  songs.forEach((s, n) => {
+    const t = found[n];
+    if (t && Object.keys(t.lines).length > 0) map.set(s.slug, t);
+  });
+  return map;
+}
+
+export type Loaded = { status: 'loading' } | { status: 'empty'; hasSongs: boolean } | { status: 'ready'; boot: Boot };
+
+export function wordIdsOf(songs: readonly ReelSong[]): number[] {
+  const ids = new Set<number>();
+  for (const song of songs) {
+    for (const line of song.lines) {
+      for (const piece of line.pieces) if (piece.wordId != null) ids.add(piece.wordId);
+    }
+  }
+  return [...ids];
+}
+
+export const learningIds = (knowledge: ReadonlyMap<number, WordKnowledge>): number[] => [...knowledge].filter(([, k]) => k === 'learning').map(([id]) => id);
+/** The songs whose clips can play (a video and timed lyrics): only they get hearing quizzes. */
+export const videoSlugs = (songs: readonly ReelSong[]): string[] => songs.filter((s) => s.videoId && s.synced).map((s) => s.slug);
+
+/** The songs (one, or all of them mixed), what the learner knows of their words, and the first cards. */
+export async function loadBoot(songId: number | undefined, at?: number, line?: number): Promise<Loaded> {
+  let songs: ReelSong[];
+  if (songId !== undefined) {
+    const one = await loadReelSong(songId);
+    songs = one ? [one] : [];
+  } else {
+    const all = await listSongs();
+    songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
+  }
+  if (songs.length === 0) return { status: 'empty', hasSongs: false };
+  const [knowledge, furigana, translations, showTranslation, lesson, saveTo] = await Promise.all([
+    getWordKnowledge(wordIdsOf(songs)),
+    getReelsFurigana(),
+    loadTranslations(songs),
+    getReelsTranslation().catch(() => true),
+    getGrammarSettings().then(
+      (s) => s.lesson,
+      () => null,
+    ),
+    loadDestination().catch(() => SONG_LIST),
+  ]);
+  const [meets, mine] = await Promise.all([getMeets(learningIds(knowledge)), myWordIdsAmong(learningIds(knowledge))]);
+  // What the earlier sessions remember (docs/songs.md 13.1); a failure to read it never blocks the reels.
+  const [lastKeys, groupSeen, wordQuiz] = await Promise.all([
+    getRecentKeys().catch(() => [] as string[]),
+    getGroupSeen().catch(() => new Map<string, number>()),
+    getWordQuiz().catch(() => new Map<number, { result: 'right' | 'wrong'; at: number }>()),
+  ]);
+  let session = startSession(songs, { knowledge, video: videoSlugs(songs), savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
+  // Opened from a saved line (the Lyric of the day): start on that line.
+  const only = songId !== undefined && (at !== undefined || line !== undefined) ? songs[0] : undefined;
+  // The line number first (the saved time needs an offset that may only be known once the video plays), then the time.
+  const start = !only ? null : ((line !== undefined ? startLineByIndex(only.lines, line) : null) ?? (at !== undefined ? startLineAt(only.lines, at, only.videoId ? (only.offsetMs ?? 0) : null) : null));
+  if (only && start) session = startSessionOn(session, only.slug, start);
+  if (session.cards.length === 0) return { status: 'empty', hasSongs: true };
+  return { status: 'ready', boot: { songs, knowledge, meets, mine, furigana, session, translations, showTranslation, lesson, saveTo } };
+}

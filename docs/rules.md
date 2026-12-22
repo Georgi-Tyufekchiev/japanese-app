@@ -142,6 +142,14 @@ back only what it added; a saved line's source is `youtube` + video id, or `song
 Underlines read `getWordKnowledge`. Reels is the one dark, lively screen (the learner's call, 20 Dec 2026); vermilion
 only for a wrong quiz pick; no coins; word glosses, plus a line's human translation when the song has one (below); Reduce Motion: no sweep, flight or pulse.
 
+**How the two play screens are divided**: `ReelsPlayer.tsx` and `GapPlay.tsx` hold what a tap does and the drawing; the rest
+is in hooks next to them. Reels: `useReelsFeed` (cards, quiz answers), `useClipPlayer` (the video and its clip), `useReelsWords`
+(knowledge, pips, saving), `useSongTiming` (offsets), loading in `reelsBoot.ts`. Gap game: `useRoundVideo` (the round's commands,
+the lyric clock, holding still), `useGapFx` (sounds, judgements, the word card), `useCountdown`, and the parts `GapTopBar`, `GapVideo`,
+`GapStage`. Both use `useToast`, `useLyricSweep` and `useAlive` from `reels/`. The app is built with the React Compiler and Jest runs
+without it: it skips the two screens (they silence a hooks lint rule) but compiles most of the hooks, so a hook here must pass the
+hooks lint rules without a disable comment, and passing tests don't show the compiled hook.
+
 **Endings** (`utils/songEndings.ts`): a conjugated word shows its dictionary form and form, the grammar after a verb or
 adjective is its ending; a pattern past the learner's lesson (`grammarMet`) adds "1 new ending" to the line and changes the
 bubble's "Known". Meanings are the pattern's or the grammar table's, else only the form's name. The fields are stored with
