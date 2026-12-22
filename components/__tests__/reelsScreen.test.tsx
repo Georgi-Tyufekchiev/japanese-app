@@ -381,6 +381,55 @@ describe('Reels screen', () => {
     expect(sent()).toContain('window.kp&&window.kp.seek(9.9);true;');
   });
 
+  it('"This line is now" sets the offset from where the video is', async () => {
+    const root = await mount({ songId: 1 });
+    await act(async () => web(root).props.onLoadEnd());
+    await send(root, { t: 'state', s: 1 });
+    now += 900;
+    await send(root, { t: 'time', ms: 12_000 }); // the line's own time is 10 s
+    await press(root, 'Timing');
+    await press(root, 'This line is now');
+    expect(songs.setSongOffset).toHaveBeenCalledWith(1, 2000);
+    expect(sent()).toContain('window.kp&&window.kp.seek(11.4);true;');
+  });
+
+  it('Save to: the place chosen in the bubble is remembered and used', async () => {
+    const { setSongSaveTo } = jest.requireMock('@/services/db/deviceState') as { setSongSaveTo: jest.Mock };
+    setSongSaveTo.mockResolvedValue(undefined);
+    const root = await mount({ songId: 1 });
+    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
+    await wait(230);
+    const [chooser] = all(root, (n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Choose where to save'));
+    await act(async () => chooser.props.onClick(CLICK));
+    await press(root, 'My words only');
+    expect(setSongSaveTo).toHaveBeenCalledWith('mine');
+    await press(root, 'Save');
+    await flush();
+    expect(songs.saveSongWord).toHaveBeenCalledWith(expect.objectContaining({ wordId: 1, to: 'mine' }));
+    expect(texts(root)).toContain('Saved to My words');
+  });
+
+  it('a word that cannot be saved says so and changes nothing', async () => {
+    songs.saveSongWord.mockRejectedValue(new Error('no'));
+    const root = await mount({ songId: 1 });
+    await press(root, 'Save all new words');
+    await flush();
+    expect(texts(root)).toContain('Could not save');
+    expect(texts(root)).not.toContain('Undo');
+  });
+
+  it('a double-tapped word flies to Words and is counted when it lands', async () => {
+    const root = await mount({ songId: 1 });
+    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
+    await wait(230);
+    now += 150;
+    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
+    await wait(450);
+    expect(button(root, 'Words, 1 saved')).toBeDefined();
+    await wait(950);
+    expect(button(root, 'Words, 2 saved')).toBeDefined();
+  });
+
   it('Sound mutes and unmutes the player', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());

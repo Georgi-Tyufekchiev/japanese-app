@@ -494,6 +494,117 @@ describe('Gap game with a video', () => {
     expect(texts(root)).toContain('そらいろ');
     expect(find(root, 'あおぞら').length).toBe(1);
   }, 15_000);
+
+  it('Replay line plays the clip once more and stops at its end; the gap is still open, so it is the learner\'s turn', async () => {
+    const { root, message, calls } = await running();
+    await message({ t: 'time', ms: 10_500 });
+    injectJavaScript.mockClear();
+    await press(root, 'Replay line');
+    const seek = calls().find((js) => js.includes('seek('));
+    expect(seek).toBe('window.kp&&window.kp.seek(9.4);true;');
+    expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
+    expect(button(root, 'Replay line').props['aria-disabled'] ?? button(root, 'Replay line').props.accessibilityState?.disabled).toBeTruthy();
+    injectJavaScript.mockClear();
+    now += 1000;
+    await message({ t: 'time', ms: 11_000 });
+    expect(calls().some((js) => js.includes('kp.pause()'))).toBe(false);
+    now += 5000;
+    await message({ t: 'time', ms: 16_000 });
+    expect(calls().some((js) => js.includes('kp.pause()'))).toBe(true);
+    expect(texts(root)).toContain('Your turn');
+  }, 15_000);
+
+  it('a missed line plays once more after its card; asked for while the app is away, it starts at Resume', async () => {
+    const handlers: ((state: string) => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, fn: (state: string) => void) => {
+      handlers.push(fn);
+      return { remove: () => undefined };
+    }) as unknown as typeof AppState.addEventListener);
+    const { root, message, calls } = await running();
+    await message({ t: 'time', ms: 10_500 });
+    await message({ t: 'time', ms: 16_000 });
+    const wrong = ['ひかり', 'ゆうやけ', 'くもり', 'うみなり'].find((s) => find(root, s).length > 0) as string;
+    await press(root, wrong);
+    await act(async () => handlers.forEach((fn) => fn('background')));
+    injectJavaScript.mockClear();
+    now += 1000;
+    await wait(3200);
+    expect(calls().some((js) => js.includes('kp.play()') || js.includes('seek('))).toBe(false);
+    await press(root, 'Resume');
+    expect(calls()).toEqual(expect.arrayContaining(['window.kp&&window.kp.seek(9.4);true;', 'window.kp&&window.kp.play();true;']));
+  }, 15_000);
+
+  it('Settings hold the video; Timing moves the lyrics and stores the offset; closing goes on', async () => {
+    const { root, message, calls } = await running();
+    await message({ t: 'time', ms: 10_500 });
+    injectJavaScript.mockClear();
+    await press(root, 'Settings');
+    expect(calls().some((js) => js.includes('kp.pause()'))).toBe(true);
+    await press(root, 'Volume up');
+    expect(calls().some((js) => js.includes('setVolume(30)'))).toBe(true);
+    await press(root, 'Timing');
+    expect(texts(root)).toContain('0 s');
+    await press(root, 'Later by half a second');
+    expect(songsDb.setSongOffset).toHaveBeenLastCalledWith(2, 500);
+    expect(texts(root)).toContain('+0.5 s');
+    await press(root, 'This line is now'); // the video is at 10.5 s, the line at 10 s
+    expect(songsDb.setSongOffset).toHaveBeenLastCalledWith(2, 500);
+    injectJavaScript.mockClear();
+    await press(root, 'Close');
+    await wait(260);
+    expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
+  }, 15_000);
+
+  it('turning Wait for me off while it waits lets the video go on when the sheet closes', async () => {
+    const { root, message, calls } = await running();
+    await message({ t: 'time', ms: 10_500 });
+    await message({ t: 'time', ms: 16_000 });
+    expect(texts(root)).toContain('Your turn');
+    await press(root, 'Settings');
+    const [toggle] = all(root, (n) => n.props.accessibilityLabel === 'Wait for me' && typeof n.props.onChange === 'function');
+    await act(async () => toggle.props.onChange({ nativeEvent: { value: false } }));
+    expect(deviceState.setGapWait).toHaveBeenCalledWith(false);
+    injectJavaScript.mockClear();
+    await press(root, 'Close');
+    await wait(260);
+    expect(texts(root)).not.toContain('Your turn');
+    expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
+  }, 15_000);
+
+  it('a sheet opened during the countdown stops it; it counts from 3 again when the sheet closes', async () => {
+    deviceState.getGapSong.mockResolvedValue(2);
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    const web = all(root, (n) => n.type === 'WebView')[0];
+    await act(async () => web.props.onLoadEnd());
+    await act(async () => web.props.onMessage({ nativeEvent: { data: JSON.stringify({ t: 'ready' }) } }));
+    await wait(900);
+    expect(labelled(root, '2')).toHaveLength(1);
+    await press(root, 'Settings');
+    await wait(900);
+    expect(['1', '2', '3'].flatMap((n) => all(root, (x) => x.props.accessibilityLabel === n))).toHaveLength(0);
+    expect(sfx.playTick).not.toHaveBeenCalledWith(true);
+    await press(root, 'Close');
+    await wait(260);
+    expect(all(root, (n) => n.props.accessibilityLabel === '3')).toHaveLength(1);
+  }, 15_000);
+
+  it('a word answered earlier pays an echo when a later line sings it', async () => {
+    const again: FeedLine[] = [lines[0], { ...lines[1], text: 'あおぞら ひかり', pieces: [piece(1, 'あおぞら', 'blue sky'), piece(3, 'ひかり', 'light')] }, lines[2]];
+    songImport.loadReelSong.mockImplementation(async (id: number) => ({ ...reelSong(id, id === 1 ? 'Invented - Night Text' : 'Invented - Night Video', id === 1 ? null : VIDEO), lines: again }));
+    const { root, message } = await running();
+    await message({ t: 'time', ms: 10_500 });
+    await press(root, 'あおぞら');
+    now += 5000;
+    await message({ t: 'time', ms: 15_100 });
+    expect(texts(root)).not.toContain('Echo +20');
+    const before = scoreOf(root);
+    now += 3000;
+    await message({ t: 'time', ms: 18_000 });
+    expect(texts(root)).toContain('Echo +20');
+    expect(scoreOf(root)).toBe(before + 20);
+  }, 15_000);
 });
 
 // ---- the review and the end ----

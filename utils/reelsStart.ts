@@ -4,7 +4,7 @@ import type { FeedSession } from './reelsSession';
 /**
  * Where a Reels session starts when it is opened from a saved line (the Lyric of the day, `/reels?songId=N&at=ms`).
  *
- * `at` is the time kept with a saved line (`saveSongWord`, from `ReelsScreen.savedSpan`): for a song with a video the
+ * `at` is the time kept with a saved line (`saveSongWord`, from `savedSpan` in `useClipPlayer`): for a song with a video the
  * start of the line's clip on the VIDEO clock (the line's time minus the lead-in, plus the song's offset); for a song
  * without a video the line's own time on the LYRIC clock. `savedStartMs` makes the same number from the lines.
  */
@@ -12,7 +12,7 @@ import type { FeedSession } from './reelsSession';
 /** A saved time may be off by this much (the offset is stored in tenths of a second, the lead-in is fixed). */
 const SLACK_MS = 500;
 
-/** The time `ReelsScreen` would keep for line `i`: the clip's start on the video clock (`videoOffsetMs` set), else the line's time. */
+/** The time Reels would keep for line `i`: the clip's start on the video clock (`videoOffsetMs` set), else the line's time. */
 export function savedStartMs(lines: readonly FeedLine[], i: number, videoOffsetMs: number | null): number | null {
   if (videoOffsetMs !== null) {
     return clipSpan(lines, i, videoOffsetMs)?.startMs ?? null;
