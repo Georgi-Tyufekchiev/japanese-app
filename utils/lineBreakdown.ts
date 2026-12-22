@@ -82,7 +82,14 @@ const CORE: Readonly<Record<string, string>> = { なる: 'to become', 成る: 't
 const THERE: Readonly<Record<string, string>> = { ある: 'is there', ない: "isn't there", 無い: "isn't there" };
 
 /** Nouns that are the English verb as well: 心配しないで is "don't worry", 準備して stays "do preparation". */
-const VERB_TOO = /^(?:call|cry|dance|dream|escape|flash|guess|hope|hug|jump|kiss|knock|laugh|look|love|practice|promise|regret|rest|return|skip|sleep|smile|start|stop|study|support|surprise|travel|trust|wait|walk|wish|work|worry)$/;
+const VERB_TOO = /^(?:call|catch|check|control|cry|dance|dream|escape|escort|flash|guess|hope|hug|jump|kiss|knock|laugh|link|look|love|practice|promise|race|regret|rest|return|skip|sleep|smile|start|stop|study|support|surprise|travel|trust|wait|walk|wish|work|worry)$/;
+/** The verb of a noun that English does not "do": 想像して is "imagine", not "do imagination". */
+const DOES: Readonly<Record<string, string>> = {
+  imitating: 'imitate', imagination: 'imagine', fumbling: 'fumble', prediction: 'predict', sharing: 'share', completion: 'be completed', meaning: 'mean', expectation: 'expect', consciousness: 'be conscious of it',
+  endurance: 'put up with it', proof: 'prove', concentration: 'concentrate', attention: 'pay attention', preparation: 'prepare', synchronization: 'synchronize', 'deep breath': 'take a deep breath', freezing: 'freeze',
+  'declaration of love': 'declare love', reservation: 'reserve', 'peace of mind': 'feel relieved', unreasonable: 'overdo it', fluffy: 'be fluffy', confession: 'confess', arrival: 'arrive', departure: 'depart', decision: 'decide',
+  exploration: 'explore', operation: 'operate', growth: 'grow', success: 'succeed', failure: 'fail', invitation: 'invite', explanation: 'explain', connection: 'connect', contact: 'contact', participation: 'participate', beginning: 'begin',
+};
 const NEGATIVE = (step: string): boolean => step.startsWith('Negative') || step.includes(': not');
 
 /** "to be conveyed; to spread" in its form ("is being conveyed"); without a form, or one English does not say, "be conveyed". */
@@ -91,6 +98,7 @@ function inForm(gloss: string, form: string | undefined, noun: boolean, more: bo
   const first = firstGloss(gloss);
   const verb = first.startsWith('to ');
   const plain = verb ? first.slice(3) : first;
+  if (noun && steps.length > 0 && Object.hasOwn(DOES, first)) return inForm(`to ${DOES[first]}`, form, false, more);
   if (noun && VERB_TOO.test(first)) return inForm(`to ${first}`, form, false, more);
   // 準備しなくて: "preparation" has no form of its own, and the "don't" must not get lost.
   if (noun && !verb && steps.length > 0 && !steps.some((s) => /Passive|passive|Causative/.test(s))) {
@@ -103,6 +111,23 @@ function inForm(gloss: string, form: string | undefined, noun: boolean, more: bo
   return more ? formed.replace(/ and …$/, '') : formed;
 }
 
+/** なかった and なくて of 無い are said as ある with "not": "wasn't there", not "was nonexistent". */
+function notThere(piece: SongPiece): SongPiece {
+  const base = (piece.base ?? []).map((p) => p.text).join('');
+  return piece.form && THERE[base] === "isn't there" ? { ...piece, gloss: 'to be; to exist', base: [{ text: 'ある', reading: null }], form: `Negative · ${piece.form}` } : piece;
+}
+
+/**
+ * A word's short English as the line sings it: "don't stop" for 止まらない, whose gloss is "to stop"; the gloss itself for a
+ * word in its dictionary form. For wherever a sung word stands with its meaning and its form is not named beside it.
+ */
+export function asSung(piece: SongPiece): string {
+  if (piece.kind !== 'word' || !piece.form || !piece.gloss) return piece.gloss ?? '';
+  const there = notThere(piece);
+  if (there !== piece) return inForm(there.gloss ?? '', there.form, false, false).replace(/^(?:isn't|wasn't)/, '$& there');
+  return inForm(piece.gloss, piece.form, !piece.predicate, false);
+}
+
 const said = (text: string, meaning: string, patternId: string | null, isNew: boolean): BlockRow => ({ text, meaning, patternId, isNew });
 
 /** Is this pattern really in the word's form, and said by no other row? */
@@ -111,6 +136,8 @@ function shows(id: string, ids: readonly string[], steps: readonly string[]): bo
   // ている, てしまう and the rest hold the て-form already.
   if (id === 'te-form') return ids.length === 1 && steps[steps.length - 1] === 'て-form';
   if (id === 'te-kara') return !ids.includes('te-iru');
+  // 居られない is "can't" here, in the English too
+  if (id === 'passive') return !steps.some((s) => s.startsWith('Potential'));
   if (id === 'potential') return steps.some((s) => s.startsWith('Potential'));
   return true;
 }
@@ -157,7 +184,7 @@ function particleRow(piece: SongPiece, before: SongPiece | undefined, lesson: nu
 /** な said after a word (見つけたいな, モノクロな): the dictionary has only the "don't" of するな. */
 const isNa = (piece: SongPiece): boolean => piece.surface === 'な' && piece.kind !== 'punct';
 const isEnding = (piece: SongPiece): boolean =>
-  piece.kind === 'grammar' || piece.surface === 'じゃ' || isNa(piece) || (piece.kind === 'word' && ENDING_WORDS.test(piece.surface) && !!piece.patterns?.some((id) => ENDINGS.has(id)));
+  piece.kind === 'grammar' || piece.surface === 'じゃ' || piece.surface === 'よりも' || isNa(piece) || (piece.kind === 'word' && ENDING_WORDS.test(piece.surface) && !!piece.patterns?.some((id) => ENDINGS.has(id)));
 
 /** 必要ない, 愛想なくて: ない right after the word says there is none of it. */
 const isNone = (piece: SongPiece | undefined): boolean => piece?.kind === 'word' && THERE[(piece.base ?? []).map((p) => p.text).join('') || piece.surface] === "isn't there";
@@ -192,6 +219,7 @@ const BEFORE: Readonly<Record<string, readonly string[]>> = {
   さえ: ['even'],
   だって: ['even'],
   より: ['than'],
+  よりも: ['than'],
 };
 const AFTER: Readonly<Record<string, string>> = { も: 'too', や: 'and' };
 /** Said when the translation has none of them. */
@@ -203,8 +231,18 @@ const LIKE = new Set(['mitai', 'no-you-ni']);
 const AROUND: Readonly<Record<string, Bit['text']>> = { なら: 'if', から: 'because', ので: 'because', のに: 'although', けど: 'but', かな: 'I wonder:', みたい: 'it seems' };
 const NOT_SO = /^(?:じゃ|では)(?:ない|なく|ありません)/;
 const WAS_NOT = /^(?:じゃ|では)なかった/;
+/** What ように and まま after a verb or an adjective say: "so that it doesn't end", "as if whispering", "still hidden", "just as I feel". */
+function manner(after: readonly SongPiece[], form: string | undefined): string | null {
+  const steps = stepsOf(form);
+  const past = !!steps.at(-1)?.startsWith('Past');
+  for (const p of after) {
+    if (p.surface === 'ように') return p.gloss?.startsWith('so that') ? 'so that' : past ? 'as' : 'as if';
+    if (p.surface === 'まま') return steps.length > 0 ? 'still' : 'just as';
+  }
+  return null;
+}
 /** What English says at the head of a clause, before the one who does it: "when the door opens". */
-const OPENS = new Set(['when', 'if', 'even if', 'because', 'although', 'but', 'after', 'it seems', 'I wonder:']);
+const OPENS = new Set(['so that', 'as if', 'as', 'just as', 'still', 'when', 'if', 'even if', 'because', 'although', 'but', 'after', 'it seems', 'I wonder:']);
 /** "if … blow" as its two bits. */
 const opening = (text: string): Bit[] => {
   const found = /^(even if|if) … (.+)$/.exec(text);
@@ -248,20 +286,22 @@ function leads(piece: SongPiece, next: SongPiece | undefined): boolean {
 /** 君の, 私の before a noun of its own. */
 function ownsNext(pieces: readonly SongPiece[], i: number): boolean {
   const [who, no, noun] = [pieces[i], pieces[i + 1], pieces[i + 2]];
-  return who.kind === 'word' && PRONOUNS[firstGloss(who.gloss ?? '')] !== undefined && no?.surface === 'の' && noun?.kind === 'word' && !!noun.gloss && !noun.phrase && !firstGloss(noun.gloss).startsWith('to ') && THERE[noun.surface] === undefined;
+  return who.kind === 'word' && PRONOUNS[firstGloss(who.gloss ?? '')] !== undefined && no?.surface === 'の' && noun?.kind === 'word' && noun.surface !== 'まま' && !!noun.gloss && !noun.phrase && !firstGloss(noun.gloss).startsWith('to ') && THERE[noun.surface] === undefined;
 }
 
 /** "opens" of "open", "doesn't" of "don't": what one thing does. */
 function oneDoes(english: string): string | null {
   const [first, ...rest] = english.replace(/ and …$/, '').split(' ');
-  if (/[!…]|^(?:let's|if|while|without|please|even)$/.test(english.replace(/ and …$/, '')) || /^(?:let's|if|while|without|please|even)$/.test(first)) return null;
+  if (/[!…]|\.\.\.|^things like|^(?:let's|if|while|without|please|even)$/.test(english.replace(/ and …$/, '')) || /^(?:let's|if|while|without|please|even)$/.test(first)) return null;
+  if (/^(?:is|isn't|was|wasn't|can|can't|could|couldn't|must|may|might|did|didn't)$/.test(first)) return [first, ...rest].join(' ');
   if (first === "don't") return ["doesn't", ...rest].join(' ');
   if (first === 'be') return ['is', ...rest].join(' ');
   return [/(?:s|x|z|ch|sh|o)$/.test(first) ? `${first}es` : /[^aeiou]y$/.test(first) ? `${first.slice(0, -1)}ies` : `${first}s`, ...rest].join(' ');
 }
 
 /** What を or が makes of the noun, told with the line's own verb: "what is opened", "what shines"; null: only that it belongs there. */
-function roleOf(particle: string, verb: SongPiece): string | null {
+function roleOf(particle: string, sung: SongPiece): string | null {
+  const verb = notThere(sung);
   const gloss = verb.phrase?.gloss ?? verb.gloss;
   if (!gloss) return null;
   const form = verb.phrase ? verb.phrase.form : verb.form;
@@ -279,7 +319,7 @@ function roleOf(particle: string, verb: SongPiece): string | null {
     if (!isVerb) return steps.length === 0 && !/ing\b/.test(base) ? `what is ${base}` : null;
     const tensed = steps.some((s) => /^(?:Past|Polite past)/.test(s)) || /^(?:is|isn't|was|wasn't|can|can't|could|couldn't|must|may) /.test(english);
     const does = tensed ? english : oneDoes(english);
-    return does && !/[!…]/.test(does) ? `who or what ${does}` : null;
+    return does && !/[!…]|\.\.\./.test(does) ? `who or what ${does}` : null;
   }
   if (particle !== 'を' || !isVerb) return null;
   const plain = base.slice(3);
@@ -423,7 +463,7 @@ export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | nul
     while (!pieces[i].phrase && leads(pieces[i], pieces[i + 1])) i++;
     const lead = pieces.slice(start, i);
     const owner: Bit[] = mine ? [{ text: PRONOUNS[firstGloss(pieces[start].gloss ?? '')][0], glue: true }] : [];
-    const head = pieces[i];
+    const head = notThere(pieces[i]);
     const phrase = head.phrase && i + head.phrase.size <= pieces.length ? head.phrase : undefined;
     const words = pieces.slice(i, i + (phrase?.size ?? 1));
     i += words.length;
@@ -437,7 +477,7 @@ export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | nul
     const noun = foreign || (head.kind === 'word' && !verb && !none);
 
     // A noun's own particle is said in the English; everything else after a word gets a row.
-    const own = noun ? after.find((p) => p.kind === 'grammar' && !isNa(p)) : undefined;
+    const own = noun ? after.find((p) => (p.kind === 'grammar' && !isNa(p)) || p.surface === 'よりも') : undefined;
     const particle = own && own === after[0] && own.patterns?.[0] !== 'n-desu' && !own.gloss?.startsWith('explanation') ? own.surface : null;
     // には, でも, からの: the first says how the noun belongs, も adds "too".
     const base = particle && particle.length > 1 && /[はも]$/.test(particle) && BEFORE[particle.slice(0, -1)] ? particle.slice(0, -1) : particle;
@@ -458,13 +498,13 @@ export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | nul
       const wasThere = THERE[(head.base ?? []).map((p) => p.text).join('')];
       if (there && !head.form) english = [{ text: there }];
       else if (wasThere && !phrase && /^(?:is|isn't|was|wasn't|be)$/.test(meaning.replace(/ and …$/, ''))) english = [{ text: meaning.replace(/^\S+/, '$& there') }];
-      else if (particle === 'の' && LIKE_ADJECTIVE.test(meaning) && !like) {
+      else if (particle === 'の' && LIKE_ADJECTIVE.test(meaning) && !like && after.length === 1) {
         english = [{ text: words_ }];
         spoken = true;
-      } else if (base === 'の' && pronoun && !like && !does) {
+      } else if (base === 'の' && pronoun && !like && !does && after.length === 1) {
         english = [{ text: pronoun[0], glue: true }];
         spoken = true;
-      } else if (like) english = [{ text: 'like', glue: true }, ...owner, { text: pronoun ? pronoun[1] : words_ }];
+      } else if (like || (noun && after.some((p) => p.surface === 'まま'))) english = [{ text: like ? 'like' : 'just as', glue: true }, ...owner, { text: pronoun ? pronoun[1] : words_ }];
       else {
         const before = base && !does ? particleEnglish(base, meaning, translation) : null;
         const behind = base ? (AFTER[base] ?? (after.slice(0, 2).some((p) => p.surface.endsWith('も') && p.kind === 'grammar') ? 'too' : undefined)) : undefined;
@@ -476,11 +516,19 @@ export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | nul
 
     const when = after.some((p) => p.surface === 'と' && p.patterns?.includes('to-conditional'));
     if (when && english.length > 0) english = [{ text: 'when', glue: true }, ...english];
+    const how = noun ? null : manner(after, head.form);
+    if (how && english.length > 0) english = [{ text: how, glue: true }, ...english];
     const around = after.some((p) => p.surface.startsWith('かもしれ')) ? 'might' : after[0]?.surface === 'から' && stepsOf(head.form).at(-1) === 'て-form' ? 'after' : null;
     if (around && english.length > 0) english = [{ text: around, glue: true }, ...english];
-    const no = after.some((p) => WAS_NOT.test(p.surface)) ? "wasn't" : after.some((p) => NOT_SO.test(p.surface)) ? 'not' : null;
+    // クセがあるじゃない, 見え出したじゃない: after a verb it asks to agree, and says no "not".
+    const agrees = after.findIndex((p) => NOT_SO.test(p.surface) && !WAS_NOT.test(p.surface));
+    const asked = agrees >= 0 && ((p: SongPiece) => p.kind === 'word' && !!p.predicate && (p.gloss ?? '').startsWith('to '))(agrees === 0 ? last : after[agrees - 1]);
+    if (asked && english.length > 0) english = [...english, { text: 'right?', glue: true }];
+    const no = asked ? null : after.some((p) => WAS_NOT.test(p.surface)) ? "wasn't" : after.some((p) => NOT_SO.test(p.surface)) ? 'not' : null;
     if (no && english.length > 0) english = [{ text: no, glue: true }, ...english];
     if (none && english.length > 0) english = [{ text: head.predicate ? 'not' : 'no', glue: true }, ...english];
+    // 美しさだけじゃない: "not only beauty"
+    if (after.some((p) => p.surface.startsWith('だけ')) && english.length > 0 && !english.some((b) => b.text === 'only')) english = [...(no ? english.slice(0, 1) : []), { text: verb && !/^(?:ます-stem|さ:)/.test(stepsOf(head.form).at(-1) ?? '') ? 'just' : 'only', glue: true }, ...english.slice(no ? 1 : 0)];
     const ending = around ? undefined : after.find((p) => AROUND[p.surface] && p !== own);
     if (ending && english.length > 0 && !(ending.surface === 'みたい' && english[0].text === 'like')) english = [{ text: AROUND[ending.surface], glue: true }, ...english];
 

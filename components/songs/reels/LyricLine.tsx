@@ -2,6 +2,7 @@ import { memo, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 
 import { Fonts, Radius, Type } from '@/constants/theme';
+import { asSung } from '@/utils/lineBreakdown';
 import type { FeedLine, Knowledge, SongPiece } from '@/utils/reelsFeed';
 import { isTappable } from '@/utils/reelsGrammar';
 import { hasJapanese } from '@/utils/songLines';
@@ -124,7 +125,7 @@ function PieceView({ piece, index, kind, furigana, picked, lit, gap, fontSize, o
           style={{ paddingRight: gap }}
           accessibilityRole="button"
           accessibilityState={{ selected: picked }}
-          accessibilityLabel={`${piece.surface}${piece.gloss ? `, ${glossLabel(piece.gloss)}` : ''}`}
+          accessibilityLabel={`${piece.surface}${piece.gloss ? `, ${glossLabel(asSung(piece))}` : ''}`}
         >
           <View style={[styles.pad, (picked || lit) && styles.picked]}>{body}</View>
         </Pressable>

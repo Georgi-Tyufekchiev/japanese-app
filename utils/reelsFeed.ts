@@ -1,6 +1,7 @@
 import type { GrammarKind } from './grammar';
 import { quizWordByNeed, rankGroups, type GroupSeen, type WordQuiz } from './reelsMemory';
 import type { SongLine } from './songLines';
+import { stems } from './fittingGloss';
 
 /**
  * The pure logic of the lyric reels (docs/songs.md 11.3): the order of the cards, the clips and their timing, the
@@ -46,6 +47,8 @@ export interface SongPiece {
   done?: true;
   /** An adverb: no noun that a verb before it could describe. */
   adverb?: true;
+  /** The words around it say which meaning it has: the translation need not be asked. */
+  settled?: true;
   /** A grammar piece's kind in the grammar table. */
   grammarKind?: GrammarKind;
   /** The ids of the grammar patterns found at this piece. */
@@ -376,6 +379,23 @@ function songWords(song: FeedSong): SongPiece[] {
   return out;
 }
 
+/** Forms that leave the word's meaning as the dictionary has it: 光って, 光った, 光っている, 静かな. */
+const SAME_MEANING = /^(?:て-form|Past|ます-stem|Polite|Polite past|てる: |ている: |な: |に: |で: |だ: |Adverb|てく: |ていく: |てくる: |ながら: |たり: )/;
+/** "look!", "things like …", "-like": a call or half a phrase, nothing to choose between. */
+const NO_ANSWER = /[!?…]|\.\.\.|^-|-$/;
+
+/**
+ * Can "What does this mean?" be asked of this piece? Its gloss is the dictionary form's, so 止まらない "to stop" must not be:
+ * the answer called right would be the opposite. Such a word is learned from its line and its panel, which name the form.
+ */
+export function asksMeaning(piece: SongPiece): boolean {
+  if (!piece.gloss || NO_ANSWER.test(shortGloss(piece.gloss)) || piece.gloss.startsWith('...')) return false;
+  if (piece.kind === 'word' && [...piece.surface].length < 2 && /^[ぁ-ゖァ-ヺ]$/.test(piece.surface)) return false;
+  return (piece.form ?? '').split(' · ').every((step) => step === '' || SAME_MEANING.test(step));
+}
+
+const isTo = (p: SongPiece): boolean => (p.gloss ?? '').startsWith('to ');
+
 /** The song's pieces that carry a gloss (words and grammar), one per distinct short gloss, in line order. */
 export function glossPieces(song: FeedSong): SongPiece[] {
   const seen = new Set<string>();
@@ -385,7 +405,7 @@ export function glossPieces(song: FeedSong): SongPiece[] {
     for (const p of line.pieces) {
       if (p.kind !== 'word' && p.kind !== 'grammar') continue;
       const key = glossKey(p);
-      if (!key || seen.has(key)) continue;
+      if (!key || seen.has(key) || NO_ANSWER.test(key)) continue;
       seen.add(key);
       out.push(p);
     }
@@ -395,8 +415,9 @@ export function glossPieces(song: FeedSong): SongPiece[] {
 
 /**
  * Two wrong glosses for a meaning quiz: other pieces of the same song with another short gloss (and another wordId),
- * each gloss different from the others, same `kind` as the answer first (so grammar fills in only when the song has too
- * few other words). null when fewer than two exist.
+ * each gloss different from the others (with no word of the answer's own when the song has enough), same `kind` as the answer first (so
+ * grammar fills in only when the song has too few other words), a verb among verbs and a noun among nouns, so the English
+ * alone does not give it away. null when fewer than two exist.
  */
 export function glossDistractors(answer: SongPiece, pieces: readonly SongPiece[], rand: () => number): SongPiece[] | null {
   const taken = new Set<string>([glossKey(answer)]);
@@ -404,7 +425,12 @@ export function glossDistractors(answer: SongPiece, pieces: readonly SongPiece[]
     pieces.filter((p) => glossKey(p) && (answer.wordId == null || p.wordId == null || p.wordId !== answer.wordId)),
     rand,
   );
-  const ordered = [...pool.filter((p) => p.kind === answer.kind), ...pool.filter((p) => p.kind !== answer.kind)];
+  const own = new Set(stems(answer.gloss ?? ''));
+  // 言葉 "word; phrase" beside 言葉 "language; phrase" would be two right answers
+  const near = (p: SongPiece): boolean => stems(p.gloss ?? '').some((w) => own.has(w));
+  const ranks = [(p: SongPiece) => p.kind === answer.kind && !near(p) && isTo(p) === isTo(answer), (p: SongPiece) => p.kind === answer.kind && !near(p), (p: SongPiece) => p.kind === answer.kind, () => true];
+  const rank = (p: SongPiece): number => ranks.findIndex((fits) => fits(p));
+  const ordered = [...pool].sort((a, b) => rank(a) - rank(b));
   const out: SongPiece[] = [];
   for (const p of ordered) {
     const key = glossKey(p);
@@ -417,7 +443,7 @@ export function glossDistractors(answer: SongPiece, pieces: readonly SongPiece[]
 
 /** The answer piece and its two wrong glosses, shuffled; null when the song cannot give two distinct wrong glosses. */
 export function glossChoices(answer: SongPiece | null, pieces: readonly SongPiece[], rand: () => number): SongPiece[] | null {
-  if (!answer || !glossKey(answer)) return null;
+  if (!answer || !asksMeaning(answer)) return null;
   const wrong = glossDistractors(answer, pieces, rand);
   return wrong ? shuffle([answer, ...wrong], rand) : null;
 }
@@ -543,7 +569,7 @@ function analyseSong(song: FeedSong, knowledge: Knowledge, rand: () => number): 
     // later lines stays the same); the other words are checked with a fixed function, the result does not depend on it.
     const first = asks[0];
     const hearOk = asks.filter((p) => distractorPool(words, p).length >= 2);
-    const meaningOk = asks.filter((p, n) => glossKey(p) && (n === 0 ? glossDistractors(p, glosses, rand) : glossDistractors(p, glosses, () => 0)));
+    const meaningOk = asks.filter((p, n) => asksMeaning(p) && (n === 0 ? glossDistractors(p, glosses, rand) : glossDistractors(p, glosses, () => 0)));
     if (first && hearOk.length) quiz.push(qc(hearOk));
     // a meaning quiz needs no video: the blank word and two other glosses of the song
     if (first && meaningOk.length) meaning.push(qc(meaningOk));
@@ -760,8 +786,11 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
       entries.push(e);
     }
   }
+  // Words and lines never tested come in no fixed order, else every session opens with the first song's (own numbers, as `mixed`).
+  const turn = mulberry32(seed + 104729);
+  learnIds.splice(0, learnIds.length, ...shuffle(learnIds, turn));
   for (const id of learnIds) {
-    (learnMap.get(id) as LearnEntry[]).sort((a, b) => Number(videoHere.includes(b.slug)) - Number(videoHere.includes(a.slug)));
+    learnMap.set(id, shuffle(learnMap.get(id) as LearnEntry[], turn).sort((a, b) => Number(videoHere.includes(b.slug)) - Number(videoHere.includes(a.slug))));
   }
   const reviewed = new Map<number, number>();
   const quizList = poolQuiz('quiz').filter((c) => hearingHere.includes(c.slug));
@@ -966,11 +995,16 @@ export function nextCards(state: FeedState): { cards: FeedCard[]; state: FeedSta
     wordQuiz: state.wordQuiz,
     missedFirst: state.missedFirst,
   });
+  // A saved word made into a card has had its turn, answered or not: the next batch tests other ones.
+  let latest = Math.max(0, ...Object.values(state.review));
+  const review = { ...state.review };
+  for (const c of cards) if (c.type === 'remember' && c.answerPiece.wordId != null) review[c.answerPiece.wordId] = ++latest;
   const asked = new Set(cards.flatMap((c) => (c.type === 'quiz' && c.answerPiece.wordId != null ? [c.answerPiece.wordId] : [])));
   return {
     cards,
     state: {
       ...state,
+      review,
       missedFirst: state.missedFirst.filter((id) => !asked.has(id)),
       seed: (state.seed + 0x9e3779b9) >>> 0,
       recent: [...state.recent, ...cards.map((c) => c.key)].slice(-60),

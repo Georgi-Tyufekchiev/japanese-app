@@ -428,6 +428,12 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
   words it cuts in two are whole again when the dictionary has them (踏み出そう, 振りむく, 必要ない; `withWholeWords`), a set phrase
   has its own meaning (手に入れる; `withSetPhrases`), a word is read as it is sung (風 かぜ, 日 ひ; `utils/songReadings.ts`), and a word
   with several meanings shows the one the translation has (携帯 "mobile phone"; `utils/fittingGloss.ts`, when the songs are loaded).
+- **Read through, every word (the audit, 22 Dec 2026):** all 2,400 words of the 74 songs in their lines; about 150 were wrong or
+  misleading. What fixes them, each entry from a real line: `services/db/songCuts.ts` cuts again (傷も is "wound, too", not "let's hurt")
+  and gives a sound no dictionary has no meaning (リンリンリン); `utils/songSenses.ts` picks the meaning from the words around it (嘘をつく
+  "to tell (a lie)", 涙を流す "to shed", 前 after a verb "before") and marks the piece `settled`, so the translation is not asked.
+  A gloss is never cut inside a word (`shortGloss`). A new song may bring new mistakes: read its words once.
+- **The breakdown says** ように ("so that", "as if"), まま ("still", "just as"), だけ, よりも, and a state as a state (分かっている "understand").
 - **The card:** the line, its English, the song. The furigana stands on its own word and leaves no gap over the others, a word's
   tap area reaches down to the next line, English words are smaller. No chips, no credit (it is in the sheet).
 - **After a quiz** the right choice shows for 0.65 s, then the card is a line with the word and its meaning under it. No tick, no
@@ -537,6 +543,8 @@ slow on the phone too.
 `NO_HEARING` in `reelsBoot.ts` is the switch; the hearing question below still exists behind it. The other words of an
 unanswered question can be tapped. The marks after an answer are gone (11.10).
 
+- **Which words are asked** (`asksMeaning`): the gloss is the dictionary form's, so 止まらない is not asked ("to stop" would be called
+  right). The wrong answers share no word with the right one, and a verb stands among verbs.
 - **Wrong:** the chosen choice turns vermilion, the clip replays and the right word lights up amber as it is sung
   (no video: the right gloss is shown with the word); the wrong choice is dimmed and the learner tries again. The
   second try gives no pip; the question comes back (13.1).
@@ -550,6 +558,7 @@ unanswered question can be tapped. The marks after an answer are gone (11.10).
   video, its meaning from three. The word's pips show on the card.
 - Right fills a pip (three pips: settled, it comes back rarely); wrong shows the answer, replays, and comes back 5-8
   cards later. Then the card opens up like a quiz (13.2).
+- Saved words take turns: the one tested longest ago comes first, over sessions too, and a card shown has had its turn.
 
 ### 13.4 Steps
 

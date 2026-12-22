@@ -4,6 +4,7 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { shortGlossMax, wrapUnits } from '@/utils/gapGame';
 import { echoCandidates, lineOpen, modeOf, type RoundState } from '@/utils/gapRound';
+import { asSung } from '@/utils/lineBreakdown';
 import type { SongPiece } from '@/utils/reelsFeed';
 import { pieceWindows, SWEEP_DIM } from '@/utils/reelsView';
 
@@ -163,7 +164,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
       );
     }
     if (g && role !== 'prev') {
-      const clue = mode === 'meaning' && role === 'cur' && p.gloss ? shortGlossMax(p.gloss, 18) : '';
+      const clue = mode === 'meaning' && role === 'cur' && p.gloss ? shortGlossMax(asSung(p), 18) : '';
       const width = Math.max(glyphs(p.surface) * fontSize + 8, clue ? glyphs(clue) * Type.xs * 0.62 + 14 : 0);
       const kind: SlotKind = pi === activeGap ? 'active' : hide ? 'bar' : 'open';
       return (
@@ -236,7 +237,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
               sweep && w && !inGap
                 ? sweep.interpolate({ inputRange: [w.start, Math.max(w.end, w.start + 0.0001)], outputRange: [SWEEP_DIM, 1], extrapolate: 'clamp' })
                 : 1;
-            const gloss = complete && p.kind === 'word' && p.gloss ? shortGlossMax(p.gloss, 16) : '';
+            const gloss = complete && p.kind === 'word' && p.gloss ? shortGlossMax(asSung(p), 16) : '';
             return (
               <Animated.View key={pi} style={[styles.piece, { opacity }]}>
                 {body(p, pi)}

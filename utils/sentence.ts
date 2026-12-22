@@ -594,12 +594,12 @@ export function surfaceFurigana(word: Pick<Word, 'word' | 'furigana' | 'conjugat
   }
   if (used < textChars.length) out.push({ text: textChars.slice(used).join('') });
 
-  // 来る: the reading of 来 depends on what follows (こない, きます, くれば).
+  // 来る: the reading of 来 depends on what follows (こない, きます, くれば; 来れる "can come" is これる).
   if (word.conjugation === 'vk') {
     const at = out.findIndex((s) => s.text.endsWith('来'));
-    const next = out[at + 1]?.text.charAt(0) ?? '';
+    const next = out[at + 1]?.text ?? '';
     if (at >= 0 && out[at].reading) {
-      const kana = /^[まてた]/.test(next) ? 'き' : /^[るれ]/.test(next) ? 'く' : 'こ';
+      const kana = /^[まてた]/.test(next) ? 'き' : /^(?:る|れば|れりゃ)/.test(next) ? 'く' : 'こ';
       out[at] = { ...out[at], reading: out[at].reading!.slice(0, -1) + kana };
     }
   }

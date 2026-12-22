@@ -35,6 +35,20 @@ export const stems = (text: string): string[] =>
 
 const plain = (gloss: string): string => gloss.replace(/\([^)]*\)/g, ' ');
 
+/** The longest gloss shown under a word. */
+const GLOSS_MAX = 40;
+/** Two glosses if they fit, else the first, else the first without its bracketed notes: never a word cut in half unless one gloss is that long. */
+export function shortGloss(glosses: readonly string[]): string {
+  const [first = '', second] = glosses;
+  const both = second === undefined ? first : `${first}; ${second}`;
+  if (both.length <= GLOSS_MAX) return both;
+  if (first.length <= GLOSS_MAX) return first;
+  const bare = plain(first).replace(/\s+/g, ' ').replace(/\s+([,;.])/g, '$1').trim();
+  if (bare !== '' && bare.length <= GLOSS_MAX) return bare;
+  const text = bare || first;
+  return `${text.slice(0, text.lastIndexOf(' ', GLOSS_MAX - 1))}…`;
+}
+
 /** The gloss to show: the fitting meaning with the word that fits first, at most two; null when none fits the English. */
 export function fittingGloss(senses: readonly (readonly string[])[], english: string): string | null {
   const said = new Set(stems(english));
@@ -44,7 +58,7 @@ export function fittingGloss(senses: readonly (readonly string[])[], english: st
       const own = stems(plain(g));
       return own.length > 0 && own.every((s) => said.has(s));
     });
-    if (fits) return [fits, ...glosses.filter((g) => g !== fits)].slice(0, 2).join('; ');
+    if (fits) return shortGloss([fits, ...glosses.filter((g) => g !== fits)]);
   }
   return null;
 }
@@ -56,7 +70,7 @@ export function fitLineGlosses(lines: readonly FeedLine[], translation: Readonly
     if (!english || line.pieces.length === 0) return line;
     let changed = false;
     const pieces = line.pieces.map((piece): SongPiece => {
-      const own = piece.kind === 'word' && piece.wordId != null ? senses.get(piece.wordId) : undefined;
+      const own = piece.kind === 'word' && !piece.settled && piece.wordId != null ? senses.get(piece.wordId) : undefined;
       const gloss = own ? fittingGloss(own, english) : null;
       if (!gloss || gloss === piece.gloss) return piece;
       changed = true;

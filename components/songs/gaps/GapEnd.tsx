@@ -9,6 +9,7 @@ import { myWordIdsAmong } from '@/services/db/myWords';
 import { bumpMeet, getBest, recordBest, saveSongWord, undoSongWord, type SongWordReceipt } from '@/services/db/songs';
 import { shortGlossMax, readableShare } from '@/utils/gapGame';
 import { bestResult, gapLineOf, retryPlan, type RoundState, type RoundStep, type WordResult } from '@/utils/gapRound';
+import { asSung } from '@/utils/lineBreakdown';
 import { knowledgeOf, type WordKnowledge } from '@/utils/reelsFeed';
 
 import { CountUp } from './GapFx';
@@ -310,7 +311,7 @@ function Rank({ rank, reduceMotion }: { rank: keyof typeof RANK_COLOR; reduceMot
 
 function WordRow({ word, status, onKeep }: { word: WordResult; status: WordKnowledge; onKeep: () => void }) {
   const piece = word.piece;
-  const gloss = shortGlossMax(piece.gloss, 40);
+  const gloss = shortGlossMax(asSung(piece), 40);
   const markLabel = word.got ? 'Got it' : 'Missed';
   return (
     <View style={[styles.row, word.got ? styles.rowGot : styles.rowLost]}>

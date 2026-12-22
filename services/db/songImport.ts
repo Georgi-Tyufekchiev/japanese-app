@@ -1,10 +1,13 @@
 import { getSongLyrics } from '@/services/lrclib';
 import type { Word } from '@/types/kanji';
+import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
 import { findPattern, patternsInLine } from '@/utils/grammarPatterns';
 import type { FeedLine, FeedSong, FuriganaPart, SongPiece } from '@/utils/reelsFeed';
 import type { OffsetMark } from '@/utils/songTiming';
 import { lrcOffsetMs } from '@/utils/lrc';
+import { shortGloss } from '@/utils/fittingGloss';
 import { settleReadings } from '@/utils/songReadings';
+import { sungMeaning } from '@/utils/songSenses';
 import { songLinesFromLrc, type SongLine } from '@/utils/songLines';
 import type { Piece } from '@/utils/sentence';
 
@@ -36,48 +39,32 @@ export class SongImportError extends Error {
 const LINES_FORMAT = 4;
 /** Until this format the lines followed the file's `[offset:…]` tag. */
 const OFFSET_FOLLOWED_UNTIL = 2;
-/** The longest gloss kept on a piece (the prototype's). */
-const GLOSS_MAX = 40;
-
-const clip = (text: string): string => (text.length > GLOSS_MAX ? `${text.slice(0, GLOSS_MAX - 1).trimEnd()}…` : text);
-
 /** What identifies the built dictionary: its schema, its build time (`dict.meta`) and the format of the stored pieces. */
 export async function currentDictVersion(): Promise<string> {
   const info = await getDatabaseInfo();
   return `f${LINES_FORMAT}|${info.schema_version ?? '?'}|${info.built_at ?? '?'}`;
 }
 
-/** Words whose first meaning in the dictionary is hardly ever the sung one: 携帯 "carrying", ため "good", ふり "swing". By dictionary spelling. */
-const SUNG_SENSE: Readonly<Record<string, number>> = { 携帯: 1, 為: 1, 振り: 2 };
-
-function wordGloss(word: Word, sense = 0): string | null {
-  const glosses = (word.senses[sense] ?? word.senses[0])?.glosses ?? [];
-  const text = glosses.length > 0 ? glosses.slice(0, 2).join('; ') : word.meaning;
-  return text ? clip(text) : null;
-}
-
-/** The first sense of the matched word (two glosses at most), the grammar meaning for a grammar piece. */
-function glossOf(piece: Piece): string | null {
-  if (piece.kind === 'word') return wordGloss(piece.match.word, piece.match.steps.length === 0 && piece.match.word.reading !== 'ぶり' ? SUNG_SENSE[piece.match.word.word] : 0);
-  if (piece.kind === 'grammar') return piece.grammar.meaning ? clip(piece.grammar.meaning) : null;
-  return null;
-}
+const wordGloss = (word: Word): string => shortGloss(word.senses[0]?.glosses ?? [word.meaning]);
 
 /** One breakdown piece as the reels use it; the reading is the furigana joined (null when no kanji has one). */
-export function toSongPiece(piece: Piece): SongPiece {
+export function toSongPiece(piece: Piece, pieces: readonly Piece[] = [piece]): SongPiece {
   if (piece.kind === 'punctuation') {
     return { surface: piece.text, reading: null, kind: 'punct', wordId: null, gloss: null, furigana: [{ text: piece.text, reading: null }] };
   }
   const furigana = piece.furigana.map((s) => ({ text: s.text, reading: s.reading || null }));
+  const sung = sungMeaning(pieces, pieces.indexOf(piece));
+  const own = piece.kind === 'grammar' ? piece.grammar.meaning : (sung?.text ?? null);
   const made: SongPiece = {
     surface: piece.text,
     reading: furigana.some((s) => s.reading) ? furigana.map((s) => s.reading ?? s.text).join('') : null,
     kind: piece.kind,
     wordId: piece.kind === 'word' ? piece.match.word.id : null,
-    gloss: glossOf(piece),
+    gloss: own ? shortGloss([own]) : null,
     furigana,
   };
   if (piece.kind === 'grammar') made.grammarKind = piece.grammar.kind;
+  if (sung?.settled) made.settled = true;
   if (piece.kind === 'word') {
     const { word, steps } = piece.match;
     if (word.conjugation && /^(v|adj)/.test(word.conjugation)) made.predicate = true;
@@ -102,16 +89,47 @@ function surfaceBase(word: Word): FuriganaPart[] {
 
 /** A line's pieces, with the grammar patterns and set phrases found in it marked on the pieces they are at. */
 export function toSongPieces(pieces: readonly Piece[], phrases: readonly SetPhrase[] = []): SongPiece[] {
-  const made = pieces.map(toSongPiece);
+  const made = pieces.map((piece) => toSongPiece(piece, pieces));
   for (const pattern of patternsInLine(pieces)) {
     for (const at of findPattern(pattern, pieces)) (made[at].patterns ??= []).push(pattern.id);
   }
+  made.forEach((piece, i) => casual(made, piece, i));
   made.forEach((piece, i) => explaining(made, piece, i));
   for (const { first, word, steps } of phrases) {
     const gloss = wordGloss(word);
     if (gloss) made[first].phrase = { size: SET_PHRASE_PIECES, base: surfaceBase(word), gloss, ...(steps.length > 0 ? { form: steps.join(' · ') } : {}) };
   }
   return made;
+}
+
+const IS = GRAMMAR_BY_TEXT.get('だ')?.meaning ?? null;
+const BY = GRAMMAR_BY_TEXT.get('で')?.meaning ?? null;
+const MUSE = GRAMMAR_BY_TEXT.get('ね')?.meaning ?? null;
+/** The step な of a describing word is named so too (`utils/deinflect.ts`). */
+const BEFORE_NOUN = 'before a noun';
+const LATIN = /^[A-Za-z]/;
+/** な after these is the singer's "…, isn't it": 聞きたいな, 切ないな, しちゃうな. Else after a plain verb it is "don't". */
+const MUSED = /(?:Want to|Negative|Past|ちゃう)/;
+
+/**
+ * な and じゃ, which the breakdown takes for the words な "don't" and じゃ "be; is" (docs/songs.md 11.10): な joins to a noun
+ * (モノクロな世界), is the だ of なの and なんだ, or is said to oneself; じゃ is で with the は of では.
+ */
+function casual(made: SongPiece[], piece: SongPiece, i: number): void {
+  if (piece.kind !== 'word') return;
+  const [before, after] = [made[i - 1], made[i + 1]];
+  const as = (gloss: string | null, kind: SongPiece['grammarKind']) => {
+    if (gloss) Object.assign(piece, { kind: 'grammar', wordId: null, gloss, grammarKind: kind });
+  };
+  if (piece.surface === 'じゃ') as(BY, 'particle');
+  if (piece.surface !== 'な') return;
+  if (before?.predicate && !(before.surface.endsWith('な') || /^(?:の|ん)/.test(after?.surface ?? ''))) {
+    if (MUSED.test(before.form ?? '') || before.surface.endsWith('い')) as(MUSE, 'particle');
+    return;
+  }
+  if (/^(?:の|ん)/.test(after?.surface ?? '')) as(IS, 'copula');
+  else if (after && (after.kind !== 'punct' || LATIN.test(made[i + 2]?.surface ?? ''))) as(BEFORE_NOUN, 'ending');
+  else as(MUSE, 'particle');
 }
 
 /**
@@ -123,7 +141,8 @@ function explaining(made: SongPiece[], piece: SongPiece, i: number): void {
   const before = made[i - 1];
   if (!before) return;
   const last = made.slice(i + 1).every((p) => p.kind === 'punct' || p.surface === 'よ' || p.surface === 'ね');
-  const final = piece.surface === 'の' && last && (before.surface === 'な' || !!before.predicate) && !piece.patterns?.includes('no-question');
+  const guessed = /^(?:だろう|でしょ)/.test(made[i + 1]?.surface ?? '');
+  const final = piece.surface === 'の' && (last || guessed) && (before.surface === 'な' || !!before.predicate) && !piece.patterns?.includes('no-question');
   if (final) {
     piece.patterns = ['n-desu'];
     piece.gloss = 'explanation (plain)';

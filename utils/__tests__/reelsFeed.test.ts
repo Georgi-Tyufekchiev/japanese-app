@@ -589,7 +589,7 @@ describe('card memory (docs/songs.md 13.1)', () => {
       expect(card?.choices).toHaveLength(3);
       expect(makeRemember([song()], kn, 501, { seed: 4 })?.kind).toBe('meaning');
       // every word of the song looks the same: nothing to hear apart, but the meanings differ
-      const same = mapPieces(song(), (p) => ({ ...p, surface: 'ご' }));
+      const same = mapPieces(song(), (p) => ({ ...p, surface: 'ごご' }));
       const fallback = makeRemember([same], kn, 501, { video: ['r'] });
       expect(fallback?.kind).toBe('meaning');
       expect(fallback?.choices).toHaveLength(3);
@@ -785,7 +785,8 @@ describe('songs whose timing is unsure (no hearing cards)', () => {
     const cards = buildFeed([a], learning, { seed: 4, count: 10, video: ['a'], hearing: [], missedFirst: [105] });
     const first = questions(cards, 'a').find((c) => c.type === 'quiz');
     expect(first).toMatchObject({ kind: 'meaning', answerPiece: { wordId: 105 } });
-    const mixed = buildFeed([a, b], learning, { seed: 4, count: 40, video: ['a'], hearing: [] });
+    // (a saved word's test comes by the word's turn, whatever its song; 24 cards: `a` still has lines not shown yet)
+    const mixed = buildFeed([a, b], learning, { seed: 4, count: 24, video: ['a'], hearing: [] }).filter((c) => c.type !== 'remember');
     expect(mixed.filter((c) => c.slug === 'a').length).toBeGreaterThan(mixed.filter((c) => c.slug === 'b').length * 2);
   });
 });

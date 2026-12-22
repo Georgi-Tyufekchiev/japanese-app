@@ -7,6 +7,7 @@ import { surfaceFurigana, type Piece } from '@/utils/sentence';
 import { kanaMixedIn, spellingFurigana } from './breakdown';
 import { getDatabase } from './connection';
 import { toWord } from './queries';
+import { recut } from './songCuts';
 
 /**
  * Set phrases in a song line (docs/songs.md 11.10): 手に入れる "to obtain", 気がする, 夢を見る. The breakdown keeps their
@@ -50,19 +51,36 @@ function readAsIn(piece: Piece, phrase: Word): Piece {
 const KANJI = /[\p{Script=Han}々]/u;
 const kanaOf = (piece: Piece): string => (piece.kind === 'punctuation' ? piece.text : piece.furigana.map((f) => f.reading || f.text).join(''));
 
+/** 重なり合う + たび cut as 重なり合うた + び. */
+function everyTime(pieces: readonly Piece[], times: Word | undefined): Piece[] {
+  return pieces.map((piece, i): Piece => {
+    const after = pieces[i + 1];
+    if (times && piece.kind === 'word' && /うた$/.test(piece.text) && after?.text === 'び') {
+      const text = piece.text.slice(0, -1);
+      return { ...piece, text, match: { word: piece.match.word, steps: piece.match.steps.slice(0, -1) }, furigana: surfaceFurigana(piece.match.word, text) };
+    }
+    const before = pieces[i - 1];
+    if (times && piece.text === 'び' && before?.kind === 'word' && /うた$/.test(before.text))
+      return { kind: 'word', text: 'たび', start: piece.start - 1, match: { word: times, steps: [] }, furigana: [{ text: 'たび', reading: '' }], alternatives: [] };
+    return piece;
+  });
+}
+
 /** Two pieces that may be one word: 踏み + 出そう, 振り + むく, 最大 + 級, 何度 + も. */
 function mayBeOne(a: Piece, b: Piece | undefined): boolean {
   if (!b) return false;
   if (a.text === 'あ' && b.text === 'とは') return true;
+  // み + つけたら
+  if (a.text === 'み' && b.kind === 'word' && b.match.word.conjugation !== null) return true;
   // がん + ばれなくて
   if (a.kind === 'word' && a.text.length > 1 && !KANJI.test(a.text + b.text)) return b.kind === 'word' && b.match.word.conjugation !== null;
   if (a.kind !== 'word' || !KANJI.test(a.text)) return false;
   return b.kind === 'word' ? KANJI.test(b.text) || b.match.word.conjugation !== null : b.kind === 'grammar' && b.text === 'も' && /^[何幾]/.test(a.text);
 }
 
-/** おんなじ cut as おん + な + じ: kana words in a row with a single letter among them, long enough to be sure of. */
+/** おんなじ cut as おん + な + じ: kana words (not a particle first: も + おん + な is no もおんな) in a row with a single letter among them, long enough to be sure of. */
 const inPieces = (run: readonly Piece[]): boolean =>
-  run.length === 3 && run.every((p) => p.kind !== 'punctuation' && !KANJI.test(p.text)) && run.some((p) => p.kind === 'word' && p.text.length === 1) && run.reduce((n, p) => n + p.text.length, 0) >= 4;
+  run.length === 3 && run[0].kind === 'word' && run.every((p) => p.kind !== 'punctuation' && !KANJI.test(p.text)) && run.some((p) => p.kind === 'word' && p.text.length === 1) && run.reduce((n, p) => n + p.text.length, 0) >= 4;
 /** コワ + い: katakana the breakdown does not know, with the い of an adjective. */
 const katakanaI = (a: Piece, b: Piece | undefined): boolean => a.kind === 'unknown' && /^[ァ-ヶー]{2,}$/.test(a.text) && b?.text === 'い';
 /** How a word's letters may be read: 振り is ぶり or ふり. */
@@ -100,7 +118,11 @@ function spelledSo(pair: { text: string; kana: readonly { term: string }[] }, te
 
 /** The lines with the words the breakdown cut in two made whole again, when the dictionary has them. */
 export async function withWholeWords(lines: readonly (readonly Piece[])[]): Promise<Piece[][]> {
-  const cut = lines.map(notBecause);
+  const again = await recut(lines);
+  const every = again.some((pieces) => pieces.some((p) => p.text === 'び'))
+    ? (await getDatabase().getAllAsync<WordRow>("SELECT * FROM words WHERE word = '度' AND reading = 'たび'")).map(toWord)[0]
+    : undefined;
+  const cut = again.map((pieces) => everyTime(notBecause(pieces), every));
   const pairs = cut.map((pieces) =>
     pieces.flatMap((a, at) => {
       const run = pieces.slice(at, at + 3);
