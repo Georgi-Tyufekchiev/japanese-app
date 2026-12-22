@@ -14,13 +14,15 @@ interface TimingSheetProps {
   hasVideo: boolean;
   onNudge: (deltaMs: number) => void;
   onLineNow: () => void;
+  /** Given while the timing is only a guess: "Timing is right" keeps the offset shown. */
+  onConfirm?: () => void;
   onClose: () => void;
   bottomInset: number;
   reduceMotion: boolean;
 }
 
 /** Shifts the lyrics against the video: -0.5 s, +0.5 s, and "This line is now" (press when the line starts in the video). */
-export function TimingSheet({ songTitle, offsetMs, hasVideo, onNudge, onLineNow, onClose, bottomInset, reduceMotion }: TimingSheetProps) {
+export function TimingSheet({ songTitle, offsetMs, hasVideo, onNudge, onLineNow, onConfirm, onClose, bottomInset, reduceMotion }: TimingSheetProps) {
   return (
     <Sheet title={`Timing · ${songTitle}`} onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion}>
       {hasVideo ? (
@@ -39,6 +41,11 @@ export function TimingSheet({ songTitle, offsetMs, hasVideo, onNudge, onLineNow,
           <SquishPressable onPress={onLineNow} accessibilityRole="button" style={styles.now}>
             <Text style={styles.nowLabel}>This line is now</Text>
           </SquishPressable>
+          {onConfirm ? (
+            <SquishPressable onPress={onConfirm} accessibilityRole="button" style={styles.confirm}>
+              <Text style={styles.confirmLabel}>Timing is right</Text>
+            </SquishPressable>
+          ) : null}
         </>
       ) : (
         <Text style={styles.none}>This song has no video.</Text>
@@ -87,6 +94,21 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.md,
     color: R.onSolid,
+  },
+  confirm: {
+    marginTop: Spacing.sm,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.pill,
+    borderWidth: 1,
+    borderColor: R.border,
+    backgroundColor: R.surface,
+  },
+  confirmLabel: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.md,
+    color: R.text,
   },
   none: {
     fontFamily: Fonts.ui,

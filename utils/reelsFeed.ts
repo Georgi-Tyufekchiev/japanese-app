@@ -215,7 +215,8 @@ export interface TimedLine {
 /** A line with no timing after it lasts this long. */
 const LAST_LINE_MS = 6000;
 const OFFSET_STEP_MS = 100;
-const AUTO_OFFSET_MIN_MS = 1500;
+/** A video this much longer or shorter than the song has unsure timing (`timingUnsure`); longer, it is also shifted. */
+export const AUTO_OFFSET_MIN_MS = 1500;
 const AUTO_OFFSET_MAX_MS = 15_000;
 
 /** The lyric clock at a video time, and back. */
@@ -636,6 +637,8 @@ export interface FeedOptions {
   startAt?: number;
   /** Slugs of the songs that have a video: only they get hearing quizzes, and they are favoured 3:1 when some songs have none. */
   video?: readonly string[];
+  /** Of those, the songs that may get hearing cards (not the ones whose timing is unsure); all of `video` when omitted. */
+  hearing?: readonly string[];
   /** wordId -> key of the line it was saved from. */
   savedFrom?: Readonly<Record<number, string>>;
   /** wordId -> when it was last reviewed (a larger number is later); the word reviewed longest ago comes first. */
@@ -685,6 +688,9 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   });
   const videoHere = video.filter((slug) => list.some((s) => s.slug === slug));
   const prefer = videoHere.length && videoHere.length < list.length ? videoHere : [];
+  // A hearing card needs a clip that surely holds the word; the video's other treatment (the 3:1 above) stays.
+  const allowed = o.hearing;
+  const hearingHere = allowed ? videoHere.filter((slug) => allowed.includes(slug)) : videoHere;
   // Each pool keeps its rank tier (few-new before many-new, known and saved apart); inside one, a group never shown
   // comes before one shown long ago (the longest ago first). With no memory the order is the plain rank order.
   const pool = <K extends 'few' | 'many' | 'known' | 'saved'>(field: K): Cand[] => rankGroups(weave(interleave(per.map((p) => p[field])), prefer), groupSeen);
@@ -717,7 +723,7 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
     (learnMap.get(id) as LearnEntry[]).sort((a, b) => Number(videoHere.includes(b.slug)) - Number(videoHere.includes(a.slug)));
   }
   const reviewed = new Map<number, number>();
-  const quizList = poolQuiz('quiz').filter((c) => videoHere.includes(c.slug));
+  const quizList = poolQuiz('quiz').filter((c) => hearingHere.includes(c.slug));
   const meaningList = poolQuiz('meaning');
 
   const lastUsed = new Map<string, number>();
@@ -758,7 +764,7 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
     const ids = learnIds.slice().sort((a, b) => (reviewed.get(a) || review[a] || 0) - (reviewed.get(b) || review[b] || 0));
     for (const id of ids) {
       const entries = (learnMap.get(id) as LearnEntry[]).filter(
-        (e) => e.key !== prevKey && ago(e, slot) >= SMALL_GAP && rememberKinds(e.piece, e.slug, videoHere.includes(e.slug), wordsOf, glossesOf).length > 0,
+        (e) => e.key !== prevKey && ago(e, slot) >= SMALL_GAP && rememberKinds(e.piece, e.slug, hearingHere.includes(e.slug), wordsOf, glossesOf).length > 0,
       );
       const e = bestEntry(entries, savedFrom[id], null);
       if (e) return e;
@@ -767,7 +773,7 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   };
   /**
    * A line to ask a missed word in: the first missed word (most recent first) that a quiz line has, a hearing quiz when
-   * its song has a video, else a meaning quiz. The line is one not shown lately. Each missed word is asked once.
+   * its song may have one, else a meaning quiz. The line is one not shown lately. Each missed word is asked once.
    */
   const servedMissed = new Set<number>();
   const pickMissed = (slot: number): { cand: QuizCand; kind: 'hear' | 'meaning'; piece: SongPiece } | null => {
@@ -826,7 +832,7 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
     if (!cand) break;
 
     let choices: SongPiece[] | null = null;
-    const made = remember ? rememberChoices(remember.piece, remember.slug, videoHere.includes(remember.slug), wordsOf, glossesOf, rand) : null;
+    const made = remember ? rememberChoices(remember.piece, remember.slug, hearingHere.includes(remember.slug), wordsOf, glossesOf, rand) : null;
     if (remember && made) {
       cards.push({ type: 'remember', kind: made.kind, slug: remember.slug, line: remember.line, answerPiece: remember.piece, choices: made.choices, key: remember.key });
       reviewed.set(remember.wordId, 1e15 + slot);
@@ -853,6 +859,8 @@ export interface FeedState {
   seed: number;
   count: number;
   video: readonly string[];
+  /** See `FeedOptions.hearing`; set it fresh like `video`. */
+  hearing?: readonly string[];
   savedFrom: Readonly<Record<number, string>>;
   review: Readonly<Record<number, number>>;
   recent: readonly string[];
@@ -867,7 +875,7 @@ export interface FeedState {
 export function createState(
   songs: SongsInput,
   knowledge: Knowledge,
-  options?: Pick<FeedOptions, 'seed' | 'count' | 'video' | 'savedFrom' | 'review' | 'recent' | 'groupSeen' | 'wordQuiz' | 'missedFirst'>,
+  options?: Pick<FeedOptions, 'seed' | 'count' | 'video' | 'hearing' | 'savedFrom' | 'review' | 'recent' | 'groupSeen' | 'wordQuiz' | 'missedFirst'>,
 ): FeedState {
   const o = options ?? {};
   return {
@@ -876,6 +884,7 @@ export function createState(
     seed: o.seed ?? 1,
     count: o.count ?? 30,
     video: o.video ?? [],
+    hearing: o.hearing,
     savedFrom: o.savedFrom ?? {},
     review: o.review ?? {},
     recent: o.recent ?? [],
@@ -894,6 +903,7 @@ export function nextCards(state: FeedState): { cards: FeedCard[]; state: FeedSta
     recent: state.recent,
     startAt: state.shown,
     video: state.video,
+    hearing: state.hearing,
     savedFrom: state.savedFrom,
     review: state.review,
     groupSeen: state.groupSeen,

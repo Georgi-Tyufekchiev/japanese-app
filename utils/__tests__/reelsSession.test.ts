@@ -1,5 +1,5 @@
 import { mulberry32, type FeedCard, type FeedLine, type FeedSong, type SongPiece } from '../reelsFeed';
-import { MIN_BATCH, PREFETCH, insertCard, lastKeysOf, markReviewed, markShown, moreCards, needsMore, recordQuizResult, scheduleReturn, startSession, withCardAt } from '../reelsSession';
+import { MIN_BATCH, PREFETCH, insertCard, lastKeysOf, markReviewed, markShown, moreCards, needsMore, recordQuizResult, replaceHearing, scheduleReturn, startSession, withCardAt } from '../reelsSession';
 
 const piece = (id: number): SongPiece => ({ surface: `ご${id}`, reading: null, kind: 'word', wordId: id, gloss: `gloss ${id}`, furigana: [{ text: `ご${id}`, reading: null }] });
 
@@ -102,6 +102,46 @@ describe('the reels session', () => {
     expect(needsMore(0, 30)).toBe(false);
     expect(needsMore(30 - PREFETCH, 30)).toBe(true);
     expect(needsMore(29, 30)).toBe(true);
+  });
+});
+
+describe('a song found unsure after its cards were made', () => {
+  const heard = () => startSession([song('1', 40)], { ...inputs, video: ['1'] }, 7);
+  const hearAt = (cards: readonly FeedCard[]) => cards.flatMap((c, n) => (c.type !== 'line' && c.kind === 'hear' ? [n] : []));
+
+  it('asks the same words by meaning from the card on; answered and passed cards stay', () => {
+    const a = heard();
+    const [passed, current, later] = hearAt(a.cards);
+    const b = replaceHearing(a, current, new Set(['1']), (card) => card === a.cards[later], mulberry32(1));
+    expect(b.cards).toHaveLength(a.cards.length);
+    expect(b.cards[passed]).toBe(a.cards[passed]);
+    expect(b.cards[later]).toBe(a.cards[later]);
+    expect(hearAt(b.cards)).toEqual([passed, later]);
+    const was = a.cards[current];
+    const now = b.cards[current];
+    if (was.type !== 'quiz' || now.type !== 'quiz') throw new Error('expected a quiz');
+    expect(now).toMatchObject({ kind: 'meaning', key: was.key, slug: was.slug });
+    expect(now.answerPiece).toBe(was.answerPiece);
+    expect(now.choices).toHaveLength(3);
+    expect(now.choices).toContain(was.answerPiece);
+    expect(a.cards[current]).toBe(was); // not changed
+  });
+
+  it('gives the plain line when the song cannot make three meanings', () => {
+    const a = heard();
+    const at = hearAt(a.cards)[0];
+    const bare = { ...a, state: { ...a.state, songs: [{ slug: '1', lines: [] }] } };
+    const b = replaceHearing(bare, at, new Set(['1']), () => false, mulberry32(1));
+    expect(b.cards[at]).toEqual({ type: 'line', slug: '1', line: a.cards[at].line, key: a.cards[at].key });
+  });
+
+  it('leaves other songs alone, and the next batch asks no unsure song by ear', () => {
+    const a = heard();
+    expect(replaceHearing(a, 0, new Set(['2']), () => false, mulberry32(1))).toBe(a);
+    const b = moreCards(a, { ...inputs, video: ['1'], hearing: [] });
+    const added = b.cards.slice(a.cards.length);
+    expect(added.some((c) => c.type === 'quiz')).toBe(true);
+    expect(hearAt(added)).toEqual([]);
   });
 });
 

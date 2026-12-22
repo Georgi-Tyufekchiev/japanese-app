@@ -1,4 +1,4 @@
-import { autoOffsetMs, clipSpan, lineSpan, roundOffsetMs, type Span, type TimedLine } from './reelsFeed';
+import { AUTO_OFFSET_MIN_MS, autoOffsetMs, clipSpan, lineSpan, roundOffsetMs, type Span, type TimedLine } from './reelsFeed';
 import type { PlayerState } from './youtubeBridge';
 
 /**
@@ -61,6 +61,16 @@ export function effectiveOffsetMs(storedMs: number | null | undefined, videoDura
   if (storedMs != null) return storedMs;
   if (!videoDurationSec || videoDurationSec <= 0) return 0;
   return autoOffsetMs(videoDurationSec * 1000, songDurationSec * 1000) ?? 0;
+}
+
+/**
+ * The offset in use is only a guess that may miss the word: none is stored (0 is one) and the video is known to be 1.5 s or
+ * more longer or shorter than the song (also when too long for the automatic offset, where 0 is used). Such a song gets no
+ * hearing question.
+ */
+export function timingUnsure(storedMs: number | null | undefined, videoDurationSec: number | null | undefined, songDurationSec: number): boolean {
+  if (storedMs != null || !videoDurationSec || videoDurationSec <= 0 || !(songDurationSec > 0)) return false;
+  return Math.abs(Math.round((videoDurationSec - songDurationSec) * 1000)) >= AUTO_OFFSET_MIN_MS;
 }
 
 /** "This line is now": the offset that puts the line's start at the video's current time. */

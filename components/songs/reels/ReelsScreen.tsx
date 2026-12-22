@@ -59,6 +59,7 @@ import {
   reelClip,
   sweepFractionAt,
   sweepNeedsSync,
+  timingUnsure,
   UNDO_MS,
   type PlayState,
   type PlayStep,
@@ -74,6 +75,7 @@ import {
   moreCards,
   needsMore,
   recordQuizResult,
+  replaceHearing,
   scheduleReturn,
   startSession,
   withCardAt,
@@ -388,6 +390,10 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   };
   const offsetOf = (song: ReelSong): number =>
     effectiveOffsetMs(live.current.offsets[song.songId], song.videoId ? live.current.durations[song.videoId] : null, song.durationSec);
+  const unsureOf = (song: ReelSong): boolean =>
+    timingUnsure(live.current.offsets[song.songId], song.videoId ? live.current.durations[song.videoId] : null, song.durationSec);
+  /** The songs new cards may ask by ear. */
+  const hearingSlugs = (): string[] => videoSlugs(songs).filter((slug) => !unsureOf(songBySlug.get(slug) as ReelSong));
   const clipOf = (i: number): ReelClip | null => {
     const card = live.current.cards[i];
     const song = songOf(i);
@@ -513,8 +519,18 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   };
 
   const appendMore = () => {
-    const next = moreCards(session.current, { knowledge: live.current.knowledge, video: videoSlugs(songs), savedFrom: savedFrom.current });
+    const next = moreCards(session.current, { knowledge: live.current.knowledge, video: videoSlugs(songs), hearing: hearingSlugs(), savedFrom: savedFrom.current });
     if (next.cards.length === session.current.cards.length) return;
+    session.current = next;
+    live.current.cards = next.cards;
+    setCards(next.cards);
+  };
+
+  /** Hearing questions not answered yet, from card `from` on, of songs whose timing is unsure are asked another way. */
+  const dropUnsureHearing = (from: number) => {
+    const unsure = new Set(songs.filter(unsureOf).map((s) => s.slug));
+    const next = replaceHearing(session.current, from, unsure, (card) => live.current.ui.has(card), Math.random);
+    if (next === session.current) return;
     session.current = next;
     live.current.cards = next.cards;
     setCards(next.cards);
@@ -730,6 +746,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
           session.current = scheduleReturn(session.current, i, card, Math.random);
           live.current.cards = session.current.cards;
           setCards(session.current.cards);
+          dropUnsureHearing(i + 1); // the copy of a card passed before the video's length was known
         }
       }
       if (result.right) {
@@ -888,6 +905,7 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     if (!id) return;
     setDurations((d) => (d[id] === sec ? d : { ...d, [id]: sec }));
     live.current.durations = { ...live.current.durations, [id]: sec };
+    dropUnsureHearing(live.current.index);
     // The first time a video is known longer than the song by its intro: the lyrics are shifted by that (not stored).
     const song = songs.find((x) => x.videoId === id && live.current.offsets[x.songId] == null);
     if (!song) return;
@@ -908,6 +926,13 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   const nudge = (deltaMs: number) => {
     const song = songOf(live.current.index);
     if (song) void setOffset(song, nudgeOffsetMs(offsetOf(song), deltaMs));
+  };
+  /** "Timing is right": the offset in use is stored as it is, so it counts as the learner's. */
+  const confirmTiming = () => {
+    const song = songOf(live.current.index);
+    if (!song) return;
+    setSheet(null);
+    void setOffset(song, offsetOf(song));
   };
   const lineNow = () => {
     const i = live.current.index;
@@ -1236,6 +1261,11 @@ function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
           hasVideo={!!currentSong.videoId}
           onNudge={nudge}
           onLineNow={lineNow}
+          onConfirm={
+            timingUnsure(offsets[currentSong.songId], currentSong.videoId ? durations[currentSong.videoId] : null, currentSong.durationSec)
+              ? confirmTiming
+              : undefined
+          }
           onClose={() => setSheet(null)}
           bottomInset={insets.bottom}
           reduceMotion={reduced}
