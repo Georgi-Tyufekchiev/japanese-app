@@ -71,6 +71,8 @@ const OUTPUT_DB = OUTPUT_OVERRIDE ?? path.join(ROOT, 'assets', 'dict.db');
 const OUTPUT_VERSION = path.join(ROOT, 'assets', 'dict-version.json');
 const REFRESH = process.argv.includes('--refresh');
 const EXPECTED_JOYO_COUNT = 2136;
+/** GitHub refuses a push with a file over 100 MB, and dict.db is committed: warn before a rebuild gets there. */
+const SIZE_WARNING_MB = 95;
 
 async function main() {
   const started = Date.now();
@@ -273,6 +275,9 @@ async function main() {
   console.log(`\nDone in ${((Date.now() - started) / 1000).toFixed(1)}s -> ${path.relative(ROOT, OUTPUT_DB)} (${sizeMb} MB)`);
   console.log(`  kanji: ${kanjiList.length}  (${jlptCounts})`);
   console.log(`  words: ${words.length}  sentences: ${sentences.length}`);
+  if (Number(sizeMb) > SIZE_WARNING_MB) {
+    console.warn(`  WARNING: ${sizeMb} MB is close to GitHub's 100 MB limit for one file (docs/work-plan.md 6)`);
+  }
 }
 
 main().catch((error) => {
