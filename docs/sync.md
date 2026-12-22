@@ -18,6 +18,7 @@ with SideStore).
 - When the two find each other (both apps open, same Wi-Fi).
 - Each time the app comes back to the front while the other is around: iOS drops the connection in the
   background, so the app searches again and syncs as soon as the other device answers.
+- When a review session ends: the reviews just made go out.
 - While nothing is found, the app searches again every 30 seconds.
 - **Sync now** in Settings → Sync.
 
@@ -137,6 +138,8 @@ to update. There is no pairing secret (the learner's choice): it is plain, on th
   separator before, so those tombstones never matched; a file's NULs are read as the separator.
 - Lists: each copy's `namedAt` (user.db `custom_lists.named_at`, set by a rename; `createdAt` when absent) is compared
   with the name's tombstone, not its `createdAt`; the name given last wins.
-- `services/sync.ts`: the protocol (snapshot → merged), the review-session guard (`holdSync`) and settings.
+- `services/sync.ts`: the protocol (snapshot → merged), the review-session guard (`holdSync`) and settings. A reply or
+  a send that fails is not a failed merge: the merged data stays and shows at once, and the card goes back to Connected
+  (with the reason) or Looking (`services/__tests__/sync.test.ts`).
 - `modules/kanji-sync/`: the native Multipeer module (installed app only).
 - `services/db/__tests__/sync.integration.test.js`: two devices as two databases.
