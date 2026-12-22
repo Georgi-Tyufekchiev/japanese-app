@@ -319,12 +319,12 @@ export function lineEnd(song: FeedSong | null | undefined, li: number): number |
   return span ? span.endMs : null;
 }
 
-export const GRACE_MS = 500; // the line may be sung a little past the next line's timestamp
+export const GRACE_MS = 300; // the line may be sung a little past the next line's timestamp (a Reels clip's tail)
 export const MIN_AFTER_START_MS = 1200; // never wait this soon after a line begins
 const BEFORE_NEXT_MS = 50;
 
 /**
- * The lyric time at which "Wait for me" pauses after line `li`: the line's end plus a 0.5 s grace, so the whole line
+ * The lyric time at which "Wait for me" pauses after line `li`: the line's end plus a 0.3 s grace, so the whole line
  * has been sung. If the line after the next one starts before that, pause just before it (50 ms). Never sooner than
  * 1.2 s after the line began. null for a line without a time.
  */
@@ -338,7 +338,7 @@ export function pausePoint(song: FeedSong, li: number): number | null {
   for (const l of song.lines) {
     if (hasTime(l) && l.tMs > end && (after == null || l.tMs < after)) after = l.tMs;
   }
-  if (after != null && after < point) point = after - BEFORE_NEXT_MS;
+  if (after != null && after <= point) point = after - BEFORE_NEXT_MS;
   return Math.max(point, line.tMs + MIN_AFTER_START_MS);
 }
 

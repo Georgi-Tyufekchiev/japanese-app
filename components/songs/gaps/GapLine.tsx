@@ -1,7 +1,7 @@
 import { useEffect, useState, type MutableRefObject } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radius, Type } from '@/constants/theme';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { shortGlossMax, wrapUnits } from '@/utils/gapGame';
 import { echoCandidates, lineOpen, modeOf, type RoundState } from '@/utils/gapRound';
 import type { SongPiece } from '@/utils/reelsFeed';
@@ -50,7 +50,7 @@ interface SlotProps {
   children?: React.ReactNode;
 }
 
-/** A gap: an amber box (the active one pulses), filled with the answer after it was given (sage right, vermilion miss). */
+/** A gap: a soft light box (the active one brighter, and it pulses), filled with the answer after it was given (sage right, vermilion miss). */
 function GapSlot({ kind, width, height, top, fever, reduceMotion, shakeN, onNode, children }: SlotProps) {
   const [pulse] = useState(() => new Animated.Value(1));
   const [scale] = useState(() => new Animated.Value(1));
@@ -131,7 +131,9 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
   const mode = modeOf(round, li);
   const open = !!rec && lineOpen(round, li);
   const complete = role === 'cur' && !!rec && !open;
-  const hide = round.hasVideo && mode === 'listen' && open && role !== 'prev';
+  const building = rec?.task?.kind === 'order' && open ? rec.task : null;
+  // A line still to be built is not given away while the one before it is sung.
+  const hide = open && role !== 'prev' && ((round.hasVideo && mode === 'listen') || !!building);
   const activeGap = role === 'cur' && round.phase === 'running' && round.active && round.active.li === li ? round.active.pi : -1;
   const echoes = role === 'cur' && round.phase === 'running' && !hide ? echoCandidates(round, li) : [];
   const reserve = furigana && pieces.some((p) => p.furigana.some((part) => part.reading));
@@ -197,6 +199,31 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
     return echoes.includes(pi) ? <View style={styles.echo}>{word}</View> : word;
   };
 
+  if (building && role === 'cur') {
+    return (
+      <View style={styles.chunks}>
+        {building.chunks.map((chunk, n) =>
+          n < building.used.length ? (
+            <View key={n} style={styles.unit}>
+              {chunk.map((pi) => (
+                <Ruby key={pi} parts={rubyParts(pieces[pi])} size={fontSize} readings={furigana} reserve={reserve} style={LYRIC_SHADOW} />
+              ))}
+            </View>
+          ) : (
+            <View
+              key={n}
+              style={[
+                styles.slot,
+                n === building.used.length ? styles.slotActive : styles.slotOpen,
+                { width: chunk.reduce((sum, pi) => sum + glyphs(pieces[pi].surface), 0) * fontSize, height: boxHeight, marginTop: top },
+              ]}
+            />
+          ),
+        )}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.line}>
       {wrapUnits(pieces).map((unit, un) => (
@@ -252,8 +279,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     marginHorizontal: 2,
-    borderBottomWidth: 3,
-    borderBottomColor: 'rgba(255,255,255,0.5)',
     borderRadius: Radius.sm,
   },
   slotOpen: {
@@ -261,26 +286,26 @@ const styles = StyleSheet.create({
   },
   slotBar: {
     backgroundColor: Game.slotBar,
-    borderWidth: 2,
-    borderColor: R.indigoText,
-    borderRadius: Radius.sm,
   },
   slotActive: {
     backgroundColor: Game.slotActive,
-    borderBottomColor: R.indigoText,
   },
   slotFever: {
-    borderBottomColor: R.amberFill,
+    backgroundColor: Game.slotFever,
   },
-  slotRight: {
-    borderBottomColor: R.sage,
-  },
+  slotRight: {},
   slotMiss: {
-    borderBottomColor: R.vermilion,
     backgroundColor: Game.missSlot,
   },
   slotLate: {
-    borderBottomColor: R.textSecondary,
+    backgroundColor: Game.slot,
+  },
+  chunks: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+    rowGap: Spacing.sm,
   },
   clue: {
     fontFamily: Fonts.uiBold,

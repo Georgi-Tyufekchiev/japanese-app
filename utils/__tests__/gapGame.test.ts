@@ -470,15 +470,15 @@ test('readableShare: whole percent of Japanese lines that are open', () => {
 
 const timed = (...secs: number[]): FeedSong => song1(secs.map((t, i) => line(i, Math.round(t * 1000), [w('ひかり', i + 1)])));
 
-test('pausePoint: the next line start plus a 0.5 s grace, so the whole line was sung', () => {
+test('pausePoint: the next line start plus a 0.3 s grace, so the whole line was sung', () => {
   const s = timed(0, 5, 10, 20);
-  expect(pausePoint(s, 0)).toBe(5500);
-  expect(pausePoint(s, 1)).toBe(10500);
-  expect(pausePoint(s, 2)).toBe(20500);
+  expect(pausePoint(s, 0)).toBe(5300);
+  expect(pausePoint(s, 1)).toBe(10300);
+  expect(pausePoint(s, 2)).toBe(20300);
 });
 
 test('pausePoint: the last line has no next line, so it ends 6 s after it starts, plus the grace', () => {
-  expect(pausePoint(timed(0, 5, 10, 20), 3)).toBe(26500);
+  expect(pausePoint(timed(0, 5, 10, 20), 3)).toBe(26300);
 });
 
 test('pausePoint: never pauses before the line has been fully sung (at or after its end)', () => {
@@ -489,12 +489,12 @@ test('pausePoint: never pauses before the line has been fully sung (at or after 
 test('pausePoint: if the line after the next starts before the grace is over, pause just before it', () => {
   expect(pausePoint(timed(0, 5, 5.3, 12), 0)).toBe(5250);
   // and not when it starts later than the grace
-  expect(pausePoint(timed(0, 5, 5.6, 12), 0)).toBe(5500);
+  expect(pausePoint(timed(0, 5, 5.6, 12), 0)).toBe(5300);
 });
 
 test('pausePoint: never within the first 1.2 s after a line begins', () => {
   const s = timed(0, 0.5, 0.8, 4);
-  // line 1 is 0.3 s long: end 0.8, grace 1.3, but 0.5 + 1.2 = 1.7
+  // line 1 is 0.3 s long: end 0.8, grace 1.1, but 0.5 + 1.2 = 1.7
   expect(pausePoint(s, 1)).toBe(1700);
   for (let i = 0; i < 4; i++) expect(pausePoint(s, i) as number).toBeGreaterThanOrEqual((s.lines[i].tMs as number) + 1200);
 });
@@ -506,10 +506,10 @@ test('pausePoint: no time, an unknown line or an empty song is null', () => {
   expect(pausePoint(song1([]), 0)).toBeNull();
 });
 
-test('replayRange: the line with 0.6 s before and 0.8 s after it; never before 0', () => {
+test('replayRange: the line with 0.6 s before and 0.3 s after it; never before 0', () => {
   const s = timed(0, 5, 10);
-  expect(replayRange(s, 1)).toEqual({ fromMs: 4400, toMs: 10800 });
-  expect(replayRange(s, 0)).toEqual({ fromMs: 0, toMs: 5800 });
+  expect(replayRange(s, 1)).toEqual({ fromMs: 4400, toMs: 10300 });
+  expect(replayRange(s, 0)).toEqual({ fromMs: 0, toMs: 5300 });
   expect(replayRange(s, 7)).toBeNull();
 });
 

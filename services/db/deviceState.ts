@@ -150,10 +150,10 @@ export async function setGapWait(on: boolean): Promise<void> {
 const GAP_MODES = ['read', 'meaning', 'listen', 'mix'] as const;
 const GAP_LEVELS = ['one', 'all'] as const;
 
-/** The last mode played (Read until chosen); an unknown stored value falls back to Read. */
+/** The last mode played (Mix until chosen, and for an unknown stored value). */
 export async function getGapMode(): Promise<(typeof GAP_MODES)[number]> {
   const value = await getDeviceValue(GAP_MODE_KEY);
-  return GAP_MODES.find((m) => m === value) ?? 'read';
+  return GAP_MODES.find((m) => m === value) ?? 'mix';
 }
 
 export async function setGapMode(mode: (typeof GAP_MODES)[number]): Promise<void> {

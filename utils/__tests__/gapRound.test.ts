@@ -248,7 +248,8 @@ test('wait on: the line is held until it was sung, then "Your turn" and a pause;
   expect(d.state.active).toBeNull();
   // the word card shows, then the screen calls finishWait: no miss, so the video goes on
   const fw = d.apply(finishWait(d.state));
-  expect(fw.commands).toEqual([{ type: 'play' }]);
+  // from just before the next line, so its start is heard
+  expect(fw.commands).toEqual([{ type: 'seek', lyricMs: 5400 }, { type: 'play' }]);
   expect(d.state.waiting).toBe(false);
   playTo(d, 6600);
   expect(d.state.cur).toBe(1);
@@ -315,13 +316,13 @@ test('after a miss at the pause the whole line is heard once more, then the vide
   d.apply(answer(d.state, pick(d.state, false), 6500, d.now));
   expect(d.state.resumeAfterCard).toBe(true);
   const fw = d.apply(finishWait(d.state));
-  expect(fw.commands).toEqual([{ type: 'playRange', fromMs: 1400, toMs: 6800 }]);
+  expect(fw.commands).toEqual([{ type: 'playRange', fromMs: 1400, toMs: 6300 }]);
   expect(d.state.replaying).toBe(true);
   expect(d.state.lines[0].replayed).toBe(true);
   // the clock is held while the clip plays
   expect(tick(d.state, 3000, d.now).state).toBe(d.state);
   const done = d.apply(replayDone(d.state));
-  expect(done.commands).toEqual([{ type: 'play' }]);
+  expect(done.commands).toEqual([{ type: 'seek', lyricMs: 5400 }, { type: 'play' }]);
   expect(d.state.waiting).toBe(false);
   expect(d.state.replaying).toBe(false);
   // once only
@@ -334,7 +335,7 @@ test('Replay line is free: no points, the combo stays, the first speed is frozen
   playTo(d, 2250);
   const before = d.state.run;
   const r = d.apply(replay(d.state, 3000, d.now)); // 25% in
-  expect(r.commands).toEqual([{ type: 'playRange', fromMs: 1400, toMs: 6800 }]);
+  expect(r.commands).toEqual([{ type: 'playRange', fromMs: 1400, toMs: 6300 }]);
   expect(d.state.replaying).toBe(true);
   expect(d.state.lines[0].frozen).toBeCloseTo(0.25);
   expect(d.state.run).toEqual(before);

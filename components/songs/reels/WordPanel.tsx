@@ -1,10 +1,11 @@
-import { Check, ChevronDown, Play, X } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight, Play, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { SongPiece, WordKnowledge } from '@/utils/reelsFeed';
+import type { GrammarPoint } from '@/utils/reelsGrammar';
 import type { WordEnding } from '@/utils/songEndings';
 
 import { R, Scrim } from './palette';
@@ -16,6 +17,9 @@ interface WordPanelProps {
   piece: SongPiece;
   /** The word's form and what follows it; null: sung as the dictionary has it, with nothing after. */
   ending: WordEnding | null;
+  /** The pattern of a particle or an ending: its page opens from here. */
+  grammar: GrammarPoint | null;
+  onGrammar: (id: string) => void;
   knowledge: WordKnowledge;
   /** How often the saved word has been met again, 0..3. */
   pips: number;
@@ -37,9 +41,10 @@ interface WordPanelProps {
 /**
  * The word the learner tapped, in a panel along the bottom (as the comments of a reel): the word with furigana and Hear
  * it, its gloss and ending, then Save (or "Saved" with its pips) beside "I know this". The line stays in sight above it,
- * and another word of the line can be tapped while it is open.
+ * and another word of the line can be tapped while it is open. A particle or an ending has its meaning and its grammar instead
+ * of Save; a sung sound the dictionary does not have says so.
  */
-export function WordPanel({ piece, ending, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, bottomInset, onHeight, onSave, onHear, onKnow, onClose }: WordPanelProps) {
+export function WordPanel({ piece, ending, grammar, onGrammar, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, bottomInset, onHeight, onSave, onHear, onKnow, onClose }: WordPanelProps) {
   const [slide] = useState(() => new Animated.Value(reduceMotion ? 0 : 1));
   useEffect(() => {
     const animation = Animated.timing(slide, { toValue: 0, duration: reduceMotion ? 0 : ENTER_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
@@ -52,6 +57,7 @@ export function WordPanel({ piece, ending, saveName, onChooseList, knowledge, pi
   const anyReading = parts.some((p) => p.reading);
   const saved = knowledge === 'learning';
   const known = knowledge === 'known';
+  const isWord = piece.kind === 'word' && piece.wordId != null;
   const newEnding = !!ending && ending.newPatterns.length > 0;
 
   return (
@@ -85,10 +91,22 @@ export function WordPanel({ piece, ending, saveName, onChooseList, knowledge, pi
         <Text style={styles.gloss} numberOfLines={3} maxFontSizeMultiplier={1.3}>
           {piece.gloss}
         </Text>
+      ) : isWord ? null : (
+        <Text style={[styles.gloss, styles.missing]} maxFontSizeMultiplier={1.3}>
+          Not in the dictionary
+        </Text>
+      )}
+      {ending ? <Ending ending={ending} onGrammar={onGrammar} /> : null}
+      {grammar ? (
+        <Pressable onPress={() => onGrammar(grammar.id)} accessibilityRole="button" accessibilityLabel={`Grammar: ${grammar.title}`} style={({ pressed }) => [styles.grammarRow, pressed && styles.pressed]}>
+          <Text style={[styles.grammarLabel, grammar.isNew && styles.endingNew]} maxFontSizeMultiplier={1.2}>
+            Grammar: {grammar.title}
+          </Text>
+          <ChevronRight size={IconSize.sm} color={grammar.isNew ? R.amberText : R.indigoText} />
+        </Pressable>
       ) : null}
-      {ending ? <Ending ending={ending} /> : null}
-      {saved ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} /> : null}
-      <View style={styles.actions}>
+      {isWord && saved ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} /> : null}
+      {isWord ? <View style={styles.actions}>
         {known ? (
           <View style={[styles.button, styles.half, styles.disabled]} accessibilityRole="text">
             <Text style={styles.disabledLabel}>{newEnding ? 'Word known · new ending' : 'Known'}</Text>
@@ -127,13 +145,13 @@ export function WordPanel({ piece, ending, saveName, onChooseList, knowledge, pi
             </Text>
           </SquishPressable>
         )}
-      </View>
+      </View> : null}
     </Animated.View>
   );
 }
 
-/** "笑う · て-form" with furigana, then each ending on its own line with its short meaning (amber: not met yet). */
-function Ending({ ending }: { ending: WordEnding }) {
+/** "笑う · て-form" with furigana, then each ending on its own line with its short meaning (amber: not met yet); a tap opens its grammar. */
+function Ending({ ending, onGrammar }: { ending: WordEnding; onGrammar: (id: string) => void }) {
   const { base, parts } = ending;
   const reading = base ? base.parts.map((p) => p.reading ?? p.text).join('') : '';
   const spelled = base ? base.parts.map((p) => p.text).join('') : '';
@@ -159,10 +177,18 @@ function Ending({ ending }: { ending: WordEnding }) {
       {parts.map((part, n) =>
         // A conjugated ending with no meaning to give is already named by the form above.
         part.meaning === null && base ? null : (
-          <Text key={n} style={styles.endingPart} maxFontSizeMultiplier={1.3} accessibilityLabel={`${part.text}${part.meaning ? `, ${part.meaning}` : ''}${part.isNew ? ', new' : ''}`}>
+          <Text
+            key={n}
+            onPress={part.patternId ? () => onGrammar(part.patternId as string) : undefined}
+            accessibilityRole={part.patternId ? 'button' : 'text'}
+            style={styles.endingPart}
+            maxFontSizeMultiplier={1.3}
+            accessibilityLabel={`${part.text}${part.meaning ? `, ${part.meaning}` : ''}${part.isNew ? ', new' : ''}`}
+          >
             <Text style={part.isNew ? styles.endingNew : styles.endingText}>{part.text}</Text>
             {part.meaning ? `  ${part.meaning}` : ''}
             {part.isNew ? <Text style={styles.endingNew}> · new</Text> : null}
+            {part.patternId ? <Text style={styles.endingText}> ›</Text> : null}
           </Text>
         ),
       )}
@@ -189,6 +215,7 @@ const styles = StyleSheet.create({
     color: R.text,
   },
   endingPart: {
+    paddingVertical: Spacing.xs,
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
     color: R.textSecondary,
@@ -252,6 +279,21 @@ const styles = StyleSheet.create({
     fontSize: Type.md,
     lineHeight: 21,
     color: R.text,
+  },
+  missing: {
+    color: R.textSecondary,
+  },
+  grammarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    minHeight: 44,
+    marginTop: Spacing.xs,
+  },
+  grammarLabel: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.md,
+    color: R.indigoText,
   },
   actions: {
     flexDirection: 'row',

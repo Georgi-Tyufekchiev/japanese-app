@@ -163,6 +163,13 @@ describe('the pages the starter list knows', () => {
     expect(await fetchTranslationForSong(1)).toMatchObject({ status: 'ok', url: 'https://lt.test/t2' });
   });
 
+  it('a page that covers part of the song is compared with the other site, and the better one is kept', async () => {
+    lt.getTranslationLinks.mockResolvedValue([{ url: 'https://lt.test/t1', label: 'English' }]);
+    lt.getLyricsTranslatePage.mockImplementation(async (url: string) => page(url, [{ jp: '月が出た', en: 'The moon came out' }]));
+    ccl.getCclPost.mockResolvedValue({ link: 'p', title: 'Blue Moon Road', columns: { japanese: [['月が出た', '海へ行こう']], translation: [['The moon came out', 'To the sea']] } });
+    expect(await fetchTranslationForSong(1)).toMatchObject({ status: 'ok', source: 'ccl', matched: 3 });
+  });
+
   it('the known post is next when LyricsTranslate has none; the search only when that is gone', async () => {
     lt.getTranslationLinks.mockRejectedValue(new SourceError('no-translation'));
     const post = { link: 'p', title: 'Blue Moon Road', columns: { japanese: [['月が出た', '海へ行こう']], translation: [['The moon came out', 'To the sea']] } };

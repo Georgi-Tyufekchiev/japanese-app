@@ -40,7 +40,7 @@ describe('rotation', () => {
   });
 
   it('pools only song and youtube lines with a word, oldest first', () => {
-    const line = (key: string, createdAt: string, sourceKind = 'song', wordId: number | null = 1) => ({ key, createdAt, sourceKind, wordId });
+    const line = (key: string, createdAt: string, sourceKind = 'song', wordId: number | null = 1, text = '見本のうた') => ({ key, createdAt, sourceKind, wordId, text });
     const pool = lyricPool([
       line('c', '2026-03-01'),
       line('b', '2026-02-01', 'youtube'),
@@ -51,6 +51,10 @@ describe('rotation', () => {
     expect(pool.map((l) => l.key)).toEqual(['a', 'b', 'c']);
     expect(lyricCandidates(pool, '2026-12-21')).toHaveLength(3);
     expect(lyricCandidates([], '2026-12-21')).toEqual([]);
+    // a mostly English line only when there is nothing else
+    const english = line('e', '2026-01-01', 'song', 1, '見本 is all I can see now');
+    expect(lyricPool([...pool, english]).map((l) => l.key)).toEqual(['a', 'b', 'c']);
+    expect(lyricPool([english]).map((l) => l.key)).toEqual(['e']);
   });
 });
 

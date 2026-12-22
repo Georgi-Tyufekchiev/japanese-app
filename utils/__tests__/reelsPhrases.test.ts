@@ -82,7 +82,7 @@ describe('a phrase of several lines plays as one', () => {
 
   it('its clip runs over all of them', () => {
     expect(lineSpan(lines, 0, phrase.until)).toEqual({ startMs: 0, endMs: 6000 });
-    expect(reelClip(lines, 0, 1000, 10, null, phrase.until)).toMatchObject({ startMs: 400, endMs: 7800 });
+    expect(reelClip(lines, 0, 1000, 10, null, phrase.until)).toMatchObject({ startMs: 400, endMs: 7300 });
   });
 
   it('each line brightens in its own time', () => {
@@ -104,6 +104,8 @@ describe('a phrase of several lines plays as one', () => {
     expect(phraseTranslation(phrase, { 0: 'A small boat,', 1: 'The sea' })).toBe('A small boat, The sea');
     expect(phraseTranslation(phrase, { 0: 'A small boat crosses', 1: 'A small boat crosses' })).toBe('A small boat crosses');
     expect(phraseTranslation(phrase, { 2: 'The moon' })).toBeNull();
+    // half of it would pass for the whole
+    expect(phraseTranslation(phrase, { 0: 'A small boat' })).toBeNull();
     expect(phraseTranslation(phrase, undefined)).toBeNull();
   });
 

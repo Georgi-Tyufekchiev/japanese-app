@@ -72,6 +72,15 @@ describe('songLinesFromLrc', () => {
     expect(() => songLinesFromLrc('')).toThrow(LyricsError);
   });
 
+  it('the credits a file begins with are no Japanese line, and keep their place', () => {
+    const lines = songLinesFromLrc('[00:00.00]作词 : 見本 太郎\n[00:00.50]混音工程师：見本\n[00:01.00]きみは言った : おはよう\n[00:05.00]あおい そら');
+    expect(lines.map((l) => [l.i, l.jp])).toEqual([[0, false], [1, false], [2, true], [3, true]]);
+  });
+
+  it('does not follow the offset tag of the file', () => {
+    expect(songLinesFromLrc('[offset:-1500]\n[00:01.00]あおい そら')[0].tMs).toBe(1000);
+  });
+
   it('works from already parsed lyrics', () => {
     const lines = songLinesFromParsed({ timing: 'Line', lines: [{ startMs: 500, endMs: 900, text: ' ことば  ひとつ ' }] });
     expect(lines).toEqual([{ i: 0, tMs: 500, text: 'ことば ひとつ', jp: true, repeat: 1, firstIndex: 0 }]);
@@ -90,5 +99,9 @@ describe('helpers', () => {
   it('normaliseRepeat ignores width, case, spaces and punctuation', () => {
     expect(normaliseRepeat('ＡＢｃ， de!')).toBe('abcde');
     expect(normaliseRepeat('うみ へ！')).toBe(normaliseRepeat('うみへ'));
+  });
+
+  it('puts the real letter for a look-alike some files have', () => {
+    expect(songLinesFromLrc('[00:01.00]\u2f8f\u304f\u6bcf\u65e5')[0].text).toBe('\u884c\u304f\u6bce\u65e5'); // 行く毎日
   });
 });

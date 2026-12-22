@@ -34,6 +34,8 @@ interface SentencePiecesProps {
   /** The word chosen for a piece, when the learner picked an alternative (by piece start). */
   picked?: Record<number, WordMatch>;
   onPressPiece?: (piece: Piece) => void;
+  /** Set as plain text: no line under each word in its kind's colour (Today). */
+  plain?: boolean;
 }
 
 /** A broken-down sentence: each piece with furigana, underlined in its kind's colour. */
@@ -44,6 +46,7 @@ export function SentencePieces({
   highlight = [],
   picked = {},
   onPressPiece,
+  plain = false,
 }: SentencePiecesProps) {
   const { colors } = useTheme();
   return (
@@ -68,7 +71,7 @@ export function SentencePieces({
             accessibilityRole={onPressPiece ? 'button' : 'text'}
             accessibilityLabel={onPressPiece ? `${piece.text}: show details` : piece.text}
             style={({ pressed }) => [
-              styles.piece,
+              plain ? styles.plainPiece : styles.piece,
               {
                 borderBottomColor: accent,
                 borderStyle: piece.kind === 'unknown' ? 'dashed' : 'solid',
@@ -98,6 +101,10 @@ const styles = StyleSheet.create({
   piece: {
     borderBottomWidth: 2,
     marginHorizontal: 1,
+    paddingHorizontal: 1,
+    borderRadius: 3,
+  },
+  plainPiece: {
     paddingHorizontal: 1,
     borderRadius: 3,
   },

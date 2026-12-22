@@ -35,7 +35,7 @@ describe('reelClip', () => {
     const c = reelClip(lines, 0, 2000, 10) as ReelClip;
     // clipSpan: the line is 10 s .. 14 s; offset 2 s, 0.6 s before, 0.8 s after
     expect(c.startMs).toBe(11_400);
-    expect(c.endMs).toBe(16_800);
+    expect(c.endMs).toBe(16_300);
     expect(c.lineStartMs).toBe(12_000);
     // the line's own span is 4 s; 10 kana take 3.5 s at most
     expect(c.sweepMs).toBe(3500);

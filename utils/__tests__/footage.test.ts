@@ -1,0 +1,84 @@
+import { FANCAMS } from '../fancams';
+import { assignFootage, clipFrame, hasFootage, MAX_FAILED, workingClip } from '../footage';
+import { isYouTubeId } from '../youtubeId';
+
+const twice = { artist: 'TWICE', title: 'Fanfare' };
+const many = (song: { artist: string; title: string }, n: number) => Array.from({ length: n }, () => song);
+
+describe('the clip list', () => {
+  it('has real, distinct ids, and most of all Sana, Momo and Mina', () => {
+    expect(FANCAMS.every((c) => isYouTubeId(c.id))).toBe(true);
+    expect(new Set(FANCAMS.map((c) => c.id)).size).toBe(FANCAMS.length);
+    const of = (who: string) => FANCAMS.filter((c) => c.who === who).length;
+    for (const other of ['nayeon', 'jeongyeon', 'jihyo', 'dahyun', 'chaeyoung', 'tzuyu']) {
+      expect(of(other)).toBeGreaterThan(0);
+      for (const bias of ['sana', 'momo', 'mina']) expect(of(bias)).toBeGreaterThan(of(other));
+    }
+  });
+});
+
+describe('assignFootage', () => {
+  it('gives every card a clip, none again within twelve cards, never the same member twice running', () => {
+    const got = assignFootage(many(twice, 80), FANCAMS, 7);
+    got.forEach((clip, i) => {
+      expect(clip).not.toBeNull();
+      expect(got.slice(Math.max(0, i - 12), i).map((c) => c?.id)).not.toContain(clip?.id);
+      if (i > 0) expect(got[i - 1]?.who).not.toBe(clip?.who);
+    });
+  });
+
+  it('shows the favourites about half of the time or more', () => {
+    const got = assignFootage(many(twice, 600), FANCAMS, 3).map((c) => c?.who);
+    const share = (who: string) => got.filter((w) => w === who).length / got.length;
+    for (const bias of ['sana', 'momo', 'mina']) {
+      expect(share(bias)).toBeGreaterThan(0.13);
+      expect(share(bias)).toBeGreaterThan(2 * share('nayeon'));
+    }
+    expect(share('sana') + share('momo') + share('mina') + share('misamo')).toBeGreaterThan(0.55);
+  });
+
+  it('a card keeps its clip when cards are added after it', () => {
+    const songs = many(twice, 20);
+    expect(assignFootage([...songs, ...songs], FANCAMS, 5).slice(0, 20)).toEqual(assignFootage(songs, FANCAMS, 5));
+  });
+
+  it('a song gets the clips filmed to it more often, a MISAMO song only its own members', () => {
+    const own = assignFootage(many({ artist: 'MISAMO', title: 'MISAMO - Marshmallow' }, 60), FANCAMS, 9);
+    expect(own.filter((c) => c?.song === 'Marshmallow').length).toBeGreaterThan(15);
+    expect(own.every((c) => ['sana', 'momo', 'mina', 'misamo'].includes(c?.who ?? ''))).toBe(true);
+    // a member's solo: "Mirage (SANA)" is the clip's "Mirage"
+    expect(assignFootage(many({ artist: 'MISAMO', title: 'Mirage (SANA)' }, 30), FANCAMS, 2).some((c) => c?.song === 'Mirage')).toBe(true);
+  });
+
+  it('no clips at all: none', () => {
+    expect(assignFootage([twice], [], 1)).toEqual([null]);
+  });
+});
+
+describe('workingClip', () => {
+  const [a, b, c] = [{ id: 'aaaaaaaaaaa', who: 'sana' }, { id: 'bbbbbbbbbbb', who: 'momo' }, { id: 'ccccccccccc', who: 'sana' }] as const;
+  it('is the clip itself, else another of the same member, else any, else none', () => {
+    expect(workingClip(a, [a, b, c], [])).toBe(a);
+    expect(workingClip(a, [a, b, c], [a.id])).toBe(c);
+    expect(workingClip(a, [a, b, c], [a.id, c.id])).toBe(b);
+    expect(workingClip(a, [a, b, c], [a.id, b.id, c.id])).toBeNull();
+    expect(workingClip(null, [a], [])).toBeNull();
+  });
+  it('gives up after a few that will not play', () => {
+    expect(workingClip(a, [a, b, c], Array<string>(MAX_FAILED).fill('x'))).toBeNull();
+  });
+});
+
+describe('clipFrame', () => {
+  it('is the whole vertical picture, as wide as the phone and never wider or cut', () => {
+    expect(clipFrame({ width: 402, height: 874 })).toEqual({ x: 0, y: 0, width: 402, height: 715 });
+    expect(clipFrame({ width: 375, height: 667 })).toEqual({ x: 0, y: 0, width: 375, height: 667 });
+    const wide = clipFrame({ width: 820, height: 1180 });
+    expect(wide.height).toBeLessThanOrEqual(1181);
+    expect(wide.width / wide.height).toBeCloseTo(9 / 16, 2);
+  });
+});
+
+it('hasFootage: TWICE and MISAMO only', () => {
+  expect(['TWICE', 'MISAMO', 'twice ', 'Yuki', ''].map((artist) => hasFootage({ artist }))).toEqual([true, true, true, false, false]);
+});

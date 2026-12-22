@@ -3,6 +3,7 @@ import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent
 
 import { Fonts, Radius, Type } from '@/constants/theme';
 import type { FeedLine, Knowledge, SongPiece } from '@/utils/reelsFeed';
+import { isTappable } from '@/utils/reelsGrammar';
 import { glossLabel, lineClusters, pieceWindows, SWEEP_DIM, underlineOf, type Underline } from '@/utils/reelsView';
 
 import { LYRIC_SHADOW, R, TEXT_SHADOW, Tint } from './palette';
@@ -101,12 +102,12 @@ interface PieceViewProps {
 
 function PieceView({ piece, index, kind, furigana, reserve, explain, picked, fontSize, opacity, onWordPress }: PieceViewProps) {
   const node = useRef<MeasurableNode | null>(null);
-  const isWord = piece.kind === 'word' && piece.wordId != null;
+  const canTap = isTappable(piece);
   const gloss = explain && piece.kind === 'word' ? glossLabel(piece.gloss) : '';
   const body = <PieceBody piece={piece} kind={kind} furigana={furigana} reserve={reserve} fontSize={fontSize} />;
   return (
     <Animated.View style={[styles.piece, { opacity }]}>
-      {isWord ? (
+      {canTap ? (
         <Pressable
           ref={(ref) => {
             node.current = ref as unknown as MeasurableNode | null;
@@ -122,7 +123,7 @@ function PieceView({ piece, index, kind, furigana, reserve, explain, picked, fon
           {body}
         </Pressable>
       ) : (
-        <View style={piece.kind === 'grammar' ? styles.pad : styles.padTight}>{body}</View>
+        <View style={styles.padTight}>{body}</View>
       )}
       {explain ? (
         <Text
@@ -200,7 +201,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: Radius.sm,
   },
-  /** Marks and foreign words: set as text, with only the row's height kept. */
+  /** Marks and English words: set as text, with only the row's height kept. */
   padTight: {
     paddingVertical: 3,
   },

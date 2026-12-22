@@ -152,7 +152,7 @@ the lyric clock, holding still), `useGapFx` (sounds, judgements, the word card),
 without it: it skips the two screens (they silence a hooks lint rule) but compiles most of the hooks, so a hook here must pass the
 hooks lint rules without a disable comment, and passing tests don't show the compiled hook.
 
-**The look** (docs/songs.md 11.6): nothing dims a real video but the fade under the words. An audio upload (`videoKind` "audio") or a
+**The look** (docs/songs.md 11.6, 11.8): a real video is a full-width band (`videoBand`), the player laid out large and scaled into it (YouTube picks quality by size), over a blurred still. An audio upload (`videoKind` "audio") or a
 song without a video shows its album cover as a picture (`songArt`, `Sleeve`). A clip loops while nothing is open; a card with
 nothing to play is read aloud (`speakAutomatically`), never an unanswered question. A word opens `WordPanel`; Sound, Furigana,
 Timing and the legend are in `ReelsSettingsSheet`.
@@ -160,6 +160,17 @@ Timing and the legend are in `ReelsSettingsSheet`.
 **Timing** (`utils/songTiming.ts`, both games): never add `songs.offset_ms` by hand; a song may have another shift from some
 line on (`songs.offset_marks`), so take `offsetAt` for a line and `lyricAt` / `videoAt` for the clocks. The Timing sheet lets
 the song play on (`listen` in `useClipPlayer` and `useRoundVideo`): the clip's end and the round's clock are off meanwhile.
+
+**The gap game's round** (`utils/gapRound.ts`, docs/songs.md 12.5) is a pure reducer: a line has gaps or one task (`utils/gapTasks.ts`), and
+`resume` seeks to just before the next line. Machine English never becomes a "Line meaning" question.
+
+**Fancam reels** (docs/songs.md 11.9; `app/fancam-reels.tsx`): an experiment beside the Reels, `ReelsScreen` with `fancams`; without it
+Reels must not change. Its second player is `muted` and never unmuted (two players with sound stop each other on iOS). Clips are
+ids only (`utils/fancams.ts`), shown whole (`clipFrame`), picked by `utils/footage.ts`.
+
+**Song lists** (`components/songs/SongSections.tsx`, `utils/songGroups.ts`): all three tabs show songs by album through this one list.
+
+**Grammar in Reels** (`utils/reelsGrammar.ts`): titles and meanings come from `utils/grammarPatterns.ts` only; write none here.
 
 **Endings** (`utils/songEndings.ts`): a conjugated word shows its dictionary form and form, the grammar after a verb or
 adjective is its ending; a pattern past the learner's lesson (`grammarMet`) adds "1 new ending" to the line and changes the
@@ -176,7 +187,7 @@ the repo). They are human translations: no ✦, a credit with a link in Explain.
 switch is on (`getReelsTranslation`, default on) and in Explain above the glosses, never on a quiz or Remember card until it
 is answered; the gap game shows it on the word card and in the quick review. Requests only on the learner's tap: on adding a
 song (once, a miss is silent), the Translation sheet on a song's menu (Find, Other versions, Paste a translation, Paste a link, Remove),
-**Find translations** and **Add TWICE albums** on Songs. LyricsTranslate answers a burst with 403, so every translation
+**Find translations** and **Add albums** on Songs. LyricsTranslate answers a burst with 403, so every translation
 request goes through `services/songBatch.ts` (`takeTranslationSlot`, 3 s apart; a bad response stops a loop with "LyricsTranslate
 is busy — try again later"). **The starter list** `assets/songs-starter.json` (`utils/songStarter.ts`, read by
 `services/songStarter.ts`) holds album titles, LRCLIB ids, video ids and source ids only, no lyrics; its sheet on Songs adds the

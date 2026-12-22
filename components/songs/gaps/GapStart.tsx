@@ -1,8 +1,11 @@
 import { Check, EighthNote, Settings, X } from 'lucide-react-native';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Gradient } from '@/components/songs/reels/Gradient';
 import { SquishPressable } from '@/components/Motion';
+import { SongLead } from '@/components/songs/SongLead';
+import { SongSections, type RowPlace } from '@/components/songs/SongSections';
+import { Gradient } from '@/components/songs/reels/Gradient';
 import { Fonts, IconSize, imageOutline, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { GapLevel } from '@/utils/gapGame';
 import type { GapMode } from '@/utils/gapRound';
@@ -47,7 +50,8 @@ function Segmented<T extends string>({ label, options, value, onChange }: { labe
   );
 }
 
-function SongCard({ song, selected, best, gaps, onPress }: { song: ReelSong; selected: boolean; best: number | undefined; gaps: number | null; onPress: () => void }) {
+/** The song that Play starts, over the choices. */
+function ChosenSong({ song, best, gaps }: { song: ReelSong; best: number | undefined; gaps: number | null }) {
   const video = playsWithVideo(song);
   const [a, b, c] = titleGradient(song.title);
   const title = songTitleOnly(song.artist, song.title);
@@ -58,13 +62,7 @@ function SongCard({ song, selected, best, gaps, onPress }: { song: ReelSong; sel
   ].filter((fact): fact is string => fact !== null);
   const label = [title, ...facts, video ? null : 'No video'].filter(Boolean).join(', ');
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityLabel={label}
-      accessibilityState={{ checked: selected }}
-      style={({ pressed }) => [styles.card, selected && styles.cardOn, pressed && !selected && styles.pressed]}
-    >
+    <View accessible accessibilityLabel={label} style={styles.card}>
       {song.videoId ? (
         <Image source={{ uri: thumbnailUrl(song.videoId) }} accessible={false} style={[styles.thumb, imageOutline(true)]} />
       ) : (
@@ -101,7 +99,37 @@ function SongCard({ song, selected, best, gaps, onPress }: { song: ReelSong; sel
           </View>
         ) : null}
       </View>
-      {/* a mark for the chosen song: not the border's colour alone */}
+    </View>
+  );
+}
+
+function SongRow({ song, place, selected, best, onPress }: { song: ReelSong; place: RowPlace; selected: boolean; best: number | undefined; onPress: () => void }) {
+  const title = songTitleOnly(song.artist, song.title);
+  const facts = [
+    place.underHeader ? null : song.artist || null,
+    playsWithVideo(song) ? null : 'No video',
+    best ? `Best ${best.toLocaleString('en-US')}` : null,
+  ].filter((fact): fact is string => fact !== null);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityLabel={[title, ...facts].join(', ')}
+      accessibilityState={{ checked: selected }}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <SongLead n={place.n} videoId={song.videoId} colors={R} />
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, selected && styles.rowTitleOn]} numberOfLines={2}>
+          {title}
+        </Text>
+        {facts.length > 0 ? (
+          <Text style={styles.metaText} numberOfLines={1}>
+            {facts.join(' · ')}
+          </Text>
+        ) : null}
+      </View>
+      {/* a mark for the chosen song: not its colour alone */}
       {selected ? <Check size={IconSize.md} color={R.indigoText} strokeWidth={2} /> : null}
     </Pressable>
   );
@@ -126,12 +154,15 @@ interface StartProps {
   bottomInset: number;
 }
 
-/** Start: the songs as cards, Read / Meaning / Listen / Mix, One / All, and one Play. */
+/** Start: the chosen song, Read / Meaning / Listen / Mix, One / All, then the songs by album, and one Play that stays in reach. */
 export function GapStart({ songs, selectedId, bests, mode, level, gaps, onSelect, onMode, onLevel, onPlay, onSettings, onClose, topInset, bottomInset }: StartProps) {
+  // the album of the song it opened on: picking another song never folds a list under the thumb
+  const [openAt] = useState(selectedId);
   const chosen = songs.find((s) => s.songId === selectedId) ?? songs[0];
   const video = chosen ? playsWithVideo(chosen) : false;
   const canPlay = !!chosen && (gaps === null || gaps > 0);
-  const hint = !chosen ? '' : gaps === 0 ? 'No gaps in this song' : !video ? 'Text only' : '';
+  const title = chosen ? songTitleOnly(chosen.artist, chosen.title) : '';
+  const hint = !chosen ? '' : gaps === 0 ? 'No gaps in this song' : !video ? `${title} · Text only` : title;
   return (
     <View style={[styles.root, { paddingTop: topInset }]}>
       <View style={styles.header}>
@@ -151,38 +182,38 @@ export function GapStart({ songs, selectedId, bests, mode, level, gaps, onSelect
           <Settings size={IconSize.lg} color={R.text} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <View accessibilityRole="radiogroup" accessibilityLabel="Song" style={styles.cards}>
-          {songs.map((song) => (
-            <SongCard
-              key={song.songId}
-              song={song}
-              selected={song.songId === chosen?.songId}
-              best={bests.get(song.songId)}
-              gaps={song.songId === chosen?.songId ? gaps : null}
-              onPress={() => onSelect(song.songId)}
+      <SongSections
+        songs={songs}
+        idOf={(song) => song.songId}
+        colors={R}
+        openAt={openAt}
+        header={
+          <View style={styles.choices}>
+            {chosen ? <ChosenSong song={chosen} best={bests.get(chosen.songId)} gaps={gaps} /> : null}
+            <View>
+              <Segmented<GapMode>
+                label="Mode"
+                value={mode}
+                onChange={onMode}
+                options={MODES.map((m) => ({ value: m, label: MODE_LABEL[m], disabled: m === 'listen' && !video }))}
+              />
+              <Text style={styles.hint}>{MODE_NOTE[mode]}</Text>
+            </View>
+            <Segmented<GapLevel>
+              label="Level"
+              value={level}
+              onChange={onLevel}
+              options={[
+                { value: 'one', label: 'One' },
+                { value: 'all', label: 'All' },
+              ]}
             />
-          ))}
-        </View>
-        <View>
-          <Segmented<GapMode>
-            label="Mode"
-            value={mode}
-            onChange={onMode}
-            options={MODES.map((m) => ({ value: m, label: MODE_LABEL[m], disabled: m === 'listen' && !video }))}
-          />
-          <Text style={styles.hint}>{MODE_NOTE[mode]}</Text>
-        </View>
-        <Segmented<GapLevel>
-          label="Level"
-          value={level}
-          onChange={onLevel}
-          options={[
-            { value: 'one', label: 'One' },
-            { value: 'all', label: 'All' },
-          ]}
-        />
-      </ScrollView>
+          </View>
+        }
+        renderSong={(song, place) => (
+          <SongRow song={song} place={place} selected={song.songId === chosen?.songId} best={bests.get(song.songId)} onPress={() => onSelect(song.songId)} />
+        )}
+      />
       <View style={[styles.footer, { paddingBottom: Spacing.sm + bottomInset }]}>
         <SquishPressable
           onPress={onPlay}
@@ -227,13 +258,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: Radius.md,
   },
-  body: {
+  choices: {
     gap: Spacing.md,
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.md,
-  },
-  cards: {
-    gap: Spacing.sm,
   },
   card: {
     flexDirection: 'row',
@@ -242,13 +268,30 @@ const styles = StyleSheet.create({
     minHeight: 76,
     padding: Spacing.sm + Spacing.xs,
     borderRadius: Radius.lg,
-    borderWidth: 2,
-    borderColor: Game.stageBorder,
-    backgroundColor: Game.choice,
-  },
-  cardOn: {
-    borderColor: R.indigoText,
     backgroundColor: R.indigoSoft,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    minHeight: 56,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: R.border,
+  },
+  rowText: {
+    flex: 1,
+    gap: 2,
+  },
+  rowTitle: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.md,
+    lineHeight: 21,
+    color: R.text,
+  },
+  rowTitleOn: {
+    fontFamily: Fonts.uiBold,
+    color: R.indigoText,
   },
   thumb: {
     width: THUMB_WIDTH,

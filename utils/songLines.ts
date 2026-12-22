@@ -16,10 +16,17 @@ export interface SongLine {
   firstIndex: number;
 }
 
+/** The credits some files begin with (作词 : …, 混音工程师 : …): not sung. They keep their place, so a line's number stays the same. */
+const CREDIT = /^[\p{Script=Han}\p{L}]{1,10}\s*[:：]\s*\S/u;
+const CREDIT_ROLE = /^(?:作[词詞曲]|[编編]曲|制作|製作|[监監][制製]|[录録錄]音|混音|母[带帶]|器[乐樂]|和[声聲]|吉他|[词詞]|曲)/;
+
 /** Kana, Han (incl. extension A) and the katakana letters: the same test the prototype's data builder uses. */
 const JAPANESE = /[\u3041-\u3096\u30A1-\u30FA\u3400-\u4DBF\u4E00-\u9FFF]/;
 /** A line needs at least one letter or digit to be lyrics; "♪", "...", "-" are not. */
 const HAS_TEXT = /[\p{L}\p{N}]/u;
+
+/** Look-alikes some files have in place of the real letter (⾏ for 行, the Chinese 每 for 毎): the dictionary knows only the real one. */
+const cleanLetters = (text: string): string => text.replace(/[\u2F00-\u2FDF]/g, (c) => c.normalize('NFKC')).replace(/每/g, '毎');
 
 /** Does the text contain Japanese script (hiragana, katakana or kanji)? */
 export function hasJapanese(text: string): boolean {
@@ -39,10 +46,11 @@ export function songLinesFromParsed(parsed: ParsedLyrics): SongLine[] {
   const synced = parsed.timing !== 'None';
   const lines: SongLine[] = [];
   for (const raw of parsed.lines) {
-    const text = raw.text.replace(/\s+/g, ' ').trim();
+    const text = cleanLetters(raw.text).replace(/\s+/g, ' ').trim();
     if (!text || !HAS_TEXT.test(text)) continue;
     const i = lines.length;
-    lines.push({ i, tMs: synced ? raw.startMs : null, text, jp: hasJapanese(text), repeat: 1, firstIndex: i });
+    const credit = CREDIT.test(text) && CREDIT_ROLE.test(text);
+    lines.push({ i, tMs: synced ? raw.startMs : null, text, jp: !credit && hasJapanese(text), repeat: 1, firstIndex: i });
   }
   const groups = new Map<string, number[]>();
   lines.forEach((line, n) => {
@@ -62,8 +70,10 @@ export function songLinesFromParsed(parsed: ParsedLyrics): SongLine[] {
 
 /**
  * Song lines from LRC (synced) or plain lyrics text, as LRCLIB serves them. Throws `LyricsError` when the text is
- * empty or too large; returns [] when no line has lyric text.
+ * empty or too large; returns [] when no line has lyric text. An `[offset:…]` tag is not followed: the times in LRCLIB's
+ * files that have one already fit the album recording (compared with uploads of the same songs without the tag), and
+ * following it moved a whole song by a second or two.
  */
 export function songLinesFromLrc(source: string, durationMs?: number): SongLine[] {
-  return songLinesFromParsed(parseLrc(source, durationMs));
+  return songLinesFromParsed(parseLrc(source, durationMs, { ignoreOffset: true }));
 }

@@ -505,23 +505,23 @@ describe('clips and timing', () => {
     expect(lineSpan(song, 99)).toBeNull();
   });
 
-  it('clipSpan: the whole line, 0.6 s before it and 0.8 s after it', () => {
+  it('clipSpan: the whole line, 0.6 s before it and 0.3 s after it', () => {
     const s = ms(100, 1000, 20_000, 40_000, 41_000, 60_000);
-    expect(clipSpan(s, 0)).toEqual({ startMs: 0, endMs: 1800 }); // lead floored at zero
-    expect(clipSpan(s, 3)).toEqual({ startMs: 39_400, endMs: 41_800 });
-    expect(clipSpan(s, 1)).toEqual({ startMs: 400, endMs: 13_800 }); // an instrumental break: at most 12 s of line
-    expect(clipSpan(ms(10_000, 16_000), 0)).toEqual({ startMs: 9400, endMs: 16_800 });
-    expect(clipSpan(ms(50_000), 0)).toEqual({ startMs: 49_400, endMs: 56_800 }); // last line
+    expect(clipSpan(s, 0)).toEqual({ startMs: 0, endMs: 1300 }); // lead floored at zero
+    expect(clipSpan(s, 3)).toEqual({ startMs: 39_400, endMs: 41_300 });
+    expect(clipSpan(s, 1)).toEqual({ startMs: 400, endMs: 13_300 }); // an instrumental break: at most 12 s of line
+    expect(clipSpan(ms(10_000, 16_000), 0)).toEqual({ startMs: 9400, endMs: 16_300 });
+    expect(clipSpan(ms(50_000), 0)).toEqual({ startMs: 49_400, endMs: 56_300 }); // last line
     expect(clipSpan(song, 2)).toBeNull();
   });
 
   it('clipSpan: the offset is added once, and the clip stays inside the video', () => {
     const s = ms(10_000, 16_000);
-    expect(clipSpan(s, 0, 2000)).toEqual({ startMs: 11_400, endMs: 18_800 });
-    expect(clipSpan(s, 0, -9800)).toEqual({ startMs: 0, endMs: 7000 });
+    expect(clipSpan(s, 0, 2000)).toEqual({ startMs: 11_400, endMs: 18_300 });
+    expect(clipSpan(s, 0, -9800)).toEqual({ startMs: 0, endMs: 6500 });
     expect(clipSpan(s, 0, 2000, 15_000)).toEqual({ startMs: 11_400, endMs: 15_000 });
     expect(clipSpan(s, 0, 2000, 9000)).toEqual({ startMs: 9000, endMs: 9000 });
-    expect(clipSpan(s, 0, 2000, null)).toEqual({ startMs: 11_400, endMs: 18_800 });
+    expect(clipSpan(s, 0, 2000, null)).toEqual({ startMs: 11_400, endMs: 18_300 });
   });
 
   it('lyric and video time are inverses', () => {
@@ -766,6 +766,19 @@ describe('songs whose timing is unsure (no hearing cards)', () => {
     expect(questions(cards, 'b').some((c) => c.kind === 'hear')).toBe(true);
     const all = buildFeed([a, b], learning, { seed: 4, count: 140, video: ['a', 'b'] });
     expect(questions(all, 'a').some((c) => c.kind === 'hear')).toBe(true);
+  });
+
+  it('songs with a moving video get a third of the cards, not lost among many with only an album cover', () => {
+    const many = Array.from({ length: 12 }, (_, n) => makeSong(`s${n}`, Array.from({ length: 10 }, (_, k) => ({ w: [1000 * (n + 1) + 2 * k, 1000 * (n + 1) + 2 * k + 1] }))));
+    const video = many.map((song) => song.slug);
+    const share = (moving?: string[]) => buildFeed(many, () => 'new', { seed: 4, count: 36, video, moving }).filter((c) => c.slug === 's0' || c.slug === 's1').length / 36;
+    expect(share()).toBeLessThan(0.25);
+    expect(share(['s0', 's1'])).toBeGreaterThanOrEqual(0.3);
+    expect(share(['s0', 's1'])).toBeLessThan(0.45);
+    // none, or nearly all of them: the order stays as it is
+    const slugs = (moving?: string[]) => buildFeed(many, () => 'new', { seed: 4, count: 36, video, moving }).map((c) => c.slug);
+    expect(slugs([])).toEqual(slugs());
+    expect(slugs(video.slice(1))).toEqual(slugs());
   });
 
   it('a missed word comes back as a meaning question, and the song keeps its 3 to 1 preference', () => {

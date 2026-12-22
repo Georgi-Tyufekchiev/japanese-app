@@ -136,6 +136,29 @@ describeIfBuilt('songImport', () => {
     expect(await songImport.loadReelSong(999)).toBeNull();
   });
 
+  it('leaves out the file\'s own offset tag, and keeps what the learner set under it', async () => {
+    getSongLyrics.mockResolvedValue(lyrics({ id: 88, synced: `[offset:-1500]\n${INVENTED_LRC}` }));
+    const id = await songImport.importSong(88, at);
+    expect((await songImport.loadReelSong(id)).lines[0].tMs).toBe(1000);
+    // Lines stored while the tag was followed came at 2500: with a shift of 400 the learner heard them at 2900.
+    await songs.setSongLines(id, '[]', 'f2|10|an older build');
+    await songs.setSongOffset(id, 400);
+    const redone = await songImport.loadReelSong(id);
+    expect(redone.lines[0].tMs + redone.offsetMs).toBe(2900);
+    expect((await songs.getSong(id)).offsetMs).toBe(redone.offsetMs);
+    // once only
+    expect((await songImport.loadReelSong(id)).offsetMs).toBe(redone.offsetMs);
+  });
+
+  it('gives the readings of a spelling the dictionary only has in another form', async () => {
+    const [{ pieces }] = await breakdown.breakDownTexts(['想い出を歌う']);
+    expect(pieces[0].furigana).toEqual([
+      { text: '想', reading: 'おも' },
+      { text: 'い' },
+      { text: '出', reading: 'で' },
+    ]);
+  });
+
   it('falls back to plain lyrics (no times)', async () => {
     getSongLyrics.mockResolvedValue(lyrics({ id: 77, synced: null, plain: INVENTED_PLAIN }));
     const id = await songImport.importSong(77, at);

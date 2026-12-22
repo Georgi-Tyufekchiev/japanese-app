@@ -210,7 +210,7 @@ describe('Gap game start', () => {
     expect(texts(root)).toContain('Pick the Japanese for the meaning');
     await press(root, 'Mix');
     expect(deviceState.setGapMode).toHaveBeenCalledWith('mix');
-    expect(texts(root)).toContain('Read, Meaning and Listen in turn');
+    expect(texts(root)).toContain('Gaps, line building and line meanings');
     await press(root, 'All');
     expect(deviceState.setGapLevel).toHaveBeenCalledWith('all');
     expect(all(root, (n) => n.props.accessibilityRole === 'radio' && n.props.accessibilityLabel?.startsWith('Night Video') && n.props.accessibilityState?.checked).length).toBe(1);

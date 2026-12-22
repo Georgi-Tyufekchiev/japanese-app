@@ -145,6 +145,9 @@ meaning). No furigana in the widget (SwiftUI has no ruby): the marked word's rea
   bump), filled by `buildWidgetSnapshot` for each day. Tests on the pure part.
 - **D2, widgets** (SwiftUI, `KanjiWidgets.swift`): `SentenceOfTheDay` and `LyricOfTheDay` in the bundle, the sizes
   above, links in `routes.test.ts`. Only the installed app can show them.
+- **Today, second look (22 Dec 2026):** two sections, "Sentence of the day" and "Lyric of the day", drawn alike: furigana, the
+  marked word and its meaning under the line, the English, no underlines; the lyric adds a Play button. The lyric prefers a
+  line that is mostly Japanese (`lyricPool`).
 - **D3, Today card + Reels `at`**: one quiet card on Today under the kanji of the day with the two rows (furigana on
   every kanji, tap a word for its meaning, Hear for the sentence via `utils/speech.ts`, the lyric row opens Reels at
   the line); `app/reels.tsx` takes `line` (or `at`) and the session starts on that line's card (`utils/reelsStart.ts`).
