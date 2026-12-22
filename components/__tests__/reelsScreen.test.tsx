@@ -1040,6 +1040,84 @@ describe('Reels timing and insets', () => {
   });
 });
 
+describe('Reels unsure timing', () => {
+  const heardAt = (cards: readonly FeedCard[], from: number) => cards.flatMap((c, n) => (n >= from && c.type !== 'line' && c.kind === 'hear' ? [n] : []));
+  async function onBig() {
+    setKnowledge(bigIds.map((id) => [id, 'learning']));
+    songImport.loadReelSong.mockResolvedValue(bigSong(VIDEO));
+    const root = await mount({ songId: 1 });
+    await act(async () => web(root).props.onLoadEnd());
+    return root;
+  }
+  const title = (root: { container: TestInstance }) => {
+    const groups = all(root, (n) => /^(Which word did you hear\?|What does this mean\?)/.test(String(n.props.accessibilityLabel ?? '')));
+    return String(groups[groups.length - 1].props.accessibilityLabel);
+  };
+
+  it('when the length arrives, the current and later hearing cards become meaning questions; an answered one stays', async () => {
+    const root = await onBig();
+    await scrollTo(root, 4);
+    const answered = dataOf(root)[4] as QuizCard;
+    expect(answered.kind).toBe('hear');
+    await act(async () => choiceNamed(root, answered.answerPiece.surface).props.onClick(CLICK));
+    await scrollTo(root, 6);
+    const before = dataOf(root);
+    expect(title(root)).toContain('Which word did you hear?');
+    expect(heardAt(before, 6).length).toBeGreaterThan(1);
+
+    await send(root, { t: 'duration', sec: 260 }); // the song is 200 s: too long to shift, unsure
+    const after = dataOf(root);
+    expect(after).toHaveLength(before.length);
+    expect(after[4]).toBe(answered);
+    expect(after.map((c) => c.key)).toEqual(before.map((c) => c.key));
+    expect(heardAt(after, 6)).toEqual([]);
+    const now6 = after[6];
+    if (now6.type !== 'remember') throw new Error('expected a Remember card');
+    expect(now6.answerPiece).toBe((before[6] as QuizCard).answerPiece);
+    // the card on screen is drawn again
+    expect(title(root)).toContain('What does this mean?');
+    expect(choiceNamed(root, gloss(now6.answerPiece.gloss))).toBeDefined();
+
+    // and the batches made later ask nothing by ear
+    await scrollTo(root, after.length - 2);
+    expect(dataOf(root).length).toBeGreaterThan(after.length);
+    expect(heardAt(dataOf(root), 6)).toEqual([]);
+  });
+
+  it('a card already passed stays as it was', async () => {
+    const root = await onBig();
+    await scrollTo(root, 6);
+    const passed = dataOf(root)[4];
+    await send(root, { t: 'duration', sec: 210 });
+    expect(dataOf(root)[4]).toBe(passed);
+    expect(heardAt(dataOf(root), 6)).toEqual([]);
+  });
+
+  it('a length within 1.5 s changes nothing and offers no "Timing is right"', async () => {
+    const root = await onBig();
+    const before = dataOf(root);
+    await send(root, { t: 'duration', sec: 201 });
+    expect(dataOf(root)).toBe(before);
+    await press(root, 'Timing');
+    expect(texts(root)).not.toContain('Timing is right');
+  });
+
+  it('"Timing is right" stores the offset in use, closes the sheet and is not offered again', async () => {
+    const root = await mount({ songId: 1 });
+    await act(async () => web(root).props.onLoadEnd());
+    await send(root, { t: 'duration', sec: 42 }); // 12 s longer: shifted by a guess
+    await press(root, 'Timing');
+    expect(texts(root)).toContain('+12.0 s');
+    await press(root, 'Timing is right');
+    await flush();
+    expect(songs.setSongOffset).toHaveBeenCalledWith(1, 12_000);
+    expect(texts(root)).not.toContain('This line is now');
+    await press(root, 'Timing');
+    expect(texts(root)).toContain('This line is now');
+    expect(texts(root)).not.toContain('Timing is right');
+  });
+});
+
 describe('Reels translation (EN)', () => {
   const credit = 'Translation: LyricsTranslate';
   const translationOf = (lineIndexes: number[], source: 'lyricstranslate' | 'paste' = 'lyricstranslate') => ({

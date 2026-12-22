@@ -16,6 +16,7 @@ import {
   reelClip,
   sweepFractionAt,
   sweepNeedsSync,
+  timingUnsure,
   type PlayEvent,
   type PlayState,
   type ReelClip,
@@ -111,6 +112,25 @@ function run(events: PlayEvent[], from: PlayState = IDLE_PLAY) {
 
 const start = (now: number, fresh = true): PlayEvent => ({ type: 'start', now, fresh });
 const time = (ms: number, now: number): PlayEvent => ({ type: 'time', ms, now, clip });
+
+describe('timingUnsure', () => {
+  it('is never unsure with a stored offset (0 included) or an unknown video length', () => {
+    expect(timingUnsure(0, 260, 200)).toBe(false);
+    expect(timingUnsure(1500, 260, 200)).toBe(false);
+    for (const sec of [null, undefined, 0]) expect(timingUnsure(null, sec, 200)).toBe(false);
+  });
+
+  it('is unsure from 1.5 s of difference, longer or shorter, however large', () => {
+    expect(timingUnsure(null, 201.4, 200)).toBe(false);
+    expect(timingUnsure(null, 198.6, 200)).toBe(false);
+    expect(timingUnsure(null, 201.5, 200)).toBe(true);
+    expect(timingUnsure(undefined, 198.5, 200)).toBe(true);
+    expect(timingUnsure(null, 201.6, 200.1)).toBe(true); // 1.5 exactly, whatever the floats say
+    expect(timingUnsure(null, 212, 200)).toBe(true); // shifted by a guess
+    expect(timingUnsure(null, 260, 200)).toBe(true); // too long to shift: 0 is used
+    expect(timingUnsure(null, 140, 200)).toBe(true);
+  });
+});
 
 describe('playStep: swipe, seek, play, clip end, pause', () => {
   it('waits in seeking until the player really plays inside the clip', () => {

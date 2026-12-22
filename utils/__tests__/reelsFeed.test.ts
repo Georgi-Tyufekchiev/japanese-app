@@ -742,3 +742,37 @@ describe('card memory (docs/songs.md 13.1)', () => {
     expect(sig(c)).not.toEqual(sig(a));
   });
 });
+
+describe('songs whose timing is unsure (no hearing cards)', () => {
+  // Invented: two songs of different words, every word twice, so quiz and Remember cards can come.
+  const songOf = (slug: string, base: number): FeedSong => makeSong(slug, Array.from({ length: 24 }, (_, i) => ({ w: [base + i, base + ((i + 1) % 24)] })));
+  const a = songOf('a', 100);
+  const b = songOf('b', 200);
+  const learning: Knowledge = () => 'learning';
+  const questions = (cards: readonly FeedCard[], slug: string) => cards.flatMap((c) => (c.type !== 'line' && c.slug === slug ? [c] : []));
+
+  it('a song that may not be heard gets meaning quizzes and meaning Remember cards only', () => {
+    const cards = buildFeed([a], learning, { seed: 4, count: 70, video: ['a'], hearing: [] });
+    const asked = questions(cards, 'a');
+    expect(asked.filter((c) => c.type === 'quiz').length).toBeGreaterThan(0);
+    expect(asked.filter((c) => c.type === 'remember').length).toBeGreaterThan(0);
+    expect(asked.every((c) => c.kind === 'meaning')).toBe(true);
+  });
+
+  it('the other songs keep their hearing cards; without the list every song with a video may', () => {
+    const cards = buildFeed([a, b], learning, { seed: 4, count: 140, video: ['a', 'b'], hearing: ['b'] });
+    expect(questions(cards, 'a').some((c) => c.kind === 'hear')).toBe(false);
+    expect(questions(cards, 'a').length).toBeGreaterThan(0);
+    expect(questions(cards, 'b').some((c) => c.kind === 'hear')).toBe(true);
+    const all = buildFeed([a, b], learning, { seed: 4, count: 140, video: ['a', 'b'] });
+    expect(questions(all, 'a').some((c) => c.kind === 'hear')).toBe(true);
+  });
+
+  it('a missed word comes back as a meaning question, and the song keeps its 3 to 1 preference', () => {
+    const cards = buildFeed([a], learning, { seed: 4, count: 10, video: ['a'], hearing: [], missedFirst: [105] });
+    const first = questions(cards, 'a').find((c) => c.type === 'quiz');
+    expect(first).toMatchObject({ kind: 'meaning', answerPiece: { wordId: 105 } });
+    const mixed = buildFeed([a, b], learning, { seed: 4, count: 40, video: ['a'], hearing: [] });
+    expect(mixed.filter((c) => c.slug === 'a').length).toBeGreaterThan(mixed.filter((c) => c.slug === 'b').length * 2);
+  });
+});

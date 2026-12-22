@@ -1,5 +1,5 @@
-import { playable } from './reelsQuiz';
-import { createState, nextCards, shuffle, type FeedCard, type FeedState, type Knowledge, type SongsInput } from './reelsFeed';
+import { playable, quizUsable, type QuestionCard } from './reelsQuiz';
+import { createState, glossChoices, glossPieces, nextCards, shuffle, type FeedCard, type FeedState, type Knowledge, type SongsInput } from './reelsFeed';
 import { LAST_KEYS, returnSlot, startQuizWords, type GroupSeen, type WordQuiz } from './reelsMemory';
 
 /**
@@ -25,6 +25,8 @@ export interface SessionInputs {
   knowledge: Knowledge;
   /** The ids (as slugs) of the songs that have a video. */
   video: readonly string[];
+  /** Of those, the songs that may get hearing cards; all of `video` when omitted. */
+  hearing?: readonly string[];
   /** wordId -> the key of the line it was saved from. */
   savedFrom: Readonly<Record<number, string>>;
   /** The last 20 group keys of the previous session (`lastKeysOf`), oldest first: they stay away at the start. */
@@ -40,6 +42,7 @@ export function startSession(songs: SongsInput, inputs: SessionInputs, seed: num
     seed: seed >>> 0 || 1,
     count: 30,
     video: inputs.video,
+    hearing: inputs.hearing,
     savedFrom: inputs.savedFrom,
     review: {},
     recent: inputs.lastKeys ?? [],
@@ -56,6 +59,7 @@ export function moreCards(session: FeedSession, inputs: SessionInputs): FeedSess
     ...session.state,
     knowledge: inputs.knowledge,
     video: inputs.video,
+    hearing: inputs.hearing,
     savedFrom: inputs.savedFrom,
     groupSeen: inputs.groupSeen ?? session.state.groupSeen,
     wordQuiz: inputs.wordQuiz ?? session.state.wordQuiz,
@@ -68,6 +72,37 @@ export function moreCards(session: FeedSession, inputs: SessionInputs): FeedSess
     added.push(...next.cards.map(playable));
   }
   return { state, cards: [...session.cards, ...added] };
+}
+
+/** A hearing question asked as a meaning question on the same word; the plain line when no valid choices can be made. */
+function withoutSound(card: QuestionCard, songs: SongsInput, rand: () => number): FeedCard {
+  const song = Object.values(songs).find((s) => s?.slug === card.slug);
+  const choices = song ? glossChoices(card.answerPiece, glossPieces(song), rand) : null;
+  if (choices) {
+    const meaning: QuestionCard = { ...card, kind: 'meaning', choices };
+    if (quizUsable(meaning)) return meaning;
+  }
+  return { type: 'line', slug: card.slug, line: card.line, key: card.key };
+}
+
+/**
+ * The session without the hearing cards of the songs in `unsure`, from the card at `from` on: each is replaced in its place
+ * (same length, same key), except the ones already answered. Unchanged (the same object) when there is none to replace.
+ */
+export function replaceHearing(
+  session: FeedSession,
+  from: number,
+  unsure: ReadonlySet<string>,
+  answered: (card: FeedCard) => boolean,
+  rand: () => number,
+): FeedSession {
+  let changed = false;
+  const cards = session.cards.map((card, n) => {
+    if (n < from || card.type === 'line' || card.kind !== 'hear' || !unsure.has(card.slug) || answered(card)) return card;
+    changed = true;
+    return withoutSound(card, session.state.songs, rand);
+  });
+  return changed ? { ...session, cards } : session;
 }
 
 /** Is the learner near enough to the end of the list that more cards should be made? */

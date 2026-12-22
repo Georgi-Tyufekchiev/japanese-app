@@ -421,6 +421,11 @@ end, groups seen when a card shows, the word's quiz result at the first answer).
 
 These go into 2.28.0 (not yet pushed) with the gap game.
 
+**Unsure timing** (22 Dec 2026): a song with no stored offset whose video is 1.5 s or more longer or shorter than the song
+(`timingUnsure`, `utils/reelsPlay.ts`) gets no hearing question: its words are asked by meaning. The length arrives when the
+video loads; unanswered hearing cards from the card on screen are then replaced in place (meaning, else the plain line).
+The Timing sheet offers **Timing is right**, which stores the offset in use; hearing returns from the next batch.
+
 ## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)
 
 The learner wants a translation of the whole line next to the word glosses ("songs can be abstract"), from the human
