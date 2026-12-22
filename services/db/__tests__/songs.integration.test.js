@@ -49,6 +49,14 @@ describeIfBuilt('songs', () => {
     expect((await songs.getSong(id)).offsetMs).toBe(0);
     await songs.setSongOffset(id, null);
     expect((await songs.getSong(id)).offsetMs).toBeNull();
+    // another shift from a line on; it belongs to the video it was set for
+    const marks = [{ fromMs: 60000, offsetMs: -1600 }];
+    await songs.setSongVideo(id, 'abcDEF12345');
+    await songs.setSongOffsetMarks(id, marks);
+    await songs.setSongVideo(id, 'abcDEF12345');
+    expect((await songs.getSong(id)).offsetMarks).toEqual(marks);
+    await songs.setSongVideo(id, 'zzzDEF12345');
+    expect((await songs.getSong(id)).offsetMarks).toEqual([]);
 
     await songs.deleteSong(id);
     expect(await songs.getSong(id)).toBeNull();

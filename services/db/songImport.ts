@@ -2,6 +2,7 @@ import { getSongLyrics } from '@/services/lrclib';
 import type { Word } from '@/types/kanji';
 import { findPattern, patternsInLine } from '@/utils/grammarPatterns';
 import type { FeedLine, FeedSong, FuriganaPart, SongPiece } from '@/utils/reelsFeed';
+import type { OffsetMark } from '@/utils/songTiming';
 import { songLinesFromLrc, type SongLine } from '@/utils/songLines';
 import type { Piece } from '@/utils/sentence';
 
@@ -182,6 +183,8 @@ export interface ReelSong extends FeedSong {
   videoId: string | null;
   /** The learner's stored offset; null: never set. */
   offsetMs: number | null;
+  /** Other shifts from some line on (`utils/songTiming.ts`). */
+  offsetMarks?: readonly OffsetMark[];
   listId: number | null;
   lines: readonly FeedLine[];
 }
@@ -209,6 +212,7 @@ const toReelSong = (song: Song, lines: readonly FeedLine[]): ReelSong => ({
   synced: song.synced,
   videoId: song.videoId,
   offsetMs: song.offsetMs,
+  offsetMarks: song.offsetMarks,
   listId: song.listId,
   lines,
 });

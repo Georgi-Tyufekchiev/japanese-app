@@ -1,5 +1,6 @@
 import { clipSpan, lineSpan, type FeedCard, type FeedLine, type LineCard } from './reelsFeed';
 import type { FeedSession } from './reelsSession';
+import { offsetAt, type SongOffset } from './songTiming';
 
 /**
  * Where a Reels session starts when it is opened from a saved line (the Lyric of the day, `/reels?songId=N&at=ms`).
@@ -12,10 +13,11 @@ import type { FeedSession } from './reelsSession';
 /** A saved time may be off by this much (the offset is stored in tenths of a second, the lead-in is fixed). */
 const SLACK_MS = 500;
 
-/** The time Reels would keep for line `i`: the clip's start on the video clock (`videoOffsetMs` set), else the line's time. */
-export function savedStartMs(lines: readonly FeedLine[], i: number, videoOffsetMs: number | null): number | null {
-  if (videoOffsetMs !== null) {
-    return clipSpan(lines, i, videoOffsetMs)?.startMs ?? null;
+/** The time Reels would keep for line `i`: the clip's start on the video clock (`offset` set), else the line's time. */
+export function savedStartMs(lines: readonly FeedLine[], i: number, offset: SongOffset | number | null): number | null {
+  if (offset !== null) {
+    const ms = typeof offset === 'number' ? offset : offsetAt(offset, lines[i]?.tMs ?? 0);
+    return clipSpan(lines, i, ms)?.startMs ?? null;
   }
   return lineSpan(lines, i)?.startMs ?? null;
 }
@@ -25,13 +27,13 @@ export function savedStartMs(lines: readonly FeedLine[], i: number, videoOffsetM
  * whose saved time is the latest at or before `at` (500 ms of slack after it); the earliest of equal ones. null when no
  * line has a time at or before it.
  */
-export function startLineAt(lines: readonly FeedLine[], at: number, videoOffsetMs: number | null): FeedLine | null {
+export function startLineAt(lines: readonly FeedLine[], at: number, offset: SongOffset | number | null): FeedLine | null {
   let best: FeedLine | null = null;
   let bestMs = -Infinity;
   lines.forEach((line, n) => {
     const idx = typeof line.i === 'number' ? line.i : n;
     if (!line.jp || (typeof line.firstIndex === 'number' ? line.firstIndex : idx) !== idx) return;
-    const ms = savedStartMs(lines, n, videoOffsetMs);
+    const ms = savedStartMs(lines, n, offset);
     if (ms === null || ms > at + SLACK_MS) return;
     if (ms > bestMs) {
       best = line;

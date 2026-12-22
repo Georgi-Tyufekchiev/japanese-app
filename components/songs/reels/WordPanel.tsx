@@ -1,17 +1,18 @@
-import { Check, ChevronDown, Play } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Check, ChevronDown, Play, X } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { SongPiece, WordKnowledge } from '@/utils/reelsFeed';
-import { placeBubble, type Rect, type Size } from '@/utils/reelsView';
 import type { WordEnding } from '@/utils/songEndings';
 
-import { RAIL_ZONE, R, Scrim } from './palette';
+import { R, Scrim } from './palette';
 import { Pips } from './Pips';
 
-interface WordBubbleProps {
+const ENTER_MS = 220; // with the line moving up (ReelCard)
+
+interface WordPanelProps {
   piece: SongPiece;
   /** The word's form and what follows it; null: sung as the dictionary has it, with nothing after. */
   ending: WordEnding | null;
@@ -20,31 +21,33 @@ interface WordBubbleProps {
   pips: number;
   /** The three pips just filled: they pulse. */
   pulse?: boolean;
-  reduceMotion?: boolean;
-  /** The word's place on the screen (window coordinates). */
-  anchor: Rect;
-  screen: Size;
-  topInset: number;
+  reduceMotion: boolean;
   bottomInset: number;
+  /** Its height, so the card can move the line up out of its way. */
+  onHeight: (height: number) => void;
   onSave: () => void;
   /** Where Save puts the word; null for the song's list (the default, not spelled out). */
   saveName: string | null;
   onChooseList: () => void;
   onHear: () => void;
   onKnow: () => void;
+  onClose: () => void;
 }
 
 /**
- * The bubble over a tapped word: the word with furigana, its gloss, Save (or "Saved" with its three pips), Hear it and
- * "I know this". Placed above the word (below when there is no room), clear of the rail.
+ * The word the learner tapped, in a panel along the bottom (as the comments of a reel): the word with furigana and Hear
+ * it, its gloss and ending, then Save (or "Saved" with its pips) beside "I know this". The line stays in sight above it,
+ * and another word of the line can be tapped while it is open.
  */
-export function WordBubble({ piece, ending, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, anchor, screen, topInset, bottomInset, onSave, onHear, onKnow }: WordBubbleProps) {
-  const [size, setSize] = useState<Size | null>(null);
-  const onLayout = (event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    setSize((prev) => (prev && prev.width === width && prev.height === height ? prev : { width, height }));
-  };
-  const spot = size ? placeBubble(anchor, size, screen, { railZone: RAIL_ZONE, topInset, bottomInset }) : null;
+export function WordPanel({ piece, ending, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, bottomInset, onHeight, onSave, onHear, onKnow, onClose }: WordPanelProps) {
+  const [slide] = useState(() => new Animated.Value(reduceMotion ? 0 : 1));
+  useEffect(() => {
+    const animation = Animated.timing(slide, { toValue: 0, duration: reduceMotion ? 0 : ENTER_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [reduceMotion, slide]);
+  const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [0, 280] });
+  const onLayout = (event: LayoutChangeEvent) => onHeight(Math.round(event.nativeEvent.layout.height));
   const parts = piece.furigana.length > 0 ? piece.furigana : [{ text: piece.surface, reading: null }];
   const anyReading = parts.some((p) => p.reading);
   const saved = knowledge === 'learning';
@@ -52,26 +55,34 @@ export function WordBubble({ piece, ending, saveName, onChooseList, knowledge, p
   const newEnding = !!ending && ending.newPatterns.length > 0;
 
   return (
-    <View
-      onLayout={onLayout}
-      style={[styles.bubble, { maxWidth: screen.width - RAIL_ZONE - 10 }, spot ? { left: spot.left, top: spot.top } : styles.measuring]}
-    >
-      <View style={styles.word} accessible accessibilityLabel={`${piece.surface}${piece.reading ? `, ${piece.reading}` : ''}`}>
-        {parts.map((part, n) => (
-          <View key={n} style={styles.unit}>
-            {anyReading ? (
-              <Text style={styles.reading} maxFontSizeMultiplier={1.2}>
-                {part.reading ?? ' '}
+    <Animated.View onLayout={onLayout} style={[styles.panel, { paddingBottom: bottomInset + Spacing.md, transform: [{ translateY }] }]}>
+      <View style={styles.head}>
+        <View style={styles.word} accessible accessibilityRole="header" accessibilityLabel={`${piece.surface}${piece.reading ? `, ${piece.reading}` : ''}`}>
+          {parts.map((part, n) => (
+            <View key={n} style={styles.unit}>
+              {anyReading ? (
+                <Text style={styles.reading} maxFontSizeMultiplier={1.2}>
+                  {part.reading ?? ' '}
+                </Text>
+              ) : null}
+              <Text style={styles.base} maxFontSizeMultiplier={1.2}>
+                {part.text}
               </Text>
-            ) : null}
-            <Text style={styles.base} maxFontSizeMultiplier={1.2}>
-              {part.text}
-            </Text>
-          </View>
-        ))}
+            </View>
+          ))}
+        </View>
+        <SquishPressable onPress={onHear} accessibilityRole="button" style={[styles.button, styles.hearButton]}>
+          <Play size={IconSize.sm} color={R.indigoText} fill={R.indigoText} />
+          <Text style={styles.hearLabel} maxFontSizeMultiplier={1.2}>
+            Hear it
+          </Text>
+        </SquishPressable>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close word" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+          <X size={IconSize.md} color={R.textSecondary} />
+        </Pressable>
       </View>
       {piece.gloss ? (
-        <Text style={styles.gloss} maxFontSizeMultiplier={1.3}>
+        <Text style={styles.gloss} numberOfLines={3} maxFontSizeMultiplier={1.3}>
           {piece.gloss}
         </Text>
       ) : null}
@@ -79,45 +90,45 @@ export function WordBubble({ piece, ending, saveName, onChooseList, knowledge, p
       {saved ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} /> : null}
       <View style={styles.actions}>
         {known ? (
-          <View style={[styles.button, styles.disabled]} accessibilityRole="text">
+          <View style={[styles.button, styles.half, styles.disabled]} accessibilityRole="text">
             <Text style={styles.disabledLabel}>{newEnding ? 'Word known · new ending' : 'Known'}</Text>
           </View>
         ) : saved ? (
-          <View style={[styles.button, styles.savedButton]} accessible accessibilityLabel="Saved" accessibilityRole="text">
+          <View style={[styles.button, styles.half, styles.savedButton]} accessible accessibilityLabel="Saved" accessibilityRole="text">
             <Check size={IconSize.sm} color={R.sageText} strokeWidth={2} />
             <Text style={styles.savedLabel}>Saved</Text>
           </View>
         ) : (
-          <View style={styles.saveGroup}>
-            <SquishPressable onPress={onSave} accessibilityRole="button" style={[styles.button, styles.saveButton]}>
-              <Text style={styles.saveLabel}>Save</Text>
-            </SquishPressable>
+          <View style={[styles.half, styles.save]}>
+            <Pressable onPress={onSave} accessibilityRole="button" style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}>
+              <Text style={styles.saveLabel} maxFontSizeMultiplier={1.2}>
+                Save
+              </Text>
+              {saveName ? (
+                <Text style={styles.saveTo} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                  to {saveName}
+                </Text>
+              ) : null}
+            </Pressable>
             <Pressable
               onPress={onChooseList}
               accessibilityRole="button"
               accessibilityLabel={`Choose where to save, now ${saveName ?? 'the song’s list'}`}
               style={({ pressed }) => [styles.choose, pressed && styles.pressed]}
             >
-              <ChevronDown size={IconSize.md} color={R.text} strokeWidth={2} />
+              <ChevronDown size={IconSize.md} color={R.onSolid} strokeWidth={2} />
             </Pressable>
           </View>
         )}
-        <SquishPressable onPress={onHear} accessibilityRole="button" style={[styles.button, styles.hearButton]}>
-          <Play size={IconSize.sm} color={R.indigoText} fill={R.indigoText} />
-          <Text style={styles.hearLabel}>Hear it</Text>
-        </SquishPressable>
         {known ? null : (
-          <Pressable onPress={onKnow} accessibilityRole="button" style={({ pressed }) => [styles.know, pressed && styles.pressed]}>
-            <Text style={styles.knowLabel}>I know this</Text>
-          </Pressable>
+          <SquishPressable onPress={onKnow} accessibilityRole="button" style={[styles.button, styles.half, styles.knowButton]}>
+            <Text style={styles.knowLabel} maxFontSizeMultiplier={1.2}>
+              I know this
+            </Text>
+          </SquishPressable>
         )}
       </View>
-      {!known && !saved && saveName ? (
-        <Text style={styles.saveTo} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-          to {saveName}
-        </Text>
-      ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -161,8 +172,7 @@ function Ending({ ending }: { ending: WordEnding }) {
 
 const styles = StyleSheet.create({
   ending: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     marginTop: Spacing.sm,
     paddingTop: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -172,7 +182,6 @@ const styles = StyleSheet.create({
   baseRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    justifyContent: 'center',
   },
   baseForm: {
     fontFamily: Fonts.uiBold,
@@ -180,7 +189,6 @@ const styles = StyleSheet.create({
     color: R.text,
   },
   endingPart: {
-    textAlign: 'center',
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
     color: R.textSecondary,
@@ -193,46 +201,35 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     color: R.amberText,
   },
-  saveGroup: {
-    flexDirection: 'row',
-    gap: Spacing.xs,
-  },
-  choose: {
-    width: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: Scrim.hairline,
-  },
-  saveTo: {
-    marginTop: Spacing.xs,
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-    color: R.textSecondary,
-  },
-  bubble: {
+  panel: {
     position: 'absolute',
-    minWidth: 200,
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.md,
-    alignItems: 'center',
-    backgroundColor: Scrim.bubble,
-    borderColor: Scrim.hairline,
-    borderWidth: 1,
-    borderRadius: Radius.lg,
-  },
-  measuring: {
     left: 0,
-    top: 0,
-    opacity: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.md,
+    backgroundColor: R.surface,
+    borderTopWidth: 1,
+    borderTopColor: Scrim.hairline,
+    borderTopLeftRadius: Radius.lg,
+    borderTopRightRadius: Radius.lg,
   },
-  word: {
+  head: {
     flexDirection: 'row',
     alignItems: 'flex-end',
+    gap: Spacing.sm,
+  },
+  close: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
     justifyContent: 'center',
+  },
+  word: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
   },
   unit: {
     alignItems: 'center',
@@ -250,28 +247,57 @@ const styles = StyleSheet.create({
     color: R.text,
   },
   gloss: {
-    marginTop: 2,
-    textAlign: 'center',
+    marginTop: Spacing.xs,
     fontFamily: Fonts.ui,
     fontSize: Type.md,
+    lineHeight: 21,
     color: R.text,
   },
   actions: {
-    alignSelf: 'stretch',
-    marginTop: Spacing.sm,
+    flexDirection: 'row',
+    marginTop: Spacing.md,
     gap: Spacing.sm,
+  },
+  half: {
+    flex: 1,
   },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.pill,
   },
-  saveButton: {
+  /** One pill: Save, and where to. */
+  save: {
+    flexDirection: 'row',
+    overflow: 'hidden',
+    borderRadius: Radius.pill,
     backgroundColor: R.sageFill,
+  },
+  saveButton: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    // the words sit in the middle of the whole pill, not of what the arrow leaves
+    paddingLeft: 48,
+  },
+  saveTo: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.xs,
+    lineHeight: 16,
+    color: R.onSolid,
+  },
+  choose: {
+    width: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: Scrim.hairline,
   },
   saveLabel: {
     fontFamily: Fonts.uiBold,
@@ -279,7 +305,7 @@ const styles = StyleSheet.create({
     color: R.onSolid,
   },
   savedButton: {
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: R.sageText,
   },
   savedLabel: {
@@ -296,7 +322,7 @@ const styles = StyleSheet.create({
     color: R.textSecondary,
   },
   hearButton: {
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: R.indigoText,
   },
   hearLabel: {
@@ -304,16 +330,14 @@ const styles = StyleSheet.create({
     fontSize: Type.md,
     color: R.indigoText,
   },
-  know: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
+  knowButton: {
+    borderWidth: 1.5,
+    borderColor: R.border,
   },
   knowLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-    color: R.textSecondary,
-    textDecorationLine: 'underline',
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.md,
+    color: R.text,
   },
   pressed: {
     opacity: PRESSED_OPACITY,

@@ -245,7 +245,7 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
         focused={focused}
         reduceMotion={reduceMotion}
         onExit={() => (autoPlay ? onBack() : setPlaying(false))}
-        onOffset={(id, offsetMs) => setSongs((list) => list.map((s) => (s.songId === id ? { ...s, offsetMs } : s)))}
+        onOffset={(id, offsetMs, offsetMarks) => setSongs((list) => list.map((s) => (s.songId === id ? { ...s, offsetMs, offsetMarks } : s)))}
       />
     );
   }

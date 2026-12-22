@@ -95,6 +95,9 @@ export async function findLyricsTranslateSongs(artist: string, title: string, pr
     .map((c) => ({ title: c.title, url: c.item.url, japanese: c.japanese, score: c.score }));
 }
 
+/** The full address of a song page the starter list knows by its path. */
+export const songPageUrl = (path: string): string => `${SITE}${path}`;
+
 /** The English translations of a song page, the site's default first. Throws 'no-translation' when it lists none. */
 export async function getTranslationLinks(songUrl: string, options: LyricsTranslateOptions = {}): Promise<TranslationLink[]> {
   const links = translationLinks(await getPage(songUrl, options));

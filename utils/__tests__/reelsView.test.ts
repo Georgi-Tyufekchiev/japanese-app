@@ -3,15 +3,18 @@ import {
   SWEEP_DIM,
   VIDEO_OVERSCAN,
   coverFrame,
+  coverSquare,
   glossLabel,
   hashOf,
   hslToHex,
   lineStatus,
+  lineClusters,
+  lineFontSize,
   lyricFontSize,
   newWordIds,
   pieceBrightness,
   pieceWindows,
-  placeBubble,
+  posterLargeUrl,
   posterFrame,
   posterUrl,
   songTitleOnly,
@@ -30,38 +33,6 @@ const piece = (id: number | null, kind: SongPiece['kind'] = 'word', surface = `�
 });
 const line = (pieces: SongPiece[]): FeedLine => ({ i: 0, tMs: 0, text: 'invented', jp: true, repeat: 1, firstIndex: 0, pieces });
 const known = (entries: [number, WordKnowledge][]) => new Map(entries);
-
-describe('placeBubble', () => {
-  const screen = { width: 390, height: 844 };
-  const bubble = { width: 220, height: 180 };
-
-  it('sits above the word, centred on it', () => {
-    const spot = placeBubble({ x: 100, y: 500, width: 60, height: 40 }, bubble, screen);
-    expect(spot.placement).toBe('above');
-    expect(spot.left).toBe(100 + 30 - 110);
-    expect(spot.top).toBe(500 - 180 - 12);
-  });
-
-  it('goes below when there is no room above', () => {
-    const spot = placeBubble({ x: 100, y: 60, width: 60, height: 40 }, bubble, screen);
-    expect(spot.placement).toBe('below');
-    expect(spot.top).toBe(60 + 40 + 12);
-  });
-
-  it('keeps clear of the rail on the right and of the left edge', () => {
-    const right = placeBubble({ x: 330, y: 500, width: 40, height: 40 }, bubble, screen);
-    expect(right.left + bubble.width).toBeLessThanOrEqual(screen.width - 72);
-    const left = placeBubble({ x: 0, y: 500, width: 20, height: 40 }, bubble, screen);
-    expect(left.left).toBe(10);
-  });
-
-  it('stays inside the screen vertically, under the top inset', () => {
-    const spot = placeBubble({ x: 100, y: 30, width: 60, height: 40 }, bubble, screen, { topInset: 100 });
-    expect(spot.top).toBeGreaterThanOrEqual(100);
-    const low = placeBubble({ x: 100, y: 840, width: 60, height: 40 }, { width: 220, height: 300 }, screen);
-    expect(low.top + 300).toBeLessThanOrEqual(screen.height);
-  });
-});
 
 describe('the karaoke sweep', () => {
   it('gives each piece a window in proportion to its letters, end to end', () => {
@@ -164,5 +135,42 @@ describe('the cover', () => {
     expect(p.width).toBeCloseTo(v.width);
     expect(p.y + p.height / 2).toBeCloseTo(422);
     expect(posterUrl('dQw4w9WgXcQ')).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+  });
+});
+
+describe('coverSquare', () => {
+  it('puts the middle square of both thumbnails over the square', () => {
+    const { small, large } = coverSquare(270);
+    // the large one is the 16:9 picture itself; the small one has it in the middle 75% of its height
+    expect(large).toEqual({ x: -105, y: 0, width: 480, height: 270 });
+    expect(small).toEqual({ x: -105, y: -45, width: 480, height: 360 });
+    expect(posterLargeUrl('dQw4w9WgXcQ')).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg');
+  });
+});
+
+describe('lineClusters', () => {
+  const p = (surface: string, kind: 'word' | 'grammar' | 'unknown' | 'punct' = 'word') => ({ surface, reading: null, kind, wordId: null, gloss: null, furigana: [] });
+  const shown = (pieces: ReturnType<typeof p>[]) => lineClusters(pieces).map((c) => c.pieces.map((n) => pieces[n].surface).join('') + (c.space ? '_' : ''));
+
+  it('breaks between Japanese words, and turns a space into a gap after the word before it', () => {
+    expect(shown([p('月'), p('の', 'grammar'), p('光'), p(' ', 'punct'), p('go', 'unknown'), p('　', 'punct'), p('on', 'unknown')])).toEqual(['月', 'の', '光_', 'go_', 'on']);
+  });
+
+  it('keeps an English word with its apostrophe, and marks with their word', () => {
+    expect(shown([p('can', 'unknown'), p("'", 'punct'), p('t', 'unknown'), p(' ', 'punct'), p('stop', 'unknown'), p(',', 'punct'), p(' ', 'punct'), p('(', 'punct'), p('止める'), p(')', 'punct')])).toEqual(["can't_", 'stop,_', '(止める)']);
+  });
+
+  it('a line that starts with a space has no gap before it', () => {
+    expect(shown([p(' ', 'punct'), p('空')])).toEqual(['空']);
+    expect(lineClusters([])).toEqual([]);
+  });
+});
+
+describe('lineFontSize', () => {
+  it('sings a short line large and steps a long one down, never under 22', () => {
+    expect(lineFontSize(390, 6)).toBe(33);
+    expect(lineFontSize(390, 18)).toBe(29);
+    expect(lineFontSize(390, 40)).toBe(25);
+    expect(lineFontSize(320, 40)).toBe(22);
   });
 });

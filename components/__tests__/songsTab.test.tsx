@@ -56,7 +56,7 @@ jest.mock('@/services/db/songs', () => ({ listSongs: jest.fn(), deleteSong: jest
 jest.mock('@/services/db/songImport', () => ({ loadReelSong: jest.fn(), importSong: jest.fn() }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
-jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), getSongTranslation: jest.fn() }));
+jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), songsWithGaps: jest.fn(() => Promise.resolve(new Set())), getSongTranslation: jest.fn() }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
 jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn(), listTranslationOptions: jest.fn(), pasteTranslationForSong: jest.fn() }));
 jest.mock('@/services/songStarter', () => ({ loadStarter: jest.fn(), correctStarterNames: jest.fn(() => Promise.resolve()) }));
@@ -104,7 +104,7 @@ const song = (over: Partial<Song>): Song => ({
   linesJson: null,
   dictVersion: null,
   videoId: 'dQw4w9WgXcQ',
-  offsetMs: null,
+  offsetMs: null, offsetMarks: [],
   listId: null,
   addedAt: '2026-12-21T00:00:00.000Z',
   ...over,
@@ -117,7 +117,7 @@ const starter: StarterList = {
     {
       title: 'Invented Album',
       year: 2021,
-      tracks: [{ n: 1, artist: 'TWICE', title: 'Alpha', lrclibId: 101, synced: true, durationSec: 200, videoId: null, videoKind: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' }],
+      tracks: [{ n: 1, artist: 'TWICE', title: 'Alpha', lrclibId: 101, synced: true, durationSec: 200, videoId: null, videoKind: null, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' }],
     },
   ],
 };

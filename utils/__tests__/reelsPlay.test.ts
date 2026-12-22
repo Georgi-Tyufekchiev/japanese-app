@@ -166,6 +166,20 @@ describe('playStep: swipe, seek, play, clip end, pause', () => {
     expect(fresh.meets).toBe(1);
   });
 
+  it('with loop it goes round: no pause, one meet, the picture stays, and the old end reported late says nothing', () => {
+    const loop = (ms: number, now: number): PlayEvent => ({ type: 'time', ms, now, clip, loop: true });
+    const playing = run([{ type: 'state', state: 'playing' }, start(0), loop(20_300, 800)]).state;
+    const round = playStep(playing, { type: 'time', ms: 24_050, now: 4600, clip, loop: true });
+    expect(round).toMatchObject({ pause: false, meet: true, again: true });
+    expect(posterGone(round.state)).toBe(true);
+    const late = playStep(round.state, { type: 'time', ms: 24_060, now: 4700, clip, loop: true });
+    expect(late).toEqual({ state: round.state, pause: false, meet: false });
+    const second = playStep(round.state, { type: 'time', ms: 24_050, now: 8700, clip, loop: true });
+    expect(second).toMatchObject({ meet: false, again: true });
+    // the learner opened a word meanwhile: this round is the last
+    expect(playStep(round.state, { type: 'time', ms: 24_050, now: 8700, clip })).toMatchObject({ pause: true, meet: false, state: { phase: 'ended' } });
+  });
+
   it('a seek that has not landed (the old time past the clip end) does not end the clip', () => {
     const r = run([{ type: 'state', state: 'playing' }, start(0), time(90_000, 100), time(90_000, 900)]);
     expect(r.state.phase).toBe('seeking');

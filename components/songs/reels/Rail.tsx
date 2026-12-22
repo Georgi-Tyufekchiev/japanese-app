@@ -1,11 +1,11 @@
-import { BookMarked, Captions, Clock, Languages, ListPlus, RotateCcw, Volume2, VolumeX, type LucideIcon } from 'lucide-react-native';
+import { BookMarked, Captions, Languages, ListPlus, RotateCcw, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ElementRef, type Ref } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 
-import { Gradient } from './Gradient';
-import { R, RAIL_ZONE, TEXT_SHADOW } from './palette';
+import { R, TEXT_SHADOW } from './palette';
+import { SHARED } from './shared';
 
 /** What a ref to a Pressable holds (React Native's own type for the host node). */
 export type PressableNode = ElementRef<typeof Pressable>;
@@ -52,7 +52,7 @@ function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, re
       accessibilityState={{ disabled: !!disabled, selected: !!active }}
       style={({ pressed }) => [styles.button, disabled ? styles.off : pressed && styles.pressed]}
     >
-      <View style={styles.iconShadow}>
+      <View style={SHARED.iconShadow}>
         <Icon size={IconSize.lg} color={color} strokeWidth={2} />
       </View>
       <Text style={[styles.label, { color }]} maxFontSizeMultiplier={1.2}>
@@ -67,11 +67,13 @@ function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, re
   );
 }
 
-/** What the card on screen is: a question not answered yet has only Replay, Timing and Sound; a line (or an opened question) has them all. */
+/** What the card on screen is: a question not answered yet has only Replay; a line (or an opened question) has them all. */
 export type RailMode = 'line' | 'quiz';
 
 interface RailProps {
   mode: RailMode;
+  /** The word panel is open over it. */
+  hidden: boolean;
   bottomInset: number;
   explain: boolean;
   onExplain: () => void;
@@ -89,98 +91,77 @@ interface RailProps {
   saveAllDisabled: boolean;
   onSaveAll: () => void;
   onReplay: () => void;
-  onTiming: () => void;
-  muted: boolean;
-  onSound: () => void;
   reduceMotion: boolean;
 }
 
-/** The right-hand column of buttons: white icons with a shadow, over a dark scrim on the right edge. */
+/** The right-hand column of buttons: what you do with this line, white over the picture. The screen's settings are under the gear. */
 export function Rail(props: RailProps) {
   return (
-    <>
-      <Gradient
-        id="rail-scrim"
-        from={[0, 0]}
-        to={[1, 0]}
-        stops={[
-          // Dark enough under the labels that white, amber and sage stay readable over a white frame.
-          { offset: 0, color: '#000000', opacity: 0 },
-          { offset: 0.35, color: '#000000', opacity: 0.62 },
-          { offset: 1, color: '#000000', opacity: 0.72 },
-        ]}
-        style={styles.scrim}
-      />
-      <View style={[styles.rail, { bottom: props.bottomInset + 76 }]} pointerEvents="box-none">
-        {props.mode !== 'quiz' ? (
-          <>
+    <View
+      style={[styles.rail, { bottom: props.bottomInset + Spacing.md }, props.hidden && styles.hidden]}
+      pointerEvents={props.hidden ? 'none' : 'box-none'}
+      accessibilityElementsHidden={props.hidden}
+      importantForAccessibility={props.hidden ? 'no-hide-descendants' : 'auto'}
+    >
+      {props.mode !== 'quiz' ? (
+        <>
+          <RailButton
+            Icon={BookMarked}
+            label="Words"
+            onPress={props.onWords}
+            badge={props.wordsCount}
+            bumpKey={props.wordsBump}
+            reduceMotion={props.reduceMotion}
+            buttonRef={props.wordsRef}
+            accessibilityLabel={props.wordsCount > 0 ? `Words, ${props.wordsCount} saved` : 'Words'}
+          />
+          <RailButton
+            Icon={ListPlus}
+            label={props.savedAll ? 'Saved all' : 'Save all'}
+            onPress={props.onSaveAll}
+            disabled={props.saveAllDisabled}
+            tint={props.savedAll ? R.sageText : undefined}
+            accessibilityLabel={props.savedAll ? 'Saved all, tap to take back' : 'Save all new words'}
+          />
+          <RailButton
+            Icon={Languages}
+            label="Explain"
+            onPress={props.onExplain}
+            active={props.explain}
+            accessibilityLabel={props.explain ? 'Explain, on' : 'Explain'}
+          />
+          {props.hasTranslation ? (
             <RailButton
-              Icon={Languages}
-              label="Explain"
-              onPress={props.onExplain}
-              active={props.explain}
-              accessibilityLabel={props.explain ? 'Explain, on' : 'Explain'}
+              Icon={Captions}
+              label="EN"
+              onPress={props.onTranslation}
+              active={props.translation}
+              accessibilityLabel={props.translation ? 'English translation, on' : 'English translation, off'}
             />
-            {props.hasTranslation ? (
-              <RailButton
-                Icon={Captions}
-                label="EN"
-                onPress={props.onTranslation}
-                active={props.translation}
-                accessibilityLabel={props.translation ? 'English translation, on' : 'English translation, off'}
-              />
-            ) : null}
-            <RailButton
-              Icon={BookMarked}
-              label="Words"
-              onPress={props.onWords}
-              badge={props.wordsCount}
-              bumpKey={props.wordsBump}
-              reduceMotion={props.reduceMotion}
-              buttonRef={props.wordsRef}
-              accessibilityLabel={props.wordsCount > 0 ? `Words, ${props.wordsCount} saved` : 'Words'}
-            />
-            <RailButton
-              Icon={ListPlus}
-              label={props.savedAll ? 'Saved all' : 'Save all'}
-              onPress={props.onSaveAll}
-              active={false}
-              disabled={props.saveAllDisabled}
-              tint={props.savedAll ? R.sageText : undefined}
-              accessibilityLabel={props.savedAll ? 'Saved all, tap to take back' : 'Save all new words'}
-            />
-          </>
-        ) : null}
-        <RailButton Icon={RotateCcw} label="Replay" onPress={props.onReplay} />
-        <RailButton Icon={Clock} label="Timing" onPress={props.onTiming} />
-        <RailButton
-          Icon={props.muted ? VolumeX : Volume2}
-          label={props.muted ? 'Muted' : 'Sound'}
-          onPress={props.onSound}
-          accessibilityLabel={props.muted ? 'Sound off, tap to turn on' : 'Sound on, tap to turn off'}
-        />
-      </View>
-    </>
+          ) : null}
+        </>
+      ) : null}
+      <RailButton Icon={RotateCcw} label="Replay" onPress={props.onReplay} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scrim: {
-    left: undefined,
-    right: 0,
-    width: RAIL_ZONE + 24,
-  },
   rail: {
     position: 'absolute',
     right: Spacing.sm,
     alignItems: 'center',
     gap: Spacing.sm,
   },
+  hidden: {
+    opacity: 0,
+  },
   button: {
     alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.xs,
     minWidth: 52,
-    minHeight: 48,
+    minHeight: 52,
   },
   pressed: {
     opacity: PRESSED_OPACITY,
@@ -188,15 +169,11 @@ const styles = StyleSheet.create({
   off: {
     opacity: 0.4,
   },
-  iconShadow: {
-    shadowColor: '#000000',
-    shadowOpacity: 0.9,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
-  },
   label: {
     fontFamily: Fonts.uiBold,
     fontSize: Type.xs,
+    // room for the tails of y, p and g
+    lineHeight: 16,
     ...TEXT_SHADOW,
   },
   badge: {

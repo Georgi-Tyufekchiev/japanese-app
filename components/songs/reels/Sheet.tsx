@@ -14,7 +14,7 @@ interface SheetProps {
 }
 
 /**
- * A dark glass sheet over the bottom of the screen (Words, Timing); the scrim behind it closes it. It slides in over
+ * A dark sheet over the bottom of the screen (Words, Timing); the scrim behind it closes it. It slides in over
  * 280 ms and out over 200 (shorter), the scrim fading with it; Reduce Motion: no slide.
  */
 export function Sheet({ title, onClose, bottomInset, reduceMotion, children }: SheetProps) {
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
-    backgroundColor: Scrim.glass,
+    backgroundColor: R.surface,
     borderTopWidth: 1,
     borderTopColor: Scrim.hairline,
     borderTopLeftRadius: Radius.lg + 6,

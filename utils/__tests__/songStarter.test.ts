@@ -1,4 +1,4 @@
-import { cleanArtistName, correctedNames, itemsFromAlbums, newTrackCount, readStarter, starterNames, trackState, type StarterList } from '../songStarter';
+import { cleanArtistName, correctedNames, itemsFromAlbums, knownPages, newTrackCount, readStarter, songArt, starterNames, trackState, type StarterList } from '../songStarter';
 
 const track = (n: number, title: string, lrclibId: number | null, extra: Record<string, unknown> = {}) => ({
   n,
@@ -9,6 +9,7 @@ const track = (n: number, title: string, lrclibId: number | null, extra: Record<
   durationSec: 200,
   videoId: null,
   videoKind: null,
+  ltPath: null,
   ltEnglish: 0,
   cclPostId: null,
   alsoOn: [],
@@ -102,5 +103,57 @@ describe('names from the starter list', () => {
     expect(correctedNames({ artist: 'Someone', title: 'Song' }, undefined)).toBeNull();
     // a list entry with an empty artist leaves the stored one (without its number)
     expect(correctedNames({ artist: 'Twice (25)', title: 'Alpha' }, { artist: '', title: 'Alpha' })).toEqual({ artist: 'Twice', title: 'Alpha' });
+  });
+});
+
+describe('songArt', () => {
+  const list = readStarter({
+    version: 1,
+    albums: [
+      {
+        title: 'Invented Three',
+        year: 2023,
+        tracks: [
+          track(1, 'Clip', 301, { videoId: 'mmmmmmmmmmm', videoKind: 'mv' }),
+          track(2, 'Sound', 302, { videoId: 'sssssssssss', videoKind: 'audio' }),
+          track(3, 'Silent', 303),
+        ],
+      },
+      { title: 'Invented Four', year: 2024, tracks: [track(1, 'Alone', 401)] },
+    ],
+  });
+  const song = (title: string, videoId: string | null = null) => ({ artist: 'TWICE', title, videoId });
+
+  it('a real video plays full screen, also one the list does not know', () => {
+    expect(songArt(list, song('Clip', 'mmmmmmmmmmm'))).toEqual({ coverId: null, still: false });
+    expect(songArt(list, song('Other', 'ooooooooooo'))).toEqual({ coverId: null, still: false });
+  });
+
+  it('an audio upload shows its own cover', () => {
+    expect(songArt(list, song('Sound', 'sssssssssss'))).toEqual({ coverId: 'sssssssssss', still: true });
+  });
+
+  it('a song without a video takes the cover of its album, or has none', () => {
+    expect(songArt(list, song('silent'))).toEqual({ coverId: 'sssssssssss', still: true });
+    expect(songArt(list, song('Alone'))).toEqual({ coverId: null, still: true });
+    expect(songArt(list, song('Unknown'))).toEqual({ coverId: null, still: true });
+  });
+});
+
+describe('knownPages', () => {
+  const list = readStarter({
+    version: 1,
+    albums: [{ title: 'Invented', year: 2024, tracks: [track(1, 'Alpha', 101, { ltPath: '/en/twice-alpha-lyrics', cclPostId: 7 }), track(2, 'Beta', 102, { ltPath: 'https://elsewhere.test/x' })] }],
+  });
+
+  it('finds the pages by the LRCLIB id, else by artist and title', () => {
+    const pages = { ltPath: '/en/twice-alpha-lyrics', cclPostId: 7 };
+    expect(knownPages(list, { lrclibId: 101, artist: 'x', title: 'y' })).toEqual(pages);
+    expect(knownPages(list, { lrclibId: 999, artist: 'Twice (25)', title: 'alpha' })).toEqual(pages);
+    expect(knownPages(list, { lrclibId: 999, artist: 'Other', title: 'Alpha' })).toEqual({ ltPath: null, cclPostId: null });
+  });
+
+  it('takes only a song page address of the site', () => {
+    expect(knownPages(list, { lrclibId: 102, artist: 'TWICE', title: 'Beta' })).toEqual({ ltPath: null, cclPostId: null });
   });
 });

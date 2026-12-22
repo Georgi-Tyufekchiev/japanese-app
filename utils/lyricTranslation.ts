@@ -355,12 +355,13 @@ const BARE_PAGE = /^(?:https?:\/\/(?:www\.)?lyricstranslate\.com)?\/en\/(?![^/?#
 
 /**
  * The English translations a LyricsTranslate song page lists: links whose text is "English", and the "#2", "#3" links
- * that follow it. The first one is the site's own default. Addresses without ".html" count only when none has it.
+ * that follow it. The first one is the site's own default. Addresses without ".html" come after those with it: a newer
+ * song's page may hold an older ".html" link of another song too, so whoever reads them checks that a page fits.
  */
 export function translationLinks(songPageHtml: string): TranslationLink[] {
   const found = anchors(songPageHtml);
   const html = englishLinks(found.filter((a) => HTML_PAGE.test(a.href)));
-  return html.length > 0 ? html : englishLinks(found.filter((a) => BARE_PAGE.test(a.href)));
+  return [...html, ...englishLinks(found.filter((a) => !HTML_PAGE.test(a.href) && BARE_PAGE.test(a.href)))];
 }
 
 function englishLinks(found: readonly Anchor[]): TranslationLink[] {
@@ -582,22 +583,25 @@ function sameLine(a: string, b: string): number {
   return s === 1 || (s >= ALIGN_THRESHOLD && lengthRatio(a, b) >= ALIGN_LENGTH_RATIO) ? s : 0;
 }
 
-/** How alike `first + second` is with `whole`; 0 unless that is clearly better than either half. */
-function joinedLine(first: string, second: string, whole: string): number {
-  if (first === '' || second === '' || whole === '') return 0;
-  const s = bigramDice(first + second, whole);
-  const half = Math.max(bigramDice(first, whole), bigramDice(second, whole));
-  return s >= MERGE_THRESHOLD && s > half + MERGE_MARGIN ? s : 0;
+/** How alike the `parts` in a row are with `whole`; 0 unless that is clearly better than without the first or the last one. */
+function joinedLine(parts: readonly string[], whole: string): number {
+  if (whole === '' || parts.some((p) => p === '')) return 0;
+  const all = parts.join('');
+  if (lengthRatio(all, whole) < ALIGN_LENGTH_RATIO) return 0;
+  const s = bigramDice(all, whole);
+  if (s < MERGE_THRESHOLD) return 0;
+  const fewer = Math.max(bigramDice(parts.slice(1).join(''), whole), bigramDice(parts.slice(0, -1).join(''), whole));
+  return s > fewer + MERGE_MARGIN ? s : 0;
 }
 
 /** One step of the alignment: this many song lines against this many pairs. */
 type Step = readonly [songLines: number, pairLines: number];
-const STEPS: readonly Step[] = [[1, 1], [2, 1], [1, 2]];
+const STEPS: readonly Step[] = [[1, 1], [2, 1], [1, 2], [3, 1], [1, 3]];
 
 /**
  * Fits translation pairs to a song's lines by the pairs' own Japanese (docs/songs.md 14). Both run in order, and the
- * song's lyrics may split or join lines differently from the page: one line to one, two song lines to one page line
- * (the translation shows on the first only), or one song line to two page lines (both translations). Steps are weighed
+ * song's lyrics may split or join lines differently from the page: one line to one, two or three song lines to one page
+ * line (each of them takes its translation), or one song line to two or three page lines (all their translations). Steps are weighed
  * by similarity times the characters they cover. A repeated line takes the translation of another time it was matched
  * whole; a line still unmatched takes a near-identical pair from anywhere. Whatever is unsure gets nothing. Lines in
  * another script than Japanese are left alone.
@@ -608,15 +612,15 @@ export function alignTranslation(songLines: readonly AlignSongLine[], pairs: rea
   const pairKeys = pairs.map((p) => normaliseForMatch(p.jp));
   const n = lines.length;
   const m = pairs.length;
-  // Two song lines are one thought only when nothing (an English line) stands between them.
-  const adjacent = (a: number): boolean => lines[a + 1].i === lines[a].i + 1;
+  // Song lines are one thought only when nothing (an English line) stands between them.
+  const inARow = (from: number, count: number): boolean => lines[from + count - 1].i === lines[from].i + count - 1;
 
   /** The worth of a step ending before song line `a` and pair `b`; 0 when it is not allowed. */
   const worth = (a: number, b: number, [x, y]: Step): number => {
     if (a < x || b < y) return 0;
     let s: number;
-    if (x === 2) s = adjacent(a - 2) ? joinedLine(keys[a - 2], keys[a - 1], pairKeys[b - 1]) : 0;
-    else if (y === 2) s = joinedLine(pairKeys[b - 2], pairKeys[b - 1], keys[a - 1]);
+    if (x > 1) s = inARow(a - x, x) ? joinedLine(keys.slice(a - x, a), pairKeys[b - 1]) : 0;
+    else if (y > 1) s = joinedLine(pairKeys.slice(b - y, b), keys[a - 1]);
     else s = sameLine(keys[a - 1], pairKeys[b - 1]);
     const chars = keys.slice(a - x, a).join('').length + pairKeys.slice(b - y, b).join('').length;
     return s * chars;
@@ -638,11 +642,9 @@ export function alignTranslation(songLines: readonly AlignSongLine[], pairs: rea
   }
 
   const byLine = new Map<number, string>();
-  /** Second lines of a joined pair: their translation is on the line above. */
-  const covered = new Set<number>();
-  /** Translations that belong to one whole line (by `firstIndex`), and to two lines together: repeats take them. */
+  /** Translations that belong to one whole line (by `firstIndex`), and to lines together: repeats take them. */
   const whole = new Map<number, string>();
-  const joined: { first: number; second: number; en: string }[] = [];
+  const joined: { group: number[]; en: string }[] = [];
   let a = n;
   let b = m;
   while (a > 0 && b > 0) {
@@ -654,26 +656,20 @@ export function alignTranslation(songLines: readonly AlignSongLine[], pairs: rea
     }
     const [x, y] = step;
     const en = pairs.slice(b - y, b).map((p) => p.en).filter(Boolean).join(' ');
-    const line = lines[a - x];
+    const part = lines.slice(a - x, a);
     if (en) {
-      byLine.set(line.i, en);
-      if (x === 1) whole.set(line.firstIndex, en);
-      else {
-        covered.add(lines[a - 1].i);
-        joined.push({ first: line.firstIndex, second: lines[a - 1].firstIndex, en });
-      }
+      for (const line of part) byLine.set(line.i, en);
+      if (x === 1) whole.set(part[0].firstIndex, en);
+      else joined.push({ group: part.map((l) => l.firstIndex), en });
     }
     a -= x;
     b -= y;
   }
 
-  const open = (l: AlignSongLine): boolean => !byLine.has(l.i) && !covered.has(l.i);
-  for (let k = 0; k + 1 < n; k++) {
-    if (!open(lines[k]) || !open(lines[k + 1]) || !adjacent(k)) continue;
-    const group = joined.find((g) => g.first === lines[k].firstIndex && g.second === lines[k + 1].firstIndex);
-    if (!group) continue;
-    byLine.set(lines[k].i, group.en);
-    covered.add(lines[k + 1].i);
+  const open = (l: AlignSongLine): boolean => !byLine.has(l.i);
+  for (let k = 0; k < n; k++) {
+    const again = joined.find(({ group }) => k + group.length <= n && inARow(k, group.length) && group.every((first, g) => open(lines[k + g]) && lines[k + g].firstIndex === first));
+    if (again) again.group.forEach((_, g) => byLine.set(lines[k + g].i, again.en));
   }
   lines.forEach((line, k) => {
     if (!open(line)) return;

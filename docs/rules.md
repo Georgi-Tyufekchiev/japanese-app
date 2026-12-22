@@ -150,9 +150,18 @@ the lyric clock, holding still), `useGapFx` (sounds, judgements, the word card),
 without it: it skips the two screens (they silence a hooks lint rule) but compiles most of the hooks, so a hook here must pass the
 hooks lint rules without a disable comment, and passing tests don't show the compiled hook.
 
+**The look** (docs/songs.md 11.6): nothing dims a real video but the fade under the words. An audio upload (`videoKind` "audio") or a
+song without a video shows its album cover as a picture (`songArt`, `Sleeve`). A clip loops while nothing is open; a card with
+nothing to play is read aloud (`speakAutomatically`), never an unanswered question. A word opens `WordPanel`; Sound, Furigana,
+Timing and the legend are in `ReelsSettingsSheet`.
+
+**Timing** (`utils/songTiming.ts`, both games): never add `songs.offset_ms` by hand; a song may have another shift from some
+line on (`songs.offset_marks`), so take `offsetAt` for a line and `lyricAt` / `videoAt` for the clocks. The Timing sheet lets
+the song play on (`listen` in `useClipPlayer` and `useRoundVideo`): the clip's end and the round's clock are off meanwhile.
+
 **Endings** (`utils/songEndings.ts`): a conjugated word shows its dictionary form and form, the grammar after a verb or
 adjective is its ending; a pattern past the learner's lesson (`grammarMet`) adds "1 new ending" to the line and changes the
-bubble's "Known". Meanings are the pattern's or the grammar table's, else only the form's name. The fields are stored with
+word panel's "Known". Meanings are the pattern's or the grammar table's, else only the form's name. The fields are stored with
 the song's pieces (`LINES_FORMAT` in `services/db/songImport.ts`).
 
 **Where Save goes**: `saveSongWord`'s `to` (the song's list, My words only, or a list), remembered in `device_state`
@@ -171,6 +180,8 @@ is busy — try again later"). **The starter list** `assets/songs-starter.json` 
 `services/songStarter.ts`) holds album titles, LRCLIB ids, video ids and source ids only, no lyrics; its sheet on Songs adds the
 ticked albums one song after another (import, video, translation; cancel; added songs are skipped by LRCLIB id). "Paste a list"
 on Add a song (`utils/songList.ts`) searches each line on LRCLIB, picks the best synced Japanese match and previews it before the same add.
+The starter list's own pages for a song are read before any search (`knownPages`); one page line over two or three
+song lines is the translation of each.
 Pinned by `components/__tests__/songsTab.test.tsx`, `songsScreen.test.tsx` (the Library), `songsAddScreen.test.tsx`, `reelsScreen.test.tsx`, `gapGameScreen.test.tsx`.
 
 **The gap game** (docs/songs.md 12; `app/gaps.tsx`, `components/songs/gaps/`): the rules are `utils/gapGame.ts` (a port of the
@@ -179,7 +190,7 @@ commands to the player. Sounds are `services/sfx.ts` over `assets/sfx` (generate
 scores are `song_best` in `services/db/songs.ts`, device-local like `songs`. A right answer never saves a word: saving is
 the learner's Keep / Keep all on the end screen (`saveSongWord`, Undo by receipt); the pips are `bumpMeet` once per round
 for a saved word answered right. The game logs no review and touches no FSRS state. Offset and furigana are one setting
-with Reels (`songs.offset_ms`, `getReelsFurigana`). A line's clip is one function for both games (`clipSpan`,
+with Reels (`songs.offset_ms` and `offset_marks`, `getReelsFurigana`). A line's clip is one function for both games (`clipSpan`,
 `utils/reelsFeed.ts`: the whole line, 0.6 s before, 0.8 s after, the offset added there once); a stored offset beats the
 automatic one, which is used only when the video is 1.5-15 s longer than the song. The tones keep the audio session active
 (`keepAudioSessionActive`): deactivating it can pause the video. The audio session is owned by `utils/speech.ts` `ensureAudioMode`

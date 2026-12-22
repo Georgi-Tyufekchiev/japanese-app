@@ -113,7 +113,7 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
   // Opened from a saved line (the Lyric of the day): start on that line.
   const only = songId !== undefined && (at !== undefined || line !== undefined) ? songs[0] : undefined;
   // The line number first (the saved time needs an offset that may only be known once the video plays), then the time.
-  const start = !only ? null : ((line !== undefined ? startLineByIndex(only.lines, line) : null) ?? (at !== undefined ? startLineAt(only.lines, at, only.videoId ? (only.offsetMs ?? 0) : null) : null));
+  const start = !only ? null : ((line !== undefined ? startLineByIndex(only.lines, line) : null) ?? (at !== undefined ? startLineAt(only.lines, at, only.videoId ? { baseMs: only.offsetMs ?? 0, marks: only.offsetMarks ?? [] } : null) : null));
   if (only && start) session = startSessionOn(session, only.slug, start);
   if (session.cards.length === 0) return { status: 'empty', hasSongs: true };
   return { status: 'ready', boot: { songs, knowledge, meets, mine, furigana, session, translations, showTranslation, lesson, saveTo } };
