@@ -2,8 +2,8 @@ import { mulberry32 } from './reelsFeed';
 import { songTitleOnly } from './reelsView';
 
 /**
- * Fancam reels (docs/songs.md 11.9, an experiment for TWICE and MISAMO): a song whose video is only its album cover plays
- * over a silent vertical clip of a member instead. The clips are YouTube Shorts, by id (`utils/fancams.ts`); which card
+ * The clips of the reels (docs/songs.md 11.9): a TWICE or MISAMO song whose video is only its album cover plays over a
+ * silent vertical clip of a member instead. The clips are YouTube Shorts, by id (`utils/fancams.ts`); which card
  * gets which one is decided here. Pure.
  */
 
@@ -13,39 +13,42 @@ export interface FootageClip {
   id: string;
   /** Who is in it: a member, the three of MISAMO, or the group. */
   who: Member | 'misamo' | 'twice';
-  /** The song it was filmed to: its lines get it more often. */
+  /** The song it was filmed to: that song's lines get it first. */
   song?: string;
-  /** The title of its song is printed at the top: it is darkened, for the clip also plays with other songs. */
-  titled?: true;
+  /** The title of its song is printed at the top: it is darkened, for the clip also plays with other songs (`tall`: it stands lower). */
+  titled?: true | 'tall';
 }
 
 /** The learner's favourites come up most: a turn is Sana's, Momo's or Mina's three times as often as another member's. */
 const WEIGHT: Record<FootageClip['who'], number> = { sana: 3, momo: 3, mina: 3, misamo: 2, nayeon: 1, jeongyeon: 1, jihyo: 1, dahyun: 1, chaeyoung: 1, tzuyu: 1, twice: 1 };
 const MISAMO: ReadonlySet<FootageClip['who']> = new Set(['sana', 'momo', 'mina', 'misamo']);
 
-/** How often a line gets a clip of its own song, when there is one. */
-const OWN_SONG = 0.6;
-/** A clip does not come back within this many cards. */
+/** A clip does not come back within this many clips. */
 const APART = 12;
 
 const artistOf = (artist: string): string => artist.trim().toLowerCase();
-/** The songs of this window: only these two artists have clips. */
+/** Only these two artists have clips. */
 export const hasFootage = (song: { artist: string }): boolean => ['twice', 'misamo'].includes(artistOf(song.artist));
 
 const titleKey = (artist: string, title: string): string => songTitleOnly(artist, title).toLowerCase().replace(/\(.*?\)/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 
 /**
- * One clip per card, in the cards' order. The same seed gives the same clips, and a card's clip never changes when cards are
- * added after it. A MISAMO song has only its own three members.
+ * One clip per card, in the cards' order; null for a card that has a picture of its own (`null` in `songs`). A clip filmed
+ * to the card's song comes first, unless it was just on; else anyone's. The same seed gives the same clips, and a card's
+ * clip never changes when cards are added after it. A MISAMO song has only its own three members.
  */
-export function assignFootage(songs: readonly { artist: string; title: string }[], clips: readonly FootageClip[], seed: number): (FootageClip | null)[] {
+export function assignFootage(songs: readonly ({ artist: string; title: string } | null)[], clips: readonly FootageClip[], seed: number): (FootageClip | null)[] {
   const rand = mulberry32(seed);
   const out: (FootageClip | null)[] = [];
-  songs.forEach((song, i) => {
+  songs.forEach((song) => {
     const [first, second, third] = [rand(), rand(), rand()];
+    if (!song) {
+      out.push(null);
+      return;
+    }
     const allowed = clips.filter((c) => artistOf(song.artist) !== 'misamo' || MISAMO.has(c.who));
-    const near = new Set(out.slice(Math.max(0, i - APART)).map((c) => c?.id));
-    const last = new Set([out[i - 1]?.who]);
+    const near = new Set(out.filter((c) => c !== null).slice(-APART).map((c) => c.id));
+    const last = new Set([out.findLast((c) => c !== null)?.who]);
     const fresh = allowed.filter((c) => !near.has(c.id));
     const pool = fresh.length > 0 ? fresh : allowed;
     if (pool.length === 0) {
@@ -54,8 +57,8 @@ export function assignFootage(songs: readonly { artist: string; title: string }[
     }
     const key = titleKey(song.artist, song.title);
     const own = pool.filter((c) => c.song && titleKey('', c.song) === key);
-    if (own.length > 0 && first < OWN_SONG) {
-      out.push(own[Math.floor(second * own.length)]);
+    if (own.length > 0) {
+      out.push(own[Math.floor(first * own.length)]);
       return;
     }
     // Whose turn first, then which clip: someone with many clips does not come up more for it.
@@ -70,7 +73,7 @@ export function assignFootage(songs: readonly { artist: string; title: string }[
   return out;
 }
 
-/** After this many clips that would not play, the cards show the album cover, as in Reels. */
+/** After this many clips that would not play, the cards show the album cover. */
 export const MAX_FAILED = 5;
 
 /** The clip a card really shows: the next one that is not broken when its own is (taken down, not allowed in apps). */

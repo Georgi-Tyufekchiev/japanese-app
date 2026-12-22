@@ -108,7 +108,7 @@ export function PlayMark({ at }: { at?: Rect }) {
 
 interface BackdropProps {
   song: CardSong;
-  /** The fancam that plays in place of the song's own picture (Fancam reels); null: none. */
+  /** The fancam that plays in place of the song's own picture ; null: none. */
   clip?: FootageClip | null;
   width: number;
   height: number;
@@ -123,11 +123,15 @@ interface BackdropProps {
   onPress: () => void;
 }
 
+/** Where a clip's printed title has ended, as a share of its own height (measured on every titled one): black down to here. */
+const TITLE_END = { true: 0.11, tall: 0.14 };
+
 /** Over a full-height clip: dark under the status bar (black there over a printed title), and black by where the clip ends (`end`, a share of the height) on a tall screen. */
-function clipShade(shade: 'foot' | 'both', end: number, titled = false): GradientStop[] {
+function clipShade(shade: 'foot' | 'both', end: number, titled: FootageClip['titled'] = undefined): GradientStop[] {
   const at = (offset: number, opacity: number): GradientStop => ({ offset, color: '#000000', opacity });
   const quiz = shade === 'both';
-  const head = titled ? [at(0, 1), at(0.075, 0.97), at(0.1, 0.8), ...(quiz ? [at(0.24, 0.5), at(0.38, 0)] : [at(0.18, 0)])] : quiz ? [at(0, 0.66), at(0.24, 0.5), at(0.38, 0)] : [at(0, 0.45), at(0.13, 0)];
+  const black = titled ? TITLE_END[titled === 'tall' ? 'tall' : 'true'] * end : 0;
+  const head = titled ? [at(0, 1), at(black, 1), ...(quiz ? [at(0.24, 0.5), at(0.38, 0)] : [at(black + 0.07, 0)])] : quiz ? [at(0, 0.66), at(0.24, 0.5), at(0.38, 0)] : [at(0, 0.45), at(0.13, 0)];
   const foot = quiz ? [at(0.56, 0), at(0.68, 0.5)] : [at(0.5, 0), at(0.66, 0.55)];
   return [...head, ...foot, ...(end < 1 ? [at(end - 0.015, 0.94), at(end, 1), at(1, 1)] : [at(1, 0.9)])];
 }

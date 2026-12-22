@@ -84,12 +84,42 @@ const IRREGULAR: Record<string, [past: string, participle: string]> = {
   wake: ['woke', 'woken'],
   wear: ['wore', 'worn'],
   win: ['won', 'won'],
+  bear: ['bore', 'borne'],
+  bite: ['bit', 'bitten'],
+  bind: ['bound', 'bound'],
+  bend: ['bent', 'bent'],
+  blow: ['blew', 'blown'],
+  cast: ['cast', 'cast'],
+  cling: ['clung', 'clung'],
+  dig: ['dug', 'dug'],
+  freeze: ['froze', 'frozen'],
+  hang: ['hung', 'hung'],
+  lay: ['laid', 'laid'],
+  light: ['lit', 'lit'],
+  overcome: ['overcame', 'overcome'],
+  quit: ['quit', 'quit'],
+  seek: ['sought', 'sought'],
+  sew: ['sewed', 'sewn'],
+  shed: ['shed', 'shed'],
+  sink: ['sank', 'sunk'],
+  slide: ['slid', 'slid'],
+  spin: ['spun', 'spun'],
+  split: ['split', 'split'],
+  spread: ['spread', 'spread'],
+  stick: ['stuck', 'stuck'],
+  strike: ['struck', 'struck'],
+  sweep: ['swept', 'swept'],
+  swing: ['swung', 'swung'],
+  tear: ['tore', 'torn'],
+  weave: ['wove', 'woven'],
+  weep: ['wept', 'wept'],
+  withdraw: ['withdrew', 'withdrawn'],
   write: ['wrote', 'written'],
 };
 
 const VOWEL = /[aeiou]/;
 /** One syllable ending consonant-vowel-consonant doubles its consonant: stop -> stopped, run -> running. */
-const doubles = (verb: string) => /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(verb);
+const doubles = (verb: string) => /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(verb) || /^(?:forget|begin|regret|admit|permit|commit|upset|prefer|refer|occur|control)$/.test(verb);
 
 function regularPast(verb: string): string {
   if (verb.endsWith('e')) return `${verb}d`;
@@ -141,6 +171,9 @@ export function baseGloss(gloss: string, verb: boolean): string {
   const plain = gloss.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
   return verb ? plain.replace(/^to /, '') : plain;
 }
+
+/** Verbs English does not say as going on: 知っている is "know", not "is knowing". */
+const STATE = /^(?:be .+|know|mean|love|like|want|believe|have|resemble|understand|remember|need|belong|contain|hope)(?: |$)/;
 
 /** Labels that only mark politeness or a spoken variant: they don't change the meaning. */
 const NO_CHANGE = new Set(['Polite', 'ねえ: not (rough ない)', 'ん: not (casual ない)', 'ます-stem', 'な: before a noun', 'だ: is', 'き: before a noun (old い)']);
@@ -224,6 +257,7 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
       case 'ている':
       case 'てる':
       case 'てらっしゃる': {
+        if ('verb' in chain[0] && STATE.test(chain[0].verb)) break;
         const ing = headIng();
         if (!ing) return null;
         chain = [{ verb: 'be' }, { verb: ing }];
@@ -254,6 +288,11 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         tail += ' in advance';
         break;
       case 'てくる':
+        // わかってきた: "came to understand"
+        if ('modal' in chain[0] ? chain[0].modal === 'can' : STATE.test(chain[0].verb)) {
+          chain = [{ verb: 'come to' }, ...('modal' in chain[0] ? [{ verb: 'be able to' }, ...chain.slice(1)] : chain)];
+          break;
+        }
         tail += ' and come (back)';
         break;
       case 'ていく':
@@ -352,7 +391,8 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
   const [first, ...rest] = chain;
   let text = [finite(first, past, negative), ...rest.map((e) => ('verb' in e ? e.verb : e.modal))].join(' ');
   if (te) text += ' and …';
-  text += tail;
+  // 増えてきた: "increased and came (back)"
+  text += past ? tail.replace(' and come', ' and came').replace(' and go', ' and went') : tail;
   for (const w of wrap) text = w(text);
   return text.replace(/\s+/g, ' ').trim();
 }

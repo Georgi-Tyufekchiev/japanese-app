@@ -1,7 +1,7 @@
 import type { FootageClip } from './footage';
 
 /**
- * The clips of Fancam reels (docs/songs.md 11.9): YouTube Shorts by id, nearly all from TWICE's own two channels, the rest
+ * The clips of the reels (docs/songs.md 11.9): YouTube Shorts by id, most from TWICE's own two channels, the rest
  * from fans. Each was checked on 22 December 2026: vertical, may play in an app, has a vertical first picture
  * (`clipPosterUrl`), no writing across it but a song's title
  * at the very top of some (`titled`). Only ids are kept; the pictures and the videos stay YouTube's.
@@ -15,7 +15,7 @@ export const FANCAMS: readonly FootageClip[] = [
   { id: 'EGHCcUmlDWk', who: 'sana', song: 'Identity' },
   { id: 'wSyZMT7SIbM', who: 'sana', song: 'Identity' },
   { id: 'G51fQknkNC0', who: 'sana', song: 'Confetti' },
-  { id: 'YZq_jh_S59M', who: 'sana', song: 'Mirage', titled: true },
+  { id: 'YZq_jh_S59M', who: 'sana', song: 'Mirage', titled: 'tall' },
   { id: 'iLLqSwO-G-o', who: 'sana', song: 'Marshmallow' },
   { id: 'QywNC015ksU', who: 'sana', song: 'Marshmallow' },
   { id: 'ekIxbR8FWis', who: 'sana', song: 'DIVE' },
@@ -48,7 +48,7 @@ export const FANCAMS: readonly FootageClip[] = [
   { id: 'S8hYueJvkQU', who: 'mina', song: 'Identity' },
   { id: 'AMuO_34JIA0', who: 'mina', song: 'Identity' },
   { id: 'a5WZnIr5nvA', who: 'mina', song: 'Confetti' },
-  { id: 'noObyrunZ2w', who: 'mina', song: 'Turning Tables', titled: true },
+  { id: 'noObyrunZ2w', who: 'mina', song: 'Turning Tables', titled: 'tall' },
   { id: 'wUXiCYjJXfU', who: 'mina', song: 'Marshmallow' },
   { id: 'ZmJuOroZtWE', who: 'mina', song: 'Marshmallow' },
   { id: 'HparS0MC5Bc', who: 'twice', song: 'Here I am' },
@@ -109,4 +109,19 @@ export const FANCAMS: readonly FootageClip[] = [
   { id: '7XJRfmre8DA', who: 'twice', song: 'DIVE' },
   { id: 'DdqBEMlHoU8', who: 'twice', song: 'Here I am' },
   { id: 'hYQc-UHocYY', who: 'twice', song: 'ENEMY' },
+  { id: 'P29XdQr96x4', who: 'mina', song: 'Candy Pop' },
+  { id: '_njNhw-9JKs', who: 'twice', song: 'Candy Pop' },
+  { id: '7zsva3vWX88', who: 'twice', song: 'BDZ', titled: 'tall' },
+  { id: 'VADx-TSbipo', who: 'jeongyeon', song: 'BRAND NEW GIRL' },
+  { id: 'GoEVG6ojeug', who: 'twice', song: 'Be as ONE' },
+  { id: 'cncHtpGxHWc', who: 'jeongyeon', song: 'LUV ME' },
+  { id: '_TNdOjT2jfw', who: 'twice', song: 'BETTER' },
+  { id: 'wp_5B5b4-EU', who: 'jeongyeon', song: 'Four-leaf Clover' },
+  { id: 'gIzuJE_KrkI', who: 'sana', song: 'Jealousy' },
+  { id: 'Am8USLWVyPo', who: 'momo', song: 'Money In My Pocket' },
+  { id: 'nw0X5U8h6sI', who: 'sana', song: 'Not a Goodbye' },
+  { id: '6twkXUXdtaU', who: 'misamo', song: 'Not a Goodbye' },
+  { id: 'Qe1z5nwNCB4', who: 'mina', song: 'Not a Goodbye' },
+  { id: '6eTyxBiU5Qc', who: 'misamo', song: 'Catch My Eye' },
+  { id: 'dwOqDmtVZOw', who: 'misamo', song: 'Red Diamond', titled: 'tall' },
 ];

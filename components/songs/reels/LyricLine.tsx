@@ -2,8 +2,11 @@ import { memo, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 
 import { Fonts, Radius, Type } from '@/constants/theme';
+import { asSung } from '@/utils/lineBreakdown';
 import type { FeedLine, Knowledge, SongPiece } from '@/utils/reelsFeed';
 import { isTappable } from '@/utils/reelsGrammar';
+import { hasJapanese } from '@/utils/songLines';
+import { isAnswerPiece } from '@/utils/reelsQuiz';
 import { glossLabel, lineClusters, pieceWindows, SWEEP_DIM, underlineOf, type Underline } from '@/utils/reelsView';
 
 import { LYRIC_SHADOW, R, TEXT_SHADOW, Tint } from './palette';
@@ -27,15 +30,19 @@ interface LyricLineProps {
   text: string;
   knowledge: Knowledge;
   furigana: boolean;
-  /** A gloss in its own row under every word (particles and endings get none: the row was noise). */
-  explain: boolean;
   fontSize: number;
   /** 0 → 1 over the line while the clip plays: the pieces brighten one by one. null: no sweep (every piece fully bright). */
   sweep: Animated.Value | null;
   /** The piece whose word is open in the panel. */
   picked?: number | null;
+  /** The word a quiz just asked: it stays lit in the opened line. */
+  lit?: SongPiece | null;
   onWordPress: (tap: WordTap) => void;
 }
+
+/** English and marks between the Japanese are sung, not studied: a step smaller than the line. */
+const SUNG_ENGLISH = 0.7;
+export const sungSize = (piece: SongPiece, fontSize: number): number => (hasJapanese(piece.surface) || !/[A-Za-z(),.&-]/.test(piece.surface) ? fontSize : Math.round(fontSize * SUNG_ENGLISH));
 
 const DOT = 3;
 const DOT_GAP = 3;
@@ -57,11 +64,12 @@ export function UnderlineBar({ kind, chars, fontSize }: { kind: Underline; chars
 }
 
 /** One piece: furigana over its base (per part), the underline under it. Never breaks inside. */
-function PieceBody({ piece, kind, furigana, reserve, fontSize }: { piece: SongPiece; kind: Underline; furigana: boolean; reserve: boolean; fontSize: number }) {
+function PieceBody({ piece, kind, furigana, fontSize: lineSize }: { piece: SongPiece; kind: Underline; furigana: boolean; fontSize: number }) {
+  const fontSize = sungSize(piece, lineSize);
   const readingSize = Math.max(Type.xs, Math.round(fontSize * 0.42));
   const parts = piece.furigana.length > 0 ? piece.furigana : [{ text: piece.surface, reading: null }];
-  // Every piece of a line with furigana keeps the row for it, so the letters of all the pieces stand on one line.
-  const anyReading = reserve;
+  // Only a word with a reading has the row for it: the pieces stand on their letters, and a row of kana or English has no hole over it.
+  const anyReading = furigana && parts.some((p) => p.reading);
   return (
     <View style={styles.pieceBody}>
       <View style={styles.units}>
@@ -72,7 +80,7 @@ function PieceBody({ piece, kind, furigana, reserve, fontSize }: { piece: SongPi
                 maxFontSizeMultiplier={1.2}
                 style={[styles.reading, { fontSize: readingSize, lineHeight: Math.round(readingSize * 1.3) }]}
               >
-                {furigana && part.reading ? part.reading : ' '}
+                {part.reading ?? ' '}
               </Text>
             ) : null}
             <Text maxFontSizeMultiplier={1.2} style={[styles.base, { fontSize, lineHeight: Math.round(fontSize * 1.3) }]}>
@@ -91,20 +99,19 @@ interface PieceViewProps {
   index: number;
   kind: Underline;
   furigana: boolean;
-  /** Some piece of the line has a reading to show (so every piece keeps the row for it). */
-  reserve: boolean;
-  explain: boolean;
   picked: boolean;
+  lit: boolean;
+  /** The space after a word belongs to it: a tap there is still a tap on the word. */
+  gap: number;
   fontSize: number;
   opacity: Animated.AnimatedInterpolation<number> | number;
   onWordPress: (tap: WordTap) => void;
 }
 
-function PieceView({ piece, index, kind, furigana, reserve, explain, picked, fontSize, opacity, onWordPress }: PieceViewProps) {
+function PieceView({ piece, index, kind, furigana, picked, lit, gap, fontSize, opacity, onWordPress }: PieceViewProps) {
   const node = useRef<MeasurableNode | null>(null);
   const canTap = isTappable(piece);
-  const gloss = explain && piece.kind === 'word' ? glossLabel(piece.gloss) : '';
-  const body = <PieceBody piece={piece} kind={kind} furigana={furigana} reserve={reserve} fontSize={fontSize} />;
+  const body = <PieceBody piece={piece} kind={kind} furigana={furigana} fontSize={fontSize} />;
   return (
     <Animated.View style={[styles.piece, { opacity }]}>
       {canTap ? (
@@ -115,25 +122,16 @@ function PieceView({ piece, index, kind, furigana, reserve, explain, picked, fon
           onPress={(event: GestureResponderEvent) =>
             onWordPress({ index, node: node.current, pageX: event.nativeEvent.pageX ?? 0, pageY: event.nativeEvent.pageY ?? 0 })
           }
-          style={[styles.pad, picked && styles.picked]}
+          style={{ paddingRight: gap }}
           accessibilityRole="button"
           accessibilityState={{ selected: picked }}
-          accessibilityLabel={`${piece.surface}${piece.gloss ? `, ${glossLabel(piece.gloss)}` : ''}`}
+          accessibilityLabel={`${piece.surface}${piece.gloss ? `, ${glossLabel(asSung(piece))}` : ''}`}
         >
-          {body}
+          <View style={[styles.pad, (picked || lit) && styles.picked]}>{body}</View>
         </Pressable>
       ) : (
-        <View style={styles.padTight}>{body}</View>
+        <View style={[styles.padTight, { paddingRight: gap }]}>{body}</View>
       )}
-      {explain ? (
-        <Text
-          numberOfLines={2}
-          maxFontSizeMultiplier={1.2}
-          style={[styles.gloss, { maxWidth: Math.round(fontSize * 2.6) }]}
-        >
-          {gloss}
-        </Text>
-      ) : null}
     </Animated.View>
   );
 }
@@ -142,7 +140,7 @@ function PieceView({ piece, index, kind, furigana, reserve, explain, picked, fon
  * The line, large, wrapping only between words (`lineClusters`). New words are underlined amber, saved ones dotted sage, known ones plain.
  * While the clip plays the pieces brighten one by one (`sweep`): opacity 0.7 → 1, each over its share of the line.
  */
-export const LyricLine = memo(function LyricLine({ pieces, parts, text, knowledge, furigana, explain, fontSize, sweep, picked = null, onWordPress }: LyricLineProps) {
+export const LyricLine = memo(function LyricLine({ pieces, parts, text, knowledge, furigana, fontSize, sweep, picked = null, lit = null, onWordPress }: LyricLineProps) {
   if (pieces.length === 0) {
     return (
       <Text style={[styles.base, { fontSize, lineHeight: Math.round(fontSize * 1.5) }]}>
@@ -151,13 +149,12 @@ export const LyricLine = memo(function LyricLine({ pieces, parts, text, knowledg
     );
   }
   const windows = pieceWindows(pieces, parts);
-  const reserve = furigana && pieces.some((p) => p.furigana.some((part) => part.reading));
   const gap = Math.round(fontSize * 0.26);
   return (
     <View style={styles.line}>
       {lineClusters(pieces).map((cluster) => (
-        <View key={cluster.pieces[0]} style={[styles.cluster, cluster.space && { marginRight: gap }]}>
-          {cluster.pieces.map((n) => {
+        <View key={cluster.pieces[0]} style={styles.cluster}>
+          {cluster.pieces.map((n, at) => {
             const w = windows[n];
             const opacity = sweep
               ? sweep.interpolate({ inputRange: [w.start, Math.max(w.end, w.start + 0.0001)], outputRange: [SWEEP_DIM, 1], extrapolate: 'clamp' })
@@ -169,9 +166,9 @@ export const LyricLine = memo(function LyricLine({ pieces, parts, text, knowledg
                 index={n}
                 kind={underlineOf(pieces[n], knowledge)}
                 furigana={furigana}
-                reserve={reserve}
-                explain={explain}
                 picked={picked === n}
+                lit={!!lit && isAnswerPiece(pieces[n], lit)}
+                gap={cluster.space && at === cluster.pieces.length - 1 ? gap : 0}
                 fontSize={fontSize}
                 opacity={opacity}
                 onWordPress={onWordPress}
@@ -188,11 +185,11 @@ const styles = StyleSheet.create({
   line: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'flex-start',
+    alignItems: 'flex-end',
   },
   cluster: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'flex-end',
   },
   // Each piece carries its own padding (the word's hit area) instead of a gap or a hitSlop, so two hit areas never
   // overlap. A one-kana word stays as narrow as it is written: widened to 44 it tore holes in the line.
@@ -258,13 +255,5 @@ const styles = StyleSheet.create({
     borderRadius: DOT / 2,
     marginRight: DOT_GAP,
     backgroundColor: R.sageText,
-  },
-  gloss: {
-    textAlign: 'center',
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xs,
-    lineHeight: Math.round(Type.xs * 1.25),
-    color: R.amberText,
-    ...TEXT_SHADOW,
   },
 });

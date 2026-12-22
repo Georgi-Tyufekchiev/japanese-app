@@ -1,0 +1,195 @@
+/**
+ * What the breakdown of a song line says (docs/songs.md 11.10): the words the dictionary has, how the phrases belong
+ * together, and the line word for word in English order. Invented lines, never real lyrics. Against the built dict.db.
+ *
+ * @jest-environment node
+ */
+const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
+
+let mockDb;
+jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
+jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
+jest.mock('../../lrclib', () => ({ ...jest.requireActual('../../lrclib'), getSongLyrics: jest.fn() }));
+
+const describeIfBuilt = hasDictionary ? describe : describe.skip;
+
+describeIfBuilt('a song line broken down', () => {
+  const { getSongLyrics } = require('../../lrclib');
+  const songImport = require('../songImport');
+  const { withFittingGlosses } = require('../songGlosses');
+  const { lineBreakdown } = require('../../../utils/lineBreakdown');
+
+  beforeEach(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  let next = 0;
+  const piecesOf = async (text, english) => {
+    getSongLyrics.mockResolvedValue({ id: ++next, title: 'Invented', artist: 'Nobody', durationSec: 60, synced: `[00:01.00]${text}`, plain: null });
+    const song = await songImport.loadReelSong(await songImport.importSong(next, new Date(2026, 11, 22)));
+    const [fitted] = await withFittingGlosses([song], () => (english ? { 0: english } : undefined));
+    return fitted.lines[0].pieces;
+  };
+  const words = async (text) => (await piecesOf(text)).filter((p) => p.kind !== 'punct').map((p) => p.surface);
+  const plain = (bits) => bits.map((b) => (b.glue ? `[${b.text}]` : b.text)).join(' ');
+  const down = async (text, english = '') => {
+    const { blocks, order } = lineBreakdown(await piecesOf(text, english), 50, english || null);
+    return {
+      blocks: blocks.map((b) => [b.text, plain(b.english), b.link ? [b.link.to, b.link.how].filter(Boolean).join(' ') : null]),
+      order: order.map((clause) => clause.map(plain).join(' · ')).join(' / '),
+    };
+  };
+
+  it('says each phrase as it stands in the line, with the phrase it belongs to', async () => {
+    const { blocks, order } = await down('夜空に浮かんだ舟', 'A boat that floated in the night sky');
+    expect(blocks).toEqual([
+      ['夜空に', '[in the] night sky', '浮かんだ'],
+      ['浮かんだ', 'floated', '舟 says which one'],
+      ['舟', 'boat', null],
+    ]);
+    expect(order).toBe('boat · [that] floated · [in the] night sky');
+  });
+
+  it('tells を and が with the verb of the line', async () => {
+    expect((await down('窓を開ける', 'Open the window')).blocks[0]).toEqual(['窓を', 'window', '開ける what is opened']);
+    expect((await down('赤い花が咲いている', 'Red flowers are blooming')).blocks[0]).toEqual(['赤い花が', 'red flower', '咲いている who or what is blooming']);
+    expect((await down('星がなかった夜', 'A night without stars')).blocks[0]).toEqual(['星が', 'star', 'なかった who or what wasn\'t there']);
+  });
+
+  it('puts "when", "if" and "that" where English has them', async () => {
+    expect((await down('扉が開くと光が差す', 'When the door opens light shines in')).order).toBe('[when] door · opens / light · shines');
+    expect((await down('風が吹いたら 鳥が歌う', 'When the wind blows birds sing')).order).toBe('[if] wind · blows / bird · sings');
+    expect((await down('君に届けたい手紙', 'A letter I want to bring to you')).order).toBe('letter · [that] … want to deliver · you');
+    expect((await down('君の帰る場所', 'The place you return to')).order).toBe('place · [that] you · returns');
+  });
+
+  it('never loses a "not"', async () => {
+    const said = async (text) => (await down(text)).blocks.map((b) => b[1]);
+    expect(await said('心配しないで')).toEqual(["don't worry"]);
+    expect(await said('夏じゃないから')).toEqual(['[because] [not] summer']);
+    expect(await said('夢じゃなかった')).toEqual(["[wasn't] dream"]);
+    expect(await said('地図は必要ない')).toEqual(['[as for] map', '[not] necessary']);
+    expect((await down('名前のない町')).order).toBe("town · [that] name · isn't there");
+  });
+
+  it('says ように, まま, だけ and よりも in the English', async () => {
+    const said = async (text) => (await down(text)).blocks.map((b) => b[1]);
+    expect(await said('忘れないように')).toEqual(["[so that] don't forget"]);
+    expect(await said('囁くように')).toEqual(['[as if] whisper']);
+    expect(await said('秘めたまま')).toEqual(['[still] hid']);
+    expect(await said('強さだけじゃない')).toEqual(['[not] [only] strength']);
+    expect((await said('誰よりも光る'))[0]).toBe('[than] anyone');
+    expect(await said('ひとりじゃない')).toEqual(['[not] alone']);
+  });
+
+  it('says a state as a state, and a noun with する as a verb', async () => {
+    const said = async (text) => (await down(text)).blocks.map((b) => b[1]);
+    expect(await said('分かっている')).toEqual(['understand']);
+    expect(await said('分かってきた')).toEqual(['came to understand']);
+    expect(await said('想像した')).toEqual(['imagined']);
+  });
+
+  it('じゃない after a verb asks to agree', async () => {
+    expect((await down('癖があるじゃない')).blocks.at(-1)[1]).toBe('is there [right?]');
+  });
+
+  it('says a set phrase as one: 勇気を手に入れる is to obtain courage', async () => {
+    const { blocks } = await down('勇気を手に入れる', 'Get courage');
+    expect(blocks).toEqual([
+      ['勇気を', 'courage', '手に入れる what is obtained'],
+      ['手に入れる', 'obtain', null],
+    ]);
+  });
+
+  it('keeps a word whole that the breakdown cuts in two', async () => {
+    expect(await words('森へと踏み出そう')).toEqual(['森', 'へ', 'と', '踏み出そう']);
+    expect(await words('振りむく人')).toEqual(['振りむく', '人']);
+    expect(await words('何度も名前を呼ぶ')).toEqual(['何度も', '名前', 'を', '呼ぶ']);
+    expect(await words('夏じゃないから')).toEqual(['夏', 'じゃない', 'から']);
+    expect(await words('地図は必要ない')).toEqual(['地図', 'は', '必要', 'ない']);
+    expect(await words('雨のあとは晴れ')).toEqual(['雨', 'の', 'あと', 'は', '晴れ']);
+    expect(await words('ちょっとコワい')).toEqual(['ちょっと', 'コワい']);
+    expect(await words('おんなじ道')).toEqual(['おんなじ', '道']);
+  });
+
+  it('reads a word as it is sung, and takes the meaning the translation has', async () => {
+    const reading = async (text, surface) => (await piecesOf(text)).find((p) => p.surface === surface)?.reading;
+    expect(await reading('この風に乗って', '風')).toBe('かぜ');
+    const [phone] = await piecesOf('携帯が鳴る', 'My phone rings');
+    expect(phone.gloss).toMatch(/phone/);
+    const boat = (await piecesOf('夜空に浮かんだ舟', 'A boat that floated in the night sky')).at(-1);
+    expect(boat.gloss).toMatch(/^boat/);
+  });
+
+  // Each pair is a way a real line went wrong: another word, or another of the word's meanings.
+  const pieceOf = async (text, surface) => (await piecesOf(text)).find((p) => p.surface === surface) ?? null;
+  it.each([
+    ['友達に嘘をついた', 'ついた', 'to tell (a lie)'],
+    ['駅に着いた', '着いた', 'to arrive'],
+    ['涙を流す夜', '流す', 'to shed'],
+    ['川に流す', '流す', 'to drain'],
+    ['空に手を伸ばす', '伸ばす', 'to reach out'],
+    ['髪を伸ばす', '伸ばす', 'to grow long'],
+    ['小鳥が歌い出す', '出す', 'to start'],
+    ['箱から出す', '出す', 'to take out'],
+    ['最後まで走り切る', '切る', 'to finish'],
+    ['紙を切る', '切る', 'to cut'],
+    ['もう帰れない', 'もう', '(not) any more'],
+    ['もう一度歌う', 'もう', 'further; more'],
+    ['もう春だ', 'もう', 'already'],
+    ['鳥が逃げないように', 'ように', 'so that'],
+    ['鳥のように', 'のように', 'like'],
+    ['時計を止めて', '止めて', 'to stop'],
+    ['花火が弾ける', '弾ける', 'to burst open'],
+    ['手紙を届ける', '届ける', 'to deliver'],
+    ['照れる君', '照れる', 'to be shy'],
+    ['夢を叶える', '叶える', 'to grant'],
+    ['会うたび笑う', 'たび', 'each time'],
+    ['雨が降る前に', '前', 'before; earlier'],
+    ['店の前', '前', 'in front (of)'],
+    ['ねえ 起きて', 'ねえ', 'hey'],
+    ['ここまで来れた', '来れた', 'to come'],
+  ])('%s: %s is "%s"', async (text, surface, meaning) => {
+    expect((await pieceOf(text, surface))?.gloss?.startsWith(meaning) || [text, await piecesOf(text)]).toBe(true);
+  });
+
+  it('reads a word as this line sings it', async () => {
+    const read = async (text, surface) => (await pieceOf(text, surface))?.reading;
+    expect(await read('時計を止めて', '止めて')).toBe('とめて');
+    expect(await read('花火が弾ける', '弾ける')).toBe('はじける');
+    expect(await read('ここまで来れた', '来れた')).toBe('これた');
+    expect(await read('明日も来るよ', '来る')).toBe('くる');
+    expect(await read('2人で歩く', '2人')).toBe('ふたり');
+    expect(await read('一歩二歩', '二歩')).toBe('にほ');
+    expect(await read('理想通りの空', '通り')).toBe('どおり');
+  });
+
+  it('cuts where a listener would', async () => {
+    expect(await words('傷も隠す')).toEqual(['傷', 'も', '隠す']);
+    expect(await words('初めてって怖い')).toEqual(['初めて', 'って', '怖い']);
+    expect(await words('私もおんなじ')).toEqual(['私', 'も', 'おんなじ']);
+    expect(await words('かけがえのない宝')).toEqual(['かけがえのない', '宝']);
+    expect(await words('両手いっぱいの花')).toEqual(['両手', 'いっぱい', 'の', '花']);
+    expect(await words('山や川')).toEqual(['山', 'や', '川']);
+  });
+
+  it('gives a sound no dictionary has no meaning, not a wrong one', async () => {
+    const bell = await pieceOf('鈴がリンリンリン', 'リンリンリン');
+    expect(bell).toMatchObject({ kind: 'unknown' });
+    expect(bell.gloss ?? null).toBeNull();
+  });
+
+  it('a meaning the line settles is not changed by the translation, and none is cut off in the middle of a word', async () => {
+    const [, , tell] = (await piecesOf('嘘をついた', 'I breathed out a lie')).filter((p) => p.kind !== 'punct');
+    expect(tell).toMatchObject({ settled: true, gloss: expect.stringMatching(/^to tell/) });
+    for (const p of await piecesOf('困難を乗り越えて閉じた目を開ける')) if (p.gloss) expect(p.gloss.length).toBeLessThanOrEqual(41);
+  });
+
+  it('says what a small word does here', async () => {
+    const gloss = async (text, surface) => (await pieceOf(text, surface))?.gloss;
+    expect(await gloss('山や川', 'や')).toMatch(/^and/);
+    expect(await gloss('どこへ行くのだろう', 'の')).toBe('explanation (plain)');
+    expect(await gloss('私の本', 'の')).toMatch(/'s/);
+  });
+});

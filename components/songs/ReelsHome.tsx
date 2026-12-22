@@ -1,26 +1,22 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Play } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { SquishPressable } from '@/components/Motion';
+import { FindTranslations, useFindTranslations } from '@/components/songs/FindTranslations';
 import { SongLead } from '@/components/songs/SongLead';
 import { SongSections } from '@/components/songs/SongSections';
 import { Gradient } from '@/components/songs/reels/Gradient';
 import { R } from '@/components/songs/reels/palette';
-import { Fonts, IconSize, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { loadReelSong } from '@/services/db/songImport';
 import { listSongs, type Song } from '@/services/db/songs';
-import { correctStarterNames, loadStarter } from '@/services/songStarter';
-import { clipPosterUrl, hasFootage } from '@/utils/footage';
+import { correctStarterNames } from '@/services/songStarter';
 import { songTitleOnly } from '@/utils/reelsView';
-import { songArt } from '@/utils/songStarter';
-
-/** The pictures on the Fancam reels card: one clip each of Sana, Momo and Mina. */
-const FANCAM_FACES = ['G51fQknkNC0', 'dOfBMxC91ZY', 'a5WZnIr5nvA'];
 
 /** How many of the songs' words are in My words ("saved"); null when the lines could not be read. */
 async function countSavedWords(songs: readonly Song[]): Promise<number | null> {
@@ -38,10 +34,12 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** The Reels part of the Songs tab (docs/songs.md 15): Play reels (all songs mixed), then each song's own reels. */
 export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
   const router = useRouter();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const finder = useFindTranslations();
+  const refreshTranslated = finder.refresh;
 
   const load = useCallback(() => {
     let active = true;
@@ -51,6 +49,7 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
         if (!active) return;
         setSongs(rows);
         setError(null);
+        void refreshTranslated();
         countSavedWords(rows)
           .then((count) => {
             if (active) setSaved(count);
@@ -63,7 +62,7 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTranslated]);
   useFocusEffect(load);
 
   if (songs === null) {
@@ -93,7 +92,8 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
     (fact): fact is string => fact !== null,
   );
 
-  const withFancams = songs.filter((song) => hasFootage(song) && songArt(loadStarter(), song).still).length;
+  // Songs with no English at all; the Library looks for the lines that are missing in others.
+  const bare = finder.known ? songs.filter((song) => !finder.translated.all.has(song.id)) : [];
 
   const header = (
     <>
@@ -125,26 +125,7 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
           </View>
         </View>
       </SquishPressable>
-      {withFancams > 0 ? (
-        <SquishPressable
-          onPress={() => router.push('/fancam-reels')}
-          accessibilityRole="button"
-          accessibilityLabel={`Fancam reels, experiment, ${plural(withFancams, 'song', 'songs')}`}
-          style={[styles.fancams, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <View style={styles.fancamRow}>
-            <View style={styles.faces}>
-              {FANCAM_FACES.map((id) => (
-                <Image key={id} source={{ uri: clipPosterUrl(id) }} accessible={false} style={[styles.face, { backgroundColor: colors.border }, imageOutline(isDark)]} />
-              ))}
-            </View>
-            <View style={styles.heroText}>
-              <Text style={[styles.fancamTitle, { color: colors.text }]}>Fancam reels</Text>
-              <Text style={[styles.detail, { color: colors.textSecondary }]}>Experiment · {plural(withFancams, 'song', 'songs')}</Text>
-            </View>
-          </View>
-        </SquishPressable>
-      ) : null}
+      <FindTranslations songs={bare} finder={finder} />
     </>
   );
 
@@ -238,31 +219,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: R.textSecondary,
     fontVariant: ['tabular-nums'],
-  },
-  fancams: {
-    overflow: 'hidden',
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  fancamRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.sm + Spacing.xs,
-  },
-  faces: {
-    flexDirection: 'row',
-    gap: Spacing.xs,
-  },
-  face: {
-    width: 36,
-    height: 64,
-    borderRadius: Radius.sm,
-  },
-  fancamTitle: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    lineHeight: 25,
   },
   row: {
     flexDirection: 'row',

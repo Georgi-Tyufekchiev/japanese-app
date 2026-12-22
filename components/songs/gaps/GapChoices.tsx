@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { Choice } from '@/utils/gapGame';
 import { shortGlossMax } from '@/utils/gapGame';
+import { asSung } from '@/utils/lineBreakdown';
 import type { SongPiece } from '@/utils/reelsFeed';
 
 import { CHOICE_HEIGHT, Game, R } from './palette';
@@ -88,7 +89,7 @@ interface WordCardProps {
 
 /** After every answer: the word, its reading and its short meaning. Tap to put it away. */
 export function WordCard({ piece, ok, retry, line = null, onDismiss }: WordCardProps) {
-  const gloss = shortGlossMax(piece.gloss, 60);
+  const gloss = shortGlossMax(asSung(piece), 60);
   return (
     <Pressable
       onPress={onDismiss}

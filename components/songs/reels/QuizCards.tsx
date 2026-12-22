@@ -151,6 +151,8 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
             knowledge={knowledge}
             furigana={furigana}
             fontSize={fontSize}
+            picked={props.picked}
+            onWordPress={meaning ? props.onWordPress : undefined}
           />
         </View>
         {hint && meaning && gloss ? (

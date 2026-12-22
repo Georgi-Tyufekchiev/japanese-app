@@ -5,6 +5,7 @@ import { SquishPressable } from '@/components/Motion';
 import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { playHit, playMiss } from '@/services/sfx';
 import { shortGlossMax } from '@/utils/gapGame';
+import { asSung } from '@/utils/lineBreakdown';
 import {
   REVIEW_HOLD_MISS_MS,
   REVIEW_HOLD_OK_MS,
@@ -64,7 +65,7 @@ export function GapReview({ round, onStep, translation = null }: ReviewProps) {
     onStep(step);
   };
   const reveal: Reveal | null = picked === null ? null : { choices: review.choices, picked, correct: review.correct, ok };
-  const clue = shortGlossMax(piece.gloss, 40);
+  const clue = shortGlossMax(asSung(piece), 40);
   // The line the word was gapped in, in English, under the clue.
   const li = review.ids[review.pos] === undefined ? null : gapLineOf(round, review.ids[review.pos]);
   const lineText = li === null ? null : (translation?.[round.song.lines[li]?.i] ?? null);

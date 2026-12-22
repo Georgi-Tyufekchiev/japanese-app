@@ -67,12 +67,6 @@ export function answerQuiz(card: QuestionCard, ui: CardUi, index: number): { ui:
 /** A wrong pick was made and the card is not open yet: the answer is shown (the word lit, or its meaning). */
 export const showsAnswer = (ui: CardUi): boolean => !ui.open && ui.wrongPicks.length > 0;
 
-/** What the opened card tells, in a word: "right" (first try) or "again" (it comes back soon). null while unanswered. */
-export function resultTag(ui: CardUi): 'right' | 'again' | null {
-  if (!ui.open) return null;
-  return ui.result === 'right' ? 'right' : 'again';
-}
-
 /**
  * The saved word a right FIRST answer gives a pip (none for a wrong first answer, a right retry, a word not saved, a word
  * saved on this very card, or one that already got its pip from this card), so a card never gives two.

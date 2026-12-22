@@ -4,6 +4,7 @@ import { myWordIdsAmong } from '@/services/db/myWords';
 import { getCustomList } from '@/services/db/queries';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 import { getGroupSeen, getMeets, getRecentKeys, getWordQuiz, listSongs, type SaveDestination } from '@/services/db/songs';
+import { withFittingGlosses } from '@/services/db/songGlosses';
 import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { correctStarterNames, loadStarter } from '@/services/songStarter';
@@ -13,7 +14,7 @@ import { startSession, type FeedSession } from '@/utils/reelsSession';
 import { startLineAt, startLineByIndex, startSessionOn } from '@/utils/reelsStart';
 import { songArt } from '@/utils/songStarter';
 
-import type { TranslationCredit } from './ReelCard';
+import type { TranslationCredit } from './BreakdownSheet';
 
 // What the reels read before the first card shows.
 
@@ -55,7 +56,7 @@ async function loadDestination(): Promise<Destination> {
 
 const SOURCE_LABEL = { lyricstranslate: 'LyricsTranslate', ccl: 'Color Coded Lyrics', paste: 'pasted', machine: 'Apple (machine)' } as const;
 
-/** The credit shown with a translation: "Translation: LyricsTranslate", a link when the page is known. */
+/** The credit in the breakdown: "Translation: LyricsTranslate", a link when the page is known. */
 export const creditOf = (t: SongTranslation): TranslationCredit => ({ label: `Translation: ${SOURCE_LABEL[t.source]}`, url: t.url });
 
 /** The translations of the songs, one query each; a failure to read one only leaves that song without. */
@@ -82,14 +83,16 @@ export function wordIdsOf(songs: readonly ReelSong[]): number[] {
 }
 
 export const learningIds = (knowledge: ReadonlyMap<number, WordKnowledge>): number[] => [...knowledge].filter(([, k]) => k === 'learning').map(([id]) => id);
-/** The songs whose clips can play (a video and timed lyrics): only they get hearing quizzes. */
+/** Reels ask what a word means; catching words by ear is the gap game's (docs/songs.md 13.2). */
+export const NO_HEARING: string[] = [];
+/** The songs whose clips can play (a video and timed lyrics). */
 export const videoSlugs = (songs: readonly ReelSong[]): string[] => songs.filter((s) => s.videoId && s.synced).map((s) => s.slug);
 
 /** Of those, the ones with more to see than the album cover: most of the starter list's videos are album recordings. */
 const movingSlugs = (songs: readonly ReelSong[]): string[] => songs.filter((s) => s.videoId && s.synced && !songArt(loadStarter(), s).still).map((s) => s.slug);
 
-/** The songs (one, or all of them mixed; `only` keeps some of those), what the learner knows of their words, and the first cards. */
-export async function loadBoot(songId: number | undefined, at?: number, line?: number, only?: (song: ReelSong) => boolean): Promise<Loaded> {
+/** The songs (one, or all of them mixed), what the learner knows of their words, and the first cards. */
+export async function loadBoot(songId: number | undefined, at?: number, line?: number): Promise<Loaded> {
   await correctStarterNames();
   let songs: ReelSong[];
   if (songId !== undefined) {
@@ -97,7 +100,7 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
     songs = one ? [one] : [];
   } else {
     const all = await listSongs();
-    songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null && (!only || only(s)));
+    songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
   }
   if (songs.length === 0) return { status: 'empty', hasSongs: false };
   const [knowledge, furigana, translations, showTranslation, lesson, saveTo] = await Promise.all([
@@ -118,12 +121,13 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
     getGroupSeen().catch(() => new Map<string, number>()),
     getWordQuiz().catch(() => new Map<number, { result: 'right' | 'wrong'; at: number }>()),
   ]);
+  songs = await withFittingGlosses(songs, (s) => translations.get(s.slug)?.lines);
   // Apple's translation goes line by line, so two lines it gives the same English are not one sentence.
   const phrases = songs.map((s) => {
     const own = translations.get(s.slug);
     return { slug: s.slug, lines: songPhrases(s.lines, own && own.source !== 'machine' ? own.lines : undefined) };
   });
-  let session = startSession(phrases, { knowledge, video: videoSlugs(songs), moving: movingSlugs(songs), savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
+  let session = startSession(phrases, { knowledge, video: videoSlugs(songs), moving: movingSlugs(songs), hearing: NO_HEARING, savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
   // Opened from a saved line (the Lyric of the day): start on that line.
   const opened = songId !== undefined && (at !== undefined || line !== undefined) ? songs[0] : undefined;
   const own = phrases[0].lines;

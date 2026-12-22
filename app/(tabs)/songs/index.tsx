@@ -35,8 +35,8 @@ export default function SongsTab() {
           focused={focused}
           onBack={() => choose('reels')}
           embedded={{
-            onPlay: ({ songId, mode, level }) =>
-              router.push({ pathname: '/gaps', params: { songId: String(songId), mode, level, play: '1' } }),
+            onPlay: ({ songId, level }) =>
+              router.push({ pathname: '/gaps', params: { songId: String(songId), level, play: '1' } }),
             onAddSongs: () => choose('library'),
           }}
         />

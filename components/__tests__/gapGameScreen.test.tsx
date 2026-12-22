@@ -5,6 +5,7 @@ import { createRoot, type TestInstance } from 'test-renderer';
 
 import { GapGameScreen } from '@/components/songs/gaps/GapGameScreen';
 import type { ReelSong } from '@/services/db/songImport';
+import { mixTypes, type GapType } from '@/utils/gapGame';
 import type { FeedLine, SongPiece, WordKnowledge } from '@/utils/reelsFeed';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
@@ -176,7 +177,6 @@ beforeEach(() => {
   myWords.myWordIdsAmong.mockReset();
   myWords.myWordIdsAmong.mockResolvedValue(new Set<number>());
   deviceState.getGapLevel.mockResolvedValue('one');
-  deviceState.getGapMode.mockResolvedValue('read');
   deviceState.getGapSong.mockResolvedValue(null);
   deviceState.getGapSound.mockResolvedValue(true);
   deviceState.getGapVolume.mockImplementation(async (fallback: number) => fallback);
@@ -187,7 +187,7 @@ beforeEach(() => {
 });
 
 describe('Gap game start', () => {
-  it('shows the songs with their best, the modes and Play; a song without a video cannot do Listen', async () => {
+  it('shows the songs with their best and Play, and nothing else to choose', async () => {
     const root = await mount();
     const strings = texts(root);
     expect(strings).toContain('Gap game');
@@ -195,25 +195,25 @@ describe('Gap game start', () => {
     expect(strings).toContain('Night Video');
     expect(strings.join(' ')).toContain('Best 1,200');
     expect(strings).toContain('No video');
-    for (const label of ['Read', 'Meaning', 'Mix', 'One', 'All']) expect(find(root, label).length).toBeGreaterThan(0);
-    expect(strings).toContain('Pick the missing word');
-    // the first song has no video: Listen is off for it
-    expect(button(root, 'Listen').props['aria-disabled'] ?? button(root, 'Listen').props.accessibilityState?.disabled).toBeTruthy();
-    // the other song has one
+    expect(strings).toContain('Night Text · Text only');
+    for (const label of ['Read', 'Listen', 'Meaning', 'Mix', 'One', 'All']) expect(find(root, label)).toHaveLength(0);
     await press(root, 'Night Video, Invented');
-    expect(all(root, (n) => n.props.accessibilityRole === 'radio' && n.props.accessibilityLabel === 'Listen' && !n.props.accessibilityState?.disabled).length).toBe(1);
+    expect(deviceState.setGapSong).toHaveBeenCalledWith(2);
   });
 
-  it('keeps the mode and the level it was given, and opens with the song asked for', async () => {
-    deviceState.getGapMode.mockResolvedValue('meaning');
+  it('opens with the song asked for', async () => {
     const root = await mount({ songId: 2 });
-    expect(texts(root)).toContain('Pick the Japanese for the meaning');
-    await press(root, 'Mix');
-    expect(deviceState.setGapMode).toHaveBeenCalledWith('mix');
-    expect(texts(root)).toContain('Gaps, line building and line meanings');
-    await press(root, 'All');
-    expect(deviceState.setGapLevel).toHaveBeenCalledWith('all');
     expect(all(root, (n) => n.props.accessibilityRole === 'radio' && n.props.accessibilityLabel?.startsWith('Night Video') && n.props.accessibilityState?.checked).length).toBe(1);
+  });
+
+  it('More gaps in the settings makes every word that can be a gap', async () => {
+    const root = await mount({ songId: 2 });
+    expect(texts(root).join(' ')).toContain('3 gaps');
+    await press(root, 'Settings');
+    const [toggle] = all(root, (n) => n.props.accessibilityLabel === 'More gaps' && typeof n.props.onChange === 'function');
+    await act(async () => toggle.props.onChange({ nativeEvent: { value: true } }));
+    expect(deviceState.setGapLevel).toHaveBeenCalledWith('all');
+    expect(texts(root).join(' ')).not.toContain(' 3 gaps');
   });
 
   it('with no songs says so and goes back', async () => {
@@ -232,10 +232,8 @@ describe('Gap game start', () => {
     expect(texts(root)).not.toContain('Gap game');
     expect(find(root, 'Settings').length).toBeGreaterThan(0);
     await press(root, 'Night Video, Invented');
-    await press(root, 'Mix');
-    await press(root, 'All');
     await press(root, 'Play');
-    expect(onPlay).toHaveBeenCalledWith({ songId: 2, mode: 'mix', level: 'all' });
+    expect(onPlay).toHaveBeenCalledWith({ songId: 2, level: 'one' });
     expect(all(root, (n) => n.type === 'WebView')).toHaveLength(0);
   });
 
@@ -247,11 +245,10 @@ describe('Gap game start', () => {
     expect(onAddSongs).toHaveBeenCalled();
   });
 
-  it('opened to play (from the tab): the round starts at once with the mode and level given; leaving goes back', async () => {
+  it('opened to play (from the tab): the round starts at once with the level given; leaving goes back', async () => {
     const back = jest.fn();
-    const root = await mount({ songId: 1, mode: 'meaning', level: 'all', autoPlay: true, onBack: back });
+    const root = await mount({ songId: 1, level: 'all', autoPlay: true, onBack: back });
     expect(find(root, 'Play')).toHaveLength(0);
-    expect(deviceState.setGapMode).not.toHaveBeenCalled();
     await press(root, 'Back to songs');
     expect(back).toHaveBeenCalled();
   });
@@ -345,6 +342,29 @@ describe('Gap game in text mode', () => {
 });
 
 describe('Gap game with a video', () => {
+  /** A round's gaps are mixed by the time it starts: a moment whose first line asks in this way, and its second not by ear. */
+  const startAsking = (first: GapType) => {
+    now = 1_000_000;
+    for (;;) {
+      const [a, b] = mixTypes(3, now, ['read', 'meaning', 'listen']);
+      if (a === first && b !== 'listen') return;
+      now += 1;
+    }
+  };
+  beforeEach(() => startAsking('read'));
+
+  it('a gap by ear hides its line and its choices until the line has been sung', async () => {
+    startAsking('listen');
+    const { root, message } = await running();
+    await message({ t: 'time', ms: 10_500 });
+    expect(texts(root)).toContain('Listen');
+    expect(texts(root)).not.toContain('そらいろ');
+    expect(find(root, 'あおぞら')).toHaveLength(0);
+    await message({ t: 'time', ms: 16_000 });
+    expect(texts(root)).toContain('Your turn');
+    expect(find(root, 'あおぞら')).toHaveLength(1);
+  }, 15_000);
+
   it('a player that fails (or never gets ready) hands the song over as text at once, with a note', async () => {
     deviceState.getGapSong.mockResolvedValue(2);
     const root = await mount();
@@ -692,7 +712,7 @@ describe('Gap game review and end', () => {
     // best score kept once, with the song, level, mode, score and rank
     expect(songsDb.recordBest).toHaveBeenCalledTimes(1);
     const [songId, level, mode, score, rankLetter] = songsDb.recordBest.mock.calls[0];
-    expect([songId, level, mode]).toEqual([1, 'one', 'read']);
+    expect([songId, level, mode]).toEqual([1, 'one', 'mix']);
     expect(score).toBe(scoreOf(root));
     expect(['S', 'A', 'B', 'C']).toContain(rankLetter);
   });

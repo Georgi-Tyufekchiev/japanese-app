@@ -47,7 +47,8 @@ export function startSession(songs: SongsInput, inputs: SessionInputs, seed: num
     moving: inputs.moving,
     hearing: inputs.hearing,
     savedFrom: inputs.savedFrom,
-    review: {},
+    // the saved word tested longest ago, in earlier sessions too, comes first
+    review: Object.fromEntries([...(inputs.wordQuiz ?? [])].map(([id, r]) => [id, r.at])),
     recent: inputs.lastKeys ?? [],
     groupSeen: inputs.groupSeen,
     wordQuiz: inputs.wordQuiz,

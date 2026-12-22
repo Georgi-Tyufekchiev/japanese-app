@@ -115,7 +115,6 @@ export async function setSongSaveTo(to: SaveDestination): Promise<void> {
 /** The gap game's start-screen choices (docs/songs.md 12), kept on this device so the screen opens as it was left. */
 const GAP_SOUND_KEY = 'gapSound';
 const GAP_WAIT_KEY = 'gapWait';
-const GAP_MODE_KEY = 'gapMode';
 const GAP_LEVEL_KEY = 'gapLevel';
 
 async function getDeviceValue(key: string): Promise<string | null> {
@@ -147,18 +146,7 @@ export async function setGapWait(on: boolean): Promise<void> {
   await setDeviceValue(GAP_WAIT_KEY, on ? '1' : '0');
 }
 
-const GAP_MODES = ['read', 'meaning', 'listen', 'mix'] as const;
 const GAP_LEVELS = ['one', 'all'] as const;
-
-/** The last mode played (Mix until chosen, and for an unknown stored value). */
-export async function getGapMode(): Promise<(typeof GAP_MODES)[number]> {
-  const value = await getDeviceValue(GAP_MODE_KEY);
-  return GAP_MODES.find((m) => m === value) ?? 'mix';
-}
-
-export async function setGapMode(mode: (typeof GAP_MODES)[number]): Promise<void> {
-  await setDeviceValue(GAP_MODE_KEY, mode);
-}
 
 /** The last level played (One until chosen). */
 export async function getGapLevel(): Promise<(typeof GAP_LEVELS)[number]> {

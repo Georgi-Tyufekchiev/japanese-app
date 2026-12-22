@@ -1,4 +1,4 @@
-import { BookMarked, Captions, Languages, ListPlus, RotateCcw, type LucideIcon } from 'lucide-react-native';
+import { BookMarked, Captions, ListPlus, ListTree, RotateCcw, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ElementRef, type Ref } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -75,8 +75,7 @@ interface RailProps {
   /** The word panel is open over it. */
   hidden: boolean;
   bottomInset: number;
-  explain: boolean;
-  onExplain: () => void;
+  onBreakdown: () => void;
   /** Some song has a translation: the EN switch shows. */
   hasTranslation: boolean;
   /** The EN switch is on: lines show their translation. */
@@ -124,11 +123,9 @@ export function Rail(props: RailProps) {
             accessibilityLabel={props.savedAll ? 'Saved all, tap to take back' : 'Save all new words'}
           />
           <RailButton
-            Icon={Languages}
-            label="Explain"
-            onPress={props.onExplain}
-            active={props.explain}
-            accessibilityLabel={props.explain ? 'Explain, on' : 'Explain'}
+            Icon={ListTree}
+            label="Breakdown"
+            onPress={props.onBreakdown}
           />
           {props.hasTranslation ? (
             <RailButton
