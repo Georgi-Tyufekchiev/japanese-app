@@ -84,6 +84,20 @@ export async function setReelsTranslation(on: boolean): Promise<void> {
   await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', REELS_TRANSLATION_KEY, on ? '1' : '0');
 }
 
+const SONG_VIDEOS_KEY = 'songVideosFixed';
+
+/** The starter list's changed videos (`videoChanges`) were given to the songs on this phone, up to this version. */
+export async function getSongVideosFixed(): Promise<number> {
+  await ensureTable();
+  const row = await getDatabase().getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', SONG_VIDEOS_KEY);
+  return Number(row?.value ?? 0) || 0;
+}
+
+export async function setSongVideosFixed(version: number): Promise<void> {
+  await ensureTable();
+  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', SONG_VIDEOS_KEY, String(version));
+}
+
 const SONG_SAVE_TO_KEY = 'songSaveTo';
 
 /** Where Save puts a word from the reels (`services/db/songs.ts` `saveSongWord`): the song's list until changed. */

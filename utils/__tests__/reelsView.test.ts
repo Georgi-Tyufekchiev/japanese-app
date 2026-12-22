@@ -153,7 +153,13 @@ describe('lineClusters', () => {
   const shown = (pieces: ReturnType<typeof p>[]) => lineClusters(pieces).map((c) => c.pieces.map((n) => pieces[n].surface).join('') + (c.space ? '_' : ''));
 
   it('breaks between Japanese words, and turns a space into a gap after the word before it', () => {
-    expect(shown([p('月'), p('の', 'grammar'), p('光'), p(' ', 'punct'), p('go', 'unknown'), p('　', 'punct'), p('on', 'unknown')])).toEqual(['月', 'の', '光_', 'go_', 'on']);
+    expect(shown([p('月'), p('の', 'grammar'), p('光'), p(' ', 'punct'), p('go', 'unknown'), p('　', 'punct'), p('on', 'unknown')])).toEqual(['月の', '光_', 'go_', 'on']);
+  });
+
+  it('a particle stays with its word, unless the two would be too wide for a row', () => {
+    expect(shown([p('冷たい'), p('風'), p('を', 'grammar'), p('吸い込む')])).toEqual(['冷たい', '風を', '吸い込む']);
+    expect(shown([p('風'), p(' ', 'punct'), p('を', 'grammar')])).toEqual(['風_', 'を']);
+    expect(shown([p('インスピレーション'), p('を', 'grammar')])).toEqual(['インスピレーション', 'を']);
   });
 
   it('keeps an English word with its apostrophe, and marks with their word', () => {

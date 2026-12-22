@@ -14,6 +14,9 @@ export interface StarterTrack {
   durationSec: number;
   videoId: string | null;
   videoKind: string | null;
+  videoDurationSec: number;
+  /** An earlier list's video of the song, which `videoId` replaced (null: it had none); not there when nothing changed. */
+  wasVideoId?: string | null;
   /** The song's own page on LyricsTranslate (`/en/…-lyrics`), and how many English translations it listed. */
   ltPath: string | null;
   ltEnglish: number;
@@ -58,6 +61,8 @@ function readTrack(raw: unknown, position: number): StarterTrack | null {
     durationSec: num(r.durationSec),
     videoId: str(r.videoId).trim() || null,
     videoKind: str(r.videoKind).trim() || null,
+    videoDurationSec: num(r.videoDurationSec),
+    ...('wasVideoId' in r ? { wasVideoId: str(r.wasVideoId).trim() || null } : null),
     ltPath: pagePath(r.ltPath),
     ltEnglish: num(r.ltEnglish),
     cclPostId: idOrNull(r.cclPostId),
@@ -198,4 +203,27 @@ export function knownPages(list: StarterList, song: { lrclibId: number; artist: 
   const key = nameKey(cleanArtistName(song.artist), song.title);
   const track = tracks.find((t) => t.lrclibId === song.lrclibId) ?? tracks.find((t) => nameKey(t.artist, t.title) === key);
   return { ltPath: track?.ltPath ?? null, cclPostId: track?.cclPostId ?? null };
+}
+
+/** The songs whose video the list changed: `from` null is a song that had none. */
+export function videoChanges(list: StarterList): { lrclibId: number | null; from: string | null; to: string }[] {
+  return list.albums.flatMap((a) =>
+    a.tracks.flatMap((t) => (t.wasVideoId !== undefined && t.videoId ? [{ lrclibId: t.lrclibId, from: t.wasVideoId, to: t.videoId }] : [])),
+  );
+}
+
+/** Lyrics that stop this long before the song's stated end are timed to a shorter recording than the length says. */
+const LONG_TAIL_SEC = 30;
+const USUAL_TAIL_SEC = 12;
+
+/**
+ * How long the recording is that the song's lyrics are timed to, to compare with the video's length; 0: nothing to compare,
+ * the starter list's own video fits. LRCLIB's length is what an uploader's file was, often a music video's with the album's
+ * times in it (BDZ: 373 s, the last line at 179 s), so it is not believed when nothing is sung for the last half minute.
+ */
+export function timedLengthSec(list: StarterList, song: { videoId: string | null; durationSec: number; lines: readonly { tMs: number | null }[] }): number {
+  const track = song.videoId ? list.albums.flatMap((a) => a.tracks).find((t) => t.videoId === song.videoId) : undefined;
+  if (track && (track.videoKind === 'audio' || Math.abs(track.videoDurationSec - track.durationSec) < 1.5)) return 0;
+  const last = Math.max(0, ...song.lines.map((l) => l.tMs ?? 0)) / 1000;
+  return last > 0 && song.durationSec - last > LONG_TAIL_SEC ? Math.round(last + USUAL_TAIL_SEC) : song.durationSec;
 }

@@ -334,6 +334,33 @@ After the learner's first weeks with it ("just make it like TikTok or Reels, but
   line they hear**, for the **Whole song** (every part moves by the same) or **From this line** on; −0.5 / +0.5 s plays the
   line again. "From this line" is preset once a timing is set. Reset timing goes back to the guess from the video's length.
   In the gap game the round stays where it was and goes on from there.
+- **Why songs drifted (found 22 Dec 2026):** LRCLIB's length of a song is only what the uploader's file was, and many entries
+  carry a music video's length with the album's line times (BDZ: 373 s, the last line at 179 s). Video and lyrics then looked
+  equal, no shift was made, and all but the start was off. So lyrics are never matched to a video by length alone.
+- **Album recordings:** eleven music videos in the starter list were other cuts than the lyrics; those songs, and one that had
+  no video, now play the official album upload (`videoId`, the old one in `wasVideoId`, null where there was none). Songs
+  already on the phone switch **once** (`correctVideos` in `services/songStarter.ts`, `songVideosFixed` in `device_state`)
+  and lose the timing set for the old video; a music video pasted afterwards stays. `timedLengthSec` (`utils/songStarter.ts`)
+  says what length to compare a video with: none for the list's own fitting video, and not LRCLIB's when nothing is sung for
+  the last half minute.
+- **Never a clip that may be wrong:** in Reels a song whose timing is unsure is read aloud over its picture, also when the
+  video's length only arrives while the card plays. Timing still plays the song, and once it is set the clips play.
+
+### 11.7 A card is a phrase (22 Dec 2026)
+
+The learner: "cut off lines or lines with mainly English and just 1 Japanese word". Cards are made from `songPhrases`
+(`utils/reelsPhrases.ts`), not from the LRC's lines. On 26 real songs, 784 different lines became 413 cards; 149 lines had ended
+in the middle of a sentence and 190 were mostly English, and none of the cards is either.
+
+- **Joining:** a line that ends open (a particle, a て-form, a modifier) takes the next one or two, unless there is a break in
+  the singing or English follows; so do two lines the translator read as one sentence, and a short line with a last word after
+  it. A joined card (`FeedLine.until`, `parts`) is one clip, each line brightens in its own time, and its English shows once.
+- **Weak:** mostly English, still open, or a single word. No card, but the line stays findable (a saved word may be in it).
+  A song with fewer than six whole phrases shows its lesser ones too.
+- **Order:** few new words first, choruses early, phrases without English last, songs mixed and not twice in a row when another
+  can go; another song may open the feed each time.
+- **Sweep:** a kanji takes the time of its reading, and a line is swept in at most 0.35 s a kana, so the light does not lag into
+  the pause after it.
 
 ## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
 
@@ -495,6 +522,10 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
   not fit (`knownPages`, `bestPage`). Before, only the title search was used and a miss ended in Apple's translation. Of a
   song page up to three English versions are tried until one fits the lines; a newer page's links without ".html" count
   even when an older ".html" link stands beside them.
+- **LyricsTranslate leaves the original out (seen 22 Dec 2026):** its translation pages no longer hold the Japanese lines (the
+  site loads them later), so every page read as "no translation" and Apple's stood in. The song's own page still has them
+  under the same line keys: `getLyricsTranslatePage` reads it once and pairs the two by stanza (`parseLyricsTranslatePage`,
+  `originalPageLink`). Tried on nine pages of the starter list's songs: eight pair, one song has no English there.
 - **Paste a link:** a LyricsTranslate translation page or a Color Coded Lyrics post. `https` and the exact host only
   (`parseTranslationUrl`), one fetch, the same parser and aligner as Find.
 - **Shown:** in Reels under the line when the **EN** switch on the rail is on (remembered), and in Explain; in the gap

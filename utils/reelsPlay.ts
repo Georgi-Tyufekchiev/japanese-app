@@ -1,4 +1,5 @@
 import { AUTO_OFFSET_MIN_MS, autoOffsetMs, clipSpan, lineSpan, roundOffsetMs, type Span, type TimedLine } from './reelsFeed';
+import { sungLength } from './reelsView';
 import type { PlayerState } from './youtubeBridge';
 
 /**
@@ -29,33 +30,33 @@ export interface ReelClip {
   /** Where the clip starts (a short lead-in before the line) and ends (a little after it). */
   startMs: number;
   endMs: number;
-  /** When the line itself starts, and how long the karaoke sweep takes (the line's own span, at most half a second a character). */
+  /** When the line itself starts, and how long the karaoke sweep takes (the line's own span, at most a third of a second a kana). */
   lineStartMs: number;
   sweepMs: number;
 }
 
-/** The letters of a line's pieces: what the sweep is spread over. */
-export function pieceChars(pieces: readonly { surface: string }[]): number {
-  return pieces.reduce((n, p) => n + Array.from(p.surface).length, 0);
+/** The kana of a line's pieces: what the sweep is spread over. */
+export function pieceChars(pieces: readonly Parameters<typeof sungLength>[0][]): number {
+  return pieces.reduce((n, p) => n + sungLength(p), 0);
 }
 
 /**
  * The clip of line `i` (`clipSpan`, with the song's offset, inside the video) plus where the sweep runs. null for a line
- * with no timing (plain lyrics) or a clip under a second.
+ * with no timing (plain lyrics) or a clip under a second. `until`: the last line of a phrase.
  */
-export function reelClip(lines: readonly TimedLine[], i: number, offsetMs: number, chars: number, videoMs?: number | null): ReelClip | null {
-  const clip = clipSpan(lines, i, offsetMs, videoMs);
-  const line = lineSpan(lines, i);
+export function reelClip(lines: readonly TimedLine[], i: number, offsetMs: number, chars: number, videoMs?: number | null, until = i): ReelClip | null {
+  const clip = clipSpan(lines, i, offsetMs, videoMs, until);
+  const line = lineSpan(lines, i, until);
   if (!clip || !line) return null;
   const { startMs, endMs } = clip;
   if (endMs - startMs < MIN_CLIP_MS) return null;
-  const sweepMs = Math.max(1, Math.min(line.endMs - line.startMs, Math.max(2500, chars * 500)));
+  const sweepMs = Math.max(1, Math.min(line.endMs - line.startMs, Math.max(2500, chars * 350)));
   return { startMs, endMs, lineStartMs: line.startMs + offsetMs, sweepMs };
 }
 
 /** The line's own times in the lyric clock (what is saved for a song without a video). */
-export function lyricSpan(lines: readonly TimedLine[], i: number): Span | null {
-  return lineSpan(lines, i);
+export function lyricSpan(lines: readonly TimedLine[], i: number, until = i): Span | null {
+  return lineSpan(lines, i, until);
 }
 
 /** The offset in use: the one the learner stored (0 included; null is "never set"), else the one the video's length suggests, else 0. */

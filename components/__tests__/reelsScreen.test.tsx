@@ -307,6 +307,7 @@ describe('Reels screen', () => {
     await press(root, 'Save');
     await flush();
     expect(songs.saveSongWord).toHaveBeenCalledWith({ songId: 1, wordId: 1, lineText: 'ほし ひかり うた', startMs: 9400, endMs: 15_800, to: 'song' });
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
     expect(wordStates.getWordKnowledge.mock.calls.length).toBeGreaterThan(1); // knowledge was read again after the save
     expect(texts(root)).toEqual(expect.arrayContaining(['Saved', 'Undo']));
     await press(root, 'Undo');
@@ -537,12 +538,19 @@ describe('Reels screen', () => {
     expect(sent()).toContain('window.kp&&window.kp.pause();true;');
   });
 
-  it('a known duration longer than the song by an intro shifts the lyrics and plays the clip again', async () => {
+  it('a video of another length than the lyrics plays no wrong clip: it stops, and the line is read aloud', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
     injectJavaScript.mockClear();
-    await send(root, { t: 'duration', sec: 42 }); // the song is 30 s: 12 s of intro
-    expect(texts(root)).toContain('Timing adjusted +12.0 s. Change it in Settings');
+    speech.speakAutomatically.mockClear();
+    await send(root, { t: 'duration', sec: 42 }); // the song is 30 s
+    expect(sent()).toEqual(['window.kp&&window.kp.pause();true;']);
+    expect(speech.speakAutomatically).toHaveBeenCalledWith('ほし ひかり うた');
+    expect(texts(root)).toContain(' · read aloud');
+    // set by the learner, the clip plays
+    await openTiming(root);
+    injectJavaScript.mockClear();
+    await press(root, 'Timing is right');
     expect(sent()).toContain('window.kp&&window.kp.seek(21.4);true;');
   });
 
@@ -685,7 +693,7 @@ const bigLines: FeedLine[] = Array.from({ length: 20 }, (_, i) => ({
   firstIndex: i,
   pieces: [piece(100 + i, `かたち${100 + i}`, `form ${100 + i}`), piece(100 + ((i + 1) % 20), `かたち${100 + ((i + 1) % 20)}`, `form ${100 + ((i + 1) % 20)}`)],
 }));
-const bigSong = (videoId: string | null): ReelSong => ({ ...reelSong(videoId), durationSec: 200, lines: bigLines });
+const bigSong = (videoId: string | null): ReelSong => ({ ...reelSong(videoId), durationSec: 125, lines: bigLines });
 const setKnowledge = (entries: [number, string][]) => {
   const map = new Map(entries);
   wordStates.getWordKnowledge.mockImplementation(async () => new Map(map));
@@ -1174,7 +1182,7 @@ describe('Reels unsure timing', () => {
     expect(title(root)).toContain('Which word did you hear?');
     expect(heardAt(before, 6).length).toBeGreaterThan(1);
 
-    await send(root, { t: 'duration', sec: 260 }); // the song is 200 s: too long to shift, unsure
+    await send(root, { t: 'duration', sec: 185 }); // the song is 125 s: too long to shift, unsure
     const after = dataOf(root);
     expect(after).toHaveLength(before.length);
     expect(after[4]).toBe(answered);
@@ -1197,7 +1205,7 @@ describe('Reels unsure timing', () => {
     const root = await onBig();
     await scrollTo(root, 6);
     const passed = dataOf(root)[4];
-    await send(root, { t: 'duration', sec: 210 });
+    await send(root, { t: 'duration', sec: 135 });
     expect(dataOf(root)[4]).toBe(passed);
     expect(heardAt(dataOf(root), 6)).toEqual([]);
   });
@@ -1205,7 +1213,7 @@ describe('Reels unsure timing', () => {
   it('a length within 1.5 s changes nothing and offers no "Timing is right"', async () => {
     const root = await onBig();
     const before = dataOf(root);
-    await send(root, { t: 'duration', sec: 201 });
+    await send(root, { t: 'duration', sec: 126 });
     expect(dataOf(root)).toBe(before);
     await openTiming(root);
     expect(texts(root)).not.toContain('Timing is right');

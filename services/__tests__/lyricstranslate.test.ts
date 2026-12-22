@@ -61,6 +61,15 @@ describe('LyricsTranslate client', () => {
     expect(await code(getLyricsTranslatePage('https://example.test/empty', { fetchFn }))).toBe('no-translation');
   });
 
+  it('reads the song page for the Japanese once, whichever English version is asked', async () => {
+    const song = `${SITE}/en/test-band-blue-moon-road-lyrics`;
+    const english = (text: string) => `<a href="/en/test-band-lyrics.html">Test Band</a><a href="/en/test-band-blue-moon-road-lyrics">Blue Moon Road</a><div class="ll-0-1">${text}</div>`;
+    const fetchFn = route({ [song]: { body: '<div class="ll-0-1">月が出た</div>' }, 'https://example.test/a': { body: english('The moon came out') }, 'https://example.test/b': { body: english('Moonrise') } });
+    expect((await getLyricsTranslatePage('https://example.test/a', { fetchFn })).pairs).toEqual([{ jp: '月が出た', en: 'The moon came out' }]);
+    expect((await getLyricsTranslatePage('https://example.test/b', { fetchFn })).pairs).toEqual([{ jp: '月が出た', en: 'Moonrise' }]);
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+  });
+
   it('maps a refusal to bad-response and no network to offline', async () => {
     expect(await code(getLyricsTranslatePage('https://example.test/t', { fetchFn: route({ 'https://example.test/t': { status: 403, body: '' } }) }))).toBe('bad-response');
     expect(await code(getLyricsTranslatePage('https://example.test/t', { fetchFn: (async () => { throw new TypeError('x'); }) as typeof fetch }))).toBe('offline');

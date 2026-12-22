@@ -2,7 +2,7 @@ import { memo, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 
 import { Fonts, Radius, Type } from '@/constants/theme';
-import type { Knowledge, SongPiece } from '@/utils/reelsFeed';
+import type { FeedLine, Knowledge, SongPiece } from '@/utils/reelsFeed';
 import { glossLabel, lineClusters, pieceWindows, SWEEP_DIM, underlineOf, type Underline } from '@/utils/reelsView';
 
 import { LYRIC_SHADOW, R, TEXT_SHADOW, Tint } from './palette';
@@ -20,6 +20,8 @@ export interface MeasurableNode {
 
 interface LyricLineProps {
   pieces: readonly SongPiece[];
+  /** The lines of a phrase made of several. */
+  parts?: FeedLine['parts'];
   /** The line as plain text, for a line that has no pieces. */
   text: string;
   knowledge: Knowledge;
@@ -139,7 +141,7 @@ function PieceView({ piece, index, kind, furigana, reserve, explain, picked, fon
  * The line, large, wrapping only between words (`lineClusters`). New words are underlined amber, saved ones dotted sage, known ones plain.
  * While the clip plays the pieces brighten one by one (`sweep`): opacity 0.7 → 1, each over its share of the line.
  */
-export const LyricLine = memo(function LyricLine({ pieces, text, knowledge, furigana, explain, fontSize, sweep, picked = null, onWordPress }: LyricLineProps) {
+export const LyricLine = memo(function LyricLine({ pieces, parts, text, knowledge, furigana, explain, fontSize, sweep, picked = null, onWordPress }: LyricLineProps) {
   if (pieces.length === 0) {
     return (
       <Text style={[styles.base, { fontSize, lineHeight: Math.round(fontSize * 1.5) }]}>
@@ -147,7 +149,7 @@ export const LyricLine = memo(function LyricLine({ pieces, text, knowledge, furi
       </Text>
     );
   }
-  const windows = pieceWindows(pieces);
+  const windows = pieceWindows(pieces, parts);
   const reserve = furigana && pieces.some((p) => p.furigana.some((part) => part.reading));
   const gap = Math.round(fontSize * 0.26);
   return (

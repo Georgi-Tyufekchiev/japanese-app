@@ -190,6 +190,16 @@ export async function setSongVideo(id: number, videoId: string | null): Promise<
   await getDatabase().runAsync('UPDATE songs SET offset_marks = CASE WHEN video_id IS ? THEN offset_marks END, video_id = ? WHERE id = ?', videoId, videoId, id);
 }
 
+/** Songs with the video `from` (null: the song `lrclibId` without one) get `to`; the timing set for the old one goes. */
+export async function replaceSongVideos(changes: readonly { lrclibId: number | null; from: string | null; to: string }[]): Promise<void> {
+  await ensureTables();
+  const db = getDatabase();
+  for (const { lrclibId, from, to } of changes) {
+    if (from) await db.runAsync('UPDATE songs SET video_id = ?, offset_ms = NULL, offset_marks = NULL WHERE video_id = ?', to, from);
+    else if (lrclibId !== null) await db.runAsync('UPDATE songs SET video_id = ? WHERE lrclib_id = ? AND video_id IS NULL', to, lrclibId);
+  }
+}
+
 /** How far the lyrics are shifted against the video (the Timing button), in milliseconds; null puts it back to unset. */
 export async function setSongOffset(id: number, offsetMs: number | null): Promise<void> {
   await ensureTables();

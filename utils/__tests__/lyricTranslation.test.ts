@@ -12,6 +12,7 @@ import {
   pairsFromColumns,
   pairStanzas,
   parseCclContent,
+  originalPageLink,
   parseLyricsTranslatePage,
   parsePastedTranslation,
   parseTranslationUrl,
@@ -143,7 +144,25 @@ describe('LyricsTranslate pages', () => {
   });
 
   it('has no pairs and no translator for a page without ll- lines', () => {
-    expect(parseLyricsTranslatePage('<div class="x">a</div>')).toEqual({ pairs: [], translator: null });
+    expect(parseLyricsTranslatePage('<div class="x">a</div>')).toEqual({ pairs: [], translator: null, original: 'here' });
+  });
+
+  it('takes the Japanese from the song page when the translation page leaves it out', () => {
+    const song = `<div class="ll-0-1">月が出た</div><div class="ll-0-2">海へ行こう</div><div class="ll-1-1">風の歌</div><div class="ll-1-2">朝まで</div><div class="ll-2-1">星を数えて</div>`;
+    const english = `<div id="original-lyrics"><!-- later --></div><div class="ll-0-1">The moon came out</div><div class="ll-0-2">To the sea</div><div class="ll-1-1">A song of the wind until morning</div><div class="ll-2-1">Counting the stars</div>`;
+    expect(parseLyricsTranslatePage(english)).toEqual({ pairs: [], translator: null, original: 'missing' });
+    // the second stanza has other lines on the two pages: no guess
+    expect(parseLyricsTranslatePage(english, song).pairs).toEqual([
+      { jp: '月が出た', en: 'The moon came out' },
+      { jp: '海へ行こう', en: 'To the sea' },
+      { jp: '星を数えて', en: 'Counting the stars' },
+    ]);
+  });
+
+  it("finds a translation page's own song page, not the artist's or another song", () => {
+    const page = `<a href="/en/lyrics">Lyrics</a><a href="/en/test-band-lyrics.html">Test Band</a><a href="/en/other-tune-lyrics">x</a><a href="/en/test-band-blue-moon-road-lyrics">Blue Moon Road</a><a href="/en/test-band-next-lyrics">Next</a>`;
+    expect(originalPageLink(page)).toBe('https://lyricstranslate.com/en/test-band-blue-moon-road-lyrics');
+    expect(originalPageLink('<a href="/en/test-band-lyrics.html">Test Band</a>')).toBeNull();
   });
 
   const songPage = `<nav><a href="/en/lang">English</a></nav>

@@ -1,4 +1,4 @@
-import { isBarrable, knowledgeOf, newCount, type FeedLine, type Knowledge, type SongPiece } from './reelsFeed';
+import { isBarrable, knowledgeOf, newCount, type FeedLine, type FuriganaPart, type Knowledge, type SongPiece } from './reelsFeed';
 import { newEndingCount } from './songEndings';
 
 /**
@@ -29,9 +29,34 @@ export interface PieceWindow {
   end: number;
 }
 
-/** One window per piece, in proportion to its letters. Contiguous; the last ends at 1. */
-export function pieceWindows(pieces: readonly { surface: string }[]): PieceWindow[] {
-  const weights = pieces.map((p) => Math.max(1, Array.from(p.surface).length));
+/**
+ * One window per piece, in proportion to its kana. Contiguous; the last ends at 1. In a phrase of several lines (`parts`)
+ * each line has its own share of the time, so the second one starts to brighten when it is sung.
+ */
+export function pieceWindows(pieces: readonly { surface: string; furigana?: readonly FuriganaPart[] }[], parts?: FeedLine['parts']): PieceWindow[] {
+  const total = parts?.reduce((ms, p) => ms + (p.ms ?? 0), 0) ?? 0;
+  if (parts && total > 0 && parts.every((p) => p.ms !== null)) {
+    let piece = 0;
+    let ms = 0;
+    return parts.flatMap((part) => {
+      const from = ms / total;
+      const share = (part.ms ?? 0) / total;
+      ms += part.ms ?? 0;
+      piece += part.pieces;
+      return letterWindows(pieces.slice(piece - part.pieces, piece)).map((w) => ({ start: from + w.start * share, end: from + w.end * share }));
+    });
+  }
+  return letterWindows(pieces);
+}
+
+/** How long a piece is sung, in kana: a kanji counts as its reading (心 is three, not one). */
+export function sungLength(piece: { surface: string; furigana?: readonly FuriganaPart[] }): number {
+  const text = piece.furigana?.length ? piece.furigana.map((part) => part.reading ?? part.text).join('') : piece.surface;
+  return Array.from(text).length;
+}
+
+function letterWindows(pieces: readonly { surface: string; furigana?: readonly FuriganaPart[] }[]): PieceWindow[] {
+  const weights = pieces.map((p) => Math.max(1, sungLength(p)));
   const total = weights.reduce((a, b) => a + b, 0) || 1;
   let done = 0;
   return weights.map((w) => {
@@ -61,9 +86,13 @@ const OPENING = /^[([{「『（【〈《“‘]+$/;
 const LATIN_END = /[\p{Script=Latin}\p{N}'’]$/u;
 const LATIN_START = /^[\p{Script=Latin}\p{N}'’]/u;
 
+/** A particle goes with its word up to this many letters together, so that the two still fit a row of large letters. */
+const MAX_WITH_PARTICLE = 8;
+
 /**
  * How a line breaks into rows: a space is only a gap after what stands before it (so no row starts with one), a mark
- * stays with its word ("now,", "（受け止める"), and "can" "'" "t" are one word again.
+ * stays with its word ("now,", "（受け止める"), "can" "'" "t" are one word again,
+ * and a particle stays with the word before it (風を, not a row that starts with を).
  */
 export function lineClusters(pieces: readonly SongPiece[]): LineCluster[] {
   const clusters: LineCluster[] = [];
@@ -76,7 +105,9 @@ export function lineClusters(pieces: readonly SongPiece[]): LineCluster[] {
       return;
     }
     const mark = piece.kind === 'punct' && !OPENING.test(piece.surface);
-    const joined = open !== null && (mark || OPENING.test(last) || (LATIN_END.test(last) && LATIN_START.test(piece.surface)));
+    const letters = (open?.pieces ?? []).reduce((sum, i) => sum + Array.from(pieces[i].surface).length, 0) + Array.from(piece.surface).length;
+    const particle = piece.kind === 'grammar' && letters <= MAX_WITH_PARTICLE;
+    const joined = open !== null && (mark || particle || OPENING.test(last) || (LATIN_END.test(last) && LATIN_START.test(piece.surface)));
     if (open && joined) open.pieces.push(n);
     else {
       open = { pieces: [n], space: false };

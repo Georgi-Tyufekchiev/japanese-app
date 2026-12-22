@@ -117,7 +117,7 @@ const starter: StarterList = {
     {
       title: 'Invented Album',
       year: 2021,
-      tracks: [{ n: 1, artist: 'TWICE', title: 'Alpha', lrclibId: 101, synced: true, durationSec: 200, videoId: null, videoKind: null, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' }],
+      tracks: [{ n: 1, artist: 'TWICE', title: 'Alpha', lrclibId: 101, synced: true, durationSec: 200, videoId: null, videoKind: null, videoDurationSec: 0, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' }],
     },
   ],
 };

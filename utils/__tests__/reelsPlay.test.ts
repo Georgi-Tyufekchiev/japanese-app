@@ -37,13 +37,14 @@ describe('reelClip', () => {
     expect(c.startMs).toBe(11_400);
     expect(c.endMs).toBe(16_800);
     expect(c.lineStartMs).toBe(12_000);
-    // the line's own span is 4 s; 10 characters take 5 s at most, 2.5 s at least: the span wins
-    expect(c.sweepMs).toBe(4000);
+    // the line's own span is 4 s; 10 kana take 3.5 s at most
+    expect(c.sweepMs).toBe(3500);
   });
 
-  it('spreads the sweep over about half a second a character, within the line', () => {
+  it('spreads the sweep over about a third of a second a kana, within the line', () => {
     expect((reelClip(lines, 0, 0, 4) as ReelClip).sweepMs).toBe(2500);
-    expect((reelClip(lines, 0, 0, 6) as ReelClip).sweepMs).toBe(3000);
+    expect((reelClip(lines, 0, 0, 9) as ReelClip).sweepMs).toBe(3150);
+    expect((reelClip(lines, 0, 0, 20) as ReelClip).sweepMs).toBe(4000);
     // a short line (1 s) cannot sweep longer than it lasts
     expect((reelClip(lines, 1, 0, 20) as ReelClip).sweepMs).toBe(1000);
   });

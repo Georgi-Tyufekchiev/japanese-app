@@ -465,17 +465,17 @@ describe('Songs: Add TWICE albums', () => {
         title: 'Invented Album One',
         year: 2021,
         tracks: [
-          { n: 1, artist: 'TWICE', title: 'Alpha', lrclibId: 101, synced: true, durationSec: 200, videoId: 'aaaaaaaaaaa', videoKind: 'mv', ltPath: null, ltEnglish: 1, cclPostId: null, alsoOn: [], note: '' },
-          { n: 2, artist: 'TWICE', title: 'Beta', lrclibId: 102, synced: true, durationSec: 200, videoId: null, videoKind: null, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
-          { n: 3, artist: 'TWICE', title: 'Gamma', lrclibId: null, synced: false, durationSec: 0, videoId: null, videoKind: null, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+          { n: 1, artist: 'TWICE', title: 'Alpha', lrclibId: 101, synced: true, durationSec: 200, videoId: 'aaaaaaaaaaa', videoKind: 'mv', videoDurationSec: 0, ltPath: null, ltEnglish: 1, cclPostId: null, alsoOn: [], note: '' },
+          { n: 2, artist: 'TWICE', title: 'Beta', lrclibId: 102, synced: true, durationSec: 200, videoId: null, videoKind: null, videoDurationSec: 0, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+          { n: 3, artist: 'TWICE', title: 'Gamma', lrclibId: null, synced: false, durationSec: 0, videoId: null, videoKind: null, videoDurationSec: 0, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
         ],
       },
       {
         title: 'Invented Album Two',
         year: 2022,
         tracks: [
-          { n: 1, artist: 'TWICE', title: 'Delta', lrclibId: 201, synced: true, durationSec: 200, videoId: null, videoKind: null, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
-          { n: 2, artist: 'TWICE', title: 'Epsilon', lrclibId: 202, synced: true, durationSec: 200, videoId: null, videoKind: null, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+          { n: 1, artist: 'TWICE', title: 'Delta', lrclibId: 201, synced: true, durationSec: 200, videoId: null, videoKind: null, videoDurationSec: 0, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+          { n: 2, artist: 'TWICE', title: 'Epsilon', lrclibId: 202, synced: true, durationSec: 200, videoId: null, videoKind: null, videoDurationSec: 0, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
         ],
       },
     ],

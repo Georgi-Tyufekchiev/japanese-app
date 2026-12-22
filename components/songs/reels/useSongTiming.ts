@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { ReelSong } from '@/services/db/songImport';
 import { setSongOffset, setSongOffsetMarks } from '@/services/db/songs';
+import { loadStarter } from '@/services/songStarter';
 import { effectiveOffsetMs, timingUnsure } from '@/utils/reelsPlay';
+import { timedLengthSec } from '@/utils/songStarter';
 import type { OffsetMark, SongOffset } from '@/utils/songTiming';
 
 /** What the learner set for a song: the shift of the whole song (null: never set) and the lines another one starts at. */
@@ -21,11 +23,12 @@ export interface ShownTiming {
 }
 
 function timingOf(stored: Stored, videoSec: number | null, song: ReelSong): ShownTiming {
+  const songSec = timedLengthSec(loadStarter(), song);
   const isSet = stored.baseMs !== null || stored.marks.length > 0;
   return {
-    offset: { baseMs: effectiveOffsetMs(stored.baseMs, videoSec, song.durationSec), marks: stored.marks },
+    offset: { baseMs: effectiveOffsetMs(stored.baseMs, videoSec, songSec), marks: stored.marks },
     isSet,
-    unsure: !isSet && timingUnsure(null, videoSec, song.durationSec),
+    unsure: !isSet && timingUnsure(null, videoSec, songSec),
   };
 }
 
@@ -44,7 +47,6 @@ export function useSongTiming(songs: readonly ReelSong[]) {
   const now = (song: ReelSong): ShownTiming => timingOf(live.current.stored[song.songId] ?? UNSET, lengthOf(song), song);
   const offsetOf = (song: ReelSong): SongOffset => now(song).offset;
   const unsureOf = (song: ReelSong): boolean => now(song).unsure;
-  const hasOffset = (song: ReelSong): boolean => (live.current.stored[song.songId] ?? UNSET).baseMs !== null;
 
   const learnLength = (videoId: string, sec: number) => {
     setDurations((d) => (d[videoId] === sec ? d : { ...d, [videoId]: sec }));
@@ -67,7 +69,7 @@ export function useSongTiming(songs: readonly ReelSong[]) {
 
   /** For drawing (the Timing sheet, Settings). */
   const shown = (song: ReelSong): ShownTiming => timingOf(stored[song.songId] ?? UNSET, song.videoId ? (durations[song.videoId] ?? null) : null, song);
-  return { lengthOf, offsetOf, unsureOf, hasOffset, learnLength, storeOffset, reset, shown };
+  return { lengthOf, offsetOf, unsureOf, learnLength, storeOffset, reset, shown };
 }
 
 export type SongTiming = ReturnType<typeof useSongTiming>;

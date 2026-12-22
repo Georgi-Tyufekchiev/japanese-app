@@ -6,7 +6,9 @@ import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 import { getGroupSeen, getMeets, getRecentKeys, getWordQuiz, listSongs, type SaveDestination } from '@/services/db/songs';
 import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
-import type { WordKnowledge } from '@/utils/reelsFeed';
+import { correctStarterNames } from '@/services/songStarter';
+import type { FeedSong, WordKnowledge } from '@/utils/reelsFeed';
+import { songPhrases } from '@/utils/reelsPhrases';
 import { startSession, type FeedSession } from '@/utils/reelsSession';
 import { startLineAt, startLineByIndex, startSessionOn } from '@/utils/reelsStart';
 
@@ -16,6 +18,8 @@ import type { TranslationCredit } from './ReelCard';
 
 export interface Boot {
   songs: ReelSong[];
+  /** The songs as the feed takes them: whole phrases instead of the file's lines. */
+  phrases: FeedSong[];
   knowledge: Map<number, WordKnowledge>;
   meets: Map<number, number>;
   /** Which of the learning words are in My words (the Words sheet lists those). */
@@ -82,6 +86,7 @@ export const videoSlugs = (songs: readonly ReelSong[]): string[] => songs.filter
 
 /** The songs (one, or all of them mixed), what the learner knows of their words, and the first cards. */
 export async function loadBoot(songId: number | undefined, at?: number, line?: number): Promise<Loaded> {
+  await correctStarterNames();
   let songs: ReelSong[];
   if (songId !== undefined) {
     const one = await loadReelSong(songId);
@@ -109,12 +114,18 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
     getGroupSeen().catch(() => new Map<string, number>()),
     getWordQuiz().catch(() => new Map<number, { result: 'right' | 'wrong'; at: number }>()),
   ]);
-  let session = startSession(songs, { knowledge, video: videoSlugs(songs), savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
+  // Apple's translation goes line by line, so two lines it gives the same English are not one sentence.
+  const phrases = songs.map((s) => {
+    const own = translations.get(s.slug);
+    return { slug: s.slug, lines: songPhrases(s.lines, own && own.source !== 'machine' ? own.lines : undefined) };
+  });
+  let session = startSession(phrases, { knowledge, video: videoSlugs(songs), savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
   // Opened from a saved line (the Lyric of the day): start on that line.
   const only = songId !== undefined && (at !== undefined || line !== undefined) ? songs[0] : undefined;
+  const own = phrases[0].lines;
   // The line number first (the saved time needs an offset that may only be known once the video plays), then the time.
-  const start = !only ? null : ((line !== undefined ? startLineByIndex(only.lines, line) : null) ?? (at !== undefined ? startLineAt(only.lines, at, only.videoId ? { baseMs: only.offsetMs ?? 0, marks: only.offsetMarks ?? [] } : null) : null));
+  const start = !only ? null : ((line !== undefined ? startLineByIndex(own, line) : null) ?? (at !== undefined ? startLineAt(own, at, only.videoId ? { baseMs: only.offsetMs ?? 0, marks: only.offsetMarks ?? [] } : null) : null));
   if (only && start) session = startSessionOn(session, only.slug, start);
   if (session.cards.length === 0) return { status: 'empty', hasSongs: true };
-  return { status: 'ready', boot: { songs, knowledge, meets, mine, furigana, session, translations, showTranslation, lesson, saveTo } };
+  return { status: 'ready', boot: { songs, phrases, knowledge, meets, mine, furigana, session, translations, showTranslation, lesson, saveTo } };
 }

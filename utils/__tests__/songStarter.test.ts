@@ -1,4 +1,4 @@
-import { cleanArtistName, correctedNames, itemsFromAlbums, knownPages, newTrackCount, readStarter, songArt, starterNames, trackState, type StarterList } from '../songStarter';
+import { cleanArtistName, correctedNames, EMPTY_STARTER, itemsFromAlbums, knownPages, newTrackCount, readStarter, songArt, starterNames, timedLengthSec, trackState, videoChanges, type StarterList } from '../songStarter';
 
 const track = (n: number, title: string, lrclibId: number | null, extra: Record<string, unknown> = {}) => ({
   n,
@@ -155,5 +155,37 @@ describe('knownPages', () => {
 
   it('takes only a song page address of the site', () => {
     expect(knownPages(list, { lrclibId: 102, artist: 'TWICE', title: 'Beta' })).toEqual({ ltPath: null, cclPostId: null });
+  });
+});
+
+describe('the video a song plays', () => {
+  const shipped = readStarter(jest.requireActual('../../assets/songs-starter.json'));
+  const lines = (lastSec: number) => [{ tMs: 1000 }, { tMs: lastSec * 1000 }];
+
+  it('every changed video of the shipped list is an album recording, and none is listed twice', () => {
+    const changes = videoChanges(shipped);
+    expect(changes).toHaveLength(12);
+    const tracks = shipped.albums.flatMap((a) => a.tracks);
+    for (const { from, to } of changes) {
+      expect(to).toMatch(/^[\w-]{11}$/);
+      expect(tracks.filter((t) => t.videoId === to).map((t) => t.videoKind)).toEqual(['audio']);
+      if (from) expect(tracks.some((t) => t.videoId === from)).toBe(false);
+    }
+  });
+
+  it("the list's own fitting video needs no comparing; another one is compared with the length", () => {
+    const list = readStarter({ albums: [{ title: 'A', tracks: [
+      { title: 'Fits', videoId: 'aaaaaaaaaaa', videoKind: 'mv', durationSec: 200, videoDurationSec: 201 },
+      { title: 'Other cut', videoId: 'bbbbbbbbbbb', videoKind: 'mv', durationSec: 200, videoDurationSec: 230 },
+    ] }] });
+    const song = { durationSec: 200, lines: lines(190) };
+    expect(timedLengthSec(list, { ...song, videoId: 'aaaaaaaaaaa' })).toBe(0);
+    expect(timedLengthSec(list, { ...song, videoId: 'bbbbbbbbbbb' })).toBe(200);
+    expect(timedLengthSec(list, { ...song, videoId: 'ccccccccccc' })).toBe(200);
+  });
+
+  it('a length with half a minute of silence after the last line is not believed', () => {
+    expect(timedLengthSec(EMPTY_STARTER, { videoId: 'ccccccccccc', durationSec: 373, lines: lines(179) })).toBe(191);
+    expect(timedLengthSec(EMPTY_STARTER, { videoId: 'ccccccccccc', durationSec: 200, lines: [{ tMs: null }] })).toBe(200);
   });
 });

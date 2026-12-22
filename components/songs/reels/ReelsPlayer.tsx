@@ -27,6 +27,7 @@ import { FRESH_UI, lineCardOf, quizMeets } from '@/utils/reelsQuiz';
 import { coverFrame, lineFontSize, lyricFontSize, newWordIds, songTitleOnly, type Rect } from '@/utils/reelsView';
 import { wordRows, type WordRow } from '@/utils/reelsWords';
 import { wordEnding } from '@/utils/songEndings';
+import { phraseTranslation } from '@/utils/reelsPhrases';
 import { songArt } from '@/utils/songStarter';
 import { offsetAt, videoAt, type SongOffset, type TimingScope } from '@/utils/songTiming';
 import { speakAutomatically, speakJapanese, speakableReading, stopSpeaking } from '@/utils/speech';
@@ -97,7 +98,11 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     for (const s of songs) map.set(s.slug, { slug: s.slug, artist: s.artist, title: s.title, videoId: s.videoId, ...songArt(loadStarter(), s) });
     return map;
   }, [songs]);
-  const initialVideoId = useMemo(() => songs.find((s) => s.videoId)?.videoId ?? null, [songs]);
+  // The player opens on the first card's song.
+  const initialVideoId = useMemo(() => {
+    const first = songs.find((s) => s.slug === boot.session.cards[0]?.slug);
+    return first?.videoId ?? songs.find((s) => s.videoId)?.videoId ?? null;
+  }, [songs, boot.session]);
   const fontSize = lyricFontSize(box.width);
 
   const alive = useAlive();
@@ -112,7 +117,7 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   const feed = useReelsFeed({ songs, boot, timing, words });
   // A clip goes round while nothing else is asked of the learner; under Reduce Motion it plays once.
   const loop = !reduced && focused && picked === null && sheet === null;
-  const video = useClipPlayer({ player, songs, initialVideoId, feed, timing, alive, reduced, loop, showToast, onClipEnd: () => void actions.current?.clipEnded() });
+  const video = useClipPlayer({ player, initialVideoId, feed, timing, alive, reduced, loop, showToast, onClipEnd: () => void actions.current?.clipEnded(), onUnfit: () => readCard(feed.indexNow()) });
   const { knowledge, meets, mine, pulse } = words;
   const { cards, index, ui } = feed;
   const { userPaused, revealed, failed } = video;
@@ -222,6 +227,8 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   };
 
   const saveWithToast = async (wordIds: readonly number[], label: string) => {
+    // Felt the same from a double tap, the word panel and Save all.
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
     const receipts = await saveOnCard(wordIds);
     if (receipts.length === 0) return;
     void AccessibilityInfo.announceForAccessibility(receipts.length === 1 ? 'Word saved' : `${receipts.length} words saved`);
@@ -266,7 +273,6 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
       const isNew = knowledgeOf(words.knownNow(), wordId) === 'new';
       if (kind === 'double' && isNew) {
         setPicked(null);
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
         void measureTap(tap).then((anchor) => flyWord(piece.surface, anchor));
         void saveWithToast([wordId], 'Saved');
         return;
@@ -360,6 +366,7 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   const closeTiming = () => {
     setSheet(null);
     video.startPlay(feed.indexNow(), false);
+    readCard(feed.indexNow());
   };
   const resetTiming = () => {
     const song = feed.songOf(feed.indexNow());
@@ -468,7 +475,7 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
 
   // ---- rendering ----
 
-  const pool = useMemo(() => poolWords(songs, knowledge, words.savedFromView), [songs, knowledge, words.savedFromView]);
+  const pool = useMemo(() => poolWords(boot.phrases, knowledge, words.savedFromView), [boot.phrases, knowledge, words.savedFromView]);
   const songTitles = useMemo(() => Object.fromEntries(songs.map((s) => [s.slug, songTitleOnly(s.artist, s.title)])), [songs]);
   // The Words sheet and the rail's badge are one list: My words that occur in the songs.
   const rows = useMemo(() => wordRows(pool, mine, songTitles, meets), [pool, mine, songTitles, meets]);
@@ -499,8 +506,11 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     const opened = item.type === 'line' || !!ui.get(item)?.open;
     // A machine translation (✦) is for line cards only, never a quiz or Remember card.
     const own = boot.translations.get(item.slug);
+    const reel = feed.songBySlug.get(item.slug);
+    /** No clip that surely holds the line: the still stays, and the line is read aloud. */
+    const quiet = !song.videoId || failed.includes(song.videoId) || (!!reel && timing.shown(reel).unsure);
     const machine = own?.source === 'machine';
-    const translated = opened && (showEn || explain) && !(machine && item.type !== 'line') ? (own?.lines[item.line.i] ?? null) : null;
+    const translated = opened && (showEn || explain) && !(machine && item.type !== 'line') ? phraseTranslation(item.line, own?.lines) : null;
     const saved = answerId != null && knowledgeOf(knowledge, answerId) === 'learning';
     return (
       <ReelCard
@@ -512,9 +522,9 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         bottomInset={insets.bottom}
         current={here}
         // Paused by the learner: the poster comes back over the video, so YouTube's own pause mark never shows beside ours.
-        revealed={here && revealed && !userPaused && !(song.videoId && failed.includes(song.videoId))}
+        revealed={here && revealed && !userPaused && !quiet}
         paused={userPaused}
-        voice={!song.videoId || failed.includes(song.videoId) || item.line.tMs == null}
+        voice={quiet || item.line.tMs == null}
         picked={picked?.index === i ? picked.pieceIndex : null}
         panelHeight={picked?.index === i && picked.open ? panelHeight : 0}
         knowledge={knowledge}

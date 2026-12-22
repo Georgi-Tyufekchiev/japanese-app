@@ -4,6 +4,8 @@ import type { PlayerState, YouTubePlayerHandle } from '@/components/songs/YouTub
 import type { ReelSong } from '@/services/db/songImport';
 import { setSongOffset, setSongOffsetMarks } from '@/services/db/songs';
 import type { PlayerCommand, RoundState } from '@/utils/gapRound';
+import { loadStarter } from '@/services/songStarter';
+import { timedLengthSec } from '@/utils/songStarter';
 import { effectiveOffsetMs, lyricSpan, pieceChars, reelClip } from '@/utils/reelsPlay';
 import { lyricAt, offsetAt, videoAt, type OffsetMark, type SongOffset, type TimingScope } from '@/utils/songTiming';
 
@@ -52,7 +54,8 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
   const [duration, setDuration] = useState<number | null>(null);
   /** What the player last reported (buffering leaves it as it was): the cover hides YouTube's own overlay unless it plays. */
   const [videoState, setVideoState] = useState<PlayerState>('unstarted');
-  const offset: SongOffset = { baseMs: effectiveOffsetMs(storedOffset, hasVideo ? duration : null, song.durationSec), marks };
+  const [songSec] = useState(() => timedLengthSec(loadStarter(), song));
+  const offset: SongOffset = { baseMs: effectiveOffsetMs(storedOffset, hasVideo ? duration : null, songSec), marks };
 
   // The same, for code that runs after a timer or a report
   const live = useRef({ offset, paused, duration, storedOffset });
@@ -251,7 +254,7 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
     setDuration(sec);
     live.current.duration = sec;
     if (live.current.storedOffset != null) return null;
-    const auto = effectiveOffsetMs(null, sec, song.durationSec);
+    const auto = effectiveOffsetMs(null, sec, songSec);
     const before = live.current.offset;
     if (auto === before.baseMs) return null;
     live.current.offset = { ...before, baseMs: auto };
@@ -264,7 +267,7 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
     setStoredOffset(baseMs);
     setMarks(nextMarks);
     live.current.storedOffset = baseMs;
-    live.current.offset = { baseMs: effectiveOffsetMs(baseMs, live.current.duration, song.durationSec), marks: nextMarks };
+    live.current.offset = { baseMs: effectiveOffsetMs(baseMs, live.current.duration, songSec), marks: nextMarks };
     onOffset(song.songId, baseMs, nextMarks);
     if (baseMs !== storedOffset) void setSongOffset(song.songId, baseMs).catch(() => undefined);
     if (nextMarks.length + marks.length > 0) void setSongOffsetMarks(song.songId, nextMarks).catch(() => undefined);

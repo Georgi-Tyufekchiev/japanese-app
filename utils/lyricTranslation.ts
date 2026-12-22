@@ -278,14 +278,10 @@ export function pairsFromColumns(columns: CclColumns): LinePair[] {
 // ---------------------------------------------------------------------------------------------------------------------
 // LyricsTranslate
 
-/**
- * A LyricsTranslate translation page: original and translation lines are `<div class="ll-<stanza>-<line> …">`; each
- * key appears twice, the original first and the translation second. Pairs come straight from the keys.
- */
-export function parseLyricsTranslatePage(html: string): { pairs: LinePair[]; translator: string | null } {
+/** The texts of a LyricsTranslate page's lines, `<div class="ll-<stanza>-<line> …">`, by key and in page order. */
+function keyedLines(html: string): Map<string, string[]> {
   const tokens = scanTags(html, 'div');
-  const seen = new Map<string, string[]>();
-  const order: string[] = [];
+  const lines = new Map<string, string[]>();
   for (let a = 0; a < tokens.length; a++) {
     const open = tokens[a];
     if (open.closing) continue;
@@ -301,19 +297,53 @@ export function parseLyricsTranslatePage(html: string): { pairs: LinePair[]; tra
       }
     }
     const text = inlineText(inner);
-    const list = seen.get(key);
+    const list = lines.get(key);
     if (list) list.push(text);
-    else {
-      seen.set(key, [text]);
-      order.push(key);
-    }
+    else lines.set(key, [text]);
+  }
+  return lines;
+}
+
+/** One text per line, as stanzas. */
+function keyedStanzas(lines: ReadonlyMap<string, readonly string[]>): string[][] {
+  const stanzas = new Map<string, string[]>();
+  for (const [key, texts] of lines) {
+    const stanza = key.split('-')[1];
+    const list = stanzas.get(stanza);
+    if (list) list.push(texts[0]);
+    else stanzas.set(stanza, [texts[0]]);
+  }
+  return [...stanzas.values()];
+}
+
+/**
+ * A LyricsTranslate translation page as pairs. A page with both texts holds each line key twice, the original first. Since
+ * late 2026 the site leaves the original out of the page (`original: 'missing'`): then the song's own page (`songHtml`),
+ * whose lines have the same keys, gives the Japanese, stanza by stanza (`pairsFromColumns`).
+ */
+export function parseLyricsTranslatePage(html: string, songHtml?: string): { pairs: LinePair[]; translator: string | null; original: 'here' | 'missing' } {
+  const lines = keyedLines(html);
+  const translator = lyricsTranslateTranslator(html);
+  const both = [...lines.values()].some((texts) => texts.length > 1);
+  if (!both && lines.size > 0) {
+    const pairs = songHtml === undefined ? [] : pairsFromColumns({ japanese: keyedStanzas(keyedLines(songHtml)), translation: keyedStanzas(lines) });
+    return { pairs, translator, original: 'missing' };
   }
   const pairs: LinePair[] = [];
-  for (const key of order) {
-    const [jp, en] = seen.get(key) ?? [];
-    if (jp && en) pairs.push({ jp, en });
+  for (const [jp, en] of lines.values()) if (jp && en) pairs.push({ jp, en });
+  return { pairs, translator, original: 'here' };
+}
+
+/** The song page a translation page belongs to: its first link to a song of the artist whose page it links before that. */
+export function originalPageLink(translationPageHtml: string): string | null {
+  let artist: string | null = null;
+  for (const { href } of anchors(translationPageHtml)) {
+    const name = /^(?:https?:\/\/(?:www\.)?lyricstranslate\.com)?\/en\/([^/?#]+)-lyrics(?:\.html)?$/i.exec(href)?.[1];
+    if (!name) continue;
+    if (artist === null) artist = name;
+    else if (name.startsWith(`${artist}-`)) return absolute(href);
   }
-  return { pairs, translator: lyricsTranslateTranslator(html) };
+  return null;
 }
 
 /** The translator's name when the page names one ("Translated by …"); null otherwise. */

@@ -179,6 +179,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
           {explain ? translationView : null}
           <LyricLine
             pieces={card.line.pieces}
+            parts={card.line.parts}
             text={card.line.text}
             knowledge={knowledge}
             furigana={furigana}

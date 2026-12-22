@@ -141,6 +141,7 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
           </Text>
           <AnswerLine
             pieces={card.line.pieces}
+            parts={card.line.parts}
             answer={card.answerPiece}
             mode={meaning ? 'highlight' : 'blank'}
             hint={hint}

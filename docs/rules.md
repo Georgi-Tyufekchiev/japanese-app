@@ -133,7 +133,9 @@ Songs (docs/songs.md 11): **the Songs tab** (the sixth bottom tab, `app/(tabs)/s
 what the learner opens) are broken down at import (`services/db/songImport.ts`) and played as **lyric reels**
 (`app/reels.tsx`, `components/songs/reels/`; logic in `utils/reelsFeed.ts`, `reelsPlay.ts`, `reelsView.ts`,
 `reelsSession.ts`; LRC parsing `utils/lrc.ts`, shared with the reader). Unsure timing (no stored offset and video and song 1.5 s or more apart, `timingUnsure`)
-means no hearing question in Reels, for cards already made too (docs/songs.md 13). The music is the official video in a web view
+means no hearing question in Reels, for cards already made too (docs/songs.md 13), and no clip: the line is read aloud until
+the timing is set. LRCLIB's length is not trusted; compare a video only with `timedLengthSec` (docs/songs.md 11.6). Cards are
+whole phrases of one to three lines (`utils/reelsPhrases.ts`, 11.7), so a saved line may be several of the song's. The music is the official video in a web view
 (`components/songs/YouTubePlayer.tsx`, `react-native-webview`; bridge `utils/youtubeBridge.ts`; Settings → Video test
 tries the embed strategies). `songs` and `song_meets` are device-local (created on demand, never in a backup or sync):
 lyrics are fetched again, never bundled or committed; tests use invented lines only. Saving a word is the app's own data,

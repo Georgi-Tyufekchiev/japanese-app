@@ -3,7 +3,7 @@
  * translations, a translation page holds original and translation line by line. There is no API and the site's
  * robots.txt disallows search, so only those three page kinds are read, on the learner's request.
  */
-import { artistNextPage, artistSongLinks, matchSongTitles, parseLyricsTranslatePage, translationLinks, type LinePair, type TranslationLink } from '../utils/lyricTranslation';
+import { artistNextPage, artistSongLinks, matchSongTitles, originalPageLink, parseLyricsTranslatePage, translationLinks, type LinePair, type TranslationLink } from '../utils/lyricTranslation';
 import { getHtml, SourceError, type SourceOptions } from './lyricSources';
 
 const SITE = 'https://lyricstranslate.com';
@@ -83,6 +83,7 @@ export function listArtistSongs(artist: string, options: LyricsTranslateOptions 
 
 export function clearLyricsTranslateCache(): void {
   artistCache.clear();
+  lastSong = null;
 }
 
 /** The artist's songs that could be this one, best first. */
@@ -95,12 +96,22 @@ export async function findLyricsTranslateSongs(artist: string, title: string, pr
     .map((c) => ({ title: c.title, url: c.item.url, japanese: c.japanese, score: c.score }));
 }
 
+/** The song page read last: its English versions need its Japanese lines, one after another. */
+let lastSong: { url: string; html: string } | null = null;
+
+async function getSongPage(url: string, options: LyricsTranslateOptions): Promise<string> {
+  if (lastSong?.url === url) return lastSong.html;
+  const html = await getPage(url, options);
+  lastSong = { url, html };
+  return html;
+}
+
 /** The full address of a song page the starter list knows by its path. */
 export const songPageUrl = (path: string): string => `${SITE}${path}`;
 
 /** The English translations of a song page, the site's default first. Throws 'no-translation' when it lists none. */
 export async function getTranslationLinks(songUrl: string, options: LyricsTranslateOptions = {}): Promise<TranslationLink[]> {
-  const links = translationLinks(await getPage(songUrl, options));
+  const links = translationLinks(await getSongPage(songUrl, options));
   if (links.length === 0) throw new SourceError('no-translation');
   return links;
 }
@@ -111,9 +122,14 @@ export interface LyricsTranslatePage {
   pairs: LinePair[];
 }
 
-/** One translation page as pairs; 'no-translation' when it has none. */
+/** One translation page as pairs, with the Japanese of the song's own page where the site left it out; 'no-translation' when it has none. */
 export async function getLyricsTranslatePage(url: string, options: LyricsTranslateOptions = {}): Promise<LyricsTranslatePage> {
-  const { pairs, translator } = parseLyricsTranslatePage(await getPage(url, options));
+  const html = await getPage(url, options);
+  const page = parseLyricsTranslatePage(html);
+  const { translator } = page;
+  let { pairs } = page;
+  const song = page.original === 'missing' ? originalPageLink(html) : null;
+  if (song) pairs = parseLyricsTranslatePage(html, await getSongPage(song, options)).pairs;
   if (pairs.length === 0) throw new SourceError('no-translation');
   return { url, translator, pairs };
 }

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import type { PlayerState, YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
-import type { ReelSong } from '@/services/db/songImport';
 import {
-  effectiveOffsetMs,
   endTimerDelay,
   IDLE_PLAY,
   isStaleReport,
@@ -35,7 +33,6 @@ const REPORT_AHEAD_MS = 400;
 interface ClipOptions {
   /** The player on screen (null when no song has a video). */
   player: RefObject<YouTubePlayerHandle | null>;
-  songs: readonly ReelSong[];
   /** The video the player is built with; null: no song has one. */
   initialVideoId: string | null;
   feed: ReelsFeed;
@@ -47,10 +44,12 @@ interface ClipOptions {
   showToast: ShowToast;
   /** The clip played to its end for the first time on this card. */
   onClipEnd: () => void;
+  /** The video turned out to be another recording than the lyrics': the card on screen has no clip any more. */
+  onUnfit: () => void;
 }
 
 /** The one player under the cards: it plays the current card's clip round and round, as a reel does (the phases are `playStep`'s). */
-export function useClipPlayer({ player, songs, initialVideoId, feed, timing, alive, reduced, loop, showToast, onClipEnd }: ClipOptions) {
+export function useClipPlayer({ player, initialVideoId, feed, timing, alive, reduced, loop, showToast, onClipEnd, onUnfit }: ClipOptions) {
   const [revealed, setRevealed] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const [failed, setFailed] = useState<string[]>([]);
@@ -91,12 +90,15 @@ export function useClipPlayer({ player, songs, initialVideoId, feed, timing, ali
     const song = feed.songOf(i);
     if (!card || !song || !song.videoId) return null;
     const sec = timing.lengthOf(song);
-    return reelClip(song.lines, card.line.i, offsetAt(timing.offsetOf(song), card.line.tMs ?? 0), pieceChars(card.line.pieces), sec ? sec * 1000 : null);
+    return reelClip(song.lines, card.line.i, offsetAt(timing.offsetOf(song), card.line.tMs ?? 0), pieceChars(card.line.pieces), sec ? sec * 1000 : null, card.line.until);
   };
-  /** Card `i` has a clip the player can play; without one the line is read aloud. */
+  /**
+   * Card `i` has a clip the player can play; without one the line is read aloud. A video of another length than the lyrics
+   * were timed to would play some other part of the song, so it stays quiet until its timing is set.
+   */
   const canPlay = (i: number): boolean => {
     const song = feed.songOf(i);
-    return !!song?.videoId && !!clipOf(i) && !failedVideos.current.has(song.videoId);
+    return !!song?.videoId && !!clipOf(i) && !failedVideos.current.has(song.videoId) && !timing.unsureOf(song);
   };
   /** The clip's times as they are kept with the word: the video's for a song with a video, else the lyric's. */
   const savedSpan = (i: number): { startMs: number; endMs: number } => {
@@ -104,7 +106,7 @@ export function useClipPlayer({ player, songs, initialVideoId, feed, timing, ali
     const song = feed.songOf(i);
     const c = clipOf(i);
     if (c) return { startMs: Math.round(c.startMs), endMs: Math.round(c.endMs) };
-    const span = song && card ? lyricSpan(song.lines, card.line.i) : null;
+    const span = song && card ? lyricSpan(song.lines, card.line.i, card.line.until) : null;
     return span ? { startMs: Math.round(span.startMs), endMs: Math.round(span.endMs) } : { startMs: 0, endMs: 0 };
   };
 
@@ -166,7 +168,7 @@ export function useClipPlayer({ player, songs, initialVideoId, feed, timing, ali
       return;
     }
     const c = clip.current;
-    if (!song.videoId || !c || failedVideos.current.has(song.videoId)) {
+    if (!song.videoId || !c || !canPlay(i)) {
       handle.pause();
       apply({ state: IDLE_PLAY, pause: false, meet: false });
       return;
@@ -209,7 +211,7 @@ export function useClipPlayer({ player, songs, initialVideoId, feed, timing, ali
   const listen = (i: number, fromMs?: number) => {
     const song = feed.songOf(i);
     const c = clipOf(i);
-    if (!song?.videoId || !c || !canPlay(i)) return;
+    if (!song?.videoId || !c || failedVideos.current.has(song.videoId)) return;
     playToken.current += 1;
     clearEndTimer();
     sweep.stop(true);
@@ -298,13 +300,11 @@ export function useClipPlayer({ player, songs, initialVideoId, feed, timing, ali
     if (!id) return;
     timing.learnLength(id, sec);
     feed.dropUnsureHearing(feed.indexNow());
-    // The first time a video is known longer than the song by its intro: the lyrics are shifted by that (not stored).
-    const song = songs.find((x) => x.videoId === id && !timing.hasOffset(x));
-    if (!song) return;
-    const auto = effectiveOffsetMs(null, sec, song.durationSec);
-    if (auto === 0) return;
-    showToast(`Timing adjusted +${(auto / 1000).toFixed(1)} s. Change it in Settings`);
-    if (feed.songOf(feed.indexNow())?.slug === song.slug) startPlay(feed.indexNow(), false);
+    // Not the recording the lyrics were timed to: its clips stop, the line is read instead.
+    const song = feed.songOf(feed.indexNow());
+    if (song?.videoId !== id || listening.current || !timing.unsureOf(song)) return;
+    startPlay(feed.indexNow(), false);
+    onUnfit();
   };
   /** Where the video is, ms; null: it has not said yet. */
   const videoNow = (): number | null => {
