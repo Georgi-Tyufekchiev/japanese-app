@@ -313,6 +313,33 @@ describe('alignment', () => {
     expect(alignTranslation([], pairs)).toEqual({ byLine: new Map(), matched: 0, total: 0 });
   });
 
+  const lined = (texts: string[]) => texts.map((text, i) => ({ i, text, jp: /[ぁ-んァ-ン一-龯]/.test(text), firstIndex: i }));
+
+  it('a line written another way between two sure ones takes the page line left over there', () => {
+    const { byLine } = alignTranslation(lined(['月が出た夜の町', 'きみとふたり歩いた', '海へ行こう朝まで']), [
+      { jp: '月が出た夜の町', en: 'A town under the moon' },
+      { jp: '君と二人歩いてた', en: 'The two of us walked' },
+      { jp: '海へ行こう朝まで', en: 'To the sea until morning' },
+    ]);
+    expect(byLine.get(1)).toBe('The two of us walked');
+  });
+
+  it('but a line the page does not have stays without English, and moves no other line', () => {
+    const { byLine } = alignTranslation(lined(['月が出た夜の町', 'らららららら', '海へ行こう朝まで', '星を数えて眠る']), [
+      { jp: '月が出た夜の町', en: 'A town under the moon' },
+      { jp: '海へ行こう朝まで', en: 'To the sea until morning' },
+      { jp: '星を数えて眠る', en: 'Asleep, counting stars' },
+    ]);
+    expect(byLine.has(1)).toBe(false);
+    expect(byLine.get(2)).toBe('To the sea until morning');
+    expect(byLine.get(3)).toBe('Asleep, counting stars');
+  });
+
+  it('backing vocals in brackets do not matter', () => {
+    const { byLine } = alignTranslation(lined(['月が出た (yeah yeah yeah)']), [{ jp: '月が出た', en: 'The moon came out' }]);
+    expect(byLine.get(0)).toBe('The moon came out');
+  });
+
   it('normalises width, case, spaces and punctuation', () => {
     expect(normaliseForMatch('ＡＢＣ、 だ！ カナ')).toBe('abcだかな');
     expect(bigramDice('abcd', 'abcd')).toBe(1);

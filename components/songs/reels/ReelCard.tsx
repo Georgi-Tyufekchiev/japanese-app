@@ -5,9 +5,11 @@ import { Animated, Easing, Linking, Pressable, StyleSheet, Text, View, type Acce
 import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import type { FeedCard, Knowledge, LineCard } from '@/utils/reelsFeed';
 import { resultTag, type CardUi } from '@/utils/reelsQuiz';
-import { lineStatus, songTitleOnly, statusParts } from '@/utils/reelsView';
+import { cardGrammar, lineGrammar } from '@/utils/reelsGrammar';
+import { lineStatus, songTitleOnly, statusParts, videoBand } from '@/utils/reelsView';
 
 import { Backdrop, PlayMark, type CardSong } from './CardBackdrop';
+import { GrammarChips } from './GrammarChips';
 import { LyricLine, type WordTap } from './LyricLine';
 import { Pips } from './Pips';
 import { QuestionCardView } from './QuizCards';
@@ -57,6 +59,9 @@ export interface ReelCardProps {
   onPrevious: () => void;
   onSaveAll: () => void;
   onExplain: () => void;
+  onBreakdown: () => void;
+  /** Opens a grammar pattern's sheet. */
+  onGrammar: (id: string) => void;
   /** What the learner did on this card (the picks of a quiz or Remember card). */
   ui: CardUi;
   /** The question's word, when it is saved: its pips; null when it is not saved. */
@@ -118,7 +123,9 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
   const overRail = height - topInset - HEADER_HEIGHT - RAIL_HEIGHT - bottomInset - 2 * Spacing.md;
   const side = Math.min(width - 2 * Spacing.lg, slot - Spacing.md, overRail);
   const cover = song.still && side >= MIN_SLEEVE;
-  const mark = current && paused && panelHeight === 0 ? <PlayMark /> : null;
+  const band = videoBand({ width, height }, topInset + HEADER_HEIGHT, 'line');
+  const mark = current && paused && panelHeight === 0;
+  const points = useMemo(() => cardGrammar(lineGrammar(card.line.pieces, lesson)), [card.line.pieces, lesson]);
   const lift = useLift(panelHeight > 0, reduceMotion);
   // The words stop just over the panel, and never go up under the top row.
   const up = Math.max(0, Math.min(panelHeight - captionHeight - bottomInset, bodyTop - topInset - HEADER_HEIGHT));
@@ -134,6 +141,8 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
         return props.onSaveAll();
       case 'explain':
         return props.onExplain();
+      case 'breakdown':
+        return props.onBreakdown();
     }
   };
   // In Explain the translation sits above the word glosses; otherwise under the line.
@@ -163,17 +172,16 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
   // neighbouring cards (the next card's letterbox covered the bottom third of this one). QuizCards does the same.
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
-      <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="foot" shadeLift={rise} onPress={props.onBackgroundPress} />
+      <Backdrop song={song} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} shade="foot" shadeLift={rise} onPress={props.onBackgroundPress} />
+      {mark && !cover ? <PlayMark at={band} /> : null}
       <View style={[styles.column, { paddingTop: topInset + HEADER_HEIGHT, paddingBottom: bottomInset + Spacing.md }]} pointerEvents="box-none">
         <View style={styles.slot} onLayout={onSlot} pointerEvents="none">
           {cover ? (
             <Animated.View style={{ transformOrigin: 'top', transform: [{ scale: shrink }] }}>
               <Sleeve song={song} side={side} />
-              {mark}
+              {mark ? <PlayMark /> : null}
             </Animated.View>
-          ) : (
-            mark
-          )}
+          ) : null}
         </View>
         <Animated.View style={[styles.body, { transform: [{ translateY: rise }] }]} onLayout={onBody} pointerEvents="box-none">
           {explain ? translationView : null}
@@ -196,6 +204,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
               {pips !== null ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} inline /> : null}
             </View>
           ) : null}
+          {card.line.pieces.length > 0 ? <GrammarChips points={points} onBreakdown={props.onBreakdown} onGrammar={props.onGrammar} /> : null}
         </Animated.View>
         <View
           style={styles.caption}
@@ -207,6 +216,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
             { name: 'previous', label: 'Previous line' },
             { name: 'saveAll', label: 'Save all new words' },
             { name: 'explain', label: 'Explain word by word' },
+            { name: 'breakdown', label: 'Breakdown' },
           ]}
           onAccessibilityAction={onAction}
         >

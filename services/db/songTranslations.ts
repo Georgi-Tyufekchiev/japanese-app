@@ -8,7 +8,7 @@ import { runInTransactionAsync } from './transaction';
  */
 
 /** Raised when the aligner changes. An older row with lines missing is looked up again by Find translations (`songsWithGaps`). */
-export const ALIGN_VERSION = 3;
+export const ALIGN_VERSION = 4;
 /**
  * The oldest aligner whose line numbers can be trusted. A fetched or pasted row from one before it is not shown (it is
  * kept until something replaces it). Apple's lines are made line by line: always right.

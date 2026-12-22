@@ -15,9 +15,11 @@ export const Game = {
   wrong: 'rgba(255,90,96,0.3)',
   missSlot: 'rgba(255,90,96,0.14)',
   /** an open gap, and the active one */
-  slot: 'rgba(255,178,36,0.22)',
-  slotActive: 'rgba(255,178,36,0.4)',
-  slotBar: 'rgba(157,176,255,0.14)',
+  slot: 'rgba(255,255,255,0.1)',
+  slotActive: 'rgba(255,255,255,0.24)',
+  /** the active gap in Fever */
+  slotFever: 'rgba(255,178,36,0.4)',
+  slotBar: 'rgba(157,176,255,0.18)',
   /** Listen: the soft bars standing for hidden words */
   soft: 'rgba(255,255,255,0.22)',
   /** the sage flash over a line cleared without a miss */

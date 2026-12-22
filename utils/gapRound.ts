@@ -29,6 +29,7 @@ import {
   type Run,
   type Seed,
 } from './gapGame';
+import { lineTask, mixTasks, ORDER_MISTAKES, taskJudgement, tileFits, type LineTask, type TaskKind } from './gapTasks';
 import { lineAt, type FeedSong, type Knowledge, type SongPiece } from './reelsFeed';
 
 /**
@@ -48,6 +49,8 @@ import { lineAt, type FeedSong, type Knowledge, type SongPiece } from './reelsFe
 // ---- constants the screen's timers use ----
 
 export const WORD_CARD_HOLD_MS = 1600; // the word card after an answer (plus the reveal hold)
+export const GO_ON_MS = 500; // after a right answer the song goes on this soon (plus the reveal hold), under the card
+export const RESUME_LEAD_MS = 600; // the song goes on from this long before the next line, so its start is heard
 export const REVEAL_OK_MS = 320; // the buttons show right / wrong for this long (0 with Reduce Motion for a right one)
 export const REVEAL_MISS_MS = 650;
 export const REVIEW_HOLD_OK_MS = 700; // after a review answer, until reviewNext
@@ -79,6 +82,8 @@ export interface LineRecord {
   /** what this line asks: the mode, or in Mix the type it was given */
   type: GapType;
   gaps: GapRecord[];
+  /** Mix: the whole line is asked instead of a gap (`gaps` is empty then) */
+  task: LineTask | null;
   /** the fraction of the line that had passed when the first replay began (a replay is free: Perfect stays possible) */
   frozen: number | null;
   /** the whole line was heard once more after a miss */
@@ -143,6 +148,8 @@ export interface EndSummary {
 export interface RetryPlan {
   plan: GapMap;
   types: Record<number, GapType>;
+  /** the line tasks missed */
+  tasks: Record<number, TaskKind>;
 }
 
 export interface RoundState {
@@ -217,6 +224,10 @@ interface AnswerInfo {
 export type RoundEvent =
   | ({ type: 'hit'; judgement: Judgement; points: number; combo: number; fever: boolean } & AnswerInfo)
   | ({ type: 'miss'; reason: 'wrong' | 'late' } & AnswerInfo)
+  /** A tile of a line task was placed, or was not the next one. */
+  | { type: 'tile'; li: number; ok: boolean; tile: number }
+  /** A line task is over; `judgement` null: missed (`late`: the song went on without an answer). */
+  | { type: 'task'; li: number; judgement: Judgement | null; late: boolean; points: number; combo: number; fever: boolean; holdMs: number }
   | { type: 'lineClear'; li: number }
   | { type: 'echo'; li: number; pi: number; points: number }
   | { type: 'yourTurn'; li: number }
@@ -238,6 +249,8 @@ export interface RoundOptions {
   seed: Seed;
   /** from `retryPlan` of the round before: only the missed gaps */
   retry?: RetryPlan | null;
+  /** the lines in English by a person's hand, by line index, for Mix's line meanings */
+  english?: Readonly<Record<number, string>> | null;
   reduceMotion?: boolean;
   nowMs: number;
 }
@@ -255,7 +268,7 @@ function copyState(s: RoundState): RoundState {
   const lines: Record<number, LineRecord> = {};
   for (const k of Object.keys(s.lines)) {
     const l = s.lines[Number(k)];
-    lines[Number(k)] = { ...l, gaps: l.gaps.map((g) => ({ ...g })) };
+    lines[Number(k)] = { ...l, gaps: l.gaps.map((g) => ({ ...g })), task: l.task ? { ...l.task, used: l.task.used.slice() } : null };
   }
   const wordLog: Record<number, WordLogEntry> = {};
   for (const k of Object.keys(s.wordLog)) wordLog[Number(k)] = { ...s.wordLog[Number(k)] };
@@ -294,21 +307,29 @@ export function choicesVisible(state: RoundState): boolean {
   return !!state.active && (modeOf(state, state.active.li) !== 'listen' || !state.hasVideo || state.waiting);
 }
 
-/** "Wait for me" is on, or the line is a Listen line with a video: the song must wait so the line can be answered after it was heard. */
-export function waitOn(state: RoundState): boolean {
-  return state.wait || (state.hasVideo && state.cur >= 0 && modeOf(state, state.cur) === 'listen');
+/** The line task the round is on and that is not answered yet, or null. */
+export function openTask(state: RoundState): LineTask | null {
+  const l = state.phase === 'running' && state.cur >= 0 ? state.lines[state.cur] : undefined;
+  return l?.visited && l.task && l.task.status === null ? l.task : null;
 }
 
-/** The line has a gap that was seen and is not answered yet. */
+/** "Wait for me" is on, or the line is a Listen line or a line task with a video: the song must wait so the line can be answered after it was heard. */
+export function waitOn(state: RoundState): boolean {
+  return state.wait || (state.hasVideo && state.cur >= 0 && (modeOf(state, state.cur) === 'listen' || !!state.lines[state.cur]?.task));
+}
+
+const isOpen = (l: LineRecord): boolean => l.gaps.some((g) => g.status === null) || (!!l.task && l.task.status === null);
+
+/** The line has a gap (or a task) that was seen and is not answered yet. */
 export function hasOpen(state: RoundState, li: number): boolean {
   const l = state.lines[li];
-  return !!l && l.visited && l.gaps.some((g) => g.status === null);
+  return !!l && l.visited && isOpen(l);
 }
 
 /** The line has a gap not answered yet (seen or not). */
 export function lineOpen(state: RoundState, li: number): boolean {
   const l = state.lines[li];
-  return !!l && l.gaps.some((g) => g.status === null);
+  return !!l && isOpen(l);
 }
 
 export function canStart(state: RoundState): boolean {
@@ -318,7 +339,7 @@ export function canStart(state: RoundState): boolean {
 /** Piece indexes of line `li` (default: the current one) that echo a word answered earlier and have not paid yet. */
 export function echoCandidates(state: RoundState, li: number = state.cur): number[] {
   const line = state.song.lines[li];
-  if (!line) return [];
+  if (!line || state.lines[li]?.task?.status === null) return [];
   const gapPis = (state.lines[li]?.gaps ?? []).map((g) => g.pi);
   return echoPieces(line, li, state.answeredAt, gapPis).filter((pi) => !state.echoed[`${li}:${pi}`]);
 }
@@ -327,12 +348,16 @@ export function echoCandidates(state: RoundState, li: number = state.cur): numbe
 export function retryPlan(state: RoundState): RetryPlan | null {
   const lineGaps: Record<number, GapRecord[]> = {};
   const types: Record<number, GapType> = {};
+  const tasks: Record<number, TaskKind> = {};
   for (const k of Object.keys(state.lines)) {
     lineGaps[Number(k)] = state.lines[Number(k)].gaps;
     types[Number(k)] = state.lines[Number(k)].type;
+    const task = state.lines[Number(k)].task;
+    if (task?.status === 'miss' || task?.status === 'late') tasks[Number(k)] = task.kind;
   }
   const plan = missedPlan(lineGaps);
-  return Object.keys(plan).length ? { plan, types } : null;
+  for (const k of Object.keys(tasks)) plan[Number(k)] = [];
+  return Object.keys(plan).length ? { plan, types, tasks } : null;
 }
 
 /** A saved best for the song and level, and whether this round beats it (a retry round is a part of the song: no best). */
@@ -370,7 +395,7 @@ function visit(w: Work, li: number): void {
   if (!l || l.visited) return;
   l.visited = true;
   w.dirty = true;
-  if (w.s.retry) return; // a retry round keeps exactly the gaps that were missed
+  if (w.s.retry || l.task) return; // a retry round keeps exactly the gaps that were missed
   const planned = l.gaps.map((g) => g.pi);
   const next = retryGaps(w.s.song, li, planned, w.s.missedIds, w.s.level);
   if (next.join(',') !== planned.join(',')) {
@@ -434,10 +459,33 @@ function noteMiss(w: Work, li: number, gap: GapRecord, why: 'miss' | 'late', inf
   });
 }
 
+/** A line task is over: the points, or a miss. */
+function endTask(w: Work, li: number, task: LineTask, late: boolean): void {
+  const s = w.s;
+  const judgement = late ? null : taskJudgement(task);
+  task.judgement = judgement;
+  task.status = judgement ? 'right' : late ? 'late' : 'miss';
+  let points = 0;
+  if (judgement) {
+    const hit = recordHit(s.run, judgement);
+    s.run = hit.run;
+    points = hit.points;
+  } else {
+    s.run = recordMiss(s.run);
+    s.lines[li].misses += 1;
+  }
+  const holdMs = late ? 0 : judgement ? (s.reduceMotion ? 0 : REVEAL_OK_MS) : REVEAL_MISS_MS;
+  w.events.push({ type: 'task', li, judgement, late, points, combo: s.run.combo, fever: s.run.combo >= FEVER_AT, holdMs });
+  if (judgement === 'perfect') w.events.push({ type: 'lineClear', li });
+  if (!late && s.waiting) s.resumeAfterCard = true;
+  w.dirty = true;
+}
+
 /** The line is over: every gap still open is let go. */
 function leaveLine(w: Work, li: number): void {
   const l = w.s.lines[li];
   if (!l) return;
+  if (l.task && l.task.status === null) endTask(w, li, l.task, true);
   for (const g of l.gaps) {
     if (g.status === null) {
       noteMiss(w, li, g, 'late', {});
@@ -454,11 +502,19 @@ function fractionNow(s: RoundState, li: number, lyricMs: number | null, nowMs: n
   return (lyricMs - line.tMs) / (end - line.tMs);
 }
 
+/**
+ * The song goes on. It stopped (or a replay ended) a little inside the next line, so it goes back to just before that one: played
+ * on from there, the line's start would be missing. After the last gap line nothing follows that has to be heard whole.
+ */
 function resume(w: Work): void {
-  w.s.waiting = false;
-  w.s.resumeAfterCard = false;
+  const s = w.s;
+  s.waiting = false;
+  s.resumeAfterCard = false;
   w.dirty = true;
-  if (w.s.hasVideo) w.commands.push({ type: 'play' });
+  if (!s.hasVideo) return;
+  const end = lineEnd(s.song, s.cur);
+  if (end != null && s.cur !== s.lastGapLine) w.commands.push({ type: 'seek', lyricMs: Math.max(0, end - RESUME_LEAD_MS) });
+  w.commands.push({ type: 'play' });
 }
 
 function jumpToNextRetry(w: Work, lyricMs: number, nowMs: number): void {
@@ -582,20 +638,25 @@ export function startRound(song: FeedSong, knowledge: Knowledge, opts: RoundOpti
   const order = Object.keys(map)
     .map(Number)
     .sort((a, b) => a - b);
+  const english = opts.english ?? null;
+  const tasks = retry || opts.mode !== 'mix' ? {} : mixTasks(song, order, english, opts.seed);
   const mix = mixTypes(order.length, opts.seed, opts.hasVideo ? ['read', 'meaning', 'listen'] : ['read', 'meaning']);
   const lines: Record<number, LineRecord> = {};
   let total = 0;
   order.forEach((li, at) => {
+    const again = retry?.tasks?.[li];
+    const task = again ? lineTask(song, li, again, english, opts.seed) : (tasks[li] ?? null);
     lines[li] = {
       visited: false,
       misses: 0,
-      type: retry?.types?.[li] ?? (opts.mode === 'mix' ? mix[at] : opts.mode),
-      gaps: map[li].map((pi) => ({ pi, status: null, judgement: null, retry: false })),
+      type: task ? 'read' : retry?.types?.[li] ?? (opts.mode === 'mix' ? mix[at] : opts.mode),
+      gaps: task ? [] : map[li].map((pi) => ({ pi, status: null, judgement: null, retry: false })),
+      task,
       frozen: null,
       replayed: false,
       sung: false,
     };
-    total += map[li].length;
+    total += task ? 1 : map[li].length;
   });
   const state: RoundState = {
     songId: song.slug,
@@ -694,6 +755,9 @@ export function tick(state: RoundState, lyricMs: number, nowMs: number): RoundSt
           }
         }
       }
+      // The song went back to just before this line (`resume`): a report from before that seek must not undo the step.
+      const start = s.cur >= 0 ? s.song.lines[s.cur].tMs : null;
+      if (li < s.cur && start != null && start - lyricMs <= RESUME_LEAD_MS + 400) holding = true;
       if (li !== s.cur && !holding) {
         if (s.cur >= 0 && hasOpen(s, s.cur)) leaveLine(w, s.cur);
         s.cur = li;
@@ -754,6 +818,33 @@ export function answer(state: RoundState, n: number, lyricMs: number | null, now
     if (!rest && l.misses === 0) w.events.push({ type: 'lineClear', li });
     refreshActive(w, nowMs);
     if (!rest && s.waiting) s.resumeAfterCard = true;
+  });
+}
+
+/** The learner tapped tile `n` of the line being built. A wrong one is only shaken off; the third one ends it. */
+export function placeTile(state: RoundState, n: number, nowMs: number): RoundStep {
+  const task = openTask(state);
+  if (!task || task.kind !== 'order' || nowMs < state.lockUntilMs || task.tiles[n] === undefined || task.used.includes(n)) return { state, commands: [], events: [] };
+  return step(state, (w) => {
+    const li = w.s.cur;
+    const t = w.s.lines[li].task as LineTask;
+    const ok = tileFits(w.s.song.lines[li], t, n);
+    if (ok) t.used.push(n);
+    else t.mistakes += 1;
+    w.events.push({ type: 'tile', li, ok, tile: n });
+    if (t.used.length === t.chunks.length || t.mistakes >= ORDER_MISTAKES) endTask(w, li, t, false);
+  });
+}
+
+/** The learner picked meaning `n` of the line. */
+export function pickSense(state: RoundState, n: number, nowMs: number): RoundStep {
+  const task = openTask(state);
+  if (!task || task.kind !== 'sense' || nowMs < state.lockUntilMs || task.options[n] === undefined) return { state, commands: [], events: [] };
+  return step(state, (w) => {
+    const t = w.s.lines[w.s.cur].task as LineTask;
+    t.picked = n;
+    if (n !== t.correct) t.mistakes += 1;
+    endTask(w, w.s.cur, t, false);
   });
 }
 

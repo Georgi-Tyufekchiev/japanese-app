@@ -65,6 +65,17 @@ export function Choices({ choices, reveal, onPick }: ChoicesProps) {
   );
 }
 
+/** After a whole line was asked: what it means. */
+export function LineCard({ line, ok, onDismiss }: { line: string; ok: boolean; onDismiss: () => void }) {
+  return (
+    <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel={line} accessibilityHint="Closes the line" style={[styles.card, ok ? styles.cardOk : styles.cardMiss]}>
+      <Text style={styles.lineAlone} maxFontSizeMultiplier={1.3}>
+        {line}
+      </Text>
+    </Pressable>
+  );
+}
+
 interface WordCardProps {
   piece: SongPiece;
   ok: boolean;
@@ -124,7 +135,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing.xs,
     borderRadius: Radius.lg,
-    borderWidth: 2,
+    borderWidth: 1,
     borderColor: Game.choiceBorder,
     backgroundColor: Game.choice,
   },
@@ -155,7 +166,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.lg,
-    borderWidth: 2,
+    borderWidth: 1,
     backgroundColor: Game.choice,
   },
   cardOk: {
@@ -182,6 +193,14 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
     color: R.textSecondary,
+  },
+  lineAlone: {
+    flexShrink: 1,
+    textAlign: 'center',
+    fontFamily: Fonts.ui,
+    fontSize: Type.md,
+    lineHeight: 21,
+    color: R.text,
   },
   tag: {
     fontFamily: Fonts.uiBold,

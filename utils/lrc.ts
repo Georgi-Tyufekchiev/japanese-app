@@ -54,13 +54,19 @@ function enhancedWords(
   return { text: words.map((w) => w.text).join(''), words: words.filter((w) => w.text) };
 }
 
+/** The shift an `[offset:ms]` tag asks for (0: no tag). */
+export function lrcOffsetMs(source: string): number {
+  return Number(/^\s*\[offset:\s*([+-]?\d+)\s*\]/im.exec(source)?.[1] ?? 0);
+}
+
 /**
  * An LRC file, as LRCLIB serves them (docs/pc-reader.md 4.6): `[mm:ss.xx]text`, several tags on one line for a
  * repeated line, `[offset:ms]` (positive makes the lyrics come sooner), `<mm:ss.xx>` word tags of the enhanced format
  * (their words become `words`), and lines without text as the end of the previous line. Plain lyrics with no times at
  * all come back with timing 'None': text that doesn't follow the music. `durationMs`, when known, ends the last line.
+ * `ignoreOffset`: the tag is left out (`songLinesFromLrc` says why).
  */
-export function parseLrc(source: string, durationMs?: number): ParsedLyrics {
+export function parseLrc(source: string, durationMs?: number, { ignoreOffset = false }: { ignoreOffset?: boolean } = {}): ParsedLyrics {
   if (source.length > MAX_FILE_CHARS) throw new LyricsError('These lyrics are too large.');
   const rows = normalizeLine(source.replace(/^﻿/, '')).split('\n');
   let offset = 0;
@@ -73,7 +79,7 @@ export function parseLrc(source: string, durationMs?: number): ParsedLyrics {
     if (!tags) {
       const meta = META.exec(row);
       if (meta) {
-        if (meta[1].toLowerCase() === 'offset' && /^[+-]?\d+$/.test(meta[2].trim())) offset = Number(meta[2].trim());
+        if (!ignoreOffset && meta[1].toLowerCase() === 'offset' && /^[+-]?\d+$/.test(meta[2].trim())) offset = Number(meta[2].trim());
         continue;
       }
       plain.push(row);

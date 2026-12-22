@@ -80,6 +80,22 @@ export function kanaMixedIn(form: string, word: Pick<Word, 'word' | 'furigana'>)
 }
 
 /**
+ * Kanji with kana between them (想い出 おもいで): each run of kanji reads what stands between the kana of the reading. Where that
+ * can be done in two ways, or not at all, the whole reading goes over the whole: a kanji is never left without one.
+ */
+function readAround(text: string, reading: string): FuriganaSegment[] {
+  const runs = text.match(/[^\u3041-\u30ff]+|[\u3041-\u30ff]+/g) ?? [text];
+  const kanji = runs.map((run) => !/^[\u3041-\u30ff]/.test(run));
+  if (runs.length === 1) return [{ text, reading }];
+  const kana = katakanaToHiragana(reading);
+  const read = (lazy: boolean) => new RegExp(`^${runs.map((run, n) => (kanji[n] ? `(.+${lazy ? '?' : ''})` : katakanaToHiragana(run))).join('')}$`).exec(kana)?.slice(1).join('|');
+  const parts = read(true);
+  if (parts === undefined || parts !== read(false)) return [{ text, reading }];
+  const readings = parts.split('|');
+  return runs.map((run, n) => (kanji[n] ? { text: run, reading: readings.shift() } : { text: run }));
+}
+
+/**
  * Furigana for another spelling of a word (嘘 for うそ, 行なう for 行う): the reading over the kanji, found by
  * setting aside the kana the spelling and the reading share at either end. No reading when they don't line up.
  */
@@ -99,10 +115,10 @@ export function spellingFurigana(spelling: string, reading: string): FuriganaSeg
   }
   const middle = chars.slice(head, chars.length - tail);
   const middleReading = kana.slice(head, kana.length - tail).join('');
-  if (middle.length === 0 || !middle.every((c) => KANJI.test(c)) || !middleReading) return [{ text: spelling }];
+  if (middle.length === 0 || !middleReading) return [{ text: spelling }];
   const segments: FuriganaSegment[] = [];
   if (head > 0) segments.push({ text: chars.slice(0, head).join('') });
-  segments.push({ text: middle.join(''), reading: middleReading });
+  segments.push(...readAround(middle.join(''), middleReading));
   if (tail > 0) segments.push({ text: chars.slice(chars.length - tail).join('') });
   return segments;
 }

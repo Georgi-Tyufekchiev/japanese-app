@@ -17,13 +17,19 @@ export default function ReelsRoute() {
   const router = useRouter();
   const focused = useIsFocused();
   const id = wholeParam(songId);
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/songs' as Href));
   return (
     <ReelsScreen
       songId={id !== undefined && id > 0 ? id : undefined}
       at={wholeParam(at)}
       line={wholeParam(line)}
       focused={focused}
-      onBack={() => (router.canGoBack() ? router.back() : router.replace('/songs' as Href))}
+      onBack={back}
+      // the reels are over the tabs, the page is in one: they close first (as the grammar drill does)
+      onOpenPattern={(pattern) => {
+        back();
+        router.push({ pathname: '/lessons/grammar/[id]', params: { id: pattern } }, { withAnchor: true });
+      }}
     />
   );
 }

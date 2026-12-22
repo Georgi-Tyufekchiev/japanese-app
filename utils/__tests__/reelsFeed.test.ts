@@ -505,23 +505,23 @@ describe('clips and timing', () => {
     expect(lineSpan(song, 99)).toBeNull();
   });
 
-  it('clipSpan: the whole line, 0.6 s before it and 0.8 s after it', () => {
+  it('clipSpan: the whole line, 0.6 s before it and 0.3 s after it', () => {
     const s = ms(100, 1000, 20_000, 40_000, 41_000, 60_000);
-    expect(clipSpan(s, 0)).toEqual({ startMs: 0, endMs: 1800 }); // lead floored at zero
-    expect(clipSpan(s, 3)).toEqual({ startMs: 39_400, endMs: 41_800 });
-    expect(clipSpan(s, 1)).toEqual({ startMs: 400, endMs: 13_800 }); // an instrumental break: at most 12 s of line
-    expect(clipSpan(ms(10_000, 16_000), 0)).toEqual({ startMs: 9400, endMs: 16_800 });
-    expect(clipSpan(ms(50_000), 0)).toEqual({ startMs: 49_400, endMs: 56_800 }); // last line
+    expect(clipSpan(s, 0)).toEqual({ startMs: 0, endMs: 1300 }); // lead floored at zero
+    expect(clipSpan(s, 3)).toEqual({ startMs: 39_400, endMs: 41_300 });
+    expect(clipSpan(s, 1)).toEqual({ startMs: 400, endMs: 13_300 }); // an instrumental break: at most 12 s of line
+    expect(clipSpan(ms(10_000, 16_000), 0)).toEqual({ startMs: 9400, endMs: 16_300 });
+    expect(clipSpan(ms(50_000), 0)).toEqual({ startMs: 49_400, endMs: 56_300 }); // last line
     expect(clipSpan(song, 2)).toBeNull();
   });
 
   it('clipSpan: the offset is added once, and the clip stays inside the video', () => {
     const s = ms(10_000, 16_000);
-    expect(clipSpan(s, 0, 2000)).toEqual({ startMs: 11_400, endMs: 18_800 });
-    expect(clipSpan(s, 0, -9800)).toEqual({ startMs: 0, endMs: 7000 });
+    expect(clipSpan(s, 0, 2000)).toEqual({ startMs: 11_400, endMs: 18_300 });
+    expect(clipSpan(s, 0, -9800)).toEqual({ startMs: 0, endMs: 6500 });
     expect(clipSpan(s, 0, 2000, 15_000)).toEqual({ startMs: 11_400, endMs: 15_000 });
     expect(clipSpan(s, 0, 2000, 9000)).toEqual({ startMs: 9000, endMs: 9000 });
-    expect(clipSpan(s, 0, 2000, null)).toEqual({ startMs: 11_400, endMs: 18_800 });
+    expect(clipSpan(s, 0, 2000, null)).toEqual({ startMs: 11_400, endMs: 18_300 });
   });
 
   it('lyric and video time are inverses', () => {

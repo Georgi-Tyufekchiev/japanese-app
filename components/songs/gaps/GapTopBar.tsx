@@ -49,9 +49,7 @@ export function GapTopBar({ title, run, fever, topInset, reduceMotion, onLeave, 
 }
 
 const styles = StyleSheet.create({
-  topbar: {
-    backgroundColor: R.background,
-  },
+  topbar: {},
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',

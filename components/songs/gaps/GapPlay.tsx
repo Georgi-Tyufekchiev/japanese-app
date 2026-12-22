@@ -9,7 +9,8 @@ import { Toast } from '@/components/songs/reels/Toast';
 import { useAlive } from '@/components/songs/reels/useAlive';
 import { useLyricSweep } from '@/components/songs/reels/useLyricSweep';
 import { useToast } from '@/components/songs/reels/useToast';
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { BlurredPicture, type CardSong } from '@/components/songs/reels/CardBackdrop';
+import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import type { ReelSong } from '@/services/db/songImport';
 import { FEVER_AT, lineEnd, type GapLevel } from '@/utils/gapGame';
 import {
@@ -20,6 +21,8 @@ import {
   finishWait,
   fireEcho,
   nextLine,
+  pickSense,
+  placeTile,
   replay,
   replayDone,
   resumePlay,
@@ -104,6 +107,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       mode,
       level,
       wait: settings.wait,
+      english: translation,
       hasVideo: videoCapable,
       seed: Date.now() % 1_000_000_000,
       reduceMotion,
@@ -134,7 +138,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const { toast, showToast } = useToast();
   const sweep = useLyricSweep();
   const countdown = useCountdown(() => api.current?.run(begin));
-  const fx = useGapFx({ song, translation, alive, reduceMotion, later, onCardGone: () => api.current?.run(finishWait) });
+  const fx = useGapFx({ song, translation, alive, reduceMotion, later, onGoOn: () => api.current?.run(finishWait) });
   const video = useRoundVideo({ player, roundNow: roundRef, song, hasVideo, paused, later, onRangeEnd: () => api.current?.run(replayDone), onOffset });
 
   // ---- applying a step of the round ----
@@ -203,6 +207,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       mode,
       level,
       wait: live.current.settings.wait,
+      english: translation,
       hasVideo: live.current.hasVideo,
       seed: Date.now() % 1_000_000_000,
       retry,
@@ -354,10 +359,15 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const fever = round.run.combo >= FEVER_AT;
   const running = round.phase === 'running' || round.phase === 'ready';
   const noGaps = round.total === 0;
+  const asked = Object.values(round.lines);
+  const answered = asked.reduce((n, l) => n + l.gaps.filter((g) => g.status !== null).length + (l.task && l.task.status !== null ? 1 : 0), 0);
+  const behind: CardSong = { slug: song.slug, artist: song.artist, title: song.title, videoId: song.videoId, coverId: song.videoId, still: true };
 
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
+      <BlurredPicture song={behind} pictureId={song.videoId} width={window.width} height={window.height} />
+      <View style={styles.dark} pointerEvents="none" />
       <GapTopBar
         title={songTitleOnly(song.artist, song.title)}
         run={round.run}
@@ -390,9 +400,13 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
         />
       ) : null}
 
+      {running && !noGaps ? (
+        // how far the round is, on the video's lower edge
+        <View style={styles.track} accessible accessibilityLabel={`${answered} of ${round.total} answered`}>
+          <View style={[styles.done, { width: `${Math.round((100 * answered) / Math.max(1, round.total))}%` }]} />
+        </View>
+      ) : null}
       <View style={[styles.stage, { marginBottom: Spacing.sm + insets.bottom }]}>
-        {/* Fever: an amber ring drawn over the stage's edge, so the 1 pt border and the layout never change. */}
-        {fever ? <View style={styles.feverRing} pointerEvents="none" /> : null}
         {!hasVideo && running && !noGaps ? (
           // No video to pop over: the judgement has a band of its own above the lyrics.
           <View style={styles.popBand} pointerEvents="none">
@@ -419,6 +433,9 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
             card={fx.card}
             reduceMotion={reduceMotion}
             onPick={pick}
+            wrongTile={fx.wrongTile}
+            onTile={(n) => run((s) => placeTile(s, n, Date.now()))}
+            onSense={(n) => run((s) => pickSense(s, n, Date.now()))}
             onCardGone={fx.cardGone}
             onSkip={() => run(skipLine)}
             onNext={doNext}
@@ -511,20 +528,21 @@ const styles = StyleSheet.create({
   },
   stage: {
     flex: 1,
-    marginHorizontal: Spacing.sm,
     marginTop: Spacing.sm,
-    padding: Spacing.sm,
-    overflow: 'hidden',
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Game.stageBorder,
-    backgroundColor: Game.stage,
+    paddingHorizontal: Spacing.md,
   },
-  feverRing: {
+  track: {
+    height: 3,
+    backgroundColor: Game.soft,
+  },
+  done: {
+    height: 3,
+    backgroundColor: R.text,
+  },
+  /** Darker than behind a Reels cover: small grey text stands straight on it. */
+  dark: {
     ...(StyleSheet.absoluteFill as object),
-    borderWidth: 2,
-    borderColor: R.amberFill,
-    borderRadius: Radius.lg - 1,
+    backgroundColor: Game.veil,
   },
   center: {
     flex: 1,

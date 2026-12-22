@@ -2,7 +2,7 @@ import { songLinesFromLrc } from './songLines';
 import { normaliseForMatch } from './lyricTranslation';
 import type { Piece } from './sentence';
 import { dailyRotation } from './today';
-import { PHRASE_LINES, phraseTranslation } from './reelsPhrases';
+import { mostlyEnglish, PHRASE_LINES, phraseTranslation } from './reelsPhrases';
 
 /**
  * Sentence of the day and Lyric of the day (docs/widgets.md, last section): pure parts. The picks, the marked word in
@@ -41,6 +41,8 @@ export interface DailyLyric extends MarkedLine {
   /** Who it is from: 'LyricsTranslate', 'Color Coded Lyrics' or 'Pasted'; null with no translation. */
   translationBy: string | null;
   songId: number;
+  /** The line broken down, for furigana in the app (never in the widget snapshot). */
+  pieces: Piece[];
   songTitle: string;
   artist: string;
   /** Where the line was saved in the song (the saved line's start), or null. */
@@ -74,13 +76,16 @@ export interface LyricLineInput {
   wordId: number | null;
   sourceKind: string;
   createdAt: string;
+  text: string;
 }
 
-/** The saved lines a lyric can come from: a song or a YouTube video, saved with a word. Oldest first, then by key. */
+/** The saved lines a lyric can come from: a song or a YouTube video, saved with a word; the mostly English ones only when there is nothing else. Oldest first, then by key. */
 export function lyricPool<T extends LyricLineInput>(lines: readonly T[]): T[] {
-  return lines
+  const all = lines
     .filter((l) => l.wordId !== null && (l.sourceKind === 'youtube' || l.sourceKind === 'song'))
     .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const japanese = all.filter((l) => !mostlyEnglish(l.text));
+  return japanese.length > 0 ? japanese : all;
 }
 
 /** The pool's lines in the order to try them for `date`. */

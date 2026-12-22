@@ -16,6 +16,8 @@ export interface EndingPart {
   meaning: string | null;
   /** Grammar past the learner's lesson. */
   isNew: boolean;
+  /** The pattern it is; null: only named by the grammar table. */
+  patternId: string | null;
 }
 
 export interface WordEnding {
@@ -60,7 +62,7 @@ export function wordEnding(pieces: readonly SongPiece[], i: number, lesson: numb
     for (const p of unmet) newPatterns.add(p.id);
     const shown = unmet[0] ?? patterns[0];
     // ね / よ share one pattern: the grammar table says which of the two this is
-    parts.push({ text, meaning: shown?.id === 'ne-yo' ? fallback : (shown?.meaning ?? fallback), isNew: unmet.length > 0 });
+    parts.push({ text, meaning: shown?.id === 'ne-yo' ? fallback : (shown?.meaning ?? fallback), isNew: unmet.length > 0, patternId: shown?.id ?? null });
   };
   const base = piece.form && piece.base ? { parts: piece.base, form: piece.form } : null;
   if (piece.form) add(piece, tailOf(piece.surface, (piece.base ?? []).map((p) => p.text).join('')) || piece.surface, null);

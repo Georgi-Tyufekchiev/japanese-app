@@ -120,6 +120,7 @@ describe('widgetSentence and widgetLyric', () => {
     after: 'がある',
     translation: 'There is a sample here',
     translationBy: 'LyricsTranslate',
+    pieces: [],
     songId: 3,
     songTitle: 'Invented Song',
     artist: 'Invented Artist',

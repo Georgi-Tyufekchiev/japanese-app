@@ -1,3 +1,4 @@
+import { breakDownTexts } from '@/services/db/breakdown';
 import { getDatabase } from '@/services/db/connection';
 import { getWordsByIds } from '@/services/db/dailyWords';
 import { getWordExamples } from '@/services/db/examples';
@@ -86,8 +87,10 @@ export async function getLyricOfTheDay(at: Date = new Date()): Promise<DailyLyri
     if (!word) continue;
     const songLines = songMatchLines(song);
     const translation = lineTranslation(songLines, await getSongTranslation(song.id).catch(() => null), line.text, line.startMs);
+    const [broken] = await breakDownTexts([line.text]);
     return {
       wordId: word.id,
+      pieces: broken?.pieces ?? [],
       word: word.word,
       reading: word.reading,
       meaning: meaningOf(word),

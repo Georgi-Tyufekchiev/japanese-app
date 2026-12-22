@@ -20,10 +20,12 @@ export interface ReelsScreenProps {
   focused: boolean;
   /** Back to Songs. */
   onBack: () => void;
+  /** Leaves the reels for a grammar pattern's page. */
+  onOpenPattern: (id: string) => void;
 }
 
 /** Lyric reels (docs/songs.md 11): swipe up for the next line of your songs over their video; tap a word, save it. */
-export function ReelsScreen({ songId, at, line, focused, onBack }: ReelsScreenProps) {
+export function ReelsScreen({ songId, at, line, focused, onBack, onOpenPattern }: ReelsScreenProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   useEffect(() => {
     let alive = true;
@@ -39,7 +41,7 @@ export function ReelsScreen({ songId, at, line, focused, onBack }: ReelsScreenPr
     };
   }, [songId, at, line]);
 
-  if (loaded.status === 'ready') return <ReelsPlayer boot={loaded.boot} focused={focused} onBack={onBack} />;
+  if (loaded.status === 'ready') return <ReelsPlayer boot={loaded.boot} focused={focused} onBack={onBack} onOpenPattern={onOpenPattern} />;
   return (
     <View style={styles.center}>
       <StatusBar style="light" />

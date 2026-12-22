@@ -70,6 +70,10 @@ const lyric: DailyLyric = {
   artist: 'Nobody',
   startMs: 61_500,
   link: '/reels?songId=3&at=61500',
+  pieces: [
+    { kind: 'word', text: '星', start: 0, match: { word: { id: 9, word: '星', reading: 'ほし', meaning: 'star' }, steps: [] }, furigana: [] },
+    { kind: 'grammar', text: 'が', start: 1, furigana: [] },
+  ] as unknown as DailyLyric['pieces'],
 };
 
 async function mount(props: Partial<React.ComponentProps<typeof OfTheDay>>) {
@@ -110,7 +114,8 @@ describe('OfTheDay', () => {
     const { root, onOpenLyric } = await mount({ lyric });
     const shown = texts(root.container).join('|');
     expect(shown).toContain('Invented Song');
-    expect(shown).toContain('星 ほし');
+    expect(all(root, (n) => n.props.accessibilityLabel === 'piece 星 marked')).not.toHaveLength(0);
+    expect(texts(root.container).join('')).toContain('星 ほし · star');
     expect(shown).toContain('The stars shine.');
     expect(shown).toContain('LyricsTranslate');
     const row = all(root, (n) => n.props.accessibilityHint === 'Opens the song in Reels at this line')[0];

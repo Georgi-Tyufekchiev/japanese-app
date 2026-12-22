@@ -52,6 +52,8 @@ export const Tint = {
   sage: 'rgba(61,214,140,0.2)',
   sageGlow: 'rgba(61,214,140,0.9)',
   pill: 'rgba(20,18,30,0.94)',
+  /** a small button under a line */
+  chip: 'rgba(20,18,30,0.6)',
   pillBorder: 'rgba(255,255,255,0.3)',
 } as const;
 

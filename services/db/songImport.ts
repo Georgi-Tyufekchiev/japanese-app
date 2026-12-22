@@ -3,12 +3,13 @@ import type { Word } from '@/types/kanji';
 import { findPattern, patternsInLine } from '@/utils/grammarPatterns';
 import type { FeedLine, FeedSong, FuriganaPart, SongPiece } from '@/utils/reelsFeed';
 import type { OffsetMark } from '@/utils/songTiming';
+import { lrcOffsetMs } from '@/utils/lrc';
 import { songLinesFromLrc, type SongLine } from '@/utils/songLines';
 import type { Piece } from '@/utils/sentence';
 
 import { breakDownTexts } from './breakdown';
 import { getDatabaseInfo } from './queries';
-import { addSong, getSong, listSongs, setSongLines, type Song } from './songs';
+import { addSong, getSong, listSongs, setSongLines, setSongOffset, setSongOffsetMarks, type Song } from './songs';
 
 /**
  * From an LRCLIB pick to a song the reels can play (docs/songs.md 11.3). `importSong` fetches the lyrics, makes the
@@ -30,7 +31,9 @@ export class SongImportError extends Error {
 }
 
 /** Bump when the way pieces are made from a breakdown changes: stored lines are then made again. */
-const LINES_FORMAT = 2;
+const LINES_FORMAT = 3;
+/** Until this format the lines followed the file's `[offset:…]` tag. */
+const OFFSET_FOLLOWED_UNTIL = 2;
 /** The longest gloss kept on a piece (the prototype's). */
 const GLOSS_MAX = 40;
 
@@ -203,6 +206,21 @@ function parseStoredLines(json: string | null): FeedLine[] | null {
   }
 }
 
+/**
+ * Lines made while the `[offset:…]` tag was followed stood that much off. A timing the learner set for them made up for it,
+ * so it moves the other way: what they hear stays where they put it.
+ */
+async function withoutTagOffset(song: Song): Promise<Song> {
+  const format = Number(/^f(\d+)\|/.exec(song.dictVersion ?? '')?.[1] ?? 0);
+  const tagMs = song.lrc && song.synced && song.linesJson && format <= OFFSET_FOLLOWED_UNTIL ? lrcOffsetMs(song.lrc) : 0;
+  if (tagMs === 0) return song;
+  const offsetMs = song.offsetMs === null ? null : song.offsetMs - tagMs;
+  const offsetMarks = song.offsetMarks.map((m) => ({ fromMs: m.fromMs + tagMs, offsetMs: m.offsetMs - tagMs }));
+  if (offsetMs !== null) await setSongOffset(song.id, offsetMs);
+  if (offsetMarks.length > 0) await setSongOffsetMarks(song.id, offsetMarks);
+  return { ...song, offsetMs, offsetMarks };
+}
+
 const toReelSong = (song: Song, lines: readonly FeedLine[]): ReelSong => ({
   slug: String(song.id),
   songId: song.id,
@@ -222,12 +240,13 @@ const toReelSong = (song: Song, lines: readonly FeedLine[]): ReelSong => ({
  * they were made under another dictionary version, or are missing.
  */
 export async function loadReelSong(songId: number): Promise<ReelSong | null> {
-  const song = await getSong(songId);
+  let song = await getSong(songId);
   if (!song) return null;
   const version = await currentDictVersion();
   let lines = song.dictVersion === version ? parseStoredLines(song.linesJson) : null;
   if (!lines) {
     lines = song.lrc ? await buildLines(song.lrc, song.durationSec) : [];
+    song = await withoutTagOffset(song);
     if (song.lrc) await setSongLines(song.id, JSON.stringify(lines), version);
   }
   return toReelSong(song, lines);

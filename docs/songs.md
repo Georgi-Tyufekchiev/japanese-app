@@ -362,6 +362,27 @@ in the middle of a sentence and 190 were mostly English, and none of the cards i
 - **Sweep:** a kanji takes the time of its reading, and a line is swept in at most 0.35 s a kana, so the light does not lag into
   the pause after it.
 
+### 11.8 Third pass: the picture, the clip's end, breakdown and grammar (22 Dec 2026)
+
+After the learner's screenshots of the second pass. Where this and 11.6 disagree, this wins.
+
+- **Picture:** the video is a full-width 16:9 band (`videoBand` in `utils/reelsView.ts`: a third down the screen, lower on a
+  question), not cropped to fill the screen: filling it blew a 16:9 picture up about four times. Behind it stands the blurred
+  still. The player keeps its large layout and is scaled down into the band, because YouTube picks the quality from the
+  player's size. There is no way to ask it for a quality (its API ignores that), so the first seconds may still be soft.
+  The player moves with its card while the learner swipes.
+- **The clip ends 0.3 s after the line** (`CLIP_TAIL_MS`, was 0.8 s, which sang the start of the next line). A file's own
+  `[offset:]` tag is ignored: LRCLIB's times are already right without it, and a song with one was ahead throughout.
+  A shift the learner had set under the old rule is converted once (`withoutTagOffset` in `services/db/songImport.ts`).
+- **Every Japanese piece can be tapped** (`isTappable`): a particle opens its grammar, a word the dictionary lacks says
+  "Not in the dictionary". English words are not tappable. A spelling the dictionary has in another form gets its reading from
+  that form (`readAround`). Credit lines at the start of a file are no Japanese lines, but keep their line numbers.
+- **Breakdown and grammar:** under a line, "Breakdown" and at most two grammar chips, those past the learner's lesson first
+  (`utils/reelsGrammar.ts`; the patterns nearly every line has are left out). The sheet lists the phrases with meaning and
+  role, then all patterns; a pattern opens the usual grammar sheet, and its full page. All text is `utils/grammarPatterns.ts`'s.
+- **English that covers half a phrase is not shown** (`phraseTranslation` is null): it read as a wrong translation of the
+  whole.
+
 ## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
 
 The prototype (`prototypes/songs/c-game.*`, `c-gaps.js`, after the phone-polish round) is the spec for the look, the
@@ -420,6 +441,20 @@ sweep; the score is set, not counted), `typeScaleGuard`, colours from the theme 
 | G2 | `song_best` + `services/sfx.ts` + generated tones (parallel with G1: different files) | integration test for best scores; sfx mocked in Jest (done) |
 | G3 | Start and play screens, text mode, entries from Songs | a song plays as the game, answers score, the word card shows (done) |
 | G4 | Review, end screen, Keep / Keep all with Undo, pips, best; 2.28.0, rules.md 19, README, work plan | the prototype's loop is all there; the learner installs (done, 2.28.0) |
+
+### 12.5 More than gaps, and a song that flows (22 Dec 2026)
+
+The learner: "the next line is a bit chopped at the start", "I can't do much with this game, just fill gaps", and it has to
+differ from Reels.
+
+- **Line tasks in Mix** (`utils/gapTasks.ts`): one gap line in three asks for the whole line instead, the two kinds in turn.
+  **Build the line**: put its three to six chunks in order (a wrong tile is shaken off, the third is a miss). **Line
+  meaning**: pick its English out of three; only with a human translation of its own. The song always waits for a task,
+  whatever Wait for me says. A missed one comes back in Retry my misses. Mix is the default; a mode already chosen stays.
+- **Flow:** the song stops 0.3 s after the line (`GRACE_MS`) and goes on from 0.6 s before the next one (`RESUME_LEAD_MS`), so
+  its start is heard. After a right answer it goes on after about 0.8 s while the word card stays up.
+- **Look:** the blurred song picture under a dark veil, no panel or ring round the line, the round's progress as a thin line under
+  the video, larger words, furigana on every line and choice.
 
 ## 13. B round 2, after the learner's first look (plan, 21 Dec 2026)
 
@@ -513,6 +548,9 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
   English is one sentence and cannot be cut honestly. Repeats take the same
   translation. Whatever is unsure shows nothing; a count shows how many matched. All of it is pure
   (`utils/lyricTranslation.ts`).
+- **Aligner 4 (22 Dec 2026):** a song line spelt another way than the page's is matched by its place between two sure ones,
+  if the page has a line left over there; backing vocals in brackets don't count. Under nine lines in ten found
+  (`NEARLY_ALL`) the second site is asked too, and the better of the two is kept.
 - **Stored rows carry the aligner's version** (`ALIGN_VERSION`, `services/db/songTranslations.ts`). A fetched or pasted
   row from before version 2 is not shown; Find (or Find translations) fetches it again. An old paste is kept, and only the
   learner replaces it. The page's own lines are not stored. A fetched row of an older version with lines missing stays shown

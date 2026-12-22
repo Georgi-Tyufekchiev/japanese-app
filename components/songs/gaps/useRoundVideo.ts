@@ -153,7 +153,11 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
   const report = (ms: number): number | null => {
     const jump = seeked.current;
     if (jump) {
-      const stale = Date.now() - jump.at < SEEK_GRACE_MS && Math.abs(ms - jump.fromMs) < STALE_MS && Math.abs(ms - jump.toMs) > LANDED_MS;
+      const since = Date.now() - jump.at;
+      // A short way back (to just before the next line) is told by which end of it the report is nearer to.
+      const short = Math.abs(jump.fromMs - jump.toMs) <= LANDED_MS;
+      const old = short ? Math.abs(ms - jump.fromMs) < Math.abs(ms - (jump.toMs + since)) : Math.abs(ms - jump.fromMs) < STALE_MS && Math.abs(ms - jump.toMs) > LANDED_MS;
+      const stale = since < SEEK_GRACE_MS && old;
       if (stale) return null;
       seeked.current = null;
     }

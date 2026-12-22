@@ -29,7 +29,7 @@ describe('wordEnding', () => {
   it('gives the dictionary form, the form and the ending as sung; new past the lesson', () => {
     const early = wordEnding([laugh], 0, 5);
     expect(early?.base?.form).toBe('て-form');
-    expect(early?.parts).toEqual([{ text: 'って', meaning: 'links actions in order', isNew: true }]);
+    expect(early?.parts).toEqual([{ text: 'って', meaning: 'links actions in order', isNew: true, patternId: 'te-form' }]);
     expect(wordEnding([laugh], 0, 14)?.newPatterns).toEqual([]);
   });
 

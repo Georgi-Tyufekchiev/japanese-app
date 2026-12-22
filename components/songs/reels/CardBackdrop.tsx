@@ -2,7 +2,7 @@ import { Play } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
 
-import { coverFrame, posterFrame, posterLargeUrl, posterUrl, titleGradient } from '@/utils/reelsView';
+import { coverFrame, posterFrame, posterLargeUrl, posterUrl, titleGradient, type Rect } from '@/utils/reelsView';
 
 import { Gradient } from './Gradient';
 import { R, Scrim } from './palette';
@@ -36,8 +36,8 @@ export function SongGradient({ song, id }: { song: CardSong; id: string }) {
   );
 }
 
-/** The video's thumbnail over the player until the clip really plays. */
-function Poster({ song, width, height, revealed, reduceMotion }: { song: CardSong; width: number; height: number; revealed: boolean; reduceMotion: boolean }) {
+/** The video's thumbnail over the player until the clip really plays: in the video's place, over the same blur as behind it. */
+function Poster({ song, width, height, band, revealed, reduceMotion }: { song: CardSong; width: number; height: number; band: Rect; revealed: boolean; reduceMotion: boolean }) {
   const [opacity] = useState(() => new Animated.Value(revealed ? 0 : 1));
   useEffect(() => {
     // It covers at once: a fade would show YouTube's button for a moment.
@@ -45,30 +45,30 @@ function Poster({ song, width, height, revealed, reduceMotion }: { song: CardSon
     animation.start();
     return () => animation.stop();
   }, [revealed, reduceMotion, opacity]);
-  const small = posterFrame({ width, height });
-  const large = coverFrame({ width, height });
+  const small = posterFrame(band);
+  const large = coverFrame(band);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity }]} pointerEvents="none" testID={revealed ? 'cover-gone' : 'cover'}>
-      <SongGradient song={song} id="poster" />
+      <BlurredPicture song={song} pictureId={song.videoId} width={width} height={height} />
       {song.videoId ? (
-        <>
+        <View style={[styles.band, { left: band.x, top: band.y, width: band.width, height: band.height }]}>
           <Image source={{ uri: posterUrl(song.videoId) }} style={[styles.picture, { left: small.x, top: small.y, width: small.width, height: small.height }]} accessibilityIgnoresInvertColors />
           <Image source={{ uri: posterLargeUrl(song.videoId) }} style={[styles.picture, { left: large.x, top: large.y, width: large.width, height: large.height }]} accessibilityIgnoresInvertColors />
-        </>
+        </View>
       ) : null}
     </Animated.View>
   );
 }
 
-/** Behind an album cover: the same picture, blurred and darkened, so the cover stands out and white text reads. */
-function StillBackground({ song, width, height }: { song: CardSong; width: number; height: number }) {
+/** Behind an album cover or a video: the same picture, blurred and darkened, so it stands out and white text reads. */
+export function BlurredPicture({ song, pictureId, width, height }: { song: CardSong; pictureId: string | null; width: number; height: number }) {
   const frame = posterFrame({ width, height });
   return (
-    <View style={[StyleSheet.absoluteFill, styles.still]} pointerEvents="none" testID="cover">
+    <View style={[StyleSheet.absoluteFill, styles.still]} pointerEvents="none">
       <SongGradient song={song} id="still" />
-      {song.coverId ? (
+      {pictureId ? (
         <Image
-          source={{ uri: posterUrl(song.coverId) }}
+          source={{ uri: posterUrl(pictureId) }}
           blurRadius={28}
           style={[styles.picture, { left: frame.x, top: frame.y, width: frame.width, height: frame.height }]}
           accessibilityIgnoresInvertColors
@@ -79,11 +79,11 @@ function StillBackground({ song, width, height }: { song: CardSong; width: numbe
   );
 }
 
-/** The learner paused this card. */
-export function PlayMark() {
+/** The learner paused this card: in the middle of its picture (`at`), or of what it is drawn in. */
+export function PlayMark({ at }: { at?: Rect }) {
   return (
-    <View style={styles.mark} pointerEvents="none">
-      <Play size={72} color={R.text} fill={R.text} />
+    <View style={at ? [styles.markAt, { left: at.x, top: at.y, width: at.width, height: at.height }] : styles.mark} pointerEvents="none">
+      <Play size={56} color={R.text} fill={R.text} />
     </View>
   );
 }
@@ -92,6 +92,8 @@ interface BackdropProps {
   song: CardSong;
   width: number;
   height: number;
+  /** Where the song's video shows on this card (`videoBand`). */
+  band: Rect;
   revealed: boolean;
   reduceMotion: boolean;
   /** 'foot': dark only under the words at the bottom (a line); 'both': under the question at the top and the choices at the bottom (a quiz). */
@@ -102,13 +104,15 @@ interface BackdropProps {
 }
 
 /** What every card has behind its words: the picture, the dark that carries the words, and the tap-to-pause surface. */
-export function Backdrop({ song, width, height, revealed, reduceMotion, shade, shadeLift, onPress }: BackdropProps) {
+export function Backdrop({ song, width, height, band, revealed, reduceMotion, shade, shadeLift, onPress }: BackdropProps) {
   return (
     <>
       {song.still ? (
-        <StillBackground song={song} width={width} height={height} />
+        <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="cover">
+          <BlurredPicture song={song} pictureId={song.coverId} width={width} height={height} />
+        </View>
       ) : (
-        <Poster song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} />
+        <Poster song={song} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} />
       )}
       <Animated.View style={[StyleSheet.absoluteFill, shadeLift ? { transform: [{ translateY: shadeLift }] } : null]} pointerEvents="none">
         <Gradient
@@ -147,6 +151,16 @@ const styles = StyleSheet.create({
   },
   picture: {
     position: 'absolute',
+  },
+  band: {
+    position: 'absolute',
+    overflow: 'hidden',
+  },
+  markAt: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: 0.85,
   },
   mark: {
     ...StyleSheet.absoluteFill as object,

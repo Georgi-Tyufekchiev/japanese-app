@@ -1,4 +1,5 @@
 import { CLIP_MAX_LINE_MS, lineSpan, type FeedLine, type SongPiece } from './reelsFeed';
+import { joinEnglish } from './lyricTranslation';
 import { hasJapanese, normaliseRepeat } from './songLines';
 
 /**
@@ -142,14 +143,17 @@ export function songPhrases(lines: readonly FeedLine[], translation?: Readonly<R
   return out.sort((a, b) => a.i - b.i);
 }
 
-/** The English of a card's line: of each of its lines once (a sentence over two lines is the translation of both). */
+/**
+ * The English of a card's line: of each of its lines once (a sentence over two lines is the translation of both). null when one
+ * of its Japanese lines has none: English of half the card reads as a wrong translation of all of it.
+ */
 export function phraseTranslation(line: Pick<FeedLine, 'i' | 'until'>, translation: Readonly<Record<number, string>> | undefined): string | null {
   if (!translation) return null;
   const found: string[] = [];
   for (let i = line.i; i <= (line.until ?? line.i); i++) {
     const text = translation[i]?.trim();
-    if (text && found[found.length - 1] !== text) found.push(text);
+    if (!text) return null;
+    if (found[found.length - 1] !== text) found.push(text);
   }
-  // Translators start every line with a capital: a slash keeps two of them from reading as one odd sentence.
-  return found.length ? found.reduce((all, text) => (/^\p{Lu}/u.test(text) && !/[.!?,;:…]$/.test(all) ? `${all} / ${text}` : `${all} ${text}`)) : null;
+  return joinEnglish(found);
 }

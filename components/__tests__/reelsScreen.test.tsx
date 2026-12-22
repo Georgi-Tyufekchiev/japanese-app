@@ -122,7 +122,7 @@ const roots: { unmount: () => void }[] = [];
 
 const tree = (props: { songId?: number; onBack?: () => void; focused?: boolean }) => (
   <SafeAreaProvider initialMetrics={METRICS}>
-    <ReelsScreen songId={props.songId} focused={props.focused ?? true} onBack={props.onBack ?? (() => undefined)} />
+    <ReelsScreen songId={props.songId} focused={props.focused ?? true} onBack={props.onBack ?? (() => undefined)} onOpenPattern={() => undefined} />
   </SafeAreaProvider>
 );
 
@@ -306,7 +306,7 @@ describe('Reels screen', () => {
     await wait(OPEN_MS);
     await press(root, 'Save');
     await flush();
-    expect(songs.saveSongWord).toHaveBeenCalledWith({ songId: 1, wordId: 1, lineText: 'ほし ひかり うた', startMs: 9400, endMs: 15_800, to: 'song' });
+    expect(songs.saveSongWord).toHaveBeenCalledWith({ songId: 1, wordId: 1, lineText: 'ほし ひかり うた', startMs: 9400, endMs: 15_300, to: 'song' });
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
     expect(wordStates.getWordKnowledge.mock.calls.length).toBeGreaterThan(1); // knowledge was read again after the save
     expect(texts(root)).toEqual(expect.arrayContaining(['Saved', 'Undo']));
@@ -1125,8 +1125,8 @@ describe('Reels timing and insets', () => {
     now += 900;
     await send(root, { t: 'time', ms: 10_400 });
     injectJavaScript.mockClear();
-    now += 5100;
-    await send(root, { t: 'time', ms: 15_600 }); // the clip ends at 15 800: 200 ms to go, no further report
+    now += 4600;
+    await send(root, { t: 'time', ms: 15_100 }); // the clip ends at 15 300: 200 ms to go, no further report
     expect(sent()).toEqual([]);
     await wait(260);
     expect(sent()).toContain('window.kp&&window.kp.seek(9.4);true;');

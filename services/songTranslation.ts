@@ -38,6 +38,8 @@ const NOTHING_FOUND: readonly string[] = ['no-match', 'no-translation'];
 
 /** A page is good enough to stop looking when this share of the song's Japanese lines got a translation. */
 const GOOD_SHARE = 0.5;
+/** With less than this from the first site the other one is asked too, and the better of the two is kept. */
+const NEARLY_ALL = 0.9;
 /** Of one song page at most this many English versions are read when the first ones don't fit. */
 const MAX_VERSIONS = 3;
 
@@ -216,7 +218,7 @@ export async function fetchTranslationForSong(songId: number, choice?: Translati
     try {
       const found = source === 'lyricstranslate' ? await tryLyricsTranslate(loaded, choice?.ref, options) : await tryCcl(loaded, choice?.ref, options);
       if (!best || found.alignment.matched > best.alignment.matched) best = found;
-      if (share(found) >= GOOD_SHARE) break;
+      if (share(found) >= NEARLY_ALL) break;
     } catch (error) {
       failure = error;
       if (isUnreachable(error)) unreachable ??= error;

@@ -270,9 +270,9 @@ export function lineSpan(lines: readonly TimedLine[], i: number, until = i): Spa
   return { startMs, endMs };
 }
 
-/** A clip starts this long before its line and ends this long after it: LRC times are a little loose and words run over. */
+/** A clip starts this long before its line, so it is not chopped, and ends this long after it: a line ends where the next begins, and more of that one is heard as a mistake. */
 export const CLIP_LEAD_MS = 600;
-export const CLIP_TAIL_MS = 800;
+export const CLIP_TAIL_MS = 300;
 /** A line is never sung longer than this: a longer gap to the next one is an instrumental break. */
 export const CLIP_MAX_LINE_MS = 12_000;
 

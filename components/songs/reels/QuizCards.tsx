@@ -5,11 +5,11 @@ import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type 
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { SongPiece } from '@/utils/reelsFeed';
 import { choiceState, quizTitle, showsAnswer, spokenQuizLine, type ChoiceState, type QuestionCard } from '@/utils/reelsQuiz';
-import { glossLabel, songTitleOnly } from '@/utils/reelsView';
+import { glossLabel, songTitleOnly, videoBand } from '@/utils/reelsView';
 
 import { AnswerLine } from './AnswerLine';
 import { Backdrop, PlayMark } from './CardBackdrop';
-import { CHOICE_HEIGHT, R, RAIL_ZONE, TEXT_SHADOW, Tint } from './palette';
+import { CHOICE_HEIGHT, HEADER_HEIGHT, R, RAIL_ZONE, TEXT_SHADOW, Tint } from './palette';
 import { Pips } from './Pips';
 import type { ReelCardProps } from './ReelCard';
 import { SHARED } from './shared';
@@ -124,16 +124,17 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
   const room = height - question - under - 2 * Spacing.md;
   const side = Math.min(Math.round(width * 0.62), room);
   const cover = song.still && question > 0 && under > 0 && side >= MIN_SLEEVE;
+  const band = videoBand({ width, height }, topInset + HEADER_HEIGHT, 'question');
   const measure = (set: (h: number) => void) => (event: LayoutChangeEvent) => set(Math.round(event.nativeEvent.layout.height));
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
-      <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="both" onPress={props.onBackgroundPress} />
+      <Backdrop song={song} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} shade="both" onPress={props.onBackgroundPress} />
       {cover ? (
         <View style={[styles.cover, { top: question + Spacing.md + Math.round((room - side) / 2) }]} pointerEvents="none">
           <Sleeve song={song} side={side} />
         </View>
       ) : null}
-      {current && paused ? <PlayMark /> : null}
+      {current && paused ? <PlayMark at={song.still ? undefined : band} /> : null}
       <View style={[styles.question, { paddingTop: Math.max(topInset + 64, Math.round(height * 0.14)) }]} onLayout={measure(setQuestion)} pointerEvents="box-none">
         <View accessible accessibilityLabel={`${quizTitle(card)} ${spokenQuizLine(card, false)}`} {...cardActions(props)}>
           <Text style={styles.title} maxFontSizeMultiplier={1.3}>
@@ -178,6 +179,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontFamily: Fonts.uiBold,
     fontSize: Type.lg,
+    lineHeight: 26,
     color: R.text,
     ...TEXT_SHADOW,
   },

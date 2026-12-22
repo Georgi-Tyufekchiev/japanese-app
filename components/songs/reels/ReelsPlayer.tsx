@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  Animated,
   AppState,
   FlatList,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GrammarSheet } from '@/components/GrammarSheet';
 import { useReducedMotion } from '@/components/Motion';
 import { YouTubePlayer, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { setReelsFurigana, setReelsTranslation, setSongSaveTo } from '@/services/db/deviceState';
@@ -24,18 +26,21 @@ import { loadStarter } from '@/services/songStarter';
 import { knowledgeOf, meetIds, poolWords, type FeedCard } from '@/utils/reelsFeed';
 import { classifyTap, DOUBLE_TAP_MS, formatOffset, type TapRecord } from '@/utils/reelsPlay';
 import { FRESH_UI, lineCardOf, quizMeets } from '@/utils/reelsQuiz';
-import { coverFrame, lineFontSize, lyricFontSize, newWordIds, songTitleOnly, type Rect } from '@/utils/reelsView';
+import { coverFrame, lineFontSize, lyricFontSize, newWordIds, songTitleOnly, videoBand, type Rect } from '@/utils/reelsView';
 import { wordRows, type WordRow } from '@/utils/reelsWords';
 import { wordEnding } from '@/utils/songEndings';
+import { lineGrammar, pieceGrammar } from '@/utils/reelsGrammar';
 import { phraseTranslation } from '@/utils/reelsPhrases';
 import { songArt } from '@/utils/songStarter';
 import { offsetAt, videoAt, type SongOffset, type TimingScope } from '@/utils/songTiming';
 import { speakAutomatically, speakJapanese, speakableReading, stopSpeaking } from '@/utils/speech';
 
+import { BreakdownSheet } from './BreakdownSheet';
+import { BlurredPicture } from './CardBackdrop';
 import { FlyingWord, type Flight } from './FlyingWord';
 import { type WordTap } from './LyricLine';
 import { measureTap, measureWordsButton } from './measure';
-import { R } from './palette';
+import { HEADER_HEIGHT, R } from './palette';
 import { Rail, type PressableNode } from './Rail';
 import { ReelCard, type CardSong } from './ReelCard';
 import { creditOf, type Boot, type Destination } from './reelsBoot';
@@ -64,7 +69,11 @@ interface PlayerProps {
   boot: Boot;
   focused: boolean;
   onBack: () => void;
+  onOpenPattern: (id: string) => void;
 }
+
+/** The list, telling how far it is scrolled without waiting for JavaScript: the video moves with its card. */
+const FeedList = Animated.createAnimatedComponent(FlatList<FeedCard>);
 
 const ID_NONE = -1;
 /** After a Timing button the song plays from this long before the line, to hear whether it fits. */
@@ -80,6 +89,7 @@ interface Actions {
   previous: () => void;
   saveAll: () => void;
   toggleExplain: () => void;
+  breakdown: () => void;
   replay: () => void;
 }
 
@@ -87,7 +97,7 @@ interface Actions {
  * The reels once they are loaded: what a tap, a swipe and the sheets do, and the drawing. The cards are `useReelsFeed`,
  * the video `useClipPlayer`, the words `useReelsWords`, the lyric offsets `useSongTiming`.
  */
-export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
+export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProps) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -111,12 +121,14 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   const { toast, showToast } = useToast();
   const [picked, setPicked] = useState<PickedWord | null>(null);
   const [panelHeight, setPanelHeight] = useState(0);
-  const [sheet, setSheet] = useState<'settings' | 'words' | 'timing' | 'saveTo' | null>(null);
+  const [sheet, setSheet] = useState<'settings' | 'words' | 'timing' | 'saveTo' | 'breakdown' | null>(null);
+  const [grammarId, setGrammarId] = useState<string | null>(null);
+  const [scrollY] = useState(() => new Animated.Value(0));
   const timing = useSongTiming(songs);
   const words = useReelsWords({ songs, boot, alive, reduced, showToast });
   const feed = useReelsFeed({ songs, boot, timing, words });
   // A clip goes round while nothing else is asked of the learner; under Reduce Motion it plays once.
-  const loop = !reduced && focused && picked === null && sheet === null;
+  const loop = !reduced && focused && picked === null && sheet === null && grammarId === null;
   const video = useClipPlayer({ player, initialVideoId, feed, timing, alive, reduced, loop, showToast, onClipEnd: () => void actions.current?.clipEnded(), onUnfit: () => readCard(feed.indexNow()) });
   const { knowledge, meets, mine, pulse } = words;
   const { cards, index, ui } = feed;
@@ -190,6 +202,7 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     if (!feed.cardAt(i)) feed.appendMore();
     if (!feed.cardAt(i)) return;
     list.current?.scrollToIndex({ index: i, animated: !reduced });
+    if (reduced) scrollY.setValue(i * box.height);
     settle(i);
   };
 
@@ -264,13 +277,14 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     onWordPress: (tap) => {
       const i = feed.indexNow();
       const piece = feed.cardAt(i)?.line.pieces[tap.index];
-      if (!piece || piece.wordId == null) return;
+      if (!piece) return;
       const wordId = piece.wordId;
       const record: TapRecord = { card: i, piece: tap.index, at: Date.now() };
       const kind = classifyTap(lastTap.current, record);
       lastTap.current = kind === 'double' ? null : record;
       if (openTimer.current) clearTimeout(openTimer.current);
-      const isNew = knowledgeOf(words.knownNow(), wordId) === 'new';
+      // A particle or a sung sound has nothing to save: it opens at once.
+      const isNew = wordId != null && knowledgeOf(words.knownNow(), wordId) === 'new';
       if (kind === 'double' && isNew) {
         setPicked(null);
         void measureTap(tap).then((anchor) => flyWord(piece.surface, anchor));
@@ -331,6 +345,10 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
       closeWord();
       setExplain((on) => !on);
     },
+    breakdown: () => {
+      closeWord();
+      setSheet('breakdown');
+    },
     replay,
   };
   useEffect(() => {
@@ -345,6 +363,8 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     onPrevious: () => actions.current?.previous(),
     onSaveAll: () => actions.current?.saveAll(),
     onExplain: () => actions.current?.toggleExplain(),
+    onBreakdown: () => actions.current?.breakdown(),
+    onGrammar: (id: string) => setGrammarId(id),
     onChoose: (choice: number) => actions.current?.choose(choice),
   }));
 
@@ -486,15 +506,30 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
   const currentSaved = current ? savedAll.get(current) : undefined;
   const savedAllNow = !!currentSaved && currentSaved.every((r) => knowledgeOf(knowledge, r.wordId) === 'learning');
   const currentTiming = currentSong ? timing.shown(currentSong) : null;
+  /** What a card may show of its line in English: nothing on a question not answered yet, and no ✦ on a quiz or Remember card. */
+  const englishOf = (card: FeedCard): string | null => {
+    const own = boot.translations.get(card.slug);
+    if (card.type !== 'line' && (!ui.get(card)?.open || own?.source === 'machine')) return null;
+    return phraseTranslation(card.line, own?.lines);
+  };
+  // The player keeps the size it always had (a large one is given a sharper video, and its own bars stay small) and is
+  // drawn smaller, in the band where the card's poster stands.
+  const band = videoBand(box, insets.top + HEADER_HEIGHT, currentOpen ? 'line' : 'question');
   const frame = coverFrame(box);
+  const scale = coverFrame(band).width / frame.width;
+  const currentCard = current ? cardSongs.get(current.slug) : undefined;
 
   const onLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
     setBox((b) => (b.width === width && b.height === height ? b : { width, height }));
   };
 
+  const [onScroll] = useState(() => Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }));
   const onScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    settle(Math.round(event.nativeEvent.contentOffset.y / Math.max(1, box.height)));
+    // At rest the video is exactly on its card, whichever scroll event came last.
+    const i = Math.round(event.nativeEvent.contentOffset.y / Math.max(1, box.height));
+    scrollY.setValue(i * box.height);
+    settle(i);
   };
 
   const renderItem = ({ item, index: i }: { item: FeedCard; index: number }) => {
@@ -504,13 +539,12 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     const answerId = item.type !== 'line' ? item.answerPiece.wordId : null;
     // A question not answered yet never shows its line's translation (it would give the answer away).
     const opened = item.type === 'line' || !!ui.get(item)?.open;
-    // A machine translation (✦) is for line cards only, never a quiz or Remember card.
     const own = boot.translations.get(item.slug);
     const reel = feed.songBySlug.get(item.slug);
     /** No clip that surely holds the line: the still stays, and the line is read aloud. */
     const quiet = !song.videoId || failed.includes(song.videoId) || (!!reel && timing.shown(reel).unsure);
     const machine = own?.source === 'machine';
-    const translated = opened && (showEn || explain) && !(machine && item.type !== 'line') ? phraseTranslation(item.line, own?.lines) : null;
+    const translated = showEn || explain ? englishOf(item) : null;
     const saved = answerId != null && knowledgeOf(knowledge, answerId) === 'learning';
     return (
       <ReelCard
@@ -540,6 +574,8 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         onPrevious={stable.onPrevious}
         onSaveAll={stable.onSaveAll}
         onExplain={stable.onExplain}
+        onBreakdown={stable.onBreakdown}
+        onGrammar={stable.onGrammar}
         ui={ui.get(item) ?? FRESH_UI}
         pips={saved && answerId != null ? (meets.get(answerId) ?? 0) : null}
         pulse={answerId != null && pulse.has(answerId)}
@@ -558,20 +594,35 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
     <View style={styles.root} onLayout={onLayout}>
       <StatusBar style="light" />
       {initialVideoId ? (
-        <View style={styles.playerLayer} pointerEvents="none">
-          <YouTubePlayer
-            ref={player}
-            videoId={initialVideoId}
-            style={{ position: 'absolute', left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
-            onTime={video.onTime}
-            onState={video.onState}
-            onError={video.onError}
-            onDuration={video.onDuration}
-          />
-        </View>
+        <Animated.View
+          style={[styles.playerLayer, { transform: [{ translateY: Animated.subtract(index * box.height, scrollY) }] }]}
+          pointerEvents="none"
+        >
+          {currentCard ? <BlurredPicture song={currentCard} pictureId={currentCard.videoId} width={box.width} height={box.height} /> : null}
+          <View style={[styles.band, { left: band.x, top: band.y, width: band.width, height: band.height }]}>
+            <YouTubePlayer
+              ref={player}
+              videoId={initialVideoId}
+              style={{
+                position: 'absolute',
+                left: (band.width - frame.width) / 2,
+                top: (band.height - frame.height) / 2,
+                width: frame.width,
+                height: frame.height,
+                transform: [{ scale }],
+              }}
+              onTime={video.onTime}
+              onState={video.onState}
+              onError={video.onError}
+              onDuration={video.onDuration}
+            />
+          </View>
+        </Animated.View>
       ) : null}
-      <FlatList
+      <FeedList
         ref={list}
+        onScroll={onScroll}
+        scrollEventThrottle={1}
         data={cards}
         extraData={{ index, knowledge, furigana, explain, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, meets, pulse, insets, picked, panelHeight }}
         keyExtractor={(_, i) => String(i)}
@@ -625,10 +676,12 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         }}
       />
 
-      {picked && pickedPiece && pickedPiece.wordId != null ? (
+      {picked && pickedPiece ? (
         <WordPanel
           piece={pickedPiece}
           ending={wordEnding(cards[picked.index].line.pieces, picked.pieceIndex, boot.lesson)}
+          grammar={pieceGrammar(pickedPiece, boot.lesson)}
+          onGrammar={setGrammarId}
           knowledge={knowledgeOf(knowledge, pickedId)}
           pips={meets.get(pickedId) ?? 0}
           pulse={pulse.has(pickedId)}
@@ -722,6 +775,20 @@ export function ReelsPlayer({ boot, focused, onBack }: PlayerProps) {
         />
       ) : null}
 
+      {sheet === 'breakdown' && current ? (
+        <BreakdownSheet
+          text={current.line.text}
+          translation={englishOf(current)}
+          machine={boot.translations.get(current.slug)?.source === 'machine'}
+          grammar={lineGrammar(current.line.pieces, boot.lesson)}
+          onGrammar={setGrammarId}
+          onClose={() => setSheet(null)}
+          bottomInset={insets.bottom}
+          reduceMotion={reduced}
+        />
+      ) : null}
+      <GrammarSheet patternId={grammarId} onClose={() => setGrammarId(null)} onFullPage={onOpenPattern} />
+
       {/* Last, so its Undo can be pressed over a sheet's scrim (taking a word out of My words has one). */}
       <Toast toast={toast} topInset={insets.top} reduceMotion={reduced} />
     </View>
@@ -737,5 +804,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill as object,
     overflow: 'hidden',
     backgroundColor: R.background,
+  },
+  band: {
+    position: 'absolute',
+    overflow: 'hidden',
+    backgroundColor: '#000000',
   },
 });

@@ -245,6 +245,18 @@ export function coverFrame(screen: Size): Rect {
   return { x: (screen.width - width) / 2, y: (screen.height - height) / 2, width, height };
 }
 
+/** Where the video's middle stands on a line card and on a question, as a share of the screen's height. */
+const BAND_AT = { line: 0.33, question: 0.47 };
+
+/**
+ * Where a video shows: the whole 16:9 picture across the screen, never under the top row (`top`). Filling the screen's height
+ * instead left a fifth of the picture and blew its first, small version up eight times.
+ */
+export function videoBand(screen: Size, top: number, on: keyof typeof BAND_AT): Rect {
+  const height = Math.round((screen.width * 9) / 16);
+  return { x: 0, y: Math.max(top, Math.round(screen.height * BAND_AT[on] - height / 2)), width: screen.width, height };
+}
+
 /** The `hqdefault` picture (4:3, the 16:9 picture centred in it: 75% of its height) placed so that picture matches `coverFrame`. */
 export function posterFrame(screen: Size): Rect {
   const frame = coverFrame(screen);
