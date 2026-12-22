@@ -380,6 +380,9 @@ After the learner's screenshots of the second pass. Where this and 11.6 disagree
 - **Breakdown and grammar:** under a line, "Breakdown" and at most two grammar chips, those past the learner's lesson first
   (`utils/reelsGrammar.ts`; the patterns nearly every line has are left out). The sheet lists the phrases with meaning and
   role, then all patterns; a pattern opens the usual grammar sheet, and its full page. All text is `utils/grammarPatterns.ts`'s.
+- **One card in three moves** (`moving` in `buildFeed`): only 8 songs of the starter list have a music video that fits their lyrics, the
+  others an album recording over its cover. Both counted as "a video", so the preference for songs with one did nothing and
+  about one card in fifteen moved. Songs with a moving video now get a third of the new lines while they have easy ones left.
 - **English that covers half a phrase is not shown** (`phraseTranslation` is null): it read as a wrong translation of the
   whole.
 
@@ -395,7 +398,8 @@ without that prop nothing in `ReelsPlayer` changes.
 - **Never zoomed:** the whole 9:16 picture as wide as the phone, at the top (`clipFrame`); the foot fades to black where it
   ends and carries the words. The page is laid out twice as large and scaled down (a sharper stream, smaller YouTube marks).
 - **The clips** (`utils/fancams.ts`): 102 ids, 93 from TWICE's two own channels. Each was checked: vertical, may play in an
-  app, has a vertical poster (`oardefault.jpg`), no writing across it. Only ids are in the repo. To add one, check the same
+  app, has a vertical poster (`oardefault.jpg`), no writing across it. 33 have their song's title printed at
+  the very top (`titled`): the strip under the clock is black on those, since they play with other songs too. Only ids are in the repo. To add one, check the same
   four things.
 - **Which clip** (`utils/footage.ts`, pure): one per card, seeded. Sana, Momo and Mina three times as often as another member;
   a song gets clips filmed to it 60% of the time; a MISAMO song only its own three members; none again within 12 cards;

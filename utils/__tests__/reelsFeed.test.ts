@@ -768,6 +768,19 @@ describe('songs whose timing is unsure (no hearing cards)', () => {
     expect(questions(all, 'a').some((c) => c.kind === 'hear')).toBe(true);
   });
 
+  it('songs with a moving video get a third of the cards, not lost among many with only an album cover', () => {
+    const many = Array.from({ length: 12 }, (_, n) => makeSong(`s${n}`, Array.from({ length: 10 }, (_, k) => ({ w: [1000 * (n + 1) + 2 * k, 1000 * (n + 1) + 2 * k + 1] }))));
+    const video = many.map((song) => song.slug);
+    const share = (moving?: string[]) => buildFeed(many, () => 'new', { seed: 4, count: 36, video, moving }).filter((c) => c.slug === 's0' || c.slug === 's1').length / 36;
+    expect(share()).toBeLessThan(0.25);
+    expect(share(['s0', 's1'])).toBeGreaterThanOrEqual(0.3);
+    expect(share(['s0', 's1'])).toBeLessThan(0.45);
+    // none, or nearly all of them: the order stays as it is
+    const slugs = (moving?: string[]) => buildFeed(many, () => 'new', { seed: 4, count: 36, video, moving }).map((c) => c.slug);
+    expect(slugs([])).toEqual(slugs());
+    expect(slugs(video.slice(1))).toEqual(slugs());
+  });
+
   it('a missed word comes back as a meaning question, and the song keeps its 3 to 1 preference', () => {
     const cards = buildFeed([a], learning, { seed: 4, count: 10, video: ['a'], hearing: [], missedFirst: [105] });
     const first = questions(cards, 'a').find((c) => c.type === 'quiz');

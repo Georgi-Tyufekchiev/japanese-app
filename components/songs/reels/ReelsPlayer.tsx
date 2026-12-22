@@ -146,7 +146,7 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
   );
   const [clipShown, setClipShown] = useState<string | null>(null);
   const [clipsFailed, setClipsFailed] = useState<readonly string[]>([]);
-  const clipOf = (i: number): string | null => (fancams ? (workingClip(footage[i] ?? null, fancams, clipsFailed)?.id ?? null) : null);
+  const clipOf = (i: number): FootageClip | null => (fancams ? workingClip(footage[i] ?? null, fancams, clipsFailed) : null);
 
   // What else the screen shows
   const [furigana, setFurigana] = useState(boot.furigana);
@@ -553,7 +553,7 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
     const answerId = item.type !== 'line' ? item.answerPiece.wordId : null;
     // A question not answered yet never shows its line's translation (it would give the answer away).
     const opened = item.type === 'line' || !!ui.get(item)?.open;
-    const clipId = clipOf(i);
+    const clip = clipOf(i);
     const own = boot.translations.get(item.slug);
     const reel = feed.songBySlug.get(item.slug);
     /** No clip that surely holds the line: the still stays, and the line is read aloud. */
@@ -565,14 +565,14 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
       <ReelCard
         card={item}
         song={song}
-        clipId={clipId}
+        clip={clip}
         width={box.width}
         height={box.height}
         topInset={insets.top}
         bottomInset={insets.bottom}
         current={here}
         // Paused by the learner: the poster comes back over the video, so YouTube's own pause mark never shows beside ours.
-        revealed={here && !userPaused && (clipId ? clipShown === clipId : revealed && !quiet)}
+        revealed={here && !userPaused && (clip ? clipShown === clip.id : revealed && !quiet)}
         paused={userPaused}
         voice={quiet || item.line.tMs == null}
         picked={picked?.index === i ? picked.pieceIndex : null}
@@ -639,7 +639,7 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
           ) : null}
           {currentClip ? (
             <FancamLayer
-              clipId={currentClip}
+              clipId={currentClip.id}
               playing={focused && !userPaused}
               loop={!reduced}
               width={box.width}

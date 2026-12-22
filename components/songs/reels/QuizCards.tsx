@@ -115,7 +115,7 @@ function cardActions(props: ReelCardProps) {
  * (ReelCard does that). No timer, no Next button: a swipe moves on.
  */
 export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) {
-  const { card, song, clipId, width, height, topInset, bottomInset, current, revealed, paused, knowledge, furigana, fontSize, sweep, reduceMotion, ui, pips } = props;
+  const { card, song, clip, width, height, topInset, bottomInset, current, revealed, paused, knowledge, furigana, fontSize, sweep, reduceMotion, ui, pips } = props;
   const meaning = card.kind === 'meaning';
   const hint = showsAnswer(ui);
   const gloss = glossLabel(card.answerPiece.gloss);
@@ -124,18 +124,18 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
   const [under, setUnder] = useState(0);
   const room = height - question - under - 2 * Spacing.md;
   const side = Math.min(Math.round(width * 0.62), room);
-  const cover = song.still && !clipId && question > 0 && under > 0 && side >= MIN_SLEEVE;
-  const band = clipId ? clipFrame({ width, height }) : videoBand({ width, height }, topInset + HEADER_HEIGHT, 'question');
+  const cover = song.still && !clip && question > 0 && under > 0 && side >= MIN_SLEEVE;
+  const band = clip ? clipFrame({ width, height }) : videoBand({ width, height }, topInset + HEADER_HEIGHT, 'question');
   const measure = (set: (h: number) => void) => (event: LayoutChangeEvent) => set(Math.round(event.nativeEvent.layout.height));
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
-      <Backdrop song={song} clipId={clipId} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} shade="both" onPress={props.onBackgroundPress} />
+      <Backdrop song={song} clip={clip} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} shade="both" onPress={props.onBackgroundPress} />
       {cover ? (
         <View style={[styles.cover, { top: question + Spacing.md + Math.round((room - side) / 2) }]} pointerEvents="none">
           <Sleeve song={song} side={side} />
         </View>
       ) : null}
-      {current && paused ? <PlayMark at={song.still && !clipId ? undefined : band} /> : null}
+      {current && paused ? <PlayMark at={song.still && !clip ? undefined : band} /> : null}
       <View style={[styles.question, { paddingTop: Math.max(topInset + 64, Math.round(height * 0.14)) }]} onLayout={measure(setQuestion)} pointerEvents="box-none">
         <View accessible accessibilityLabel={`${quizTitle(card)} ${spokenQuizLine(card, false)}`} {...cardActions(props)}>
           <Text style={styles.title} maxFontSizeMultiplier={1.3}>

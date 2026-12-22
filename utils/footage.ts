@@ -3,7 +3,7 @@ import { songTitleOnly } from './reelsView';
 
 /**
  * Fancam reels (docs/songs.md 11.9, an experiment for TWICE and MISAMO): a song whose video is only its album cover plays
- * over a silent vertical clip of a member instead. The clips are YouTube Shorts, by id (`constants/fancams.ts`); which card
+ * over a silent vertical clip of a member instead. The clips are YouTube Shorts, by id (`utils/fancams.ts`); which card
  * gets which one is decided here. Pure.
  */
 
@@ -15,6 +15,8 @@ export interface FootageClip {
   who: Member | 'misamo' | 'twice';
   /** The song it was filmed to: its lines get it more often. */
   song?: string;
+  /** The title of its song is printed at the top: it is darkened, for the clip also plays with other songs. */
+  titled?: true;
 }
 
 /** The learner's favourites come up most: a turn is Sana's, Momo's or Mina's three times as often as another member's. */

@@ -100,4 +100,8 @@ describe('helpers', () => {
     expect(normaliseRepeat('ＡＢｃ， de!')).toBe('abcde');
     expect(normaliseRepeat('うみ へ！')).toBe(normaliseRepeat('うみへ'));
   });
+
+  it('puts the real letter for a look-alike some files have', () => {
+    expect(songLinesFromLrc('[00:01.00]\u2f8f\u304f\u6bcf\u65e5')[0].text).toBe('\u884c\u304f\u6bce\u65e5'); // 行く毎日
+  });
 });

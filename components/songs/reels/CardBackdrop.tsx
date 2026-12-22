@@ -2,7 +2,7 @@ import { Play } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
 
-import { clipFrame, clipPosterUrl } from '@/utils/footage';
+import { clipFrame, clipPosterUrl, type FootageClip } from '@/utils/footage';
 import { coverFrame, posterFrame, posterLargeUrl, posterUrl, titleGradient, type Rect } from '@/utils/reelsView';
 
 import { Gradient, type GradientStop } from './Gradient';
@@ -109,7 +109,7 @@ export function PlayMark({ at }: { at?: Rect }) {
 interface BackdropProps {
   song: CardSong;
   /** The fancam that plays in place of the song's own picture (Fancam reels); null: none. */
-  clipId?: string | null;
+  clip?: FootageClip | null;
   width: number;
   height: number;
   /** Where the song's video shows on this card (`videoBand`). */
@@ -123,19 +123,21 @@ interface BackdropProps {
   onPress: () => void;
 }
 
-/** Over a full-height clip: dark under the status bar, and black by where the clip ends (`end`, a share of the height) on a tall screen. */
-function clipShade(shade: 'foot' | 'both', end: number): GradientStop[] {
+/** Over a full-height clip: dark under the status bar (black there over a printed title), and black by where the clip ends (`end`, a share of the height) on a tall screen. */
+function clipShade(shade: 'foot' | 'both', end: number, titled = false): GradientStop[] {
   const at = (offset: number, opacity: number): GradientStop => ({ offset, color: '#000000', opacity });
-  const top = shade === 'foot' ? [at(0, 0.45), at(0.13, 0), at(0.5, 0), at(0.66, 0.55)] : [at(0, 0.66), at(0.24, 0.5), at(0.38, 0), at(0.56, 0), at(0.68, 0.5)];
-  return end < 1 ? [...top, at(end - 0.015, 0.94), at(end, 1), at(1, 1)] : [...top, at(1, 0.9)];
+  const quiz = shade === 'both';
+  const head = titled ? [at(0, 1), at(0.075, 0.97), at(0.1, 0.8), ...(quiz ? [at(0.24, 0.5), at(0.38, 0)] : [at(0.18, 0)])] : quiz ? [at(0, 0.66), at(0.24, 0.5), at(0.38, 0)] : [at(0, 0.45), at(0.13, 0)];
+  const foot = quiz ? [at(0.56, 0), at(0.68, 0.5)] : [at(0.5, 0), at(0.66, 0.55)];
+  return [...head, ...foot, ...(end < 1 ? [at(end - 0.015, 0.94), at(end, 1), at(1, 1)] : [at(1, 0.9)])];
 }
 
 /** What every card has behind its words: the picture, the dark that carries the words, and the tap-to-pause surface. */
-export function Backdrop({ song, clipId, width, height, band, revealed, reduceMotion, shade, shadeLift, onPress }: BackdropProps) {
+export function Backdrop({ song, clip, width, height, band, revealed, reduceMotion, shade, shadeLift, onPress }: BackdropProps) {
   return (
     <>
-      {clipId ? (
-        <ClipPoster id={clipId} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} />
+      {clip ? (
+        <ClipPoster id={clip.id} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} />
       ) : song.still ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="cover">
           <BlurredPicture song={song} pictureId={song.coverId} width={width} height={height} />
@@ -145,10 +147,10 @@ export function Backdrop({ song, clipId, width, height, band, revealed, reduceMo
       )}
       <Animated.View style={[StyleSheet.absoluteFill, shadeLift ? { transform: [{ translateY: shadeLift }] } : null]} pointerEvents="none">
         <Gradient
-          id={`shade-${shade}-${song.slug}${clipId ? '-clip' : ''}`}
+          id={`shade-${shade}-${song.slug}${clip ? `-${clip.id}` : ''}`}
           stops={
-            clipId
-              ? clipShade(shade, band.height / height)
+            clip
+              ? clipShade(shade, band.height / height, clip.titled)
               : shade === 'foot'
               ? [
                   { offset: 0, color: '#000000', opacity: 0 },

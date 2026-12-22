@@ -25,6 +25,8 @@ export interface SessionInputs {
   knowledge: Knowledge;
   /** The ids (as slugs) of the songs that have a video. */
   video: readonly string[];
+  /** The songs whose video is more than the album cover; what the session started with when omitted. */
+  moving?: readonly string[];
   /** Of those, the songs that may get hearing cards; all of `video` when omitted. */
   hearing?: readonly string[];
   /** wordId -> the key of the line it was saved from. */
@@ -42,6 +44,7 @@ export function startSession(songs: SongsInput, inputs: SessionInputs, seed: num
     seed: seed >>> 0 || 1,
     count: 30,
     video: inputs.video,
+    moving: inputs.moving,
     hearing: inputs.hearing,
     savedFrom: inputs.savedFrom,
     review: {},
@@ -59,6 +62,7 @@ export function moreCards(session: FeedSession, inputs: SessionInputs): FeedSess
     ...session.state,
     knowledge: inputs.knowledge,
     video: inputs.video,
+    moving: inputs.moving ?? session.state.moving,
     hearing: inputs.hearing,
     savedFrom: inputs.savedFrom,
     groupSeen: inputs.groupSeen ?? session.state.groupSeen,

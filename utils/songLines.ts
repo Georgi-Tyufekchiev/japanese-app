@@ -25,6 +25,9 @@ const JAPANESE = /[\u3041-\u3096\u30A1-\u30FA\u3400-\u4DBF\u4E00-\u9FFF]/;
 /** A line needs at least one letter or digit to be lyrics; "♪", "...", "-" are not. */
 const HAS_TEXT = /[\p{L}\p{N}]/u;
 
+/** Look-alikes some files have in place of the real letter (⾏ for 行, the Chinese 每 for 毎): the dictionary knows only the real one. */
+const cleanLetters = (text: string): string => text.replace(/[\u2F00-\u2FDF]/g, (c) => c.normalize('NFKC')).replace(/每/g, '毎');
+
 /** Does the text contain Japanese script (hiragana, katakana or kanji)? */
 export function hasJapanese(text: string): boolean {
   return JAPANESE.test(text);
@@ -43,7 +46,7 @@ export function songLinesFromParsed(parsed: ParsedLyrics): SongLine[] {
   const synced = parsed.timing !== 'None';
   const lines: SongLine[] = [];
   for (const raw of parsed.lines) {
-    const text = raw.text.replace(/\s+/g, ' ').trim();
+    const text = cleanLetters(raw.text).replace(/\s+/g, ' ').trim();
     if (!text || !HAS_TEXT.test(text)) continue;
     const i = lines.length;
     const credit = CREDIT.test(text) && CREDIT_ROLE.test(text);

@@ -6,11 +6,12 @@ import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 import { getGroupSeen, getMeets, getRecentKeys, getWordQuiz, listSongs, type SaveDestination } from '@/services/db/songs';
 import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
-import { correctStarterNames } from '@/services/songStarter';
+import { correctStarterNames, loadStarter } from '@/services/songStarter';
 import type { FeedSong, WordKnowledge } from '@/utils/reelsFeed';
 import { songPhrases } from '@/utils/reelsPhrases';
 import { startSession, type FeedSession } from '@/utils/reelsSession';
 import { startLineAt, startLineByIndex, startSessionOn } from '@/utils/reelsStart';
+import { songArt } from '@/utils/songStarter';
 
 import type { TranslationCredit } from './ReelCard';
 
@@ -84,6 +85,9 @@ export const learningIds = (knowledge: ReadonlyMap<number, WordKnowledge>): numb
 /** The songs whose clips can play (a video and timed lyrics): only they get hearing quizzes. */
 export const videoSlugs = (songs: readonly ReelSong[]): string[] => songs.filter((s) => s.videoId && s.synced).map((s) => s.slug);
 
+/** Of those, the ones with more to see than the album cover: most of the starter list's videos are album recordings. */
+const movingSlugs = (songs: readonly ReelSong[]): string[] => songs.filter((s) => s.videoId && s.synced && !songArt(loadStarter(), s).still).map((s) => s.slug);
+
 /** The songs (one, or all of them mixed; `only` keeps some of those), what the learner knows of their words, and the first cards. */
 export async function loadBoot(songId: number | undefined, at?: number, line?: number, only?: (song: ReelSong) => boolean): Promise<Loaded> {
   await correctStarterNames();
@@ -119,7 +123,7 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
     const own = translations.get(s.slug);
     return { slug: s.slug, lines: songPhrases(s.lines, own && own.source !== 'machine' ? own.lines : undefined) };
   });
-  let session = startSession(phrases, { knowledge, video: videoSlugs(songs), savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
+  let session = startSession(phrases, { knowledge, video: videoSlugs(songs), moving: movingSlugs(songs), savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
   // Opened from a saved line (the Lyric of the day): start on that line.
   const opened = songId !== undefined && (at !== undefined || line !== undefined) ? songs[0] : undefined;
   const own = phrases[0].lines;

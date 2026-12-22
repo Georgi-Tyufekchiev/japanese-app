@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, Linking, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 
 import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
-import { clipFrame } from '@/utils/footage';
+import { clipFrame, type FootageClip } from '@/utils/footage';
 import type { FeedCard, Knowledge, LineCard } from '@/utils/reelsFeed';
 import { resultTag, type CardUi } from '@/utils/reelsQuiz';
 import { cardGrammar, lineGrammar } from '@/utils/reelsGrammar';
@@ -30,7 +30,7 @@ export interface ReelCardProps {
   card: FeedCard;
   song: CardSong;
   /** The fancam behind this card (Fancam reels); null: the song's own picture. */
-  clipId?: string | null;
+  clip?: FootageClip | null;
   width: number;
   height: number;
   topInset: number;
@@ -111,7 +111,7 @@ function useLift(up: boolean, reduceMotion: boolean): Animated.Value {
 }
 
 function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | 'again' | null }) {
-  const { card, song, clipId, width, height, topInset, bottomInset, voice, picked, panelHeight, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse, translation, credit, machine, lesson } = props;
+  const { card, song, clip, width, height, topInset, bottomInset, voice, picked, panelHeight, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse, translation, credit, machine, lesson } = props;
   const status = lineStatus(card.line, knowledge, lesson);
   const parts = statusParts(status);
   const name = `${song.artist ? `${song.artist} · ` : ''}${songTitleOnly(song.artist, song.title)}`;
@@ -125,8 +125,8 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
   const onCaption = (event: LayoutChangeEvent) => setCaptionHeight(Math.round(event.nativeEvent.layout.height));
   const overRail = height - topInset - HEADER_HEIGHT - RAIL_HEIGHT - bottomInset - 2 * Spacing.md;
   const side = Math.min(width - 2 * Spacing.lg, slot - Spacing.md, overRail);
-  const cover = song.still && !clipId && side >= MIN_SLEEVE;
-  const band = clipId ? clipFrame({ width, height }) : videoBand({ width, height }, topInset + HEADER_HEIGHT, 'line');
+  const cover = song.still && !clip && side >= MIN_SLEEVE;
+  const band = clip ? clipFrame({ width, height }) : videoBand({ width, height }, topInset + HEADER_HEIGHT, 'line');
   const mark = current && paused && panelHeight === 0;
   const points = useMemo(() => cardGrammar(lineGrammar(card.line.pieces, lesson)), [card.line.pieces, lesson]);
   const lift = useLift(panelHeight > 0, reduceMotion);
@@ -175,7 +175,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
   // neighbouring cards (the next card's letterbox covered the bottom third of this one). QuizCards does the same.
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
-      <Backdrop song={song} clipId={clipId} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} shade="foot" shadeLift={rise} onPress={props.onBackgroundPress} />
+      <Backdrop song={song} clip={clip} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} shade="foot" shadeLift={rise} onPress={props.onBackgroundPress} />
       {mark && !cover ? <PlayMark at={band} /> : null}
       <View style={[styles.column, { paddingTop: topInset + HEADER_HEIGHT, paddingBottom: bottomInset + Spacing.md }]} pointerEvents="box-none">
         <View style={styles.slot} onLayout={onSlot} pointerEvents="none">

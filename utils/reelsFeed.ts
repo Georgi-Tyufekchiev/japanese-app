@@ -114,6 +114,7 @@ export const REMEMBER_EVERY = 7;
 export const REMEMBER_MIN = 3; // saved words needed before Remember cards come
 export const MEETS_MAX = 3;
 const PREFER_RATIO = 3; // cards of songs with a video per card of a song without
+const MOVING_EVERY = 3; // with `moving`: one card in this many is of a song with a moving video
 const LOOK_AHEAD = 6; // how far down the ranking a line of another song is looked for
 const FEW_NEW = 2; // a line with at most this many new words is a "few new" line
 
@@ -562,7 +563,7 @@ function interleave<T>(lists: readonly (readonly T[])[]): T[] {
 }
 
 /** Reorder a ranked list so cards of the preferred songs come 3 for every 1 of the others (ranks kept inside each group). */
-function weave<T extends { slug: string }>(list: readonly T[], prefer: readonly string[]): T[] {
+function weave<T extends { slug: string }>(list: readonly T[], prefer: readonly string[], yesRun = PREFER_RATIO, noRun = 1): T[] {
   if (!prefer.length) return list.slice();
   const yes: T[] = [];
   const no: T[] = [];
@@ -571,8 +572,8 @@ function weave<T extends { slug: string }>(list: readonly T[], prefer: readonly 
   let a = 0;
   let b = 0;
   while (a < yes.length || b < no.length) {
-    for (let n = 0; n < PREFER_RATIO && a < yes.length; n++) out.push(yes[a++]);
-    if (b < no.length) out.push(no[b++]);
+    for (let n = 0; n < yesRun && a < yes.length; n++) out.push(yes[a++]);
+    for (let n = 0; n < noRun && b < no.length; n++) out.push(no[b++]);
   }
   return out;
 }
@@ -661,8 +662,10 @@ export interface FeedOptions {
   recent?: readonly string[];
   /** How many cards came before (keeps the card rhythm across batches). */
   startAt?: number;
-  /** Slugs of the songs that have a video: only they get hearing quizzes, and they are favoured 3:1 when some songs have none. */
+  /** Slugs of the songs that have a video: only they get hearing quizzes, and without `moving` they are favoured 3:1 when some songs have none. */
   video?: readonly string[];
+  /** Slugs of the songs whose video is more than the album cover: they get at least one card in three while they have new lines. */
+  moving?: readonly string[];
   /** Of those, the songs that may get hearing cards (not the ones whose timing is unsure); all of `video` when omitted. */
   hearing?: readonly string[];
   /** wordId -> key of the line it was saved from. */
@@ -714,6 +717,10 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   });
   const videoHere = video.filter((slug) => list.some((s) => s.slug === slug));
   const prefer = videoHere.length && videoHere.length < list.length ? videoHere : [];
+  const moving = o.moving?.filter((slug) => list.some((s) => s.slug === slug));
+  // Songs that already have their share of the list keep their order: the weave would only thin them out.
+  const share = <T extends { slug: string }>(l: readonly T[]): T[] =>
+    !moving ? weave(l, prefer) : l.filter((c) => moving.includes(c.slug)).length * MOVING_EVERY >= l.length ? l.slice() : weave(l, moving, 1, MOVING_EVERY - 1);
   // A hearing card needs a clip that surely holds the word; the video's other treatment (the 3:1 above) stays.
   const allowed = o.hearing;
   const hearingHere = allowed ? videoHere.filter((slug) => allowed.includes(slug)) : videoHere;
@@ -721,10 +728,10 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   const mixed = shuffle(per, mulberry32(seed + 7919));
   // Each pool keeps its rank tier (few-new before many-new, known and saved apart); inside one, a group never shown
   // comes before one shown long ago (the longest ago first). With no memory the order is the plain rank order.
-  const pool = <K extends 'few' | 'many' | 'known' | 'saved'>(field: K): Cand[] => rankGroups(weave(interleave(mixed.map((p) => p[field])), prefer), groupSeen);
+  const pool = <K extends 'few' | 'many' | 'known' | 'saved'>(field: K): Cand[] => rankGroups(share(interleave(mixed.map((p) => p[field]))), groupSeen);
   // a quiz list keeps its tiers too: never-shown before long-ago inside each tier
   const poolQuiz = (field: 'quiz' | 'meaning'): QuizCand[] => {
-    const ranked = weave(interleave(mixed.map((p) => p[field])), prefer);
+    const ranked = share(interleave(mixed.map((p) => p[field])));
     if (!groupSeen || groupSeen.size === 0) return ranked;
     return [0, 1, 2].flatMap((tier) => rankGroups(ranked.filter((c) => c.tier === tier), groupSeen));
   };
@@ -898,6 +905,8 @@ export interface FeedState {
   seed: number;
   count: number;
   video: readonly string[];
+  /** See `FeedOptions.moving`. */
+  moving?: readonly string[];
   /** See `FeedOptions.hearing`; set it fresh like `video`. */
   hearing?: readonly string[];
   savedFrom: Readonly<Record<number, string>>;
@@ -914,7 +923,7 @@ export interface FeedState {
 export function createState(
   songs: SongsInput,
   knowledge: Knowledge,
-  options?: Pick<FeedOptions, 'seed' | 'count' | 'video' | 'hearing' | 'savedFrom' | 'review' | 'recent' | 'groupSeen' | 'wordQuiz' | 'missedFirst'>,
+  options?: Pick<FeedOptions, 'seed' | 'count' | 'video' | 'moving' | 'hearing' | 'savedFrom' | 'review' | 'recent' | 'groupSeen' | 'wordQuiz' | 'missedFirst'>,
 ): FeedState {
   const o = options ?? {};
   return {
@@ -923,6 +932,7 @@ export function createState(
     seed: o.seed ?? 1,
     count: o.count ?? 30,
     video: o.video ?? [],
+    moving: o.moving,
     hearing: o.hearing,
     savedFrom: o.savedFrom ?? {},
     review: o.review ?? {},
@@ -942,6 +952,7 @@ export function nextCards(state: FeedState): { cards: FeedCard[]; state: FeedSta
     recent: state.recent,
     startAt: state.shown,
     video: state.video,
+    moving: state.moving,
     hearing: state.hearing,
     savedFrom: state.savedFrom,
     review: state.review,
