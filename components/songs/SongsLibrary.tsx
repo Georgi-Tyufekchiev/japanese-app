@@ -1,11 +1,12 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ellipsis, Gamepad2, Languages, Link, Plus, Trash, type LucideIcon } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
+import { FindTranslations, TextAction, useFindTranslations } from '@/components/songs/FindTranslations';
 import { SongLead } from '@/components/songs/SongLead';
 import { SongSections, type RowPlace } from '@/components/songs/SongSections';
 import { StarterPanel } from '@/components/songs/StarterPanel';
@@ -14,9 +15,7 @@ import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/the
 import { useTheme } from '@/hooks/useTheme';
 import { loadReelSong } from '@/services/db/songImport';
 import { deleteSong, listSongs, type Song } from '@/services/db/songs';
-import { songsWithGaps, songsWithMachineTranslation, songsWithTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
-import { BUSY_MESSAGE, findTranslations, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
 import { correctStarterNames, loadStarter } from '@/services/songStarter';
 import { newTrackCount } from '@/utils/songStarter';
 
@@ -34,20 +33,6 @@ async function countNewWords(songId: number): Promise<number | null> {
 
 type SheetMode = 'menu' | 'remove' | 'translation';
 
-/** The songs that have a translation, which of those have only a machine one, and which miss lines a new look may find. */
-interface Translated {
-  all: Set<number>;
-  machine: Set<number>;
-  gaps: Set<number>;
-}
-
-async function readTranslated(): Promise<Translated> {
-  const all = await songsWithTranslation();
-  const machine = await songsWithMachineTranslation().catch(() => new Set<number>());
-  const gaps = await songsWithGaps().catch(() => new Set<number>());
-  return { all, machine, gaps };
-}
-
 /** The Library tab of the Songs tab (docs/songs.md 15): add a song or albums, find translations, change a song's video, remove one. */
 export function SongsLibrary() {
   const router = useRouter();
@@ -59,27 +44,9 @@ export function SongsLibrary() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mode, setMode] = useState<SheetMode>('menu');
   const [removing, setRemoving] = useState(false);
-  const [translated, setTranslated] = useState<ReadonlySet<number>>(new Set());
-  const [machineOnly, setMachineOnly] = useState<ReadonlySet<number>>(new Set());
-  const [withGaps, setWithGaps] = useState<ReadonlySet<number>>(new Set());
-  const setTranslations = (found: Translated) => {
-    setTranslated(found.all);
-    setMachineOnly(found.machine);
-    setWithGaps(found.gaps);
-  };
+  const finder = useFindTranslations();
+  const { translated, refresh: refreshTranslated } = finder;
   const [starterOpen, setStarterOpen] = useState(false);
-  // "Find translations" for every song that needs one: where it is ("3 / 12"), and how it ended.
-  const [finding, setFinding] = useState<{ index: number; total: number } | null>(null);
-  const [findNote, setFindNote] = useState<string | null>(null);
-  const stopFinding = useRef(false);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-      stopFinding.current = true;
-    };
-  }, []);
   const starter = useMemo(() => {
     try {
       return loadStarter();
@@ -98,11 +65,7 @@ export function SongsLibrary() {
         if (!active) return;
         setSongs(rows);
         setError(null);
-        readTranslated()
-          .then((found) => {
-            if (active) setTranslations(found);
-          })
-          .catch(() => undefined);
+        void refreshTranslated();
         // The counts follow the rows: the first load may redo a song's breakdown after a dictionary change.
         for (const song of rows) {
           countNewWords(song.id)
@@ -118,7 +81,7 @@ export function SongsLibrary() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTranslated]);
   useFocusEffect(load);
 
   const openMenu = (song: Song) => {
@@ -155,46 +118,7 @@ export function SongsLibrary() {
   const addedIds = useMemo(() => new Set((songs ?? []).map((s) => s.lrclibId)), [songs]);
   const toAdd = newTrackCount(starter, addedIds);
   // A song with only a machine translation is looked up again for a human one, one with missing lines for the rest.
-  const toLookUp = (songs ?? []).filter((s) => !translated.has(s.id) || machineOnly.has(s.id) || withGaps.has(s.id));
-
-  const findAll = () => {
-    if (finding) {
-      stopFinding.current = true;
-      return;
-    }
-    const ids = toLookUp.map((s) => s.id);
-    if (ids.length === 0) return;
-    stopFinding.current = false;
-    setFindNote(null);
-    setFinding({ index: 0, total: ids.length });
-    findTranslations(ids, {
-      isCancelled: () => stopFinding.current,
-      onProgress: (p) => {
-        if (alive.current) setFinding(p);
-      },
-    })
-      .then((report) => {
-        if (!alive.current) return;
-        setFinding(null);
-        setFindNote(
-          report.busy
-            ? BUSY_MESSAGE
-            : report.offline
-              ? 'No connection. Try again when you’re online.'
-              : report.machineNotDownloaded
-                ? MACHINE_DOWNLOAD_MESSAGE
-                : report.found < report.done
-                  ? `${report.found} of ${report.done} had a translation`
-                  : null,
-        );
-        return readTranslated().then((found) => {
-          if (alive.current) setTranslations(found);
-        });
-      })
-      .catch(() => {
-        if (alive.current) setFinding(null);
-      });
-  };
+  const toLookUp = (songs ?? []).filter((s) => !translated.all.has(s.id) || translated.machine.has(s.id) || translated.gaps.has(s.id));
 
   const header = (
     <View style={styles.header}>
@@ -206,18 +130,7 @@ export function SongsLibrary() {
           onPress={() => setStarterOpen(true)}
         />
       ) : null}
-      {toLookUp.length > 0 ? (
-        <TextAction
-          label={finding ? 'Stop' : 'Find translations'}
-          fact={finding ? `${finding.index} / ${finding.total}` : `${toLookUp.length} ${toLookUp.length === 1 ? 'song' : 'songs'}`}
-          onPress={findAll}
-        />
-      ) : null}
-      {findNote ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.amberText }]}>
-          {findNote}
-        </Text>
-      ) : null}
+      <FindTranslations songs={toLookUp} finder={finder} />
       {error ? (
         <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.amberText }]}>
           {error}
@@ -243,8 +156,8 @@ export function SongsLibrary() {
               song={song}
               place={place}
               newWords={newWords.get(song.id)}
-              translated={translated.has(song.id)}
-              machine={machineOnly.has(song.id)}
+              translated={translated.all.has(song.id)}
+              machine={translated.machine.has(song.id)}
               onPlay={() => router.push({ pathname: '/reels', params: { songId: String(song.id) } })}
               onMenu={() => openMenu(song)}
             />
@@ -274,11 +187,7 @@ export function SongsLibrary() {
           <TranslationPanel
             key={menuSong.id}
             songId={menuSong.id}
-            onChanged={() =>
-              readTranslated()
-                .then(setTranslations)
-                .catch(() => undefined)
-            }
+            onChanged={() => void refreshTranslated()}
           />
         ) : null}
         {menuSong && mode === 'remove' ? (
@@ -376,22 +285,6 @@ function SongRow({
   );
 }
 
-/** A quiet text action under the header buttons: "Find translations · 5 songs". */
-function TextAction({ label, fact, onPress }: { label: string; fact: string; onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${fact}`}
-      style={({ pressed }) => [styles.textAction, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-    >
-      <Text style={[styles.textActionLabel, { color: colors.indigoText }]}>{label}</Text>
-      <Text style={[styles.textActionFact, { color: colors.textSecondary }]}>{fact}</Text>
-    </Pressable>
-  );
-}
-
 function SheetRow({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
@@ -423,24 +316,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     lineHeight: 18,
-  },
-  textAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-    minHeight: 44,
-  },
-  textActionLabel: {
-    flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  textActionFact: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontVariant: ['tabular-nums'],
   },
   empty: {
     paddingVertical: Spacing.lg,

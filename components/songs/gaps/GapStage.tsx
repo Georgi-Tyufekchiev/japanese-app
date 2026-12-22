@@ -9,7 +9,7 @@ import { lyricFontSize } from '@/utils/reelsView';
 import { Choices, LineCard, WordCard, type Reveal } from './GapChoices';
 import { GapLine, type SlotRefs } from './GapLine';
 import { TaskPanel, type WrongTile } from './GapTask';
-import { MODE_LABEL, TASK_LABEL } from './modes';
+import { GAP_LABEL, TASK_LABEL } from './modes';
 import { Game, R } from './palette';
 import type { AnswerCard } from './useGapFx';
 
@@ -71,7 +71,7 @@ export function GapStage({ round, hasVideo, fever, furigana, sweep, flash, shake
             </View>
           ) : mixType ? (
             <View style={[styles.typeTag, mixType === 'listen' && styles.typeListen, mixType === 'meaning' && styles.typeMeaning]}>
-              <Text style={[styles.typeLabel, mixType === 'listen' && styles.typeListenLabel, mixType === 'meaning' && styles.typeMeaningLabel]}>{MODE_LABEL[mixType]}</Text>
+              <Text style={[styles.typeLabel, mixType === 'listen' && styles.typeListenLabel, mixType === 'meaning' && styles.typeMeaningLabel]}>{GAP_LABEL[mixType]}</Text>
             </View>
           ) : null}
           {yourTurn ? (

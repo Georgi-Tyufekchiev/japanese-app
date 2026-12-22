@@ -1,6 +1,5 @@
 import type { SongPiece } from '../reelsFeed';
-import { newEndingCount, wordEnding } from '../songEndings';
-import { lineStatus, statusParts } from '../reelsView';
+import { wordEnding } from '../songEndings';
 
 // Invented lines.
 const piece = (surface: string, extra: Partial<SongPiece> = {}): SongPiece => ({
@@ -42,18 +41,5 @@ describe('wordEnding', () => {
 
   it('a noun with a particle has no ending', () => {
     expect(wordEnding([piece('そら'), grammar('は')], 0, 10)).toBeNull();
-  });
-});
-
-describe('the status of a line with new endings', () => {
-  const line = { i: 0, tMs: 0, text: '好きなんだ', jp: true, repeat: 1, firstIndex: 0, pieces: like };
-
-  it('is not only "All words known"', () => {
-    expect(newEndingCount(like, 10)).toBe(1);
-    expect(statusParts(lineStatus(line, new Map([[1, 'known']]), 10)).map((p) => p.text)).toEqual(['All words known', '1 new ending']);
-  });
-
-  it('is once the lesson has reached the grammar', () => {
-    expect(statusParts(lineStatus(line, new Map([[1, 'known']]), 26)).map((p) => p.text)).toEqual(['All words known']);
   });
 });

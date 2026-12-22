@@ -24,13 +24,14 @@ import type { SongWordReceipt } from '@/services/db/songs';
 import { setWordKnown } from '@/services/db/wordStates';
 import { loadStarter } from '@/services/songStarter';
 import { knowledgeOf, meetIds, poolWords, type FeedCard } from '@/utils/reelsFeed';
-import { assignFootage, MAX_FAILED, workingClip, type FootageClip } from '@/utils/footage';
+import { FANCAMS } from '@/utils/fancams';
+import { assignFootage, hasFootage, MAX_FAILED, workingClip, type FootageClip } from '@/utils/footage';
 import { classifyTap, DOUBLE_TAP_MS, formatOffset, type TapRecord } from '@/utils/reelsPlay';
 import { FRESH_UI, lineCardOf, quizMeets } from '@/utils/reelsQuiz';
 import { coverFrame, lineFontSize, lyricFontSize, newWordIds, songTitleOnly, videoBand, type Rect } from '@/utils/reelsView';
 import { wordRows, type WordRow } from '@/utils/reelsWords';
 import { wordEnding } from '@/utils/songEndings';
-import { lineGrammar, pieceGrammar } from '@/utils/reelsGrammar';
+import { pieceGrammar } from '@/utils/reelsGrammar';
 import { phraseTranslation } from '@/utils/reelsPhrases';
 import { songArt } from '@/utils/songStarter';
 import { offsetAt, videoAt, type SongOffset, type TimingScope } from '@/utils/songTiming';
@@ -69,8 +70,6 @@ interface PickedWord {
 
 interface PlayerProps {
   boot: Boot;
-  /** Fancam reels: silent clips to show behind the cards in place of the songs' pictures. */
-  fancams?: readonly FootageClip[];
   focused: boolean;
   onBack: () => void;
   onOpenPattern: (id: string) => void;
@@ -82,6 +81,8 @@ const FeedList = Animated.createAnimatedComponent(FlatList<FeedCard>);
 const ID_NONE = -1;
 /** After a Timing button the song plays from this long before the line, to hear whether it fits. */
 const TIMING_LEAD_MS = 2000;
+/** How long the right choice shows before the question opens as a line. */
+const ANSWER_MS = 650;
 
 /** What the screen does, read through a ref so every handler sees the latest state. */
 interface Actions {
@@ -92,7 +93,6 @@ interface Actions {
   next: () => void;
   previous: () => void;
   saveAll: () => void;
-  toggleExplain: () => void;
   breakdown: () => void;
   replay: () => void;
 }
@@ -101,7 +101,7 @@ interface Actions {
  * The reels once they are loaded: what a tap, a swipe and the sheets do, and the drawing. The cards are `useReelsFeed`,
  * the video `useClipPlayer`, the words `useReelsWords`, the lyric offsets `useSongTiming`.
  */
-export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: PlayerProps) {
+export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProps) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -138,19 +138,28 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
   const { cards, index, ui } = feed;
   const { userPaused, revealed, failed } = video;
 
-  // Fancam reels: which clip each card has, the one that is moving, and those that would not play.
+  // The silent clips of songs with nothing but an album cover: which one each card has, the one that is moving, and those that would not play.
   const [footageSeed] = useState(() => Date.now());
   const footage = useMemo(
-    () => (fancams ? assignFootage(cards.map((card) => cardSongs.get(card.slug) ?? { artist: '', title: '' }), fancams, footageSeed) : []),
-    [fancams, cards, cardSongs, footageSeed],
+    () =>
+      assignFootage(
+        cards.map((card) => {
+          const song = cardSongs.get(card.slug);
+          return song?.still && hasFootage(song) ? song : null;
+        }),
+        FANCAMS,
+        footageSeed,
+      ),
+    [cards, cardSongs, footageSeed],
   );
   const [clipShown, setClipShown] = useState<string | null>(null);
   const [clipsFailed, setClipsFailed] = useState<readonly string[]>([]);
-  const clipOf = (i: number): FootageClip | null => (fancams ? workingClip(footage[i] ?? null, fancams, clipsFailed) : null);
+  const clipOf = (i: number): FootageClip | null => workingClip(footage[i] ?? null, FANCAMS, clipsFailed);
 
   // What else the screen shows
   const [furigana, setFurigana] = useState(boot.furigana);
-  const [explain, setExplain] = useState(false);
+  /** The question just answered right, for the moment its choices still show. */
+  const [answering, setAnswering] = useState<FeedCard | null>(null);
   const [showEn, setShowEn] = useState(boot.showTranslation);
   const credits = useMemo(() => new Map([...boot.translations].map(([slug, t]) => [slug, creditOf(t)])), [boot.translations]);
   const [muted, setMuted] = useState(false);
@@ -167,8 +176,10 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
   const pendingJump = useRef<number | null>(null);
   const lastTap = useRef<TapRecord | null>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const answerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
+      if (answerTimer.current) clearTimeout(answerTimer.current);
       if (openTimer.current) clearTimeout(openTimer.current);
     },
     [],
@@ -274,7 +285,12 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
       const result = feed.answer(feed.indexNow(), choice);
       if (!result) return;
       const { card } = result;
+      closeWord();
       if (result.right) {
+        // The right choice is seen before the card opens as a line.
+        setAnswering(card);
+        if (answerTimer.current) clearTimeout(answerTimer.current);
+        answerTimer.current = setTimeout(() => setAnswering(null), ANSWER_MS);
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
         void AccessibilityInfo.announceForAccessibility('Right');
         if (result.first) {
@@ -355,10 +371,6 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
         if (receipts && receipts.length > 0) setSavedAll((s) => new Map(s).set(card, receipts));
       })();
     },
-    toggleExplain: () => {
-      closeWord();
-      setExplain((on) => !on);
-    },
     breakdown: () => {
       closeWord();
       setSheet('breakdown');
@@ -376,9 +388,7 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
     onNext: () => actions.current?.next(),
     onPrevious: () => actions.current?.previous(),
     onSaveAll: () => actions.current?.saveAll(),
-    onExplain: () => actions.current?.toggleExplain(),
     onBreakdown: () => actions.current?.breakdown(),
-    onGrammar: (id: string) => setGrammarId(id),
     onChoose: (choice: number) => actions.current?.choose(choice),
   }));
 
@@ -515,7 +525,7 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
   const rows = useMemo(() => wordRows(pool, mine, songTitles, meets), [pool, mine, songTitles, meets]);
   const current = cards[index];
   const currentSong = current ? feed.songBySlug.get(current.slug) : undefined;
-  const currentOpen = !!current && (current.type === 'line' || !!ui.get(current)?.open);
+  const currentOpen = !!current && (current.type === 'line' || (!!ui.get(current)?.open && answering !== current));
   const currentNew = current && currentOpen ? newWordIds(current.line, knowledge) : [];
   const currentSaved = current ? savedAll.get(current) : undefined;
   const savedAllNow = !!currentSaved && currentSaved.every((r) => knowledgeOf(knowledge, r.wordId) === 'learning');
@@ -552,14 +562,14 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
     const here = i === index;
     const answerId = item.type !== 'line' ? item.answerPiece.wordId : null;
     // A question not answered yet never shows its line's translation (it would give the answer away).
-    const opened = item.type === 'line' || !!ui.get(item)?.open;
+    const opened = item.type === 'line' || (!!ui.get(item)?.open && answering !== item);
     const clip = clipOf(i);
     const own = boot.translations.get(item.slug);
     const reel = feed.songBySlug.get(item.slug);
     /** No clip that surely holds the line: the still stays, and the line is read aloud. */
     const quiet = !song.videoId || failed.includes(song.videoId) || (!!reel && timing.shown(reel).unsure);
     const machine = own?.source === 'machine';
-    const translated = showEn || explain ? englishOf(item) : null;
+    const translated = showEn && opened ? englishOf(item) : null;
     const saved = answerId != null && knowledgeOf(knowledge, answerId) === 'learning';
     return (
       <ReelCard
@@ -578,9 +588,7 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
         picked={picked?.index === i ? picked.pieceIndex : null}
         panelHeight={picked?.index === i && picked.open ? panelHeight : 0}
         knowledge={knowledge}
-        lesson={boot.lesson}
         furigana={furigana}
-        explain={explain}
         fontSize={item.type === 'line' || opened ? lineFontSize(box.width, Array.from(item.line.text).length) : fontSize}
         sweep={reduced ? null : video.sweep.value}
         reduceMotion={reduced}
@@ -589,16 +597,14 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
         onNext={stable.onNext}
         onPrevious={stable.onPrevious}
         onSaveAll={stable.onSaveAll}
-        onExplain={stable.onExplain}
         onBreakdown={stable.onBreakdown}
-        onGrammar={stable.onGrammar}
         ui={ui.get(item) ?? FRESH_UI}
+        opened={opened}
         pips={saved && answerId != null ? (meets.get(answerId) ?? 0) : null}
         pulse={answerId != null && pulse.has(answerId)}
         onChoose={stable.onChoose}
         translation={translated}
         machine={machine}
-        credit={translated && explain ? (credits.get(item.slug) ?? null) : null}
       />
     );
   };
@@ -607,11 +613,16 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
   const pickedId = pickedPiece?.wordId ?? ID_NONE;
 
   const currentClip = clipOf(index);
+  // One page plays every clip: it stays between them, hidden, and has the next card's clip ready.
+  const layerClip = currentClip ?? clipOf(index + 1);
+  const [lastClip, setLastClip] = useState<FootageClip | null>(null);
+  if (layerClip && layerClip !== lastClip) setLastClip(layerClip);
+  const keptClip = layerClip ?? lastClip;
 
   return (
     <View style={styles.root} onLayout={onLayout}>
       <StatusBar style="light" />
-      {initialVideoId || currentClip ? (
+      {initialVideoId || keptClip ? (
         <Animated.View
           style={[styles.playerLayer, { transform: [{ translateY: Animated.subtract(index * box.height, scrollY) }] }]}
           pointerEvents="none"
@@ -637,10 +648,11 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
               />
             </View>
           ) : null}
-          {currentClip ? (
+          {keptClip && clipsFailed.length < MAX_FAILED ? (
             <FancamLayer
-              clipId={currentClip.id}
-              playing={focused && !userPaused}
+              clipId={keptClip.id}
+              visible={currentClip !== null}
+              playing={currentClip !== null && focused && !userPaused}
               loop={!reduced}
               width={box.width}
               height={box.height}
@@ -655,7 +667,7 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
         onScroll={onScroll}
         scrollEventThrottle={1}
         data={cards}
-        extraData={{ index, footage, clipShown, clipsFailed, knowledge, furigana, explain, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, meets, pulse, insets, picked, panelHeight }}
+        extraData={{ index, footage, clipShown, clipsFailed, knowledge, furigana, answering, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, meets, pulse, insets, picked, panelHeight }}
         keyExtractor={(_, i) => String(i)}
         renderItem={renderItem}
         pagingEnabled
@@ -675,8 +687,7 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
         mode={currentOpen ? 'line' : 'quiz'}
         hidden={!!picked?.open}
         bottomInset={insets.bottom}
-        explain={explain}
-        onExplain={() => actions.current?.toggleExplain()}
+        onBreakdown={() => actions.current?.breakdown()}
         hasTranslation={boot.translations.size > 0}
         translation={showEn}
         onTranslation={() => {
@@ -808,10 +819,12 @@ export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: P
 
       {sheet === 'breakdown' && current ? (
         <BreakdownSheet
+          pieces={current.line.pieces}
           text={current.line.text}
           translation={englishOf(current)}
           machine={boot.translations.get(current.slug)?.source === 'machine'}
-          grammar={lineGrammar(current.line.pieces, boot.lesson)}
+          credit={credits.get(current.slug) ?? null}
+          lesson={boot.lesson}
           onGrammar={setGrammarId}
           onClose={() => setSheet(null)}
           bottomInset={insets.bottom}

@@ -1,0 +1,67 @@
+import type { FeedLine, SongPiece } from './reelsFeed';
+
+/**
+ * Which of a word's dictionary meanings a song line uses (docs/songs.md 11.10): 携帯 is "carrying" first in the dictionary,
+ * but "mobile phone" in a line whose English says "phone". A meaning is taken when all its own words stand in the line's
+ * translation; else the dictionary's first stays. The words shown are always the dictionary's. Pure.
+ */
+
+/** Words that say nothing about which meaning it is. */
+const EMPTY = new Set(
+  'a an the to be is am are was were of in on at by for with and or not no it its one ones oneself someone somebody something somewhere sb sth do does did have has had get got go come make take up out off as from that this so very my your his her our their i you he she we they me him us them ok okay'.split(' '),
+);
+/** Verbs whose forms no rule gives. */
+const IRREGULAR: Readonly<Record<string, string>> = {
+  rang: 'ring', rung: 'ring', saw: 'see', seen: 'see', fell: 'fall', fallen: 'fall', felt: 'feel', knew: 'know', known: 'know', thought: 'think', told: 'tell', said: 'say',
+  sang: 'sing', sung: 'sing', ran: 'run', began: 'begin', begun: 'begin', broke: 'break', broken: 'break', held: 'hold', kept: 'keep', left: 'leave', lost: 'lose', met: 'meet',
+  found: 'find', forgot: 'forget', forgotten: 'forget', heard: 'hear', shone: 'shine', slept: 'sleep', stood: 'stand', woke: 'wake', woken: 'wake', wrote: 'write', written: 'write',
+  gave: 'give', given: 'give', chose: 'choose', chosen: 'choose', caught: 'catch', drew: 'draw', drawn: 'draw', flew: 'fly', flown: 'fly', hid: 'hide', hidden: 'hide', eyes: 'eye',
+  feet: 'foot', children: 'child', men: 'man', women: 'woman', lives: 'life', dying: 'die', lying: 'lie',
+};
+
+/** One English word without its ending, so "rings", "ringing" and "ring" are the same. */
+function stem(word: string): string {
+  const w = IRREGULAR[word] ?? word;
+  if (w.length <= 3) return w;
+  const cut = w.replace(/(?:'s|ies|ied)$/, (end) => (end === "'s" ? '' : 'y')).replace(/(?:ing|ed|es|s)$/, '');
+  const base = cut.length >= 3 ? cut : w;
+  // running -> run, hope / hoping -> hop
+  return base.replace(/([b-df-hj-km-np-tv-z])\1$/, '$1').replace(/e$/, '');
+}
+
+/** The words of an English text that carry its meaning, each without its ending. */
+export const stems = (text: string): string[] =>
+  (text.toLowerCase().replace(/[’`]/g, "'").match(/[a-z][a-z']*/g) ?? []).filter((w) => !EMPTY.has(w)).map(stem);
+
+const plain = (gloss: string): string => gloss.replace(/\([^)]*\)/g, ' ');
+
+/** The gloss to show: the fitting meaning with the word that fits first, at most two; null when none fits the English. */
+export function fittingGloss(senses: readonly (readonly string[])[], english: string): string | null {
+  const said = new Set(stems(english));
+  if (said.size === 0) return null;
+  for (const glosses of senses) {
+    const fits = glosses.find((g) => {
+      const own = stems(plain(g));
+      return own.length > 0 && own.every((s) => said.has(s));
+    });
+    if (fits) return [fits, ...glosses.filter((g) => g !== fits)].slice(0, 2).join('; ');
+  }
+  return null;
+}
+
+/** A song's lines with each word's meaning as the line's translation has it; lines without one stay as they are. */
+export function fitLineGlosses(lines: readonly FeedLine[], translation: Readonly<Record<number, string>>, senses: ReadonlyMap<number, readonly (readonly string[])[]>): FeedLine[] {
+  return lines.map((line) => {
+    const english = translation[line.i];
+    if (!english || line.pieces.length === 0) return line;
+    let changed = false;
+    const pieces = line.pieces.map((piece): SongPiece => {
+      const own = piece.kind === 'word' && piece.wordId != null ? senses.get(piece.wordId) : undefined;
+      const gloss = own ? fittingGloss(own, english) : null;
+      if (!gloss || gloss === piece.gloss) return piece;
+      changed = true;
+      return { ...piece, gloss };
+    });
+    return changed ? { ...line, pieces } : line;
+  });
+}

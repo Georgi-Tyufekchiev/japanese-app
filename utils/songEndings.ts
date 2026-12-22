@@ -69,12 +69,3 @@ export function wordEnding(pieces: readonly SongPiece[], i: number, lesson: numb
   for (const p of after) add(p, p.surface, p.gloss);
   return { base, parts, newPatterns: [...newPatterns] };
 }
-
-/** How many grammar points past the learner's lesson the line's word endings use (each counted once). */
-export function newEndingCount(pieces: readonly SongPiece[], lesson: number | null): number {
-  const found = new Set<string>();
-  pieces.forEach((_, i) => {
-    for (const id of wordEnding(pieces, i, lesson)?.newPatterns ?? []) found.add(id);
-  });
-  return found.size;
-}

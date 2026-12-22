@@ -21,6 +21,9 @@ interface SettingsSheetProps {
   onVolume: (volume: number) => void;
   /** Opens the Timing sheet; null hides the row (only with a video, and only while playing). */
   onTiming: (() => void) | null;
+  /** Every word that can be is a gap, not one a line; left out while playing (a round keeps its gaps). */
+  moreGaps?: boolean;
+  onMoreGaps?: (on: boolean) => void;
   onClose: () => void;
   bottomInset: number;
   reduceMotion: boolean;
@@ -40,12 +43,13 @@ function SwitchRow({ label, value, onChange }: { label: string; value: boolean; 
   );
 }
 
-/** The gap game's settings: Wait for me, Furigana, Sound effects, Video volume, Timing. */
-export function GapSettingsSheet({ wait, furigana, sound, volume, onWait, onFurigana, onSound, onVolume, onTiming, onClose, bottomInset, reduceMotion }: SettingsSheetProps) {
+/** The gap game's settings: Wait for me, More gaps, Furigana, Sound effects, Video volume, Timing. */
+export function GapSettingsSheet({ wait, furigana, sound, volume, onWait, onFurigana, onSound, onVolume, onTiming, moreGaps = false, onMoreGaps, onClose, bottomInset, reduceMotion }: SettingsSheetProps) {
   return (
     <Sheet title="Settings" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion}>
       <ScrollView style={styles.rows} showsVerticalScrollIndicator={false}>
         <SwitchRow label="Wait for me" value={wait} onChange={onWait} />
+        {onMoreGaps ? <SwitchRow label="More gaps" value={moreGaps} onChange={onMoreGaps} /> : null}
         <SwitchRow label="Furigana" value={furigana} onChange={onFurigana} />
         <SwitchRow label="Sound effects" value={sound} onChange={onSound} />
         {volume !== null ? (

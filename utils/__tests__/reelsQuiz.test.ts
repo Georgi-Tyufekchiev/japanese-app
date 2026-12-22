@@ -1,5 +1,5 @@
 import { buildFeed, type FeedCard, type FeedLine, type FeedSong, type Knowledge, type QuizCard, type RememberCard, type SongPiece } from '../reelsFeed';
-import { FRESH_UI, answerQuiz, choiceState, isAnswerPiece, lineCardOf, playable, quizMeets, quizTitle, quizUsable, resultTag, showsAnswer, spokenQuizLine } from '../reelsQuiz';
+import { FRESH_UI, answerQuiz, choiceState, isAnswerPiece, lineCardOf, playable, quizMeets, quizTitle, quizUsable, showsAnswer, spokenQuizLine } from '../reelsQuiz';
 
 // Invented words only.
 const piece = (id: number, gloss = `gloss ${id}`): SongPiece => ({ surface: `ご${id}`, reading: null, kind: 'word', wordId: id, gloss, furigana: [{ text: `ご${id}`, reading: null }] });
@@ -23,7 +23,6 @@ describe('a quiz answer', () => {
     const ui = r!.ui;
     expect([0, 1, 2].map((i) => choiceState(card, ui, i))).toEqual(['dim', 'right', 'dim']);
     expect(answerQuiz(card, ui, 0)).toBeNull(); // open: nothing more to pick
-    expect(resultTag(ui)).toBe('right');
   });
 
   it('a wrong pick is vermilion and out; the answer shows; the card is not open and a second try is allowed', () => {
@@ -33,7 +32,6 @@ describe('a quiz answer', () => {
     expect(r.ui).toMatchObject({ picked: 0, result: 'wrong', tries: 1, wrongPicks: [0], open: false });
     expect([0, 1, 2].map((i) => choiceState(card, r.ui, i))).toEqual(['wrong', 'idle', 'idle']);
     expect(showsAnswer(r.ui)).toBe(true);
-    expect(resultTag(r.ui)).toBeNull();
     expect(answerQuiz(card, r.ui, 0)).toBeNull(); // a wrong choice cannot be picked again
   });
 
@@ -45,7 +43,6 @@ describe('a quiz answer', () => {
     expect(second.ui).toMatchObject({ result: 'wrong', tries: 2, wrongPicks: [0], open: true });
     expect([0, 1, 2].map((i) => choiceState(card, second.ui, i))).toEqual(['wrong', 'right', 'dim']);
     expect(showsAnswer(second.ui)).toBe(false);
-    expect(resultTag(second.ui)).toBe('again');
     expect(quizMeets(card, second.ui, learning, {})).toEqual([]);
   });
 
@@ -68,7 +65,6 @@ describe('a quiz answer', () => {
     const card = quiz('hear');
     expect([0, 1, 2].map((i) => choiceState(card, FRESH_UI, i))).toEqual(['idle', 'idle', 'idle']);
     expect(showsAnswer(FRESH_UI)).toBe(false);
-    expect(resultTag(FRESH_UI)).toBeNull();
     expect(answerQuiz(card, FRESH_UI, 3)).toBeNull();
     expect(answerQuiz(card, FRESH_UI, -1)).toBeNull();
     expect(answerQuiz(card, FRESH_UI, 1.5)).toBeNull();

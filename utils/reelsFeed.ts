@@ -42,10 +42,16 @@ export interface SongPiece {
   form?: string;
   /** A verb or adjective: the grammar after it is its ending. */
   predicate?: true;
+  /** A verb that is done to something (開ける, not 開く). */
+  done?: true;
+  /** An adverb: no noun that a verb before it could describe. */
+  adverb?: true;
   /** A grammar piece's kind in the grammar table. */
   grammarKind?: GrammarKind;
   /** The ids of the grammar patterns found at this piece. */
   patterns?: string[];
+  /** A set phrase begins here (手に入れる): how many pieces it takes, its dictionary form and its own meaning. */
+  phrase?: { size: number; base: FuriganaPart[]; gloss: string; form?: string };
 }
 
 /** A song line with its pieces (empty for a line without Japanese). */

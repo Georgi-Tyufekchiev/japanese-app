@@ -325,7 +325,7 @@ After the learner's first weeks with it ("just make it like TikTok or Reels, but
   (Settings › Speech decides) and says "read aloud"; never a question before it is answered.
 - **A word** opens a panel at the bottom (`WordPanel`, before: a bubble at the word): the word stays lit in the line, the
   line and the cover move up. Hear it, Save with its place, I know this.
-- **Rail:** Words, Save all, Explain, EN, Replay; a question has only Replay. Sound, Furigana, Timing and the underlines'
+- **Rail:** Words, Save all, Breakdown (was Explain), EN, Replay; a question has only Replay. Sound, Furigana, Timing and the underlines'
   legend are in Settings (top right), Back is top left.
 - **Timing has parts** (`utils/songTiming.ts`): most songs need one shift (`songs.offset_ms`), a music video that cuts or adds
   a part needs another from some line on (`songs.offset_marks`, JSON of `{fromMs, offsetMs}` in lyric time; gone when the
@@ -377,36 +377,62 @@ After the learner's screenshots of the second pass. Where this and 11.6 disagree
 - **Every Japanese piece can be tapped** (`isTappable`): a particle opens its grammar, a word the dictionary lacks says
   "Not in the dictionary". English words are not tappable. A spelling the dictionary has in another form gets its reading from
   that form (`readAround`). Credit lines at the start of a file are no Japanese lines, but keep their line numbers.
-- **Breakdown and grammar:** under a line, "Breakdown" and at most two grammar chips, those past the learner's lesson first
-  (`utils/reelsGrammar.ts`; the patterns nearly every line has are left out). The sheet lists the phrases with meaning and
-  role, then all patterns; a pattern opens the usual grammar sheet, and its full page. All text is `utils/grammarPatterns.ts`'s.
+- **Breakdown and grammar:** the rail's **Breakdown** (11.10). The chips under the line are gone. All grammar text is
+  `utils/grammarPatterns.ts`'s.
 - **One card in three moves** (`moving` in `buildFeed`): only 8 songs of the starter list have a music video that fits their lyrics, the
   others an album recording over its cover. Both counted as "a video", so the preference for songs with one did nothing and
   about one card in fifteen moved. Songs with a moving video now get a third of the new lines while they have easy ones left.
 - **English that covers half a phrase is not shown** (`phraseTranslation` is null): it read as a wrong translation of the
   whole.
 
-### 11.9 Fancam reels, an experiment (22 Dec 2026)
+### 11.9 Fancams behind the songs with only a cover (22 Dec 2026)
 
-For TWICE's and MISAMO's songs that have no moving video (an album upload is only its cover). A window of its own
-(`app/fancam-reels.tsx`, a card under Play reels), so the Reels stay as they are: it is `ReelsScreen` with `fancams`, and
-without that prop nothing in `ReelsPlayer` changes.
+For TWICE's and MISAMO's songs that have no moving video (an album upload is only its cover), in the normal Reels. It began as a
+window of its own; the learner kept it.
 
 - **Two players.** The song sings in the reels' own player, hidden; over it a second one (`FancamLayer.tsx`) plays a vertical
   YouTube Short that is **silent for good** (`muted` in `utils/youtubeBridge.ts`: `mute: 1`, and it is never unmuted), which
-  is what lets iOS run both. If iOS still holds the clip, it is started again up to three times.
+  is what lets iOS run both. If iOS still holds the clip, it is started again up to three times. The second player stays
+  behind a card with a picture of its own, paused, so the next clip starts at once. A clip that goes on is **loaded anew, not
+  resumed**: a resumed video shows YouTube's title bar and pause mark for seconds.
 - **Never zoomed:** the whole 9:16 picture as wide as the phone, at the top (`clipFrame`); the foot fades to black where it
   ends and carries the words. The page is laid out twice as large and scaled down (a sharper stream, smaller YouTube marks).
-- **The clips** (`utils/fancams.ts`): 102 ids, 93 from TWICE's two own channels. Each was checked: vertical, may play in an
-  app, has a vertical poster (`oardefault.jpg`), no writing across it. 33 have their song's title printed at
-  the very top (`titled`): the strip under the clock is black on those, since they play with other songs too. Only ids are in the repo. To add one, check the same
+- **The clips** (`utils/fancams.ts`): 117 ids, most from TWICE's two own channels. Each was checked: vertical, may play in an
+  app, has a vertical poster (`oardefault.jpg`), no writing across it. 36 have their song's title printed at
+  the top (`titled`; `'tall'`: two lines of it): that strip is black on those (`TITLE_END` in `CardBackdrop.tsx`, measured on the
+  posters), since they play with other songs too. Only ids are in the repo. To add one, check the same
   four things.
 - **Which clip** (`utils/footage.ts`, pure): one per card, seeded. Sana, Momo and Mina three times as often as another member;
-  a song gets clips filmed to it 60% of the time; a MISAMO song only its own three members; none again within 12 cards;
+  a clip filmed to the very song comes first unless it was just on (27 of the 70 songs with only a cover have one); a MISAMO
+  song only its own three members; none again within 12 cards;
   a clip that returns goes on where it was. A clip that will not play is replaced; after five, or when the player itself
   fails, the album cover is back.
-- Pinned by `utils/__tests__/footage.test.ts` and "Fancam reels" in `reelsScreen.test.tsx`. Two players at once with sound can
-  only be seen on the phone.
+- Pinned by `utils/__tests__/footage.test.ts` and "Reels with fancams" in `reelsScreen.test.tsx`. Two players at once with sound
+  can only be seen on the phone.
+
+### 11.10 The breakdown says how the line works, and a calmer card (22 Dec 2026)
+
+The learner: "i open it and i say ahaaaa i get it, this is how this sentence works", and "i already have a breakdown of the
+word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic `utils/lineBreakdown.ts`) has no word list.
+
+- **The line and its English**, then **In English order**: the same phrases, word for word, where English puts them.
+  夜空に浮かんだ舟 is "boat · that floated · in the night sky". A line whose phrases stand alone has none.
+- **In Japanese order**: one row per phrase (a word with its particle, its ending and what leads it). Left the Japanese, right
+  what it says **in this line**, the particle's part in one colour on both sides. Under it what it belongs to ("→ 開ける, what
+  is opened"; "→ 舟, says which one") and the endings that make it so; a tap opens the grammar. Amber: past the learner's lesson.
+- **No English pieces**, marks or sung sounds.
+- **Where the words come from:** glosses are the dictionary's, forms `utils/formEnglish.ts`, grammar the pattern table. The
+  line's translation only decides between them (に: "in", "at" or "to"). Without it nothing is claimed. It is rules, not a
+  translation: a "not" is never dropped, the rest may sound stiff.
+- **Better pieces for songs** (at import; `LINES_FORMAT` 4 makes stored lines again; the shared breakdown is not touched):
+  words it cuts in two are whole again when the dictionary has them (踏み出そう, 振りむく, 必要ない; `withWholeWords`), a set phrase
+  has its own meaning (手に入れる; `withSetPhrases`), a word is read as it is sung (風 かぜ, 日 ひ; `utils/songReadings.ts`), and a word
+  with several meanings shows the one the translation has (携帯 "mobile phone"; `utils/fittingGloss.ts`, when the songs are loaded).
+- **The card:** the line, its English, the song. The furigana stands on its own word and leaves no gap over the others, a word's
+  tap area reaches down to the next line, English words are smaller. No chips, no credit (it is in the sheet).
+- **After a quiz** the right choice shows for 0.65 s, then the card is a line with the word and its meaning under it. No tick, no
+  "Again soon".
+- Pinned by `services/db/__tests__/songBreakdown.integration.test.js` (invented lines) and `utils/__tests__/fittingGloss.test.ts`.
 
 ## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
 
@@ -481,6 +507,9 @@ differ from Reels.
 - **Look:** the blurred song picture under a dark veil, no panel or ring round the line, the round's progress as a thin line under
   the video, larger words, furigana on every line and choice.
 
+**One game (22 Dec 2026):** the learner plays only Mix, so Read / Meaning / Listen / Mix and One / All are gone from the start
+screen: pick a song, Play. **More gaps** in the settings is what All was.
+
 ## 13. B round 2, after the learner's first look (plan, 21 Dec 2026)
 
 The learner's notes on the B prototype: a quiz ends too flatly ("got it wrong, oh well, next"); the card logic and
@@ -504,11 +533,15 @@ slow on the phone too.
 
 ### 13.2 A quiz is a learning moment, not a gate
 
+**Since 22 Dec 2026 Reels only asks "What does this mean?"**: catching words by ear is the gap game's, so the two differ.
+`NO_HEARING` in `reelsBoot.ts` is the switch; the hearing question below still exists behind it. The other words of an
+unanswered question can be tapped. The marks after an answer are gone (11.10).
+
 - **Wrong:** the chosen choice turns vermilion, the clip replays and the right word lights up amber as it is sung
   (no video: the right gloss is shown with the word); the wrong choice is dimmed and the learner tries again. The
   second try gives no pip; the question comes back (13.1).
 - **Answered (right, or right on the retry):** the card becomes a full line card: every word can be tapped (meaning,
-  Save, Hear it), Explain works, Replay plays the clip; swipe on when ready.
+  Save, Hear it), Breakdown works, Replay plays the clip; swipe on when ready.
 
 ### 13.3 Remember becomes a real test
 
@@ -558,9 +591,9 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
   bundled, committed or backed up; the source is credited with a link ("Translation: Color Coded Lyrics"). It is a
   human translation, so no ✦. This changes the learner's "no translation on the phone" rule for song lines only,
   at the learner's request (21 Dec 2026). A machine translation is only the backup below.
-- **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in Explain only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates; unverified until built on a device.
+- **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in the breakdown only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates; unverified until built on a device.
 - **Find:** the artist's category, then its posts matched to the title (Japanese Ver. preferred for a Japanese
-  song); the learner confirms the page. On adding a song it is tried at once; **Find translations** on Songs does all
+  song); the learner confirms the page. On adding a song it is tried at once; **Find translations** (Reels and Library; Reels only for songs with none) does all
   songs without one. A page without a translation column says so.
 - **Paste a translation** (any site: lyricstranslate, Genius, blogs): the learner copies the page (Japanese and
   English) and pastes; the same aligner pairs the lines.
@@ -591,7 +624,7 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
   `originalPageLink`). Tried on nine pages of the starter list's songs: eight pair, one song has no English there.
 - **Paste a link:** a LyricsTranslate translation page or a Color Coded Lyrics post. `https` and the exact host only
   (`parseTranslationUrl`), one fetch, the same parser and aligner as Find.
-- **Shown:** in Reels under the line when the **EN** switch on the rail is on (remembered), and in Explain; in the gap
+- **Shown:** in Reels under the line when the **EN** switch on the rail is on (remembered), and in the breakdown; in the gap
   game on the word card's line and the end screen's review. Never in quizzes before they are answered.
 
 | # | Step | Done when |
@@ -599,7 +632,7 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
 | T1 | `services/ccl.ts` (REST client, 10 s timeout, generic client name), `utils/lyricTranslation.ts` (parse both layouts from HTML text with no DOM, paste parser, aligner), `services/db/songTranslations.ts` (device-local table) | tests with invented HTML fixtures of both layouts (never real lyrics); the aligner on invented songs |
 | T2 | UI: Songs (Find / Paste / Remove translation, Find translations for all), Reels EN switch + Explain, gap game card and review | screen tests; after B2-2 (both touch ReelsScreen) |
 
-T2 is built: Songs' menu has a **Translation** sheet (`components/songs/TranslationPanel.tsx`: the current one with its credit, Find, Other versions, Paste a translation, Paste a link, Remove); rows show an **EN** fact; **Find translations** runs the songs without one, one after another, 3 s apart (`services/songBatch.ts`), and stops on a busy answer; **Add albums** (`StarterPanel`, from `assets/songs-starter.json`) and **Paste a list** on Add a song (`ListImport`) add songs one after another (lyrics, video, translation) with Cancel; adding a song tries a translation once in the background. Reels has an **EN** switch (`getReelsTranslation`, default on), Explain shows the translation above the glosses with a credit link, an unanswered quiz never shows it; the gap game shows it on the word card and in the review.
+T2 is built: Songs' menu has a **Translation** sheet (`components/songs/TranslationPanel.tsx`: the current one with its credit, Find, Other versions, Paste a translation, Paste a link, Remove); rows show an **EN** fact; **Find translations** runs the songs without one, one after another, 3 s apart (`services/songBatch.ts`), and stops on a busy answer; **Add albums** (`StarterPanel`, from `assets/songs-starter.json`) and **Paste a list** on Add a song (`ListImport`) add songs one after another (lyrics, video, translation) with Cancel; adding a song tries a translation once in the background. Reels has an **EN** switch (`getReelsTranslation`, default on), the breakdown shows it at the top with a credit link, an unanswered quiz never shows it; the gap game shows it on the word card and in the review.
 
 **MISAMO (22 Dec 2026):** the starter list has *Masterpiece*, *HAUTE COUTURE* and *PLAY* (27 songs; Identity and Do not touch stand
 on PLAY too, with the same ids, so they are added once). Three have no Japanese lyrics on LRCLIB, only Latin letters (It's not easy
@@ -616,11 +649,10 @@ Review; a music icon; a row in the iPad column and the iPhone drawer after Lists
 only the tab shown is mounted, and the last one shown is kept while the app runs (`components/songs/songsTabState.ts`).
 
 - **Reels** (`components/songs/ReelsHome.tsx`): a dark accent card **Play reels** (all songs mixed) with "N songs · N saved
-  words" (My words that occur in the songs), **Fancam reels** (11.9), then the
+  words" (My words that occur in the songs), **Find translations** while a song has none, then the
   songs by album; a row plays that song (`/reels?songId=`).
   No songs: "No songs yet" and **Add songs** (opens Library).
-- **Gap game** (`GapGameScreen` with `embedded`): the start screen inline (the chosen song, Read / Meaning / Listen /
-  Mix, One / All, then the songs by album with bests; the gear for settings; Play stays in reach). **Play** pushes the full-screen `/gaps` with `songId`, `mode`, `level` and
+- **Gap game** (`GapGameScreen` with `embedded`): the start screen inline (the chosen song, then the songs by album with bests; the gear for settings; Play stays in reach). **Play** pushes the full-screen `/gaps` with `songId`, `level` and
   `play=1`, which starts the round at once; leaving the round goes back to the tab. `/reels` and `/gaps` stay stack
   routes over the tabs.
 - **Library** (`components/songs/SongsLibrary.tsx`, the former Songs screen): Add a song (`/songs/add`), Add albums,

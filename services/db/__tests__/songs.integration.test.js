@@ -103,22 +103,18 @@ describeIfBuilt('songs', () => {
     expect([...(await songs.getBests())]).toEqual([[other, 40]]);
   });
 
-  it('remembers the gap game choices on this device, with Wait and Sound on and Mix / One until chosen', async () => {
+  it('remembers the gap game choices on this device, with Wait and Sound on and one gap a line until chosen', async () => {
     const state = require('../deviceState');
     expect(await state.getGapSound()).toBe(true);
     expect(await state.getGapWait()).toBe(true);
-    expect(await state.getGapMode()).toBe('mix');
     expect(await state.getGapLevel()).toBe('one');
     await state.setGapSound(false);
     await state.setGapWait(false);
-    await state.setGapMode('listen');
     await state.setGapLevel('all');
     expect(await state.getGapSound()).toBe(false);
     expect(await state.getGapWait()).toBe(false);
-    expect(await state.getGapMode()).toBe('listen');
     expect(await state.getGapLevel()).toBe('all');
-    await mockDb.runAsync("UPDATE device_state SET value = 'nonsense' WHERE key IN ('gapMode', 'gapLevel')");
-    expect(await state.getGapMode()).toBe('mix');
+    await mockDb.runAsync("UPDATE device_state SET value = 'nonsense' WHERE key = 'gapLevel'");
     expect(await state.getGapLevel()).toBe('one');
   });
 

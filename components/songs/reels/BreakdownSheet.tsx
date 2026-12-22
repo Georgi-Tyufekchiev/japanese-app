@@ -1,86 +1,50 @@
 import { ChevronRight } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
-import { breakDownTexts } from '@/services/db/breakdown';
-import type { GrammarPoint } from '@/utils/reelsGrammar';
-import type { Piece } from '@/utils/sentence';
-import { sentenceCards, type Phrase, type PhraseRole } from '@/utils/sentenceCard';
+import { lineBreakdown, type Bit, type BlockPart, type LineBlock } from '@/utils/lineBreakdown';
+import type { SongPiece } from '@/utils/reelsFeed';
 
-import { R, Scrim } from './palette';
+import { R, Scrim, Tint } from './palette';
 import { SHARED } from './shared';
 import { Sheet } from './Sheet';
 
+/** Where a line's translation came from: a link when the page is known. */
+export interface TranslationCredit {
+  label: string;
+  url: string | null;
+}
+
 interface BreakdownSheetProps {
-  /** The card's line as it is sung. */
+  /** The card's line, as it is on the card. */
+  pieces: readonly SongPiece[];
   text: string;
   translation: string | null;
   /** The translation is Apple's (✦). */
   machine: boolean;
-  grammar: readonly GrammarPoint[];
+  credit: TranslationCredit | null;
+  /** The learner's lesson: grammar past it is new. */
+  lesson: number | null;
   onGrammar: (id: string) => void;
   onClose: () => void;
   bottomInset: number;
   reduceMotion: boolean;
 }
 
-interface Row {
-  phrase: Phrase;
-  /** The phrase's own pieces, without the marks after it. */
-  pieces: Piece[];
-  /** Inside a clause that describes a noun: a line on the left holds them together. */
-  nested: boolean;
-}
-
-/** The phrases of the line with their part in it, from the app's own breakdown (`utils/sentenceCard.ts`). */
-async function readRows(text: string): Promise<Row[]> {
-  const [{ pieces }] = await breakDownTexts([text]);
-  const rows: Row[] = [];
-  let from = 0;
-  for (const card of sentenceCards(pieces, { song: true })) {
-    // A card counts from its own sentence's first piece.
-    const own = pieces.slice(from);
-    const nested = new Set<number>();
-    card.phrases.forEach((phrase, n) => {
-      if (phrase.clauseStart !== null) for (let k = phrase.clauseStart; k <= n; k++) nested.add(k);
-    });
-    card.phrases.forEach((phrase, n) => {
-      const taken: Piece[] = [];
-      let left = phrase.text.length;
-      for (let k = phrase.first; k < own.length && left > 0; k++) {
-        left -= own[k].text.length;
-        if (own[k].kind !== 'punctuation') taken.push(own[k]);
-      }
-      rows.push({ phrase, pieces: taken, nested: nested.has(n) });
-    });
-    let length = card.text.length;
-    while (from < pieces.length && length > 0) length -= pieces[from++].text.length;
-  }
-  return rows;
-}
-
-/** The core of the sentence has colours of its own, as on the Breakdown page. */
-function roleColor(role: PhraseRole): string {
-  if (role === 'predicate') return R.indigoText;
-  if (role === 'topic' || role === 'subject' || role === 'object') return R.sageText;
-  if (role === 'describes' || role === 'of') return R.amberText;
-  return R.textSecondary;
-}
-
-function PhraseWords({ pieces }: { pieces: readonly Piece[] }) {
-  const parts = pieces.flatMap((p) => (p.kind === 'punctuation' ? [{ text: p.text }] : p.furigana));
-  const ruby = parts.some((p) => 'reading' in p && p.reading);
+/** A phrase with its readings over it; its particle or ending in the grammar's colour. */
+function Phrase({ parts }: { parts: readonly BlockPart[] }) {
+  const ruby = parts.some((p) => p.reading);
   return (
     <View style={styles.words}>
       {parts.map((part, n) => (
         <View key={n} style={styles.unit}>
           {ruby ? (
             <Text style={styles.reading} maxFontSizeMultiplier={1.2}>
-              {('reading' in part && part.reading) || ' '}
+              {part.reading ?? ' '}
             </Text>
           ) : null}
-          <Text style={styles.word} maxFontSizeMultiplier={1.2}>
+          <Text style={[styles.phrase, part.glue && styles.glue]} maxFontSizeMultiplier={1.2}>
             {part.text}
           </Text>
         </View>
@@ -89,69 +53,115 @@ function PhraseWords({ pieces }: { pieces: readonly Piece[] }) {
   );
 }
 
-/** The line taken apart, over the card: its English, each phrase with its part and meaning, and its grammar. */
-export function BreakdownSheet({ text, translation, machine, grammar, onGrammar, onClose, bottomInset, reduceMotion }: BreakdownSheetProps) {
-  const [rows, setRows] = useState<Row[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    readRows(text)
-      .then((found) => alive && setRows(found))
-      .catch(() => alive && setRows([]));
-    return () => {
-      alive = false;
-    };
-  }, [text]);
+const plainText = (bits: readonly Bit[]): string => bits.map((b) => b.text).join(' ');
+
+/** English with the words that a particle says in the grammar's colour. */
+function English({ bits }: { bits: readonly Bit[] }) {
+  return bits.map((bit, n) => (
+    <Text key={n} style={bit.glue ? styles.glue : undefined}>
+      {n > 0 ? ' ' : ''}
+      {bit.text}
+    </Text>
+  ));
+}
+
+/** One thing that makes the phrase what it is; a tap opens its grammar. */
+function Point({ name, meaning, patternId, isNew, onGrammar }: { name: string; meaning: string; patternId: string | null; isNew: boolean; onGrammar: (id: string) => void }) {
+  const label = [name, meaning].filter(Boolean).join(', ');
+  const body = (
+    <>
+      <Text style={styles.point}>
+        <Text style={[styles.name, patternId !== null && styles.glue, isNew && styles.isNew]}>{name}</Text>
+        {meaning ? `  ${meaning}` : ''}
+      </Text>
+      {patternId !== null ? <ChevronRight size={IconSize.sm} color={R.textSecondary} /> : null}
+    </>
+  );
+  if (patternId === null) {
+    return (
+      <View style={styles.row} accessible accessibilityLabel={label}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={() => onGrammar(patternId)}
+      hitSlop={{ top: 6, bottom: 6 }}
+      accessibilityRole="button"
+      accessibilityLabel={`Grammar: ${label}${isNew ? ', new' : ''}`}
+      style={({ pressed }) => [styles.row, pressed && SHARED.pressed]}
+    >
+      {body}
+    </Pressable>
+  );
+}
+
+function Block({ block, onGrammar }: { block: LineBlock; onGrammar: (id: string) => void }) {
+  const { link } = block;
+  return (
+    <View style={styles.block}>
+      <View style={styles.left}>
+        <Phrase parts={block.parts} />
+      </View>
+      <View style={styles.right}>
+        <Text style={[styles.english, styles.head]}>{block.english.length > 0 ? <English bits={block.english} /> : '?'}</Text>
+        {link ? <Point name={`→ ${link.to}`} meaning={link.how ?? ''} patternId={link.patternId} isNew={link.isNew} onGrammar={onGrammar} /> : null}
+        {block.rows.map((row, n) => (
+          <Point key={n} name={row.text} meaning={row.meaning} patternId={row.patternId} isNew={row.isNew} onGrammar={onGrammar} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * How the line works, over the card (docs/songs.md 11.10): the line and its English, the same phrases in the order English
+ * has them, then each phrase with what it belongs to and the endings that make it so. What a word means is a tap on the
+ * line away, so it is not here.
+ */
+export function BreakdownSheet({ pieces, text, translation, machine, credit, lesson, onGrammar, onClose, bottomInset, reduceMotion }: BreakdownSheetProps) {
+  const { blocks, order } = useMemo(() => lineBreakdown(pieces, lesson, translation), [pieces, lesson, translation]);
+  const url = credit?.url;
   return (
     <Sheet title="Breakdown" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <Text style={styles.line}>{text}</Text>
         {translation ? (
-          <Text style={styles.english}>
-            {machine ? <Text style={styles.machine}>✦ </Text> : null}
+          <Text style={styles.translation}>
+            {machine ? <Text style={styles.isNew}>✦ </Text> : null}
             {translation}
           </Text>
         ) : null}
-        {rows === null ? <ActivityIndicator color={R.textSecondary} accessibilityLabel="Loading" /> : null}
-        {rows?.length === 0 && grammar.length === 0 ? <Text style={styles.meaning}>Nothing to take apart here</Text> : null}
-        {rows?.map(({ phrase, pieces, nested }, n) => (
-          <View
-            key={n}
-            style={[styles.phrase, nested && styles.nested]}
-            accessible
-            accessibilityLabel={`${phrase.text}: ${phrase.label}${phrase.english ? `, ${phrase.english}` : ''}`}
-          >
-            <PhraseWords pieces={pieces} />
-            <View style={styles.about}>
-              {phrase.english ? <Text style={styles.gloss}>{phrase.english}</Text> : null}
-              <Text style={[styles.role, { color: roleColor(phrase.role) }]}>{phrase.label}</Text>
-            </View>
-          </View>
-        ))}
-        {grammar.length > 0 ? (
-          <>
-            <Text style={styles.section} accessibilityRole="header">
-              Grammar
-            </Text>
-            {grammar.map((point) => (
-              <Pressable
-                key={point.id}
-                onPress={() => onGrammar(point.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`${point.title}, ${point.meaning}${point.isNew ? ', new' : ''}`}
-                style={({ pressed }) => [styles.point, pressed && SHARED.pressed]}
-              >
-                <View style={styles.pointText}>
-                  <Text style={styles.pointTitle}>
-                    {point.title}
-                    {point.isNew ? <Text style={styles.isNew}> · new</Text> : null}
+        {order.length > 0 ? (
+          <View style={styles.order}>
+            <Text style={styles.caption}>In English order</Text>
+            {order.map((clause, n) => (
+              <View key={n} style={styles.clause} accessible accessibilityLabel={clause.map(plainText).join(', ')}>
+                {clause.map((bits, k) => (
+                  <Text key={k} style={[styles.chunk, styles.english]}>
+                    <English bits={bits} />
                   </Text>
-                  <Text style={styles.meaning} numberOfLines={2}>
-                    {point.meaning}
-                  </Text>
-                </View>
-                <ChevronRight size={IconSize.sm} color={R.textSecondary} />
-              </Pressable>
+                ))}
+              </View>
             ))}
-          </>
+            <Text style={[styles.caption, styles.second]}>In Japanese order</Text>
+          </View>
+        ) : null}
+        {blocks.map((block, n) => (
+          <Block key={n} block={block} onGrammar={onGrammar} />
+        ))}
+        {translation && credit ? (
+          <Pressable
+            onPress={() => {
+              if (url) void Linking.openURL(url).catch(() => undefined);
+            }}
+            disabled={!url}
+            accessibilityRole={url ? 'link' : 'text'}
+            style={({ pressed }) => [styles.credit, pressed && SHARED.pressed]}
+          >
+            <Text style={styles.creditText}>{credit.label}</Text>
+          </Pressable>
         ) : null}
       </ScrollView>
     </Sheet>
@@ -160,35 +170,65 @@ export function BreakdownSheet({ text, translation, machine, grammar, onGrammar,
 
 const styles = StyleSheet.create({
   content: {
-    gap: Spacing.sm,
     paddingBottom: Spacing.sm,
   },
-  english: {
-    marginBottom: Spacing.xs,
+  line: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.lg,
+    lineHeight: 26,
+    color: R.text,
+  },
+  translation: {
+    marginTop: Spacing.xs,
     fontFamily: Fonts.ui,
     fontSize: Type.md,
     lineHeight: 21,
-    color: R.text,
+    color: R.textSecondary,
   },
-  machine: {
-    color: R.amberText,
+  order: {
+    marginTop: Spacing.md,
   },
-  phrase: {
+  caption: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.xs,
+    lineHeight: 16,
+    color: R.textSecondary,
+  },
+  second: {
+    marginTop: Spacing.md,
+  },
+  clause: {
+    marginTop: Spacing.xs,
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.md,
-    paddingVertical: Spacing.xs,
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
   },
-  nested: {
-    paddingLeft: Spacing.sm,
-    borderLeftWidth: 2,
-    borderLeftColor: R.amberText,
+  chunk: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+    backgroundColor: Tint.chunk,
+  },
+  block: {
+    flexDirection: 'row',
+    gap: Spacing.md,
+    marginTop: Spacing.sm,
+    paddingTop: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Scrim.hairline,
+  },
+  left: {
+    width: '38%',
+  },
+  right: {
+    flex: 1,
+    justifyContent: 'flex-end',
   },
   words: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'flex-end',
-    width: '42%',
   },
   unit: {
     alignItems: 'center',
@@ -199,58 +239,52 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     color: R.textSecondary,
   },
-  word: {
+  phrase: {
     fontFamily: Fonts.uiBold,
     fontSize: Type.lg,
     lineHeight: 26,
     color: R.text,
   },
-  about: {
-    flex: 1,
+  glue: {
+    color: R.indigoText,
   },
-  gloss: {
-    fontFamily: Fonts.ui,
+  isNew: {
+    color: R.amberText,
+  },
+  english: {
+    fontFamily: Fonts.uiBold,
     fontSize: Type.md,
     lineHeight: 21,
     color: R.text,
   },
-  role: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-    lineHeight: 18,
+  head: {
+    paddingVertical: Spacing.xs,
   },
-  meaning: {
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    minHeight: 32,
+  },
+  point: {
+    flex: 1,
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
     lineHeight: 18,
     color: R.textSecondary,
   },
-  section: {
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Scrim.hairline,
+  name: {
     fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
     color: R.text,
   },
-  point: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    minHeight: 48,
-    borderRadius: Radius.sm,
+  credit: {
+    minHeight: 44,
+    marginTop: Spacing.sm,
+    justifyContent: 'center',
   },
-  pointText: {
-    flex: 1,
-  },
-  pointTitle: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    lineHeight: 21,
-    color: R.indigoText,
-  },
-  isNew: {
-    color: R.amberText,
+  creditText: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.xs,
+    color: R.textSecondary,
   },
 });

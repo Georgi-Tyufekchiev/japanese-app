@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Spacing, Type } from '@/constants/theme';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { knowledgeOf, type FeedLine, type FuriganaPart, type Knowledge, type SongPiece } from '@/utils/reelsFeed';
+import { isTappable } from '@/utils/reelsGrammar';
 import { isAnswerPiece } from '@/utils/reelsQuiz';
 import { lineClusters, pieceWindows, SWEEP_DIM } from '@/utils/reelsView';
 
-import { UnderlineBar } from './LyricLine';
+import { sungSize, UnderlineBar, type MeasurableNode, type WordTap } from './LyricLine';
 import { LYRIC_SHADOW, R, TEXT_SHADOW, Tint } from './palette';
 
 /**
@@ -31,12 +32,18 @@ interface AnswerLineProps {
   knowledge: Knowledge;
   furigana: boolean;
   fontSize: number;
+  /** The piece whose word is open in the panel. */
+  picked?: number | null;
+  /** The other words of the line can be tapped as on a line card; the one that is asked cannot. */
+  onWordPress?: (tap: WordTap) => void;
 }
 
 const partsOf = (piece: SongPiece): FuriganaPart[] => (piece.furigana.length > 0 ? piece.furigana : [{ text: piece.surface, reading: null }]);
 
-/** The letters of a piece with their readings over them (a row of readings is kept when `reserve`, so all pieces stand level). */
-function Glyphs({ piece, readings, reserve, fontSize, color, shadow }: { piece: SongPiece; readings: boolean; reserve: boolean; fontSize: number; color: string; shadow: object }) {
+/** The letters of a piece with their readings over them (only a word with a reading has their row; the pieces stand on their letters). */
+function Glyphs({ piece, readings, fontSize: lineSize, color, shadow }: { piece: SongPiece; readings: boolean; fontSize: number; color: string; shadow: object }) {
+  const fontSize = sungSize(piece, lineSize);
+  const reserve = readings && partsOf(piece).some((part) => part.reading);
   const readingSize = Math.max(Type.xs, Math.round(fontSize * 0.42));
   return (
     <View style={styles.units}>
@@ -44,7 +51,7 @@ function Glyphs({ piece, readings, reserve, fontSize, color, shadow }: { piece: 
         <View key={n} style={styles.unit}>
           {reserve ? (
             <Text maxFontSizeMultiplier={1.2} style={[styles.reading, { fontSize: readingSize, lineHeight: Math.round(readingSize * 1.3) }]}>
-              {readings && part.reading ? part.reading : ' '}
+              {part.reading ?? ' '}
             </Text>
           ) : null}
           <Text maxFontSizeMultiplier={1.2} style={[styles.base, shadow, { color, fontSize, lineHeight: Math.round(fontSize * 1.3) }]}>
@@ -63,29 +70,45 @@ function Lit({ sweep, start, end, from, children }: { sweep: Animated.Value | nu
   return <Animated.View style={[styles.piece, { opacity }]}>{children}</Animated.View>;
 }
 
-export function AnswerLine({ pieces, parts, answer, mode, hint, sweep, knowledge, furigana, fontSize }: AnswerLineProps) {
+export function AnswerLine({ pieces, parts, answer, mode, hint, sweep, knowledge, furigana, fontSize, picked = null, onWordPress }: AnswerLineProps) {
+  const nodes = useRef(new Map<number, MeasurableNode | null>());
   // The answer's readings show when it does (a meaning question, or the word lit); the others by the learner's setting.
-  const answerReadings = mode === 'highlight' || hint;
-  const reserve = pieces.some((p) => (isAnswerPiece(p, answer) ? answerReadings : furigana) && partsOf(p).some((part) => part.reading));
   const windows = pieceWindows(pieces, parts);
   const bar = <View style={styles.bar} />;
   const drawPiece = (n: number) => {
     const piece = pieces[n];
     const w = windows[n];
     if (!isAnswerPiece(piece, answer)) {
+      const glyphs = (
+        <>
+          <Glyphs piece={piece} readings={furigana} fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
+          {bar}
+        </>
+      );
       return (
         <Lit key={n} sweep={sweep} start={w.start} end={w.end} from={SWEEP_DIM}>
-          <Glyphs piece={piece} readings={furigana} reserve={reserve} fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
-          {bar}
+          {onWordPress && isTappable(piece) ? (
+            <Pressable
+              ref={(ref) => {
+                nodes.current.set(n, ref as unknown as MeasurableNode | null);
+              }}
+              onPress={(event) => onWordPress({ index: n, node: nodes.current.get(n) ?? null, pageX: event.nativeEvent.pageX ?? 0, pageY: event.nativeEvent.pageY ?? 0 })}
+              accessibilityRole="button"
+              accessibilityLabel={piece.surface}
+              style={[styles.tappable, picked === n && styles.picked]}
+            >
+              {glyphs}
+            </Pressable>
+          ) : (
+            glyphs
+          )}
         </Lit>
       );
     }
     const chars = Math.max(1, Array.from(piece.surface).length);
     if (mode === 'blank' && !hint) {
-      const readingSize = Math.max(Type.xs, Math.round(fontSize * 0.42));
       return (
         <View key={n} style={styles.piece} accessible accessibilityLabel="blank">
-          {reserve ? <View style={{ height: Math.round(readingSize * 1.3) }} /> : null}
           <View style={[styles.slot, { width: Math.round((Math.max(2, chars) + 0.4) * fontSize), height: Math.round(fontSize * 1.3) }]} />
           {bar}
         </View>
@@ -94,7 +117,7 @@ export function AnswerLine({ pieces, parts, answer, mode, hint, sweep, knowledge
     if (mode === 'blank') {
       return (
         <Lit key={n} sweep={sweep} start={w.start} end={w.end} from={0.25}>
-          <Glyphs piece={piece} readings reserve={reserve} fontSize={fontSize} color={R.amberText} shadow={LYRIC_SHADOW} />
+          <Glyphs piece={piece} readings fontSize={fontSize} color={R.amberText} shadow={LYRIC_SHADOW} />
           <View style={[styles.bar, styles.barAmber]} />
         </Lit>
       );
@@ -102,7 +125,7 @@ export function AnswerLine({ pieces, parts, answer, mode, hint, sweep, knowledge
     const saved = knowledgeOf(knowledge, piece.wordId as number) === 'learning';
     return (
       <View key={n} style={[styles.piece, styles.highlight, { backgroundColor: saved ? Tint.sage : Tint.amber }]}>
-        <Glyphs piece={piece} readings reserve={reserve} fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
+        <Glyphs piece={piece} readings fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
         <UnderlineBar kind={saved ? 'saved' : 'new'} chars={chars} fontSize={fontSize} />
       </View>
     );
@@ -166,6 +189,13 @@ const styles = StyleSheet.create({
     borderBottomColor: R.amberText,
     borderTopLeftRadius: 8,
     borderTopRightRadius: 8,
+  },
+  tappable: {
+    alignItems: 'center',
+    borderRadius: Radius.sm,
+  },
+  picked: {
+    backgroundColor: Tint.picked,
   },
   highlight: {
     paddingHorizontal: Spacing.xs,

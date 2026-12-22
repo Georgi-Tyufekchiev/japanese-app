@@ -89,7 +89,7 @@ const IRREGULAR: Record<string, [past: string, participle: string]> = {
 
 const VOWEL = /[aeiou]/;
 /** One syllable ending consonant-vowel-consonant doubles its consonant: stop -> stopped, run -> running. */
-const doubles = (verb: string) => /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(verb);
+const doubles = (verb: string) => /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(verb) || /^(?:forget|begin|regret|admit|permit|commit|upset|prefer|refer|occur|control)$/.test(verb);
 
 function regularPast(verb: string): string {
   if (verb.endsWith('e')) return `${verb}d`;

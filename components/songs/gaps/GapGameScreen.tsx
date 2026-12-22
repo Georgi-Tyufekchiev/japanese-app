@@ -7,24 +7,22 @@ import { SquishPressable, useReducedMotion } from '@/components/Motion';
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import {
   getGapLevel,
-  getGapMode,
   getGapSong,
   getGapSound,
   getGapVolume,
   getGapWait,
   getReelsFurigana,
   setGapLevel,
-  setGapMode,
   setGapSong,
 } from '@/services/db/deviceState';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
+import { withFittingGlosses } from '@/services/db/songGlosses';
 import { getBests, listSongs } from '@/services/db/songs';
 import { getSongTranslation } from '@/services/db/songTranslations';
 import { correctStarterNames } from '@/services/songStarter';
 import { prepareSfx, releaseSfx } from '@/services/sfx';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { chooseGaps, type GapLevel } from '@/utils/gapGame';
-import type { GapMode } from '@/utils/gapRound';
 import type { WordKnowledge } from '@/utils/reelsFeed';
 import { START_VOLUME } from '@/utils/youtubeBridge';
 
@@ -32,7 +30,6 @@ import { GapPlay } from './GapPlay';
 import { GapSettingsSheet } from './GapSettingsSheet';
 import { GapStart } from './GapStart';
 import { useGapSettings, type GapSettingsValues } from './gapSettings';
-import { playsWithVideo } from './modes';
 import { R } from './palette';
 
 type Knowledge = ReadonlyMap<number, WordKnowledge>;
@@ -44,7 +41,6 @@ interface Boot {
   translations: ReadonlyMap<number, Readonly<Record<number, string>>>;
   bests: ReadonlyMap<number, number>;
   selectedId: number;
-  mode: GapMode;
   level: GapLevel;
   settings: GapSettingsValues;
 }
@@ -62,15 +58,14 @@ function wordIdsOf(songs: readonly ReelSong[]): number[] {
 }
 
 /** The songs, what the learner knows of their words, the best scores and the settings left from last time. */
-async function loadBoot(songId: number | undefined, picked: { mode?: GapMode; level?: GapLevel }): Promise<Loaded> {
+async function loadBoot(songId: number | undefined, pickedLevel: GapLevel | undefined): Promise<Loaded> {
   await correctStarterNames();
   const all = await listSongs();
   const songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
   if (songs.length === 0) return { status: 'empty' };
-  const [knowledge, bests, storedMode, storedLevel, last, wait, furigana, sound, volume] = await Promise.all([
+  const [knowledge, bests, storedLevel, last, wait, furigana, sound, volume] = await Promise.all([
     getWordKnowledge(wordIdsOf(songs)),
     getBests(songs.map((s) => s.songId)),
-    getGapMode(),
     getGapLevel(),
     getGapSong(),
     getGapWait(),
@@ -86,16 +81,17 @@ async function loadBoot(songId: number | undefined, picked: { mode?: GapMode; le
     if (t && t.source !== 'machine' && Object.keys(t.lines).length > 0) translations.set(s.songId, t.lines);
   });
   const has = (id: number | null | undefined): id is number => id != null && songs.some((s) => s.songId === id);
+  // Each word's meaning as its line uses it, before the gaps are asked by meaning.
+  const fitted = await withFittingGlosses(songs, (s) => translations.get(s.songId));
   const selectedId = has(songId) ? songId : has(last) ? last : songs[0].songId;
-  const mode = picked.mode ?? storedMode;
-  const level = picked.level ?? storedLevel;
-  return { status: 'ready', boot: { songs, knowledge, translations, bests, selectedId, mode, level, settings: { wait, furigana, sound, volume } } };
+  const level = pickedLevel ?? storedLevel;
+  return { status: 'ready', boot: { songs: fitted, knowledge, translations, bests, selectedId, level, settings: { wait, furigana, sound, volume } } };
 }
 
 /** What the Songs tab's Gap game panel is given: it shows the start screen inline and hands Play to the full-screen route. */
 export interface GapEmbedded {
-  /** Play was pressed: the song, mode and level on the start screen. */
-  onPlay: (pick: { songId: number; mode: GapMode; level: GapLevel }) => void;
+  /** Play was pressed: the song and level on the start screen. */
+  onPlay: (pick: { songId: number; level: GapLevel }) => void;
   /** The empty state's button (the Library tab). */
   onAddSongs: () => void;
 }
@@ -103,8 +99,7 @@ export interface GapEmbedded {
 export interface GapGameScreenProps {
   /** The song picked on the start screen (the one last played when omitted). */
   songId?: number;
-  /** The mode and level to start with (the stored ones when omitted). */
-  mode?: GapMode;
+  /** The level to start with (the stored one when omitted). */
   level?: GapLevel;
   /** Start playing at once (the Songs tab's Play opened this screen): leaving the round goes back, not to the start screen. */
   autoPlay?: boolean;
@@ -116,12 +111,12 @@ export interface GapGameScreenProps {
   onBack: () => void;
 }
 
-/** The gap game (docs/songs.md 12): pick a song, a mode and a level, play it over its video (or as text), see the end. */
-export function GapGameScreen({ songId, mode, level, autoPlay = false, embedded, focused, onBack }: GapGameScreenProps) {
+/** The gap game (docs/songs.md 12): pick a song, play it over its video (or as text), see the end. */
+export function GapGameScreen({ songId, level, autoPlay = false, embedded, focused, onBack }: GapGameScreenProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   useEffect(() => {
     let alive = true;
-    loadBoot(songId, { mode, level })
+    loadBoot(songId, level)
       .then((result) => {
         if (alive) setLoaded(result);
       })
@@ -131,7 +126,7 @@ export function GapGameScreen({ songId, mode, level, autoPlay = false, embedded,
     return () => {
       alive = false;
     };
-  }, [songId, mode, level]);
+  }, [songId, level]);
 
   const inTab = !!embedded;
   useEffect(() => {
@@ -167,7 +162,6 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
   const [knowledge, setKnowledge] = useState<Knowledge>(boot.knowledge);
   const [bests, setBests] = useState(boot.bests);
   const [selectedId, setSelectedId] = useState(boot.selectedId);
-  const [mode, setMode] = useState(boot.mode);
   const [level, setLevel] = useState(boot.level);
   const [playing, setPlaying] = useState(autoPlay && !embedded);
   const [sheet, setSheet] = useState(false);
@@ -196,9 +190,6 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
   }, [playing, songs, focused]);
 
   const song = songs.find((s) => s.songId === selectedId) ?? songs[0];
-  const video = playsWithVideo(song);
-  // Listen needs a video: for a song without one the mode shown (and played) is Read; the stored choice stays.
-  const shownMode: GapMode = mode === 'listen' && !video ? 'read' : mode;
   const gaps = useMemo(() => Object.values(chooseGaps(song, knowledge, { level, seed: 1 })).reduce((n, list) => n + list.length, 0), [song, knowledge, level]);
 
   const refreshKnowledge = useCallback(async (): Promise<Knowledge> => {
@@ -211,10 +202,6 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
     setSelectedId(id);
     void setGapSong(id).catch(() => undefined);
   };
-  const pickMode = (next: GapMode) => {
-    setMode(next);
-    void setGapMode(next).catch(() => undefined);
-  };
   const pickLevel = (next: GapLevel) => {
     setLevel(next);
     void setGapLevel(next).catch(() => undefined);
@@ -222,7 +209,7 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
 
   const play = () => {
     if (embedded) {
-      embedded.onPlay({ songId: song.songId, mode: shownMode, level });
+      embedded.onPlay({ songId: song.songId, level });
       return;
     }
     // what the learner knows now (a word kept in Reels since the screen opened) decides the gaps
@@ -241,7 +228,7 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
         translation={boot.translations.get(song.songId) ?? null}
         knowledge={knowledge}
         refreshKnowledge={refreshKnowledge}
-        mode={shownMode}
+        mode="mix"
         level={level}
         settings={settings}
         focused={focused}
@@ -259,12 +246,8 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
         songs={songs}
         selectedId={song.songId}
         bests={bests}
-        mode={shownMode}
-        level={level}
         gaps={gaps}
         onSelect={pickSong}
-        onMode={pickMode}
-        onLevel={pickLevel}
         onPlay={play}
         onSettings={() => setSheet(true)}
         onClose={embedded ? undefined : onBack}
@@ -282,6 +265,8 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
           onSound={settings.setSound}
           onVolume={settings.setVolume}
           onTiming={null}
+          moreGaps={level === 'all'}
+          onMoreGaps={(on) => pickLevel(on ? 'all' : 'one')}
           onClose={() => setSheet(false)}
           bottomInset={insets.bottom}
           reduceMotion={reduceMotion}

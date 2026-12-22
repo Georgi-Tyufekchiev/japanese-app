@@ -4,11 +4,13 @@ import { findPattern, patternsInLine } from '@/utils/grammarPatterns';
 import type { FeedLine, FeedSong, FuriganaPart, SongPiece } from '@/utils/reelsFeed';
 import type { OffsetMark } from '@/utils/songTiming';
 import { lrcOffsetMs } from '@/utils/lrc';
+import { settleReadings } from '@/utils/songReadings';
 import { songLinesFromLrc, type SongLine } from '@/utils/songLines';
 import type { Piece } from '@/utils/sentence';
 
 import { breakDownTexts } from './breakdown';
 import { getDatabaseInfo } from './queries';
+import { SET_PHRASE_PIECES, withSetPhrases, withWholeWords, type SetPhrase } from './setPhrases';
 import { addSong, getSong, listSongs, setSongLines, setSongOffset, setSongOffsetMarks, type Song } from './songs';
 
 /**
@@ -31,7 +33,7 @@ export class SongImportError extends Error {
 }
 
 /** Bump when the way pieces are made from a breakdown changes: stored lines are then made again. */
-const LINES_FORMAT = 3;
+const LINES_FORMAT = 4;
 /** Until this format the lines followed the file's `[offset:…]` tag. */
 const OFFSET_FOLLOWED_UNTIL = 2;
 /** The longest gloss kept on a piece (the prototype's). */
@@ -45,14 +47,18 @@ export async function currentDictVersion(): Promise<string> {
   return `f${LINES_FORMAT}|${info.schema_version ?? '?'}|${info.built_at ?? '?'}`;
 }
 
+/** Words whose first meaning in the dictionary is hardly ever the sung one: 携帯 "carrying", ため "good", ふり "swing". By dictionary spelling. */
+const SUNG_SENSE: Readonly<Record<string, number>> = { 携帯: 1, 為: 1, 振り: 2 };
+
+function wordGloss(word: Word, sense = 0): string | null {
+  const glosses = (word.senses[sense] ?? word.senses[0])?.glosses ?? [];
+  const text = glosses.length > 0 ? glosses.slice(0, 2).join('; ') : word.meaning;
+  return text ? clip(text) : null;
+}
+
 /** The first sense of the matched word (two glosses at most), the grammar meaning for a grammar piece. */
 function glossOf(piece: Piece): string | null {
-  if (piece.kind === 'word') {
-    const { word } = piece.match;
-    const glosses = word.senses[0]?.glosses ?? [];
-    const text = glosses.length > 0 ? glosses.slice(0, 2).join('; ') : word.meaning;
-    return text ? clip(text) : null;
-  }
+  if (piece.kind === 'word') return wordGloss(piece.match.word, piece.match.steps.length === 0 && piece.match.word.reading !== 'ぶり' ? SUNG_SENSE[piece.match.word.word] : 0);
   if (piece.kind === 'grammar') return piece.grammar.meaning ? clip(piece.grammar.meaning) : null;
   return null;
 }
@@ -75,6 +81,8 @@ export function toSongPiece(piece: Piece): SongPiece {
   if (piece.kind === 'word') {
     const { word, steps } = piece.match;
     if (word.conjugation && /^(v|adj)/.test(word.conjugation)) made.predicate = true;
+    if (word.senses[0]?.pos.includes('vt') && !word.senses[0].pos.includes('vi')) made.done = true;
+    if (/^adv/.test(word.senses[0]?.pos[0] ?? '')) made.adverb = true;
     if (steps.length > 0) {
       made.form = steps.join(' · ');
       // a word sung in kana keeps its dictionary form in kana
@@ -92,13 +100,17 @@ function surfaceBase(word: Word): FuriganaPart[] {
   return word.furigana.map((s) => ({ text: s.text, reading: s.reading || null }));
 }
 
-/** A line's pieces, with the grammar patterns found in it marked on the pieces they are at. */
-export function toSongPieces(pieces: readonly Piece[]): SongPiece[] {
+/** A line's pieces, with the grammar patterns and set phrases found in it marked on the pieces they are at. */
+export function toSongPieces(pieces: readonly Piece[], phrases: readonly SetPhrase[] = []): SongPiece[] {
   const made = pieces.map(toSongPiece);
   for (const pattern of patternsInLine(pieces)) {
     for (const at of findPattern(pattern, pieces)) (made[at].patterns ??= []).push(pattern.id);
   }
   made.forEach((piece, i) => explaining(made, piece, i));
+  for (const { first, word, steps } of phrases) {
+    const gloss = wordGloss(word);
+    if (gloss) made[first].phrase = { size: SET_PHRASE_PIECES, base: surfaceBase(word), gloss, ...(steps.length > 0 ? { form: steps.join(' · ') } : {}) };
+  }
   return made;
 }
 
@@ -133,8 +145,8 @@ async function withPieces(lines: readonly SongLine[]): Promise<FeedLine[]> {
   const texts = [...new Set(lines.filter((l) => l.jp).map((l) => l.text))];
   const byText = new Map<string, SongPiece[]>();
   if (texts.length > 0) {
-    const broken = await breakDownTexts(texts);
-    texts.forEach((text, n) => byText.set(text, toSongPieces(broken[n].pieces)));
+    const broken = await withSetPhrases((await withWholeWords((await breakDownTexts(texts)).map((b) => b.pieces))).map(settleReadings));
+    texts.forEach((text, n) => byText.set(text, toSongPieces(broken[n].pieces, broken[n].phrases)));
   }
   return lines.map((line) => ({ ...line, pieces: line.jp ? (byText.get(line.text) ?? []) : [] }));
 }

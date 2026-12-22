@@ -42,6 +42,21 @@ describe('assignFootage', () => {
     expect(assignFootage([...songs, ...songs], FANCAMS, 5).slice(0, 20)).toEqual(assignFootage(songs, FANCAMS, 5));
   });
 
+  it('a clip filmed to the very song comes first, whenever it was not just on', () => {
+    const own = FANCAMS.filter((c) => c.song === 'Marshmallow').map((c) => c.id);
+    for (let seed = 1; seed < 12; seed++) {
+      expect(own).toContain(assignFootage([{ artist: 'MISAMO', title: 'MISAMO - Marshmallow' }], FANCAMS, seed)[0]?.id);
+    }
+  });
+
+  it('a card of a song with a picture of its own takes no clip, and the others go on as if it was not there', () => {
+    const mixed = assignFootage([twice, null, twice, null], FANCAMS, 4);
+    expect(mixed[1]).toBeNull();
+    expect(mixed[3]).toBeNull();
+    expect(mixed[0]).not.toBeNull();
+    expect(mixed[2]?.who).not.toBe(mixed[0]?.who);
+  });
+
   it('a song gets the clips filmed to it more often, a MISAMO song only its own members', () => {
     const own = assignFootage(many({ artist: 'MISAMO', title: 'MISAMO - Marshmallow' }, 60), FANCAMS, 9);
     expect(own.filter((c) => c?.song === 'Marshmallow').length).toBeGreaterThan(15);

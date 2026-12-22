@@ -1,35 +1,26 @@
-import { Check } from 'lucide-react-native';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Animated, Easing, Linking, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, Spacing, Type } from '@/constants/theme';
 import { clipFrame, type FootageClip } from '@/utils/footage';
-import type { FeedCard, Knowledge, LineCard } from '@/utils/reelsFeed';
-import { resultTag, type CardUi } from '@/utils/reelsQuiz';
-import { cardGrammar, lineGrammar } from '@/utils/reelsGrammar';
-import { lineStatus, songTitleOnly, statusParts, videoBand } from '@/utils/reelsView';
+import type { FeedCard, Knowledge, LineCard, SongPiece } from '@/utils/reelsFeed';
+import type { CardUi } from '@/utils/reelsQuiz';
+import { glossLabel, lineStatus, songTitleOnly, statusParts, videoBand } from '@/utils/reelsView';
 
 import { Backdrop, PlayMark, type CardSong } from './CardBackdrop';
-import { GrammarChips } from './GrammarChips';
 import { LyricLine, type WordTap } from './LyricLine';
 import { Pips } from './Pips';
 import { QuestionCardView } from './QuizCards';
-import { HEADER_HEIGHT, R, RAIL_HEIGHT, RAIL_ZONE, Scrim, TEXT_SHADOW, TRANSLATION_TEXT, Tint } from './palette';
+import { HEADER_HEIGHT, R, RAIL_HEIGHT, RAIL_ZONE, Scrim, TEXT_SHADOW, TRANSLATION_TEXT } from './palette';
 import { SHARED } from './shared';
 import { MIN_SLEEVE, Sleeve } from './Sleeve';
 
 export type { CardSong };
 
-/** Where a line's translation came from: the credit under it in Explain, a link when the page is known. */
-export interface TranslationCredit {
-  label: string;
-  url: string | null;
-}
-
 export interface ReelCardProps {
   card: FeedCard;
   song: CardSong;
-  /** The fancam behind this card (Fancam reels); null: the song's own picture. */
+  /** The fancam behind this card ; null: the song's own picture. */
   clip?: FootageClip | null;
   width: number;
   height: number;
@@ -48,10 +39,7 @@ export interface ReelCardProps {
   picked: number | null;
   /** The word panel's height while it is open over this card, else 0: the line moves up out of its way. */
   panelHeight: number;
-  /** The learner's lesson: grammar past it in a word's ending is "new". */
-  lesson: number | null;
   furigana: boolean;
-  explain: boolean;
   fontSize: number;
   /** The karaoke sweep of the current card; null: no sweep. */
   sweep: Animated.Value | null;
@@ -61,12 +49,11 @@ export interface ReelCardProps {
   onNext: () => void;
   onPrevious: () => void;
   onSaveAll: () => void;
-  onExplain: () => void;
   onBreakdown: () => void;
-  /** Opens a grammar pattern's sheet. */
-  onGrammar: (id: string) => void;
   /** What the learner did on this card (the picks of a quiz or Remember card). */
   ui: CardUi;
+  /** The question is answered and its choices have shown which was right: the card is a line now. */
+  opened: boolean;
   /** The question's word, when it is saved: its pips; null when it is not saved. */
   pips: number | null;
   /** The pips of this card's word just filled: they pulse. */
@@ -76,24 +63,6 @@ export interface ReelCardProps {
   translation: string | null;
   /** The translation is Apple's on-device one: an amber ✦ before it, and never on a quiz or Remember card, even opened. */
   machine?: boolean;
-  /** The credit shown with the translation (in Explain); null: not shown. */
-  credit: TranslationCredit | null;
-}
-
-/** What an opened quiz or Remember card says about the answer: a sage tick (right first time) or amber "Again soon". */
-function ResultTag({ tag }: { tag: 'right' | 'again' }) {
-  const right = tag === 'right';
-  return (
-    <View style={[styles.tag, right ? styles.tagRight : styles.tagAgain]} accessible accessibilityLabel={right ? 'Right' : 'Again soon'}>
-      {right ? (
-        <Check size={IconSize.sm} color={R.sageText} strokeWidth={2} />
-      ) : (
-        <Text style={[styles.tagText, { color: R.amberText }]} maxFontSizeMultiplier={1.3}>
-          Again soon
-        </Text>
-      )}
-    </View>
-  );
 }
 
 /** The words move up and back over this long. */
@@ -110,9 +79,9 @@ function useLift(up: boolean, reduceMotion: boolean): Animated.Value {
   return value;
 }
 
-function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | 'again' | null }) {
-  const { card, song, clip, width, height, topInset, bottomInset, voice, picked, panelHeight, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse, translation, credit, machine, lesson } = props;
-  const status = lineStatus(card.line, knowledge, lesson);
+function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiece }) {
+  const { card, song, clip, width, height, topInset, bottomInset, voice, picked, panelHeight, current, revealed, paused, knowledge, furigana, fontSize, sweep, reduceMotion, answer, pips, pulse, translation, machine } = props;
+  const status = lineStatus(card.line, knowledge);
   const parts = statusParts(status);
   const name = `${song.artist ? `${song.artist} · ` : ''}${songTitleOnly(song.artist, song.title)}`;
   const spoken = `${card.line.text}. ${translation ? `${machine ? 'Machine translation: ' : ''}${translation}. ` : ''}${name}. ${parts.map((p) => p.text).join(', ')}`;
@@ -128,7 +97,6 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
   const cover = song.still && !clip && side >= MIN_SLEEVE;
   const band = clip ? clipFrame({ width, height }) : videoBand({ width, height }, topInset + HEADER_HEIGHT, 'line');
   const mark = current && paused && panelHeight === 0;
-  const points = useMemo(() => cardGrammar(lineGrammar(card.line.pieces, lesson)), [card.line.pieces, lesson]);
   const lift = useLift(panelHeight > 0, reduceMotion);
   // The words stop just over the panel, and never go up under the top row.
   const up = Math.max(0, Math.min(panelHeight - captionHeight - bottomInset, bodyTop - topInset - HEADER_HEIGHT));
@@ -142,34 +110,15 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
         return props.onPrevious();
       case 'saveAll':
         return props.onSaveAll();
-      case 'explain':
-        return props.onExplain();
       case 'breakdown':
         return props.onBreakdown();
     }
   };
-  // In Explain the translation sits above the word glosses; otherwise under the line.
   const translationView = translation ? (
-    <View style={[styles.translation, explain && styles.translationAbove]} pointerEvents="box-none">
-      <Text style={styles.translationText} maxFontSizeMultiplier={1.3}>
-        {machine ? <Text style={styles.machineMark}>✦ </Text> : null}
-        {translation}
-      </Text>
-      {credit ? (
-        <Pressable
-          onPress={() => {
-            if (credit.url) void Linking.openURL(credit.url).catch(() => undefined);
-          }}
-          disabled={!credit.url}
-          hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
-          accessibilityRole={credit.url ? 'link' : 'text'}
-        >
-          <Text style={styles.credit} maxFontSizeMultiplier={1.3}>
-            {credit.label}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
+    <Text style={styles.translation} maxFontSizeMultiplier={1.3}>
+      {machine ? <Text style={styles.machineMark}>✦ </Text> : null}
+      {translation}
+    </Text>
   ) : null;
   // Clipped: the poster overhangs the card (it lines up with the oversized video), and unclipped it drew over the
   // neighbouring cards (the next card's letterbox covered the bottom third of this one). QuizCards does the same.
@@ -187,27 +136,27 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
           ) : null}
         </View>
         <Animated.View style={[styles.body, { transform: [{ translateY: rise }] }]} onLayout={onBody} pointerEvents="box-none">
-          {explain ? translationView : null}
           <LyricLine
             pieces={card.line.pieces}
             parts={card.line.parts}
             text={card.line.text}
             knowledge={knowledge}
             furigana={furigana}
-            explain={explain}
             fontSize={fontSize}
             sweep={current ? sweep : null}
             picked={picked}
+            lit={answer}
             onWordPress={props.onWordPress}
           />
-          {explain ? null : translationView}
-          {tag ? (
-            <View style={styles.result}>
-              <ResultTag tag={tag} />
+          {answer ? (
+            <View style={styles.answer}>
+              <Text style={styles.answerText} maxFontSizeMultiplier={1.3}>
+                {answer.surface}  {glossLabel(answer.gloss)}
+              </Text>
               {pips !== null ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} inline /> : null}
             </View>
           ) : null}
-          {card.line.pieces.length > 0 ? <GrammarChips points={points} onBreakdown={props.onBreakdown} onGrammar={props.onGrammar} /> : null}
+          {translationView}
         </Animated.View>
         <View
           style={styles.caption}
@@ -218,7 +167,6 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
             { name: 'next', label: 'Next line' },
             { name: 'previous', label: 'Previous line' },
             { name: 'saveAll', label: 'Save all new words' },
-            { name: 'explain', label: 'Explain word by word' },
             { name: 'breakdown', label: 'Breakdown' },
           ]}
           onAccessibilityAction={onAction}
@@ -228,7 +176,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
           </Text>
           <Text style={SHARED.captionSub} maxFontSizeMultiplier={1.3}>
             {parts.map((part, n) => (
-              <Text key={part.tone} style={part.tone === 'new' || part.tone === 'ending' ? styles.toneNew : styles.toneSaved}>
+              <Text key={part.tone} style={part.tone === 'new' ? styles.toneNew : styles.toneSaved}>
                 {n > 0 ? ' · ' : ''}
                 {part.text}
               </Text>
@@ -246,11 +194,11 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
   );
 }
 
-/** An answered quiz or Remember card opens as a full line card: every word can be tapped, Explain and Replay work. */
+/** An answered quiz or Remember card opens as a full line card: every word can be tapped, Breakdown and Replay work. */
 function OpenedCardView(props: ReelCardProps & { card: Exclude<FeedCard, LineCard> }) {
   const { card } = props;
   const line = useMemo<LineCard>(() => ({ type: 'line', slug: card.slug, line: card.line, key: card.key }), [card]);
-  return <LineCardView {...props} card={line} tag={resultTag(props.ui)} />;
+  return <LineCardView {...props} card={line} answer={card.answerPiece} />;
 }
 
 /** One card of the feed: a line, a quiz ("Which word did you hear?" / "What does this mean?") or a Remember card. */
@@ -258,8 +206,8 @@ export const ReelCard = memo(function ReelCard(props: ReelCardProps) {
   const card = props.card;
   if (card.type === 'line') return <LineCardView {...props} card={card} />;
   // A machine translation is never shown on a quiz or Remember card (docs/songs.md 14), even once it is open.
-  const shown = props.machine && props.translation ? { ...props, translation: null, credit: null } : props;
-  if (props.ui.open) return <OpenedCardView {...shown} card={card} />;
+  const shown = props.machine && props.translation ? { ...props, translation: null } : props;
+  if (props.opened) return <OpenedCardView {...shown} card={card} />;
   return <QuestionCardView {...shown} card={card} />;
 });
 
@@ -306,14 +254,6 @@ const styles = StyleSheet.create({
   },
   translation: {
     marginTop: Spacing.sm,
-    alignItems: 'flex-start',
-    gap: 2,
-  },
-  translationAbove: {
-    marginTop: 0,
-    marginBottom: Spacing.sm,
-  },
-  translationText: {
     fontFamily: Fonts.ui,
     fontSize: Type.md,
     lineHeight: 21,
@@ -323,36 +263,19 @@ const styles = StyleSheet.create({
   machineMark: {
     color: R.amberText,
   },
-  credit: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-    color: R.textSecondary,
-    ...TEXT_SHADOW,
-  },
-  result: {
+  /** The word a quiz asked, with its meaning: over the line's English. */
+  answer: {
     marginTop: Spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
   },
-  tag: {
-    minHeight: 28,
-    paddingHorizontal: Spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-  },
-  tagRight: {
-    borderColor: R.sageText,
-    backgroundColor: Tint.sage,
-  },
-  tagAgain: {
-    borderColor: R.amberText,
-    backgroundColor: Tint.amber,
-  },
-  tagText: {
+  answerText: {
+    flexShrink: 1,
     fontFamily: Fonts.uiBold,
-    fontSize: Type.sm,
+    fontSize: Type.md,
+    lineHeight: 21,
+    color: R.text,
+    ...TEXT_SHADOW,
   },
 });

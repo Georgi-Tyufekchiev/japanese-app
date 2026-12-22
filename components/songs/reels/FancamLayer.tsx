@@ -17,6 +17,8 @@ const RESTART_MS = 350;
 interface FancamLayerProps {
   /** The clip of the card on screen. */
   clipId: string;
+  /** False on a card with a picture of its own: the page waits behind it. */
+  visible: boolean;
   /** False while the learner has paused, or something is over the screen. */
   playing: boolean;
   /** Round and round; once under Reduce Motion. */
@@ -29,8 +31,8 @@ interface FancamLayerProps {
   onFailed: (clipId: string, all: boolean) => void;
 }
 
-/** The silent vertical clip behind the cards of Fancam reels (docs/songs.md 11.9); the song's sound comes from the reels' own player. */
-export function FancamLayer({ clipId, playing, loop, width, height, onShown, onFailed }: FancamLayerProps) {
+/** The silent vertical clip behind the cards of a song that has only its album cover (docs/songs.md 11.9); the song's sound comes from the reels' own player. */
+export function FancamLayer({ clipId, visible, playing, loop, width, height, onShown, onFailed }: FancamLayerProps) {
   const player = useRef<YouTubePlayerHandle>(null);
   const [firstId] = useState(clipId);
   /** What the player has now, and how far it is; a clip that comes back goes on where it was. */
@@ -47,6 +49,14 @@ export function FancamLayer({ clipId, playing, loop, width, height, onShown, onF
     now.current.shown = false;
   };
 
+  /** Plays on from where it is. Loaded anew, not resumed: a video that goes on after a pause shows YouTube's title bar and marks for seconds. */
+  const goOn = () => {
+    const at = now.current;
+    at.fromMs = at.ms;
+    at.started = false;
+    player.current?.load(at.id, at.ms / 1000);
+  };
+
   useEffect(() => {
     if (timer.current) clearTimeout(timer.current);
     if (now.current.id !== clipId) {
@@ -60,8 +70,7 @@ export function FancamLayer({ clipId, playing, loop, width, height, onShown, onF
     }
     now.current.restarts = 0;
     if (playing) {
-      now.current.fromMs = now.current.ms;
-      player.current?.play();
+      goOn();
     } else {
       hide();
       now.current.started = false;
@@ -95,9 +104,12 @@ export function FancamLayer({ clipId, playing, loop, width, height, onShown, onF
     else if (state === 'ended') again();
     else if (state === 'paused' && at.started && wants.current.playing && at.restarts < RESTARTS) {
       at.restarts += 1;
+      hide();
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
-        if (wants.current.playing) player.current?.play();
+        if (!wants.current.playing) return;
+        goOn();
+        now.current.started = true; // held again before it plays: that counts too
       }, RESTART_MS);
     } else if (state === 'paused') hide();
   };
@@ -118,7 +130,7 @@ export function FancamLayer({ clipId, playing, loop, width, height, onShown, onF
 
   const frame = clipFrame({ width, height });
   return (
-    <View style={[StyleSheet.absoluteFill, styles.layer]} pointerEvents="none">
+    <View style={[StyleSheet.absoluteFill, styles.layer, !visible && styles.waiting]} pointerEvents="none">
       <YouTubePlayer
         ref={player}
         videoId={firstId}
@@ -145,6 +157,9 @@ export function FancamLayer({ clipId, playing, loop, width, height, onShown, onF
 }
 
 const styles = StyleSheet.create({
+  waiting: {
+    opacity: 0,
+  },
   layer: {
     overflow: 'hidden',
     backgroundColor: R.background,

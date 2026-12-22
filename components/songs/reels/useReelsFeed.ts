@@ -17,7 +17,7 @@ import {
   type FeedSession,
 } from '@/utils/reelsSession';
 
-import { videoSlugs, type Boot } from './reelsBoot';
+import { NO_HEARING, videoSlugs, type Boot } from './reelsBoot';
 import type { ReelsWords } from './useReelsWords';
 import type { SongTiming } from './useSongTiming';
 
@@ -59,11 +59,8 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
     setCards(next.cards);
   };
 
-  /** The songs new cards may ask by ear. */
-  const hearingSlugs = (): string[] => videoSlugs(songs).filter((slug) => !timing.unsureOf(songBySlug.get(slug) as ReelSong));
-
   const appendMore = () => {
-    const next = moreCards(session.current, { knowledge: words.knownNow(), video: videoSlugs(songs), hearing: hearingSlugs(), savedFrom: words.savedFromNow() });
+    const next = moreCards(session.current, { knowledge: words.knownNow(), video: videoSlugs(songs), hearing: NO_HEARING, savedFrom: words.savedFromNow() });
     if (next.cards.length === session.current.cards.length) return;
     keep(next);
   };

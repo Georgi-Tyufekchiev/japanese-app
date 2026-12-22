@@ -33,8 +33,8 @@ jest.mock('expo-router', () => {
 jest.mock('@/components/songs/gaps/GapGameScreen', () => {
   const { Pressable, Text } = jest.requireActual('react-native') as typeof import('react-native');
   return {
-    GapGameScreen: ({ embedded }: { embedded: { onPlay: (pick: { songId: number; mode: string; level: string }) => void } }) => (
-      <Pressable accessibilityRole="button" accessibilityLabel="Play" onPress={() => embedded.onPlay({ songId: 2, mode: 'mix', level: 'all' })}>
+    GapGameScreen: ({ embedded }: { embedded: { onPlay: (pick: { songId: number; level: string }) => void } }) => (
+      <Pressable accessibilityRole="button" accessibilityLabel="Play" onPress={() => embedded.onPlay({ songId: 2, level: 'all' })}>
         <Text>Gap start</Text>
       </Pressable>
     ),
@@ -60,6 +60,7 @@ jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), songsWithGaps: jest.fn(() => Promise.resolve(new Set())), getSongTranslation: jest.fn() }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
 jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn(), listTranslationOptions: jest.fn(), pasteTranslationForSong: jest.fn() }));
+jest.mock('@/services/songBatch', () => ({ ...jest.requireActual('@/services/songBatch'), findTranslations: jest.fn() }));
 jest.mock('@/services/songStarter', () => ({ loadStarter: jest.fn(), correctStarterNames: jest.fn(() => Promise.resolve()) }));
 
 const songsDb = jest.requireMock('@/services/db/songs') as { listSongs: jest.Mock };
@@ -67,6 +68,7 @@ const imports = jest.requireMock('@/services/db/songImport') as { loadReelSong: 
 const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
 const states = jest.requireMock('@/services/db/wordStates') as { getWordKnowledge: jest.Mock };
 const stored = jest.requireMock('@/services/db/songTranslations') as Record<'songsWithTranslation' | 'songsWithMachineTranslation', jest.Mock>;
+const batch = jest.requireMock('@/services/songBatch') as { findTranslations: jest.Mock };
 const starterModule = jest.requireMock('@/services/songStarter') as { loadStarter: jest.Mock };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -150,6 +152,7 @@ beforeEach(() => {
   states.getWordKnowledge.mockReset().mockResolvedValue(new Map());
   stored.songsWithTranslation.mockReset().mockResolvedValue(new Set());
   stored.songsWithMachineTranslation.mockReset().mockResolvedValue(new Set());
+  batch.findTranslations.mockReset();
   starterModule.loadStarter.mockReset().mockReturnValue(starter);
 });
 
@@ -175,19 +178,26 @@ describe('Songs tab', () => {
     expect(texts(root)).toEqual(expect.arrayContaining(['Play reels', '2 songs · 2 saved words', 'Candy Pop', 'Tokyo Night']));
     await press(root, 'Play reels, 2 songs, 2 saved words');
     expect(mockPush).toHaveBeenLastCalledWith('/reels');
-    // Candy Pop has a moving video and Yuki has no fancams
-    expect(texts(root)).not.toContain('Fancam reels');
     await press(root, 'Candy Pop, TWICE');
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: '1' } });
     await press(root, 'Tokyo Night, Yuki, No video');
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: '2' } });
   });
 
-  it('Fancam reels: a card of its own once a TWICE song has no moving video', async () => {
-    songsDb.listSongs.mockResolvedValue([song({ videoId: null }), song({ id: 2, lrclibId: 11, title: 'Tokyo Night', artist: 'Yuki', videoId: null })]);
+  it('Reels: Find translations looks for the songs with no English, says how it went and goes away', async () => {
+    stored.songsWithTranslation.mockResolvedValueOnce(new Set([1])).mockResolvedValue(new Set([1, 2]));
+    batch.findTranslations.mockResolvedValue({ done: 1, found: 1, busy: false, offline: false, machineNotDownloaded: false });
     const root = await mount();
-    await press(root, 'Fancam reels, experiment, 1 song');
-    expect(mockPush).toHaveBeenLastCalledWith('/fancam-reels');
+    await press(root, 'Find translations, 1 song');
+    await settle();
+    expect(batch.findTranslations.mock.calls[0][0]).toEqual([2]);
+    expect(texts(root)).not.toContain('Find translations');
+  });
+
+  it('Reels: no Find translations when every song has its English', async () => {
+    stored.songsWithTranslation.mockResolvedValue(new Set([1, 2]));
+    const root = await mount();
+    expect(texts(root)).not.toContain('Find translations');
   });
 
   it('a long list: albums stand closed, one opens and closes, in the Library as well, and a search finds a song', async () => {
@@ -226,11 +236,11 @@ describe('Songs tab', () => {
     expect(texts(root)).toContain('Add a song');
   });
 
-  it('Gap game: Play opens the full-screen route with the song, mode and level', async () => {
+  it('Gap game: Play opens the full-screen route with the song and level', async () => {
     const root = await mount();
     await press(root, 'Gap game');
     await press(root, 'Play');
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/gaps', params: { songId: '2', mode: 'mix', level: 'all', play: '1' } });
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/gaps', params: { songId: '2', level: 'all', play: '1' } });
   });
 
   it('Library: Add a song and Add albums, without the Play reels and Gap game buttons', async () => {
