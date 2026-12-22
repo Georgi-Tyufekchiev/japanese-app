@@ -12,6 +12,7 @@ and Today leads with the learner's lesson.
 ## 1. The map
 
 Five tabs (`app/(tabs)/_layout.tsx`, `expo-router/js-tabs`, Lucide icons): **Today · Lessons · Kanji · Words · Review**.
+(Since 21 December 2026 there is a sixth, **Songs**, between Words and Review: docs/songs.md 15.)
 Settings is a page in the root stack (`app/settings.tsx`, the gear in Today's header, same URL as before). Sessions,
 drills, writing and the journey are full-screen pages in the root stack (`app/_layout.tsx`), so the tab bar is never
 beside the writing canvas.

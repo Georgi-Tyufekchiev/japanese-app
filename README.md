@@ -23,7 +23,7 @@ Onigi Reader is a WXT / React extension in [`reader/`](reader/) that runs KanjiA
   English → Japanese cards can be answered aloud. Words come from My words (picked, imported from Shirabe Jisho, or read
   from a photo of a lesson's word table); the app adds none by itself.
 - **Dictionary.** The 2,780 Jōyō and Jinmeiyō kanji with readings, stroke order, radicals and lookalikes, and about
-  103,000 JMdict words with furigana, example sentences, pitch accent, synonyms and antonyms. Search accepts kanji, kana,
+  134,000 JMdict words with furigana, example sentences, pitch accent, synonyms and antonyms. Search accepts kanji, kana,
   romaji and English.
 - **Grammar and lessons.** One page per Minna no Nihongo lesson (its grammar, words, your kanji and saved lines, and your
   own notes). Grammar patterns from N5 to N3 with short reminders and furigana on every kanji, plus reference pages for
@@ -32,8 +32,12 @@ Onigi Reader is a WXT / React extension in [`reader/`](reader/) that runs KanjiA
   conjugations step by step (食べられなかった → 食べる → potential → negative → past), explains the particles and adds
   furigana. There is no machine learning: every split is scored against the dictionary and an example corpus, so it is
   fast, repeatable and offline.
-- **Practice and the rest.** A shuffled practice session of six formats, lists (including course lists and a 1,500-word
-  core vocabulary), notes on any kanji or word, a streak, and Home Screen and Lock Screen widgets. Tama the cat (with
+- **Songs.** Add songs you like (lyrics from [LRCLIB](https://lrclib.net), the video from a YouTube link). Reels plays
+  them line by line over the video: tap a word for its meaning, or save it. The gap game asks for the missing word. Songs
+  stay on the device.
+- **Practice and the rest.** A shuffled practice session of six formats, number listening, lists (including course lists
+  and a 1,500-word core vocabulary), notes on any kanji or word, a Stats page, a streak, and Home Screen and Lock Screen
+  widgets, with a sentence and a lyric of the day. Tama the cat (with
   Yuki, a Shiba) walks the Tōkaidō road, one station per study day, and sends Hiroshige's prints home as postcards.
 
 ## Onigi Reader (the PC)
