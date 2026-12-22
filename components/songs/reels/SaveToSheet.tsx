@@ -21,7 +21,7 @@ interface SaveToSheetProps {
   reduceMotion: boolean;
 }
 
-/** Where the bubble's Save and Save all put a word (docs/songs.md 11.5). */
+/** Where the word panel's Save and Save all put a word (docs/songs.md 11.5). */
 export function SaveToSheet({ selected, songListId, onPick, onClose, bottomInset, reduceMotion }: SaveToSheetProps) {
   const [lists, setLists] = useState<CustomList[]>([]);
   useEffect(() => {

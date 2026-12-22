@@ -50,7 +50,7 @@ jest.mock('@/services/db/songImport', () => ({
   },
 }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
-jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), getSongTranslation: jest.fn(), deleteSongTranslation: jest.fn() }));
+jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), songsWithGaps: jest.fn(() => Promise.resolve(new Set())), getSongTranslation: jest.fn(), deleteSongTranslation: jest.fn() }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
 jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn(), listTranslationOptions: jest.fn(), pasteTranslationForSong: jest.fn() }));
 jest.mock('@/services/songStarter', () => ({ loadStarter: jest.fn(), correctStarterNames: jest.fn(() => Promise.resolve()) }));
@@ -101,7 +101,7 @@ const song = (over: Partial<Song>): Song => ({
   linesJson: null,
   dictVersion: null,
   videoId: 'dQw4w9WgXcQ',
-  offsetMs: null,
+  offsetMs: null, offsetMarks: [],
   listId: null,
   addedAt: '2026-12-21T00:00:00.000Z',
   ...over,
@@ -249,7 +249,7 @@ describe('Songs: machine translations', () => {
     const root = await mount();
     expect(texts(root)).toEqual(expect.arrayContaining(['0 new words · EN', ' ✦']));
     expect(button(root, 'Candy Pop, TWICE, 0 new words, English machine translation')).toBeDefined();
-    expect(button(root, 'Find translations, 1 without')).toBeDefined();
+    expect(button(root, 'Find translations, 1 song')).toBeDefined();
   });
 
   async function openSheet() {
@@ -404,11 +404,11 @@ describe('Songs: Find translations for all', () => {
   it('goes song by song with 3 s between them and shows 1 / 3, 2 / 3, 3 / 3', async () => {
     songs.listSongs.mockResolvedValue(three());
     const root = await mount();
-    expect(button(root, 'Find translations, 3 without')).toBeDefined();
+    expect(button(root, 'Find translations, 3 songs')).toBeDefined();
     jest.useFakeTimers();
     translation.fetchTranslationForSong.mockResolvedValue(ok(5, 5));
     await act(async () => {
-      button(root, 'Find translations, 3 without').props.onClick(CLICK);
+      button(root, 'Find translations, 3 songs').props.onClick(CLICK);
       await jest.advanceTimersByTimeAsync(0);
     });
     expect(translation.fetchTranslationForSong.mock.calls).toEqual([[1]]);
@@ -430,7 +430,7 @@ describe('Songs: Find translations for all', () => {
     jest.useFakeTimers();
     translation.fetchTranslationForSong.mockResolvedValueOnce(ok(5, 5)).mockResolvedValueOnce({ status: 'bad-response' });
     await act(async () => {
-      button(root, 'Find translations, 3 without').props.onClick(CLICK);
+      button(root, 'Find translations, 3 songs').props.onClick(CLICK);
       await jest.advanceTimersByTimeAsync(0);
     });
     await flushTimers(3000);
@@ -439,7 +439,7 @@ describe('Songs: Find translations for all', () => {
     const note = all(root, (n) => n.props.accessibilityLiveRegion === 'polite' && texts(n).includes('LyricsTranslate is busy — try again later'))[0];
     expect(note).toBeDefined();
     expect(JSON.stringify(note.props.style)).toMatch(AMBER);
-    expect(button(root, 'Find translations, 3 without')).toBeDefined(); // the button is back
+    expect(button(root, 'Find translations, 3 songs')).toBeDefined(); // the button is back
   });
 
   it('Stop ends the loop after the song it is on', async () => {
@@ -448,7 +448,7 @@ describe('Songs: Find translations for all', () => {
     jest.useFakeTimers();
     translation.fetchTranslationForSong.mockResolvedValue(ok(5, 5));
     await act(async () => {
-      button(root, 'Find translations, 3 without').props.onClick(CLICK);
+      button(root, 'Find translations, 3 songs').props.onClick(CLICK);
       await jest.advanceTimersByTimeAsync(0);
     });
     await act(async () => button(root, 'Stop, 1 / 3').props.onClick(CLICK));
@@ -465,17 +465,17 @@ describe('Songs: Add TWICE albums', () => {
         title: 'Invented Album One',
         year: 2021,
         tracks: [
-          { n: 1, artist: 'TWICE', title: 'Alpha', lrclibId: 101, synced: true, durationSec: 200, videoId: 'aaaaaaaaaaa', videoKind: 'mv', ltEnglish: 1, cclPostId: null, alsoOn: [], note: '' },
-          { n: 2, artist: 'TWICE', title: 'Beta', lrclibId: 102, synced: true, durationSec: 200, videoId: null, videoKind: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
-          { n: 3, artist: 'TWICE', title: 'Gamma', lrclibId: null, synced: false, durationSec: 0, videoId: null, videoKind: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+          { n: 1, artist: 'TWICE', title: 'Alpha', lrclibId: 101, synced: true, durationSec: 200, videoId: 'aaaaaaaaaaa', videoKind: 'mv', videoDurationSec: 0, ltPath: null, ltEnglish: 1, cclPostId: null, alsoOn: [], note: '' },
+          { n: 2, artist: 'TWICE', title: 'Beta', lrclibId: 102, synced: true, durationSec: 200, videoId: null, videoKind: null, videoDurationSec: 0, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+          { n: 3, artist: 'TWICE', title: 'Gamma', lrclibId: null, synced: false, durationSec: 0, videoId: null, videoKind: null, videoDurationSec: 0, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
         ],
       },
       {
         title: 'Invented Album Two',
         year: 2022,
         tracks: [
-          { n: 1, artist: 'TWICE', title: 'Delta', lrclibId: 201, synced: true, durationSec: 200, videoId: null, videoKind: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
-          { n: 2, artist: 'TWICE', title: 'Epsilon', lrclibId: 202, synced: true, durationSec: 200, videoId: null, videoKind: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+          { n: 1, artist: 'TWICE', title: 'Delta', lrclibId: 201, synced: true, durationSec: 200, videoId: null, videoKind: null, videoDurationSec: 0, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
+          { n: 2, artist: 'TWICE', title: 'Epsilon', lrclibId: 202, synced: true, durationSec: 200, videoId: null, videoKind: null, videoDurationSec: 0, ltPath: null, ltEnglish: 0, cclPostId: null, alsoOn: [], note: '' },
         ],
       },
     ],

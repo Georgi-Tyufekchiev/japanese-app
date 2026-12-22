@@ -2,6 +2,7 @@ import { songLinesFromLrc } from './songLines';
 import { normaliseForMatch } from './lyricTranslation';
 import type { Piece } from './sentence';
 import { dailyRotation } from './today';
+import { PHRASE_LINES, phraseTranslation } from './reelsPhrases';
 
 /**
  * Sentence of the day and Lyric of the day (docs/widgets.md, last section): pure parts. The picks, the marked word in
@@ -207,13 +208,30 @@ export function lineTranslation(
   if (!translation) return null;
   const by = translationCredit(translation.source);
   if (!by) return null;
+  // Every line of a phrase needs its English: half of it would pass for the whole.
+  const best = nearestPhrase(songLines, text, startMs, (found) => found.every((l) => (translation.lines[l.i] ?? '').trim() !== ''));
+  const english = best ? phraseTranslation({ i: best[0].i, until: best[best.length - 1].i }, translation.lines) : null;
+  return english ? { text: english, by } : null;
+}
+
+/** The song's lines a saved line is made of (one, or a Reels phrase of two or three); of repeats the ones nearest `startMs`. */
+function nearestPhrase(songLines: readonly MatchLine[], text: string, startMs: number | null, ok: (found: readonly MatchLine[]) => boolean = () => true): MatchLine[] | null {
   const key = normaliseForMatch(text);
   if (!key) return null;
-  const hits = songLines.filter((l) => normaliseForMatch(l.text) === key && (translation.lines[l.i] ?? '').trim() !== '');
+  const hits: MatchLine[][] = [];
+  songLines.forEach((_, n) => {
+    let joined = '';
+    for (let count = 1; count <= PHRASE_LINES && n + count <= songLines.length; count++) {
+      joined += normaliseForMatch(songLines[n + count - 1].text);
+      if (joined !== key) continue;
+      const found = songLines.slice(n, n + count);
+      if (ok(found)) hits.push(found);
+      break;
+    }
+  });
   if (hits.length === 0) return null;
-  const nearest = (l: MatchLine) => (startMs === null || l.tMs === null ? 0 : Math.abs(l.tMs - startMs));
-  const best = hits.reduce((a, b) => (nearest(b) < nearest(a) ? b : a));
-  return { text: translation.lines[best.i].trim(), by };
+  const far = ([l]: MatchLine[]) => (startMs === null || l.tMs === null ? 0 : Math.abs(l.tMs - startMs));
+  return hits.reduce((a, b) => (far(b) < far(a) ? b : a));
 }
 
 /** The app link of a lyric: Reels on the song, at the line when its time is known. */
@@ -225,16 +243,11 @@ export function lyricLink(songId: number, startMs: number | null, lineIndex: num
 }
 
 /**
- * The song line (`SongLine.i`) a saved line is: the one with the same text; of repeats (a chorus), the one nearest the
+ * The song line (`SongLine.i`) a saved line is, or starts with: the one with the same text; of repeats (a chorus), the one nearest the
  * saved time. null when no line has that text.
  */
 export function lineIndexOf(songLines: readonly MatchLine[], text: string, startMs: number | null): number | null {
-  const key = normaliseForMatch(text);
-  if (!key) return null;
-  const hits = songLines.filter((l) => normaliseForMatch(l.text) === key);
-  if (hits.length === 0) return null;
-  const nearest = (l: MatchLine) => (startMs === null || l.tMs === null ? 0 : Math.abs(l.tMs - startMs));
-  return hits.reduce((a, b) => (nearest(b) < nearest(a) ? b : a)).i;
+  return nearestPhrase(songLines, text, startMs)?.[0].i ?? null;
 }
 
 /**

@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, Spacing, Type } from '@/constants/theme';
-import { knowledgeOf, type FuriganaPart, type Knowledge, type SongPiece } from '@/utils/reelsFeed';
+import { knowledgeOf, type FeedLine, type FuriganaPart, type Knowledge, type SongPiece } from '@/utils/reelsFeed';
 import { isAnswerPiece } from '@/utils/reelsQuiz';
-import { pieceWindows, SWEEP_DIM } from '@/utils/reelsView';
+import { lineClusters, pieceWindows, SWEEP_DIM } from '@/utils/reelsView';
 
 import { UnderlineBar } from './LyricLine';
 import { LYRIC_SHADOW, R, TEXT_SHADOW, Tint } from './palette';
@@ -20,6 +20,8 @@ export type AnswerMode = 'blank' | 'highlight';
 
 interface AnswerLineProps {
   pieces: readonly SongPiece[];
+  /** The lines of a phrase made of several. */
+  parts?: FeedLine['parts'];
   answer: SongPiece;
   mode: AnswerMode;
   /** A wrong pick was made: the answer shows in the blank. */
@@ -61,51 +63,58 @@ function Lit({ sweep, start, end, from, children }: { sweep: Animated.Value | nu
   return <Animated.View style={[styles.piece, { opacity }]}>{children}</Animated.View>;
 }
 
-export function AnswerLine({ pieces, answer, mode, hint, sweep, knowledge, furigana, fontSize }: AnswerLineProps) {
+export function AnswerLine({ pieces, parts, answer, mode, hint, sweep, knowledge, furigana, fontSize }: AnswerLineProps) {
   // The answer's readings show when it does (a meaning question, or the word lit); the others by the learner's setting.
   const answerReadings = mode === 'highlight' || hint;
   const reserve = pieces.some((p) => (isAnswerPiece(p, answer) ? answerReadings : furigana) && partsOf(p).some((part) => part.reading));
-  const windows = pieceWindows(pieces);
+  const windows = pieceWindows(pieces, parts);
   const bar = <View style={styles.bar} />;
+  const drawPiece = (n: number) => {
+    const piece = pieces[n];
+    const w = windows[n];
+    if (!isAnswerPiece(piece, answer)) {
+      return (
+        <Lit key={n} sweep={sweep} start={w.start} end={w.end} from={SWEEP_DIM}>
+          <Glyphs piece={piece} readings={furigana} reserve={reserve} fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
+          {bar}
+        </Lit>
+      );
+    }
+    const chars = Math.max(1, Array.from(piece.surface).length);
+    if (mode === 'blank' && !hint) {
+      const readingSize = Math.max(Type.xs, Math.round(fontSize * 0.42));
+      return (
+        <View key={n} style={styles.piece} accessible accessibilityLabel="blank">
+          {reserve ? <View style={{ height: Math.round(readingSize * 1.3) }} /> : null}
+          <View style={[styles.slot, { width: Math.round((Math.max(2, chars) + 0.4) * fontSize), height: Math.round(fontSize * 1.3) }]} />
+          {bar}
+        </View>
+      );
+    }
+    if (mode === 'blank') {
+      return (
+        <Lit key={n} sweep={sweep} start={w.start} end={w.end} from={0.25}>
+          <Glyphs piece={piece} readings reserve={reserve} fontSize={fontSize} color={R.amberText} shadow={LYRIC_SHADOW} />
+          <View style={[styles.bar, styles.barAmber]} />
+        </Lit>
+      );
+    }
+    const saved = knowledgeOf(knowledge, piece.wordId as number) === 'learning';
+    return (
+      <View key={n} style={[styles.piece, styles.highlight, { backgroundColor: saved ? Tint.sage : Tint.amber }]}>
+        <Glyphs piece={piece} readings reserve={reserve} fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
+        <UnderlineBar kind={saved ? 'saved' : 'new'} chars={chars} fontSize={fontSize} />
+      </View>
+    );
+  };
+  // Wrapped only between words, as on a line card: a particle stays with its word.
   return (
     <View style={styles.line}>
-      {pieces.map((piece, n) => {
-        const w = windows[n];
-        if (!isAnswerPiece(piece, answer)) {
-          return (
-            <Lit key={n} sweep={sweep} start={w.start} end={w.end} from={SWEEP_DIM}>
-              <Glyphs piece={piece} readings={furigana} reserve={reserve} fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
-              {bar}
-            </Lit>
-          );
-        }
-        const chars = Math.max(1, Array.from(piece.surface).length);
-        if (mode === 'blank' && !hint) {
-          const readingSize = Math.max(Type.xs, Math.round(fontSize * 0.42));
-          return (
-            <View key={n} style={styles.piece} accessible accessibilityLabel="blank">
-              {reserve ? <View style={{ height: Math.round(readingSize * 1.3) }} /> : null}
-              <View style={[styles.slot, { width: Math.round((Math.max(2, chars) + 0.4) * fontSize), height: Math.round(fontSize * 1.3) }]} />
-              {bar}
-            </View>
-          );
-        }
-        if (mode === 'blank') {
-          return (
-            <Lit key={n} sweep={sweep} start={w.start} end={w.end} from={0.25}>
-              <Glyphs piece={piece} readings reserve={reserve} fontSize={fontSize} color={R.amberText} shadow={LYRIC_SHADOW} />
-              <View style={[styles.bar, styles.barAmber]} />
-            </Lit>
-          );
-        }
-        const saved = knowledgeOf(knowledge, piece.wordId as number) === 'learning';
-        return (
-          <View key={n} style={[styles.piece, styles.highlight, { backgroundColor: saved ? Tint.sage : Tint.amber }]}>
-            <Glyphs piece={piece} readings reserve={reserve} fontSize={fontSize} color={R.text} shadow={LYRIC_SHADOW} />
-            <UnderlineBar kind={saved ? 'saved' : 'new'} chars={chars} fontSize={fontSize} />
-          </View>
-        );
-      })}
+      {lineClusters(pieces).map((cluster) => (
+        <View key={cluster.pieces[0]} style={[styles.cluster, cluster.space && { marginRight: Math.round(fontSize * 0.26) }]}>
+          {cluster.pieces.map(drawPiece)}
+        </View>
+      ))}
     </View>
   );
 }
@@ -117,6 +126,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'flex-end',
     rowGap: 4,
+    columnGap: 2,
+  },
+  cluster: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
     columnGap: 2,
   },
   piece: {

@@ -7,12 +7,14 @@ import { runInTransactionAsync } from './transaction';
  * `deleteSongTranslation`.
  */
 
+/** Raised when the aligner changes. An older row with lines missing is looked up again by Find translations (`songsWithGaps`). */
+export const ALIGN_VERSION = 3;
 /**
- * Raised when the aligner changes so much that stored line numbers cannot be trusted. A fetched or pasted row from an
- * older one is not shown (it is kept until something replaces it). Apple's lines are made line by line: always right.
+ * The oldest aligner whose line numbers can be trusted. A fetched or pasted row from one before it is not shown (it is
+ * kept until something replaces it). Apple's lines are made line by line: always right.
  */
-export const ALIGN_VERSION = 2;
-const CURRENT = `(source = 'machine' OR aligned >= ${ALIGN_VERSION})`;
+const TRUSTED_FROM = 2;
+const CURRENT = `(source = 'machine' OR aligned >= ${TRUSTED_FROM})`;
 
 async function ensureTable(): Promise<void> {
   await getDatabase().execAsync(
@@ -148,6 +150,15 @@ export async function deleteSongTranslation(songId: number): Promise<void> {
 export async function songsWithTranslation(): Promise<Set<number>> {
   await ensureTable();
   const rows = await getDatabase().getAllAsync<{ song_id: number }>(`SELECT song_id FROM song_translations WHERE ${CURRENT}`);
+  return new Set(rows.map((r) => r.song_id));
+}
+
+/** The songs whose fetched translation misses lines that a newer aligner may fit (a paste cannot be fetched again). */
+export async function songsWithGaps(): Promise<Set<number>> {
+  await ensureTable();
+  const rows = await getDatabase().getAllAsync<{ song_id: number }>(
+    `SELECT song_id FROM song_translations WHERE source IN ('lyricstranslate', 'ccl') AND aligned < ${ALIGN_VERSION} AND matched < total`,
+  );
   return new Set(rows.map((r) => r.song_id));
 }
 

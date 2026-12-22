@@ -1,18 +1,19 @@
 import { Check } from 'lucide-react-native';
-import { memo, useMemo } from 'react';
-import { Animated, Linking, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { Animated, Easing, Linking, Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 
 import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
 import type { FeedCard, Knowledge, LineCard } from '@/utils/reelsFeed';
 import { resultTag, type CardUi } from '@/utils/reelsQuiz';
 import { lineStatus, songTitleOnly, statusParts } from '@/utils/reelsView';
 
-import { Backdrop, type CardSong } from './CardBackdrop';
+import { Backdrop, PlayMark, type CardSong } from './CardBackdrop';
 import { LyricLine, type WordTap } from './LyricLine';
 import { Pips } from './Pips';
 import { QuestionCardView } from './QuizCards';
-import { R, RAIL_ZONE, TEXT_SHADOW, TRANSLATION_TEXT, Tint } from './palette';
+import { HEADER_HEIGHT, R, RAIL_HEIGHT, RAIL_ZONE, Scrim, TEXT_SHADOW, TRANSLATION_TEXT, Tint } from './palette';
 import { SHARED } from './shared';
+import { MIN_SLEEVE, Sleeve } from './Sleeve';
 
 export type { CardSong };
 
@@ -31,11 +32,17 @@ export interface ReelCardProps {
   bottomInset: number;
   /** The card that is showing (the one the sweep and the play mark belong to). */
   current: boolean;
-  /** The video is playing behind this card: its cover (gradient and poster) fades away. */
+  /** The video is playing behind this card: its poster fades away. */
   revealed: boolean;
   /** The learner paused the video: a play mark shows. */
   paused: boolean;
   knowledge: Knowledge;
+  /** Nothing can play the song here (no video, or one that fails): the line is read aloud, and the card says so. */
+  voice: boolean;
+  /** The piece whose word is open in the panel; null: none (or not on this card). */
+  picked: number | null;
+  /** The word panel's height while it is open over this card, else 0: the line moves up out of its way. */
+  panelHeight: number;
   /** The learner's lesson: grammar past it in a word's ending is "new". */
   lesson: number | null;
   furigana: boolean;
@@ -81,12 +88,42 @@ function ResultTag({ tag }: { tag: 'right' | 'again' }) {
   );
 }
 
+/** The words move up and back over this long. */
+const LIFT_MS = 220;
+
+/** 0 → 1 while the word panel is open; at once under Reduce Motion. */
+function useLift(up: boolean, reduceMotion: boolean): Animated.Value {
+  const [value] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const animation = Animated.timing(value, { toValue: up ? 1 : 0, duration: reduceMotion ? 0 : LIFT_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [up, reduceMotion, value]);
+  return value;
+}
+
 function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | 'again' | null }) {
-  const { card, song, width, height, bottomInset, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse, translation, credit, machine, lesson } = props;
+  const { card, song, width, height, topInset, bottomInset, voice, picked, panelHeight, current, revealed, paused, knowledge, furigana, explain, fontSize, sweep, reduceMotion, tag, pips, pulse, translation, credit, machine, lesson } = props;
   const status = lineStatus(card.line, knowledge, lesson);
   const parts = statusParts(status);
   const name = `${song.artist ? `${song.artist} · ` : ''}${songTitleOnly(song.artist, song.title)}`;
   const spoken = `${card.line.text}. ${translation ? `${machine ? 'Machine translation: ' : ''}${translation}. ` : ''}${name}. ${parts.map((p) => p.text).join(', ')}`;
+  // Where things are: the room left for the cover, the top of the words, and the height of the caption under them.
+  const [slot, setSlot] = useState(Math.round(height * 0.44));
+  const [bodyTop, setBodyTop] = useState(0);
+  const [captionHeight, setCaptionHeight] = useState(0);
+  const onSlot = (event: LayoutChangeEvent) => setSlot(Math.round(event.nativeEvent.layout.height));
+  const onBody = (event: LayoutChangeEvent) => setBodyTop(Math.round(event.nativeEvent.layout.y));
+  const onCaption = (event: LayoutChangeEvent) => setCaptionHeight(Math.round(event.nativeEvent.layout.height));
+  const overRail = height - topInset - HEADER_HEIGHT - RAIL_HEIGHT - bottomInset - 2 * Spacing.md;
+  const side = Math.min(width - 2 * Spacing.lg, slot - Spacing.md, overRail);
+  const cover = song.still && side >= MIN_SLEEVE;
+  const mark = current && paused && panelHeight === 0 ? <PlayMark /> : null;
+  const lift = useLift(panelHeight > 0, reduceMotion);
+  // The words stop just over the panel, and never go up under the top row.
+  const up = Math.max(0, Math.min(panelHeight - captionHeight - bottomInset, bodyTop - topInset - HEADER_HEIGHT));
+  const rise = lift.interpolate({ inputRange: [0, 1], outputRange: [0, -up] });
+  const shrink = lift.interpolate({ inputRange: [0, 1], outputRange: [1, Math.max(0.3, (side - up) / Math.max(1, side))] });
   const onAction = (event: AccessibilityActionEvent) => {
     switch (event.nativeEvent.actionName) {
       case 'next':
@@ -126,18 +163,30 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
   // neighbouring cards (the next card's letterbox covered the bottom third of this one). QuizCards does the same.
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
-      <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="foot" paused={current && paused} onPress={props.onBackgroundPress} />
-      <View style={[styles.foot, { paddingBottom: bottomInset + Spacing.md }]} pointerEvents="box-none">
-        <View style={styles.body} pointerEvents="box-none">
+      <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="foot" shadeLift={rise} onPress={props.onBackgroundPress} />
+      <View style={[styles.column, { paddingTop: topInset + HEADER_HEIGHT, paddingBottom: bottomInset + Spacing.md }]} pointerEvents="box-none">
+        <View style={styles.slot} onLayout={onSlot} pointerEvents="none">
+          {cover ? (
+            <Animated.View style={{ transformOrigin: 'top', transform: [{ scale: shrink }] }}>
+              <Sleeve song={song} side={side} />
+              {mark}
+            </Animated.View>
+          ) : (
+            mark
+          )}
+        </View>
+        <Animated.View style={[styles.body, { transform: [{ translateY: rise }] }]} onLayout={onBody} pointerEvents="box-none">
           {explain ? translationView : null}
           <LyricLine
             pieces={card.line.pieces}
+            parts={card.line.parts}
             text={card.line.text}
             knowledge={knowledge}
             furigana={furigana}
             explain={explain}
             fontSize={fontSize}
             sweep={current ? sweep : null}
+            picked={picked}
             onWordPress={props.onWordPress}
           />
           {explain ? null : translationView}
@@ -147,8 +196,10 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
               {pips !== null ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} inline /> : null}
             </View>
           ) : null}
-        </View>
+        </Animated.View>
         <View
+          style={styles.caption}
+          onLayout={onCaption}
           accessible
           accessibilityLabel={spoken}
           accessibilityActions={[
@@ -169,9 +220,15 @@ function LineCardView(props: ReelCardProps & { card: LineCard; tag?: 'right' | '
                 {part.text}
               </Text>
             ))}
+            {voice ? <Text style={styles.toneVoice}> · read aloud</Text> : null}
           </Text>
         </View>
       </View>
+      {current && sweep && !voice ? (
+        <View style={[styles.track, { bottom: Math.max(bottomInset - Spacing.sm, Spacing.sm) }]} pointerEvents="none">
+          <Animated.View style={[styles.played, { transform: [{ scaleX: sweep }] }]} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -194,14 +251,39 @@ export const ReelCard = memo(function ReelCard(props: ReelCardProps) {
 });
 
 const styles = StyleSheet.create({
-  foot: {
+  column: {
+    ...StyleSheet.absoluteFill as object,
+  },
+  slot: {
     flex: 1,
-    justifyContent: 'flex-end',
-    paddingLeft: Spacing.md,
-    paddingRight: RAIL_ZONE - 4,
+    alignItems: 'center',
   },
   body: {
-    marginBottom: Spacing.lg,
+    paddingLeft: Spacing.md,
+    paddingRight: RAIL_ZONE,
+  },
+  caption: {
+    paddingTop: Spacing.md,
+    paddingLeft: Spacing.md,
+    paddingRight: RAIL_ZONE,
+  },
+  /** How far into the line the song is, along the bottom edge. */
+  track: {
+    position: 'absolute',
+    left: Spacing.md,
+    right: Spacing.md,
+    height: 2,
+    borderRadius: 1,
+    overflow: 'hidden',
+    backgroundColor: Scrim.hairline,
+  },
+  played: {
+    flex: 1,
+    transformOrigin: 'left',
+    backgroundColor: R.text,
+  },
+  toneVoice: {
+    color: R.textSecondary,
   },
   toneNew: {
     color: R.amberText,
@@ -211,7 +293,7 @@ const styles = StyleSheet.create({
   },
   translation: {
     marginTop: Spacing.sm,
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 2,
   },
   translationAbove: {
@@ -219,7 +301,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   translationText: {
-    textAlign: 'center',
     fontFamily: Fonts.ui,
     fontSize: Type.md,
     lineHeight: 21,
@@ -239,7 +320,6 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: Spacing.sm,
   },
   tag: {

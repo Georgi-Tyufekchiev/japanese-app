@@ -1,11 +1,11 @@
 import { memo, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 
-import { Fonts, Type } from '@/constants/theme';
-import type { Knowledge, SongPiece } from '@/utils/reelsFeed';
-import { glossLabel, pieceWindows, SWEEP_DIM, underlineOf, type Underline } from '@/utils/reelsView';
+import { Fonts, Radius, Type } from '@/constants/theme';
+import type { FeedLine, Knowledge, SongPiece } from '@/utils/reelsFeed';
+import { glossLabel, lineClusters, pieceWindows, SWEEP_DIM, underlineOf, type Underline } from '@/utils/reelsView';
 
-import { LYRIC_SHADOW, R, TEXT_SHADOW } from './palette';
+import { LYRIC_SHADOW, R, TEXT_SHADOW, Tint } from './palette';
 
 /** What a tapped word gives the screen: its place in the line, a node to measure, and where the finger was. */
 export interface WordTap {
@@ -20,6 +20,8 @@ export interface MeasurableNode {
 
 interface LyricLineProps {
   pieces: readonly SongPiece[];
+  /** The lines of a phrase made of several. */
+  parts?: FeedLine['parts'];
   /** The line as plain text, for a line that has no pieces. */
   text: string;
   knowledge: Knowledge;
@@ -29,6 +31,8 @@ interface LyricLineProps {
   fontSize: number;
   /** 0 → 1 over the line while the clip plays: the pieces brighten one by one. null: no sweep (every piece fully bright). */
   sweep: Animated.Value | null;
+  /** The piece whose word is open in the panel. */
+  picked?: number | null;
   onWordPress: (tap: WordTap) => void;
 }
 
@@ -42,9 +46,11 @@ export function UnderlineBar({ kind, chars, fontSize }: { kind: Underline; chars
   const count = Math.ceil((Math.max(1, chars) * fontSize) / (DOT + DOT_GAP)) + 2;
   return (
     <View style={[styles.bar, styles.barDots]}>
-      {Array.from({ length: count }, (_, n) => (
-        <View key={n} style={styles.dot} />
-      ))}
+      <View style={styles.dots}>
+        {Array.from({ length: count }, (_, n) => (
+          <View key={n} style={styles.dot} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -87,12 +93,13 @@ interface PieceViewProps {
   /** Some piece of the line has a reading to show (so every piece keeps the row for it). */
   reserve: boolean;
   explain: boolean;
+  picked: boolean;
   fontSize: number;
   opacity: Animated.AnimatedInterpolation<number> | number;
   onWordPress: (tap: WordTap) => void;
 }
 
-function PieceView({ piece, index, kind, furigana, reserve, explain, fontSize, opacity, onWordPress }: PieceViewProps) {
+function PieceView({ piece, index, kind, furigana, reserve, explain, picked, fontSize, opacity, onWordPress }: PieceViewProps) {
   const node = useRef<MeasurableNode | null>(null);
   const isWord = piece.kind === 'word' && piece.wordId != null;
   const gloss = explain && piece.kind === 'word' ? glossLabel(piece.gloss) : '';
@@ -107,14 +114,15 @@ function PieceView({ piece, index, kind, furigana, reserve, explain, fontSize, o
           onPress={(event: GestureResponderEvent) =>
             onWordPress({ index, node: node.current, pageX: event.nativeEvent.pageX ?? 0, pageY: event.nativeEvent.pageY ?? 0 })
           }
-          style={[styles.pad, styles.hit]}
+          style={[styles.pad, picked && styles.picked]}
           accessibilityRole="button"
+          accessibilityState={{ selected: picked }}
           accessibilityLabel={`${piece.surface}${piece.gloss ? `, ${glossLabel(piece.gloss)}` : ''}`}
         >
           {body}
         </Pressable>
       ) : (
-        <View style={styles.pad}>{body}</View>
+        <View style={piece.kind === 'grammar' ? styles.pad : styles.padTight}>{body}</View>
       )}
       {explain ? (
         <Text
@@ -130,41 +138,47 @@ function PieceView({ piece, index, kind, furigana, reserve, explain, fontSize, o
 }
 
 /**
- * The line, large, wrapping only between pieces. New words are underlined amber, saved ones dotted sage, known ones plain.
+ * The line, large, wrapping only between words (`lineClusters`). New words are underlined amber, saved ones dotted sage, known ones plain.
  * While the clip plays the pieces brighten one by one (`sweep`): opacity 0.7 → 1, each over its share of the line.
  */
-export const LyricLine = memo(function LyricLine({ pieces, text, knowledge, furigana, explain, fontSize, sweep, onWordPress }: LyricLineProps) {
+export const LyricLine = memo(function LyricLine({ pieces, parts, text, knowledge, furigana, explain, fontSize, sweep, picked = null, onWordPress }: LyricLineProps) {
   if (pieces.length === 0) {
     return (
-      <Text style={[styles.base, styles.plain, { fontSize, lineHeight: Math.round(fontSize * 1.5) }]}>
+      <Text style={[styles.base, { fontSize, lineHeight: Math.round(fontSize * 1.5) }]}>
         {text}
       </Text>
     );
   }
-  const windows = pieceWindows(pieces);
+  const windows = pieceWindows(pieces, parts);
   const reserve = furigana && pieces.some((p) => p.furigana.some((part) => part.reading));
+  const gap = Math.round(fontSize * 0.26);
   return (
     <View style={styles.line}>
-      {pieces.map((piece, n) => {
-        const w = windows[n];
-        const opacity = sweep
-          ? sweep.interpolate({ inputRange: [w.start, Math.max(w.end, w.start + 0.0001)], outputRange: [SWEEP_DIM, 1], extrapolate: 'clamp' })
-          : 1;
-        return (
-          <PieceView
-            key={n}
-            piece={piece}
-            index={n}
-            kind={underlineOf(piece, knowledge)}
-            furigana={furigana}
-            reserve={reserve}
-            explain={explain}
-            fontSize={fontSize}
-            opacity={opacity}
-            onWordPress={onWordPress}
-          />
-        );
-      })}
+      {lineClusters(pieces).map((cluster) => (
+        <View key={cluster.pieces[0]} style={[styles.cluster, cluster.space && { marginRight: gap }]}>
+          {cluster.pieces.map((n) => {
+            const w = windows[n];
+            const opacity = sweep
+              ? sweep.interpolate({ inputRange: [w.start, Math.max(w.end, w.start + 0.0001)], outputRange: [SWEEP_DIM, 1], extrapolate: 'clamp' })
+              : 1;
+            return (
+              <PieceView
+                key={n}
+                piece={pieces[n]}
+                index={n}
+                kind={underlineOf(pieces[n], knowledge)}
+                furigana={furigana}
+                reserve={reserve}
+                explain={explain}
+                picked={picked === n}
+                fontSize={fontSize}
+                opacity={opacity}
+                onWordPress={onWordPress}
+              />
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 });
@@ -173,18 +187,25 @@ const styles = StyleSheet.create({
   line: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
     alignItems: 'flex-start',
   },
-  // Each piece carries its own padding (the word's hit area) instead of a gap or a hitSlop, so two hit areas never overlap.
+  cluster: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  // Each piece carries its own padding (the word's hit area) instead of a gap or a hitSlop, so two hit areas never
+  // overlap. A one-kana word stays as narrow as it is written: widened to 44 it tore holes in the line.
   pad: {
     paddingHorizontal: 2,
     paddingVertical: 3,
+    borderRadius: Radius.sm,
   },
-  // A one-kana word is narrower than a thumb.
-  hit: {
-    minWidth: 44,
-    alignItems: 'center',
+  /** Marks and foreign words: set as text, with only the row's height kept. */
+  padTight: {
+    paddingVertical: 3,
+  },
+  picked: {
+    backgroundColor: Tint.picked,
   },
   piece: {
     alignItems: 'center',
@@ -210,9 +231,6 @@ const styles = StyleSheet.create({
     color: R.text,
     ...LYRIC_SHADOW,
   },
-  plain: {
-    textAlign: 'center',
-  },
   bar: {
     height: 3,
     marginTop: 4,
@@ -226,6 +244,12 @@ const styles = StyleSheet.create({
   },
   barDots: {
     backgroundColor: 'transparent',
+  },
+  /** Out of the layout: the row of dots is a little longer than the word and must not widen it. */
+  dots: {
+    position: 'absolute',
+    left: 0,
+    flexDirection: 'row',
   },
   dot: {
     width: DOT,

@@ -12,6 +12,7 @@ import {
   pairsFromColumns,
   pairStanzas,
   parseCclContent,
+  originalPageLink,
   parseLyricsTranslatePage,
   parsePastedTranslation,
   parseTranslationUrl,
@@ -143,7 +144,25 @@ describe('LyricsTranslate pages', () => {
   });
 
   it('has no pairs and no translator for a page without ll- lines', () => {
-    expect(parseLyricsTranslatePage('<div class="x">a</div>')).toEqual({ pairs: [], translator: null });
+    expect(parseLyricsTranslatePage('<div class="x">a</div>')).toEqual({ pairs: [], translator: null, original: 'here' });
+  });
+
+  it('takes the Japanese from the song page when the translation page leaves it out', () => {
+    const song = `<div class="ll-0-1">月が出た</div><div class="ll-0-2">海へ行こう</div><div class="ll-1-1">風の歌</div><div class="ll-1-2">朝まで</div><div class="ll-2-1">星を数えて</div>`;
+    const english = `<div id="original-lyrics"><!-- later --></div><div class="ll-0-1">The moon came out</div><div class="ll-0-2">To the sea</div><div class="ll-1-1">A song of the wind until morning</div><div class="ll-2-1">Counting the stars</div>`;
+    expect(parseLyricsTranslatePage(english)).toEqual({ pairs: [], translator: null, original: 'missing' });
+    // the second stanza has other lines on the two pages: no guess
+    expect(parseLyricsTranslatePage(english, song).pairs).toEqual([
+      { jp: '月が出た', en: 'The moon came out' },
+      { jp: '海へ行こう', en: 'To the sea' },
+      { jp: '星を数えて', en: 'Counting the stars' },
+    ]);
+  });
+
+  it("finds a translation page's own song page, not the artist's or another song", () => {
+    const page = `<a href="/en/lyrics">Lyrics</a><a href="/en/test-band-lyrics.html">Test Band</a><a href="/en/other-tune-lyrics">x</a><a href="/en/test-band-blue-moon-road-lyrics">Blue Moon Road</a><a href="/en/test-band-next-lyrics">Next</a>`;
+    expect(originalPageLink(page)).toBe('https://lyricstranslate.com/en/test-band-blue-moon-road-lyrics');
+    expect(originalPageLink('<a href="/en/test-band-lyrics.html">Test Band</a>')).toBeNull();
   });
 
   const songPage = `<nav><a href="/en/lang">English</a></nav>
@@ -353,6 +372,11 @@ describe('newer LyricsTranslate addresses without .html', () => {
     ]);
     const page = '<a href="/en/test-band-blue-moon-lyrics">English</a><a href="/en/blue-moon-blue-moon">English</a><a href="/en/translations">English</a>';
     expect(translationLinks(page)).toEqual([{ url: 'https://lyricstranslate.com/en/blue-moon-blue-moon', label: 'English' }]);
+    // an older link of another song beside it does not hide it
+    expect(translationLinks(`${page}<a href="/en/other-song-other.html">English</a>`).map((l) => l.url)).toEqual([
+      'https://lyricstranslate.com/en/other-song-other.html',
+      'https://lyricstranslate.com/en/blue-moon-blue-moon',
+    ]);
   });
 });
 
@@ -360,11 +384,18 @@ describe('lines split or joined differently from the page', () => {
   const lines = (...texts: string[]) => texts.map((text, i) => ({ i, text, jp: true, firstIndex: texts.indexOf(text) }));
   const shown = (songLines: ReturnType<typeof lines>, pairs: { jp: string; en: string }[]) => [...alignTranslation(songLines, pairs).byLine].sort((a, b) => a[0] - b[0]);
 
-  it('one page line over two song lines shows on the first only', () => {
+  it('one page line over two or three song lines is the translation of each', () => {
     const pairs = [{ jp: '青い傘の形をした影がある', en: 'There is a shadow shaped like a blue umbrella' }, { jp: '窓を開ける', en: 'I open the window' }];
     expect(shown(lines('青い傘の形をした', '影がある', '窓を開ける'), pairs)).toEqual([
       [0, pairs[0].en],
+      [1, pairs[0].en],
       [2, pairs[1].en],
+    ]);
+    expect(shown(lines('青い傘の', '形をした', '影がある', '窓を開ける'), pairs)).toEqual([
+      [0, pairs[0].en],
+      [1, pairs[0].en],
+      [2, pairs[0].en],
+      [3, pairs[1].en],
     ]);
   });
 
@@ -373,12 +404,19 @@ describe('lines split or joined differently from the page', () => {
     expect(shown(lines('青い傘の形をした影がある'), pairs)).toEqual([[0, 'Shaped like a blue umbrella there is a shadow']]);
   });
 
-  it('a repeat of the two lines takes it on its first again, and neither half takes it alone', () => {
+  it('three page lines in one song line show all', () => {
+    const pairs = [{ jp: '青い傘の', en: 'A blue' }, { jp: '形をした', en: 'umbrella-shaped' }, { jp: '影がある', en: 'shadow' }];
+    expect(shown(lines('青い傘の形をした影がある'), pairs)).toEqual([[0, 'A blue umbrella-shaped shadow']]);
+  });
+
+  it('a repeat of the two lines takes it again, and neither half takes it alone', () => {
     const pairs = [{ jp: '青い傘の形をした影がある', en: 'A shadow' }];
     const song = lines('青い傘の形をした', '影がある', '青い傘の形をした', '影がある', '青い傘の形をした');
     expect(shown(song, pairs)).toEqual([
       [0, 'A shadow'],
+      [1, 'A shadow'],
       [2, 'A shadow'],
+      [3, 'A shadow'],
     ]);
   });
 

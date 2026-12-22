@@ -6,12 +6,11 @@ import { Colors } from '@/constants/theme';
  */
 export const R = Colors.dark;
 
-/** Plain black overlays on the video (scrims, the dim, the glass of the bubble and the sheets). */
+/** Plain black overlays on the picture. */
 export const Scrim = {
-  dim: 'rgba(0,0,0,0.22)',
+  /** over the blurred cover behind an album cover */
+  still: 'rgba(0,0,0,0.38)',
   glass: 'rgba(0,0,0,0.82)',
-  /** the word bubble: all but opaque, so nothing of the video's (its own buttons) shows through the word */
-  bubble: 'rgba(14,13,16,0.97)',
   toast: 'rgba(0,0,0,0.72)',
   sheetScrim: 'rgba(0,0,0,0.35)',
   hairline: 'rgba(255,255,255,0.22)',
@@ -28,7 +27,7 @@ export const TEXT_SHADOW = {
 /** A human translation under a lyric line: white, a little softer than the line itself. */
 export const TRANSLATION_TEXT = 'rgba(255,255,255,0.85)';
 
-/** The width the rail and its margin take on the right: bubbles and lines stay out of it. */
+/** The width the rail and its margin take on the right: lines stay out of it. */
 export const RAIL_ZONE = 72;
 
 /** The lyric's gentle shadow (a larger one than the labels'). */
@@ -38,10 +37,18 @@ export const LYRIC_SHADOW = {
   textShadowRadius: 10,
 } as const;
 
+/** The top row (Back, the gear) under the status bar. */
+export const HEADER_HEIGHT = 52;
+
+/** The rail with all five buttons (52 each, 8 apart): an album cover ends above it. */
+export const RAIL_HEIGHT = 5 * 52 + 4 * 8;
+
 /** The tints behind a highlighted word (a quiz's word, a Remember card's word) and the dark pills of the quiz choices. */
 export const Tint = {
   amber: 'rgba(255,178,36,0.28)',
   amberSlot: 'rgba(255,178,36,0.32)',
+  /** the word whose panel is open */
+  picked: 'rgba(255,255,255,0.2)',
   sage: 'rgba(61,214,140,0.2)',
   sageGlow: 'rgba(61,214,140,0.9)',
   pill: 'rgba(20,18,30,0.94)',

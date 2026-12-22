@@ -14,6 +14,11 @@ export interface StarterTrack {
   durationSec: number;
   videoId: string | null;
   videoKind: string | null;
+  videoDurationSec: number;
+  /** An earlier list's video of the song, which `videoId` replaced (null: it had none); not there when nothing changed. */
+  wasVideoId?: string | null;
+  /** The song's own page on LyricsTranslate (`/en/…-lyrics`), and how many English translations it listed. */
+  ltPath: string | null;
   ltEnglish: number;
   cclPostId: number | null;
   alsoOn: string[];
@@ -39,6 +44,9 @@ const str = (value: unknown): string => (typeof value === 'string' ? value : '')
 const num = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 const idOrNull = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null);
 
+/** A song page's address on LyricsTranslate without the site; anything else is not one. */
+const pagePath = (value: unknown): string | null => (/^\/en\/[a-z0-9-]+-lyrics(?:\.html)?$/i.test(str(value)) ? str(value) : null);
+
 function readTrack(raw: unknown, position: number): StarterTrack | null {
   const r = record(raw);
   if (!r) return null;
@@ -53,6 +61,9 @@ function readTrack(raw: unknown, position: number): StarterTrack | null {
     durationSec: num(r.durationSec),
     videoId: str(r.videoId).trim() || null,
     videoKind: str(r.videoKind).trim() || null,
+    videoDurationSec: num(r.videoDurationSec),
+    ...('wasVideoId' in r ? { wasVideoId: str(r.wasVideoId).trim() || null } : null),
+    ltPath: pagePath(r.ltPath),
     ltEnglish: num(r.ltEnglish),
     cclPostId: idOrNull(r.cclPostId),
     alsoOn: Array.isArray(r.alsoOn) ? r.alsoOn.filter((a): a is string => typeof a === 'string') : [],
@@ -153,4 +164,66 @@ export function correctedNames(
   const artist = starter?.artist.trim() || cleanArtistName(row.artist);
   const title = starter?.title.trim() || row.title;
   return artist === row.artist && title === row.title ? null : { artist, title };
+}
+
+/** The picture of a song in Reels. */
+export interface SongArt {
+  /** The YouTube video whose thumbnail is the album cover; null: none is known. */
+  coverId: string | null;
+  /** There is no moving picture to show: no video at all, or a video that is only the album cover with the sound. */
+  still: boolean;
+}
+
+const nameKey = (artist: string, title: string): string => `${artist.trim().toLowerCase()}|${title.trim().toLowerCase()}`;
+
+/**
+ * What to show for a song: a real video plays full screen; an audio upload (`videoKind` "audio": a still of the album
+ * cover) shows that cover; a song without a video takes the cover from an audio upload of its album.
+ */
+export function songArt(list: StarterList, song: { artist: string; title: string; videoId: string | null }): SongArt {
+  const audioOf = (album: StarterAlbum) => album.tracks.find((t) => t.videoKind === 'audio' && t.videoId)?.videoId ?? null;
+  if (song.videoId) {
+    const audio = list.albums.some((album) => album.tracks.some((t) => t.videoId === song.videoId && t.videoKind === 'audio'));
+    return audio ? { coverId: song.videoId, still: true } : { coverId: null, still: false };
+  }
+  const key = nameKey(song.artist, song.title);
+  const album = list.albums.find((a) => a.tracks.some((t) => nameKey(t.artist, t.title) === key));
+  return { coverId: album ? audioOf(album) : null, still: true };
+}
+
+/** Where a song's translation is known to be: its LyricsTranslate song page and its Color Coded Lyrics post. */
+export interface KnownPages {
+  ltPath: string | null;
+  cclPostId: number | null;
+}
+
+/** The pages the starter list knows for a song, by its LRCLIB id, else by its artist and title (another LRCLIB entry of it). */
+export function knownPages(list: StarterList, song: { lrclibId: number; artist: string; title: string }): KnownPages {
+  const tracks = list.albums.flatMap((a) => a.tracks);
+  const key = nameKey(cleanArtistName(song.artist), song.title);
+  const track = tracks.find((t) => t.lrclibId === song.lrclibId) ?? tracks.find((t) => nameKey(t.artist, t.title) === key);
+  return { ltPath: track?.ltPath ?? null, cclPostId: track?.cclPostId ?? null };
+}
+
+/** The songs whose video the list changed: `from` null is a song that had none. */
+export function videoChanges(list: StarterList): { lrclibId: number | null; from: string | null; to: string }[] {
+  return list.albums.flatMap((a) =>
+    a.tracks.flatMap((t) => (t.wasVideoId !== undefined && t.videoId ? [{ lrclibId: t.lrclibId, from: t.wasVideoId, to: t.videoId }] : [])),
+  );
+}
+
+/** Lyrics that stop this long before the song's stated end are timed to a shorter recording than the length says. */
+const LONG_TAIL_SEC = 30;
+const USUAL_TAIL_SEC = 12;
+
+/**
+ * How long the recording is that the song's lyrics are timed to, to compare with the video's length; 0: nothing to compare,
+ * the starter list's own video fits. LRCLIB's length is what an uploader's file was, often a music video's with the album's
+ * times in it (BDZ: 373 s, the last line at 179 s), so it is not believed when nothing is sung for the last half minute.
+ */
+export function timedLengthSec(list: StarterList, song: { videoId: string | null; durationSec: number; lines: readonly { tMs: number | null }[] }): number {
+  const track = song.videoId ? list.albums.flatMap((a) => a.tracks).find((t) => t.videoId === song.videoId) : undefined;
+  if (track && (track.videoKind === 'audio' || Math.abs(track.videoDurationSec - track.durationSec) < 1.5)) return 0;
+  const last = Math.max(0, ...song.lines.map((l) => l.tMs ?? 0)) / 1000;
+  return last > 0 && song.durationSec - last > LONG_TAIL_SEC ? Math.round(last + USUAL_TAIL_SEC) : song.durationSec;
 }

@@ -49,6 +49,23 @@ describeIfBuilt('songs', () => {
     expect((await songs.getSong(id)).offsetMs).toBe(0);
     await songs.setSongOffset(id, null);
     expect((await songs.getSong(id)).offsetMs).toBeNull();
+    // another shift from a line on; it belongs to the video it was set for
+    const marks = [{ fromMs: 60000, offsetMs: -1600 }];
+    await songs.setSongVideo(id, 'abcDEF12345');
+    await songs.setSongOffsetMarks(id, marks);
+    await songs.setSongVideo(id, 'abcDEF12345');
+    expect((await songs.getSong(id)).offsetMarks).toEqual(marks);
+    await songs.setSongVideo(id, 'zzzDEF12345');
+    expect((await songs.getSong(id)).offsetMarks).toEqual([]);
+
+    // a video the starter list changed: the timing set for the old one goes with it, other songs keep theirs
+    await songs.setSongOffset(id, 900);
+    await songs.replaceSongVideos([{ lrclibId: null, from: 'zzzDEF12345', to: 'newDEF12345' }, { lrclibId: NEW_SONG.lrclibId, from: null, to: 'notDEF12345' }]);
+    expect(await songs.getSong(id)).toMatchObject({ videoId: 'newDEF12345', offsetMs: null, offsetMarks: [] });
+    await songs.setSongVideo(id, null);
+    await songs.replaceSongVideos([{ lrclibId: NEW_SONG.lrclibId, from: null, to: 'notDEF12345' }]);
+    expect((await songs.getSong(id)).videoId).toBe('notDEF12345');
+    expect((await songs.getSong(second)).videoId).toBeNull();
 
     await songs.deleteSong(id);
     expect(await songs.getSong(id)).toBeNull();

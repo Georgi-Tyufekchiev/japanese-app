@@ -1,4 +1,5 @@
 import { AUTO_OFFSET_MIN_MS, autoOffsetMs, clipSpan, lineSpan, roundOffsetMs, type Span, type TimedLine } from './reelsFeed';
+import { sungLength } from './reelsView';
 import type { PlayerState } from './youtubeBridge';
 
 /**
@@ -9,6 +10,8 @@ import type { PlayerState } from './youtubeBridge';
 
 /** A second tap on the same word within this long saves it. */
 export const DOUBLE_TAP_MS = 300;
+/** A clip plays round and round at most this often: a phone left lying about goes quiet. */
+export const MAX_ROUNDS = 20;
 /** The Undo toast stays this long. */
 export const UNDO_MS = 4000;
 /** After a seek the player's old time and state are not trusted for this long. */
@@ -27,33 +30,33 @@ export interface ReelClip {
   /** Where the clip starts (a short lead-in before the line) and ends (a little after it). */
   startMs: number;
   endMs: number;
-  /** When the line itself starts, and how long the karaoke sweep takes (the line's own span, at most half a second a character). */
+  /** When the line itself starts, and how long the karaoke sweep takes (the line's own span, at most a third of a second a kana). */
   lineStartMs: number;
   sweepMs: number;
 }
 
-/** The letters of a line's pieces: what the sweep is spread over. */
-export function pieceChars(pieces: readonly { surface: string }[]): number {
-  return pieces.reduce((n, p) => n + Array.from(p.surface).length, 0);
+/** The kana of a line's pieces: what the sweep is spread over. */
+export function pieceChars(pieces: readonly Parameters<typeof sungLength>[0][]): number {
+  return pieces.reduce((n, p) => n + sungLength(p), 0);
 }
 
 /**
  * The clip of line `i` (`clipSpan`, with the song's offset, inside the video) plus where the sweep runs. null for a line
- * with no timing (plain lyrics) or a clip under a second.
+ * with no timing (plain lyrics) or a clip under a second. `until`: the last line of a phrase.
  */
-export function reelClip(lines: readonly TimedLine[], i: number, offsetMs: number, chars: number, videoMs?: number | null): ReelClip | null {
-  const clip = clipSpan(lines, i, offsetMs, videoMs);
-  const line = lineSpan(lines, i);
+export function reelClip(lines: readonly TimedLine[], i: number, offsetMs: number, chars: number, videoMs?: number | null, until = i): ReelClip | null {
+  const clip = clipSpan(lines, i, offsetMs, videoMs, until);
+  const line = lineSpan(lines, i, until);
   if (!clip || !line) return null;
   const { startMs, endMs } = clip;
   if (endMs - startMs < MIN_CLIP_MS) return null;
-  const sweepMs = Math.max(1, Math.min(line.endMs - line.startMs, Math.max(2500, chars * 500)));
+  const sweepMs = Math.max(1, Math.min(line.endMs - line.startMs, Math.max(2500, chars * 350)));
   return { startMs, endMs, lineStartMs: line.startMs + offsetMs, sweepMs };
 }
 
 /** The line's own times in the lyric clock (what is saved for a song without a video). */
-export function lyricSpan(lines: readonly TimedLine[], i: number): Span | null {
-  return lineSpan(lines, i);
+export function lyricSpan(lines: readonly TimedLine[], i: number, until = i): Span | null {
+  return lineSpan(lines, i, until);
 }
 
 /** The offset in use: the one the learner stored (0 included; null is "never set"), else the one the video's length suggests, else 0. */
@@ -97,7 +100,7 @@ export type Phase = 'idle' | 'seeking' | 'playing' | 'ended';
 /** The playback of the card that is showing. */
 export interface PlayState {
   phase: Phase;
-  /** When the seek was ordered (ms on any steady clock). */
+  /** When the last seek was ordered (ms on any steady clock): the card's start, or the last time round. */
   seekAt: number;
   /** The player's latest state is 'playing' (from `state` events). */
   playerPlaying: boolean;
@@ -113,7 +116,8 @@ export type PlayEvent =
   /** The card settled (`fresh`) or Replay was pressed: seek + play were ordered. */
   | { type: 'start'; now: number; fresh: boolean }
   | { type: 'state'; state: PlayerState }
-  | { type: 'time'; ms: number; now: number; clip: ReelClip | null };
+  /** `loop`: at its end the clip plays again instead of stopping. */
+  | { type: 'time'; ms: number; now: number; clip: ReelClip | null; loop?: boolean };
 
 export interface PlayStep {
   state: PlayState;
@@ -121,11 +125,19 @@ export interface PlayStep {
   pause: boolean;
   /** The clip played to its end for the first time on this card: saved words in the line are met again. */
   meet: boolean;
+  /** Play the clip again from its start (`loop`); the picture stays, so nothing flashes between two rounds. */
+  again?: boolean;
+}
+
+/** Just after the seek of a new round the player may still report the old end: such a report says nothing. */
+export function isStaleReport(state: PlayState, ms: number, now: number, clip: ReelClip): boolean {
+  return state.phase === 'playing' && now - state.seekAt < SEEK_GRACE_MS && ms >= clip.endMs;
 }
 
 /**
  * The card's phase: `seeking` until the player really plays inside the clip (after a short grace, so its old state and
- * time are not mistaken for it), then `playing`; at the clip's end `ended` (pause, and one meet per card).
+ * time are not mistaken for it), then `playing`; at the clip's end `ended` (pause, and one meet per card), or with
+ * `loop` another round.
  */
 export function playStep(prev: PlayState, event: PlayEvent): PlayStep {
   const same: PlayStep = { state: prev, pause: false, meet: false };
@@ -151,6 +163,8 @@ export function playStep(prev: PlayState, event: PlayEvent): PlayStep {
         return same;
       }
       if (prev.phase === 'playing' && ms >= clip.endMs) {
+        if (isStaleReport(prev, ms, now, clip)) return same;
+        if (event.loop) return { state: { ...prev, seekAt: now, endedOnce: true }, pause: false, meet: !prev.endedOnce, again: true };
         return { state: { ...prev, phase: 'ended', endedOnce: true }, pause: true, meet: !prev.endedOnce };
       }
       return same;

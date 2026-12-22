@@ -51,6 +51,14 @@ export interface SongPiece {
 /** A song line with its pieces (empty for a line without Japanese). */
 export interface FeedLine extends SongLine {
   pieces: readonly SongPiece[];
+  /** A phrase made of several of the song's lines (`utils/reelsPhrases.ts`): the `i` of the last one. */
+  until?: number;
+  /** The lines of such a phrase: how many of `pieces` each has, and how long it is sung (null without times). */
+  parts?: readonly { pieces: number; ms: number | null }[];
+  /** Not good enough for a card (cut off, mostly English): only a saved word brings it, when it is in no better line. */
+  weak?: true;
+  /** The song has a human translation, but not of this line: it comes after the ones that have theirs. */
+  bare?: true;
 }
 
 /** `slug` is any id that is unique among the loaded songs (the app uses the song's id). */
@@ -106,6 +114,7 @@ export const REMEMBER_EVERY = 7;
 export const REMEMBER_MIN = 3; // saved words needed before Remember cards come
 export const MEETS_MAX = 3;
 const PREFER_RATIO = 3; // cards of songs with a video per card of a song without
+const LOOK_AHEAD = 6; // how far down the ranking a line of another song is looked for
 const FEW_NEW = 2; // a line with at most this many new words is a "few new" line
 
 // ---- seeded randomness ----
@@ -238,10 +247,17 @@ export function lineAt(lines: readonly TimedLine[], lyricMs: number): number {
   return found;
 }
 
-/** From the line's time to the next later one (6 s for the last line); null for a line without a time. */
-export function lineSpan(lines: readonly TimedLine[], i: number): Span | null {
+/**
+ * From the line's time to the next later one (6 s for the last line); null for a line without a time. With `until` the
+ * span of the lines from `i` to that one.
+ */
+export function lineSpan(lines: readonly TimedLine[], i: number, until = i): Span | null {
   const line = lines[i];
   if (!timed(line)) return null;
+  if (until > i) {
+    const last = lineSpan(lines, until);
+    if (last && last.endMs > line.tMs) return { startMs: line.tMs, endMs: last.endMs };
+  }
   const startMs = line.tMs;
   let endMs = startMs + LAST_LINE_MS;
   for (let j = i + 1; j < lines.length; j++) {
@@ -263,10 +279,10 @@ export const CLIP_MAX_LINE_MS = 12_000;
 /**
  * The clip of line `i`, for both games: the whole line with its padding, on the VIDEO clock. `offsetMs` is added here and
  * nowhere else; the clip stays inside the video (from 0, to `videoMs` when known). With no offset this is the lyric clock.
- * null for a line without a time.
+ * null for a line without a time. `until`: the last line of a phrase (`lineSpan`).
  */
-export function clipSpan(lines: readonly TimedLine[], i: number, offsetMs = 0, videoMs?: number | null): Span | null {
-  const line = lineSpan(lines, i);
+export function clipSpan(lines: readonly TimedLine[], i: number, offsetMs = 0, videoMs?: number | null, until = i): Span | null {
+  const line = lineSpan(lines, i, until);
   if (!line) return null;
   const lineEndMs = Math.min(line.endMs, line.startMs + CLIP_MAX_LINE_MS);
   const limit = videoMs && videoMs > 0 ? videoMs : Infinity;
@@ -451,8 +467,16 @@ export interface LearnEntry {
   key: LineKey;
 }
 
-const byRepeat = (a: { repeat: number; jitter: number }, b: { repeat: number; jitter: number }): number =>
-  a.repeat !== b.repeat ? b.repeat - a.repeat : a.jitter - b.jitter;
+interface Rankable {
+  line: FeedLine;
+  repeat: number;
+  jitter: number;
+}
+const byBare = (a: Rankable, b: Rankable): number => Number(a.line.bare ?? false) - Number(b.line.bare ?? false);
+/** How hard a line with many new words is to enjoy: its new words, a chorus line forgiven up to two (it is heard again and again). */
+const effort = (c: Cand): number => c.nNew - Math.min(c.repeat - 1, 2);
+const byRepeat = (a: Rankable, b: Rankable): number =>
+  byBare(a, b) || (a.repeat !== b.repeat ? b.repeat - a.repeat : a.jitter - b.jitter);
 const byTierRepeat = (a: QuizCand, b: QuizCand): number => (a.tier !== b.tier ? a.tier - b.tier : byRepeat(a, b));
 
 /** The distinct words of a line that are being learned (saved). */
@@ -499,12 +523,13 @@ function analyseSong(song: FeedSong, knowledge: Knowledge, rand: () => number): 
     const nNew = newCount(line, knowledge);
     const tier = nNew === 0 ? 2 : nNew <= FEW_NEW ? 0 : 1;
     const cand: Cand = { slug: song.slug, line, repeat: group.repeat || 1, key: keyOf(song.slug, group.firstIndex), nNew, tier, jitter: rand() };
-    (tier === 0 ? few : tier === 1 ? many : known).push(cand);
+    if (!line.weak) (tier === 0 ? few : tier === 1 ? many : known).push(cand);
     const lp = learningPieces(line, knowledge);
     if (lp.length) {
-      saved.push(cand);
+      if (!line.weak) saved.push(cand);
       for (const p of lp) learn.push({ wordId: p.wordId as number, piece: p, slug: cand.slug, line, key: cand.key });
     }
+    if (line.weak) continue;
     const asks = quizzableWords(line, knowledge);
     const qc = (ws: SongPiece[]): QuizCand => ({ slug: cand.slug, line, repeat: cand.repeat, key: cand.key, tier, jitter: cand.jitter, blank: ws[0], words: ws });
     // The first word is the line's default blank: its meaning check draws from `rand` as before (the ranking jitter of
@@ -516,8 +541,9 @@ function analyseSong(song: FeedSong, knowledge: Knowledge, rand: () => number): 
     // a meaning quiz needs no video: the blank word and two other glosses of the song
     if (first && meaningOk.length) meaning.push(qc(meaningOk));
   }
+  learn.sort((a, b) => Number(a.line.weak ?? false) - Number(b.line.weak ?? false));
   few.sort(byRepeat);
-  many.sort((a, b) => (a.repeat !== b.repeat ? b.repeat - a.repeat : a.nNew !== b.nNew ? a.nNew - b.nNew : a.jitter - b.jitter));
+  many.sort((a, b) => byBare(a, b) || effort(a) - effort(b) || b.repeat - a.repeat || a.jitter - b.jitter);
   known.sort(byRepeat);
   quiz.sort(byTierRepeat);
   meaning.sort(byTierRepeat);
@@ -691,12 +717,14 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   // A hearing card needs a clip that surely holds the word; the video's other treatment (the 3:1 above) stays.
   const allowed = o.hearing;
   const hearingHere = allowed ? videoHere.filter((slug) => allowed.includes(slug)) : videoHere;
+  // Another song opens the feed each time (its own random numbers: the ranking's stay the same).
+  const mixed = shuffle(per, mulberry32(seed + 7919));
   // Each pool keeps its rank tier (few-new before many-new, known and saved apart); inside one, a group never shown
   // comes before one shown long ago (the longest ago first). With no memory the order is the plain rank order.
-  const pool = <K extends 'few' | 'many' | 'known' | 'saved'>(field: K): Cand[] => rankGroups(weave(interleave(per.map((p) => p[field])), prefer), groupSeen);
+  const pool = <K extends 'few' | 'many' | 'known' | 'saved'>(field: K): Cand[] => rankGroups(weave(interleave(mixed.map((p) => p[field])), prefer), groupSeen);
   // a quiz list keeps its tiers too: never-shown before long-ago inside each tier
   const poolQuiz = (field: 'quiz' | 'meaning'): QuizCand[] => {
-    const ranked = weave(interleave(per.map((p) => p[field])), prefer);
+    const ranked = weave(interleave(mixed.map((p) => p[field])), prefer);
     if (!groupSeen || groupSeen.size === 0) return ranked;
     return [0, 1, 2].flatMap((tier) => rankGroups(ranked.filter((c) => c.tier === tier), groupSeen));
   };
@@ -730,6 +758,8 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   recent.forEach((key, at) => lastUsed.set(key, 1 - (recent.length - 1 - at))); // the latest counts as slot 1, so it stays out of all of the next 20 cards
   let prevKey: string | null = recent.length ? recent[recent.length - 1] : null;
 
+  let prevSlug: string | null = null;
+
   const ago = (c: { key: string }, slot: number): number => {
     const used = lastUsed.get(c.key);
     return used === undefined ? Infinity : slot - used;
@@ -744,6 +774,14 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
       if (!again && a >= gap) again = c;
     }
     return again;
+  };
+  /** `pickByRank`, from another song than the card before when one of the next few has a line as good. */
+  const pickFresh = (l: readonly Cand[], slot: number, gap: number): Cand | null => {
+    const first = pickByRank(l, slot, gap);
+    if (!first || first.slug !== prevSlug) return first;
+    const at = l.indexOf(first);
+    const other = l.slice(at + 1, at + 1 + LOOK_AHEAD).find((c) => c.slug !== prevSlug && c.tier === first.tier && ago(c, slot) === ago(first, slot));
+    return other ?? first;
   };
   /** The candidate (not the previous group) unused for the longest; ties by rank. */
   const pickOldest = <T extends { key: string }>(l: readonly T[], slot: number): T | null => {
@@ -764,7 +802,7 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
     const ids = learnIds.slice().sort((a, b) => (reviewed.get(a) || review[a] || 0) - (reviewed.get(b) || review[b] || 0));
     for (const id of ids) {
       const entries = (learnMap.get(id) as LearnEntry[]).filter(
-        (e) => e.key !== prevKey && ago(e, slot) >= SMALL_GAP && rememberKinds(e.piece, e.slug, hearingHere.includes(e.slug), wordsOf, glossesOf).length > 0,
+        (e) => !e.line.weak && e.key !== prevKey && ago(e, slot) >= SMALL_GAP && rememberKinds(e.piece, e.slug, hearingHere.includes(e.slug), wordsOf, glossesOf).length > 0,
       );
       const e = bestEntry(entries, savedFrom[id], null);
       if (e) return e;
@@ -828,7 +866,7 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
       if (cand) why = 'saved';
     }
     if (!cand && n % KNOWN_EVERY === 4) cand = pickByRank(knownList, slot, GAP) ?? pickByRank(knownList, slot, SMALL_GAP);
-    if (!cand) cand = pickByRank(mainList, slot, GAP) ?? pickByRank(knownList, slot, GAP) ?? pickOldest(allList, slot);
+    if (!cand) cand = pickFresh(mainList, slot, GAP) ?? pickByRank(knownList, slot, GAP) ?? pickOldest(allList, slot);
     if (!cand) break;
 
     let choices: SongPiece[] | null = null;
@@ -845,6 +883,7 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
     }
     lastUsed.set(cand.key, slot);
     prevKey = cand.key;
+    prevSlug = cand.slug;
   }
   return cards;
 }

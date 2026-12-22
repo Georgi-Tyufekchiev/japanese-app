@@ -28,6 +28,7 @@ jest.mock('@/services/db/songs', () => ({
   saveSongWord: jest.fn(),
   undoSongWord: jest.fn(),
   setSongOffset: jest.fn(),
+  setSongOffsetMarks: jest.fn(),
 }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
@@ -52,7 +53,7 @@ jest.mock('@/services/db/deviceState', () => ({
 
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
 const songsDb = jest.requireMock('@/services/db/songs') as Record<
-  'listSongs' | 'getBests' | 'getBest' | 'recordBest' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset',
+  'listSongs' | 'getBests' | 'getBest' | 'recordBest' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'setSongOffsetMarks',
   jest.Mock
 >;
 const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
@@ -154,6 +155,7 @@ beforeEach(() => {
   songsDb.listSongs.mockResolvedValue([{ id: 1 }, { id: 2 }]);
   songsDb.getBests.mockResolvedValue(new Map([[1, 1200]]));
   songsDb.setSongOffset.mockResolvedValue(undefined);
+  songsDb.setSongOffsetMarks.mockReset().mockResolvedValue(undefined);
   songImport.loadReelSong.mockReset();
   songImport.loadReelSong.mockImplementation(async (id: number) => (id === 1 ? reelSong(1, 'Invented - Night Text', null) : reelSong(2, 'Invented - Night Video', VIDEO)));
   know = new Map<number, WordKnowledge>([[1, 'learning'], [2, 'known'], [3, 'learning'], [4, 'known'], [5, 'known'], [6, 'known']]);
@@ -547,11 +549,18 @@ describe('Gap game with a video', () => {
     await press(root, 'Later by half a second');
     expect(songsDb.setSongOffset).toHaveBeenLastCalledWith(2, 500);
     expect(texts(root)).toContain('+0.5 s');
-    await press(root, 'This line is now'); // the video is at 10.5 s, the line at 10 s
-    expect(songsDb.setSongOffset).toHaveBeenLastCalledWith(2, 500);
+    // the song plays on for the sheet and the round stays where it was
+    expect(calls()).toContain('window.kp&&window.kp.play();true;');
+    now += 1000;
+    await message({ t: 'state', s: 1 });
+    await message({ t: 'time', ms: 13_000 });
+    const lines = all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Sung now:'));
+    await act(async () => lines[0].props.onClick(CLICK));
+    expect(songsDb.setSongOffset).toHaveBeenLastCalledWith(2, 3000); // the first line's own time is 10 s
     injectJavaScript.mockClear();
     await press(root, 'Close');
     await wait(260);
+    expect(calls()).toContain('window.kp&&window.kp.seek(13.5);true;'); // 10.5 s in the lyrics
     expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
   }, 15_000);
 

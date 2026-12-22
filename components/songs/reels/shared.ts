@@ -23,6 +23,13 @@ export const SHARED = StyleSheet.create({
     color: R.text,
     ...TEXT_SHADOW,
   },
+  /** What keeps a white icon legible over a bright picture. */
+  iconShadow: {
+    shadowColor: '#000000',
+    shadowOpacity: 0.9,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

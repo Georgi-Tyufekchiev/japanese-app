@@ -1,9 +1,8 @@
 import { Play } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
 
-import { Fonts } from '@/constants/theme';
-import { posterFrame, posterUrl, songTitleOnly, titleGradient } from '@/utils/reelsView';
+import { coverFrame, posterFrame, posterLargeUrl, posterUrl, titleGradient } from '@/utils/reelsView';
 
 import { Gradient } from './Gradient';
 import { R, Scrim } from './palette';
@@ -14,10 +13,31 @@ export interface CardSong {
   artist: string;
   title: string;
   videoId: string | null;
+  /** The video whose thumbnail is the album cover (`songArt`); null: none is known. */
+  coverId: string | null;
+  /** No moving picture: the card shows the album cover as a picture, over a blur of it. */
+  still: boolean;
 }
 
-/** The video's thumbnail (or, for a song without a video, its gradient and its faint title) that the video replaces. */
-function Cover({ song, width, height, revealed, reduceMotion }: { song: CardSong; width: number; height: number; revealed: boolean; reduceMotion: boolean }) {
+/** The song's own colours (a hue pair from its name), under every picture and in place of a missing one. */
+export function SongGradient({ song, id }: { song: CardSong; id: string }) {
+  const [a, b, c] = titleGradient(`${song.artist} ${song.title}`);
+  return (
+    <Gradient
+      id={`${id}-${song.slug}`}
+      from={[0, 0]}
+      to={[1, 1]}
+      stops={[
+        { offset: 0, color: a },
+        { offset: 0.5, color: b },
+        { offset: 1, color: c },
+      ]}
+    />
+  );
+}
+
+/** The video's thumbnail over the player until the clip really plays. */
+function Poster({ song, width, height, revealed, reduceMotion }: { song: CardSong; width: number; height: number; revealed: boolean; reduceMotion: boolean }) {
   const [opacity] = useState(() => new Animated.Value(revealed ? 0 : 1));
   useEffect(() => {
     // It covers at once: a fade would show YouTube's button for a moment.
@@ -25,32 +45,46 @@ function Cover({ song, width, height, revealed, reduceMotion }: { song: CardSong
     animation.start();
     return () => animation.stop();
   }, [revealed, reduceMotion, opacity]);
-  const [a, b, c] = titleGradient(`${song.artist} ${song.title}`);
-  const poster = song.videoId ? posterFrame({ width, height }) : null;
+  const small = posterFrame({ width, height });
+  const large = coverFrame({ width, height });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity }]} pointerEvents="none" testID={revealed ? 'cover-gone' : 'cover'}>
-      <Gradient
-        id={`cover-${song.slug}`}
-        from={[0, 0]}
-        to={[1, 1]}
-        stops={[
-          { offset: 0, color: a },
-          { offset: 0.5, color: b },
-          { offset: 1, color: c },
-        ]}
-      />
-      {poster && song.videoId ? (
+      <SongGradient song={song} id="poster" />
+      {song.videoId ? (
+        <>
+          <Image source={{ uri: posterUrl(song.videoId) }} style={[styles.picture, { left: small.x, top: small.y, width: small.width, height: small.height }]} accessibilityIgnoresInvertColors />
+          <Image source={{ uri: posterLargeUrl(song.videoId) }} style={[styles.picture, { left: large.x, top: large.y, width: large.width, height: large.height }]} accessibilityIgnoresInvertColors />
+        </>
+      ) : null}
+    </Animated.View>
+  );
+}
+
+/** Behind an album cover: the same picture, blurred and darkened, so the cover stands out and white text reads. */
+function StillBackground({ song, width, height }: { song: CardSong; width: number; height: number }) {
+  const frame = posterFrame({ width, height });
+  return (
+    <View style={[StyleSheet.absoluteFill, styles.still]} pointerEvents="none" testID="cover">
+      <SongGradient song={song} id="still" />
+      {song.coverId ? (
         <Image
-          source={{ uri: posterUrl(song.videoId) }}
-          style={{ position: 'absolute', left: poster.x, top: poster.y, width: poster.width, height: poster.height }}
+          source={{ uri: posterUrl(song.coverId) }}
+          blurRadius={28}
+          style={[styles.picture, { left: frame.x, top: frame.y, width: frame.width, height: frame.height }]}
           accessibilityIgnoresInvertColors
         />
-      ) : (
-        <Text style={[styles.backTitle, { fontSize: Math.round(height * 0.09) }]} numberOfLines={4} accessibilityElementsHidden importantForAccessibility="no">
-          {songTitleOnly(song.artist, song.title)}
-        </Text>
-      )}
-    </Animated.View>
+      ) : null}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: Scrim.still }]} />
+    </View>
+  );
+}
+
+/** The learner paused this card. */
+export function PlayMark() {
+  return (
+    <View style={styles.mark} pointerEvents="none">
+      <Play size={72} color={R.text} fill={R.text} />
+    </View>
   );
 }
 
@@ -60,66 +94,64 @@ interface BackdropProps {
   height: number;
   revealed: boolean;
   reduceMotion: boolean;
-  /** 'foot': dark at the bottom (a line); 'both': dark at the top and the bottom (a quiz: the line sits high). */
+  /** 'foot': dark only under the words at the bottom (a line); 'both': under the question at the top and the choices at the bottom (a quiz). */
   shade: 'foot' | 'both';
-  /** Show the play mark (the learner paused this card). */
-  paused: boolean;
+  /** How far the words have moved up (the word panel is open): the dark under them goes with them. */
+  shadeLift?: Animated.AnimatedInterpolation<number>;
   onPress: () => void;
 }
 
-/** What every card has behind its words: the cover, one dim, the shade, the tap-to-pause surface and the play mark. */
-export function Backdrop({ song, width, height, revealed, reduceMotion, shade, paused, onPress }: BackdropProps) {
+/** What every card has behind its words: the picture, the dark that carries the words, and the tap-to-pause surface. */
+export function Backdrop({ song, width, height, revealed, reduceMotion, shade, shadeLift, onPress }: BackdropProps) {
   return (
     <>
-      <Cover song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} />
-      {/* One dim over the thumbnail and the video alike, and the dark that carries the words. */}
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: Scrim.dim }]} pointerEvents="none" />
-      <Gradient
-        id={`shade-${shade}-${song.slug}`}
-        stops={
-          shade === 'foot'
-            ? [
-                { offset: 0, color: '#000000', opacity: 0 },
-                // the lyric itself starts about here
-                { offset: 0.42, color: '#000000', opacity: 0 },
-                { offset: 0.6, color: '#000000', opacity: 0.45 },
-                { offset: 0.8, color: '#000000', opacity: 0.7 },
-                { offset: 1, color: '#000000', opacity: 0.86 },
-              ]
-            : [
-                { offset: 0, color: '#000000', opacity: 0.62 },
-                { offset: 0.34, color: '#000000', opacity: 0.4 },
-                { offset: 0.56, color: '#000000', opacity: 0.12 },
-                { offset: 0.66, color: '#000000', opacity: 0.4 },
-                { offset: 1, color: '#000000', opacity: 0.88 },
-              ]
-        }
-      />
+      {song.still ? (
+        <StillBackground song={song} width={width} height={height} />
+      ) : (
+        <Poster song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} />
+      )}
+      <Animated.View style={[StyleSheet.absoluteFill, shadeLift ? { transform: [{ translateY: shadeLift }] } : null]} pointerEvents="none">
+        <Gradient
+          id={`shade-${shade}-${song.slug}`}
+          stops={
+            shade === 'foot'
+              ? [
+                  { offset: 0, color: '#000000', opacity: 0 },
+                  // the picture is left alone down to here; the lyric starts a little lower
+                  { offset: 0.46, color: '#000000', opacity: 0 },
+                  { offset: 0.62, color: '#000000', opacity: 0.48 },
+                  { offset: 0.8, color: '#000000', opacity: 0.72 },
+                  { offset: 1, color: '#000000', opacity: 0.86 },
+                ]
+              : [
+                  { offset: 0, color: '#000000', opacity: 0.62 },
+                  { offset: 0.24, color: '#000000', opacity: 0.5 },
+                  // the picture is left alone between the question and the choices
+                  { offset: 0.38, color: '#000000', opacity: 0 },
+                  { offset: 0.56, color: '#000000', opacity: 0 },
+                  { offset: 0.7, color: '#000000', opacity: 0.4 },
+                  { offset: 1, color: '#000000', opacity: 0.86 },
+                ]
+          }
+        />
+      </Animated.View>
       <Pressable style={StyleSheet.absoluteFill} onPress={onPress} accessibilityElementsHidden importantForAccessibility="no" />
-      {paused ? (
-        <View style={styles.pauseMark} pointerEvents="none">
-          <Play size={72} color={R.text} fill={R.text} />
-        </View>
-      ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  backTitle: {
-    position: 'absolute',
-    left: '8%',
-    right: '8%',
-    top: '12%',
-    fontFamily: Fonts.uiBold,
-    color: 'rgba(255,255,255,0.2)',
+  still: {
+    overflow: 'hidden',
+    backgroundColor: R.background,
   },
-  pauseMark: {
+  picture: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    top: '40%',
+  },
+  mark: {
+    ...StyleSheet.absoluteFill as object,
     alignItems: 'center',
+    justifyContent: 'center',
     opacity: 0.85,
   },
 });

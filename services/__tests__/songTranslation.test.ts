@@ -8,14 +8,16 @@ jest.mock('../db/songs', () => ({ getSong: jest.fn() }));
 jest.mock('../db/songImport', () => ({ loadReelSong: jest.fn(), importSong: jest.fn(), SongImportError: class extends Error {} }));
 jest.mock('../db/songTranslations', () => ({ getSongTranslation: jest.fn(), setSongTranslation: jest.fn() }));
 jest.mock('../ccl', () => ({ findCclCandidates: jest.fn(), getCclPost: jest.fn() }));
-jest.mock('../lyricstranslate', () => ({ findLyricsTranslateSongs: jest.fn(), getLyricsTranslatePage: jest.fn(), getTranslationLinks: jest.fn() }));
+jest.mock('../lyricstranslate', () => ({ findLyricsTranslateSongs: jest.fn(), getLyricsTranslatePage: jest.fn(), getTranslationLinks: jest.fn(), songPageUrl: (path: string) => `https://lt.test${path}` }));
+jest.mock('../songStarter', () => ({ loadStarter: jest.fn() }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn(), machineTranslate: jest.fn() }));
 
 const songs = jest.requireMock('../db/songs') as { getSong: jest.Mock };
 const imports = jest.requireMock('../db/songImport') as { loadReelSong: jest.Mock };
 const stored = jest.requireMock('../db/songTranslations') as { getSongTranslation: jest.Mock; setSongTranslation: jest.Mock };
 const ccl = jest.requireMock('../ccl') as { findCclCandidates: jest.Mock; getCclPost: jest.Mock };
-const lt = jest.requireMock('../lyricstranslate') as { findLyricsTranslateSongs: jest.Mock };
+const lt = jest.requireMock('../lyricstranslate') as Record<'findLyricsTranslateSongs' | 'getLyricsTranslatePage' | 'getTranslationLinks', jest.Mock>;
+const starter = jest.requireMock('../songStarter') as { loadStarter: jest.Mock };
 const machine = jest.requireMock('../../modules/kanji-translate/src') as { machineTranslationAvailability: jest.Mock; machineTranslate: jest.Mock };
 
 // Line 2 repeats line 0; line 3 is English.
@@ -38,6 +40,7 @@ beforeEach(() => {
   lt.findLyricsTranslateSongs.mockRejectedValue(new SourceError('not-found'));
   ccl.findCclCandidates.mockResolvedValue([]);
   machine.machineTranslationAvailability.mockResolvedValue('unsupported');
+  starter.loadStarter.mockReturnValue({ version: 1, albums: [] });
 });
 
 const english = (lines: string[]) => Promise.resolve(lines.map((l) => `EN ${l}`));
@@ -131,5 +134,56 @@ describe('machine translation as the backup', () => {
     machine.machineTranslationAvailability.mockResolvedValue('supported');
     const report = await findTranslations([1]);
     expect(report).toMatchObject({ done: 1, found: 0, machineNotDownloaded: true });
+  });
+});
+
+describe('the pages the starter list knows', () => {
+  const MOON = [{ jp: '月が出た', en: 'The moon came out' }, { jp: '海へ行こう', en: 'To the sea' }];
+  const page = (url: string, pairs: { jp: string; en: string }[]) => ({ url, translator: null, pairs });
+  const track = { artist: 'Test Band', title: 'Blue Moon Road', lrclibId: 5, ltPath: '/en/test-band-blue-moon-road-lyrics', cclPostId: 77 };
+
+  beforeEach(() => {
+    songs.getSong.mockResolvedValue({ id: 1, lrclibId: 5, artist: 'Test Band', title: 'Blue Moon Road' });
+    starter.loadStarter.mockReturnValue({ version: 1, albums: [{ title: 'A', year: null, tracks: [track] }] });
+    stored.getSongTranslation.mockResolvedValue({ songId: 1, source: 'machine', lines: { 0: 'x' } });
+  });
+
+  it('are read without searching, and replace a machine translation', async () => {
+    lt.getTranslationLinks.mockResolvedValue([{ url: 'https://lt.test/t1', label: 'English' }]);
+    lt.getLyricsTranslatePage.mockResolvedValue(page('https://lt.test/t1', MOON));
+    expect(await fetchTranslationForSong(1)).toMatchObject({ status: 'ok', source: 'lyricstranslate', matched: 3 });
+    expect(lt.getTranslationLinks).toHaveBeenCalledWith('https://lt.test/en/test-band-blue-moon-road-lyrics', expect.anything());
+    expect(lt.findLyricsTranslateSongs).not.toHaveBeenCalled();
+    expect(stored.setSongTranslation.mock.calls[0][0].source).toBe('lyricstranslate');
+  });
+
+  it('the next English version is read when the first does not fit the song', async () => {
+    lt.getTranslationLinks.mockResolvedValue([{ url: 'https://lt.test/t1', label: 'English' }, { url: 'https://lt.test/t2', label: 'English #2' }]);
+    lt.getLyricsTranslatePage.mockImplementation(async (url: string) => page(url, url.endsWith('t2') ? MOON : [{ jp: '全然違う言葉', en: 'Other' }]));
+    expect(await fetchTranslationForSong(1)).toMatchObject({ status: 'ok', url: 'https://lt.test/t2' });
+  });
+
+  it('the known post is next when LyricsTranslate has none; the search only when that is gone', async () => {
+    lt.getTranslationLinks.mockRejectedValue(new SourceError('no-translation'));
+    const post = { link: 'p', title: 'Blue Moon Road', columns: { japanese: [['月が出た', '海へ行こう']], translation: [['The moon came out', 'To the sea']] } };
+    ccl.getCclPost.mockResolvedValue(post);
+    expect(await fetchTranslationForSong(1)).toMatchObject({ status: 'ok', source: 'ccl' });
+    expect(ccl.getCclPost).toHaveBeenCalledWith(77, expect.anything());
+    expect(ccl.findCclCandidates).not.toHaveBeenCalled();
+
+    ccl.getCclPost.mockImplementation(async (id: number) => {
+      if (id === 77) throw new SourceError('not-found');
+      return post;
+    });
+    ccl.findCclCandidates.mockResolvedValue([{ id: 78, title: 'Blue Moon Road' }]);
+    expect(await fetchTranslationForSong(1)).toMatchObject({ status: 'ok', source: 'ccl' });
+  });
+
+  it('a site that turns the known page away is not searched too', async () => {
+    lt.getTranslationLinks.mockRejectedValue(new SourceError('bad-response'));
+    ccl.getCclPost.mockRejectedValue(new SourceError('offline'));
+    expect((await fetchTranslationForSong(1)).status).toBe('bad-response');
+    expect(lt.findLyricsTranslateSongs).not.toHaveBeenCalled();
+    expect(ccl.findCclCandidates).not.toHaveBeenCalled();
   });
 });

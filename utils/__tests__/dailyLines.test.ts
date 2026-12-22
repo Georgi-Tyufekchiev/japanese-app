@@ -141,6 +141,11 @@ describe('translation of a saved line', () => {
     expect(lineIndexOf(songLines, 'ひとつ', 39_000)).toBe(2);
     expect(lineIndexOf(songLines, 'ひとつ', 2000)).toBe(0);
     expect(lineIndexOf(songLines, 'みっつ', 2000)).toBeNull();
+    // a phrase of two lines, as Reels saves it
+    expect(lineIndexOf(songLines, 'ひとつ ふたつ', null)).toBe(0);
+    const lines = { 0: 'One', 1: 'Two' };
+    expect(lineTranslation(songLines, { source: 'ccl', lines }, 'ひとつ ふたつ', null)?.text).toBe('One / Two');
+    expect(lineTranslation(songLines, { source: 'ccl', lines: { 0: 'One' } }, 'ひとつ ふたつ', null)).toBeNull();
   });
 });
 

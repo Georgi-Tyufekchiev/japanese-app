@@ -1,3 +1,4 @@
+import { readMarks, type OffsetMark } from '@/utils/songTiming';
 import { cleanArtistName, correctedNames } from '@/utils/songStarter';
 
 import { getDatabase } from './connection';
@@ -43,6 +44,14 @@ async function ensureTables(): Promise<void> {
      CREATE TABLE IF NOT EXISTS reel_word_quiz (word_id INTEGER PRIMARY KEY, result TEXT NOT NULL, at INTEGER NOT NULL);
      CREATE TABLE IF NOT EXISTS reel_recent (id INTEGER PRIMARY KEY CHECK (id = 1), keys_json TEXT NOT NULL);`,
   );
+  const columns = await getDatabase().getAllAsync<{ name: string }>('PRAGMA table_info(songs)');
+  if (!columns.some((c) => c.name === 'offset_marks')) {
+    try {
+      await getDatabase().execAsync('ALTER TABLE songs ADD COLUMN offset_marks TEXT');
+    } catch {
+      // another read added it first
+    }
+  }
 }
 
 interface SongRow {
@@ -57,6 +66,7 @@ interface SongRow {
   dict_version: string | null;
   video_id: string | null;
   offset_ms: number | null;
+  offset_marks: string | null;
   list_id: number | null;
   added_at: string;
 }
@@ -77,6 +87,8 @@ export interface Song {
   videoId: string | null;
   /** What the learner set with Timing (0 is a real choice); null: never set, so the video's length may suggest one. */
   offsetMs: number | null;
+  /** From which lines on Timing set another shift (`utils/songTiming.ts`); empty for most songs. */
+  offsetMarks: OffsetMark[];
   /** The list "Artist · Title" saved words go to; null until the first save. */
   listId: number | null;
   addedAt: string;
@@ -92,7 +104,7 @@ export interface NewSong {
   videoId?: string | null;
 }
 
-const COLUMNS = 'id, lrclib_id, artist, title, duration_sec, synced, lrc, lines_json, dict_version, video_id, offset_ms, list_id, added_at';
+const COLUMNS = 'id, lrclib_id, artist, title, duration_sec, synced, lrc, lines_json, dict_version, video_id, offset_ms, offset_marks, list_id, added_at';
 
 const toSong = (r: SongRow): Song => ({
   id: r.id,
@@ -106,6 +118,7 @@ const toSong = (r: SongRow): Song => ({
   dictVersion: r.dict_version,
   videoId: r.video_id,
   offsetMs: r.offset_ms,
+  offsetMarks: readMarks(r.offset_marks),
   listId: r.list_id,
   addedAt: r.added_at,
 });
@@ -171,16 +184,32 @@ export async function getSong(id: number): Promise<Song | null> {
   return row ? toSong(row) : null;
 }
 
-/** The video behind the song, or null for no video. */
+/** The video behind the song, or null for no video. Another video has its own cuts, so the marks of the old one go. */
 export async function setSongVideo(id: number, videoId: string | null): Promise<void> {
   await ensureTables();
-  await getDatabase().runAsync('UPDATE songs SET video_id = ? WHERE id = ?', videoId, id);
+  await getDatabase().runAsync('UPDATE songs SET offset_marks = CASE WHEN video_id IS ? THEN offset_marks END, video_id = ? WHERE id = ?', videoId, videoId, id);
+}
+
+/** Songs with the video `from` (null: the song `lrclibId` without one) get `to`; the timing set for the old one goes. */
+export async function replaceSongVideos(changes: readonly { lrclibId: number | null; from: string | null; to: string }[]): Promise<void> {
+  await ensureTables();
+  const db = getDatabase();
+  for (const { lrclibId, from, to } of changes) {
+    if (from) await db.runAsync('UPDATE songs SET video_id = ?, offset_ms = NULL, offset_marks = NULL WHERE video_id = ?', to, from);
+    else if (lrclibId !== null) await db.runAsync('UPDATE songs SET video_id = ? WHERE lrclib_id = ? AND video_id IS NULL', to, lrclibId);
+  }
 }
 
 /** How far the lyrics are shifted against the video (the Timing button), in milliseconds; null puts it back to unset. */
 export async function setSongOffset(id: number, offsetMs: number | null): Promise<void> {
   await ensureTables();
   await getDatabase().runAsync('UPDATE songs SET offset_ms = ? WHERE id = ?', offsetMs === null ? null : Math.round(offsetMs), id);
+}
+
+/** From which lines on the lyrics are shifted otherwise ("From this line" in Timing). */
+export async function setSongOffsetMarks(id: number, marks: readonly OffsetMark[]): Promise<void> {
+  await ensureTables();
+  await getDatabase().runAsync('UPDATE songs SET offset_marks = ? WHERE id = ?', marks.length > 0 ? JSON.stringify(marks) : null, id);
 }
 
 /** The broken-down lines, with the dictionary version they were made with (redone when `dict.db` changes). */

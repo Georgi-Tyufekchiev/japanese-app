@@ -1,12 +1,12 @@
-import { isBarrable, knowledgeOf, newCount, type FeedLine, type Knowledge, type SongPiece } from './reelsFeed';
+import { isBarrable, knowledgeOf, newCount, type FeedLine, type FuriganaPart, type Knowledge, type SongPiece } from './reelsFeed';
 import { newEndingCount } from './songEndings';
 
 /**
- * Layout and display rules of the lyric reels that need no React: the word bubble's place, the karaoke windows of the
- * pieces, the colours of a song without a video and the status line.
+ * Layout and display rules of the lyric reels that need no React: the karaoke windows of the pieces, how a line
+ * breaks into rows, the pictures behind a card, the colours of a song without a video and the status line.
  */
 
-// ---- the word bubble ----
+// ---- sizes ----
 
 export interface Rect {
   x: number;
@@ -19,37 +19,6 @@ export interface Size {
   height: number;
 }
 
-export interface BubbleOptions {
-  /** Space on the right the bubble stays out of (the rail and its margin). */
-  railZone?: number;
-  /** Space at the top the bubble stays out of (the status bar and the gear). */
-  topInset?: number;
-  bottomInset?: number;
-  /** The gap between the word and the bubble. */
-  gap?: number;
-  /** The side margin. */
-  margin?: number;
-}
-
-/** Above the tapped word (below when there is no room), inside the screen, centred on the word and never over the rail. */
-export function placeBubble(anchor: Rect, bubble: Size, screen: Size, options?: BubbleOptions): { left: number; top: number; placement: 'above' | 'below' } {
-  const railZone = options?.railZone ?? 72;
-  const topInset = options?.topInset ?? 8;
-  const bottomInset = options?.bottomInset ?? 8;
-  const gap = options?.gap ?? 12;
-  const margin = options?.margin ?? 10;
-  const maxLeft = Math.max(margin, screen.width - railZone - bubble.width);
-  const left = Math.max(margin, Math.min(maxLeft, anchor.x + anchor.width / 2 - bubble.width / 2));
-  let top = anchor.y - bubble.height - gap;
-  let placement: 'above' | 'below' = 'above';
-  if (top < topInset) {
-    top = anchor.y + anchor.height + gap;
-    placement = 'below';
-  }
-  top = Math.max(topInset, Math.min(screen.height - bottomInset - bubble.height, top));
-  return { left, top, placement };
-}
-
 // ---- the karaoke sweep ----
 
 export const SWEEP_DIM = 0.7;
@@ -60,9 +29,34 @@ export interface PieceWindow {
   end: number;
 }
 
-/** One window per piece, in proportion to its letters. Contiguous; the last ends at 1. */
-export function pieceWindows(pieces: readonly { surface: string }[]): PieceWindow[] {
-  const weights = pieces.map((p) => Math.max(1, Array.from(p.surface).length));
+/**
+ * One window per piece, in proportion to its kana. Contiguous; the last ends at 1. In a phrase of several lines (`parts`)
+ * each line has its own share of the time, so the second one starts to brighten when it is sung.
+ */
+export function pieceWindows(pieces: readonly { surface: string; furigana?: readonly FuriganaPart[] }[], parts?: FeedLine['parts']): PieceWindow[] {
+  const total = parts?.reduce((ms, p) => ms + (p.ms ?? 0), 0) ?? 0;
+  if (parts && total > 0 && parts.every((p) => p.ms !== null)) {
+    let piece = 0;
+    let ms = 0;
+    return parts.flatMap((part) => {
+      const from = ms / total;
+      const share = (part.ms ?? 0) / total;
+      ms += part.ms ?? 0;
+      piece += part.pieces;
+      return letterWindows(pieces.slice(piece - part.pieces, piece)).map((w) => ({ start: from + w.start * share, end: from + w.end * share }));
+    });
+  }
+  return letterWindows(pieces);
+}
+
+/** How long a piece is sung, in kana: a kanji counts as its reading (心 is three, not one). */
+export function sungLength(piece: { surface: string; furigana?: readonly FuriganaPart[] }): number {
+  const text = piece.furigana?.length ? piece.furigana.map((part) => part.reading ?? part.text).join('') : piece.surface;
+  return Array.from(text).length;
+}
+
+function letterWindows(pieces: readonly { surface: string; furigana?: readonly FuriganaPart[] }[]): PieceWindow[] {
+  const weights = pieces.map((p) => Math.max(1, sungLength(p)));
   const total = weights.reduce((a, b) => a + b, 0) || 1;
   let done = 0;
   return weights.map((w) => {
@@ -80,6 +74,49 @@ export function pieceBrightness(window: PieceWindow, fraction: number): number {
 }
 
 // ---- the line ----
+
+/** Pieces that stay together on one row, and whether a space follows them. */
+export interface LineCluster {
+  /** Indexes into the line's pieces. */
+  pieces: number[];
+  space: boolean;
+}
+
+const OPENING = /^[([{「『（【〈《“‘]+$/;
+const LATIN_END = /[\p{Script=Latin}\p{N}'’]$/u;
+const LATIN_START = /^[\p{Script=Latin}\p{N}'’]/u;
+
+/** A particle goes with its word up to this many letters together, so that the two still fit a row of large letters. */
+const MAX_WITH_PARTICLE = 8;
+
+/**
+ * How a line breaks into rows: a space is only a gap after what stands before it (so no row starts with one), a mark
+ * stays with its word ("now,", "（受け止める"), "can" "'" "t" are one word again,
+ * and a particle stays with the word before it (風を, not a row that starts with を).
+ */
+export function lineClusters(pieces: readonly SongPiece[]): LineCluster[] {
+  const clusters: LineCluster[] = [];
+  let open: LineCluster | null = null;
+  let last = '';
+  pieces.forEach((piece, n) => {
+    if (piece.surface.trim() === '') {
+      if (open) open.space = true;
+      open = null;
+      return;
+    }
+    const mark = piece.kind === 'punct' && !OPENING.test(piece.surface);
+    const letters = (open?.pieces ?? []).reduce((sum, i) => sum + Array.from(pieces[i].surface).length, 0) + Array.from(piece.surface).length;
+    const particle = piece.kind === 'grammar' && letters <= MAX_WITH_PARTICLE;
+    const joined = open !== null && (mark || particle || OPENING.test(last) || (LATIN_END.test(last) && LATIN_START.test(piece.surface)));
+    if (open && joined) open.pieces.push(n);
+    else {
+      open = { pieces: [n], space: false };
+      clusters.push(open);
+    }
+    last = piece.surface;
+  });
+  return clusters;
+}
 
 export type Underline = 'new' | 'saved' | 'none';
 
@@ -140,6 +177,13 @@ export function statusParts(status: LineStatus): { tone: StatusTone; text: strin
 /** The lyric size from the screen width: about 20 characters in two rows (22 .. 32). */
 export function lyricFontSize(screenWidth: number): number {
   return Math.round(Math.max(22, Math.min(32, (screenWidth - 90) / 10.5)));
+}
+
+/** The lyric size for one line: a short line is sung large, a long one steps down so it keeps to a few rows. */
+export function lineFontSize(screenWidth: number, chars: number): number {
+  const base = lyricFontSize(screenWidth);
+  if (chars <= 10) return base + 4;
+  return chars > 24 ? Math.max(22, base - 4) : base;
 }
 
 /** "Artist - Title" titles lose the artist (the caption names the artist before the title). */
@@ -207,4 +251,17 @@ export function posterFrame(screen: Size): Rect {
   const height = frame.height / 0.75;
   const width = (height * 4) / 3;
   return { x: (screen.width - width) / 2, y: (screen.height - height) / 2, width, height };
+}
+
+/** The large thumbnail (1280 x 720, no bars). Not every video has one, so it is drawn over the small one. */
+export function posterLargeUrl(videoId: string): string {
+  return `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+}
+
+/** Where the two thumbnails go so their middle square (the album cover of an audio upload) fills a square of `side`. */
+export function coverSquare(side: number): { small: Rect; large: Rect } {
+  const width = (side * 16) / 9;
+  const height = side / 0.75;
+  const x = (side - width) / 2;
+  return { small: { x, y: (side - height) / 2, width, height }, large: { x, y: 0, width, height: side } };
 }

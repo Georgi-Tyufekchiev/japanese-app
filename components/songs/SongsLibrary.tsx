@@ -12,7 +12,7 @@ import { Fonts, IconSize, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type }
 import { useTheme } from '@/hooks/useTheme';
 import { loadReelSong } from '@/services/db/songImport';
 import { deleteSong, listSongs, type Song } from '@/services/db/songs';
-import { songsWithMachineTranslation, songsWithTranslation } from '@/services/db/songTranslations';
+import { songsWithGaps, songsWithMachineTranslation, songsWithTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { BUSY_MESSAGE, findTranslations, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
 import { correctStarterNames, loadStarter } from '@/services/songStarter';
@@ -37,11 +37,18 @@ async function countNewWords(songId: number): Promise<number | null> {
 
 type SheetMode = 'menu' | 'remove' | 'translation';
 
-/** The songs that have a translation, and which of those have only a machine one. */
-async function readTranslated(): Promise<{ all: Set<number>; machine: Set<number> }> {
+/** The songs that have a translation, which of those have only a machine one, and which miss lines a new look may find. */
+interface Translated {
+  all: Set<number>;
+  machine: Set<number>;
+  gaps: Set<number>;
+}
+
+async function readTranslated(): Promise<Translated> {
   const all = await songsWithTranslation();
   const machine = await songsWithMachineTranslation().catch(() => new Set<number>());
-  return { all, machine };
+  const gaps = await songsWithGaps().catch(() => new Set<number>());
+  return { all, machine, gaps };
 }
 
 /** The Library tab of the Songs tab (docs/songs.md 15): add a song or albums, find translations, change a song's video, remove one. */
@@ -57,12 +64,14 @@ export function SongsLibrary() {
   const [removing, setRemoving] = useState(false);
   const [translated, setTranslated] = useState<ReadonlySet<number>>(new Set());
   const [machineOnly, setMachineOnly] = useState<ReadonlySet<number>>(new Set());
-  const setTranslations = (found: { all: Set<number>; machine: Set<number> }) => {
+  const [withGaps, setWithGaps] = useState<ReadonlySet<number>>(new Set());
+  const setTranslations = (found: Translated) => {
     setTranslated(found.all);
     setMachineOnly(found.machine);
+    setWithGaps(found.gaps);
   };
   const [starterOpen, setStarterOpen] = useState(false);
-  // "Find translations" for every song without one: where it is ("3 / 12"), and how it ended.
+  // "Find translations" for every song that needs one: where it is ("3 / 12"), and how it ended.
   const [finding, setFinding] = useState<{ index: number; total: number } | null>(null);
   const [findNote, setFindNote] = useState<string | null>(null);
   const stopFinding = useRef(false);
@@ -148,15 +157,15 @@ export function SongsLibrary() {
   const none = songs !== null && songs.length === 0;
   const addedIds = useMemo(() => new Set((songs ?? []).map((s) => s.lrclibId)), [songs]);
   const toAdd = newTrackCount(starter, addedIds);
-  // A song with only a machine translation is looked up again for a human one.
-  const withoutTranslation = (songs ?? []).filter((s) => !translated.has(s.id) || machineOnly.has(s.id));
+  // A song with only a machine translation is looked up again for a human one, one with missing lines for the rest.
+  const toLookUp = (songs ?? []).filter((s) => !translated.has(s.id) || machineOnly.has(s.id) || withGaps.has(s.id));
 
   const findAll = () => {
     if (finding) {
       stopFinding.current = true;
       return;
     }
-    const ids = withoutTranslation.map((s) => s.id);
+    const ids = toLookUp.map((s) => s.id);
     if (ids.length === 0) return;
     stopFinding.current = false;
     setFindNote(null);
@@ -200,10 +209,10 @@ export function SongsLibrary() {
           onPress={() => setStarterOpen(true)}
         />
       ) : null}
-      {withoutTranslation.length > 0 ? (
+      {toLookUp.length > 0 ? (
         <TextAction
           label={finding ? 'Stop' : 'Find translations'}
-          fact={finding ? `${finding.index} / ${finding.total}` : `${withoutTranslation.length} without`}
+          fact={finding ? `${finding.index} / ${finding.total}` : `${toLookUp.length} ${toLookUp.length === 1 ? 'song' : 'songs'}`}
           onPress={findAll}
         />
       ) : null}
@@ -383,7 +392,7 @@ function SongRow({
   );
 }
 
-/** A quiet text action under the header buttons: "Find translations · 5 without". */
+/** A quiet text action under the header buttons: "Find translations · 5 songs". */
 function TextAction({ label, fact, onPress }: { label: string; fact: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (

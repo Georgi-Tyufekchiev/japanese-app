@@ -92,6 +92,16 @@ describeIfBuilt('song translations', () => {
     expect([...(await store.songsWithMachineTranslation())]).toEqual([]);
   });
 
+  it('lists the fetched songs an older aligner left lines out of, still shown meanwhile', async () => {
+    await store.setSongTranslation({ songId: 1, source: 'ccl', lines: { 0: 'a' }, matched: 1, total: 2 });
+    await store.setSongTranslation({ songId: 2, source: 'lyricstranslate', lines: { 0: 'a' }, matched: 1, total: 1 });
+    await store.setSongTranslation({ songId: 3, source: 'paste', lines: { 0: 'a' }, matched: 1, total: 2 });
+    expect([...(await store.songsWithGaps())]).toEqual([]);
+    await mockDb.execAsync('UPDATE song_translations SET aligned = 2');
+    expect([...(await store.songsWithGaps())]).toEqual([1]);
+    expect(await store.getSongTranslation(1)).toMatchObject({ lines: { 0: 'a' } });
+  });
+
   it('is not part of a backup or a sync: no tombstones are written', async () => {
     await store.setSongTranslation({ songId: 1, source: 'paste', lines: { 0: 'a' }, matched: 1, total: 1 });
     await store.deleteSongTranslation(1);

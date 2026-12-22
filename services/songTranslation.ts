@@ -5,12 +5,14 @@
  * Apple's on-device one instead when the phone has it (`source: 'machine'`, marked ✦); a human one found later replaces it.
  */
 import { alignTranslation, parsePastedTranslation, parseTranslationUrl, pairsFromColumns, type Alignment, type AlignSongLine, type LinePair, type PasteShape } from '../utils/lyricTranslation';
+import { knownPages, type KnownPages } from '../utils/songStarter';
 import { getSong, type Song } from './db/songs';
 import { loadReelSong } from './db/songImport';
 import { getSongTranslation, setSongTranslation, type TranslationSource } from './db/songTranslations';
 import { findCclCandidates, getCclPost, getCclPostBySlug, type CclOptions } from './ccl';
-import { findLyricsTranslateSongs, getLyricsTranslatePage, getTranslationLinks } from './lyricstranslate';
+import { findLyricsTranslateSongs, getLyricsTranslatePage, getTranslationLinks, songPageUrl } from './lyricstranslate';
 import { SourceError, type SourceErrorCode } from './lyricSources';
+import { loadStarter } from './songStarter';
 import { machineTranslate, machineTranslationAvailability } from '../modules/kanji-translate/src';
 
 export type FetchSource = 'lyricstranslate' | 'ccl' | 'machine';
@@ -36,6 +38,8 @@ const NOTHING_FOUND: readonly string[] = ['no-match', 'no-translation'];
 
 /** A page is good enough to stop looking when this share of the song's Japanese lines got a translation. */
 const GOOD_SHARE = 0.5;
+/** Of one song page at most this many English versions are read when the first ones don't fit. */
+const MAX_VERSIONS = 3;
 
 interface Found {
   source: FetchSource;
@@ -48,6 +52,8 @@ interface Loaded {
   song: Song;
   lines: AlignSongLine[];
   preferJapanese: boolean;
+  /** The starter list's own pages for the song: read first, so a title that is written differently on a site is no miss. */
+  known: KnownPages;
 }
 
 async function load(songId: number): Promise<Loaded | null> {
@@ -56,7 +62,7 @@ async function load(songId: number): Promise<Loaded | null> {
   if (!song || !reel) return null;
   const lines: AlignSongLine[] = reel.lines.map((l) => ({ i: l.i, text: l.text, jp: l.jp, firstIndex: l.firstIndex }));
   const japanese = lines.filter((l) => l.jp).length;
-  return { song, lines, preferJapanese: lines.length > 0 && japanese / lines.length >= 0.5 };
+  return { song, lines, preferJapanese: lines.length > 0 && japanese / lines.length >= 0.5, known: knownPages(loadStarter(), song) };
 }
 
 const share = (f: Found): number => (f.alignment.total === 0 ? 0 : f.alignment.matched / f.alignment.total);
@@ -67,60 +73,73 @@ function fit(loaded: Loaded, pairs: readonly LinePair[], source: FetchSource, ur
 
 const isUnreachable = (error: unknown): boolean => error instanceof SourceError && error.code !== 'not-found' && error.code !== 'no-translation';
 
-async function tryLyricsTranslate(loaded: Loaded, ref: string | number | undefined, options: CclOptions): Promise<Found> {
-  if (ref !== undefined) {
-    const page = await getLyricsTranslatePage(String(ref), options);
-    return fit(loaded, page.pairs, 'lyricstranslate', page.url, page.translator ?? 'LyricsTranslate');
-  }
-  const songs = (await findLyricsTranslateSongs(loaded.song.artist, loaded.song.title, loaded.preferJapanese, options)).slice(0, 2);
-  if (songs.length === 0) throw new SourceError('not-found');
+/**
+ * The page that fits the song best, read one after another until one is good enough. A site that is out of reach or
+ * turning requests away is not asked for the next one.
+ */
+async function bestOf<T>(pages: readonly T[], read: (page: T) => Promise<Found>): Promise<Found> {
   let best: Found | null = null;
   let failure: unknown = new SourceError('not-found');
-  for (const song of songs) {
+  for (const page of pages) {
     try {
-      const links = await getTranslationLinks(song.url, options);
-      const page = await getLyricsTranslatePage(links[0].url, options);
-      const found = fit(loaded, page.pairs, 'lyricstranslate', page.url, page.translator ?? 'LyricsTranslate');
+      const found = await read(page);
       if (!best || found.alignment.matched > best.alignment.matched) best = found;
       if (share(found) >= GOOD_SHARE) break;
     } catch (error) {
       failure = error;
-      // A site that is out of reach or turning requests away is not asked for the next candidate.
-      if (isUnreachable(error)) {
-        if (best) break;
-        throw error;
-      }
+      if (isUnreachable(error)) break;
     }
   }
   if (best) return best;
   throw failure;
 }
 
-async function tryCcl(loaded: Loaded, ref: string | number | undefined, options: CclOptions): Promise<Found> {
-  const ids =
-    ref !== undefined
-      ? [Number(ref)]
-      : (await findCclCandidates(loaded.song.artist, loaded.song.title, loaded.preferJapanese, options)).slice(0, 3).map((c) => c.id);
-  if (ids.length === 0) throw new SourceError('not-found');
-  let best: Found | null = null;
-  let failure: unknown = new SourceError('not-found');
-  for (const id of ids) {
+/** The page the starter list knows, and the site's own list of songs only when that one is gone or does not fit. */
+async function bestPage<T>(known: T | null, search: () => Promise<T[]>, read: (page: T) => Promise<Found>): Promise<Found> {
+  let first: Found | null = null;
+  if (known !== null) {
     try {
-      const page = await getCclPost(id, options);
-      const found = fit(loaded, pairsFromColumns(page.columns), 'ccl', page.link || null, page.title || null);
-      if (!best || found.alignment.matched > best.alignment.matched) best = found;
-      if (share(found) >= GOOD_SHARE) break;
+      first = await read(known);
+      if (share(first) >= GOOD_SHARE) return first;
     } catch (error) {
-      failure = error;
-      // A site that is out of reach or turning requests away is not asked for the next candidate.
-      if (isUnreachable(error)) {
-        if (best) break;
-        throw error;
-      }
+      if (isUnreachable(error)) throw error;
     }
   }
-  if (best) return best;
-  throw failure;
+  try {
+    const found = await bestOf((await search()).filter((page) => page !== known), read);
+    return first && first.alignment.matched >= found.alignment.matched ? first : found;
+  } catch (error) {
+    if (first) return first;
+    throw error;
+  }
+}
+
+async function tryLyricsTranslate(loaded: Loaded, ref: string | number | undefined, options: CclOptions): Promise<Found> {
+  if (ref !== undefined) {
+    const page = await getLyricsTranslatePage(String(ref), options);
+    return fit(loaded, page.pairs, 'lyricstranslate', page.url, page.translator ?? 'LyricsTranslate');
+  }
+  const known = loaded.known.ltPath ? songPageUrl(loaded.known.ltPath) : null;
+  const search = async (): Promise<string[]> =>
+    (await findLyricsTranslateSongs(loaded.song.artist, loaded.song.title, loaded.preferJapanese, options)).slice(0, 2).map((s) => s.url);
+  return bestPage(known, search, async (songUrl) => {
+    const links = (await getTranslationLinks(songUrl, options)).slice(0, MAX_VERSIONS);
+    return bestOf(links, async (link) => {
+      const page = await getLyricsTranslatePage(link.url, options);
+      return fit(loaded, page.pairs, 'lyricstranslate', page.url, page.translator ?? 'LyricsTranslate');
+    });
+  });
+}
+
+async function tryCcl(loaded: Loaded, ref: string | number | undefined, options: CclOptions): Promise<Found> {
+  const read = async (id: number): Promise<Found> => {
+    const page = await getCclPost(id, options);
+    return fit(loaded, pairsFromColumns(page.columns), 'ccl', page.link || null, page.title || null);
+  };
+  if (ref !== undefined) return read(Number(ref));
+  const search = async (): Promise<number[]> =>
+    (await findCclCandidates(loaded.song.artist, loaded.song.title, loaded.preferJapanese, options)).slice(0, 3).map((c) => c.id);
+  return bestPage(loaded.known.cclPostId, search, read);
 }
 
 async function store(songId: number, source: TranslationSource, url: string | null, title: string | null, alignment: Alignment): Promise<void> {
@@ -230,8 +249,10 @@ export async function listTranslationOptions(songId: number, options: CclOptions
   const result: TranslationOptions = { lyricstranslate: [], ccl: [] };
   if (!loaded) return result;
   try {
-    const [song] = await findLyricsTranslateSongs(loaded.song.artist, loaded.song.title, loaded.preferJapanese, options);
-    if (song) result.lyricstranslate = (await getTranslationLinks(song.url, options)).map((l) => ({ label: l.label, ref: l.url }));
+    const url = loaded.known.ltPath
+      ? songPageUrl(loaded.known.ltPath)
+      : (await findLyricsTranslateSongs(loaded.song.artist, loaded.song.title, loaded.preferJapanese, options))[0]?.url;
+    if (url) result.lyricstranslate = (await getTranslationLinks(url, options)).map((l) => ({ label: l.label, ref: l.url }));
   } catch {
     // the site does not know the song, or is out of reach: no options from it
   }

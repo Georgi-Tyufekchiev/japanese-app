@@ -20,6 +20,7 @@ import {
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 import { getBests, listSongs } from '@/services/db/songs';
 import { getSongTranslation } from '@/services/db/songTranslations';
+import { correctStarterNames } from '@/services/songStarter';
 import { prepareSfx, releaseSfx } from '@/services/sfx';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { chooseGaps, type GapLevel } from '@/utils/gapGame';
@@ -62,6 +63,7 @@ function wordIdsOf(songs: readonly ReelSong[]): number[] {
 
 /** The songs, what the learner knows of their words, the best scores and the settings left from last time. */
 async function loadBoot(songId: number | undefined, picked: { mode?: GapMode; level?: GapLevel }): Promise<Loaded> {
+  await correctStarterNames();
   const all = await listSongs();
   const songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
   if (songs.length === 0) return { status: 'empty' };
@@ -245,7 +247,7 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
         focused={focused}
         reduceMotion={reduceMotion}
         onExit={() => (autoPlay ? onBack() : setPlaying(false))}
-        onOffset={(id, offsetMs) => setSongs((list) => list.map((s) => (s.songId === id ? { ...s, offsetMs } : s)))}
+        onOffset={(id, offsetMs, offsetMarks) => setSongs((list) => list.map((s) => (s.songId === id ? { ...s, offsetMs, offsetMarks } : s)))}
       />
     );
   }

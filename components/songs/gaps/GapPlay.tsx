@@ -36,6 +36,7 @@ import {
 } from '@/utils/gapRound';
 import type { WordKnowledge } from '@/utils/reelsFeed';
 import { pieceWindows, songTitleOnly } from '@/utils/reelsView';
+import type { OffsetMark } from '@/utils/songTiming';
 
 import { GapEnd } from './GapEnd';
 import { Burst, Pop } from './GapFx';
@@ -69,8 +70,8 @@ interface PlayProps {
   reduceMotion: boolean;
   /** Back to the start screen. */
   onExit: () => void;
-  /** The offset the learner stored for the song (kept by the screen so the next round has it). */
-  onOffset: (songId: number, offsetMs: number) => void;
+  /** The timing the learner stored for the song (kept by the screen so the next round has it). */
+  onOffset: (songId: number, offsetMs: number | null, marks: readonly OffsetMark[]) => void;
 }
 
 /** What the screen does, read through a ref so timers and the player's reports always see the latest state. */
@@ -247,7 +248,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     },
     onState: (state) => {
       video.onState(state, countdown.isOpen());
-      if (state === 'ended') run(finish);
+      if (state === 'ended' && !live.current.paused) run(finish); // not when it ran out behind the Timing sheet
     },
     onReady: () => {
       setReady(true);
@@ -291,6 +292,10 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     });
     return () => subscription.remove();
   }, []);
+  // The song may be playing for the Timing sheet.
+  useEffect(() => {
+    if (away) player.current?.pause();
+  }, [away]);
 
   useEffect(() => {
     if (!hasVideo) return;
@@ -332,6 +337,11 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     setSheet(null);
     const s = roundRef.current;
     if (s && s.phase === 'running' && s.waiting && !s.replaying && !waitOn(s)) commit(resumePlay(s));
+  };
+
+  const openTiming = () => {
+    setSheet('timing');
+    video.listen();
   };
 
   const leave = () => {
@@ -467,7 +477,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
             settings.setVolume(v);
             player.current?.setVolume(v);
           }}
-          onTiming={hasVideo ? () => setSheet('timing') : null}
+          onTiming={hasVideo ? openTiming : null}
           onClose={closeSheet}
           bottomInset={insets.bottom}
           reduceMotion={reduceMotion}
@@ -476,10 +486,14 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       {sheet === 'timing' ? (
         <TimingSheet
           songTitle={songTitleOnly(song.artist, song.title)}
-          offsetMs={video.offsetMs}
           hasVideo={hasVideo}
-          onNudge={video.nudge}
-          onLineNow={video.lineNow}
+          lines={song.lines}
+          startLine={Math.max(0, round.cur)}
+          offset={video.offset}
+          isSet={video.offsetIsSet}
+          videoNow={video.videoNow}
+          onChange={video.changeOffset}
+          onReset={video.resetOffset}
           onClose={closeSheet}
           bottomInset={insets.bottom}
           reduceMotion={reduceMotion}

@@ -1,5 +1,6 @@
 import { Check, X } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import type { SongPiece } from '@/utils/reelsFeed';
@@ -7,13 +8,12 @@ import { choiceState, quizTitle, showsAnswer, spokenQuizLine, type ChoiceState, 
 import { glossLabel, songTitleOnly } from '@/utils/reelsView';
 
 import { AnswerLine } from './AnswerLine';
-import { Backdrop } from './CardBackdrop';
+import { Backdrop, PlayMark } from './CardBackdrop';
 import { CHOICE_HEIGHT, R, RAIL_ZONE, TEXT_SHADOW, Tint } from './palette';
 import { Pips } from './Pips';
 import type { ReelCardProps } from './ReelCard';
 import { SHARED } from './shared';
-
-const SIDE = { paddingLeft: Spacing.md, paddingRight: RAIL_ZONE - 4 } as const;
+import { MIN_SLEEVE, Sleeve } from './Sleeve';
 
 function Caption({ song, sub }: { song: ReelCardProps['song']; sub: string }) {
   return (
@@ -118,16 +118,30 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
   const meaning = card.kind === 'meaning';
   const hint = showsAnswer(ui);
   const gloss = glossLabel(card.answerPiece.gloss);
+  // The album cover stands between the question and the choices, when there is room for it.
+  const [question, setQuestion] = useState(0);
+  const [under, setUnder] = useState(0);
+  const room = height - question - under - 2 * Spacing.md;
+  const side = Math.min(Math.round(width * 0.62), room);
+  const cover = song.still && question > 0 && under > 0 && side >= MIN_SLEEVE;
+  const measure = (set: (h: number) => void) => (event: LayoutChangeEvent) => set(Math.round(event.nativeEvent.layout.height));
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
-      <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="both" paused={current && paused} onPress={props.onBackgroundPress} />
-      <View style={[SIDE, { paddingTop: Math.max(topInset + 64, Math.round(height * 0.14)) }]} pointerEvents="box-none">
+      <Backdrop song={song} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} shade="both" onPress={props.onBackgroundPress} />
+      {cover ? (
+        <View style={[styles.cover, { top: question + Spacing.md + Math.round((room - side) / 2) }]} pointerEvents="none">
+          <Sleeve song={song} side={side} />
+        </View>
+      ) : null}
+      {current && paused ? <PlayMark /> : null}
+      <View style={[styles.question, { paddingTop: Math.max(topInset + 64, Math.round(height * 0.14)) }]} onLayout={measure(setQuestion)} pointerEvents="box-none">
         <View accessible accessibilityLabel={`${quizTitle(card)} ${spokenQuizLine(card, false)}`} {...cardActions(props)}>
           <Text style={styles.title} maxFontSizeMultiplier={1.3}>
             {quizTitle(card)}
           </Text>
           <AnswerLine
             pieces={card.line.pieces}
+            parts={card.line.parts}
             answer={card.answerPiece}
             mode={meaning ? 'highlight' : 'blank'}
             hint={hint}
@@ -144,7 +158,7 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
         ) : null}
         {card.type === 'remember' && pips !== null ? <Pips count={pips} reduceMotion={reduceMotion} center /> : null}
       </View>
-      <View style={[styles.under, SIDE, { paddingBottom: bottomInset + Spacing.md }]} pointerEvents="box-none">
+      <View style={[styles.under, { paddingBottom: bottomInset + Spacing.md }]} onLayout={measure(setUnder)} pointerEvents="box-none">
         <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Choices">
           {card.choices.map((choice, i) => (
             <Choice key={i} piece={choice} gloss={meaning} state={choiceState(card, ui, i)} onPress={() => props.onChoose(i)} />
@@ -175,7 +189,17 @@ const styles = StyleSheet.create({
     color: R.amberText,
     ...TEXT_SHADOW,
   },
+  question: {
+    paddingHorizontal: Spacing.md,
+  },
+  cover: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
   under: {
+    paddingHorizontal: Spacing.md,
     position: 'absolute',
     left: 0,
     right: 0,
@@ -235,7 +259,9 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.uiBold,
     fontSize: Type.lg,
   },
+  /** Beside it stands Replay. */
   caption: {
     marginTop: Spacing.md,
+    paddingRight: RAIL_ZONE - Spacing.md,
   },
 });

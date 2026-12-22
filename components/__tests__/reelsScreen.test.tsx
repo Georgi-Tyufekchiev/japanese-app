@@ -17,7 +17,7 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
-jest.mock('@/utils/speech', () => ({ speakJapanese: jest.fn(() => Promise.resolve()), stopSpeaking: jest.fn(() => Promise.resolve()), speakableReading: (s: string) => s }));
+jest.mock('@/utils/speech', () => ({ speakAutomatically: jest.fn(), speakJapanese: jest.fn(() => Promise.resolve()), stopSpeaking: jest.fn(() => Promise.resolve()), speakableReading: (s: string) => s }));
 jest.mock('@/services/db/grammarSettings', () => ({ getGrammarSettings: jest.fn(async () => ({ lesson: 10, view: 'level', lessonLists: {} })) }));
 jest.mock('@/services/db/songImport', () => ({ loadReelSong: jest.fn() }));
 jest.mock('@/services/db/songs', () => ({
@@ -27,6 +27,7 @@ jest.mock('@/services/db/songs', () => ({
   saveSongWord: jest.fn(),
   undoSongWord: jest.fn(),
   setSongOffset: jest.fn(),
+  setSongOffsetMarks: jest.fn(),
   getRecentKeys: jest.fn(),
   getGroupSeen: jest.fn(),
   getWordQuiz: jest.fn(),
@@ -43,11 +44,11 @@ jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn
 const Haptics = jest.requireMock('expo-haptics') as { impactAsync: jest.Mock; notificationAsync: jest.Mock };
 const myWords = jest.requireMock('@/services/db/myWords') as Record<'myWordIdsAmong' | 'removeMyWord' | 'addMyWords', jest.Mock>;
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
-const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'getMeets' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'getRecentKeys' | 'getGroupSeen' | 'getWordQuiz' | 'markGroupsSeen' | 'recordWordQuiz' | 'setRecentKeys', jest.Mock>;
+const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'getMeets' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'setSongOffsetMarks' | 'getRecentKeys' | 'getGroupSeen' | 'getWordQuiz' | 'markGroupsSeen' | 'recordWordQuiz' | 'setRecentKeys', jest.Mock>;
 const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'setWordKnown', jest.Mock>;
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana' | 'getReelsTranslation' | 'setReelsTranslation', jest.Mock>;
 const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
-const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock };
+const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock; speakAutomatically: jest.Mock; stopSpeaking: jest.Mock };
 const injectJavaScript = (globalThis as unknown as { __webViewInject: jest.Mock }).__webViewInject;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -103,9 +104,19 @@ const button = (root: { container: TestInstance }, label: string) => {
 const press = (root: { container: TestInstance }, label: string) => act(async () => button(root, label).props.onClick(CLICK));
 /** A word of the first line, found by its label ("ほし, star"). */
 const word = (root: { container: TestInstance }, label: string) => button(root, label);
+const toggle = (root: { container: TestInstance }, label: string, value: boolean) =>
+  act(async () => all(root, (n) => n.props.accessibilityLabel === label && typeof n.props.onChange === 'function')[0].props.onChange({ nativeEvent: { value } }));
+/** Settings › Timing. */
+const openTiming = async (root: { container: TestInstance }) => {
+  await press(root, 'Settings');
+  await press(root, 'Timing');
+};
 const flush = () => act(async () => undefined);
 /** Lets timers run inside act: the list's batching, and a tapped word's measure (it gives up after 200 ms in a test). */
 const wait = (ms: number) => act(async () => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+/** A new word's panel waits out the second tap (300 ms). */
+const OPEN_MS = 330;
 
 const roots: { unmount: () => void }[] = [];
 
@@ -146,6 +157,7 @@ beforeEach(() => {
   Object.values(myWords).forEach((m) => m.mockReset());
   Object.values(deviceState).forEach((m) => m.mockReset());
   speech.speakJapanese.mockClear();
+  speech.speakAutomatically.mockClear();
   Haptics.impactAsync.mockClear();
   Haptics.notificationAsync.mockClear();
   songImport.loadReelSong.mockReset();
@@ -154,6 +166,7 @@ beforeEach(() => {
   songs.getMeets.mockResolvedValue(new Map([[2, 1]]));
   songs.bumpMeet.mockResolvedValue(2);
   songs.setSongOffset.mockResolvedValue(undefined);
+  songs.setSongOffsetMarks.mockReset().mockResolvedValue(undefined);
   songs.getRecentKeys.mockResolvedValue([]);
   songs.getGroupSeen.mockResolvedValue(new Map());
   songs.getWordQuiz.mockResolvedValue(new Map());
@@ -219,8 +232,7 @@ describe('Reels screen', () => {
     const root = await mount({ songId: 1 });
     expect(all(root, (n) => n.type === 'WebView')).toHaveLength(1);
     expect(texts(root)).toEqual(expect.arrayContaining(['ほし', 'ひかり', 'うた', 'Invented · Night']));
-    for (const label of ['Explain', 'Save all new words', 'Replay', 'Timing', 'Settings']) expect(button(root, label)).toBeDefined();
-    expect(button(root, 'Sound on, tap to turn off')).toBeDefined();
+    for (const label of ['Explain', 'Save all new words', 'Replay', 'Back', 'Settings']) expect(button(root, label)).toBeDefined();
     expect(button(root, 'Words')).toBeDefined();
     // 1 new word (ほし) and 1 saved (ひかり): each in its colour, in one text
     expect(texts(root)).toEqual(expect.arrayContaining(['1 new word', ' · ', '1 saved']));
@@ -240,12 +252,13 @@ describe('Reels screen', () => {
     const root = await mount({ songId: 1 });
     expect(all(root, (n) => n.type === 'WebView')).toHaveLength(0);
     expect(all(root, (n) => n.type === 'Image')).toHaveLength(0);
-    expect(texts(root)).toContain('ほし');
+    expect(all(root, (n) => n.props.testID === 'sleeve').length).toBeGreaterThan(0); // a cover made of its title
+    expect(texts(root)).toEqual(expect.arrayContaining(['ほし', ' · read aloud']));
     await press(root, 'Replay');
     expect(speech.speakJapanese).toHaveBeenCalledWith('ほし ひかり うた');
   });
 
-  it('seeks to the clip and plays when a card settles; the poster leaves when the player plays; the clip ends in a pause and a meet', async () => {
+  it('seeks to the clip and plays when a card settles; the poster leaves when the player plays; at its end the clip goes round, with one meet', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
     // clip of line 0: 600 ms before 10 s, to 800 ms after the next line starts
@@ -263,7 +276,8 @@ describe('Reels screen', () => {
     expect(sent()).toEqual([]);
     now += 400;
     await send(root, { t: 'time', ms: 15_900 });
-    expect(sent()).toContain('window.kp&&window.kp.pause();true;');
+    // it goes round, as a reel does: back to the start of the clip, no pause
+    expect(sent()).toEqual(['window.kp&&window.kp.seek(9.4);true;', 'window.kp&&window.kp.play();true;']);
     await flush();
     // the saved word of the line (2) is met again, once
     expect(songs.bumpMeet).toHaveBeenCalledTimes(1);
@@ -274,25 +288,26 @@ describe('Reels screen', () => {
     expect(songs.bumpMeet).toHaveBeenCalledTimes(1);
   });
 
-  it('a tap on a new word opens a bubble with the gloss, Save, Hear it and I know this', async () => {
+  it('a tap on a new word opens a panel with the gloss, Save, Hear it and I know this', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
-    await wait(230);
+    await wait(OPEN_MS);
     expect(texts(root)).toEqual(expect.arrayContaining(['star; (a gloss)', 'Save', 'Hear it', 'I know this']));
     // a second tap on the same word later closes it
     now += 1000;
     await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
-    await wait(230);
+    await wait(OPEN_MS);
     expect(texts(root)).not.toContain('Hear it');
   });
 
   it('Save keeps the clip times, shows Saved at once, and Undo takes it back', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
-    await wait(230);
+    await wait(OPEN_MS);
     await press(root, 'Save');
     await flush();
     expect(songs.saveSongWord).toHaveBeenCalledWith({ songId: 1, wordId: 1, lineText: 'ほし ひかり うた', startMs: 9400, endMs: 15_800, to: 'song' });
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
     expect(wordStates.getWordKnowledge.mock.calls.length).toBeGreaterThan(1); // knowledge was read again after the save
     expect(texts(root)).toEqual(expect.arrayContaining(['Saved', 'Undo']));
     await press(root, 'Undo');
@@ -304,10 +319,10 @@ describe('Reels screen', () => {
   it('a second tap on the same word within 300 ms saves it and closes the bubble', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
-    await wait(230);
+    await wait(OPEN_MS);
     now += 150;
     await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
-    await wait(230);
+    await wait(OPEN_MS);
     expect(songs.saveSongWord).toHaveBeenCalledTimes(1);
     expect(texts(root)).not.toContain('Hear it');
     expect(texts(root)).toContain('Undo');
@@ -318,7 +333,7 @@ describe('Reels screen', () => {
   it('"I know this" marks the word known', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
-    await wait(230);
+    await wait(OPEN_MS);
     await press(root, 'I know this');
     await flush();
     expect(wordStates.setWordKnown).toHaveBeenCalledWith(1, true);
@@ -328,7 +343,7 @@ describe('Reels screen', () => {
   it('a saved word shows Saved and its pips in the bubble; there is no second Save', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => word(root, 'ひかり, light').props.onClick(CLICK));
-    await wait(230);
+    await wait(OPEN_MS);
     expect(texts(root)).toContain('Saved');
     expect(texts(root)).not.toContain('Save');
     expect(all(root, (n) => n.props.accessibilityLabel === '1 of 3 meetings').length).toBeGreaterThan(0);
@@ -353,44 +368,87 @@ describe('Reels screen', () => {
     expect(texts(root)).toEqual(expect.arrayContaining(['star', 'light', 'song']));
   });
 
-  it('the gear opens Furigana and Back', async () => {
+  it('Back leaves; the gear opens Sound, Furigana, Timing and the underlines', async () => {
     const back = jest.fn();
     const root = await mount({ songId: 1, onBack: back });
     await press(root, 'Settings');
-    expect(texts(root)).toEqual(expect.arrayContaining(['Furigana', 'Back']));
+    expect(texts(root)).toEqual(expect.arrayContaining(['Sound', 'Furigana', 'Timing']));
     expect(texts(root)).not.toContain('New word');
     await press(root, 'About underlines');
     expect(texts(root)).toEqual(expect.arrayContaining(['New word', 'Saved, still learning']));
-    const [toggle] = all(root, (n) => n.props.accessibilityLabel === 'Furigana' && typeof n.props.onChange === 'function');
-    await act(async () => toggle.props.onChange({ nativeEvent: { value: false } }));
+    await toggle(root, 'Furigana', false);
     expect(deviceState.setReelsFurigana).toHaveBeenCalledWith(false);
     await press(root, 'Back');
     expect(back).toHaveBeenCalled();
   });
 
-  it('Timing moves the lyrics by half a second and plays the clip again', async () => {
+  it('Timing plays the song on from before the line; half a second plays the line again', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
-    await press(root, 'Timing');
+    injectJavaScript.mockClear();
+    await openTiming(root);
+    expect(sent()).toContain('window.kp&&window.kp.seek(6.4);true;'); // the clip starts at 9.4 s
     expect(texts(root)).toContain('0 s');
     injectJavaScript.mockClear();
     await press(root, 'Later by half a second');
     await flush();
     expect(songs.setSongOffset).toHaveBeenCalledWith(1, 500);
     expect(texts(root)).toContain('+0.5 s');
+    expect(sent()).toContain('window.kp&&window.kp.seek(8.5);true;');
+    // the clip's end does not stop the song while the sheet is open
+    await send(root, { t: 'state', s: 1 });
+    injectJavaScript.mockClear();
+    now += 9000;
+    await send(root, { t: 'time', ms: 17_000 });
+    expect(sent()).not.toContain('window.kp&&window.kp.pause();true;');
+    await press(root, 'Close');
+    await wait(260);
     expect(sent()).toContain('window.kp&&window.kp.seek(9.9);true;');
   });
 
-  it('"This line is now" sets the offset from where the video is', async () => {
+  it('tapping the line that is sung sets the timing of the whole song', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
-    await send(root, { t: 'state', s: 1 });
-    now += 900;
+    await openTiming(root);
     await send(root, { t: 'time', ms: 12_000 }); // the line's own time is 10 s
-    await press(root, 'Timing');
-    await press(root, 'This line is now');
+    injectJavaScript.mockClear();
+    await press(root, 'Sung now: ほし ひかり うた');
     expect(songs.setSongOffset).toHaveBeenCalledWith(1, 2000);
-    expect(sent()).toContain('window.kp&&window.kp.seek(11.4);true;');
+    expect(songs.setSongOffsetMarks).not.toHaveBeenCalled();
+    expect(sent()).toEqual([]); // the song goes on
+  });
+
+  it('"From this line" leaves the lines before it alone', async () => {
+    const root = await mount({ songId: 1 });
+    await act(async () => web(root).props.onLoadEnd());
+    await openTiming(root);
+    await act(async () => all(root, (n) => n.props.accessibilityRole === 'radio' && n.props.accessibilityLabel === 'From this line')[0].props.onClick(CLICK));
+    await send(root, { t: 'time', ms: 13_400 }); // the second line's own time is 15 s
+    await press(root, 'Sung now: そら');
+    expect(songs.setSongOffsetMarks).toHaveBeenCalledWith(1, [{ fromMs: 15_000, offsetMs: -1600 }]);
+    expect(songs.setSongOffset).not.toHaveBeenCalled();
+    expect(texts(root)).toContain('-1.6 s');
+    // the first card's clip is where it was
+    injectJavaScript.mockClear();
+    await press(root, 'Close');
+    await wait(260);
+    expect(sent()).toContain('window.kp&&window.kp.seek(9.4);true;');
+  });
+
+  it('a song with a second timing plays each line by its own part; Reset takes it all back', async () => {
+    songImport.loadReelSong.mockResolvedValue({ ...reelSong(VIDEO), offsetMs: 1000, offsetMarks: [{ fromMs: 15_000, offsetMs: 4000 }] });
+    const root = await mount({ songId: 1 });
+    await act(async () => web(root).props.onLoadEnd());
+    injectJavaScript.mockClear();
+    const next = dataOf(root).findIndex((c) => c.line.i === 1);
+    await scrollTo(root, next);
+    expect(sent()).toContain('window.kp&&window.kp.seek(18.4);true;'); // 15 + 4 - 0.6
+    await openTiming(root);
+    await press(root, 'Reset timing');
+    await flush();
+    expect(songs.setSongOffset).toHaveBeenCalledWith(1, null);
+    expect(songs.setSongOffsetMarks).toHaveBeenCalledWith(1, []);
+    expect(texts(root)).toContain('0 s');
   });
 
   it('Save to: the place chosen in the bubble is remembered and used', async () => {
@@ -398,7 +456,7 @@ describe('Reels screen', () => {
     setSongSaveTo.mockResolvedValue(undefined);
     const root = await mount({ songId: 1 });
     await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
-    await wait(230);
+    await wait(OPEN_MS);
     const [chooser] = all(root, (n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Choose where to save'));
     await act(async () => chooser.props.onClick(CLICK));
     await press(root, 'My words only');
@@ -421,7 +479,7 @@ describe('Reels screen', () => {
   it('a double-tapped word flies to Words and is counted when it lands', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
-    await wait(230);
+    await wait(OPEN_MS);
     now += 150;
     await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
     await wait(450);
@@ -433,9 +491,10 @@ describe('Reels screen', () => {
   it('Sound mutes and unmutes the player', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
-    await press(root, 'Sound on, tap to turn off');
+    await press(root, 'Settings');
+    await toggle(root, 'Sound', false);
     expect(sent()).toContain('window.kp&&window.kp.mute();true;');
-    await press(root, 'Sound off, tap to turn on');
+    await toggle(root, 'Sound', true);
     expect(sent()).toContain('window.kp&&window.kp.unmute();true;');
   });
 
@@ -479,12 +538,19 @@ describe('Reels screen', () => {
     expect(sent()).toContain('window.kp&&window.kp.pause();true;');
   });
 
-  it('a known duration longer than the song by an intro shifts the lyrics and plays the clip again', async () => {
+  it('a video of another length than the lyrics plays no wrong clip: it stops, and the line is read aloud', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
     injectJavaScript.mockClear();
-    await send(root, { t: 'duration', sec: 42 }); // the song is 30 s: 12 s of intro
-    expect(texts(root)).toContain('Timing adjusted +12.0 s. Fix it in Timing');
+    speech.speakAutomatically.mockClear();
+    await send(root, { t: 'duration', sec: 42 }); // the song is 30 s
+    expect(sent()).toEqual(['window.kp&&window.kp.pause();true;']);
+    expect(speech.speakAutomatically).toHaveBeenCalledWith('ほし ひかり うた');
+    expect(texts(root)).toContain(' · read aloud');
+    // set by the learner, the clip plays
+    await openTiming(root);
+    injectJavaScript.mockClear();
+    await press(root, 'Timing is right');
     expect(sent()).toContain('window.kp&&window.kp.seek(21.4);true;');
   });
 
@@ -627,7 +693,7 @@ const bigLines: FeedLine[] = Array.from({ length: 20 }, (_, i) => ({
   firstIndex: i,
   pieces: [piece(100 + i, `かたち${100 + i}`, `form ${100 + i}`), piece(100 + ((i + 1) % 20), `かたち${100 + ((i + 1) % 20)}`, `form ${100 + ((i + 1) % 20)}`)],
 }));
-const bigSong = (videoId: string | null): ReelSong => ({ ...reelSong(videoId), durationSec: 200, lines: bigLines });
+const bigSong = (videoId: string | null): ReelSong => ({ ...reelSong(videoId), durationSec: 125, lines: bigLines });
 const setKnowledge = (entries: [number, string][]) => {
   const map = new Map(entries);
   wordStates.getWordKnowledge.mockImplementation(async () => new Map(map));
@@ -654,7 +720,7 @@ describe('Reels quiz cards', () => {
   const wrongOnes = (card: QuizCard, label: (p: SongPiece) => string) => card.choices.filter((c) => label(c) !== label(card.answerPiece));
   const surface = (p: SongPiece) => p.surface;
 
-  it('a hearing quiz has the blank, three choices and only Replay, Timing and Sound on the rail', async () => {
+  it('a hearing quiz has the blank, three choices and only Replay on the rail', async () => {
     const { card, at, mountRoot } = await onQuiz(VIDEO);
     expect(at).toBe(4);
     expect(card.kind).toBe('hear');
@@ -663,7 +729,7 @@ describe('Reels quiz cards', () => {
     expect(texts(root)).toContain('Which word did you hear?');
     expect(choicesOf(root)).toHaveLength(3);
     expect(choiceNamed(root, card.answerPiece.surface)).toBeDefined();
-    for (const label of ['Replay', 'Timing', 'Sound on, tap to turn off']) expect(hasButton(root, label)).toBe(true);
+    expect(hasButton(root, 'Replay')).toBe(true);
     for (const label of ['Explain', 'Save all new words', 'Words']) expect(hasButton(root, label)).toBe(false);
     expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Words')).length).toBe(0);
     // the line stands behind a blank: the answer is not in the spoken label until it is answered
@@ -703,14 +769,14 @@ describe('Reels quiz cards', () => {
     expect(dataOf(root)).toHaveLength(before); // right: nothing is scheduled to come back
   });
 
-  it('an opened quiz: a word tap opens the same bubble, and Replay plays the clip again', async () => {
+  it('an opened quiz: a word tap opens the same panel, and Replay plays the clip again', async () => {
     const { card, at, mountRoot } = await onQuiz(VIDEO);
     const root = await mountRoot();
     await act(async () => web(root).props.onLoadEnd());
     await scrollTo(root, at);
     await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
     await act(async () => wordButtons(root)[0].props.onClick(CLICK));
-    await wait(230);
+    await wait(OPEN_MS);
     expect(texts(root)).toEqual(expect.arrayContaining(['Save', 'Hear it', 'I know this']));
     injectJavaScript.mockClear();
     await press(root, 'Replay');
@@ -909,7 +975,7 @@ describe('Reels Remember cards', () => {
     expect(blanksOf(root)).toBeGreaterThan(0); // the word is hidden, like a hearing quiz
     expect(all(root, (n) => n.props.accessibilityLabel === '1 of 3 meetings').length).toBeGreaterThan(0);
     for (const label of ['Show meaning', 'Got it', 'Not yet', 'Next']) expect(hasButton(root, label)).toBe(false);
-    // a quiz's rail: Replay, Timing, Sound
+    // a quiz's rail: Replay
     expect(hasButton(root, 'Explain')).toBe(false);
     expect(hasButton(root, 'Replay')).toBe(true);
   });
@@ -1052,7 +1118,7 @@ describe('Reels Words sheet', () => {
 });
 
 describe('Reels timing and insets', () => {
-  it('pauses right at the clip end from a timer, not at the next report', async () => {
+  it('goes round right at the clip end from a timer, not at the next report', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
     await send(root, { t: 'state', s: 1 });
@@ -1061,9 +1127,10 @@ describe('Reels timing and insets', () => {
     injectJavaScript.mockClear();
     now += 5100;
     await send(root, { t: 'time', ms: 15_600 }); // the clip ends at 15 800: 200 ms to go, no further report
-    expect(sent()).not.toContain('window.kp&&window.kp.pause();true;');
+    expect(sent()).toEqual([]);
     await wait(260);
-    expect(sent()).toContain('window.kp&&window.kp.pause();true;');
+    expect(sent()).toContain('window.kp&&window.kp.seek(9.4);true;');
+    expect(sent()).not.toContain('window.kp&&window.kp.pause();true;');
     await flush();
     expect(songs.bumpMeet).toHaveBeenCalledWith(2); // the meet came with it
   });
@@ -1074,16 +1141,17 @@ describe('Reels timing and insets', () => {
     await act(async () => web(root).props.onLoadEnd());
     injectJavaScript.mockClear();
     await send(root, { t: 'duration', sec: 42 }); // 12 s longer than the song, but the learner's 0 stands
-    expect(texts(root)).not.toContain('Timing adjusted +12.0 s. Fix it in Timing');
+    expect(texts(root)).not.toContain('Timing adjusted +12.0 s. Change it in Settings');
     expect(sent().some((c) => c.includes('.seek('))).toBe(false);
   });
 
   it('the gear, the rail and the toast clear the status bar and the home indicator', async () => {
     const root = await mount({ songId: 1 });
     expect(flat(button(root, 'Settings')).top).toBe(METRICS.insets.top + 8);
-    const rail = all(root, (n) => flat(n).position === 'absolute' && flat(n).bottom === METRICS.insets.bottom + 76)[0];
+    const rail = all(root, (n) => flat(n).position === 'absolute' && flat(n).bottom === METRICS.insets.bottom + 16)[0];
     expect(rail).toBeDefined();
-    await press(root, 'Sound on, tap to turn off');
+    await press(root, 'Save all new words');
+    await flush();
     const toast = all(root, (n) => n.props.accessibilityLiveRegion === 'polite')[0];
     expect(flat(toast).top).toBe(METRICS.insets.top + 12);
   });
@@ -1114,7 +1182,7 @@ describe('Reels unsure timing', () => {
     expect(title(root)).toContain('Which word did you hear?');
     expect(heardAt(before, 6).length).toBeGreaterThan(1);
 
-    await send(root, { t: 'duration', sec: 260 }); // the song is 200 s: too long to shift, unsure
+    await send(root, { t: 'duration', sec: 185 }); // the song is 125 s: too long to shift, unsure
     const after = dataOf(root);
     expect(after).toHaveLength(before.length);
     expect(after[4]).toBe(answered);
@@ -1137,7 +1205,7 @@ describe('Reels unsure timing', () => {
     const root = await onBig();
     await scrollTo(root, 6);
     const passed = dataOf(root)[4];
-    await send(root, { t: 'duration', sec: 210 });
+    await send(root, { t: 'duration', sec: 135 });
     expect(dataOf(root)[4]).toBe(passed);
     expect(heardAt(dataOf(root), 6)).toEqual([]);
   });
@@ -1145,9 +1213,9 @@ describe('Reels unsure timing', () => {
   it('a length within 1.5 s changes nothing and offers no "Timing is right"', async () => {
     const root = await onBig();
     const before = dataOf(root);
-    await send(root, { t: 'duration', sec: 201 });
+    await send(root, { t: 'duration', sec: 126 });
     expect(dataOf(root)).toBe(before);
-    await press(root, 'Timing');
+    await openTiming(root);
     expect(texts(root)).not.toContain('Timing is right');
   });
 
@@ -1155,14 +1223,14 @@ describe('Reels unsure timing', () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
     await send(root, { t: 'duration', sec: 42 }); // 12 s longer: shifted by a guess
-    await press(root, 'Timing');
+    await openTiming(root);
     expect(texts(root)).toContain('+12.0 s');
     await press(root, 'Timing is right');
     await flush();
     expect(songs.setSongOffset).toHaveBeenCalledWith(1, 12_000);
-    expect(texts(root)).not.toContain('This line is now');
-    await press(root, 'Timing');
-    expect(texts(root)).toContain('This line is now');
+    expect(texts(root)).not.toContain('Tap the line you hear');
+    await openTiming(root);
+    expect(texts(root)).toContain('Tap the line you hear');
     expect(texts(root)).not.toContain('Timing is right');
   });
 });
@@ -1235,7 +1303,7 @@ describe('Reels translation (EN)', () => {
     await scrollTo(root, at);
     const line = `Invented English line ${card.line.i}`;
     expect(texts(root)).not.toContain(line);
-    expect(hasButton(root, 'English translation, on')).toBe(false); // a question has only Replay, Timing and Sound
+    expect(hasButton(root, 'English translation, on')).toBe(false); // a question has only Replay
     await act(async () => choiceNamed(root, card.answerPiece.surface).props.onClick(CLICK));
     expect(texts(root)).toContain(line);
   });
@@ -1324,5 +1392,86 @@ describe('Reels without a playable video', () => {
     const k = cards.findIndex((c) => c.slug === '2');
     await scrollTo(root, k);
     expect(texts(root)).toEqual(expect.arrayContaining(['Replay']));
+  });
+});
+
+describe('Reels as a reel', () => {
+  const playingRoot = async () => {
+    const root = await mount({ songId: 1 });
+    await act(async () => web(root).props.onLoadEnd());
+    await send(root, { t: 'state', s: 1 });
+    now += 900;
+    await send(root, { t: 'time', ms: 10_400 });
+    injectJavaScript.mockClear();
+    return root;
+  };
+  const clipEnds = async (root: { container: TestInstance }) => {
+    now += 5500;
+    await send(root, { t: 'time', ms: 15_900 });
+  };
+  const SEEK = 'window.kp&&window.kp.seek(9.4);true;';
+  const PAUSE = 'window.kp&&window.kp.pause();true;';
+
+  it('while a word is open the clip stops at its end, and goes on when the word is closed', async () => {
+    const root = await playingRoot();
+    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
+    await wait(OPEN_MS);
+    await clipEnds(root);
+    expect(sent()).toEqual([PAUSE]);
+    injectJavaScript.mockClear();
+    await press(root, 'Close word');
+    expect(texts(root)).not.toContain('Hear it');
+    expect(sent()).toContain(SEEK);
+  });
+
+  it('under Reduce Motion the clip plays once', async () => {
+    const { AccessibilityInfo } = jest.requireActual('react-native') as typeof import('react-native');
+    AccessibilityInfo.isReduceMotionEnabled = jest.fn(() => Promise.resolve(true));
+    const root = await playingRoot();
+    await clipEnds(root);
+    expect(sent()).toEqual([PAUSE]);
+  });
+
+  it('a tapped word is marked at once and the rail makes room for its panel', async () => {
+    const root = await mount({ songId: 1 });
+    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
+    expect(word(root, 'ほし, star').props.accessibilityState).toMatchObject({ selected: true });
+    expect(texts(root)).not.toContain('Hear it');
+    await wait(OPEN_MS);
+    const rail = all(root, (n) => flat(n).position === 'absolute' && flat(n).bottom === METRICS.insets.bottom + 16)[0];
+    expect(rail.props.pointerEvents).toBe('none');
+    // another word of the line: its panel is there without a wait
+    await act(async () => word(root, 'うた, song').props.onClick(CLICK));
+    expect(texts(root)).toContain('Known');
+  });
+
+  it('an audio upload shows its album cover as a picture, never the enlarged still', async () => {
+    const audio = 'UXn0HgvCpdM'; // an "audio" video of the starter list
+    songImport.loadReelSong.mockResolvedValue(reelSong(audio));
+    const root = await mount({ songId: 1 });
+    expect(all(root, (n) => n.type === 'WebView')).toHaveLength(1); // it still sings
+    const sleeve = all(root, (n) => n.props.testID === 'sleeve')[0];
+    const pictures = all({ container: sleeve }, (n) => n.type === 'Image').map((n) => n.props.source.uri);
+    expect(pictures).toEqual([`https://i.ytimg.com/vi/${audio}/hqdefault.jpg`, `https://i.ytimg.com/vi/${audio}/maxresdefault.jpg`]);
+    await send(root, { t: 'state', s: 1 });
+    now += 900;
+    await send(root, { t: 'time', ms: 10_400 });
+    expect(all(root, (n) => n.props.testID === 'cover-gone')).toHaveLength(0);
+  });
+
+  it('a song without a video is read aloud as its card comes up, unless the sound is off; a question is not', async () => {
+    setKnowledge([]);
+    songImport.loadReelSong.mockResolvedValue(bigSong(null));
+    const root = await mount({ songId: 1 });
+    const cards = dataOf(root);
+    expect(speech.speakAutomatically).toHaveBeenCalledTimes(1);
+    expect(speech.speakAutomatically).toHaveBeenCalledWith(cards[0].line.text);
+    await press(root, 'Settings');
+    await toggle(root, 'Sound', false);
+    await scrollTo(root, 1);
+    expect(speech.speakAutomatically).toHaveBeenCalledTimes(1);
+    await toggle(root, 'Sound', true);
+    await scrollTo(root, cards.findIndex((c) => c.type === 'quiz'));
+    expect(speech.speakAutomatically).toHaveBeenCalledTimes(1);
   });
 });
