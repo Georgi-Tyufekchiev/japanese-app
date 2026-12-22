@@ -166,8 +166,8 @@ describe('Songs library', () => {
     expect(texts(root)).not.toContain('No songs yet');
 
     const images = all(root, (n) => n.type === 'Image');
-    expect(images).toHaveLength(1);
-    expect(images[0].props.source).toEqual({ uri: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg' });
+    expect(images).toHaveLength(2); // its artist's heading and its row
+    expect(images[1].props.source).toEqual({ uri: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg' });
 
     await press(root, 'Candy Pop, TWICE, 2 new words');
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/reels', params: { songId: '1' } });
@@ -457,7 +457,7 @@ describe('Songs: Find translations for all', () => {
   });
 });
 
-describe('Songs: Add TWICE albums', () => {
+describe('Songs: Add albums', () => {
   const starter: StarterList = {
     version: 1,
     albums: [
@@ -510,12 +510,12 @@ describe('Songs: Add TWICE albums', () => {
 
   it('offers the tracks not added yet and opens a sheet with albums, Added and No lyrics', async () => {
     const root = await mount();
-    expect(button(root, 'Add TWICE albums, 3 not added')).toBeDefined();
-    await press(root, 'Add TWICE albums, 3 not added');
+    expect(button(root, 'Add albums, 3 not added')).toBeDefined();
+    await press(root, 'Add albums, 3 not added');
     const strings = texts(root);
     expect(strings).toEqual(expect.arrayContaining(['Invented Album One', 'Invented Album Two', 'Alpha', 'Delta', 'Added', 'No lyrics', 'Add 3 songs']));
-    expect(strings).toContain('2021 · 3 tracks · 2 new');
-    expect(strings).toContain('2022 · 2 tracks · 1 new');
+    expect(strings).toContain('TWICE · 2021 · 3 tracks · 2 new');
+    expect(strings).toContain('TWICE · 2022 · 2 tracks · 1 new');
     expect(checkbox(root, 'Invented Album One, 3 tracks').props.accessibilityState.checked).toBe(true);
     // the greyed titles are Epsilon (Added) and Gamma (No lyrics): the secondary text colour, not a faded row
     const colourOf = (title: string) => JSON.stringify(all(root, (n) => n.props.numberOfLines === 2 && texts(n).join('') === title).map((n) => n.props.style));
@@ -533,12 +533,12 @@ describe('Songs: Add TWICE albums', () => {
   it('is hidden when everything is added or has no lyrics', async () => {
     db = [101, 102, 201, 202].map((lrclibId, n) => song({ id: n + 1, lrclibId }));
     const root = await mount();
-    expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Add TWICE albums'))).toHaveLength(0);
+    expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Add albums'))).toHaveLength(0);
   });
 
   it('Add N songs runs import, video, translation per song in order and reports what had no lyrics', async () => {
     const root = await mount();
-    await press(root, 'Add TWICE albums, 3 not added');
+    await press(root, 'Add albums, 3 not added');
     jest.useFakeTimers();
     await act(async () => {
       button(root, 'Add 3 songs').props.onClick(CLICK);
@@ -556,12 +556,12 @@ describe('Songs: Add TWICE albums', () => {
     expect(texts(root)).toEqual(expect.arrayContaining(['Added 2 songs · 2 with a translation', '1 song had no lyrics', 'Done']));
     // the screen read its list again: the added songs have an EN tag source and the sheet greys them
     expect(texts(root).filter((t) => t === 'Added')).toHaveLength(3);
-    expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Add TWICE albums'))).toHaveLength(1);
+    expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Add albums'))).toHaveLength(1);
   });
 
   it('Cancel stops after the song it is on; a second run adds only what is left', async () => {
     const root = await mount();
-    await press(root, 'Add TWICE albums, 3 not added');
+    await press(root, 'Add albums, 3 not added');
     jest.useFakeTimers();
     await act(async () => {
       button(root, 'Add 3 songs').props.onClick(CLICK);
@@ -584,7 +584,7 @@ describe('Songs: Add TWICE albums', () => {
   it('stops asking for translations when LyricsTranslate is busy, but still adds the songs', async () => {
     translation.fetchTranslationForSong.mockResolvedValue({ status: 'bad-response' });
     const root = await mount();
-    await press(root, 'Add TWICE albums, 3 not added');
+    await press(root, 'Add albums, 3 not added');
     jest.useFakeTimers();
     await act(async () => {
       button(root, 'Add 3 songs').props.onClick(CLICK);

@@ -383,6 +383,27 @@ After the learner's screenshots of the second pass. Where this and 11.6 disagree
 - **English that covers half a phrase is not shown** (`phraseTranslation` is null): it read as a wrong translation of the
   whole.
 
+### 11.9 Fancam reels, an experiment (22 Dec 2026)
+
+For TWICE's and MISAMO's songs that have no moving video (an album upload is only its cover). A window of its own
+(`app/fancam-reels.tsx`, a card under Play reels), so the Reels stay as they are: it is `ReelsScreen` with `fancams`, and
+without that prop nothing in `ReelsPlayer` changes.
+
+- **Two players.** The song sings in the reels' own player, hidden; over it a second one (`FancamLayer.tsx`) plays a vertical
+  YouTube Short that is **silent for good** (`muted` in `utils/youtubeBridge.ts`: `mute: 1`, and it is never unmuted), which
+  is what lets iOS run both. If iOS still holds the clip, it is started again up to three times.
+- **Never zoomed:** the whole 9:16 picture as wide as the phone, at the top (`clipFrame`); the foot fades to black where it
+  ends and carries the words. The page is laid out twice as large and scaled down (a sharper stream, smaller YouTube marks).
+- **The clips** (`utils/fancams.ts`): 102 ids, 93 from TWICE's two own channels. Each was checked: vertical, may play in an
+  app, has a vertical poster (`oardefault.jpg`), no writing across it. Only ids are in the repo. To add one, check the same
+  four things.
+- **Which clip** (`utils/footage.ts`, pure): one per card, seeded. Sana, Momo and Mina three times as often as another member;
+  a song gets clips filmed to it 60% of the time; a MISAMO song only its own three members; none again within 12 cards;
+  a clip that returns goes on where it was. A clip that will not play is replaced; after five, or when the player itself
+  fails, the album cover is back.
+- Pinned by `utils/__tests__/footage.test.ts` and "Fancam reels" in `reelsScreen.test.tsx`. Two players at once with sound can
+  only be seen on the phone.
+
 ## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
 
 The prototype (`prototypes/songs/c-game.*`, `c-gaps.js`, after the phone-polish round) is the spec for the look, the
@@ -574,7 +595,14 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
 | T1 | `services/ccl.ts` (REST client, 10 s timeout, generic client name), `utils/lyricTranslation.ts` (parse both layouts from HTML text with no DOM, paste parser, aligner), `services/db/songTranslations.ts` (device-local table) | tests with invented HTML fixtures of both layouts (never real lyrics); the aligner on invented songs |
 | T2 | UI: Songs (Find / Paste / Remove translation, Find translations for all), Reels EN switch + Explain, gap game card and review | screen tests; after B2-2 (both touch ReelsScreen) |
 
-T2 is built: Songs' menu has a **Translation** sheet (`components/songs/TranslationPanel.tsx`: the current one with its credit, Find, Other versions, Paste a translation, Paste a link, Remove); rows show an **EN** fact; **Find translations** runs the songs without one, one after another, 3 s apart (`services/songBatch.ts`), and stops on a busy answer; **Add TWICE albums** (`StarterPanel`, from `assets/songs-starter.json`) and **Paste a list** on Add a song (`ListImport`) add songs one after another (lyrics, video, translation) with Cancel; adding a song tries a translation once in the background. Reels has an **EN** switch (`getReelsTranslation`, default on), Explain shows the translation above the glosses with a credit link, an unanswered quiz never shows it; the gap game shows it on the word card and in the review.
+T2 is built: Songs' menu has a **Translation** sheet (`components/songs/TranslationPanel.tsx`: the current one with its credit, Find, Other versions, Paste a translation, Paste a link, Remove); rows show an **EN** fact; **Find translations** runs the songs without one, one after another, 3 s apart (`services/songBatch.ts`), and stops on a busy answer; **Add albums** (`StarterPanel`, from `assets/songs-starter.json`) and **Paste a list** on Add a song (`ListImport`) add songs one after another (lyrics, video, translation) with Cancel; adding a song tries a translation once in the background. Reels has an **EN** switch (`getReelsTranslation`, default on), Explain shows the translation above the glosses with a credit link, an unanswered quiz never shows it; the gap game shows it on the word card and in the review.
+
+**MISAMO (22 Dec 2026):** the starter list has *Masterpiece*, *HAUTE COUTURE* and *PLAY* (27 songs; Identity and Do not touch stand
+on PLAY too, with the same ids, so they are added once). Three have no Japanese lyrics on LRCLIB, only Latin letters (It's not easy
+for you, Deep Eden, Red Diamond): "No lyrics". Catch My Eye has no timed ones, so it is read aloud. Do not touch plays its music
+video (its lyrics are timed to that), the others the album recording. English was found for ten: eight on LyricsTranslate
+(Baby I'm good, Confetti, Daydream, Identity, Jealousy, NEW LOOK, RUNWAY, Wah Wah Wah) and Do not touch and Marshmallow on Color Coded
+Lyrics; the rest get Apple's ✦.
 
 ## 15. The Songs tab (21 Dec 2026)
 
@@ -584,14 +612,19 @@ Review; a music icon; a row in the iPad column and the iPhone drawer after Lists
 only the tab shown is mounted, and the last one shown is kept while the app runs (`components/songs/songsTabState.ts`).
 
 - **Reels** (`components/songs/ReelsHome.tsx`): a dark accent card **Play reels** (all songs mixed) with "N songs · N saved
-  words" (My words that occur in the songs), then the songs as compact rows; a row plays that song (`/reels?songId=`).
+  words" (My words that occur in the songs), **Fancam reels** (11.9), then the
+  songs by album; a row plays that song (`/reels?songId=`).
   No songs: "No songs yet" and **Add songs** (opens Library).
-- **Gap game** (`GapGameScreen` with `embedded`): the start screen inline (song cards with bests, Read / Meaning / Listen /
-  Mix, One / All, the gear for settings). **Play** pushes the full-screen `/gaps` with `songId`, `mode`, `level` and
+- **Gap game** (`GapGameScreen` with `embedded`): the start screen inline (the chosen song, Read / Meaning / Listen /
+  Mix, One / All, then the songs by album with bests; the gear for settings; Play stays in reach). **Play** pushes the full-screen `/gaps` with `songId`, `mode`, `level` and
   `play=1`, which starts the round at once; leaving the round goes back to the tab. `/reels` and `/gaps` stay stack
   routes over the tabs.
-- **Library** (`components/songs/SongsLibrary.tsx`, the former Songs screen): Add a song (`/songs/add`), Add TWICE albums,
+- **Library** (`components/songs/SongsLibrary.tsx`, the former Songs screen): Add a song (`/songs/add`), Add albums,
   Find translations, rows with the menu (Gap game, Video link, Translation, Remove). Its Play reels and Gap game buttons
   are gone (the other two tabs).
+- **Songs by album** (22 Dec 2026, `SongSections.tsx` in all three tabs, `utils/songGroups.ts`): a search box (title, artist,
+  album), then the starter list's albums, artists by name and the newest album first, a song of no known album under its artist.
+  With more than 12 songs the albums stand closed; what was opened stays open in all three tabs while the app runs, and the open
+  album's title stays on top while scrolling.
 - Settings → Video test stays where it is. Pinned by `components/__tests__/songsTab.test.tsx`, `songsScreen.test.tsx`
   (the Library), `songsAddScreen.test.tsx`, `gapGameScreen.test.tsx`.

@@ -24,6 +24,7 @@ import type { SongWordReceipt } from '@/services/db/songs';
 import { setWordKnown } from '@/services/db/wordStates';
 import { loadStarter } from '@/services/songStarter';
 import { knowledgeOf, meetIds, poolWords, type FeedCard } from '@/utils/reelsFeed';
+import { assignFootage, MAX_FAILED, workingClip, type FootageClip } from '@/utils/footage';
 import { classifyTap, DOUBLE_TAP_MS, formatOffset, type TapRecord } from '@/utils/reelsPlay';
 import { FRESH_UI, lineCardOf, quizMeets } from '@/utils/reelsQuiz';
 import { coverFrame, lineFontSize, lyricFontSize, newWordIds, songTitleOnly, videoBand, type Rect } from '@/utils/reelsView';
@@ -37,6 +38,7 @@ import { speakAutomatically, speakJapanese, speakableReading, stopSpeaking } fro
 
 import { BreakdownSheet } from './BreakdownSheet';
 import { BlurredPicture } from './CardBackdrop';
+import { FancamLayer } from './FancamLayer';
 import { FlyingWord, type Flight } from './FlyingWord';
 import { type WordTap } from './LyricLine';
 import { measureTap, measureWordsButton } from './measure';
@@ -67,6 +69,8 @@ interface PickedWord {
 
 interface PlayerProps {
   boot: Boot;
+  /** Fancam reels: silent clips to show behind the cards in place of the songs' pictures. */
+  fancams?: readonly FootageClip[];
   focused: boolean;
   onBack: () => void;
   onOpenPattern: (id: string) => void;
@@ -97,7 +101,7 @@ interface Actions {
  * The reels once they are loaded: what a tap, a swipe and the sheets do, and the drawing. The cards are `useReelsFeed`,
  * the video `useClipPlayer`, the words `useReelsWords`, the lyric offsets `useSongTiming`.
  */
-export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProps) {
+export function ReelsPlayer({ boot, fancams, focused, onBack, onOpenPattern }: PlayerProps) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -133,6 +137,16 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const { knowledge, meets, mine, pulse } = words;
   const { cards, index, ui } = feed;
   const { userPaused, revealed, failed } = video;
+
+  // Fancam reels: which clip each card has, the one that is moving, and those that would not play.
+  const [footageSeed] = useState(() => Date.now());
+  const footage = useMemo(
+    () => (fancams ? assignFootage(cards.map((card) => cardSongs.get(card.slug) ?? { artist: '', title: '' }), fancams, footageSeed) : []),
+    [fancams, cards, cardSongs, footageSeed],
+  );
+  const [clipShown, setClipShown] = useState<string | null>(null);
+  const [clipsFailed, setClipsFailed] = useState<readonly string[]>([]);
+  const clipOf = (i: number): string | null => (fancams ? (workingClip(footage[i] ?? null, fancams, clipsFailed)?.id ?? null) : null);
 
   // What else the screen shows
   const [furigana, setFurigana] = useState(boot.furigana);
@@ -539,6 +553,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     const answerId = item.type !== 'line' ? item.answerPiece.wordId : null;
     // A question not answered yet never shows its line's translation (it would give the answer away).
     const opened = item.type === 'line' || !!ui.get(item)?.open;
+    const clipId = clipOf(i);
     const own = boot.translations.get(item.slug);
     const reel = feed.songBySlug.get(item.slug);
     /** No clip that surely holds the line: the still stays, and the line is read aloud. */
@@ -550,13 +565,14 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       <ReelCard
         card={item}
         song={song}
+        clipId={clipId}
         width={box.width}
         height={box.height}
         topInset={insets.top}
         bottomInset={insets.bottom}
         current={here}
         // Paused by the learner: the poster comes back over the video, so YouTube's own pause mark never shows beside ours.
-        revealed={here && revealed && !userPaused && !quiet}
+        revealed={here && !userPaused && (clipId ? clipShown === clipId : revealed && !quiet)}
         paused={userPaused}
         voice={quiet || item.line.tMs == null}
         picked={picked?.index === i ? picked.pieceIndex : null}
@@ -590,33 +606,48 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const pickedPiece = picked?.open ? cards[picked.index]?.line.pieces[picked.pieceIndex] : undefined;
   const pickedId = pickedPiece?.wordId ?? ID_NONE;
 
+  const currentClip = clipOf(index);
+
   return (
     <View style={styles.root} onLayout={onLayout}>
       <StatusBar style="light" />
-      {initialVideoId ? (
+      {initialVideoId || currentClip ? (
         <Animated.View
           style={[styles.playerLayer, { transform: [{ translateY: Animated.subtract(index * box.height, scrollY) }] }]}
           pointerEvents="none"
         >
-          {currentCard ? <BlurredPicture song={currentCard} pictureId={currentCard.videoId} width={box.width} height={box.height} /> : null}
-          <View style={[styles.band, { left: band.x, top: band.y, width: band.width, height: band.height }]}>
-            <YouTubePlayer
-              ref={player}
-              videoId={initialVideoId}
-              style={{
-                position: 'absolute',
-                left: (band.width - frame.width) / 2,
-                top: (band.height - frame.height) / 2,
-                width: frame.width,
-                height: frame.height,
-                transform: [{ scale }],
-              }}
-              onTime={video.onTime}
-              onState={video.onState}
-              onError={video.onError}
-              onDuration={video.onDuration}
+          {currentCard && !currentClip ? <BlurredPicture song={currentCard} pictureId={currentCard.videoId} width={box.width} height={box.height} /> : null}
+          {initialVideoId ? (
+            <View style={[styles.band, { left: band.x, top: band.y, width: band.width, height: band.height }]}>
+              <YouTubePlayer
+                ref={player}
+                videoId={initialVideoId}
+                style={{
+                  position: 'absolute',
+                  left: (band.width - frame.width) / 2,
+                  top: (band.height - frame.height) / 2,
+                  width: frame.width,
+                  height: frame.height,
+                  transform: [{ scale }],
+                }}
+                onTime={video.onTime}
+                onState={video.onState}
+                onError={video.onError}
+                onDuration={video.onDuration}
+              />
+            </View>
+          ) : null}
+          {currentClip ? (
+            <FancamLayer
+              clipId={currentClip}
+              playing={focused && !userPaused}
+              loop={!reduced}
+              width={box.width}
+              height={box.height}
+              onShown={setClipShown}
+              onFailed={(id, everything) => setClipsFailed((ids) => (everything ? [...ids, ...Array<string>(MAX_FAILED).fill(id)] : ids.includes(id) ? ids : [...ids, id]))}
             />
-          </View>
+          ) : null}
         </Animated.View>
       ) : null}
       <FeedList
@@ -624,7 +655,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         onScroll={onScroll}
         scrollEventThrottle={1}
         data={cards}
-        extraData={{ index, knowledge, furigana, explain, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, meets, pulse, insets, picked, panelHeight }}
+        extraData={{ index, footage, clipShown, clipsFailed, knowledge, furigana, explain, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, meets, pulse, insets, picked, panelHeight }}
         keyExtractor={(_, i) => String(i)}
         renderItem={renderItem}
         pagingEnabled

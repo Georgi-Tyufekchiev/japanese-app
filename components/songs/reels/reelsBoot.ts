@@ -84,8 +84,8 @@ export const learningIds = (knowledge: ReadonlyMap<number, WordKnowledge>): numb
 /** The songs whose clips can play (a video and timed lyrics): only they get hearing quizzes. */
 export const videoSlugs = (songs: readonly ReelSong[]): string[] => songs.filter((s) => s.videoId && s.synced).map((s) => s.slug);
 
-/** The songs (one, or all of them mixed), what the learner knows of their words, and the first cards. */
-export async function loadBoot(songId: number | undefined, at?: number, line?: number): Promise<Loaded> {
+/** The songs (one, or all of them mixed; `only` keeps some of those), what the learner knows of their words, and the first cards. */
+export async function loadBoot(songId: number | undefined, at?: number, line?: number, only?: (song: ReelSong) => boolean): Promise<Loaded> {
   await correctStarterNames();
   let songs: ReelSong[];
   if (songId !== undefined) {
@@ -93,7 +93,7 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
     songs = one ? [one] : [];
   } else {
     const all = await listSongs();
-    songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
+    songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null && (!only || only(s)));
   }
   if (songs.length === 0) return { status: 'empty', hasSongs: false };
   const [knowledge, furigana, translations, showTranslation, lesson, saveTo] = await Promise.all([
@@ -121,11 +121,11 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
   });
   let session = startSession(phrases, { knowledge, video: videoSlugs(songs), savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
   // Opened from a saved line (the Lyric of the day): start on that line.
-  const only = songId !== undefined && (at !== undefined || line !== undefined) ? songs[0] : undefined;
+  const opened = songId !== undefined && (at !== undefined || line !== undefined) ? songs[0] : undefined;
   const own = phrases[0].lines;
   // The line number first (the saved time needs an offset that may only be known once the video plays), then the time.
-  const start = !only ? null : ((line !== undefined ? startLineByIndex(own, line) : null) ?? (at !== undefined ? startLineAt(own, at, only.videoId ? { baseMs: only.offsetMs ?? 0, marks: only.offsetMarks ?? [] } : null) : null));
-  if (only && start) session = startSessionOn(session, only.slug, start);
+  const start = !opened ? null : ((line !== undefined ? startLineByIndex(own, line) : null) ?? (at !== undefined ? startLineAt(own, at, opened.videoId ? { baseMs: opened.offsetMs ?? 0, marks: opened.offsetMarks ?? [] } : null) : null));
+  if (opened && start) session = startSessionOn(session, opened.slug, start);
   if (session.cards.length === 0) return { status: 'empty', hasSongs: true };
   return { status: 'ready', boot: { songs, phrases, knowledge, meets, mine, furigana, session, translations, showTranslation, lesson, saveTo } };
 }

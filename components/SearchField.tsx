@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react-native';
 import { StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface SearchFieldProps {
@@ -12,6 +12,8 @@ interface SearchFieldProps {
   label: string;
   /** The Search key (the field otherwise filters as the learner types). */
   onSubmit?: () => void;
+  /** The colours of a screen that is always dark; the phone's theme when omitted. */
+  colors?: ThemeColors;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -19,8 +21,9 @@ interface SearchFieldProps {
  * The search box of the Words and Kanji tabs (a magnifier, the native clear button while typing, the
  * Search key), for the filters inside lists, My words and the Lists page.
  */
-export function SearchField({ value, onChangeText, placeholder, label, onSubmit, style }: SearchFieldProps) {
-  const { colors } = useTheme();
+export function SearchField({ value, onChangeText, placeholder, label, onSubmit, colors: own, style }: SearchFieldProps) {
+  const theme = useTheme();
+  const colors = own ?? theme.colors;
   return (
     <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.border }, style]}>
       <Search color={colors.textSecondary} size={IconSize.md} />

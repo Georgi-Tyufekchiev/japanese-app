@@ -37,7 +37,7 @@ export function reportLines(report: AddReport): { done: string; problems: string
   return { done, problems };
 }
 
-/** The "Add TWICE albums" sheet (docs/songs.md 14): albums to tick, one button, then the songs go in one after another. */
+/** The "Add albums" sheet (docs/songs.md 14): albums to tick, one button, then the songs go in one after another. */
 export function StarterPanel({ list, addedLrclibIds, onChanged, onClose }: StarterPanelProps) {
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
@@ -122,7 +122,7 @@ export function StarterPanel({ list, addedLrclibIds, onChanged, onClose }: Start
                     {album.title}
                   </Text>
                   <Text style={[styles.detail, { color: colors.textSecondary }]}>
-                    {[album.year, plural(album.tracks.length, 'track', 'tracks'), fresh < album.tracks.length ? `${fresh} new` : null].filter(Boolean).join(' · ')}
+                    {[album.tracks[0]?.artist || null, album.year, plural(album.tracks.length, 'track', 'tracks'), fresh < album.tracks.length ? `${fresh} new` : null].filter(Boolean).join(' · ')}
                   </Text>
                 </View>
               </Pressable>

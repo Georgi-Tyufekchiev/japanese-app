@@ -74,6 +74,8 @@ interface YouTubePlayerProps {
   strategy?: EmbedStrategy;
   /** Volume set when the player is ready; null leaves YouTube's own. Default 20. */
   startVolume?: number | null;
+  /** Silent for good (a second player beside the one with the sound); `strategy` has to be one of our own pages. */
+  muted?: boolean;
   onReady?: () => void;
   /** The video's position in ms, about every 250 ms while it plays, and once on a seek or a state change. */
   onTime?: (ms: number) => void;
@@ -94,7 +96,7 @@ interface YouTubePlayerProps {
  * ours, through the ref. The page and its messages are in `utils/youtubeBridge.ts`.
  */
 export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>(function YouTubePlayer(
-  { videoId, strategy: strategyProp, startVolume = START_VOLUME, onReady, onTime, onState, onError, onDuration, onPage, style },
+  { videoId, strategy: strategyProp, startVolume = START_VOLUME, muted = false, onReady, onTime, onState, onError, onDuration, onPage, style },
   ref,
 ) {
   // Without a `strategy` prop the stored choice; the web view mounts once it is read (a failed read is the default).
@@ -143,9 +145,10 @@ export const YouTubePlayer = forwardRef<YouTubePlayerHandle, YouTubePlayerProps>
             startVolume,
             startSec: current?.startSec ?? 0,
             autoplay: current?.autoplay ?? false,
+            muted,
           })
         : null,
-    [videoId, strategy, startVolume, current],
+    [videoId, strategy, startVolume, current, muted],
   );
 
   const reportError = useCallback((code: number, text?: string) => {

@@ -1,23 +1,26 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Play } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { SquishPressable } from '@/components/Motion';
-import { SongThumb } from '@/components/songs/SongThumb';
+import { SongLead } from '@/components/songs/SongLead';
+import { SongSections } from '@/components/songs/SongSections';
 import { Gradient } from '@/components/songs/reels/Gradient';
 import { R } from '@/components/songs/reels/palette';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { loadReelSong } from '@/services/db/songImport';
 import { listSongs, type Song } from '@/services/db/songs';
-import { correctStarterNames } from '@/services/songStarter';
+import { correctStarterNames, loadStarter } from '@/services/songStarter';
+import { clipPosterUrl, hasFootage } from '@/utils/footage';
 import { songTitleOnly } from '@/utils/reelsView';
+import { songArt } from '@/utils/songStarter';
 
-const THUMB_WIDTH = 72;
-const THUMB_HEIGHT = 40;
+/** The pictures on the Fancam reels card: one clip each of Sana, Momo and Mina. */
+const FANCAM_FACES = ['G51fQknkNC0', 'dOfBMxC91ZY', 'a5WZnIr5nvA'];
 
 /** How many of the songs' words are in My words ("saved"); null when the lines could not be read. */
 async function countSavedWords(songs: readonly Song[]): Promise<number | null> {
@@ -35,7 +38,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** The Reels part of the Songs tab (docs/songs.md 15): Play reels (all songs mixed), then each song's own reels. */
 export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,61 +93,85 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
     (fact): fact is string => fact !== null,
   );
 
+  const withFancams = songs.filter((song) => hasFootage(song) && songArt(loadStarter(), song).still).length;
+
   const header = (
-    <SquishPressable
-      onPress={() => router.push('/reels')}
-      accessibilityRole="button"
-      accessibilityLabel={`Play reels, ${facts.join(', ')}`}
-      style={styles.hero}
-    >
-      <Gradient
-        id="reelsHero"
-        from={[0, 0]}
-        to={[1, 1]}
-        stops={[
-          { offset: 0, color: R.indigoSoft },
-          { offset: 1, color: R.background },
-        ]}
-      />
-      {/* The card's padding lives in a plain row inside it, so the pressable only clips the gradient to the corners. */}
-      <View style={styles.heroRow}>
-        <View style={styles.heroPlay}>
-          <Play color={R.onSolid} size={IconSize.lg} fill={R.onSolid} />
+    <>
+      <SquishPressable
+        onPress={() => router.push('/reels')}
+        accessibilityRole="button"
+        accessibilityLabel={`Play reels, ${facts.join(', ')}`}
+        style={styles.hero}
+      >
+        <Gradient
+          id="reelsHero"
+          from={[0, 0]}
+          to={[1, 1]}
+          stops={[
+            { offset: 0, color: R.indigoSoft },
+            { offset: 1, color: R.background },
+          ]}
+        />
+        {/* The card's padding lives in a plain row inside it, so the pressable only clips the gradient to the corners. */}
+        <View style={styles.heroRow}>
+          <View style={styles.heroPlay}>
+            <Play color={R.onSolid} size={IconSize.lg} fill={R.onSolid} />
+          </View>
+          <View style={styles.heroText}>
+            <Text style={styles.heroTitle}>Play reels</Text>
+            <Text style={styles.heroFacts}>
+              {facts.join(' · ')}
+            </Text>
+          </View>
         </View>
-        <View style={styles.heroText}>
-          <Text style={styles.heroTitle}>Play reels</Text>
-          <Text style={styles.heroFacts}>
-            {facts.join(' · ')}
-          </Text>
-        </View>
-      </View>
-    </SquishPressable>
+      </SquishPressable>
+      {withFancams > 0 ? (
+        <SquishPressable
+          onPress={() => router.push('/fancam-reels')}
+          accessibilityRole="button"
+          accessibilityLabel={`Fancam reels, experiment, ${plural(withFancams, 'song', 'songs')}`}
+          style={[styles.fancams, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        >
+          <View style={styles.fancamRow}>
+            <View style={styles.faces}>
+              {FANCAM_FACES.map((id) => (
+                <Image key={id} source={{ uri: clipPosterUrl(id) }} accessible={false} style={[styles.face, { backgroundColor: colors.border }, imageOutline(isDark)]} />
+              ))}
+            </View>
+            <View style={styles.heroText}>
+              <Text style={[styles.fancamTitle, { color: colors.text }]}>Fancam reels</Text>
+              <Text style={[styles.detail, { color: colors.textSecondary }]}>Experiment · {plural(withFancams, 'song', 'songs')}</Text>
+            </View>
+          </View>
+        </SquishPressable>
+      ) : null}
+    </>
   );
 
   return (
-    <FlatList
-      data={songs}
-      keyExtractor={(song) => String(song.id)}
-      contentContainerStyle={styles.list}
-      ListHeaderComponent={header}
-      renderItem={({ item }) => {
-        const title = songTitleOnly(item.artist, item.title);
+    <SongSections
+      songs={songs}
+      idOf={(song) => song.id}
+      header={header}
+      renderSong={(song, { n, underHeader }) => {
+        const title = songTitleOnly(song.artist, song.title);
+        const facts = [underHeader ? null : song.artist || null, song.videoId ? null : 'No video'].filter((fact) => fact !== null);
         return (
           <Pressable
-            onPress={() => router.push({ pathname: '/reels', params: { songId: String(item.id) } })}
+            onPress={() => router.push({ pathname: '/reels', params: { songId: String(song.id) } })}
             accessibilityRole="button"
-            accessibilityLabel={[title, item.artist, item.videoId ? null : 'No video'].filter(Boolean).join(', ')}
+            accessibilityLabel={[title, song.artist, song.videoId ? null : 'No video'].filter(Boolean).join(', ')}
             accessibilityHint="Plays this song’s reels"
             style={({ pressed }) => [styles.row, { borderBottomColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
           >
-            <SongThumb videoId={item.videoId} width={THUMB_WIDTH} height={THUMB_HEIGHT} />
+            <SongLead n={n} videoId={song.videoId} colors={colors} />
             <View style={styles.rowText}>
               <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
                 {title}
               </Text>
-              {item.artist || !item.videoId ? (
+              {facts.length > 0 ? (
                 <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {[item.artist || null, item.videoId ? null : 'No video'].filter(Boolean).join(' · ')}
+                  {facts.join(' · ')}
                 </Text>
               ) : null}
             </View>
@@ -174,12 +201,7 @@ const styles = StyleSheet.create({
     fontSize: Type.sm,
     lineHeight: 18,
   },
-  list: {
-    paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.xl,
-  },
   hero: {
-    marginBottom: Spacing.sm,
     overflow: 'hidden',
     borderRadius: Radius.lg,
     backgroundColor: R.background,
@@ -216,6 +238,31 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: R.textSecondary,
     fontVariant: ['tabular-nums'],
+  },
+  fancams: {
+    overflow: 'hidden',
+    borderRadius: Radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  fancamRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.sm + Spacing.xs,
+  },
+  faces: {
+    flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  face: {
+    width: 36,
+    height: 64,
+    borderRadius: Radius.sm,
+  },
+  fancamTitle: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.lg,
+    lineHeight: 25,
   },
   row: {
     flexDirection: 'row',

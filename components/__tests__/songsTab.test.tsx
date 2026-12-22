@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import SongsTab from '@/app/(tabs)/songs';
+import { forgetToggledAlbums } from '@/components/songs/SongSections';
 import { setSongsPart } from '@/components/songs/songsTabState';
 import { NAV_GROUPS } from '@/components/navigation/NavPanel';
 import type { Song } from '@/services/db/songs';
@@ -142,6 +143,7 @@ afterEach(async () => {
 beforeEach(() => {
   mockPush.mockClear();
   setSongsPart('reels');
+  forgetToggledAlbums();
   songsDb.listSongs.mockReset().mockResolvedValue([song({}), song({ id: 2, lrclibId: 11, title: 'Tokyo Night', artist: 'Yuki', videoId: null })]);
   imports.loadReelSong.mockReset().mockResolvedValue({ lines: [{ pieces: [piece(1), piece(2)] }, { pieces: [piece(2), piece(3)] }] });
   myWords.myWordIdsAmong.mockReset().mockResolvedValue(new Set([1, 3]));
@@ -173,10 +175,44 @@ describe('Songs tab', () => {
     expect(texts(root)).toEqual(expect.arrayContaining(['Play reels', '2 songs · 2 saved words', 'Candy Pop', 'Tokyo Night']));
     await press(root, 'Play reels, 2 songs, 2 saved words');
     expect(mockPush).toHaveBeenLastCalledWith('/reels');
+    // Candy Pop has a moving video and Yuki has no fancams
+    expect(texts(root)).not.toContain('Fancam reels');
     await press(root, 'Candy Pop, TWICE');
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: '1' } });
     await press(root, 'Tokyo Night, Yuki, No video');
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: '2' } });
+  });
+
+  it('Fancam reels: a card of its own once a TWICE song has no moving video', async () => {
+    songsDb.listSongs.mockResolvedValue([song({ videoId: null }), song({ id: 2, lrclibId: 11, title: 'Tokyo Night', artist: 'Yuki', videoId: null })]);
+    const root = await mount();
+    await press(root, 'Fancam reels, experiment, 1 song');
+    expect(mockPush).toHaveBeenLastCalledWith('/fancam-reels');
+  });
+
+  it('a long list: albums stand closed, one opens and closes, in the Library as well, and a search finds a song', async () => {
+    const many = Array.from({ length: 13 }, (_, i) => song({ id: i + 1, lrclibId: 500 + i, title: `Song ${i + 1}`, artist: 'Yuki' }));
+    songsDb.listSongs.mockResolvedValue([song({ id: 50, lrclibId: 101, title: 'Alpha' }), ...many]);
+    const root = await mount();
+    expect(texts(root)).toEqual(expect.arrayContaining(['Invented Album', 'TWICE · 2021 · 1 song', 'Yuki', '13 songs']));
+    expect(texts(root)).not.toContain('Alpha');
+    await press(root, 'Invented Album, TWICE, 2021, 1 song');
+    expect(button(root, 'Invented Album, TWICE, 2021, 1 song').props.accessibilityState).toMatchObject({ expanded: true });
+    expect(texts(root)).toContain('Alpha');
+    expect(texts(root)).not.toContain('Song 7');
+
+    const search = all(root, (n) => n.props.accessibilityLabel === 'Search songs')[0];
+    await act(async () => search.props.onChangeText('song 7'));
+    expect(texts(root)).toContain('Song 7');
+    expect(texts(root)).not.toContain('Alpha');
+    await act(async () => search.props.onChangeText('zzz'));
+    expect(texts(root)).toContain('No songs found');
+
+    await press(root, 'Library');
+    await settle();
+    expect(texts(root)).toContain('Alpha'); // still open there
+    await press(root, 'Invented Album, TWICE, 2021, 1 song');
+    expect(texts(root)).not.toContain('Alpha');
   });
 
   it('Reels with no songs: one line and a button to the Library', async () => {
@@ -197,12 +233,12 @@ describe('Songs tab', () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/gaps', params: { songId: '2', mode: 'mix', level: 'all', play: '1' } });
   });
 
-  it('Library: Add a song and Add TWICE albums, without the Play reels and Gap game buttons', async () => {
+  it('Library: Add a song and Add albums, without the Play reels and Gap game buttons', async () => {
     const root = await mount();
     await press(root, 'Library');
     await settle();
     expect(texts(root)).toContain('Add a song');
-    expect(find(root, 'Add TWICE albums, 1 not added')).toHaveLength(1);
+    expect(find(root, 'Add albums, 1 not added')).toHaveLength(1);
     expect(find(root, 'Play reels')).toHaveLength(0);
     await press(root, 'Add a song');
     expect(mockPush).toHaveBeenLastCalledWith('/songs/add');

@@ -4,6 +4,11 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import type { ReelSong } from '@/services/db/songImport';
+import { loadStarter } from '@/services/songStarter';
+import { FANCAMS } from '@/utils/fancams';
+import { hasFootage } from '@/utils/footage';
+import { songArt } from '@/utils/songStarter';
 
 import { R } from './palette';
 import { loadBoot, type Loaded } from './reelsBoot';
@@ -16,6 +21,8 @@ export interface ReelsScreenProps {
   at?: number;
   /** With `songId`: the song line (`SongLine.i`) to start on; tried before `at`. */
   line?: number;
+  /** Fancam reels (docs/songs.md 11.9): only TWICE's songs without a moving video, over silent fancams. */
+  fancams?: boolean;
   /** False while another screen is over this one: the video pauses. */
   focused: boolean;
   /** Back to Songs. */
@@ -24,12 +31,15 @@ export interface ReelsScreenProps {
   onOpenPattern: (id: string) => void;
 }
 
+/** A song the fancams are for: TWICE's or MISAMO's, with nothing but its album cover to show. */
+const needsFancam = (song: ReelSong): boolean => hasFootage(song) && songArt(loadStarter(), song).still;
+
 /** Lyric reels (docs/songs.md 11): swipe up for the next line of your songs over their video; tap a word, save it. */
-export function ReelsScreen({ songId, at, line, focused, onBack, onOpenPattern }: ReelsScreenProps) {
+export function ReelsScreen({ songId, at, line, fancams = false, focused, onBack, onOpenPattern }: ReelsScreenProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   useEffect(() => {
     let alive = true;
-    loadBoot(songId, at, line)
+    loadBoot(songId, at, line, fancams ? needsFancam : undefined)
       .then((result) => {
         if (alive) setLoaded(result);
       })
@@ -39,9 +49,9 @@ export function ReelsScreen({ songId, at, line, focused, onBack, onOpenPattern }
     return () => {
       alive = false;
     };
-  }, [songId, at, line]);
+  }, [songId, at, line, fancams]);
 
-  if (loaded.status === 'ready') return <ReelsPlayer boot={loaded.boot} focused={focused} onBack={onBack} onOpenPattern={onOpenPattern} />;
+  if (loaded.status === 'ready') return <ReelsPlayer boot={loaded.boot} fancams={fancams ? FANCAMS : undefined} focused={focused} onBack={onBack} onOpenPattern={onOpenPattern} />;
   return (
     <View style={styles.center}>
       <StatusBar style="light" />

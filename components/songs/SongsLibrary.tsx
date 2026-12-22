@@ -1,14 +1,16 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { EighthNote, Ellipsis, Gamepad2, Languages, Link, Plus, Trash, type LucideIcon } from 'lucide-react-native';
+import { Ellipsis, Gamepad2, Languages, Link, Plus, Trash, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
+import { SongLead } from '@/components/songs/SongLead';
+import { SongSections, type RowPlace } from '@/components/songs/SongSections';
 import { StarterPanel } from '@/components/songs/StarterPanel';
 import { TranslationPanel } from '@/components/songs/TranslationPanel';
-import { Fonts, IconSize, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { loadReelSong } from '@/services/db/songImport';
 import { deleteSong, listSongs, type Song } from '@/services/db/songs';
@@ -17,11 +19,6 @@ import { getWordKnowledge } from '@/services/db/wordStates';
 import { BUSY_MESSAGE, findTranslations, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
 import { correctStarterNames, loadStarter } from '@/services/songStarter';
 import { newTrackCount } from '@/utils/songStarter';
-
-const THUMB_WIDTH = 96;
-const THUMB_HEIGHT = 54;
-
-const thumbnailUrl = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
 
 /** How many different words of the song's lines the learner has not met yet (knowledge 'new'). */
 async function countNewWords(songId: number): Promise<number | null> {
@@ -54,7 +51,7 @@ async function readTranslated(): Promise<Translated> {
 /** The Library tab of the Songs tab (docs/songs.md 15): add a song or albums, find translations, change a song's video, remove one. */
 export function SongsLibrary() {
   const router = useRouter();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [newWords, setNewWords] = useState<ReadonlyMap<number, number>>(new Map());
   const [error, setError] = useState<string | null>(null);
@@ -204,7 +201,7 @@ export function SongsLibrary() {
       <FilledButton label="Add a song" icon={Plus} onPress={() => router.push('/songs/add')} />
       {toAdd > 0 ? (
         <TextAction
-          label="Add TWICE albums"
+          label="Add albums"
           fact={`${toAdd} not added`}
           onPress={() => setStarterOpen(true)}
         />
@@ -236,23 +233,20 @@ export function SongsLibrary() {
           <ActivityIndicator color={colors.indigo} accessibilityLabel="Loading" />
         </View>
       ) : (
-        <FlatList
-          data={songs ?? []}
-          keyExtractor={(song) => String(song.id)}
-          contentContainerStyle={styles.list}
-          ListHeaderComponent={header}
-          ListEmptyComponent={
-            none ? <Text style={[styles.empty, { color: colors.textSecondary }]}>No songs yet</Text> : undefined
-          }
-          renderItem={({ item }) => (
+        <SongSections
+          songs={songs ?? []}
+          idOf={(song) => song.id}
+          header={header}
+          empty={none ? <Text style={[styles.empty, { color: colors.textSecondary }]}>No songs yet</Text> : undefined}
+          renderSong={(song, place) => (
             <SongRow
-              song={item}
-              newWords={newWords.get(item.id)}
-              translated={translated.has(item.id)}
-              machine={machineOnly.has(item.id)}
-              isDark={isDark}
-              onPlay={() => router.push({ pathname: '/reels', params: { songId: String(item.id) } })}
-              onMenu={() => openMenu(item)}
+              song={song}
+              place={place}
+              newWords={newWords.get(song.id)}
+              translated={translated.has(song.id)}
+              machine={machineOnly.has(song.id)}
+              onPlay={() => router.push({ pathname: '/reels', params: { songId: String(song.id) } })}
+              onMenu={() => openMenu(song)}
             />
           )}
         />
@@ -303,7 +297,7 @@ export function SongsLibrary() {
         ) : null}
       </BottomSheet>
 
-      <BottomSheet visible={starterOpen} title="Add TWICE albums" onClose={() => setStarterOpen(false)}>
+      <BottomSheet visible={starterOpen} title="Add albums" onClose={() => setStarterOpen(false)}>
         {starterOpen ? (
           <StarterPanel
             list={starter}
@@ -319,19 +313,19 @@ export function SongsLibrary() {
 
 function SongRow({
   song,
+  place,
   newWords,
   translated,
   machine,
-  isDark,
   onPlay,
   onMenu,
 }: {
   song: Song;
+  place: RowPlace;
   newWords: number | undefined;
   translated: boolean;
   /** The translation is a machine one: EN carries the amber ✦. */
   machine: boolean;
-  isDark: boolean;
   onPlay: () => void;
   onMenu: () => void;
 }) {
@@ -352,22 +346,12 @@ function SongRow({
         accessibilityHint="Plays this song’s reels"
         style={({ pressed }) => [styles.rowMain, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
       >
-        {song.videoId ? (
-          <Image
-            source={{ uri: thumbnailUrl(song.videoId) }}
-            accessible={false}
-            style={[styles.thumb, { backgroundColor: colors.surface }, imageOutline(isDark)]}
-          />
-        ) : (
-          <View style={[styles.thumb, styles.thumbPlaceholder, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <EighthNote color={colors.textSecondary} size={IconSize.lg} />
-          </View>
-        )}
+        <SongLead n={place.n} videoId={song.videoId} colors={colors} />
         <View style={styles.rowText}>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
             {song.title}
           </Text>
-          {song.artist ? (
+          {song.artist && !place.underHeader ? (
             <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>
               {song.artist}
             </Text>
@@ -431,13 +415,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  list: {
-    padding: Spacing.md,
-    paddingBottom: Spacing.xl,
-  },
   header: {
     gap: Spacing.sm,
-    paddingBottom: Spacing.md,
+    paddingTop: Spacing.sm,
   },
   note: {
     fontFamily: Fonts.latin,
@@ -482,16 +462,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-  },
-  thumb: {
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
-    borderRadius: Radius.sm,
-  },
-  thumbPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
   },
   rowText: {
     flex: 1,

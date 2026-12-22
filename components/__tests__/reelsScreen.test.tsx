@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { FlatList } from 'react-native';
+import { Dimensions, FlatList } from 'react-native';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import { ReelsScreen } from '@/components/songs/reels/ReelsScreen';
@@ -120,13 +120,13 @@ const OPEN_MS = 330;
 
 const roots: { unmount: () => void }[] = [];
 
-const tree = (props: { songId?: number; onBack?: () => void; focused?: boolean }) => (
+const tree = (props: { songId?: number; onBack?: () => void; focused?: boolean; fancams?: boolean }) => (
   <SafeAreaProvider initialMetrics={METRICS}>
-    <ReelsScreen songId={props.songId} focused={props.focused ?? true} onBack={props.onBack ?? (() => undefined)} onOpenPattern={() => undefined} />
+    <ReelsScreen songId={props.songId} fancams={props.fancams} focused={props.focused ?? true} onBack={props.onBack ?? (() => undefined)} onOpenPattern={() => undefined} />
   </SafeAreaProvider>
 );
 
-async function mount(props: { songId?: number; onBack?: () => void; focused?: boolean } = {}) {
+async function mount(props: { songId?: number; onBack?: () => void; focused?: boolean; fancams?: boolean } = {}) {
   const root = createRoot();
   roots.push(root);
   await act(async () => {
@@ -1473,5 +1473,110 @@ describe('Reels as a reel', () => {
     await toggle(root, 'Sound', true);
     await scrollTo(root, cards.findIndex((c) => c.type === 'quiz'));
     expect(speech.speakAutomatically).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Fancam reels', () => {
+  const AUDIO = 'UXn0HgvCpdM'; // an "audio" video of the starter list
+  const byId: Record<number, ReelSong> = {
+    1: { ...reelSong(AUDIO), artist: 'TWICE' },
+    2: { ...reelSong(VIDEO), slug: '2', songId: 2, artist: 'TWICE' }, // has a moving video
+    3: { ...reelSong(null), slug: '3', songId: 3, artist: 'Yuki' },
+  };
+  beforeEach(() => {
+    songs.listSongs.mockResolvedValue([{ id: 1 }, { id: 2 }, { id: 3 }]);
+    songImport.loadReelSong.mockImplementation(async (id: number) => byId[id]);
+  });
+  const players = (root: { container: TestInstance }) => all(root, (n) => n.type === 'WebView');
+  const page = (n: TestInstance) => String(n.props.source.html);
+  const report = (n: TestInstance, o: object) => act(async () => n.props.onMessage({ nativeEvent: { data: JSON.stringify(o) } }));
+  const posters = (root: { container: TestInstance }) => all(root, (n) => n.type === 'Image' && String(n.props.source?.uri).includes('/oardefault.jpg')).map((n) => String(n.props.source.uri).split('/')[4]);
+  const covered = (root: { container: TestInstance }) => all(root, (n) => n.props.testID === 'cover-gone').length === 0;
+  const start = async (props: { focused?: boolean } = {}) => {
+    const root = await mount({ fancams: true, ...props });
+    const [song, clip] = players(root);
+    await act(async () => song.props.onLoadEnd());
+    await act(async () => clip.props.onLoadEnd());
+    injectJavaScript.mockClear();
+    return { root, song, clip };
+  };
+
+  it('shows only the songs of TWICE without a moving video, over a second, silent player', async () => {
+    const { root, song, clip } = await start();
+    expect(new Set(dataOf(root).map((c) => c.slug))).toEqual(new Set(['1']));
+    expect(players(root)).toHaveLength(2);
+    expect(page(song)).toContain(AUDIO);
+    expect(page(song)).not.toContain('mute: 1');
+    expect(page(clip)).toContain('mute: 1');
+    expect(page(clip)).toContain('yt.mute()');
+    expect(page(clip)).toContain(posters(root)[0]);
+    // the album cover stays out of it
+    expect(all(root, (n) => n.props.testID === 'sleeve')).toHaveLength(0);
+  });
+
+  it('the clip shows its whole picture: as wide as the phone, 9:16, laid out larger and drawn smaller', async () => {
+    const { clip } = await start();
+    const boxes: Record<string, unknown>[] = [];
+    for (let n: TestInstance | null = clip; n; n = n.parent) boxes.push(flat(n));
+    const box = boxes.find((b) => Array.isArray(b.transform) && (b.transform as { scale?: number }[])[0]?.scale === 0.5) as { width: number; height: number };
+    const { width } = Dimensions.get('window');
+    expect(box.width / 2).toBeLessThanOrEqual(width);
+    expect(box.width / box.height).toBeCloseTo(9 / 16, 2);
+  });
+
+  it('its poster leaves once it really moves, comes back while paused; the end goes round without YouTube\'s end screen', async () => {
+    const { root, clip } = await start();
+    await report(clip, { t: 'duration', sec: 20 });
+    await report(clip, { t: 'state', s: 1 });
+    expect(covered(root)).toBe(true);
+    await report(clip, { t: 'time', ms: 400 });
+    expect(covered(root)).toBe(false);
+    injectJavaScript.mockClear();
+    await report(clip, { t: 'time', ms: 19_500 });
+    expect(sent()).toEqual(['window.kp&&window.kp.seek(0);true;', 'window.kp&&window.kp.play();true;']);
+    expect(covered(root)).toBe(false);
+  });
+
+  it('the next card has another clip; swiping back goes on where the first one was', async () => {
+    const { root, clip } = await start();
+    const first = posters(root)[0];
+    await report(clip, { t: 'state', s: 1 });
+    await report(clip, { t: 'time', ms: 7000 });
+    await scrollTo(root, 1);
+    const load = sent().filter((c) => c.includes('.load(') && !c.includes(AUDIO));
+    expect(load).toHaveLength(1);
+    expect(load[0]).not.toContain(first);
+    expect(covered(root)).toBe(true);
+    injectJavaScript.mockClear();
+    await scrollTo(root, 0);
+    expect(sent()).toContain(`window.kp&&window.kp.load("${first}",7);true;`);
+  });
+
+  it('a clip that cannot play is replaced; when the player itself fails the album cover is back and the song goes on', async () => {
+    const { root, clip } = await start();
+    const first = posters(root)[0];
+    await report(clip, { t: 'error', code: 150 });
+    expect(posters(root)[0]).not.toBe(first);
+    expect(sent().some((c) => c.includes(`.load("${posters(root)[0]}"`))).toBe(true);
+    await report(clip, { t: 'error', code: -2, text: 'no ready' });
+    expect(posters(root)).toHaveLength(0);
+    expect(all(root, (n) => n.props.testID === 'sleeve').length).toBeGreaterThan(0);
+    expect(players(root)).toHaveLength(1);
+  });
+
+  it('a silent clip that iOS holds is started again, three times at most', async () => {
+    const { clip } = await start();
+    await report(clip, { t: 'state', s: 1 });
+    for (let i = 0; i < 5; i++) {
+      await report(clip, { t: 'state', s: 2 });
+      await wait(360);
+    }
+    expect(sent().filter((c) => c.includes('.play('))).toHaveLength(3);
+  });
+
+  it('another screen over it stops both players', async () => {
+    const { root } = await start();
+    await act(async () => (root as ReturnType<typeof createRoot>).render(tree({ fancams: true, focused: false })));
+    expect(sent().filter((c) => c.includes('.pause(')).length).toBeGreaterThanOrEqual(2);
   });
 });

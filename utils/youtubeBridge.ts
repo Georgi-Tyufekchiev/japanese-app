@@ -209,15 +209,17 @@ export interface PlayerPageOptions {
   /** Volume set on ready; null leaves YouTube's own. Default `START_VOLUME`. */
   startVolume?: number | null;
   startSec?: number;
+  /** The page is silent for good, so it may play beside another one that has the sound. Default false. */
+  muted?: boolean;
 }
 
 /** The IFrame API page for one video. The id is validated; everything else comes from `embedConfig`. */
-export function buildPlayerHtml({ videoId, strategy, startVolume = START_VOLUME, startSec = 0 }: PlayerPageOptions): string {
+export function buildPlayerHtml({ videoId, strategy, startVolume = START_VOLUME, startSec = 0, muted = false }: PlayerPageOptions): string {
   const id = jsString(assertId(videoId));
   const cfg = embedConfig(strategy);
   const own = strategy === 'html-app';
   const start = Number.isFinite(startSec) && startSec > 0 ? Math.floor(startSec) : 0;
-  const iframeSrc = `${cfg.apiHost}/embed/${videoId}?enablejsapi=1&playsinline=1&controls=0&rel=0&modestbranding=1&cc_load_policy=0&iv_load_policy=3&fs=0&disablekb=1&origin=${encodeURIComponent(cfg.origin)}&start=${start}`;
+  const iframeSrc = `${cfg.apiHost}/embed/${videoId}?enablejsapi=1&playsinline=1&controls=0&rel=0&modestbranding=1&cc_load_policy=0&iv_load_policy=3&fs=0&disablekb=1&origin=${encodeURIComponent(cfg.origin)}&start=${start}${muted ? '&mute=1' : ''}`;
   const volume = startVolume == null ? 'null' : String(Math.max(0, Math.min(100, Math.round(startVolume))));
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8">
@@ -264,11 +266,11 @@ export function buildPlayerHtml({ videoId, strategy, startVolume = START_VOLUME,
       host: ${jsString(cfg.apiHost)},
       width: '100%',
       height: '100%',
-      playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3, fs: 0, disablekb: 1, enablejsapi: 1, origin: ${jsString(cfg.origin)} },`
+      playerVars: { controls: 0, playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0, iv_load_policy: 3, fs: 0, disablekb: 1, enablejsapi: 1, ${muted ? 'mute: 1, ' : ''}origin: ${jsString(cfg.origin)} },`
     }
       events: {
         onReady: function () {
-          ready = true;
+          ready = true;${muted ? '\n          try { yt.mute(); } catch (e) {}' : ''}
           if (startVolume !== null) { try { yt.setVolume(startVolume); } catch (e) {} }
           post({ t: 'ready' });
           postDuration();
@@ -306,6 +308,8 @@ export interface PlayerSourceOptions {
   /** `app-referer` only: start playing (the page's `autoplay=1`), for `load`. */
   autoplay?: boolean;
   hostedUrl?: string;
+  /** The strategies with our own page only: silent for good. */
+  muted?: boolean;
 }
 
 export type PlayerSource = { html: string; baseUrl: string } | { uri: string; headers?: Record<string, string> };
@@ -325,6 +329,7 @@ export function buildPlayerLoad({
   startSec = 0,
   autoplay = false,
   hostedUrl = HOSTED_PLAYER_URL,
+  muted = false,
 }: PlayerSourceOptions): PlayerLoad {
   switch (strategy) {
     case 'app-referer':
@@ -357,7 +362,7 @@ export function buildPlayerLoad({
     default:
       return {
         source: {
-          html: buildPlayerHtml({ videoId, strategy, startVolume, startSec }),
+          html: buildPlayerHtml({ videoId, strategy, startVolume, startSec, muted }),
           baseUrl: embedConfig(strategy).baseUrl,
         },
       };
