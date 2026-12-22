@@ -60,7 +60,7 @@ const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: j
 const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
 const wordStates = jest.requireMock('@/services/db/wordStates') as { getWordKnowledge: jest.Mock };
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<string, jest.Mock>;
-const sfx = jest.requireMock('@/services/sfx') as Record<'playHit' | 'playMiss' | 'playClear' | 'playTick', jest.Mock>;
+const sfx = jest.requireMock('@/services/sfx') as Record<'playHit' | 'playMiss' | 'playClear' | 'playTick' | 'playEcho', jest.Mock>;
 const injectJavaScript = (globalThis as unknown as { __webViewInject: jest.Mock }).__webViewInject;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -600,6 +600,11 @@ describe('Gap game with a video', () => {
   }, 15_000);
 
   it('a word answered earlier pays an echo when a later line sings it', async () => {
+    // Jest's native animations end after 16 ms, and the label goes with its animation: on a busy machine it was gone
+    // before the test could look. Here they do not end.
+    const { NativeModules } = jest.requireActual('react-native') as typeof import('react-native');
+    jest.spyOn(NativeModules.NativeAnimatedModule, 'startAnimatingNode').mockImplementation(() => undefined);
+    sfx.playEcho.mockClear();
     const again: FeedLine[] = [lines[0], { ...lines[1], text: 'あおぞら ひかり', pieces: [piece(1, 'あおぞら', 'blue sky'), piece(3, 'ひかり', 'light')] }, lines[2]];
     songImport.loadReelSong.mockImplementation(async (id: number) => ({ ...reelSong(id, id === 1 ? 'Invented - Night Text' : 'Invented - Night Video', id === 1 ? null : VIDEO), lines: again }));
     const { root, message } = await running();
@@ -613,6 +618,7 @@ describe('Gap game with a video', () => {
     await message({ t: 'time', ms: 18_000 });
     expect(texts(root)).toContain('Echo +20');
     expect(scoreOf(root)).toBe(before + 20);
+    expect(sfx.playEcho).toHaveBeenCalledTimes(1);
   }, 15_000);
 });
 
