@@ -1,3 +1,4 @@
+import { loadListed } from '@/components/songs/LoadState';
 import { getReelsFurigana, getReelsTranslation, getSongSaveTo } from '@/services/db/deviceState';
 import { getGrammarSettings } from '@/services/db/grammarSettings';
 import { myWordIdsAmong } from '@/services/db/myWords';
@@ -70,7 +71,16 @@ async function loadTranslations(songs: readonly ReelSong[]): Promise<Map<string,
   return map;
 }
 
-export type Loaded = { status: 'loading' } | { status: 'empty'; hasSongs: boolean } | { status: 'ready'; boot: Boot };
+export type Loaded =
+  | { status: 'loading' }
+  | { status: 'failed' }
+  /** No songs at all. */
+  | { status: 'none' }
+  /** The song asked for no longer exists; there are others. */
+  | { status: 'gone' }
+  /** Nothing to study; `others`: one song was asked for and there are more. */
+  | { status: 'noLines'; others: boolean }
+  | { status: 'ready'; boot: Boot };
 
 export function wordIdsOf(songs: readonly ReelSong[]): number[] {
   const ids = new Set<number>();
@@ -94,18 +104,20 @@ export const videoSlugs = (songs: readonly ReelSong[]): string[] => songs.filter
 /** Of those, the ones with more to see than the album cover: most of the starter list's videos are album recordings. */
 const movingSlugs = (songs: readonly ReelSong[]): string[] => songs.filter((s) => s.videoId && s.synced && !songArt(loadStarter(), s).still).map((s) => s.slug);
 
-/** The songs (one, or all of them mixed), what the learner knows of their words, and the first cards. */
+const hasOtherSongs = async (songId: number): Promise<boolean> => (await listSongs()).some((s) => s.id !== songId);
+
+/** The songs (one, or all of them mixed), what the learner knows of their words, and the first cards. Throws when they cannot be read. */
 export async function loadBoot(songId: number | undefined, at?: number, line?: number): Promise<Loaded> {
   await correctStarterNames();
   let songs: ReelSong[];
   if (songId !== undefined) {
     const one = await loadReelSong(songId);
-    songs = one ? [one] : [];
+    if (!one) return { status: (await hasOtherSongs(songId)) ? 'gone' : 'none' };
+    songs = [one];
   } else {
-    const all = await listSongs();
-    songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
+    songs = await loadListed(await listSongs());
+    if (songs.length === 0) return { status: 'none' };
   }
-  if (songs.length === 0) return { status: 'empty', hasSongs: false };
   const [knowledge, furigana, translations, showTranslation, lesson, saveTo] = await Promise.all([
     getWordKnowledge(wordIdsOf(songs)),
     getReelsFurigana(),
@@ -139,6 +151,6 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
   // The line number first (the saved time needs an offset that may only be known once the video plays), then the time.
   const start = !opened ? null : ((line !== undefined ? startLineByIndex(own, line) : null) ?? (at !== undefined ? startLineAt(own, at, opened.videoId ? { baseMs: opened.offsetMs ?? 0, marks: opened.offsetMarks ?? [] } : null) : null));
   if (opened && start) session = startSessionOn(session, opened.slug, start);
-  if (session.cards.length === 0) return { status: 'empty', hasSongs: true };
+  if (session.cards.length === 0) return { status: 'noLines', others: songId !== undefined && (await hasOtherSongs(songId)) };
   return { status: 'ready', boot: { songs, phrases, knowledge, meets, mine, furigana, session, translations, showTranslation, lesson, saveTo } };
 }

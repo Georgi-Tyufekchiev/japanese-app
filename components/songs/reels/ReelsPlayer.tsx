@@ -725,6 +725,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         onBreakdown={() => actions.current?.breakdown()}
         hasTranslation={boot.translations.size > 0}
         translation={showEn}
+        translationHere={!!current && englishOf(current) !== null}
         onTranslation={() => {
           const next = !showEn;
           setShowEn(next);

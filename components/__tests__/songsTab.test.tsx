@@ -18,12 +18,14 @@ jest.mock('expo-haptics', () => ({
 }));
 
 const mockPush = jest.fn();
+const mockFocus = new Set<() => void | (() => void)>();
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react') as typeof import('react');
   return {
     useRouter: () => ({ push: mockPush, back: jest.fn() }),
     useIsFocused: () => true,
     useFocusEffect: (callback: () => void | (() => void)) => {
+      mockFocus.add(callback);
       useEffect(callback, [callback]);
     },
   };
@@ -252,6 +254,19 @@ describe('Songs tab', () => {
     expect(find(root, 'Play reels')).toHaveLength(0);
     await press(root, 'Add a song');
     expect(mockPush).toHaveBeenLastCalledWith('/songs/add');
+  });
+
+  it('shows the part another screen asked for when the tab comes back into view', async () => {
+    const root = createRoot();
+    mockFocus.clear();
+    await act(async () => root.render(<SongsTab />));
+    await settle();
+    expect(find(root, 'Add albums')).toHaveLength(0);
+    setSongsPart('library');
+    await act(async () => mockFocus.forEach((focus) => void focus()));
+    await settle();
+    expect(find(root, 'Add albums').length).toBeGreaterThan(0);
+    await act(async () => root.unmount());
   });
 
   it('opens on the part shown last', async () => {

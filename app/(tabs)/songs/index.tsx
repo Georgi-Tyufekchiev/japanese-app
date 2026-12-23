@@ -1,5 +1,5 @@
-import { useIsFocused, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { SegmentedControl, type Segment } from '@/components/SegmentedControl';
@@ -22,6 +22,8 @@ export default function SongsTab() {
   const router = useRouter();
   const focused = useIsFocused();
   const [part, setPart] = useState<SongsPart>(getSongsPart);
+  // Reels or the gap game may have asked for another part (Add songs) while they were over the tab.
+  useFocusEffect(useCallback(() => setPart(getSongsPart()), []));
   const choose = (next: SongsPart) => {
     setSongsPart(next);
     setPart(next);

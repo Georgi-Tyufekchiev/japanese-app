@@ -4,7 +4,7 @@
 
 **Scope** — KanjiApp on iPhone first. Keep the existing player, offline dictionary, Breakdown, feed and scheduling. Test shared changes against Reader. Leave its UI alone.
 
-**Current state** — Q1a, Q1b and Q2a–d are built, D1 is reviewed, D2 and D3 are built and wait for a rebuilt dictionary (V1). The 2.30.0 code already includes songs on lesson pages, delayed English on all-known lines and first-answer streak credit. Protect those behaviours in every build. See [the mistake register](japanese-mistakes.md) for the evidence and [the handoff](work-plan.md#3-next) for status.
+**Current state** — Q1a, Q1b, Q2a–d and U1 are built, D1 is reviewed, D2 and D3 are built and wait for a rebuilt dictionary (V1). The 2.30.0 code already includes songs on lesson pages, delayed English on all-known lines and first-answer streak credit. Protect those behaviours in every build. See [the mistake register](japanese-mistakes.md) for the evidence and [the handoff](work-plan.md#3-next) for status.
 
 **What to build first**
 

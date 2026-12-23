@@ -1,6 +1,7 @@
 import { useIsFocused, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 
 import { ReelsScreen } from '@/components/songs/reels/ReelsScreen';
+import { setSongsPart } from '@/components/songs/songsTabState';
 
 /** A whole number param, or undefined. */
 const wholeParam = (value: string | undefined): number | undefined => {
@@ -25,6 +26,12 @@ export default function ReelsRoute() {
       line={wholeParam(line)}
       focused={focused}
       onBack={back}
+      onAddSongs={() => {
+        setSongsPart('library');
+        back();
+        router.navigate('/songs' as Href);
+      }}
+      onPlayAll={() => router.replace('/reels' as Href)}
       // the reels are over the tabs, the page is in one: they close first (as the grammar drill does)
       onOpenPattern={(pattern) => {
         back();
