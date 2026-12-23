@@ -41,6 +41,7 @@ describeIfBuilt('example sentences for the learner', () => {
     [134493000, [10596523]], // 女 is part of 女の子
     [157815000, [13946753, 1198158]], // 九時間 reads くじかん, and a separate source sentence has a typo
     [157984000, [112736]], // 十歳 reads じゅっさい
+    [157935000, [1049205]], // 三 is a digit of 三十分
   ])('excludes the rejected replacement examples for %i without hiding the word', async (wordId, rejected) => {
     for (const humanOnly of [false, true]) {
       const rows = await queries.getSentencesForWord(wordId, 100, { humanOnly });

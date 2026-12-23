@@ -155,6 +155,7 @@
   { "sentenceId": 154659, "wordId": 157935000, "surface": "三", "verdict": "wrong", "reason": "part of 十三, thirteen", "alternativeId": 133461000 },
   { "sentenceId": 167013, "wordId": 157935000, "surface": "三", "verdict": "wrong", "reason": "part of 三十, thirty", "alternativeId": 192277001 },
   { "sentenceId": 1171027, "wordId": 157935000, "surface": "三", "verdict": "wrong", "reason": "part of 三十, thirty", "alternativeId": 192277001 },
+  { "sentenceId": 1049205, "wordId": 157935000, "surface": "三", "verdict": "wrong", "reason": "part of 三十, thirty", "alternativeId": 192277001 },
   { "sentenceId": 205018, "wordId": 157935000, "surface": "三", "verdict": "wrong", "reason": "part of 三千, three thousand", "alternativeId": 130111001 },
   { "sentenceId": 187751, "wordId": 157710000, "surface": "何", "verdict": "wrong", "reason": "何 before と言う reads なん", "alternativeId": 284673800 },
   { "sentenceId": 141340, "wordId": 158064000, "surface": "人", "verdict": "wrong", "reason": "人 in ローマ人 reads じん", "alternativeId": 136641000 },

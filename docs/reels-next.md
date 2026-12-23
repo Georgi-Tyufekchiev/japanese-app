@@ -16,7 +16,7 @@ Later work through PR #21 includes [Q3](claude-reels.md), [D5](n5-word-review.md
 
 ## D4 · Close the gap after the rebuild
 
-**D4a · [Rebuild results](n5-link-review.md).** The owner supplied `33248dc` (21:50 UTC). It cleared the 103 rejected links still stored in the 14:56 bundle. The next comparison starts from `33248dc` with four newly rejected example pairs.
+**D4a · [Rebuild results](n5-link-review.md).** The owner supplied `33248dc` (21:50 UTC). It cleared the 103 rejected links still stored in the 14:56 bundle. The next comparison starts from `33248dc` with five newly rejected example pairs.
 
 The original audit covered 683 N5 words and 7,966 links across 6,153 sentences. Its 32 open findings predate the later verdicts.
 
@@ -29,7 +29,7 @@ JOIN sentences s ON s.id = sw.sentence_id
 WHERE sw.sentence_id IN (10917230, 413427);
 ```
 
-The rebuilt database omits 10917230. The full ごはん correction is covered by the link review tests. The valid half-hour in 413427 remains. The four newly rejected pairs are separate from this check.
+The rebuilt database omits 10917230. The full ごはん correction is covered by the link review tests. The valid half-hour in 413427 remains. The five newly rejected pairs are separate from this check.
 
 ### Comparison sequence
 
