@@ -80,15 +80,45 @@ function validateDictionary(db, entries) {
   return Object.keys(results);
 }
 
-/** validateDictionary on a database file, opened read-only. */
+/**
+ * Words whose N5 level a build should be looked at for: the everyday word of a kana row, and the homograph that must not
+ * take its level. Candidates, not yet checked against the list's page, so they only warn (docs/reels-n5-plan.md D2).
+ */
+const N5_REVIEW = {
+  must: [
+    [126049000, '鍵'],
+    [137561000, '成る'],
+    [159735000, '段々'],
+    [120761000, '掛ける'],
+    [120759000, '掛かる'],
+  ],
+  mustNot: [
+    [163296099, 'かぎ (hook)'],
+    [213826099, 'なる (archaic)'],
+    [254618099, 'だんだん (thank you)'],
+  ],
+};
+
+/** One "review: …" line for every word of N5_REVIEW that is not as expected. */
+function levelWarnings(db) {
+  const level = db.prepare('SELECT vocab_jlpt FROM words WHERE id = ?');
+  const isN5 = (id) => level.get(id)?.vocab_jlpt === 5;
+  return [
+    ...N5_REVIEW.must.filter(([id]) => !isN5(id)).map(([id, word]) => `review: ${id} ${word} is expected to be N5`),
+    ...N5_REVIEW.mustNot.filter(([id]) => isN5(id)).map(([id, word]) => `review: ${id} ${word} should not take N5 from a homograph`),
+  ];
+}
+
+/** validateDictionary on a database file, opened read-only; `levelWarnings` are printed, never failures. */
 function validateDictionaryFile(file, entries) {
   const { DatabaseSync } = require('node:sqlite');
   const db = new DatabaseSync(file, { readOnly: true });
   try {
+    for (const warning of levelWarnings(db)) console.warn(`    ${warning}`);
     return validateDictionary(db, entries);
   } finally {
     db.close();
   }
 }
 
-module.exports = { validateDictionary, validateDictionaryFile, ENTRY_RULES };
+module.exports = { validateDictionary, validateDictionaryFile, levelWarnings, ENTRY_RULES };

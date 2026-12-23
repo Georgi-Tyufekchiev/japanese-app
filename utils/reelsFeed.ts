@@ -53,12 +53,25 @@ export interface SongPiece {
   adverb?: true;
   /** The words around it say which meaning it has: the translation need not be asked. */
   settled?: true;
+  /** The line does not say which word (or which of its meanings) this is: shown, never asked, counted or saved in bulk. */
+  uncertain?: true;
+  /** The words it may be, the likeliest first (only with `uncertain`, when they are different dictionary words). */
+  options?: WordOption[];
   /** A grammar piece's kind in the grammar table. */
   grammarKind?: GrammarKind;
   /** The ids of the grammar patterns found at this piece. */
   patterns?: string[];
   /** A set phrase begins here (手に入れる): how many pieces it takes, its dictionary form and its own meaning. */
   phrase?: { size: number; base: FuriganaPart[]; gloss: string; form?: string };
+}
+
+/** One dictionary word a doubtful piece may be. */
+export interface WordOption {
+  wordId: number;
+  reading: string | null;
+  gloss: string;
+  base: FuriganaPart[];
+  furigana: FuriganaPart[];
 }
 
 /** A song line with its pieces (empty for a line without Japanese). */
@@ -350,7 +363,8 @@ const hasWord = (line: FeedLine): boolean => line.pieces.some((p) => p.kind === 
 
 /** A word with the meaning it has in its line. */
 const keyOfPiece = (p: SongPiece): string => loopKey(p.wordId as number, glossKey(p));
-const wordKeys = (line: FeedLine): Set<string> => new Set(line.pieces.filter((p) => p.kind === 'word' && p.wordId != null).map(keyOfPiece));
+// a doubtful word makes no key, so it is never taken for the clear one
+const wordKeys = (line: FeedLine): Set<string> => new Set(line.pieces.filter((p) => p.kind === 'word' && p.wordId != null && !p.uncertain).map(keyOfPiece));
 
 /** The number of distinct new words of a line. */
 export function newCount(line: FeedLine, knowledge: Knowledge): number {
@@ -371,7 +385,7 @@ function quizzableWords(line: FeedLine, knowledge: Knowledge): SongPiece[] {
   const learning: SongPiece[] = [];
   for (const p of line.pieces) {
     const s = pieceState(p, knowledge);
-    if (s === 'clear' || seen.has(p.wordId as number)) continue;
+    if (p.uncertain || s === 'clear' || seen.has(p.wordId as number)) continue;
     seen.add(p.wordId as number);
     (s === 'barred' ? barred : learning).push(p);
   }
@@ -403,7 +417,7 @@ const NO_ANSWER = /[!?…]|\.\.\.|^-|-$/;
  * the answer called right would be the opposite. Such a word is learned from its line and its panel, which name the form.
  */
 export function asksMeaning(piece: SongPiece): boolean {
-  if (!piece.gloss || NO_ANSWER.test(shortGloss(piece.gloss)) || piece.gloss.startsWith('...')) return false;
+  if (piece.uncertain || !piece.gloss || NO_ANSWER.test(shortGloss(piece.gloss)) || piece.gloss.startsWith('...')) return false;
   if (piece.kind === 'word' && [...piece.surface].length < 2 && /^[ぁ-ゖァ-ヺ]$/.test(piece.surface)) return false;
   return (piece.form ?? '').split(' · ').every((step) => step === '' || SAME_MEANING.test(step));
 }
@@ -417,7 +431,8 @@ export function glossPieces(song: FeedSong): SongPiece[] {
   for (const line of song.lines) {
     if (!line.jp) continue;
     for (const p of line.pieces) {
-      if (p.kind !== 'word' && p.kind !== 'grammar') continue;
+      // before the dedupe: a clear twin with the same gloss stays
+      if (p.uncertain || (p.kind !== 'word' && p.kind !== 'grammar')) continue;
       const key = glossKey(p);
       if (!key || seen.has(key) || NO_ANSWER.test(key)) continue;
       seen.add(key);
@@ -606,7 +621,8 @@ function analyseSong(song: FeedSong, knowledge: Knowledge, rand: () => number, r
     const lp = learningPieces(line, knowledge);
     if (lp.length) {
       if (!line.weak) saved.push(cand);
-      for (const p of lp) learn.push({ wordId: p.wordId as number, piece: p, slug: cand.slug, line, key: cand.key });
+      // a Remember card asks: only from a place that says which word it is
+      for (const p of learningPieces({ ...line, pieces: line.pieces.filter((x) => !x.uncertain) }, knowledge)) learn.push({ wordId: p.wordId as number, piece: p, slug: cand.slug, line, key: cand.key });
     }
     if (line.weak) continue;
     const asks = quizzableWords(line, knowledge);
@@ -682,6 +698,7 @@ function learnEntries(songs: SongsInput, knowledge: Knowledge): { byId: Map<numb
 /** Can a test (hear with a video, else meaning) with three choices be made for this saved word? Needs no randomness. */
 function rememberKinds(piece: SongPiece, slug: string, hasVideo: boolean, wordsOf: ReadonlyMap<string, SongPiece[]>, glossesOf: ReadonlyMap<string, SongPiece[]>): ('hear' | 'meaning')[] {
   const kinds: ('hear' | 'meaning')[] = [];
+  if (piece.uncertain) return kinds;
   if (hasVideo && distractorPool(wordsOf.get(slug) ?? [], piece).length >= 2) kinds.push('hear');
   if (asksMeaning(piece) && hasGlossChoices(piece, glossesOf.get(slug) ?? [])) kinds.push('meaning');
   return kinds;
@@ -873,7 +890,7 @@ function feed(songs: SongsInput, knowledge: Knowledge, options?: FeedOptions): {
   const asked = new Set(o.asked ?? []);
   /** The words the learner has seen, in this session or an earlier one: only they are asked. */
   const met = new Set<number>();
-  const meetLine = (line: FeedLine | undefined): void => line?.pieces.forEach((p) => p.kind === 'word' && p.wordId != null && met.add(p.wordId));
+  const meetLine = (line: FeedLine | undefined): void => line?.pieces.forEach((p) => p.kind === 'word' && p.wordId != null && !p.uncertain && met.add(p.wordId));
   for (const key of [...(groupSeen?.keys() ?? []), ...recent]) meetLine(lineAtKey.get(key));
   let loop: LoopWord[] = (o.loop ?? []).filter((w) => knowledgeOf(knowledge, w.wordId) !== 'known');
   /** The new word a line is good to meet now: the most useful one that another line has and that can be asked. */
@@ -1196,7 +1213,7 @@ export function meetIds(
   const out: number[] = [];
   const seen = new Set<number>();
   const take = (p: SongPiece | null | undefined): void => {
-    if (!p || p.wordId == null || seen.has(p.wordId) || skip.has(p.wordId) || done.has(p.wordId)) return;
+    if (!p || p.uncertain || p.wordId == null || seen.has(p.wordId) || skip.has(p.wordId) || done.has(p.wordId)) return;
     if (pieceState(p, knowledge) !== 'learning') return;
     seen.add(p.wordId);
     out.push(p.wordId);

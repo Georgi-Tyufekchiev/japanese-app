@@ -4,7 +4,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View, type LayoutChangeE
 
 import { SquishPressable } from '@/components/Motion';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
-import type { SongPiece, WordKnowledge } from '@/utils/reelsFeed';
+import type { SongPiece, WordKnowledge, WordOption } from '@/utils/reelsFeed';
 import type { GrammarPoint } from '@/utils/reelsGrammar';
 import type { WordEnding } from '@/utils/songEndings';
 
@@ -14,7 +14,12 @@ import { Pips } from './Pips';
 const ENTER_MS = 220; // with the line moving up (ReelCard)
 
 interface WordPanelProps {
+  /** The word as the line sings it, or, when the line leaves it open and one is chosen, as that one. */
   piece: SongPiece;
+  /** The word chosen among the piece's options; undefined: none yet. */
+  chosen: number | undefined;
+  onChoose: (wordId: number) => void;
+  knowledgeOf: (wordId: number) => WordKnowledge;
   /** The word's form and what follows it; null: sung as the dictionary has it, with nothing after. */
   ending: WordEnding | null;
   /** The pattern of a particle or an ending: its page opens from here. */
@@ -45,7 +50,7 @@ interface WordPanelProps {
  * and another word of the line can be tapped while it is open. A particle or an ending has its meaning and its grammar instead
  * of Save; a sung sound the dictionary does not have says so.
  */
-export function WordPanel({ piece, ending, grammar, onGrammar, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, bottomInset, onHeight, onSave, onHear, onCopy, onKnow, onClose }: WordPanelProps) {
+export function WordPanel({ piece, chosen, onChoose, knowledgeOf, ending, grammar, onGrammar, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, bottomInset, onHeight, onSave, onHear, onCopy, onKnow, onClose }: WordPanelProps) {
   const [slide] = useState(() => new Animated.Value(reduceMotion ? 0 : 1));
   useEffect(() => {
     const animation = Animated.timing(slide, { toValue: 0, duration: reduceMotion ? 0 : ENTER_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
@@ -56,8 +61,11 @@ export function WordPanel({ piece, ending, grammar, onGrammar, saveName, onChoos
   const onLayout = (event: LayoutChangeEvent) => onHeight(Math.round(event.nativeEvent.layout.height));
   const parts = piece.furigana.length > 0 ? piece.furigana : [{ text: piece.surface, reading: null }];
   const anyReading = parts.some((p) => p.reading);
-  const saved = knowledge === 'learning';
-  const known = knowledge === 'known';
+  // Which word it is, asked where the meaning stands; nothing is saved before it is said.
+  const options = piece.options;
+  const unsaid = !!options && chosen === undefined;
+  const saved = !unsaid && knowledge === 'learning';
+  const known = !unsaid && knowledge === 'known';
   const isWord = piece.kind === 'word' && piece.wordId != null;
   const newEnding = !!ending && ending.newPatterns.length > 0;
 
@@ -91,11 +99,13 @@ export function WordPanel({ piece, ending, grammar, onGrammar, saveName, onChoos
           <X size={IconSize.md} color={R.textSecondary} />
         </Pressable>
       </View>
-      {piece.gloss ? (
+      {options ? (
+        <Options options={options} chosen={chosen} knowledgeOf={knowledgeOf} onChoose={onChoose} />
+      ) : piece.gloss ? (
         <Text style={styles.gloss} numberOfLines={3} maxFontSizeMultiplier={1.3}>
           {piece.gloss}
         </Text>
-      ) : isWord ? null : (
+      ) : isWord || piece.uncertain ? null : (
         <Text style={[styles.gloss, styles.missing]} maxFontSizeMultiplier={1.3}>
           Not in the dictionary
         </Text>
@@ -111,7 +121,12 @@ export function WordPanel({ piece, ending, grammar, onGrammar, saveName, onChoos
       ) : null}
       {isWord && saved ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} /> : null}
       {isWord ? <View style={styles.actions}>
-        {known ? (
+        {unsaid ? (
+          <>
+            <Unsaid label="Save" />
+            <Unsaid label="I know this" />
+          </>
+        ) : known ? (
           <View style={[styles.button, styles.half, styles.disabled]} accessibilityRole="text">
             <Text style={styles.disabledLabel}>{newEnding ? 'Word known · new ending' : 'Known'}</Text>
           </View>
@@ -142,7 +157,7 @@ export function WordPanel({ piece, ending, grammar, onGrammar, saveName, onChoos
             </Pressable>
           </View>
         )}
-        {known ? null : (
+        {known || unsaid ? null : (
           <SquishPressable onPress={onKnow} accessibilityRole="button" style={[styles.button, styles.half, styles.knowButton]}>
             <Text style={styles.knowLabel} maxFontSizeMultiplier={1.2}>
               I know this
@@ -151,6 +166,66 @@ export function WordPanel({ piece, ending, grammar, onGrammar, saveName, onChoos
         )}
       </View> : null}
     </Animated.View>
+  );
+}
+
+/** A button that waits for the word to be chosen. */
+function Unsaid({ label }: { label: string }) {
+  return (
+    <Pressable disabled accessibilityRole="button" accessibilityState={{ disabled: true }} style={[styles.button, styles.half, styles.disabled]}>
+      <Text style={styles.disabledLabel} maxFontSizeMultiplier={1.2}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** The words the line may mean, the likeliest first: the dictionary form and its meaning. A choice, not a test. */
+function Options({ options, chosen, knowledgeOf, onChoose }: { options: readonly WordOption[]; chosen: number | undefined; knowledgeOf: (wordId: number) => WordKnowledge; onChoose: (wordId: number) => void }) {
+  return (
+    <View style={styles.options} accessibilityRole="radiogroup" accessibilityLabel="Which word is it?">
+      <Text style={styles.which} maxFontSizeMultiplier={1.2}>
+        Which word?
+      </Text>
+      {options.map((option) => {
+        const on = option.wordId === chosen;
+        const knowledge = knowledgeOf(option.wordId);
+        const reading = option.base.some((p) => p.reading);
+        return (
+          <Pressable
+            key={option.wordId}
+            onPress={() => onChoose(option.wordId)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            style={({ pressed }) => [styles.option, on && styles.optionOn, pressed && styles.pressed]}
+          >
+            <View style={[styles.radio, on && styles.radioOn]} />
+            <View style={styles.optionWord}>
+              {option.base.map((part, n) => (
+                <View key={n} style={styles.unit}>
+                  {reading ? (
+                    <Text style={styles.reading} maxFontSizeMultiplier={1.2}>
+                      {part.reading ?? ' '}
+                    </Text>
+                  ) : null}
+                  <Text style={styles.baseForm} maxFontSizeMultiplier={1.3}>
+                    {part.text}
+                  </Text>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.optionGloss} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+              {option.gloss}
+            </Text>
+            {knowledge === 'new' ? null : (
+              <Text style={knowledge === 'learning' ? styles.savedLabel : styles.disabledLabel} maxFontSizeMultiplier={1.2}>
+                {knowledge === 'learning' ? 'Saved' : 'Known'}
+              </Text>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -231,6 +306,49 @@ const styles = StyleSheet.create({
   endingNew: {
     fontFamily: Fonts.uiBold,
     color: R.amberText,
+  },
+  options: {
+    marginTop: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  which: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.xs,
+    color: R.textSecondary,
+  },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    minHeight: 44,
+    paddingHorizontal: Spacing.sm,
+    borderWidth: 1.5,
+    borderColor: R.border,
+    borderRadius: Radius.sm,
+  },
+  optionOn: {
+    borderColor: R.indigoText,
+  },
+  radio: {
+    width: Spacing.md,
+    height: Spacing.md,
+    borderRadius: Radius.pill,
+    borderWidth: 1.5,
+    borderColor: R.textSecondary,
+  },
+  radioOn: {
+    borderColor: R.indigoText,
+    backgroundColor: R.indigoText,
+  },
+  optionWord: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  optionGloss: {
+    flex: 1,
+    fontFamily: Fonts.ui,
+    fontSize: Type.sm,
+    color: R.textSecondary,
   },
   panel: {
     position: 'absolute',

@@ -2,20 +2,21 @@ import { getSongLyrics } from '@/services/lrclib';
 import type { Word } from '@/types/kanji';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
 import { findPattern, patternsInLine } from '@/utils/grammarPatterns';
-import type { FeedLine, FeedSong, FuriganaPart, SongPiece } from '@/utils/reelsFeed';
+import type { FeedLine, FeedSong, FuriganaPart, SongPiece, WordOption } from '@/utils/reelsFeed';
 import type { OffsetMark } from '@/utils/songTiming';
 import { lrcOffsetMs } from '@/utils/lrc';
 import { shortGloss } from '@/utils/fittingGloss';
-import { settleReadings } from '@/utils/songReadings';
+import { contextMeaning } from '@/utils/songContext';
 import { sungMeaning } from '@/utils/songSenses';
 import { songLinesFromLrc, type SongLine } from '@/utils/songLines';
 import { timedByStarter } from '@/utils/songStarter';
-import type { Piece } from '@/utils/sentence';
+import { surfaceFurigana, type Piece, type WordMatch } from '@/utils/sentence';
 
 import { loadStarter } from '../songStarter';
 import { breakDownTexts } from './breakdown';
 import { getDatabaseInfo } from './queries';
-import { SET_PHRASE_PIECES, withSetPhrases, withWholeWords, type SetPhrase } from './setPhrases';
+import { SET_PHRASE_PIECES, withSetPhrases, type SetPhrase } from './setPhrases';
+import { correctedPieces } from './songWords';
 import { addSong, getSong, listSongs, setSongLines, setSongOffset, setSongOffsetMarks, setSongTimed, type Song } from './songs';
 
 /**
@@ -38,7 +39,7 @@ export class SongImportError extends Error {
 }
 
 /** Bump when the way pieces are made from a breakdown changes: stored lines are then made again. */
-const LINES_FORMAT = 5;
+const LINES_FORMAT = 6;
 /** Until this format the lines followed the file's `[offset:…]` tag. */
 const OFFSET_FOLLOWED_UNTIL = 2;
 /** What identifies the built dictionary: its schema, its build time (`dict.meta`) and the format of the stored pieces. */
@@ -55,19 +56,26 @@ export function toSongPiece(piece: Piece, pieces: readonly Piece[] = [piece]): S
     return { surface: piece.text, reading: null, kind: 'punct', wordId: null, gloss: null, furigana: [{ text: piece.text, reading: null }] };
   }
   const furigana = piece.furigana.map((s) => ({ text: s.text, reading: s.reading || null }));
-  const sung = sungMeaning(pieces, pieces.indexOf(piece));
-  const own = piece.kind === 'grammar' ? piece.grammar.meaning : (sung?.text ?? null);
+  const at = pieces.indexOf(piece);
+  const sung = sungMeaning(pieces, at);
+  const context = contextMeaning(pieces, at);
+  const own = piece.kind === 'grammar' ? piece.grammar.meaning : (context?.text ?? sung?.text ?? null);
   const made: SongPiece = {
     surface: piece.text,
-    reading: furigana.some((s) => s.reading) ? furigana.map((s) => s.reading ?? s.text).join('') : null,
+    reading: readingOf(furigana),
     kind: piece.kind,
     wordId: piece.kind === 'word' ? piece.match.word.id : null,
     gloss: own ? shortGloss([own]) : null,
     furigana,
   };
   if (piece.kind === 'grammar') made.grammarKind = piece.grammar.kind;
-  if (sung?.settled) made.settled = true;
-  if (piece.kind === 'word') {
+  if (sung?.settled || context?.text || context?.ruled) made.settled = true;
+  if (context?.doubt) {
+    made.uncertain = true;
+    if (context.options.length > 1) made.options = context.options.map((m) => optionOf(m, piece.text));
+  }
+  if (context?.unnamed) Object.assign(made, { wordId: null, gloss: null });
+  else if (piece.kind === 'word') {
     const { word, steps } = piece.match;
     if (word.conjugation && /^(v|adj)/.test(word.conjugation)) made.predicate = true;
     if (word.senses[0]?.pos.includes('vt') && !word.senses[0].pos.includes('vi')) made.done = true;
@@ -82,6 +90,15 @@ export function toSongPiece(piece: Piece, pieces: readonly Piece[] = [piece]): S
 }
 
 const KANJI = /\p{Script=Han}/u;
+
+const readingOf = (furigana: readonly FuriganaPart[]): string | null =>
+  furigana.some((s) => s.reading) ? furigana.map((s) => s.reading ?? s.text).join('') : null;
+
+/** One of the words a doubtful piece may be, as it would stand in the line. */
+function optionOf({ word }: WordMatch, text: string): WordOption {
+  const furigana = surfaceFurigana(word, text).map((s) => ({ text: s.text, reading: s.reading || null }));
+  return { wordId: word.id, reading: readingOf(furigana), gloss: wordGloss(word), base: surfaceBase(word), furigana };
+}
 
 /** The dictionary form with its furigana, as the word has it. */
 function surfaceBase(word: Word): FuriganaPart[] {
@@ -121,7 +138,10 @@ function casual(made: SongPiece[], piece: SongPiece, i: number): void {
   if (piece.kind !== 'word') return;
   const [before, after] = [made[i - 1], made[i + 1]];
   const as = (gloss: string | null, kind: SongPiece['grammarKind']) => {
-    if (gloss) Object.assign(piece, { kind: 'grammar', wordId: null, gloss, grammarKind: kind });
+    if (!gloss) return;
+    Object.assign(piece, { kind: 'grammar', wordId: null, gloss, grammarKind: kind });
+    delete piece.uncertain;
+    delete piece.options;
   };
   if (piece.surface === 'じゃ') as(BY, 'particle');
   if (piece.surface !== 'な') return;
@@ -166,7 +186,7 @@ async function withPieces(lines: readonly SongLine[]): Promise<FeedLine[]> {
   const texts = [...new Set(lines.filter((l) => l.jp).map((l) => l.text))];
   const byText = new Map<string, SongPiece[]>();
   if (texts.length > 0) {
-    const broken = await withSetPhrases((await withWholeWords((await breakDownTexts(texts)).map((b) => b.pieces))).map(settleReadings));
+    const broken = await withSetPhrases(await correctedPieces(await breakDownTexts(texts)));
     texts.forEach((text, n) => byText.set(text, toSongPieces(broken[n].pieces, broken[n].phrases)));
   }
   return lines.map((line) => ({ ...line, pieces: line.jp ? (byText.get(line.text) ?? []) : [] }));

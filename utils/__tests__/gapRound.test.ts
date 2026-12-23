@@ -640,3 +640,10 @@ test('modes and options are carried in the state', () => {
     expect(s.songId).toBe('invented-round');
   }
 });
+
+test("a doubtful word is no gap of a round, so neither a word of the end's review", () => {
+  const unsure: FeedSong = { slug: 'unsure', lines: song.lines.map((l) => ({ ...l, pieces: l.pieces.map((p) => (p.wordId === 1 || p.wordId === 3 ? { ...p, uncertain: true as const } : p)) })) };
+  const round = startRound(unsure, () => 'new', base({ level: 'all', hasVideo: false })).state;
+  expect(Object.values(round.lines).flatMap((l) => l.gaps).length).toBeGreaterThan(0);
+  for (const [li, l] of Object.entries(round.lines)) for (const g of l.gaps) expect(unsure.lines[Number(li)].pieces[g.pi].uncertain).toBeUndefined();
+});

@@ -74,6 +74,11 @@ describe('words in a line', () => {
     expect(newWordIds(line([piece(1), piece(5), piece(1), piece(2)]), k)).toEqual([1, 5]);
   });
 
+  it('leaves out a word the line leaves open, unless it also stands clear in it', () => {
+    const open = (id: number) => ({ ...piece(id), uncertain: true as const, options: [] });
+    expect(newWordIds(line([open(1), open(5), piece(5), { ...piece(6), uncertain: true as const }]), () => undefined)).toEqual([5, 6]);
+  });
+
   it('says how many are new and saved, or "All words known"', () => {
     expect(statusParts(lineStatus(line(pieces), k))).toEqual([
       { tone: 'new', text: '1 new word' },

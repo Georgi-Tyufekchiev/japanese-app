@@ -53,6 +53,8 @@ const { buildWordRelations, parseCili, parseWordnet } = require('./etl/wordnet')
 const { ensureSources, ensureTatoebaSources, readSource } = require('./etl/sources');
 const { parseKangxiRadicalNames } = require('./etl/unicode');
 const { buildCoreRanks } = require('./etl/core');
+const { correctLinks, reviewedLinks } = require('./etl/linkReview');
+const { parseReviewed } = require('./auditN5/audit');
 const { vocabLevels } = require('./etl/tanos');
 const { learnRanks } = require('./etl/wordScore');
 const { MAX_STORED_LENGTH, proverbIndex } = require('./etl/sentenceScore');
@@ -175,6 +177,9 @@ async function main() {
     `    JLPT word lists: ${vocab.matched} of ${vocab.rows} rows matched (${vocab.rows - vocab.matched} not), ${words.filter((w) => w.vocabJlpt).length} words with a level`,
   );
   for (const [level, { rows, matched }] of Object.entries(vocab.perLevel)) console.log(`      N${level}: ${matched} of ${rows}`);
+  const decisionsFile = path.join(CACHE_DIR, 'tanos-decisions.json');
+  fs.writeFileSync(decisionsFile, `${JSON.stringify(vocab.decisions, null, 2)}\n`);
+  console.log(`    ${vocab.decisions.length} kana rows levelled by their meaning differently: review ${path.relative(ROOT, decisionsFile)}`);
   for (const w of words) w.pitch = accentsFor(accents, w);
   console.log(`    pitch accent for ${words.filter((w) => w.pitch).length} of ${words.length} words (Kanjium)`);
   const coreRanks = buildCoreRanks(commonWords);
@@ -191,14 +196,19 @@ async function main() {
   console.log(`    ${describeLinkStats(linkStats)}`);
   const tatoeba = await loadTatoeba(CACHE_DIR, { indexLines, newLinks });
   const assembled = assembleLines({ indexLines, newLinks, wordsById, tatoeba, proverbs });
+  // The stored links are corrected first (etl/linkReview.js); usage and word pairs were counted above and keep theirs.
+  const reviewed = reviewedLinks(parseReviewed(require('./auditN5/reviewed.json')));
+  const corrections = correctLinks(assembled.lines, { words, reviewed });
+  const { naru, english, particles, replaced, dropped } = corrections.counts;
+  console.log(`    links corrected: ${naru} なる as 成る, ${english} settled by the English, ${particles} particle pairs dropped, ${replaced} reviewed replaced, ${dropped} reviewed dropped`);
   const before = storeSentences(indexLines, words, usage, storeOptions);
   const indexOnly = storeSentences(
-    assembled.lines.filter((l) => l.origin === 'index').map((l) => ({ ...l })),
+    corrections.lines.filter((l) => l.origin === 'index').map((l) => ({ ...l })),
     words,
     usage,
     storeOptions,
   );
-  const real = storeSentences(assembled.lines, words, usage, storeOptions);
+  const real = storeSentences(corrections.lines, words, usage, storeOptions);
   const { newIds, stats } = real;
   const beforeIds = new Set(before.sentences.map((x) => x.id));
   console.log(

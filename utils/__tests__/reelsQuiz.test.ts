@@ -1,5 +1,5 @@
 import { buildFeed, type FeedCard, type FeedLine, type FeedSong, type Knowledge, type QuizCard, type RememberCard, type SongPiece } from '../reelsFeed';
-import { FRESH_UI, answerQuiz, choiceState, isAnswerPiece, lineCardOf, playable, quizMeets, quizTitle, quizUsable, showsAnswer, spokenQuizLine } from '../reelsQuiz';
+import { FRESH_UI, answerQuiz, choiceState, isAnswerPiece, isRightChoice, lineCardOf, playable, quizMeets, quizTitle, quizUsable, showsAnswer, spokenQuizLine } from '../reelsQuiz';
 
 // Invented words only.
 const piece = (id: number, gloss = `gloss ${id}`): SongPiece => ({ surface: `ご${id}`, reading: null, kind: 'word', wordId: id, gloss, furigana: [{ text: `ご${id}`, reading: null }] });
@@ -149,5 +149,28 @@ describe('the cards\' words', () => {
   it('a word\'s line from the Words sheet is a plain line card with its own key', () => {
     const l = line([1]);
     expect(lineCardOf({ wordId: 1, piece: piece(1), slug: 'a', line: l, key: 'a:3' })).toEqual({ type: 'line', slug: 'a', line: l, key: 'a:3', why: 'saved' });
+  });
+});
+
+describe('a doubtful word', () => {
+  const doubtful = (p: SongPiece): SongPiece => ({ ...p, uncertain: true });
+
+  it('is no answer: the question is not usable and no choice is right', () => {
+    for (const kind of ['hear', 'meaning'] as const) {
+      const card: QuizCard = { ...quiz(kind), answerPiece: doubtful(piece(1)) };
+      expect(quizUsable(card)).toBe(false);
+      expect(card.choices.some((c) => isRightChoice(card, c))).toBe(false);
+      expect(playable(card).type).toBe('line');
+    }
+    expect(quizUsable(quiz('meaning'))).toBe(true);
+  });
+
+  it('may be a wrong word to hear, never a wrong meaning', () => {
+    const hear = quiz('hear');
+    const meaning = quiz('meaning');
+    const spoil = (c: QuizCard): QuizCard => ({ ...c, choices: [doubtful(c.choices[0]), c.choices[1], c.choices[2]] });
+    expect(quizUsable(spoil(hear))).toBe(true);
+    expect(quizUsable(spoil(meaning))).toBe(false);
+    expect(isRightChoice(spoil(hear), spoil(hear).choices[0])).toBe(false);
   });
 });

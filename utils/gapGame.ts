@@ -115,14 +115,14 @@ function pickFrom(tier: number[], line: FeedLine, rand: () => number): number {
 function clearCandidates(line: FeedLine, knowledge: Knowledge): number[] {
   const out: number[] = [];
   line.pieces.forEach((piece, p) => {
-    if (piece.kind === 'word' && piece.wordId != null && piece.gloss && pieceState(piece, knowledge) === 'clear') out.push(p);
+    if (piece.kind === 'word' && !piece.uncertain && piece.wordId != null && piece.gloss && pieceState(piece, knowledge) === 'clear') out.push(p);
   });
   return out;
 }
 
 function chooseForLine(line: FeedLine, knowledge: Knowledge, level: GapLevel, rand: () => number): number[] {
   const st = lineState(line, knowledge);
-  const ok = (p: number): boolean => !isTiny(line.pieces[p].surface);
+  const ok = (p: number): boolean => !isTiny(line.pieces[p].surface) && !line.pieces[p].uncertain;
   if (level === 'all') return st.learning.concat(st.barred).filter(ok).sort((a, b) => a - b);
   const tiers = [
     st.learning.filter(ok),
@@ -265,7 +265,7 @@ export function retryGaps(
   const set = new Set<string>((Array.isArray(missed) ? (missed as readonly number[]) : Object.keys(missed)).map(String));
   const cands: number[] = [];
   line.pieces.forEach((piece, p) => {
-    if (piece.kind === 'word' && piece.wordId != null && piece.gloss && set.has(String(piece.wordId)) && !isTiny(piece.surface)) cands.push(p);
+    if (piece.kind === 'word' && !piece.uncertain && piece.wordId != null && piece.gloss && set.has(String(piece.wordId)) && !isTiny(piece.surface)) cands.push(p);
   });
   if (!cands.length) return base;
   if (level === 'all') {
@@ -518,7 +518,7 @@ export function echoPieces(
   const out: number[] = [];
   if (!line || !line.pieces || !answeredAt) return out;
   line.pieces.forEach((piece, p) => {
-    if (piece.kind !== 'word' || piece.wordId == null || isTiny(piece.surface)) return;
+    if (piece.kind !== 'word' || piece.uncertain || piece.wordId == null || isTiny(piece.surface)) return;
     if (gapPis && gapPis.includes(p)) return;
     const at = answeredAt[piece.wordId];
     if (typeof at === 'number' && at < li) out.push(p);

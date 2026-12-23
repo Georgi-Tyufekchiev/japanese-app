@@ -234,7 +234,10 @@ One release, after the learner has installed 2.15.0. One step per subagent, in o
   250 lines a batch, over `readCandidates`: Japanese lines with a link to an English line that exists in
   `eng_sentences` and no index line (the `y` of `#ID=x_y`, `indexLineIds`). It writes `.etl-cache/tatoeba/links.jsonl`
   through a `.part` file renamed at the end. `LIMIT=n` writes `links.sample.jsonl` instead.
-- A line of the file: `{ id, hash, words: [[wordId, surface], ...], unknown }`. `hash` is the first 16 hex of the SHA-256
+- Since 23 December 2026 the breakdown gets the phone's own corrections first (`scripts/etl/__testSupport__/linkChain.js`), and a
+  word the line leaves open is not linked. `v` is the version of these rules (`LINK_RULES`); `db:build` skips older links and
+  says to run `npm run tatoeba:link`.
+- A line of the file: `{ id, v, hash, words: [[wordId, surface], ...], unknown }`. `hash` is the first 16 hex of the SHA-256
   of the line's text as in `jpn_sentences_detailed`; `words` are the `word` pieces in text order (grammar-table pieces
   are not kept, as `sentence_words` has only words); `unknown` counts the `unknown` pieces.
 - `scripts/etl/tatoebaLinks.js`: pure `selectLinkLines`, `linkRecord`, `validateLinks(content, texts, wordIds)`, and the
@@ -268,6 +271,10 @@ One release, after the learner has installed 2.15.0. One step per subagent, in o
   to tune. A positive `extra.points` is a penalty. Rules as in section 5: a proverb tag adds the JMdict proverb weight
   and flag only when the JMdict rule did not fire; a native owner −5 unless the line has a checked word; any "not ok"
   review +20, else any "ok" review −5; one of the four check tags +10.
+- Before storing, `scripts/etl/linkReview.js` corrects the links (usage and word pairs keep their counts): なる after に, と or く is
+  成る; for a short list of spellings (辛い, 床, かぎ, レバー…) the English says which word it is; では and じゃ inside a clause are not
+  "well then"; last, the pairs confirmed wrong in `scripts/auditN5/reviewed.json` take the right word or lose the link. The
+  English is trusted for that list only: tried on every spelling, about half of what it changed on index lines was wrong.
 - `db:build` calls `ensureTatoebaSources`, counts the index, reads `links.jsonl` (`linksForBuild`), stores, and prints the
   figures below. It stores the three variants in memory to print them (about 10 s more). No column or table was added
   (the authors stay on tatoeba.org, 7), so the dictionary schema stays 9. `meta` has no Tatoeba row (T6). Stored ids are

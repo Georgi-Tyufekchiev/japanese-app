@@ -1,7 +1,10 @@
 /**
  * @jest-environment node
  */
-const { cellVariants, parseTanosVocab, vocabLevels } = require('../tanos');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { buildVocabIndex, cellVariants, matchRow, oldRowEntries, parseTanosVocab, vocabLevels } = require('../tanos');
 
 const page = (rows) => `<html><body><table width="100%" border="1"><tr><th>Kanji</th><th>Hiragana</th><th>English</th></tr>${rows}</table></body></html>`;
 const row = (kanji, kana, english = 'x') =>
@@ -33,10 +36,14 @@ describe('parseTanosVocab', () => {
         row('案内', 'あんない・する', 'guide &amp; show'),
     );
     expect(parseTanosVocab(html)).toEqual([
-      { kanji: ['見る', '観る'], kana: ['みる'] },
-      { kanji: [], kana: ['あそこ'] },
-      { kanji: ['案内'], kana: ['あんない'] },
+      { kanji: ['見る', '観る'], kana: ['みる'], meaning: 'to see' },
+      { kanji: [], kana: ['あそこ'], meaning: 'over there' },
+      { kanji: ['案内'], kana: ['あんない'], meaning: 'guide & show' },
     ]);
+  });
+
+  it('keeps an empty meaning as an empty string', () => {
+    expect(parseTanosVocab(page(row('', 'みる', '  ')))).toEqual([{ kanji: [], kana: ['みる'], meaning: '' }]);
   });
 });
 
@@ -130,5 +137,155 @@ describe('vocabLevels with homographs', () => {
     expect([...vocabLevels({ 2: page(row('ご苦労さま', 'ごくろうさま')) }, words).wordLevels.keys()]).toEqual([7001]);
     const noName = vocabLevels({ 2: page(row('お苦労様', 'ごくろうさま')) }, [{ ...words[0], forms: ['お苦労様', ...words[0].forms] }]);
     expect([...noName.wordLevels.keys()]).toEqual([7000]);
+  });
+});
+
+/** Invented records shaped like the ETL's. The meanings in these rows are examples: the real page's cells have not been seen. */
+const sensed = (entSeq, spelling, reading, glosses, extra = {}) => ({
+  id: entSeq * 100 + (spelling === reading ? 99 : 0),
+  entSeq,
+  word: spelling,
+  reading,
+  forms: [...new Set([spelling, reading])],
+  senses: glosses.map((g) => ({ pos: [], glosses: [].concat(g), misc: [] })),
+  common: true,
+  usage: 0,
+  ...extra,
+});
+const HOMOGRAPHS = [
+  sensed(1, '鍵', 'かぎ', ['key', 'lock'], { usage: 122 }),
+  sensed(2, 'かぎ', 'かぎ', ['hook', 'hook bracket (quotation mark)'], { common: false, usage: 2 }),
+  sensed(3, '成る', 'なる', [['to become', 'to get'], 'to result in'], { usage: 1500, forms: ['成る', 'なる'] }),
+  sensed(4, 'なる', 'なる', ['that is in', 'that is called'], { common: false, usage: 10 }),
+  sensed(5, '鳴る', 'なる', ['to sound', 'to ring'], { usage: 145, forms: ['鳴る', 'なる'] }),
+  sensed(6, '段々', 'だんだん', ['gradually', 'steps'], { usage: 3, forms: ['段々', 'だんだん'] }),
+  sensed(7, 'だんだん', 'だんだん', ['thank you'], { common: false }),
+  sensed(8, '掛ける', 'かける', ['to hang up (e.g. a coat on the wall)', 'to put on', 'to make (a call)'], { usage: 287, forms: ['掛ける', 'かける'] }),
+  sensed(9, 'かける', 'かける', ['to suspend between two points', 'to build (a bridge)'], { common: false, usage: 12 }),
+  sensed(10, '欠ける', 'かける', ['to chip', 'to be missing'], { usage: 56, forms: ['欠ける', 'かける'] }),
+  sensed(11, '掛かる', 'かかる', ['to take (a resource, e.g. time or money)', 'to hang'], { usage: 465, forms: ['掛かる', 'かかる'] }),
+  sensed(12, 'かかる', 'かかる', ['to contract (a disease)'], { usage: 68 }),
+  sensed(13, 'コート', 'コート', ['coat', 'coating'], { usage: 131 }),
+  sensed(14, 'コート', 'コート', ['court (e.g. tennis, volleyball)'], { usage: 7 }),
+  sensed(15, '雨', 'あめ', ['rain', 'rainy day'], { usage: 997, forms: ['雨', 'あめ'] }),
+  sensed(16, 'あめ', 'あめ', ['(hard) candy', 'toffee'], { usage: 4 }),
+];
+const levelled = (rows) => [...vocabLevels({ 5: page(rows) }, HOMOGRAPHS).levels.keys()].sort((a, b) => a - b);
+
+describe('a kana row told apart by its meaning', () => {
+  it.each([
+    ['かぎ', 'key', [1]],
+    ['かぎ', 'hook', [2]],
+    ['なる', 'to become', [3]],
+    ['だんだん', 'gradually', [6]],
+    ['だんだん', 'thanks', [7]],
+    ['かける', 'to hang; to call', [8]],
+    ['かかる', 'to take time or money', [11]],
+    ['コート', 'coat, tennis court', [13, 14]],
+    ['あめ', 'rain', [15]],
+    ['あめ', 'candy', [16]],
+  ])('%s "%s"', (kana, meaning, expected) => {
+    expect(levelled(row('', kana, meaning))).toEqual(expected);
+  });
+
+  it('keeps two rows of one reading apart', () => {
+    expect(levelled(row('', 'あめ', 'rain') + row('', 'あめ', 'candy'))).toEqual([15, 16]);
+  });
+
+  it('falls back to the old rule when no part matches any candidate', () => {
+    const index = buildVocabIndex(HOMOGRAPHS);
+    for (const kana of ['かぎ', 'なる', 'かける', 'あめ']) {
+      const parsed = { kanji: [], kana: [kana], meaning: 'zebra' };
+      expect([...matchRow(parsed, index)]).toEqual([...oldRowEntries(parsed, index).keys()]);
+    }
+  });
+
+  it('takes a meaning with one candidate', () => {
+    const words = [sensed(20, '鞄', 'かばん', ['bag'], { forms: ['鞄', 'かばん'] })];
+    expect([...vocabLevels({ 5: page(row('', 'かばん', 'a bag')) }, words).wordLevels]).toEqual([[2000, 5]]);
+  });
+
+  it('names the kana spelling of a kanji entry where there is one', () => {
+    const words = [sensed(30, '鍵', 'かぎ', ['key'], { usage: 5 }), { ...sensed(30, 'かぎ', 'かぎ', ['key']), id: 3001, usage: 0 }];
+    expect([...vocabLevels({ 5: page(row('', 'かぎ', 'key')) }, words).wordLevels.keys()].sort()).toEqual([3000, 3001]);
+  });
+
+  it('leaves a row with kanji as it was, whatever the meaning says', () => {
+    expect(levelled(row('掛ける', 'かける', 'to build a bridge'))).toEqual([8]);
+  });
+
+  it('gives duplicate rows on two lists the easier level', () => {
+    const { levels } = vocabLevels({ 5: page(row('', 'かぎ', 'key')), 3: page(row('', 'かぎ', 'key')) }, HOMOGRAPHS);
+    expect([...levels]).toEqual([[1, 5]]);
+  });
+
+  it('lists the rows whose entries differ from the old rule, sorted', () => {
+    const { decisions } = vocabLevels(
+      { 5: page(row('', 'なる', 'to become') + row('', 'かぎ', 'key') + row('', 'かぎ', 'hook') + row('掛ける', 'かける', 'to hang')), 4: page(row('', 'あめ', 'zebra')) },
+      HOMOGRAPHS,
+    );
+    expect(decisions).toEqual([
+      { level: 5, kana: ['かぎ'], meaning: 'key', from: [2], to: [1] },
+      { level: 5, kana: ['なる'], meaning: 'to become', from: [4], to: [3] },
+    ]);
+  });
+});
+
+const DICT = path.resolve(__dirname, '../../../assets/dict.db');
+const describeIfBuilt = fs.existsSync(DICT) ? describe : describe.skip;
+
+describeIfBuilt('the five kana rows against the words of dict.db', () => {
+  let words;
+  beforeAll(() => {
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(DICT, { readOnly: true, timeout: 10000 });
+    const forms = new Map();
+    for (const { form, word_id: id } of db.prepare('SELECT form, word_id FROM word_forms').all()) {
+      if (!forms.has(id)) forms.set(id, []);
+      forms.get(id).push(form);
+    }
+    words = db
+      .prepare('SELECT id, word, reading, senses, usage, common FROM words')
+      .all()
+      .map((w) => ({ ...w, entSeq: Math.floor(w.id / 100), common: w.common === 1, senses: JSON.parse(w.senses), forms: [w.word, w.reading, ...(forms.get(w.id) ?? [])] }));
+    db.close();
+  }, 60000);
+
+  // Example meanings, not the page's.
+  it.each([
+    ['かぎ', 'key', 1260490],
+    ['なる', 'to become', 1375610],
+    ['だんだん', 'gradually', 1597350],
+    ['かける', 'to hang; to call', 1207610],
+    ['かかる', 'to take time or money', 1207590],
+  ])('%s "%s"', (kana, meaning, entSeq) => {
+    expect([...vocabLevels({ 5: page(row('', kana, meaning)) }, words).levels.keys()]).toEqual([entSeq]);
+  });
+});
+
+describe('the N5 words to review after a build', () => {
+  const { levelWarnings, validateDictionaryFile } = require('../validate');
+  const MUST = [126049000, 137561000, 159735000, 120761000, 120759000];
+  const MUST_NOT = [163296099, 213826099, 254618099];
+  const run = (levels) => {
+    const { DatabaseSync } = require('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE TABLE words (id INTEGER PRIMARY KEY, vocab_jlpt INTEGER)');
+    for (const [id, level] of levels) db.prepare('INSERT INTO words VALUES (?, ?)').run(id, level);
+    const out = levelWarnings(db);
+    db.close();
+    return out;
+  };
+
+  it('says nothing when the everyday words are N5 and their homographs are not', () => {
+    expect(run([...MUST.map((id) => [id, 5]), ...MUST_NOT.map((id) => [id, null])])).toEqual([]);
+  });
+
+  it('warns, without failing, for each word that is otherwise', () => {
+    const warnings = run([...MUST.map((id, i) => [id, i === 0 ? 3 : 5]), ...MUST_NOT.map((id, i) => [id, i === 0 ? 5 : null])]);
+    expect(warnings).toHaveLength(2);
+    expect(warnings.every((w) => w.startsWith('review: '))).toBe(true);
+    expect(warnings.join('\n')).toMatch(/126049000.*\n.*163296099/);
+    expect(typeof validateDictionaryFile).toBe('function');
   });
 });

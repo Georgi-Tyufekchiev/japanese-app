@@ -126,12 +126,19 @@ export function underlineOf(piece: SongPiece, knowledge: Knowledge): Underline {
   return k === 'known' ? 'none' : k === 'learning' ? 'saved' : 'new';
 }
 
+/** A piece the line leaves open, as the word the learner chose for it; else the piece as it is. */
+export function asChosen(piece: SongPiece, wordId: number | undefined): SongPiece {
+  const option = piece.options?.find((o) => o.wordId === wordId);
+  return option ? { ...piece, wordId: option.wordId, reading: option.reading, gloss: option.gloss, furigana: option.furigana } : piece;
+}
+
 /** The distinct new word ids of a line, in order. */
 export function newWordIds(line: FeedLine, knowledge: Knowledge): number[] {
   const seen = new Set<number>();
   const out: number[] = [];
   for (const piece of line.pieces) {
-    if (underlineOf(piece, knowledge) !== 'new' || seen.has(piece.wordId as number)) continue;
+    // which word it is is the learner's to say (WordPanel): never saved by guess
+    if (piece.options || underlineOf(piece, knowledge) !== 'new' || seen.has(piece.wordId as number)) continue;
     seen.add(piece.wordId as number);
     out.push(piece.wordId as number);
   }

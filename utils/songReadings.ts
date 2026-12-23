@@ -17,21 +17,28 @@ const SUNG: Readonly<Record<string, string>> = { 日: 'ひ', 抱く: 'だく', �
 const FELT = /^(?:夢|希望|憧れ|想い|思い|疑問)$/;
 const NUMBER = /[\p{N}一二三四五六七八九十百千万何数幾]$/u;
 
+const PICKED = new WeakSet<Piece>();
+/** Was this piece's word chosen over the breakdown's by a rule? Then it is not in doubt for having rivals. */
+export const pickedByReading = (piece: Piece): boolean => PICKED.has(piece);
+
+/** The piece with another of its readings; the one it had stays among the alternatives. */
+export function taking(piece: Piece, match: WordMatch | undefined): Piece {
+  if (piece.kind !== 'word' || !match || match === piece.match) return piece;
+  const made = { ...piece, match, furigana: surfaceFurigana(match.word, piece.text), alternatives: [piece.match, ...piece.alternatives.filter((m) => m !== match)] };
+  PICKED.add(made);
+  return made;
+}
+
 /** 届けたい is 届ける + たい, not 届く (can) + たい: "want to be able to" is not said this way. */
 function plainWant(piece: Piece): Piece {
   if (piece.kind !== 'word') return piece;
   const { steps } = piece.match;
   if (!steps[0]?.startsWith('Potential') || steps[1] !== 'Want to') return piece;
   const plain = piece.alternatives.find((m) => m.steps[0] === 'Want to');
-  return plain ? { ...piece, match: plain, furigana: surfaceFurigana(plain.word, piece.text), alternatives: [piece.match, ...piece.alternatives.filter((m) => m !== plain)] } : piece;
+  return taking(piece, plain);
 }
 
 const KANA = /^[ぁ-ゖァ-ヺー]+$/;
-/** The piece with another of its readings; the one it had stays among the alternatives. */
-function taking(piece: Piece, match: WordMatch | undefined): Piece {
-  if (piece.kind !== 'word' || !match || match === piece.match) return piece;
-  return { ...piece, match, furigana: surfaceFurigana(match.word, piece.text), alternatives: [piece.match, ...piece.alternatives.filter((m) => m !== match)] };
-}
 /** The words of a kana piece whose dictionary form is this one: できる is 出来る, not する + can; ない is 無い, not ある + not. */
 const KANA_IS: Readonly<Record<string, string>> = { する: '出来る', 有る: '無い' };
 const hasStem = (m: WordMatch): boolean => m.steps.length === 1 && m.steps[0] === 'ます-stem';
@@ -83,7 +90,7 @@ function kanaWord(piece: Piece, before: Piece | undefined, after: Piece | undefi
     if (stem) return taking(piece, stem);
   }
   if (!KANA.test(piece.text)) return piece;
-  // 逃げずにいれる: can be, not "to be needed"
+  // 休まずにいれる: can be, not "to be needed"
   if (now.word.word === '要る' && /^(?:Potential|Passive)/.test(now.steps[0] ?? '')) return taking(piece, piece.alternatives.find((m) => m.word.word === 'いる' && m.steps.length === now.steps.length));
   if (piece.text.startsWith('なくな')) return taking(piece, piece.alternatives.find((m) => m.word.word === '無くなる'));
   // 目と目あった: eyes meet
@@ -117,7 +124,6 @@ export function settleReadings(pieces: readonly Piece[]): Piece[] {
         .filter((m) => (m.steps.length > 0 ? m.word.word === now.word.word : m.word.word === piece.text))
         .filter((m) => now.word.common === false || m.word.usage >= TIMES * now.word.usage)
         .sort((a, b) => b.word.usage - a.word.usage)[0];
-    if (!better) return piece;
-    return { ...piece, match: better, furigana: surfaceFurigana(better.word, piece.text), alternatives: [now, ...piece.alternatives.filter((m) => m !== better)] };
+    return taking(piece, better);
   });
 }

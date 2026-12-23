@@ -441,7 +441,7 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
 - **Where the words come from:** glosses are the dictionary's, forms `utils/formEnglish.ts`, grammar the pattern table. The
   line's translation only decides between them (に: "in", "at" or "to"). Without it nothing is claimed. It is rules, not a
   translation: a "not" is never dropped, the rest may sound stiff.
-- **Better pieces for songs** (at import; `LINES_FORMAT` 5 makes stored lines again; the shared breakdown is not touched):
+- **Better pieces for songs** (at import; `LINES_FORMAT` 6 makes stored lines again; the shared breakdown is not touched):
   words it cuts in two are whole again when the dictionary has them (踏み出そう, 振りむく, 必要ない; `withWholeWords`), a set phrase
   has its own meaning (手に入れる; `withSetPhrases`), a word is read as it is sung (風 かぜ, 日 ひ; `utils/songReadings.ts`), and a word
   with several meanings shows the one the translation has (携帯 "mobile phone"; `utils/fittingGloss.ts`, when the songs are loaded).
@@ -456,6 +456,27 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
 - **After a quiz** the right choice shows for 0.65 s, then the card is a line with the word and its meaning under it. No tick, no
   "Again soon".
 - Pinned by `services/db/__tests__/songBreakdown.integration.test.js` (invented lines) and `utils/__tests__/fittingGloss.test.ts`.
+
+### 11.11 Which word it is, and words the line leaves open (23 Dec 2026)
+
+Many everyday words are written alike in kana, and a quiz once marked お金がいる as "to exist" right. So:
+
+- **The words around it say which word it is** (`utils/songContext.ts`, after `settleReadings`): いる "to be there" or 要る "to need",
+  the かける / かかる of what is hung, called, spent, bridged or caught, あめ, 段々, かぎ, かく, あれ. It only ever takes one of the words
+  the breakdown itself offers for that spelling, so word, reading and meaning are always one dictionary entry's.
+- **Numbers** (`utils/songNumbers.ts`, entries from `services/db/songWords.ts`): 一日 after a month is ついたち, 十分かかる is ten minutes and
+  もう十分だ is enough, 三日後 is ご, a number and its counter are read together (ひゃっかい, さんびき).
+- **`uncertain`**: the line does not say which word, or the database has no fitting meaning. Such a word is shown with its
+  likeliest meaning and is **never** asked, blanked, a wrong choice, counted as met, logged, or brought back; `options`
+  lists the words it may be. The same word standing clear in another line is still asked.
+- In the 74 songs only two words are left open, so this costs next to no questions. A rule that would leave many open is
+  too careful: measure it on the songs.
+- **Saving an open word**: the word panel asks "Which word?" and saves the one chosen. A double tap opens the panel. Save all and
+  Keep all leave such a word out.
+- The sentence links of the dictionary come from the same chain (`npm run tatoeba:link`): a change here bumps `LINK_RULES`
+  (`scripts/etl/tatoebaLinks.js`) and `LINES_FORMAT`.
+- Pinned by `songBreakdown.integration.test.js` (each word with its contrast) and `songImport.integration.test.js` (40 invented
+  lines, 20 seeds: no wrong word is asked and there are at least as many questions as before).
 
 ## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
 

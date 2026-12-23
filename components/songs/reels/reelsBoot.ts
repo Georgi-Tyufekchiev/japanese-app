@@ -76,7 +76,10 @@ export function wordIdsOf(songs: readonly ReelSong[]): number[] {
   const ids = new Set<number>();
   for (const song of songs) {
     for (const line of song.lines) {
-      for (const piece of line.pieces) if (piece.wordId != null) ids.add(piece.wordId);
+      for (const piece of line.pieces) {
+        if (piece.wordId != null) ids.add(piece.wordId);
+        for (const option of piece.options ?? []) ids.add(option.wordId);
+      }
     }
   }
   return [...ids];

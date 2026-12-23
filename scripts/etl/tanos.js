@@ -5,6 +5,8 @@
  * unofficial estimates, read from the Wayback Machine's copy, docs/example-words.md 4).
  */
 
+const { stems } = require('../auditN5/text');
+
 const HAS_KANA = /[ぁ-ゖァ-ヺ]/;
 const SEPARATORS = /[、,/／\s　]+/;
 
@@ -36,13 +38,13 @@ function cellVariants(cell) {
   return [...new Set(out)];
 }
 
-/** Rows of a vocabulary page: { kanji: string[], kana: string[] } for each 3-cell table row with a kana cell. */
+/** Rows of a vocabulary page: { kanji: string[], kana: string[], meaning } for each 3-cell table row with a kana cell. */
 function parseTanosVocab(html) {
   const rows = [];
   for (const row of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => decodeEntities(m[1].replace(/<[^>]*>/g, '')).trim());
     if (cells.length !== 3 || !HAS_KANA.test(cells[1])) continue; // the download-links row has no kana cell
-    rows.push({ kanji: cellVariants(cells[0]), kana: cellVariants(cells[1]) });
+    rows.push({ kanji: cellVariants(cells[0]), kana: cellVariants(cells[1]), meaning: cells[2] });
   }
   return rows;
 }
@@ -105,11 +107,76 @@ function dominantEntry(index, entries) {
   return null;
 }
 
+const NOTES = /\([^)]*\)/g;
+const ARTICLES = new Set(['a', 'an', 'the']);
+
+/** A meaning or gloss as compared: lower case, without notes, punctuation, articles and a leading "to". */
+function normalise(text) {
+  const words = text.toLowerCase().replace(NOTES, ' ').split(/[^\p{L}\p{N}']+/u).filter((w) => w && !ARTICLES.has(w));
+  if (words[0] === 'to') words.shift();
+  return words.join(' ');
+}
+
+/** The separate meanings of a row's third cell ("coat, tennis court"), notes set apart. */
+const meaningParts = (meaning) => meaning.replace(NOTES, ' ').split(/[,;/:]/).map(normalise).filter(Boolean);
+
+/**
+ * How well an entry's senses say one part of a meaning, as a key that sorts best first: [0 a gloss equal to it, 1 its
+ * content words in a gloss, 2 only in a gloss's note ("to take (time or money)")], [words shared], [sense number].
+ * Null when no sense says it.
+ */
+function meaningFit(index, entry, part) {
+  const wanted = new Set(stems(part));
+  const shared = (text) => new Set(stems(text).filter((s) => wanted.has(s))).size;
+  let best = null;
+  for (const w of index.entryWords.get(entry) ?? []) {
+    (w.senses ?? []).forEach((sense, n) => {
+      for (const gloss of sense.glosses) {
+        const body = shared(gloss.replace(NOTES, ' '));
+        const any = shared(gloss);
+        const key = normalise(gloss) === part ? [0, 0, n] : body ? [1, -body, n] : any ? [2, -any, n] : null;
+        if (key && (!best || compareKeys(key, best) < 0)) best = key;
+      }
+    });
+  }
+  return best;
+}
+
+const compareKeys = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+/** The entries a kana row's meaning names, over all its parts: per part the best fit, then common, then the most used. */
+function meantEntries(row, index) {
+  const candidates = new Set(row.kana.flatMap((reading) => [...(index.byForm.get(reading) ?? [])]));
+  const meant = new Set();
+  for (const part of meaningParts(row.meaning ?? '')) {
+    let fits = [...candidates].map((entry) => ({ ...entryStanding(index, entry), key: meaningFit(index, entry, part) })).filter((c) => c.key);
+    if (fits.length === 0) continue;
+    const best = fits.map((c) => c.key).sort(compareKeys)[0];
+    fits = fits.filter((c) => compareKeys(c.key, best) === 0);
+    if (fits.some((c) => c.common)) fits = fits.filter((c) => c.common);
+    const top = Math.max(...fits.map((c) => c.usage));
+    for (const c of fits) if (c.usage === top) meant.add(c.entry);
+  }
+  return meant;
+}
+
 /**
  * The ent_seqs a row stands for (docs/example-words.md 4.2), each with the spellings it names: a spelling of the row, or a
  * kana-only word with a reading of the row. `named` is empty when the row names none (a kana row met a kanji entry).
  */
 function matchRowEntries(row, index) {
+  if (row.kanji.length === 0) {
+    const meant = meantEntries(row, index);
+    if (meant.size > 0) {
+      const spells = (w) => (w.id % 100 === 99 && row.kana.includes(w.reading)) || (w.word === w.reading && row.kana.includes(w.word));
+      return new Map([...meant].map((entry) => [entry, new Set((index.entryWords.get(entry) ?? []).filter(spells).map((w) => w.id))]));
+    }
+  }
+  return oldRowEntries(row, index);
+}
+
+/** `matchRowEntries` without the row's meaning: what a row with kanji gets, and what `decisions` compares against. */
+function oldRowEntries(row, index) {
   const kana = row.kana;
   const found = new Map(); // entry -> Set of named word ids
   const add = (entry, words) => {
@@ -168,7 +235,9 @@ function levelledWords(index, entry, named) {
 /**
  * Levels from the five pages: `pages` is { 5: html, 4: html, ... }. A row on two lists takes the easier level (the
  * higher number). Returns { levels: Map<ent_seq, level>, wordLevels: Map<word id, level>, rows, matched,
- * perLevel: { level: { rows, matched } } }; `wordLevels` is what a word is given.
+ * perLevel: { level: { rows, matched } }, decisions }; `wordLevels` is what a word is given. `decisions` lists the kana
+ * rows whose meaning picked other entries than the old rule: { level, kana, meaning, from: [ent_seq], to: [ent_seq] },
+ * for review before a build ships.
  */
 function vocabLevels(pages, words) {
   const index = buildVocabIndex(words);
@@ -177,12 +246,21 @@ function vocabLevels(pages, words) {
   let rows = 0;
   let matched = 0;
   const perLevel = {};
+  const decisions = new Map();
   for (const [level, html] of Object.entries(pages)) {
     perLevel[level] = { rows: 0, matched: 0 };
     for (const row of parseTanosVocab(html)) {
       rows += 1;
       perLevel[level].rows += 1;
       const entries = matchRowEntries(row, index);
+      if (row.kanji.length === 0) {
+        const sorted = (map) => [...map.keys()].sort((a, b) => a - b);
+        const [from, to] = [sorted(oldRowEntries(row, index)), sorted(entries)];
+        if (from.join() !== to.join()) {
+          const decision = { level: Number(level), kana: row.kana, meaning: row.meaning, from, to };
+          decisions.set(JSON.stringify(decision), decision);
+        }
+      }
       if (entries.size > 0) {
         matched += 1;
         perLevel[level].matched += 1;
@@ -193,7 +271,8 @@ function vocabLevels(pages, words) {
       }
     }
   }
-  return { levels, wordLevels, rows, matched, perLevel };
+  const inOrder = (a, b) => b.level - a.level || a.kana.join().localeCompare(b.kana.join(), 'ja') || a.meaning.localeCompare(b.meaning, 'en');
+  return { levels, wordLevels, rows, matched, perLevel, decisions: [...decisions.values()].sort(inOrder) };
 }
 
-module.exports = { parseTanosVocab, cellVariants, buildVocabIndex, matchRow, matchRowEntries, vocabLevels };
+module.exports = { parseTanosVocab, cellVariants, buildVocabIndex, matchRow, matchRowEntries, oldRowEntries, vocabLevels };

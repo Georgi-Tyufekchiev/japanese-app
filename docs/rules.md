@@ -146,6 +146,11 @@ back only what it added; a saved line's source is `youtube` + video id, or `song
 Underlines read `getWordKnowledge`. Reels is the one dark, lively screen (the learner's call, 20 Dec 2026); vermilion
 only for a wrong quiz pick; no coins; word glosses, plus a line's human translation when the song has one (below); Reduce Motion: no sweep, flight or pulse.
 
+**A word the line leaves open** (`SongPiece.uncertain`, docs/songs.md 11.11) is shown, never asked, blanked, logged, counted as met or brought
+back, and not saved by Save all. Which of the words written alike it is comes from `utils/songContext.ts` and
+`utils/songNumbers.ts`, only among the breakdown's own candidates; each rule has a contrast pinned in
+`songBreakdown.integration.test.js`. A change there bumps `LINES_FORMAT` (`songImport.ts`) and `LINK_RULES` (`scripts/etl/tatoebaLinks.js`).
+
 **Loops** (docs/songs.md 13.5, `utils/reelsLoop.ts`): Reels meet a new word with its meaning, show it again in another line, then ask it;
 a question never asks a word not seen before. Useful words and grammar the learner has had come first (`Reach`).
 **Songs on a lesson page** (docs/songs.md 13.9): a pattern shows only what `utils/clearPatterns.ts` calls clear; add a pattern there

@@ -31,8 +31,9 @@ export function isAnswerPiece(piece: SongPiece, answer: SongPiece): boolean {
   return piece === answer || (piece.wordId != null && answer.wordId != null && piece.wordId === answer.wordId);
 }
 
-/** Is this choice the answer? */
-export const isRightChoice = (card: QuestionCard, choice: SongPiece): boolean => isAnswerPiece(choice, card.answerPiece);
+/** Is this choice the answer? Never when either is a doubtful word. */
+export const isRightChoice = (card: QuestionCard, choice: SongPiece): boolean =>
+  !choice.uncertain && !card.answerPiece.uncertain && isAnswerPiece(choice, card.answerPiece);
 
 /** What a choice looks like: plain; a wrong pick vermilion and dim; once open the right one sage and the rest dim. */
 export type ChoiceState = 'idle' | 'right' | 'wrong' | 'dim';
@@ -80,7 +81,8 @@ const choiceKey = (card: QuestionCard, p: SongPiece): string => (card.kind === '
 
 /** A quiz needs exactly three distinct choices, one of them the answer. */
 export function quizUsable(card: QuestionCard): boolean {
-  if (card.choices.length !== 3) return false;
+  if (card.choices.length !== 3 || card.answerPiece.uncertain) return false;
+  if (card.kind === 'meaning' && card.choices.some((c) => c.uncertain)) return false;
   if (new Set(card.choices.map((c) => choiceKey(card, c))).size !== 3) return false;
   if (card.kind === 'meaning' && card.choices.some((c) => !shortGloss(c.gloss))) return false;
   return card.choices.filter((c) => isRightChoice(card, c)).length === 1;

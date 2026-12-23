@@ -11,6 +11,7 @@ const {
   describeLinkStats,
   indexLineIds,
   lineHash,
+  LINK_RULES,
   linkRecord,
   linksFile,
   loadLinks,
@@ -74,6 +75,7 @@ describe('linkRecord', () => {
     const pieces = [word(1001, '雨'), { kind: 'grammar', text: 'が', start: 1 }, { kind: 'unknown', text: 'xyz', start: 2 }, word(1002, '降る'), { kind: 'punctuation', text: '。', start: 6 }];
     expect(JSON.parse(linkRecord(7, '雨がxyz降る。', pieces))).toEqual({
       id: 7,
+      v: LINK_RULES,
       hash: lineHash('雨がxyz降る。'),
       words: [
         [1001, '雨'],
@@ -92,7 +94,7 @@ describe('validateLinks', () => {
     [4, '単語が消えた。'],
   ]);
   const wordIds = new Set([10, 11, 12]);
-  const record = (id, text, words, unknown = 0) => JSON.stringify({ id, hash: lineHash(text), words, unknown });
+  const record = (id, text, words, unknown = 0) => JSON.stringify({ id, v: LINK_RULES, hash: lineHash(text), words, unknown });
 
   it('keeps the valid links and counts every kind of skip', () => {
     const content = [
@@ -114,7 +116,16 @@ describe('validateLinks', () => {
       ],
       unknown: 1,
     });
-    expect(stats).toEqual({ read: 5, linked: 2, skippedHash: 1, skippedWordId: 1, skippedGone: 1, malformed: 2, missing: false });
+    expect(stats).toEqual({ read: 5, linked: 2, skippedHash: 1, skippedWordId: 1, skippedGone: 1, skippedOld: 0, malformed: 2, missing: false });
+  });
+
+  it('skips and counts the links made by other rules, and says how to make them again', () => {
+    const old = JSON.stringify({ id: 1, hash: lineHash('雨だ。'), words: [[10, '雨']], unknown: 0 });
+    const other = JSON.stringify({ id: 2, v: LINK_RULES + 1, hash: lineHash('猫がいる。'), words: [[11, '猫']], unknown: 0 });
+    const { links, stats } = validateLinks([old, other].join('\n'), texts, wordIds);
+    expect(links.size).toBe(0);
+    expect(stats).toMatchObject({ read: 2, skippedOld: 2, malformed: 0 });
+    expect(describeLinkStats(stats)).toContain('2 made by older rules (run npm run tatoeba:link)');
   });
 
   it('keeps the last record of a line that appears twice', () => {
@@ -146,7 +157,7 @@ describe('loadLinks', () => {
 
   it('reads the file from tatoeba/links.jsonl', () => {
     fs.mkdirSync(path.dirname(linksFile(dir)), { recursive: true });
-    fs.writeFileSync(linksFile(dir), `${JSON.stringify({ id: 1, hash: lineHash('雨だ。'), words: [[10, '雨']], unknown: 0 })}\n`);
+    fs.writeFileSync(linksFile(dir), `${JSON.stringify({ id: 1, v: LINK_RULES, hash: lineHash('雨だ。'), words: [[10, '雨']], unknown: 0 })}\n`);
     const { links, stats } = loadLinks(dir, new Map([[1, '雨だ。']]), new Set([10]));
     expect(links.size).toBe(1);
     expect(stats.missing).toBe(false);
