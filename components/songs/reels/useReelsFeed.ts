@@ -15,6 +15,8 @@ import {
   replaceHearing,
   scheduleReturn,
   withCardAt,
+  withoutQuestions,
+  withQuestions,
   type FeedSession,
 } from '@/utils/reelsSession';
 
@@ -45,6 +47,9 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
   /** The furthest card reached: the groups up to it are what the next session keeps away from its start. */
   const reached = useRef(0);
   const started = useRef(false);
+  /** Settings › Questions, for this session only; off, the learner only gets lines. */
+  const [questions, setQuestionsShown] = useState(true);
+  const asking = useRef(true);
 
   const indexNow = (): number => live.current.index;
   const cardAt = (i: number): FeedCard | undefined => live.current.cards[i];
@@ -60,10 +65,14 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
     setCards(next.cards);
   };
 
+  /** While listening, the unanswered questions from card `from` on are their lines. */
+  const quieten = (next: FeedSession, from: number): FeedSession =>
+    asking.current ? next : withoutQuestions(next, from, (card) => !!live.current.ui.get(card)?.open);
+
   const appendMore = () => {
     const next = moreCards(session.current, { knowledge: words.knownNow(), video: videoSlugs(songs), hearing: NO_HEARING, savedFrom: words.savedFromNow() });
     if (next.cards.length === session.current.cards.length) return;
-    keep(next);
+    keep(quieten(next, session.current.cards.length));
   };
   const appendIfNeeded = (i: number) => {
     if (needsMore(i, live.current.cards.length)) appendMore();
@@ -75,6 +84,29 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
     const next = replaceHearing(session.current, from, unsure, (card) => live.current.ui.has(card), Math.random);
     if (next === session.current) return;
     keep(next);
+  };
+
+  /** What was saved or met on a card counts on the card that takes its place. */
+  const carryMemory = (before: readonly FeedCard[], after: readonly FeedCard[]) => {
+    after.forEach((card, n) => {
+      if (card === before[n]) return;
+      const from = words.memoryOf(before[n]);
+      const to = words.memoryOf(card);
+      from.savedHere.forEach((id) => to.savedHere.add(id));
+      from.met.forEach((id) => to.met.add(id));
+    });
+  };
+
+  /** Off: every unanswered question is its line, also on a swipe back. On: the ones after the card on screen are the questions they were. */
+  const setQuestions = (on: boolean) => {
+    asking.current = on;
+    setQuestionsShown(on);
+    const before = session.current;
+    const next = on ? withQuestions(before, live.current.index) : quieten(before, 0);
+    if (next === before) return;
+    carryMemory(before.cards, next.cards);
+    keep(next);
+    if (on) dropUnsureHearing(live.current.index + 1); // a timing may have turned out unsure meanwhile
   };
 
   /** A card put into the list (a word's line from the Words sheet): the feed goes on from where it was. */
@@ -131,7 +163,7 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
     void setRecentKeys(lastKeysOf(all, reached.current)).catch(() => undefined);
   };
 
-  return { songBySlug, cards, index, ui, indexNow, cardAt, uiOf, songOf, appendMore, appendIfNeeded, dropUnsureHearing, insertCardAt, show, answer, saveRecent };
+  return { songBySlug, cards, index, ui, indexNow, cardAt, uiOf, songOf, appendMore, appendIfNeeded, dropUnsureHearing, questions, setQuestions, insertCardAt, show, answer, saveRecent };
 }
 
 export type ReelsFeed = ReturnType<typeof useReelsFeed>;

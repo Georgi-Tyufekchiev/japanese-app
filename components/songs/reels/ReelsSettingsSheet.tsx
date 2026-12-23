@@ -14,6 +14,8 @@ interface ReelsSettingsSheetProps {
   onSound: (on: boolean) => void;
   furigana: boolean;
   onFurigana: (on: boolean) => void;
+  questions: boolean;
+  onQuestions: (on: boolean) => void;
   /** The offset in use ("+1.5 s"). */
   timing: string;
   onTiming: () => void;
@@ -37,13 +39,14 @@ function SwitchRow({ label, value, onChange }: { label: string; value: boolean; 
   );
 }
 
-/** What is set once and left alone: Sound, Furigana, the song's Timing, and what the underlines mean. */
-export function ReelsSettingsSheet({ sound, onSound, furigana, onFurigana, timing, onTiming, onClose, bottomInset, reduceMotion }: ReelsSettingsSheetProps) {
+/** Sound, Furigana, Questions (this session only), the song's Timing, and what the underlines mean. */
+export function ReelsSettingsSheet({ sound, onSound, furigana, onFurigana, questions, onQuestions, timing, onTiming, onClose, bottomInset, reduceMotion }: ReelsSettingsSheetProps) {
   const [legend, setLegend] = useState(false);
   return (
     <Sheet title="Settings" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion}>
       <SwitchRow label="Sound" value={sound} onChange={onSound} />
       <SwitchRow label="Furigana" value={furigana} onChange={onFurigana} />
+      <SwitchRow label="Questions" value={questions} onChange={onQuestions} />
       <Pressable onPress={onTiming} accessibilityRole="button" accessibilityLabel={`Timing, ${timing}`} style={({ pressed }) => [SHARED.row, pressed && SHARED.pressed]}>
         <Text style={SHARED.rowLabel}>Timing</Text>
         <View style={styles.value}>

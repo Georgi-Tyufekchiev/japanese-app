@@ -86,6 +86,8 @@ The [desktop profile and device matrix](reels-phone-plan.md) provide a starting 
 
 ## U3C · Listening-only sessions
 
+**Built, on trial** (docs/songs.md 13.11). The plan below holds the reasons and the test for keeping it.
+
 **Trigger.** Quiz interruptions cause early exits during listening.
 
 1. Add an opt-in session choice in `ReelsSettingsSheet.tsx`. Keep the mixed feed as default. In `useReelsFeed.ts` and `utils/reelsSession.ts`, select line cards at generation time, including refills. Reuse the existing player and word panel.

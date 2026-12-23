@@ -452,6 +452,31 @@ describeIfBuilt('reels from import to answer', () => {
     expect(await quizRows()).toEqual([{ word_id: card.answerPiece.wordId, result: 'right' }]);
   });
 
+  it('listening through several cards writes no answer; with questions on again a right one writes one', async () => {
+    await learnClearWords();
+    const root = await mount();
+    const at = dataOf(root).findIndex((c) => c.type !== 'line');
+    const length = dataOf(root).length;
+    await press(root, 'Settings');
+    const setQuestions = (on: boolean) =>
+      act(async () => all(root.container, (n) => n.props.accessibilityLabel === 'Questions' && typeof n.props.onChange === 'function')[0].props.onChange({ nativeEvent: { value: on } }));
+    await setQuestions(false);
+    for (let k = 1; k <= at + 3; k++) await scrollTo(root, k);
+    expect(dataOf(root).filter((c) => c.type !== 'line')).toEqual([]);
+    expect(all(root.container, (n) => n.props.accessibilityLabel === 'Choices')).toEqual([]);
+    expect(await practice()).toEqual([]);
+    expect(await quizRows()).toEqual([]);
+    await setQuestions(true);
+    expect(dataOf(root).length).toBeGreaterThanOrEqual(length);
+    const next = dataOf(root).findIndex((c, n) => n > at + 3 && c.type !== 'line');
+    expect(next).toBeGreaterThan(at + 3);
+    const card = dataOf(root)[next] as QuestionCard;
+    await scrollTo(root, next);
+    await pick(root, rightOf(card));
+    expect(await practice()).toEqual([{ format: 'song', word_id: card.answerPiece.wordId, correct: 1 }]);
+    expect(await quizRows()).toEqual([{ word_id: card.answerPiece.wordId, result: 'right' }]);
+  });
+
   it('the gap game makes no gap of a word in doubt', async () => {
     const song = (await loadReelSong(songId))!;
     const known = new Map<number, WordKnowledge>(song.lines.flatMap((l) => l.pieces.flatMap((p) => (p.wordId != null ? [[p.wordId, 'known'] as const] : []))));

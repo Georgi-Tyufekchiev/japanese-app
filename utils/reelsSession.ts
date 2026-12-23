@@ -18,6 +18,8 @@ export const PREFETCH = 6;
 export interface FeedSession {
   state: FeedState;
   cards: FeedCard[];
+  /** The question each plain line stands in for while the learner only listens, by the line card itself (cards move). */
+  questions?: ReadonlyMap<FeedCard, FeedCard>;
 }
 
 export interface SessionInputs {
@@ -79,8 +81,11 @@ export function moreCards(session: FeedSession, inputs: SessionInputs): FeedSess
     if (next.cards.length === 0) break;
     added.push(...next.cards.map(playable));
   }
-  return { state, cards: [...session.cards, ...added] };
+  return { ...session, state, cards: [...session.cards, ...added] };
 }
+
+/** The plain line of a question's line: same key, so the list and the feed's memory see the same place. */
+const plainLine = (card: FeedCard): FeedCard => ({ type: 'line', slug: card.slug, line: card.line, key: card.key });
 
 /** A hearing question asked as a meaning question on the same word; the plain line when no valid choices can be made. */
 function withoutSound(card: QuestionCard, songs: SongsInput, rand: () => number): FeedCard {
@@ -90,7 +95,7 @@ function withoutSound(card: QuestionCard, songs: SongsInput, rand: () => number)
     const meaning: QuestionCard = { ...card, kind: 'meaning', choices };
     if (quizUsable(meaning)) return meaning;
   }
-  return { type: 'line', slug: card.slug, line: card.line, key: card.key };
+  return plainLine(card);
 }
 
 /**
@@ -109,6 +114,35 @@ export function replaceHearing(
     if (n < from || card.type === 'line' || card.kind !== 'hear' || !unsure.has(card.slug) || answered(card)) return card;
     changed = true;
     return withoutSound(card, session.state.songs, rand);
+  });
+  return changed ? { ...session, cards } : session;
+}
+
+/**
+ * Listening only: every question from the card at `from` on is replaced in its place by its plain line, except the ones
+ * already answered and open. Unchanged (the same object) when there is none to replace.
+ */
+export function withoutQuestions(session: FeedSession, from: number, answered: (card: FeedCard) => boolean): FeedSession {
+  const questions = new Map(session.questions);
+  let changed = false;
+  const cards = session.cards.map((card, n) => {
+    if (n < from || card.type === 'line' || answered(card)) return card;
+    const line = plainLine(card);
+    questions.set(line, card);
+    changed = true;
+    return line;
+  });
+  return changed ? { ...session, cards, questions } : session;
+}
+
+/** Questions again: every card after `after` that stands in for a question is that question (the same object). */
+export function withQuestions(session: FeedSession, after: number): FeedSession {
+  let changed = false;
+  const cards = session.cards.map((card, n) => {
+    const question = n > after ? session.questions?.get(card) : undefined;
+    if (!question) return card;
+    changed = true;
+    return question;
   });
   return changed ? { ...session, cards } : session;
 }
