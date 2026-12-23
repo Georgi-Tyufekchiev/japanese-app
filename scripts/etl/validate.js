@@ -82,7 +82,7 @@ function validateDictionary(db, entries) {
 
 /**
  * Words whose N5 level a build should be looked at for: the everyday word of a kana row, and the homograph that must not
- * take its level. Candidates, not yet checked against the list's page, so they only warn (docs/reels-n5-plan.md D2).
+ * take its level (the kana rows are settled in data/tanosReviewed.json). They only warn.
  */
 const N5_REVIEW = {
   must: [
@@ -91,6 +91,17 @@ const N5_REVIEW = {
     [159735000, '段々'],
     [120761000, '掛ける'],
     [120759000, '掛かる'],
+    [282069099, 'いい'],
+    [160582000, '良い'],
+    [100042099, 'あの (that)'],
+    [101319099, 'より'],
+    [104261099, 'キロ'],
+    [123741000, '橋'],
+    [147641000, '箸'],
+    [160726000, '履く'],
+    [151267000, '勉強'],
+    [130362000, '散歩'],
+    [226149099, 'おじさん'],
   ],
   mustNot: [
     [163296099, 'かぎ (hook)'],
