@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, Play, X } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronRight, Copy, Play, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
@@ -34,6 +34,7 @@ interface WordPanelProps {
   saveName: string | null;
   onChooseList: () => void;
   onHear: () => void;
+  onCopy: () => void;
   onKnow: () => void;
   onClose: () => void;
 }
@@ -44,7 +45,7 @@ interface WordPanelProps {
  * and another word of the line can be tapped while it is open. A particle or an ending has its meaning and its grammar instead
  * of Save; a sung sound the dictionary does not have says so.
  */
-export function WordPanel({ piece, ending, grammar, onGrammar, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, bottomInset, onHeight, onSave, onHear, onKnow, onClose }: WordPanelProps) {
+export function WordPanel({ piece, ending, grammar, onGrammar, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, bottomInset, onHeight, onSave, onHear, onCopy, onKnow, onClose }: WordPanelProps) {
   const [slide] = useState(() => new Animated.Value(reduceMotion ? 0 : 1));
   useEffect(() => {
     const animation = Animated.timing(slide, { toValue: 0, duration: reduceMotion ? 0 : ENTER_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
@@ -77,6 +78,9 @@ export function WordPanel({ piece, ending, grammar, onGrammar, saveName, onChoos
             </View>
           ))}
         </View>
+        <Pressable onPress={onCopy} accessibilityRole="button" accessibilityLabel="Copy word" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+          <Copy size={IconSize.md} color={R.textSecondary} />
+        </Pressable>
         <SquishPressable onPress={onHear} accessibilityRole="button" style={[styles.button, styles.hearButton]}>
           <Play size={IconSize.sm} color={R.indigoText} fill={R.indigoText} />
           <Text style={styles.hearLabel} maxFontSizeMultiplier={1.2}>

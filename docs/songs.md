@@ -415,16 +415,23 @@ window of its own; the learner kept it.
 The learner: "i open it and i say ahaaaa i get it, this is how this sentence works", and "i already have a breakdown of the
 word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic `utils/lineBreakdown.ts`) has no word list.
 
-- **The line and its English**, then **In English order**: the same phrases, word for word, where English puts them.
-  夜空に浮かんだ舟 is "boat · that floated · in the night sky". A line whose phrases stand alone has none.
-- **In Japanese order**: one row per phrase (a word with its particle, its ending and what leads it). Left the Japanese, right
+- **The line and its English** first. (An "In English order" part stood here for a day; the learner found it "confusing and out
+  of place", 23 Dec 2026.)
+- **The phrases**: one row per phrase (a word with its particle, its ending and what leads it). Left the Japanese, right
   what it says **in this line**, the particle's part in one colour on both sides. Under it what it belongs to ("→ 開ける, what
   is opened"; "→ 舟, says which one") and the endings that make it so; a tap opens the grammar. Amber: past the learner's lesson.
 - **No English pieces**, marks or sung sounds.
+- **"No matter" and "even" (23 Dec 2026):** the learner had to look up どんな私でも, which the sheet called "me too". A question word
+  that でも, だって, も or a verb in ても closes is "no matter what / who / when …" (`noMatter`), told in one row (どんな … でも); でも
+  after a noun is "even", and "or something" only in an offer (お茶でも飲もう).
+- **する is not always "do"** (`notDone`): 形をしている "have", 歌にする "make it", 恋をしてる "be in love", 気にしないで "don't mind".
+- **Copy (23 Dec 2026):** a copy button beside the line and its English, and a tap on a phrase copies it; the word panel has the
+  button too. On the card a word or the English held down is copied, in the gap game the word card and the end screen's words.
+  Always the text as it is sung, with a "Copied" toast (`components/songs/reels/copy.ts`).
 - **Where the words come from:** glosses are the dictionary's, forms `utils/formEnglish.ts`, grammar the pattern table. The
   line's translation only decides between them (に: "in", "at" or "to"). Without it nothing is claimed. It is rules, not a
   translation: a "not" is never dropped, the rest may sound stiff.
-- **Better pieces for songs** (at import; `LINES_FORMAT` 4 makes stored lines again; the shared breakdown is not touched):
+- **Better pieces for songs** (at import; `LINES_FORMAT` 5 makes stored lines again; the shared breakdown is not touched):
   words it cuts in two are whole again when the dictionary has them (踏み出そう, 振りむく, 必要ない; `withWholeWords`), a set phrase
   has its own meaning (手に入れる; `withSetPhrases`), a word is read as it is sung (風 かぜ, 日 ひ; `utils/songReadings.ts`), and a word
   with several meanings shows the one the translation has (携帯 "mobile phone"; `utils/fittingGloss.ts`, when the songs are loaded).
@@ -600,7 +607,12 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
   bundled, committed or backed up; the source is credited with a link ("Translation: Color Coded Lyrics"). It is a
   human translation, so no ✦. This changes the learner's "no translation on the phone" rule for song lines only,
   at the learner's request (21 Dec 2026). A machine translation is only the backup below.
-- **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in the breakdown only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates; unverified until built on a device.
+- **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in the breakdown only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates.
+- **Which of Apple's models (23 Dec 2026):** the learner found the machine lines poor. They are translated one by one, without the
+  song around them, and until now without asking for a model. From iOS 26.4 Apple has two, and the module asks for `highFidelity` (Apple
+  Intelligence) when Japanese and English are on the phone for it, otherwise the older ones (`model`: "fluent" / "standard"). Its lines are stored with the
+  title "Apple Intelligence"; **Find translations** does the machine songs again once when the better model is there. Unverified until
+  built on a device; whether Japanese is offered depends on the phone (Apple's pages do not list the languages).
 - **Find:** the artist's category, then its posts matched to the title (Japanese Ver. preferred for a Japanese
   song); the learner confirms the page. On adding a song it is tried at once; **Find translations** (Reels and Library; Reels only for songs with none) does all
   songs without one. A page without a translation column says so.

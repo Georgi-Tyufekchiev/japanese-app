@@ -10,6 +10,8 @@ interface SheetProps {
   onClose: () => void;
   bottomInset: number;
   reduceMotion: boolean;
+  /** The content scrolls to the edge of the screen and keeps the bottom inset itself. */
+  scrolls?: boolean;
   children: ReactNode;
 }
 
@@ -17,7 +19,7 @@ interface SheetProps {
  * A dark sheet over the bottom of the screen (Words, Timing); the scrim behind it closes it. It slides in over
  * 280 ms and out over 200 (shorter), the scrim fading with it; Reduce Motion: no slide.
  */
-export function Sheet({ title, onClose, bottomInset, reduceMotion, children }: SheetProps) {
+export function Sheet({ title, onClose, bottomInset, reduceMotion, scrolls = false, children }: SheetProps) {
   const { height } = useWindowDimensions();
   const [slide] = useState(() => new Animated.Value(reduceMotion ? 0 : 1));
   const closing = useRef(false);
@@ -42,7 +44,7 @@ export function Sheet({ title, onClose, bottomInset, reduceMotion, children }: S
         <View style={styles.scrim} />
       </Animated.View>
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
-      <Animated.View style={[styles.sheet, { paddingBottom: Spacing.md + bottomInset, maxHeight: height * 0.72, transform: [{ translateY }] }]}>
+      <Animated.View style={[styles.sheet, { paddingBottom: scrolls ? 0 : Spacing.md + bottomInset, maxHeight: height * 0.72, transform: [{ translateY }] }]}>
         <View style={styles.head}>
           <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
             {title}

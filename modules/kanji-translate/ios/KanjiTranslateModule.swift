@@ -12,6 +12,11 @@ public class KanjiTranslateModule: Module {
       LineTranslator.availability { status in promise.resolve(status) }
     }
 
+    // Which of Apple's models translates here: "fluent" (Apple Intelligence, iOS 26.4) or "standard" (the older ones).
+    AsyncFunction("model") { (promise: Promise) in
+      LineTranslator.model { name in promise.resolve(name) }
+    }
+
     // The English of each line, in the same order; an empty line gives "". Rejects when the languages are not installed.
     AsyncFunction("translate") { (lines: [String], promise: Promise) in
       LineTranslator.translate(lines) { result in

@@ -179,7 +179,8 @@ the song's pieces (`LINES_FORMAT` in `services/db/songImport.ts`).
 **The breakdown of a song line** (`utils/lineBreakdown.ts`, docs/songs.md 11.10) says how the phrases fit together, never a list of
 word meanings (a tap on a word gives those). A negation must always be in its English. Fixes to how songs are cut or read go in
 `services/db/songCuts.ts` (cuts), `setPhrases.ts`, `utils/songReadings.ts` (readings) and `utils/songSenses.ts` (which meaning), not in
-the shared `utils/sentence.ts`; a change that must reach stored songs bumps `LINES_FORMAT`. A wrong meaning is worse than none. Pinned by
+the shared `utils/sentence.ts`; a change that must reach stored songs bumps `LINES_FORMAT`. A wrong meaning is worse than none. Any word
+or line shown in Reels or the gap game is copied through `copyText` (`components/songs/reels/copy.ts`). Pinned by
 `services/db/__tests__/songBreakdown.integration.test.js`.
 
 **Reels asks what a word means, the gap game asks by ear** (`NO_HEARING`, docs/songs.md 13.2); `asksMeaning` keeps out words whose form

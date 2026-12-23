@@ -76,9 +76,9 @@ const firstGloss = (gloss: string): string => {
   return SAID[first] ?? first;
 };
 /** The dictionary's noun for what English says with a verb or an adjective: 好き "liking". */
-const SAID: Readonly<Record<string, string>> = { liking: 'to like', 'being good at': 'good at', 'for the first time': 'first' };
+const SAID: Readonly<Record<string, string>> = { liking: 'to like', 'being good at': 'good at', 'for the first time': 'first', 'the heck': 'on earth' };
 /** Words that hold a sentence together, and are read as such: ある is "there is", not "to be; to exist". */
-const CORE: Readonly<Record<string, string>> = { なる: 'to become', 成る: 'to become' };
+const CORE: Readonly<Record<string, string>> = { なる: 'to become', 成る: 'to become', 見える: 'to be visible' };
 const THERE: Readonly<Record<string, string>> = { ある: 'is there', ない: "isn't there", 無い: "isn't there" };
 
 /** Nouns that are the English verb as well: 心配しないで is "don't worry", 準備して stays "do preparation". */
@@ -108,7 +108,8 @@ function inForm(gloss: string, form: string | undefined, noun: boolean, more: bo
   // "liking" is no adjective; 素直な stands before its noun as it is.
   const formed = steps.length === 0 || (!verb && (noun || /ing\b/.test(first))) || steps[steps.length - 1].startsWith('な:') ? null : englishForm(first, steps, verb);
   if (!formed) return steps.some(NEGATIVE) ? `not ${plain}` : plain;
-  return more ? formed.replace(/ and …$/, '') : formed;
+  const whole = formed.replace(/\b(?:is|was|be|being) laughed\b/, '$& at');
+  return more ? whole.replace(/ and …$/, '') : whole;
 }
 
 /** なかった and なくて of 無い are said as ある with "not": "wasn't there", not "was nonexistent". */
@@ -126,6 +127,85 @@ export function asSung(piece: SongPiece): string {
   const there = notThere(piece);
   if (there !== piece) return inForm(there.gloss ?? '', there.form, false, false).replace(/^(?:isn't|wasn't)/, '$& there');
   return inForm(piece.gloss, piece.form, !piece.predicate, false);
+}
+
+/** What a thing has when it "does" it: 猫の形をしている "has the shape of a cat", 青い目をした "with blue eyes". */
+const HAD = new Set(['形', 'かたち', 'カタチ', '色', '目', '瞳', '顔', '表情', '姿', '格好', '声', '髪', '手', '肌', '味', '匂い', '香り']);
+const IS_DOING = (step: string): boolean => /^(?:ている|てる)/.test(step);
+const HAVE = 'to have';
+const MAKE = 'to make';
+const MAKE_IT = 'to make it';
+
+/** する where English does not "do": 形をしている "have", 歌にする "make it (a song)", 寂しくしないで "don't make". The piece itself for any other word. */
+function notDone(pieces: readonly SongPiece[], i: number): SongPiece {
+  const piece = pieces[i];
+  if (piece.kind !== 'word' || (piece.base ?? []).map((p) => p.text).join('').replace(/^$/, piece.surface) !== 'する') return piece;
+  const [noun, before] = [pieces[i - 2], pieces[i - 1]];
+  const steps = stepsOf(piece.form);
+  const state = steps.some(IS_DOING);
+  if ((before?.surface === 'を' && HAD.has(noun?.surface)) || before?.surface === '色') {
+    const describes = steps.length === 1 && steps[0] === 'Past' && !!piece.patterns?.includes('noun-modification');
+    // て-form · ている · Past: "had"
+    if (state) return { ...piece, gloss: HAVE, form: steps.slice(steps.findIndex(IS_DOING) + 1).join(' · ') || undefined };
+    if (describes) return { ...piece, gloss: HAVE, form: undefined };
+    return piece;
+  }
+  if (state) return piece;
+  if (before?.kind === 'word' && /く$/.test(before.surface) && stepsOf(before.form).at(-1)?.startsWith('Adverb')) return { ...piece, gloss: MAKE };
+  if (before?.surface !== 'に' || noun?.kind !== 'word' || noun.predicate || PRONOUNS[firstGloss(noun.gloss ?? '')]) return piece;
+  return { ...piece, gloss: pieces.slice(0, i).some((p) => p.surface === 'を') ? MAKE : MAKE_IT };
+}
+
+/** A question word before でも, だって or ても asks nothing: いつだって "no matter when", 何をしていても "no matter what". */
+const NO_MATTER: Readonly<Record<string, string>> = {
+  どんな: 'what', どの: 'which', 何: 'what', なに: 'what', 誰: 'who', だれ: 'who', いつ: 'when', どこ: 'where', どれ: 'which', どちら: 'which', どっち: 'which', どう: 'how', どんなに: 'how', いくら: 'how much',
+  どれだけ: 'how much', どれほど: 'how much', どこまで: 'how far', いつまで: 'until when', 何度: 'how many times', 何回: 'how many times',
+};
+/** 誰もいない: "anyone", and the verb has the "not". */
+const ANY: Readonly<Record<string, string>> = { 誰: 'anyone', だれ: 'anyone', 何: 'anything', なに: 'anything', どこ: 'anywhere' };
+const EVEN_IF = (piece: SongPiece): boolean => stepsOf(piece.form).some((s) => /^(?:ても|たって):/.test(s));
+
+interface NoMatter {
+  /** The でも, or the verb in ても, that closes it. */
+  to: number;
+  text: string;
+  meaning: string;
+}
+/** The "no matter" of the line by the place of its question word. A mark, a space or か ends the search for what closes it. */
+function noMatter(pieces: readonly SongPiece[]): Map<number, NoMatter> {
+  const found = new Map<number, NoMatter>();
+  pieces.forEach((piece, i) => {
+    if (piece.kind !== 'word' || !Object.hasOwn(NO_MATTER, piece.surface)) return;
+    // いつの日も: "no matter what day"
+    const which = pieces[i + 1]?.surface === 'の' && piece.surface === 'いつ';
+    const asks = which ? { text: 'いつの', meaning: 'no matter what' } : { text: piece.surface, meaning: `no matter ${NO_MATTER[piece.surface]}` };
+    for (let k = i + 1; k < pieces.length && pieces[k].kind !== 'punct' && pieces[k].surface !== 'か'; k++) {
+      const { surface } = pieces[k];
+      const too = surface === 'も' && (which ? k === i + 3 : k === i + 2 && /^ど(?:んな|の)$/.test(piece.surface));
+      if (surface !== 'でも' && surface !== EVEN && !too && !EVEN_IF(pieces[k])) continue;
+      found.set(i, { to: k, ...asks });
+      return;
+    }
+  });
+  return found;
+}
+
+/** お茶でも飲もう: an offer, where でも is "or something". Everywhere else after a noun it is "even". */
+const offers = (pieces: readonly SongPiece[], i: number): boolean => {
+  const mark = pieces.findIndex((p, k) => k > i && p.kind === 'punct');
+  return pieces.slice(i + 1, mark < 0 ? undefined : mark).some((p) => /Let's|ませんか/.test(p.form ?? '') || p.surface === 'ませんか');
+};
+
+/** Set phrases whose first dictionary meaning is not the one lyrics have: 口にする "to taste", 背を向ける "to pretend not to see". */
+const PHRASE_SAYS: Readonly<Record<string, string>> = { 口にする: 'to say; to put into words', 背を向ける: "to turn one's back" };
+
+/** Set phrases whose dictionary meaning is not what this form says: 気にしないで "don't mind", 恋をしてた "was in love". */
+function phraseHere(phrase: NonNullable<SongPiece['phrase']>): { gloss: string; form: string | undefined } {
+  const base = phrase.base.map((p) => p.text).join('');
+  const steps = stepsOf(phrase.form);
+  if (base === '気にしない') return { gloss: 'to mind', form: ['Negative', ...steps].join(' · ') };
+  if (base === '恋をする' && steps.some(IS_DOING)) return { gloss: 'to be in love', form: steps.slice(steps.findIndex(IS_DOING) + 1).join(' · ') || undefined };
+  return { gloss: PHRASE_SAYS[base] ?? phrase.gloss, form: phrase.form };
 }
 
 const said = (text: string, meaning: string, patternId: string | null, isNew: boolean): BlockRow => ({ text, meaning, patternId, isNew });
@@ -177,14 +257,16 @@ function particleRow(piece: SongPiece, before: SongPiece | undefined, lesson: nu
   // 何も, 誰か: told by the word before it
   if (before?.patterns?.some((id) => id.startsWith('qword-'))) return null;
   const pattern = ids[0] ? getPattern(ids[0]) : undefined;
-  const meaning = pattern && !TABLE_SAYS.has(pattern.id) ? stripRuby(pattern.meaning) : piece.gloss;
+  const meaning = pattern && !TABLE_SAYS.has(pattern.id) ? stripRuby(pattern.meaning) : piece.gloss?.replace(/^even too$/, 'even');
   return meaning ? said(piece.surface, meaning, pattern?.id ?? null, !!pattern && !grammarMet(pattern, lesson)) : null;
 }
 
 /** な said after a word (見つけたいな, モノクロな): the dictionary has only the "don't" of するな. */
 const isNa = (piece: SongPiece): boolean => piece.surface === 'な' && piece.kind !== 'punct';
+/** 涙さえも: the dictionary has さえ as a word. */
+const SAE = /^(?:で?さえ|すら)$/;
 const isEnding = (piece: SongPiece): boolean =>
-  piece.kind === 'grammar' || piece.surface === 'じゃ' || piece.surface === 'よりも' || isNa(piece) || (piece.kind === 'word' && ENDING_WORDS.test(piece.surface) && !!piece.patterns?.some((id) => ENDINGS.has(id)));
+  piece.kind === 'grammar' || SAE.test(piece.surface) || piece.surface === 'じゃ' || piece.surface === 'よりも' || isNa(piece) || (piece.kind === 'word' && ENDING_WORDS.test(piece.surface) && !!piece.patterns?.some((id) => ENDINGS.has(id)));
 
 /** 必要ない, 愛想なくて: ない right after the word says there is none of it. */
 const isNone = (piece: SongPiece | undefined): boolean => piece?.kind === 'word' && THERE[(piece.base ?? []).map((p) => p.text).join('') || piece.surface] === "isn't there";
@@ -217,6 +299,8 @@ const BEFORE: Readonly<Record<string, readonly string[]>> = {
   の: ['of'],
   だけ: ['only'],
   さえ: ['even'],
+  でさえ: ['even'],
+  すら: ['even'],
   だって: ['even'],
   より: ['than'],
   よりも: ['than'],
@@ -241,8 +325,6 @@ function manner(after: readonly SongPiece[], form: string | undefined): string |
   }
   return null;
 }
-/** What English says at the head of a clause, before the one who does it: "when the door opens". */
-const OPENS = new Set(['so that', 'as if', 'as', 'just as', 'still', 'when', 'if', 'even if', 'because', 'although', 'but', 'after', 'it seems', 'I wonder:']);
 /** "if … blow" as its two bits. */
 const opening = (text: string): Bit[] => {
   const found = /^(even if|if) … (.+)$/.exec(text);
@@ -300,8 +382,10 @@ function oneDoes(english: string): string | null {
 }
 
 /** What を or が makes of the noun, told with the line's own verb: "what is opened", "what shines"; null: only that it belongs there. */
-function roleOf(particle: string, sung: SongPiece): string | null {
+function roleOf(particle: string, sung: SongPiece, beside: boolean): string | null {
   const verb = notThere(sung);
+  if (particle === 'に') return beside && !verb.phrase && (verb.gloss === MAKE_IT || verb.gloss === MAKE) ? 'what it becomes' : null;
+  if (particle === 'を' && !verb.phrase && verb.gloss === HAVE) return 'what it has';
   const gloss = verb.phrase?.gloss ?? verb.gloss;
   if (!gloss) return null;
   const form = verb.phrase ? verb.phrase.form : verb.form;
@@ -313,6 +397,8 @@ function roleOf(particle: string, sung: SongPiece): string | null {
   }
   const base = firstGloss(gloss);
   const isVerb = base.startsWith('to ');
+  // 君が好き: the one が marks is liked
+  if (particle === 'が' && /^(?:好き|大好き)$/.test(verb.surface)) return 'who or what is liked';
   if (particle === 'が') {
     if (steps.some((s) => /Passive|passive|Causative|もらう|あげる|くれる/.test(s))) return null;
     const english = inForm(gloss, form, false, true);
@@ -371,78 +457,17 @@ function link(phrases: readonly Phrase[], lesson: number | null): void {
       const id = PARTICLE_PATTERN[phrase.particle];
       const at = verbOf(phrases, n);
       const verb = at === null ? undefined : phrases[at];
-      if (verb) phrase.block.link = make(verb.said, roleOf(phrase.particle, verb.word), id);
+      if (verb) phrase.block.link = make(verb.said, roleOf(phrase.particle, verb.word, at === n + 1), id);
     }
   });
 }
 const PARTICLE_PATTERN: Readonly<Record<string, string>> = { を: 'wo-object', が: 'ga-subject', に: 'ni-target', で: 'de-place', へ: 'he-direction', から: 'kara-made', まで: 'kara-made', と: 'to-and' };
 
-/** Which phrase each one belongs to (its place in the list), or null: 夜空に → 浮かんだ → 舟. */
-function heads(phrases: readonly Phrase[]): (number | null)[] {
-  return phrases.map((phrase, n) => {
-    if (n === phrases.length - 1) return null;
-    if (phrase.describes || phrase.owns) return n + 1;
-    if (phrase.verb) return null;
-    return verbOf(phrases, n);
-  });
-}
-
-const THAT: Bit = { text: 'that', glue: true };
-const FIRST = new Set(['が', 'は']);
-
-/**
- * The line's phrases in the order English has them, word for word: Japanese says first what English says last, so "night
- * sky in, floated, boat" is "boat · that floated · in the night sky". One list per clause, each phrase with its own bits.
- */
-function englishOrder(phrases: readonly Phrase[]): Bit[][][] {
-  const head = heads(phrases);
-  const bits = (n: number): Bit[] => {
-    const { block, said: surface } = phrases[n];
-    return block.english.length > 0 ? block.english.map((b) => ({ ...b, text: b.text.replace(/ and …$/, '').replace(/^… /, '') })) : [{ text: surface }];
-  };
-  const of = (n: number): number[] => phrases.flatMap((_, k) => (head[k] === n ? [k] : []));
-  /** "overflows": one thing does it. */
-  const does = (n: number): Bit[] => {
-    const own = bits(n);
-    const last = own[own.length - 1];
-    const plain = phrases[n].word;
-    const base = firstGloss(plain.phrase?.gloss ?? plain.gloss ?? '');
-    const third = base.startsWith('to ') && !own.some((b) => b.text === 'might') && (last.text === base.slice(3) || last.text.startsWith("don't ")) ? oneDoes(last.text) : null;
-    return third ? [...own.slice(0, -1), { ...last, text: third }] : own;
-  };
-  const say = (n: number, one = false): Bit[][] => {
-    const under = of(n);
-    if (!phrases[n].verb) return [bits(n), ...under.flatMap((k) => (phrases[k].describes ? that(k) : say(k)))];
-    const by = (test: (k: number) => boolean) => under.filter(test).flatMap((k) => say(k));
-    const particle = (k: number) => phrases[k].particle ?? '';
-    const subject = by((k) => particle(k) === 'が');
-    const own = one || subject.length > 0 ? does(n) : bits(n);
-    // "when the door · opens", not "the door · when opens"
-    const opens = subject.length > 0 && own.length > 1 && own[0].glue === true && OPENS.has(own[0].text);
-    if (opens) subject[0] = [own[0], ...subject[0]];
-    return [...by((k) => particle(k) === 'は'), ...subject, opens ? own.slice(1) : own, ...by((k) => particle(k) === 'を'), ...by((k) => !FIRST.has(particle(k)) && particle(k) !== 'を')];
-  };
-  /** "that floated", "that … was listening to" when the noun may be what it is done to. */
-  const that = (n: number): Bit[][] => {
-    const [first, ...rest] = say(n, true);
-    const under = of(n).map((k) => phrases[k].particle);
-    const open = phrases[n].word.done && !under.includes('を') && !under.includes('が');
-    return [[THAT, ...(open ? [{ text: '…' }] : []), ...first], ...rest];
-  };
-  // An ending that stands alone (after a sung sound) has no place in English.
-  return phrases.flatMap((phrase, n) => (head[n] === null && !(phrase.word.kind === 'grammar' && /…/.test(phrase.block.english[0]?.text ?? '…')) ? [say(n)] : []));
-}
-
-export interface LineBreakdown {
-  /** The line's phrases in order, each once. */
-  blocks: LineBlock[];
-  /** The same phrases as English orders them, clause by clause; empty when there is nothing to reorder. */
-  order: Bit[][][];
-}
-
-/** `translation` is the line's English. */
-export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | null, translation: string | null = null): LineBreakdown {
+/** The line's phrases in order, each once. `translation` is the line's English. */
+export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | null, translation: string | null = null): LineBlock[] {
   const phrases: Phrase[] = [];
+  const matters = noMatter(pieces);
+  const closers = new Map([...matters.values()].map((m) => [m.to, m]));
   let i = 0;
   while (i < pieces.length) {
     const start = i;
@@ -460,10 +485,10 @@ export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | nul
     // 君の形: "your shape" in one, unless a verb describes the 君 (戸惑う私の顔).
     const mine = !phrases[phrases.length - 1]?.describes && ownsNext(pieces, i);
     if (mine) i += 2;
-    while (!pieces[i].phrase && leads(pieces[i], pieces[i + 1])) i++;
+    while (!pieces[i].phrase && !pieces[i + 1]?.phrase && leads(pieces[i], pieces[i + 1])) i++;
     const lead = pieces.slice(start, i);
     const owner: Bit[] = mine ? [{ text: PRONOUNS[firstGloss(pieces[start].gloss ?? '')][0], glue: true }] : [];
-    const head = notThere(pieces[i]);
+    const head = notThere(notDone(pieces, i));
     const phrase = head.phrase && i + head.phrase.size <= pieces.length ? head.phrase : undefined;
     const words = pieces.slice(i, i + (phrase?.size ?? 1));
     i += words.length;
@@ -477,7 +502,7 @@ export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | nul
     const noun = foreign || (head.kind === 'word' && !verb && !none);
 
     // A noun's own particle is said in the English; everything else after a word gets a row.
-    const own = noun ? after.find((p) => (p.kind === 'grammar' && !isNa(p)) || p.surface === 'よりも') : undefined;
+    const own = noun ? after.find((p) => (p.kind === 'grammar' && !isNa(p)) || p.surface === 'よりも' || SAE.test(p.surface)) : undefined;
     const particle = own && own === after[0] && own.patterns?.[0] !== 'n-desu' && !own.gloss?.startsWith('explanation') ? own.surface : null;
     // には, でも, からの: the first says how the noun belongs, も adds "too".
     const base = particle && particle.length > 1 && /[はも]$/.test(particle) && BEFORE[particle.slice(0, -1)] ? particle.slice(0, -1) : particle;
@@ -486,17 +511,41 @@ export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | nul
     const does = base === 'の' && after.length === 1 && !!next?.predicate && !!next.patterns?.includes('noun-modification') && (!!next.form || firstGloss(next.gloss ?? '').startsWith('to ')) || (base === 'の' && after.length === 1 && THERE[next?.surface ?? ''] !== undefined && pieces[i + 1]?.kind === 'word');
     let english: Bit[] = [];
     let spoken = false;
-    if (phrase) english = opening(inForm(phrase.gloss, phrase.form, false, after.length > 0));
+    if (phrase) {
+      const here = phraseHere(phrase);
+      english = opening(here.gloss === 'time passes' && EVEN_IF(last) ? 'even if … time passes' : inForm(here.gloss, here.form, false, after.length > 0));
+    }
     else if (foreign || (head.kind === 'word' && head.gloss)) {
       const counted = /^counter for (.+)/.exec(head.gloss ?? '');
       const number = /^[\d０-９]+$/.exec(pieces[start - 1]?.surface ?? '');
-      const meaning = foreign ? head.surface : counted && number ? `${number[0]} ${counted[1].split(';')[0]}` : inForm(CORE[(head.base ?? []).map((p) => p.text).join('') || head.surface] ?? head.gloss ?? '', head.form, isDoneNoun(head), after.length > 0);
+      const meaning = foreign ? head.surface : counted && number ? `${number[0]} ${counted[1].split(';')[0]}` : head.gloss?.startsWith('counter for occurrences') ? 'times' : inForm(CORE[(head.base ?? []).map((p) => p.text).join('') || head.surface] ?? head.gloss ?? '', head.form, isDoneNoun(head), after.length > 0);
       const pronoun = noun ? PRONOUNS[meaning] : undefined;
-      const words_ = [...lead.slice(mine ? 2 : 0).map((p) => firstGloss(p.gloss ?? '').replace(/^to like$/, 'favourite')), meaning].join(' ');
+      const leading = lead.slice(mine ? 2 : 0).map((p) => firstGloss(p.gloss ?? '').replace(/^to like$/, 'favourite'));
+      const words_ = [...leading, leading.length > 0 ? meaning.replace(/^the /, '') : meaning].join(' ');
       const like = noun && after.some((p) => p.patterns?.some((id) => LIKE.has(id)));
       const there = THERE[head.surface];
       const wasThere = THERE[(head.base ?? []).map((p) => p.text).join('')];
-      if (there && !head.form) english = [{ text: there }];
+      const asks = [...matters.keys()].find((from) => from >= start && from < start + lead.length + words.length);
+      const evenHere = noun && base === 'で' && particle === 'でも' && !offers(pieces, pieces.indexOf(own as SongPiece));
+      const nobody = noun && after[0]?.surface === 'も' ? ANY[head.surface] : undefined;
+      if (nobody) {
+        english = [{ text: nobody }];
+        spoken = true;
+      } else if (asks !== undefined) {
+        // どんな私でも: "no matter what kind of me"; どこに of どこにいても: "no matter where"
+        const rest = pieces[asks] === head ? [] : [...leading.slice(lead.indexOf(pieces[asks]) + 1), pronoun ? `kind of ${pronoun[1]}` : meaning];
+        english = [{ text: matters.get(asks)?.meaning ?? '', glue: true }, ...(rest.length > 0 ? [{ text: rest.join(' ') }] : [])];
+        spoken = true;
+      } else if (evenHere) {
+        // 会えない時でも: "even when"
+        const place = particleEnglish('で', meaning, translation);
+        const when = lead.length === 0 && /^(?:時|とき)$/.test(head.surface);
+        english = [{ text: place && !when ? `even ${place}` : 'even', glue: true }, ...owner, { text: when ? 'when' : pronoun ? [...leading, pronoun[1]].join(' ') : words_ }];
+        spoken = true;
+      } else if (noun && particle === 'でも') {
+        english = [...owner, { text: words_ }, { text: 'or something', glue: true }];
+        spoken = true;
+      } else if (there && !head.form) english = [{ text: there }];
       else if (wasThere && !phrase && /^(?:is|isn't|was|wasn't|be)$/.test(meaning.replace(/ and …$/, ''))) english = [{ text: meaning.replace(/^\S+/, '$& there') }];
       else if (particle === 'の' && LIKE_ADJECTIVE.test(meaning) && !like && after.length === 1) {
         english = [{ text: words_ }];
@@ -507,13 +556,16 @@ export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | nul
       } else if (like || (noun && after.some((p) => p.surface === 'まま'))) english = [{ text: like ? 'like' : 'just as', glue: true }, ...owner, { text: pronoun ? pronoun[1] : words_ }];
       else {
         const before = base && !does ? particleEnglish(base, meaning, translation) : null;
-        const behind = base ? (AFTER[base] ?? (after.slice(0, 2).some((p) => p.surface.endsWith('も') && p.kind === 'grammar') ? 'too' : undefined)) : undefined;
-        const text = pronoun && particle && !does && !['は', 'が', 'も'].includes(particle) ? pronoun[1] : words_;
-        english = [...(before ? [{ text: before, glue: true as const }] : []), ...owner, ...opening(text), ...(behind ? [{ text: behind, glue: true as const }] : [])];
+        const behind = base && !closers.has(start + lead.length + words.length) ? (AFTER[base] ?? (after.slice(0, 2).some((p) => p.surface.endsWith('も') && p.kind === 'grammar') ? 'too' : undefined)) : undefined;
+        // さえも: "even" has said it
+        const text = pronoun && particle && !does && !['は', 'が', 'も'].includes(particle) ? [...leading, pronoun[1]].join(' ') : words_;
+        english = [...(before ? [{ text: before, glue: true as const }] : []), ...owner, ...opening(text), ...(behind && before !== 'even' ? [{ text: behind, glue: true as const }] : [])];
         spoken = !!before || !!behind;
       }
     }
 
+    // 何をしていても: "no matter what" has said the "even if"
+    if (closers.has(i - after.length - 1) && EVEN_IF(last)) english = english.filter((b) => b.text !== 'even if').map((b) => (b.glue ? b : { ...b, text: b.text.replace(/^(?:even if )?… /, '') }));
     const when = after.some((p) => p.surface === 'と' && p.patterns?.includes('to-conditional'));
     if (when && english.length > 0) english = [{ text: 'when', glue: true }, ...english];
     const how = noun ? null : manner(after, head.form);
@@ -533,17 +585,34 @@ export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | nul
     if (ending && english.length > 0 && !(ending.surface === 'みたい' && english[0].text === 'like')) english = [{ text: AROUND[ending.surface], glue: true }, ...english];
 
     const rows: BlockRow[] = [];
-    if (phrase) rows.push(said(phrase.base.map((p) => p.text).join(''), plainGloss(phrase.gloss), null, false));
+    if (phrase) {
+      const base = phrase.base.map((p) => p.text).join('');
+      rows.push(said(base, plainGloss(PHRASE_SAYS[base] ?? phrase.gloss), null, false));
+    }
+    const temo = getPattern('temo');
+    const evenRow = (text: string, meaning: string): BlockRow => said(text, meaning, temo?.id ?? null, !!temo && !grammarMet(temo, lesson));
+    // The でも or ても that closes a "no matter" is told with its question word.
+    const closing = (at: number, ending: string): BlockRow | null => {
+      const asked = closers.get(at);
+      return asked ? evenRow(`${asked.text} … ${ending}`, asked.meaning) : null;
+    };
     const following = after.flatMap((piece, n) => {
-      const row = isNa(piece) ? null : particleRow(piece, n > 0 ? after[n - 1] : head.kind === 'grammar' ? undefined : last, lesson);
-      // Said by the English already, unless the learner has not met it.
-      return row && !(piece === own && spoken && !row.isNew) ? [row] : [];
+      const at = i - after.length + n;
+      const row = isNa(piece)
+        ? null
+        : EVEN_IF(piece) ? particleRow(piece, n > 0 ? after[n - 1] : last, lesson) : (closing(at, piece.surface) ?? (noun && piece.surface === 'でも' && n === 0 && !offers(pieces, at) ? evenRow('でも', 'even …') : particleRow(piece, n > 0 ? after[n - 1] : head.kind === 'grammar' ? undefined : last, lesson)));
+      // Said by the English already, unless the learner has not met it or it is told with its question word.
+      return row && !(piece === own && spoken && !row.isNew && !closers.has(at)) ? [row] : [];
     });
     const told = new Set(following.map((row) => row.patternId));
-    if (last.kind === 'word') rows.push(...endingRows(last, lesson).filter((row) => !told.has(row.patternId)));
+    const matter = closing(i - after.length - 1, stepsOf(last.form).some((s) => s.startsWith('たって')) ? 'たって' : 'ても');
+    if (last.kind === 'word') {
+      rows.push(...endingRows(last, lesson).filter((row) => !told.has(row.patternId) && !(matter && row.patternId === 'temo') && !(row.patternId === 'demo-example' && !offers(pieces, i - after.length))));
+      if (matter) rows.push(matter);
+    }
     rows.push(...following);
     // A particle that stands alone: its row says it all.
-    if (head.kind === 'grammar') english = rows[0] ? [{ text: head.surface === 'でも' ? 'but' : (rows[0].meaning.split(' / ')[0] ?? ''), glue: true }] : [];
+    if (head.kind === 'grammar') english = rows[0] ? [{ text: head.surface === 'でも' ? (pieces[i]?.surface === 'いい' ? 'even if' : 'but') : (rows[0].meaning.split(' / ')[0] ?? ''), glue: true }] : [];
     if (head.kind === 'grammar') rows.shift();
 
     const parts: BlockPart[] = [...lead.flatMap((p) => partsOf(p).map((part): BlockPart => (p.kind === 'grammar' ? { ...part, glue: true } : part))), ...(head.kind === 'grammar' ? [] : words.flatMap(partsOf))];
@@ -565,6 +634,5 @@ export function lineBreakdown(pieces: readonly SongPiece[], lesson: number | nul
   link(phrases, lesson);
   // を and が are told by the link when it says what the noun is to the verb.
   for (const { block, particle } of phrases) if (block.link?.how && (particle === 'を' || particle === 'が')) block.rows = block.rows.filter((row) => row.patternId !== block.link?.patternId);
-  const blocks = phrases.map((p) => p.block).filter((block, n, all) => all.findIndex((b) => b.text === block.text) === n);
-  return { blocks, order: heads(phrases).some((h) => h !== null) ? englishOrder(phrases) : [] };
+  return phrases.map((p) => p.block).filter((block, n, all) => all.findIndex((b) => b.text === block.text) === n);
 }

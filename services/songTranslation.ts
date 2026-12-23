@@ -13,7 +13,7 @@ import { findCclCandidates, getCclPost, getCclPostBySlug, type CclOptions } from
 import { findLyricsTranslateSongs, getLyricsTranslatePage, getTranslationLinks, songPageUrl } from './lyricstranslate';
 import { SourceError, type SourceErrorCode } from './lyricSources';
 import { loadStarter } from './songStarter';
-import { machineTranslate, machineTranslationAvailability } from '../modules/kanji-translate/src';
+import { machineTranslate, machineTranslationAvailability, machineTranslationModel } from '../modules/kanji-translate/src';
 
 export type FetchSource = 'lyricstranslate' | 'ccl' | 'machine';
 
@@ -155,6 +155,8 @@ const errorStatus = (error: unknown): Exclude<SourceErrorCode, 'not-found'> | 'n
 
 /** The credit stored with a machine translation. */
 export const MACHINE_TITLE = 'Apple Translation';
+/** The same, made by Apple Intelligence: the better one, so it takes the place of one that was not. */
+export const FLUENT_TITLE = 'Apple Intelligence';
 
 /** The English of the song's distinct Japanese lines (repeats share one), by Apple on the device. */
 async function machineAlignment(loaded: Loaded): Promise<Alignment | null> {
@@ -188,8 +190,9 @@ async function tryMachine(loaded: Loaded, songId: number): Promise<TranslationRe
   try {
     const alignment = await machineAlignment(loaded);
     if (!alignment || alignment.matched === 0) return { status: 'unsupported' };
-    await store(songId, 'machine', null, MACHINE_TITLE, alignment);
-    return { status: 'ok', source: 'machine', matched: alignment.matched, total: alignment.total, url: null, title: MACHINE_TITLE };
+    const title = (await machineTranslationModel()) === 'fluent' ? FLUENT_TITLE : MACHINE_TITLE;
+    await store(songId, 'machine', null, title, alignment);
+    return { status: 'ok', source: 'machine', matched: alignment.matched, total: alignment.total, url: null, title };
   } catch {
     return { status: 'unsupported' };
   }
@@ -230,9 +233,11 @@ export async function fetchTranslationForSong(songId: number, choice?: Translati
     const why = unreachable ?? failure;
     const missed: TranslationResult = { status: best ? 'no-match' : why ? errorStatus(why) : 'no-match' };
     if (choice || unreachable || !NOTHING_FOUND.includes(missed.status)) return missed;
-    // Both sites knew nothing of the song. Without any translation yet, Apple's stands in (an earlier one of either kind stays).
+    // Both sites knew nothing of the song. Without any translation yet, Apple's stands in. An earlier one stays, but for one by Apple's older
+    // models where Apple Intelligence can do it again.
     const earlier = await getSongTranslation(songId, { includeStale: true }).catch(() => null);
-    if (earlier) return missed;
+    const better = earlier?.source === 'machine' && earlier.title !== FLUENT_TITLE && (await machineTranslationModel()) === 'fluent';
+    if (earlier && !better) return missed;
     const machine = await tryMachine(loaded, songId);
     return machine.status === 'unsupported' ? missed : machine;
   }

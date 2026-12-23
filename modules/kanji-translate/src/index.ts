@@ -7,6 +7,7 @@ import { requireOptionalNativeModule } from 'expo';
  */
 interface KanjiTranslateModule {
   availability(): Promise<string>;
+  model?(): Promise<string>;
   translate(lines: string[]): Promise<string[]>;
 }
 
@@ -29,6 +30,17 @@ export async function machineTranslationAvailability(): Promise<MachineAvailabil
     return status === 'installed' || status === 'supported' ? status : 'unsupported';
   } catch {
     return 'unsupported';
+  }
+}
+
+/** 'fluent': Apple Intelligence translates (iOS 26.4, a phone that has it). 'standard': Apple's older models. */
+export type MachineModel = 'fluent' | 'standard';
+
+export async function machineTranslationModel(): Promise<MachineModel> {
+  try {
+    return (await native?.model?.()) === 'fluent' ? 'fluent' : 'standard';
+  } catch {
+    return 'standard';
   }
 }
 

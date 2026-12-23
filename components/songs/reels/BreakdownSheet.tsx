@@ -1,12 +1,12 @@
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight, Copy } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { lineBreakdown, type Bit, type BlockPart, type LineBlock } from '@/utils/lineBreakdown';
 import type { SongPiece } from '@/utils/reelsFeed';
 
-import { R, Scrim, Tint } from './palette';
+import { R, Scrim } from './palette';
 import { SHARED } from './shared';
 import { Sheet } from './Sheet';
 
@@ -27,6 +27,7 @@ interface BreakdownSheetProps {
   /** The learner's lesson: grammar past it is new. */
   lesson: number | null;
   onGrammar: (id: string) => void;
+  onCopy: (text: string) => void;
   onClose: () => void;
   bottomInset: number;
   reduceMotion: boolean;
@@ -52,8 +53,6 @@ function Phrase({ parts }: { parts: readonly BlockPart[] }) {
     </View>
   );
 }
-
-const plainText = (bits: readonly Bit[]): string => bits.map((b) => b.text).join(' ');
 
 /** English with the words that a particle says in the grammar's colour. */
 function English({ bits }: { bits: readonly Bit[] }) {
@@ -97,13 +96,13 @@ function Point({ name, meaning, patternId, isNew, onGrammar }: { name: string; m
   );
 }
 
-function Block({ block, onGrammar }: { block: LineBlock; onGrammar: (id: string) => void }) {
+function Block({ block, onGrammar, onCopy }: { block: LineBlock; onGrammar: (id: string) => void; onCopy: (text: string) => void }) {
   const { link } = block;
   return (
     <View style={styles.block}>
-      <View style={styles.left}>
+      <Pressable onPress={() => onCopy(block.text)} accessibilityRole="button" accessibilityLabel={`${block.text}, copy`} style={({ pressed }) => [styles.left, pressed && SHARED.pressed]}>
         <Phrase parts={block.parts} />
-      </View>
+      </Pressable>
       <View style={styles.right}>
         <Text style={[styles.english, styles.head]}>{block.english.length > 0 ? <English bits={block.english} /> : '?'}</Text>
         {link ? <Point name={`→ ${link.to}`} meaning={link.how ?? ''} patternId={link.patternId} isNew={link.isNew} onGrammar={onGrammar} /> : null}
@@ -115,41 +114,40 @@ function Block({ block, onGrammar }: { block: LineBlock; onGrammar: (id: string)
   );
 }
 
+function CopyButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.copy, pressed && SHARED.pressed]}>
+      <Copy size={IconSize.md} color={R.textSecondary} />
+    </Pressable>
+  );
+}
+
 /**
- * How the line works, over the card (docs/songs.md 11.10): the line and its English, the same phrases in the order English
- * has them, then each phrase with what it belongs to and the endings that make it so. What a word means is a tap on the
- * line away, so it is not here.
+ * How the line works, over the card (docs/songs.md 11.10): the line and its English, then each phrase with what it belongs
+ * to and the endings that make it so. What a word means is a tap on the line away, so it is not here. The line, its
+ * English and each phrase (a tap) can be copied.
  */
-export function BreakdownSheet({ pieces, text, translation, machine, credit, lesson, onGrammar, onClose, bottomInset, reduceMotion }: BreakdownSheetProps) {
-  const { blocks, order } = useMemo(() => lineBreakdown(pieces, lesson, translation), [pieces, lesson, translation]);
+export function BreakdownSheet({ pieces, text, translation, machine, credit, lesson, onGrammar, onCopy, onClose, bottomInset, reduceMotion }: BreakdownSheetProps) {
+  const blocks = useMemo(() => lineBreakdown(pieces, lesson, translation), [pieces, lesson, translation]);
   const url = credit?.url;
   return (
-    <Sheet title="Breakdown" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
-        <Text style={styles.line}>{text}</Text>
+    <Sheet title="Breakdown" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion} scrolls>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Spacing.md + bottomInset }}>
+        <View style={styles.top}>
+          <Text style={styles.line}>{text}</Text>
+          <CopyButton label="Copy the line" onPress={() => onCopy(text)} />
+        </View>
         {translation ? (
-          <Text style={styles.translation}>
-            {machine ? <Text style={styles.isNew}>✦ </Text> : null}
-            {translation}
-          </Text>
-        ) : null}
-        {order.length > 0 ? (
-          <View style={styles.order}>
-            <Text style={styles.caption}>In English order</Text>
-            {order.map((clause, n) => (
-              <View key={n} style={styles.clause} accessible accessibilityLabel={clause.map(plainText).join(', ')}>
-                {clause.map((bits, k) => (
-                  <Text key={k} style={[styles.chunk, styles.english]}>
-                    <English bits={bits} />
-                  </Text>
-                ))}
-              </View>
-            ))}
-            <Text style={[styles.caption, styles.second]}>In Japanese order</Text>
+          <View style={styles.top}>
+            <Text style={styles.translation}>
+              {machine ? <Text style={styles.isNew}>✦ </Text> : null}
+              {translation}
+            </Text>
+            <CopyButton label="Copy the translation" onPress={() => onCopy(translation)} />
           </View>
         ) : null}
         {blocks.map((block, n) => (
-          <Block key={n} block={block} onGrammar={onGrammar} />
+          <Block key={n} block={block} onGrammar={onGrammar} onCopy={onCopy} />
         ))}
         {translation && credit ? (
           <Pressable
@@ -169,46 +167,30 @@ export function BreakdownSheet({ pieces, text, translation, machine, credit, les
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingBottom: Spacing.sm,
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  copy: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   line: {
+    flex: 1,
     fontFamily: Fonts.uiBold,
     fontSize: Type.lg,
     lineHeight: 26,
     color: R.text,
   },
   translation: {
-    marginTop: Spacing.xs,
+    flex: 1,
     fontFamily: Fonts.ui,
     fontSize: Type.md,
     lineHeight: 21,
     color: R.textSecondary,
-  },
-  order: {
-    marginTop: Spacing.md,
-  },
-  caption: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-    lineHeight: 16,
-    color: R.textSecondary,
-  },
-  second: {
-    marginTop: Spacing.md,
-  },
-  clause: {
-    marginTop: Spacing.xs,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
-  },
-  chunk: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.sm,
-    overflow: 'hidden',
-    backgroundColor: Tint.chunk,
   },
   block: {
     flexDirection: 'row',

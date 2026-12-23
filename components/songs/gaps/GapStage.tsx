@@ -36,13 +36,15 @@ interface StageProps {
   onTile: (n: number) => void;
   onSense: (n: number) => void;
   onCardGone: () => void;
+  /** The word card held down: its word is copied. */
+  onCopy: (text: string) => void;
   onSkip: () => void;
   onNext: () => void;
   onReplay: () => void;
 }
 
 /** The gaps being played: the current line between its dim neighbours, and under it the choices, the word card or the buttons. */
-export function GapStage({ round, hasVideo, fever, furigana, sweep, flash, shake, slotRefs, reveal, card, reduceMotion, wrongTile, onPick, onTile, onSense, onCardGone, onSkip, onNext, onReplay }: StageProps) {
+export function GapStage({ round, hasVideo, fever, furigana, sweep, flash, shake, slotRefs, reveal, card, reduceMotion, wrongTile, onPick, onTile, onSense, onCardGone, onCopy, onSkip, onNext, onReplay }: StageProps) {
   const window = useWindowDimensions();
   const curChars = round.cur >= 0 ? Array.from(round.song.lines[round.cur]?.text ?? '').length : 0;
   // a long line gets smaller letters and no dim neighbours, so it still fits above the buttons
@@ -117,7 +119,7 @@ export function GapStage({ round, hasVideo, fever, furigana, sweep, flash, shake
         {reveal ? <Choices choices={reveal.choices} reveal={reveal} onPick={onPick} /> : null}
         {showChoices && round.active ? <Choices choices={round.active.choices} reveal={null} onPick={onPick} /> : null}
         {showTask && task ? <TaskPanel task={task} pieces={round.song.lines[cur].pieces} wrong={wrongTile} reduceMotion={reduceMotion} onTile={onTile} onSense={onSense} /> : null}
-        {showCard && card?.piece ? <WordCard piece={card.piece} ok={card.ok} retry={card.retry} line={card.line} onDismiss={onCardGone} /> : null}
+        {showCard && card?.piece ? <WordCard piece={card.piece} ok={card.ok} retry={card.retry} line={card.line} onDismiss={onCardGone} onCopy={onCopy} /> : null}
         {showCard && card && !card.piece && card.line ? <LineCard line={card.line} ok={card.ok} onDismiss={onCardGone} /> : null}
         {hiddenChoices && !showCard ? <Text style={styles.listenHint}>Listen</Text> : null}
         {!hasVideo && round.phase === 'running' ? (

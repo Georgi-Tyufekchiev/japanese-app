@@ -11,7 +11,9 @@ import { pieceChars, reelClip } from '@/utils/reelsPlay';
 import { startSession } from '@/utils/reelsSession';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 jest.mock('expo-haptics', () => ({
+  selectionAsync: jest.fn(() => Promise.resolve()),
   impactAsync: jest.fn(() => Promise.resolve()),
   notificationAsync: jest.fn(() => Promise.resolve()),
   ImpactFeedbackStyle: { Light: 'light' },
@@ -368,8 +370,8 @@ describe('Reels screen', () => {
     const root = await mount({ songId: 1 });
     expect(texts(root)).not.toContain('light');
     await press(root, 'Breakdown');
-    expect(texts(root)).toEqual(expect.arrayContaining(['In English order', 'In Japanese order', 'of', 'star', 'light', '→ ひかり']));
-    expect(all(root, (n) => n.props.accessibilityLabel === 'light, of star')).toHaveLength(1);
+    expect(texts(root)).toEqual(expect.arrayContaining(['of', 'star', 'light', '→ ひかり']));
+    expect(texts(root)).not.toContain('In English order');
     await press(root, 'Close');
     await wait(260);
     expect(texts(root)).not.toContain('In English order');
@@ -1255,6 +1257,31 @@ describe('Reels translation (EN)', () => {
     expect(texts(root)).toEqual(expect.arrayContaining(['Invented English line 0', credit, 'star', 'light']));
     await act(async () => all(root, (n) => n.props.accessibilityRole === 'link')[0].props.onClick(CLICK));
     expect(open).toHaveBeenCalledWith('https://example.test/translation/1');
+  });
+
+  it('copies the line, its translation and a phrase from the breakdown, a word from its panel or by holding it', async () => {
+    const { setStringAsync } = jest.requireMock('expo-clipboard') as { setStringAsync: jest.Mock };
+    translations.getSongTranslation.mockResolvedValue(translationOf([0, 1, 2]));
+    const root = await mount({ songId: 1 });
+    const { line } = dataOf(root)[0];
+    const word = line.pieces.find((p) => p.wordId != null) as (typeof line.pieces)[number];
+    const label = (n: TestInstance) => String(n.props.accessibilityLabel ?? '');
+    const held = all(root, (n) => typeof n.props.onResponderGrant === 'function' && label(n).startsWith(word.surface))[0];
+    await act(async () => held.props.onResponderGrant({ ...CLICK, persist: () => undefined, currentTarget: null, nativeEvent: { pageX: 0, pageY: 0 } }));
+    await wait(600);
+    expect(setStringAsync).toHaveBeenLastCalledWith(word.surface);
+    expect(texts(root)).toContain('Copied');
+    await press(root, 'Breakdown');
+    await press(root, 'Copy the line');
+    expect(setStringAsync).toHaveBeenLastCalledWith(line.text);
+    await press(root, 'Copy the translation');
+    expect(setStringAsync).toHaveBeenLastCalledWith('Invented English line 0');
+    const phrase = all(root, (n) => label(n).endsWith(', copy') && typeof n.props.onClick === 'function')[0];
+    await act(async () => phrase.props.onClick(CLICK));
+    expect(line.text).toContain(setStringAsync.mock.lastCall?.[0]);
+    setStringAsync.mockRejectedValueOnce(new Error('no'));
+    await press(root, 'Copy the line');
+    expect(texts(root)).toContain('Could not copy');
   });
 
   it('a pasted translation has a credit without a link', async () => {

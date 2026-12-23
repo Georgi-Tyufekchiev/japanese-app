@@ -45,6 +45,9 @@ export interface ReelCardProps {
   sweep: Animated.Value | null;
   reduceMotion: boolean;
   onWordPress: (tap: WordTap) => void;
+  /** Held down: a word (by its place in the line) or the translation is copied. */
+  onCopyWord: (index: number) => void;
+  onCopy: (text: string) => void;
   onBackgroundPress: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -115,7 +118,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
     }
   };
   const translationView = translation ? (
-    <Text style={styles.translation} maxFontSizeMultiplier={1.3}>
+    <Text style={styles.translation} maxFontSizeMultiplier={1.3} onLongPress={() => props.onCopy(translation)} suppressHighlighting>
       {machine ? <Text style={styles.machineMark}>✦ </Text> : null}
       {translation}
     </Text>
@@ -147,6 +150,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
             picked={picked}
             lit={answer}
             onWordPress={props.onWordPress}
+            onWordHold={props.onCopyWord}
           />
           {answer ? (
             <View style={styles.answer}>
