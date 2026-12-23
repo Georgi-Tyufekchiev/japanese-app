@@ -3,6 +3,8 @@
 The detail behind [CLAUDE.md](../CLAUDE.md): where each feature's code is, and the rules the code doesn't make obvious.
 Read the item for the area you change before changing it. Numbered items are cited as `rules.md <n>`; keep the numbers.
 
+For word matching, vocabulary levels, examples and song quizzes, check [the Japanese mistake register](japanese-mistakes.md) and add a contrasting regression case when fixing a learner-facing error.
+
 ## Architecture
 
 ### 1. Native code

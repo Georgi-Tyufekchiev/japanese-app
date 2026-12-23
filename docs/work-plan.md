@@ -257,6 +257,11 @@ In order. Each line names its model and effort.
    - a lesson view in Onigi Reader's Study (the lesson's words, notes sentences and grammar on the wide screen); the
      learner keeps it on the phone for now.
 
+### N5 Reels
+
+- **Next on main** — [Q1a + Q2a](reels-n5-plan.md) together. The 2.30.0 baseline still graded two incorrect senses in invented lines. Start in `services/db/__tests__/songBreakdown.integration.test.js` and follow the [mistake register](japanese-mistakes.md). Use a strong reasoning model for the word choice and review. A cheaper coding model can build the independent D1 audit.
+- **Handoff** — The initial experiment showed that changing the selected word before grading can repair both answers while keeping questions available. The interrupted implementation is not part of this documentation change. Reproduce the baseline and verify the full path, including practice logging and cached songs. Keep later status updates here.
+
 ## 4. Not yet checked by hand
 
 The items are in `docs/testing-checklist.md`; this is what has never been seen at all.
