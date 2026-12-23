@@ -12,7 +12,7 @@ Based on main at `a0698a9` (PRs #13–17) plus the N5 lookup and song fixes. Rec
 | `7f33597`, `fb10fcd` | Rebuilt dictionary and derived data | Installed dictionary upgrade, saved history and the next review batch |
 | `a0698a9` | U2 album picker, one-time cues and Met/Recognised | First launch and returning learners on iPhone |
 
-**Order** — Continue with D4b while D4a awaits dictionary sources. Finish D4a when sources are available. V1 and U2 phone checks can proceed independently. Continue P1 and measure P2. Each step should leave a focused diff and a short handoff with observed results. Use the existing checks in CLAUDE.md. Keep generated reports and private lyrics local.
+**Next session** — Use the [Claude handoff](claude-reels.md) for Q3 and D5. The owner handles D4a locally. [Phone checks and startup measurements](reels-phone-plan.md) can proceed independently. Keep generated reports and private lyrics local.
 
 ## D4 · Close the gap after the rebuild
 
@@ -29,23 +29,23 @@ WHERE sw.sentence_id IN (10917230, 413427);
 
 The review list now rejects this pair. The shared example query excludes it before ranking. Integration tests cover the query, the rebuild correction to the complete ごはん (ご飯, 127059000) and both kanji and kana half-hour controls. The current bundled database still contains the bad pair, so the raw audit should fail.
 
-1. With dictionary sources available, save a copy of the old database. Regenerate Tatoeba links with `npm run tatoeba:link` for `LINK_RULES` 2 before `npm run db:build`. Use `npm run db:diff -- <old.db> assets/dict.db` to compare builds and refresh derived files per the build instructions.
+1. With dictionary sources available, save a copy of the old database. Regenerate Tatoeba links with `npm run tatoeba:link` for `LINK_RULES` 3 before `npm run db:build`. Use `npm run db:diff -- <old.db> assets/dict.db` to compare builds and refresh derived files per the build instructions.
 2. Repeat the SQL above. Verify the wrong link is absent, any rice link spans the whole word and ８時半 survives. Review replacement examples for 半.
 3. Run `node scripts/auditN5.js` and the integration tests. Require zero confirmed wrong pairs before shipping the new database.
 
-**D4b · Word review next.** [Five sentence links reviewed](n5-link-review.md), three valid and two unresolved. The 27 remaining word-level flags cover 26 word IDs, including 19 homograph flags, six register flags and two missing examples. Check 御飯 and 零 against existing spelling variants before adding anything. Finish with counts of confirmed, valid, unresolved and unexamined cases.
+**D4b · Reviewed.** [Five sentence links](n5-link-review.md) yielded three valid and two unresolved decisions. [27 word flags](n5-word-review.md) covered 26 IDs. D5 tracks the remaining evidence needs.
 
 **D4c · Compare rebuilds.** Save each report with `node scripts/auditN5.js --json <file>`. Run `node scripts/diffN5Links.js before.json after.json` to list new sentence flags by reason, word ID, sentence ID and surface. The comparison skips reviewed valid examples. Always check the audit exit status separately, since a previously reported wrong pair can still be present.
 
 ## P1 · Stop teaching fragments as words
 
-The first row is fixed in song imports. Format 7 refreshes older songs on load. The import tests cover timing and the existing 20 quiz seeds. Next, inspect the conditional form separately before changing glosses.
+All three cases have song import tests. Format 8 refreshes older songs on load. The timing tests cover formats 5–7. Q3 extends the original 20-seed comparison to the new cases.
 
-| Boundary to investigate | Contrasts to test |
+| Imported line | Contrasts to test |
 |---|---|
-| このままいる (fixed in songs) | このままでいる, ここにいる and お金がいる |
-| このままいれたら | このままでいれたら and 箱に入れたら |
-| あとは任せた | あとは任せる and 雨のあとは晴れ |
+| このままいる | このままでいる, ここにいる and お金がいる |
+| このままいれたら | Unresolved without context. Compare このままでいれたら, これをこのままいれたら and 箱に入れたら |
+| あとは任せた | “The rest” in あとは任せる and “after” in 雨のあとは晴れ |
 
 Trace the shared breakdown, song corrections, word panel, graded choice and saved ID. A missing particle or colloquial form can leave more than one defensible answer. Preserve ambiguity when necessary. Use invented lines for tests. Require a second example outside the development set. Replay the existing 20 seeds and check actual wrong feedback, questions retained, skipped targets and practice logging. Keep ordinary grammar, reading and Reader tests green. If the shared parser changes, follow the evaluation and relinking steps in [rules.md](rules.md) before the next dictionary build.
 

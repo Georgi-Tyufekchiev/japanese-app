@@ -10,7 +10,7 @@
 
 Use [the next iPhone builds](reels-next.md) for active tasks. The original implementation notes below remain as regression references.
 
-> Read the N5 Reels handoff in docs/work-plan.md and docs/reels-next.md. Start with the first unfinished task, currently D4b. Reproduce it against the current dictionary, protect the contrasting example and record the tests and next step. Keep the change limited to one task.
+> Read docs/claude-reels.md and the N5 Reels section in docs/work-plan.md. Start with Q3 if still open. Leave the local dictionary rebuild to the owner.
 
 ## First release and data repairs
 
