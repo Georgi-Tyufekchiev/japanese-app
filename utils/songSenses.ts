@@ -153,9 +153,6 @@ const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
   ちらちら: ({ ahead, noun }) => (/雪|花|舞/.test(ahead + noun) ? 0 : 3),
   じりじり: ({ ahead }) => (/焦|焼|太陽/.test(ahead) ? 2 : 0),
   上げる: ({ piece, noun }) => (KANA.test(piece.text) && !has('手 声 顔 腕 音 温度 速度 テンション スピード ボリューム', noun) ? 4 : undefined),
-  // the dictionary database keeps six meanings a word; these are its later ones
-  掛ける: ({ noun }) => (has('魔法 呪文 呪い おまじない', noun) ? '=to put (a spell) on' : noun === '電話' ? 3 : has('時間 命', noun) ? 4 : noun === '眼鏡' ? 2 : undefined),
-  掛かる: ({ noun }) => (has('魔法 呪文 呪い おまじない', noun) ? '=to come under (a spell)' : has('虹 橋 月 霧 雲 靄 カーテン', noun) ? 1 : undefined),
   出る: ({ noun }) => (has('涙 ナミダ 元気 声 勇気 月 星 太陽 虹 答え 言葉 芽', noun) ? 4 : undefined),
   出す: ({ noun }) => (has('勇気 元気 力 答え', noun) ? 1 : noun === '声' ? 5 : undefined),
   向かう: ({ link }) => (link === 'へ' || link === 'へと' || link === 'と' ? 1 : undefined),
@@ -237,7 +234,7 @@ export function sungMeaning(pieces: readonly Piece[], i: number): { text: string
   return text ? { text, settled: pick !== undefined } : null;
 }
 
-function meaningAt(word: Word, pick: Pick): string {
+export function meaningAt(word: Word, pick: Pick): string {
   if (typeof pick === 'string') {
     const sense = word.senses.find((s) => s.glosses.some((g) => g.startsWith(pick)));
     if (sense) {

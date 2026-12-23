@@ -140,7 +140,7 @@ export function markReviewed(session: FeedSession, wordId: number, at: number): 
  * that is not a question gives the session back unchanged.
  */
 export function scheduleReturn(session: FeedSession, at: number, card: FeedCard, rand: () => number): FeedSession {
-  if (card.type === 'line') return session;
+  if (card.type === 'line' || !quizUsable(card)) return session;
   const again: FeedCard = { ...card, choices: shuffle(card.choices, rand) };
   return withCardAt(session, returnSlot(at, rand), again);
 }

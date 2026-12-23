@@ -234,6 +234,11 @@ What has never been checked at all is listed in work-plan.md section 4.
       (furigana, English with ✦ when the AI wrote it, the link to the video, the words, Grammar in this line).
 - [ ] On the line page a grammar chip opens the short card; a word opens its page.
 - [ ] Breakdown: a pattern link opens the short card first.
+- [ ] Reels after the update: a song added before it still opens at the timing you set, and its words still tap.
+- [ ] A new song: a word the line leaves open (いる, きり, "-th") shows its meaning but is never asked.
+- [ ] Such a word with two possible words: the panel says "Which word?", Save waits until one is chosen, and that one is saved.
+      A double tap opens the panel. Save all leaves it out. Undo takes back only what was added.
+- [ ] VoiceOver reads the rows of "Which word?" as a choice, with the meaning.
 - [ ] A saved line from a song (Apple Music) opens the song on music.apple.com.
 
 **My words, known words, lists, import**

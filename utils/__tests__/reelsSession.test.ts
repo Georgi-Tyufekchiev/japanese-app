@@ -258,3 +258,21 @@ describe('card memory in the session', () => {
     });
   });
 });
+
+describe('a doubtful question', () => {
+  const doubtful: SongPiece = { ...piece(1), uncertain: true };
+  const card: FeedCard = { type: 'quiz', kind: 'hear', slug: '1', line: song('1', 3).lines[0], answerPiece: doubtful, choices: [doubtful, piece(3), piece(5)], key: '1:0' };
+  const session = () => ({ ...startSession([song('1', 20)], inputs, 1), cards: [card] });
+
+  it('asked another way is the plain line', () => {
+    const next = replaceHearing(session(), 0, new Set(['1']), () => false, mulberry32(1));
+    expect(next.cards[0].type).toBe('line');
+  });
+
+  it('does not come back', () => {
+    const s = session();
+    expect(scheduleReturn(s, 0, card, mulberry32(1))).toBe(s);
+    const clear: FeedCard = { ...card, answerPiece: piece(1), choices: [piece(1), piece(3), piece(5)] };
+    expect(scheduleReturn(s, 0, clear, mulberry32(1)).cards).toHaveLength(2);
+  });
+});

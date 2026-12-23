@@ -266,3 +266,402 @@ describeIfBuilt('a song line broken down', () => {
     expect(await gloss('私の本', 'の')).toMatch(/'s/);
   });
 });
+
+// いる, かける and かかる as the words around them say (utils/songContext.ts). A doubtful word is shown, never graded.
+describeIfBuilt('the word the line says it is', () => {
+  const { getSongLyrics } = require('../../lrclib');
+  const songImport = require('../songImport');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  let next = 5000;
+  const pieceAt = async (text, surface) => {
+    getSongLyrics.mockResolvedValue({ id: ++next, title: 'Invented', artist: 'Nobody', durationSec: 60, synced: `[00:01.00]${text}`, plain: null });
+    const song = await songImport.loadReelSong(await songImport.importSong(next, new Date(2026, 11, 22)));
+    return song.lines[0].pieces.find((p) => p.surface === surface);
+  };
+
+  const IRU = 157798099;
+  const NEEDED = 154664000;
+  const KAKERU = 120761000;
+  const BRIDGE = 220896099;
+  const BET = 144484000;
+  const DASH = 124472000;
+  const KAKARU = 120759000;
+  const ILL = 160950099;
+  const SPAN = 119311000;
+
+  it.each([
+    // [line, surface, word id, gloss start, uncertain]
+    // いる: after a て-form, まま, ずに, an adverb, or で/に/と/へ; a living subject; a thing that is needed
+    ['そばにいる', 'いる', IRU, 'to be (of animate', false],
+    ['二人でいれば', 'いれば', IRU, 'to be (of animate', false],
+    ['君といる', 'いる', IRU, 'to be (of animate', false],
+    ['ずっといる', 'いる', IRU, 'to be (of animate', false],
+    ['猫がいる', 'いる', IRU, 'to be (of animate', false],
+    ['君がいる', 'いる', IRU, 'to be (of animate', false],
+    ['子供たちがいる', 'いる', IRU, 'to be (of animate', false],
+    ['鈴木さんがいる', 'いる', IRU, 'to be (of animate', false],
+    ['誰かいる', 'いる', IRU, 'to be (of animate', false],
+    ['お金がいる', 'いる', NEEDED, 'to be needed', false],
+    ['お金がいれば', 'いれば', NEEDED, 'to be needed', false],
+    ['お金がもっといる', 'いる', NEEDED, 'to be needed', false],
+    ['パスポートがいる', 'いる', NEEDED, 'to be needed', false],
+    ['お金はいらない', 'いらない', NEEDED, 'to be needed', false],
+    ['雨がいる', 'いる', IRU, 'to be (of animate', true],
+    ['いるよ', 'いる', IRU, 'to be (of animate', true],
+    ['いれる', 'いれる', 146561000, 'to put', true],
+    ['歩いている', '歩いている', 151432000, 'to walk', false],
+    ['走っている', '走っている', 140254000, 'to run', false],
+    // かける: what is done it to says which
+    ['橋をかける', 'かける', BRIDGE, 'to suspend between', false],
+    ['虹をかけた', 'かけた', BRIDGE, 'to suspend between', false],
+    ['電話をかける', 'かける', KAKERU, 'to make (a call)', false],
+    ['電話をかけた', 'かけた', KAKERU, 'to make (a call)', false],
+    ['電話かけて', 'かけて', KAKERU, 'to make (a call)', false],
+    ['友達に電話をかける', 'かける', KAKERU, 'to make (a call)', false],
+    ['電話を友達にかけた', 'かけた', KAKERU, 'to make (a call)', false],
+    ['眼鏡をかけた', 'かけた', KAKERU, 'to put on (glasses', false],
+    ['時間をかけて', 'かけて', KAKERU, 'to spend', false],
+    ['命をかける', 'かける', BET, 'to wager', false],
+    ['魔法をかけた', 'かけた', KAKERU, 'to put (a spell) on', false],
+    ['塩をかけて', 'かけて', KAKERU, 'to pour', false],
+    ['布団をかける', 'かける', KAKERU, 'to put on (e.g. a blanket)', false],
+    ['服をかける', 'かける', KAKERU, 'to hang up', false],
+    ['絵を壁にかけた', 'かけた', KAKERU, 'to hang up', false],
+    ['鍵をかけて', 'かけて', KAKERU, 'to lock', true],
+    ['声をかけた', 'かけた', KAKERU, 'to call out (to)', true],
+    ['迷惑をかける', 'かける', KAKERU, 'to cause', true],
+    ['音楽をかける', 'かける', KAKERU, 'to turn on', true],
+    ['腰をかける', 'かける', KAKERU, 'to sit down', true],
+    ['空をかける', 'かける', DASH, 'to run', true],
+    ['いすにかけてください', 'かけてください', KAKERU, 'to sit down', true],
+    ['ソファーにかけた', 'かけた', KAKERU, 'to sit down', true],
+    ['君にかける', 'かける', KAKERU, 'to hang up', true],
+    ['橋を駆けた', '駆けた', DASH, 'to run', false],
+    ['橋を架ける', '架ける', BRIDGE, 'to suspend between', false],
+    ['橋を掛ける', '掛ける', KAKERU, 'to hang up', true],
+    // かかる
+    ['風邪にかかった', 'かかった', ILL, 'to contract', false],
+    ['病気にかかる', 'かかる', ILL, 'to contract', false],
+    ['魔法にかかった', 'かかった', KAKARU, 'to come under (a spell)', false],
+    ['時間がかかる', 'かかる', KAKARU, 'to take', false],
+    ['時間がかかった', 'かかった', KAKARU, 'to take', false],
+    ['三分かかった', 'かかった', KAKARU, 'to take', false],
+    ['お金が結構かかる', 'かかる', KAKARU, 'to take', false],
+    ['橋がかかる', 'かかる', SPAN, 'to span', false],
+    ['月がかかる', 'かかる', KAKARU, 'to hang', false],
+    ['エンジンがかかった', 'かかった', KAKARU, 'to start', false],
+    ['電話がかかってきた', 'かかってきた', KAKARU, 'to come in', true],
+    ['鍵がかかった', 'かかった', KAKARU, 'to be locked', true],
+    ['かかってこい', 'かかってこい', KAKARU, 'to take', true],
+    ['君にかかっている', 'かかっている', KAKARU, 'to take', true],
+    // ある, and a word in kana with a real rival
+    ['本がある', 'ある', 129640000, 'to be; to exist', false],
+    ['そこにある', 'ある', 129640000, 'to be; to exist', false],
+    ['君にあった', 'あった', 129640000, 'to be; to exist', true],
+    ['あめが降っている', 'あめ', 117190000, 'rain', false],
+    // a living thing by its last kanji; 子 in the name of a thing is not one
+    ['小鳥がいる', 'いる', IRU, 'to be (of animate', false],
+    ['黒猫がいる', 'いる', IRU, 'to be (of animate', false],
+    ['野良犬がいる', 'いる', IRU, 'to be (of animate', false],
+    ['迷子がいる', 'いる', IRU, 'to be (of animate', false],
+    ['椅子がいる', 'いる', IRU, 'to be (of animate', true],
+    ['帽子がいる', 'いる', IRU, 'to be (of animate', true],
+    // かける where a set phrase of another verb would take over
+    ['壁に絵をかけた', 'かけた', KAKERU, 'to hang up', false],
+    ['絵をかける', 'かける', KAKERU, 'to hang up', true],
+    // ある is never 会う; あった is, after a person or with no noun
+    ['きちんとあるの', 'ある', 129640000, 'to be; to exist', false],
+    ['奇跡ってあると', 'ある', 129640000, 'to be; to exist', false],
+    ['きっとある', 'ある', 129640000, 'to be; to exist', false],
+    ['いいことあった', 'あった', 129640000, 'to be; to exist', false],
+    ['夢ってあって', 'あって', 129640000, 'to be; to exist', false],
+    ['君とあった', 'あった', 129640000, 'to be; to exist', true],
+    ['あった', 'あった', 129640000, 'to be; to exist', true],
+    // いられる is いる
+    ['友達じゃいられない', 'いられない', IRU, 'to be (of animate', false],
+    ['いられる場所', 'いられる', IRU, 'to be (of animate', false],
+    ['休まずにいれる', 'いれる', IRU, 'to be', false],
+    // あれ "that", not "be!"
+    ['あれは夢だ', 'あれ', 100058099, 'that', false],
+    ['あれが星だ', 'あれ', 100058099, 'that', false],
+    ['あれもいい', 'あれ', 100058099, 'that', false],
+    ['あれを見て', 'あれ', 100058099, 'that', false],
+    ['あれですか', 'あれ', 100058099, 'that', false],
+    ['僕はあれを見た', 'あれ', 100058099, 'that', false],
+    ['あればいい', 'あれば', 129640000, 'to be; to exist', false],
+    ['光あれ', 'あれ', 129640000, 'to be; to exist', false],
+    // the learner's plan
+    ['橋をかける', 'かける', BRIDGE, 'to suspend between', false],
+  ])('%s: %s is %s "%s" (doubt %s)', async (text, surface, id, gloss, uncertain) => {
+    const piece = await pieceAt(text, surface);
+    expect({ id: piece?.wordId, gloss: piece?.gloss?.slice(0, gloss.length), uncertain: !!piece?.uncertain }).toEqual({ id, gloss, uncertain });
+    // the word, its reading and its meanings are one entry's
+    const row = await mockDb.getFirstAsync('SELECT reading, senses FROM words WHERE id = ?', piece.wordId);
+    if (piece.reading && !piece.form) expect(piece.reading).toBe(row.reading);
+    const glosses = JSON.parse(row.senses).flatMap((s) => s.glosses);
+    if (!/^to (?:put \(a spell|come under|lock|call out|cause|turn on|sit down|come in|be locked)/.test(piece.gloss)) expect(glosses.some((g) => g.startsWith(gloss.split(';')[0]))).toBe(true);
+    for (const option of piece.options ?? []) expect(await mockDb.getFirstAsync('SELECT 1 AS n FROM words WHERE id = ?', option.wordId)).toBeTruthy();
+    if (piece.options) expect(piece.options[0].wordId).toBe(piece.wordId);
+  });
+
+  it.each([
+    ['壁に絵をかけた', null],
+    ['絵をかける', null],
+    ['絵を描く', '絵を描く'],
+    ['手に入れる', '手に入れる'],
+    ['穴が空いた', '穴が空く'],
+  ])('%s: the set phrase is %s', async (text, phrase) => {
+    getSongLyrics.mockResolvedValue({ id: ++next, title: 'Invented', artist: 'Nobody', durationSec: 60, synced: `[00:01.00]${text}`, plain: null });
+    const song = await songImport.loadReelSong(await songImport.importSong(next, new Date(2026, 11, 22)));
+    const found = song.lines[0].pieces.find((p) => p.phrase)?.phrase;
+    expect(found ? found.base.map((b) => b.text).join('') : null).toBe(phrase);
+  });
+});
+
+// あめ, 段々, かぎ, and the dates, durations and counters a number says (utils/songNumbers.ts).
+describeIfBuilt('the word the things around say, and how a number is read', () => {
+  const { getSongLyrics } = require('../../lrclib');
+  const songImport = require('../songImport');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  let next = 9000;
+  const lineOf = async (text) => {
+    getSongLyrics.mockResolvedValue({ id: ++next, title: 'Invented', artist: 'Nobody', durationSec: 60, synced: `[00:01.00]${text}`, plain: null });
+    const song = await songImport.loadReelSong(await songImport.importSong(next, new Date(2026, 11, 22)));
+    return song.lines[0].pieces;
+  };
+
+  const RAIN = 117190000;
+  const CANDY = 115352099;
+  const SLOWLY = 159735000;
+  const KEY = 126049000;
+  const HOOK = 163296099;
+  const TSUITACHI = 222504001;
+  const ICHINICHI = 157626000;
+  const FUTSUKA = 146290001;
+  const MIKKA = 130133001;
+  const ITSUKA = 126857001;
+  const TOOKA = 133500001;
+  const HATSUKA = 160085001;
+  const JUPPUN = 133507001;
+  const ENOUGH = 133508000;
+  const AFTER = 214763000;
+  const BEFORE = 139258000;
+
+  it.each([
+    // [line, surface, word id, reading, gloss start, uncertain]
+    ['あめが降っている', 'あめ', RAIN, null, 'rain', false],
+    ['あめがやんだ', 'あめ', RAIN, null, 'rain', false],
+    ['あめに濡れた', 'あめ', RAIN, null, 'rain', false],
+    ['あめの音', 'あめ', RAIN, null, 'rain', false],
+    ['冷たいあめ', 'あめ', RAIN, null, 'rain', false],
+    ['あめを食べた', 'あめ', CANDY, null, '(hard) candy', false],
+    ['あめをなめる', 'あめ', CANDY, null, '(hard) candy', false],
+    ['甘いあめ', 'あめ', CANDY, null, '(hard) candy', false],
+    ['あめの味', 'あめ', CANDY, null, '(hard) candy', false],
+    ['あめを見た', 'あめ', RAIN, null, 'rain', true],
+    ['段々暗くなった', '段々', SLOWLY, 'だんだん', 'gradually', false],
+    ['段々と寒くなる', '段々', SLOWLY, 'だんだん', 'gradually', false],
+    ['段々を上る', '段々', SLOWLY, 'だんだん', 'steps', false],
+    ['段々に座る', '段々', SLOWLY, 'だんだん', 'gradually', false],
+    ['段々の畑', '段々', SLOWLY, 'だんだん', 'steps', false],
+    ['だんだん寒くなる', 'だんだん', SLOWLY, null, 'gradually', false],
+    ['かぎに服をかける', 'かぎ', HOOK, null, 'hook', false],
+    ['かぎにコートをかけた', 'かぎ', HOOK, null, 'hook', false],
+    ['かぎをかけた', 'かぎ', KEY, null, 'lock', false],
+    ['家のかぎをなくした', 'かぎ', KEY, null, 'key', false],
+    ['今日は一月一日です', '一日', TSUITACHI, 'ついたち', 'first day', false],
+    ['毎月一日に', '一日', TSUITACHI, 'ついたち', 'first day', false],
+    ['４月１日', '１日', TSUITACHI, 'ついたち', 'first day', false],
+    ['4月1日に会う', '1日', TSUITACHI, 'ついたち', 'first day', false],
+    ['一日歩いた', '一日', ICHINICHI, 'いちにち', 'one day', false],
+    ['1日歩いた', '1日', ICHINICHI, 'いちにち', 'one day', false],
+    ['一日中雨だった', '一日中', 116550000, 'いちにちじゅう', 'all day', false],
+    ['1日中雨だった', '1日中', 116550000, 'いちにちじゅう', 'all day', false],
+    ['三月二日', '二日', FUTSUKA, 'ふつか', '2nd day', false],
+    ['二日に会う', '二日', FUTSUKA, 'ふつか', '2nd day', false],
+    ['二日の朝', '二日', FUTSUKA, 'ふつか', '2nd day', false],
+    ['二日後に', '二日', FUTSUKA, 'ふつか', 'two days', false],
+    ['2日後', '2日', FUTSUKA, 'ふつか', 'two days', false],
+    ['三日間', '三日', MIKKA, 'みっか', 'three days', false],
+    ['五日かかる', '五日', ITSUKA, 'いつか', 'five days', false],
+    ['十日ぶり', '十日', TOOKA, 'とおか', 'ten days', false],
+    ['二十日ほど', '二十日', HATSUKA, 'はつか', '20 days', false],
+    ['二日も待った', '二日', FUTSUKA, 'ふつか', 'two days', false],
+    ['二日目', '二日', FUTSUKA, 'ふつか', 'two days', false],
+    ['二日が過ぎた', '二日', FUTSUKA, 'ふつか', '2nd day', true],
+    ['十分かかる', '十分', JUPPUN, 'じゅっぷん', 'ten minutes', false],
+    ['駅まで十分かかる', '十分', JUPPUN, 'じゅっぷん', 'ten minutes', false],
+    ['十分待った', '十分', JUPPUN, 'じゅっぷん', 'ten minutes', false],
+    ['九時十分', '十分', JUPPUN, 'じゅっぷん', 'ten minutes', false],
+    ['駅から十分', '十分', JUPPUN, 'じゅっぷん', 'ten minutes', false],
+    ['10分後', '10分', JUPPUN, 'じゅっぷん', 'ten minutes', false],
+    ['十分だ', '十分だ', ENOUGH, 'じゅうぶんだ', 'enough', false],
+    ['十分な時間', '十分な', ENOUGH, 'じゅうぶんな', 'enough', false],
+    ['もう十分', '十分', ENOUGH, 'じゅうぶん', 'enough', false],
+    ['十分すぎる', '十分すぎる', ENOUGH, 'じゅうぶんすぎる', 'enough', false],
+    ['十分', '十分', ENOUGH, 'じゅうぶん', 'enough', true],
+    ['三分の一', '三分', 130157000, 'さんぶん', 'trisection', false],
+    ['三分待つ', '三分', 181404001, 'さんぷん', 'three minutes', false],
+    ['3分かかる', '3分', 181404001, 'さんぷん', 'three minutes', false],
+    ['一分後', '一分', 116629001, 'いっぷん', 'one minute', false],
+    ['一分の隙', '一分', 116627000, 'いちぶ', 'one tenth', false],
+    ['二分かかる', '二分', 221918001, 'にふん', 'two minutes', false],
+    ['四分待つ', '四分', 286321800, 'よんぷん', 'four minutes', false],
+    ['五分後', '五分', 203935001, 'ごふん', 'five minutes', false],
+    ['六分かかる', '六分', 205615000, 'ろっぷん', 'six minutes', false],
+    ['八分待った', '八分', 203858000, 'はっぷん', 'eight minutes', false],
+    ['五分後', '後', AFTER, 'ご', 'after', false],
+    ['三日後', '後', AFTER, 'ご', 'after', false],
+    ['一年後', '後', AFTER, 'ご', 'after', false],
+    ['三時間後', '後', AFTER, 'ご', 'after', false],
+    ['三日前', '前', BEFORE, 'まえ', 'before', false],
+    ['五分前', '前', BEFORE, 'まえ', 'before', false],
+    ['三回目', '目', 160489000, 'め', '-th (ordinal)', true],
+    ['一人目', '目', 160489000, 'め', '-th (ordinal)', true],
+    ['三度目', '目', 160489000, 'め', '-th (ordinal)', true],
+    ['3番目', '番目', 148241000, 'ばんめ', 'the nth', false],
+    ['九時半', '時半', 165848000, 'じはん', 'half', false],
+    ['絵をかく', 'かく', 134395000, null, 'to draw', false],
+    ['図をかいた', 'かいた', 134395000, null, 'to draw', false],
+    ['漫画をかいている', 'かいている', 134395000, null, 'to draw', false],
+    ['似顔絵をかいた', 'かいた', 134395000, null, 'to draw', false],
+    ['字をかく', 'かく', 134395000, null, 'to write', false],
+    ['手紙をかいた', 'かいた', 134395000, null, 'to write', false],
+    ['名前をかく', 'かく', 134395000, null, 'to write', false],
+    ['日記をかいた', 'かいた', 134395000, null, 'to write', false],
+    ['汗をかく', 'かく', 139997099, null, 'to perspire', false],
+    ['汗をたくさんかいた', 'かいた', 139997099, null, 'to perspire', false],
+    ['頭をかく', 'かく', 139997099, null, 'to scratch', false],
+    ['背中をかいた', 'かいた', 139997099, null, 'to scratch', false],
+    ['いびきをかく', 'かく', 139997099, null, 'to scratch', true],
+    ['何かをかく', 'かく', 139997099, null, 'to scratch', true],
+    ['あと三分だけ', 'あと', 126932000, null, 'more', false],
+    ['あと少し', 'あと', 126932000, null, 'more', false],
+    ['あと一歩', 'あと', 126932000, null, 'more', false],
+    ['あとちょっと', 'あと', 126932000, null, 'more', false],
+    ['あともう少し', 'あと', 126932000, null, 'more', false],
+    ['後少し', '後', 126932000, 'あと', 'more', false],
+    ['後三日', '後', 126932000, 'あと', 'more', false],
+    ['あとで行く', 'あと', 126932000, null, 'behind', false],
+    ['ひとりきり', 'きり', 138380000, null, 'just; only', false],
+    ['あれきり', 'きり', 138380000, null, 'just; only', false],
+    ['あれきり', 'あれ', 100058099, null, 'that', false],
+  ])('%s: %s is %s %s "%s" (doubt %s)', async (text, surface, id, reading, gloss, uncertain) => {
+    const pieces = await lineOf(text);
+    const piece = pieces.find((p) => p.surface === surface);
+    expect([piece?.wordId, piece?.reading, piece?.gloss?.slice(0, gloss.length).toLowerCase(), !!piece?.uncertain]).toEqual([id, reading, gloss.toLowerCase(), uncertain]);
+  });
+
+  it.each([
+    ['百回', 'ひゃっ|かい'],
+    ['100回', '100|かい'],
+    ['八百', 'はっ|ぴゃく'],
+    ['六百', 'ろっ|ぴゃく'],
+    ['八千', 'はっ|せん'],
+    ['三百円', 'さんびゃく|えん'],
+    ['三千', 'さんぜん'],
+    ['六匹', 'ろっ|ぴき'],
+    ['三匹', 'さん|びき'],
+    ['一匹', 'いっぴき'],
+    ['3本', '3|ぼん'],
+    ['十回', 'じっかい'],
+    ['四時', 'よじ'],
+    ['七時に起きる', 'しちじ|に|おきる'],
+    ['九時半', 'く|じはん'],
+    ['3時', '3|じ'],
+    ['四人', 'よにん'],
+    ['四月', 'しがつ'],
+    ['九月', 'くがつ'],
+    ['4月', '4|がつ'],
+    ['15分', '15|ふん'],
+    ['一人', 'ひとり'],
+    ['二人', 'ふたり'],
+    ['二十歳', 'はたち'],
+    ['三日月', 'みかづき'],
+    ['一番', 'いちばん'],
+    ['一緒', 'いっしょ'],
+  ])('%s is read %s', async (text, said) => {
+    const pieces = await lineOf(text);
+    expect(pieces.map((p) => p.reading ?? p.surface).join('|')).toBe(said);
+  });
+});
+
+describeIfBuilt('a text that is another word’s own headword', () => {
+  const { breakDownTexts } = require('../breakdown');
+  const { withHeadwords } = require('../songWords');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  it.each([
+    ['段々', 159735000],
+    ['身体', 140914000],
+    ['香', 158982000],
+  ])('%s is %s', async (text, id) => {
+    const [{ pieces }] = await breakDownTexts([text]);
+    const [out] = await withHeadwords([pieces]);
+    expect(out[0].match.word.id).toBe(id);
+  });
+});
+
+// 要る has no potential in use: a kana いれる is いる said casually, or 入れる, and never saved as 要る.
+describeIfBuilt('a kana いれる', () => {
+  const { breakDownTexts } = require('../breakdown');
+  const { correctedPieces } = require('../songWords');
+  const { toSongPieces } = require('../songImport');
+  const { settleContext } = require('../../../utils/songContext');
+  const { newWordIds } = require('../../../utils/reelsView');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  const IRU = 157798099;
+  const PUT = 146561000;
+  const NEEDED = 154664000;
+  const lineOf = async (text) => toSongPieces((await correctedPieces(await breakDownTexts([text])))[0]);
+
+  it.each([
+    // [line, surface, word id, options]
+    ['休まずにいれる', 'いれる', IRU, undefined],
+    ['君といれる', 'いれる', IRU, undefined],
+    ['このままでいれたら', 'いれたら', IRU, undefined],
+    ['友達でいれたら', 'いれたら', IRU, undefined],
+    ['泣かないでいれる', 'いれる', IRU, undefined],
+    ['子供じゃいれない', 'いれない', IRU, undefined],
+    ['死んでもいれる', 'いれる', IRU, undefined],
+    ['塩をいれる', 'いれる', PUT, undefined],
+    ['手にいれる', 'いれる', PUT, undefined],
+    ['ポケットにいれた', 'いれた', PUT, undefined],
+    ['お茶をいれた', 'いれた', PUT, undefined],
+    ['お茶をお湯でいれる', 'いれる', PUT, undefined],
+    ['力をいれて', 'いれて', PUT, undefined],
+    ['ここにいれる', 'いれる', PUT, [PUT, IRU]],
+    ['そばにいれたら', 'いれたら', PUT, [PUT, IRU]],
+    ['一緒にいれる', 'いれる', PUT, [PUT, IRU]],
+    ['いれない', 'いれない', PUT, [PUT, IRU]],
+    ['いれば', 'いれば', IRU, [IRU, NEEDED]],
+  ])('%s: %s is %s', async (text, surface, id, options) => {
+    const piece = (await lineOf(text)).find((p) => p.surface === surface);
+    expect([piece.wordId, !!piece.uncertain, piece.options?.map((o) => o.wordId)]).toEqual([id, !!options, options]);
+  });
+
+  it('a doubtful word whose meant word is not offered has no word to save', async () => {
+    // without the dictionary's いる (`correctedPieces` adds it)
+    const [{ pieces }] = await breakDownTexts(['休まずにいれる']);
+    const made = toSongPieces(settleContext(pieces));
+    const piece = made.find((p) => p.surface === 'いれる');
+    expect(piece).toMatchObject({ kind: 'word', wordId: null, gloss: null, uncertain: true });
+    expect([piece.options, piece.base, piece.form]).toEqual([undefined, undefined, undefined]);
+    expect(newWordIds({ pieces: made }, () => undefined)).not.toContain(NEEDED);
+  });
+});

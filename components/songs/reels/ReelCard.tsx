@@ -117,7 +117,8 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
   const status = lineStatus(card.line, knowledge);
   const parts = statusParts(status);
   // Every word known, and no question behind it: the English waits a moment (docs/songs.md 13.8).
-  const late = !answer && status.newWords === 0 && status.savedWords === 0;
+  // a doubtful word is not one the learner knows: its English shows at once
+  const late = !answer && status.newWords === 0 && status.savedWords === 0 && !card.line.pieces.some((p) => p.uncertain);
   const name = `${song.artist ? `${song.artist} · ` : ''}${songTitleOnly(song.artist, song.title)}`;
   const spoken = `${card.line.text}. ${meet ? `${meet.surface}, ${glossLabel(meet.gloss)}. ` : ''}${translation ? `${machine ? 'Machine translation: ' : ''}${translation}. ` : ''}${name}. ${parts.map((p) => p.text).join(', ')}`;
   // Where things are: the room left for the cover, the top of the words, and the height of the caption under them.

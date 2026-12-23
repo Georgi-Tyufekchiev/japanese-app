@@ -4,7 +4,7 @@ import type { ReelSong } from '@/services/db/songImport';
 import { recordSongAnswer } from '@/services/db/practiceLog';
 import { markGroupsSeen, recordWordQuiz, setRecentKeys } from '@/services/db/songs';
 import type { FeedCard } from '@/utils/reelsFeed';
-import { answerQuiz, FRESH_UI, type CardUi } from '@/utils/reelsQuiz';
+import { answerQuiz, FRESH_UI, quizUsable, type CardUi } from '@/utils/reelsQuiz';
 import {
   lastKeysOf,
   markReviewed,
@@ -98,7 +98,8 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
   /** Choice `choice` of card `i`; null when it changes nothing (a line, an answered card, a choice already tried). */
   const answer = (i: number, choice: number) => {
     const card = live.current.cards[i];
-    if (!card || card.type === 'line') return null;
+    // a doubtful word is never graded: nothing is picked, logged or brought back
+    if (!card || card.type === 'line' || !quizUsable(card)) return null;
     const result = answerQuiz(card, live.current.ui.get(card) ?? FRESH_UI, choice);
     if (!result) return null;
     const map = new Map(live.current.ui);

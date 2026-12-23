@@ -789,3 +789,55 @@ describe('songs whose timing is unsure (no hearing cards)', () => {
     expect(mixed.filter((c) => c.slug === 'a').length).toBeGreaterThan(mixed.filter((c) => c.slug === 'b').length * 2);
   });
 });
+
+describe('a doubtful word is shown and never asked', () => {
+  const doubtful = (p: SongPiece): SongPiece => ({ ...p, uncertain: true });
+  const song = makeSong('d', Array.from({ length: 30 }, (_, n) => ({ w: [n * 3 + 1, n * 3 + 2, n * 3 + 3] })));
+  /** The first word of every line is doubtful. */
+  const half = mapPieces(song, (p) => (p.wordId != null && p.wordId % 3 === 1 ? doubtful(p) : p));
+  const knowledge = (id: number): WordKnowledge => (id % 3 === 1 || id % 3 === 2 ? 'learning' : 'new');
+  const session = (s: FeedSong, seed: number) => buildFeed([s], knowledge, { seed, count: 60, video: ['d'] });
+
+  it('asks the clear words, never a doubtful one, and no meaning choice is doubtful', () => {
+    let asked = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      for (const card of session(half, seed)) {
+        if (card.type === 'line') {
+          expect(card.meet?.uncertain).toBeUndefined();
+          continue;
+        }
+        asked++;
+        expect(card.answerPiece.uncertain).toBeUndefined();
+        if (card.kind === 'meaning') expect(card.choices.filter((c) => c.uncertain)).toEqual([]);
+      }
+    }
+    expect(asked).toBeGreaterThan(20);
+  });
+
+  it('its line still comes, and earns no pip', () => {
+    const all = mapPieces(song, doubtful);
+    const cards = session(all, 3);
+    expect(cards.length).toBeGreaterThan(0);
+    expect(cards.every((c) => c.type === 'line' && !c.meet)).toBe(true);
+    expect(meetIds(cards[0], knowledge, { kind: 'play' })).toEqual([]);
+    expect(makeRemember([all], knowledge, 1, { video: ['d'] })).toBeNull();
+  });
+
+  it('the same word in a clear line stays askable there', () => {
+    const lines = [piece(1), piece(2), piece(3)];
+    const twice: FeedSong = {
+      slug: 'd',
+      lines: [
+        { i: 0, tMs: 0, text: 'a', jp: true, repeat: 1, firstIndex: 0, pieces: [doubtful(lines[0]), piece(2)] },
+        { i: 1, tMs: 3000, text: 'b', jp: true, repeat: 1, firstIndex: 1, pieces: [piece(1), piece(3)] },
+      ],
+    };
+    const card = makeRemember([twice], () => 'learning', 1, { video: ['d'] });
+    expect(card?.line.i).toBe(1);
+  });
+
+  it('a clear twin with the same gloss stays a gloss choice', () => {
+    const twins: FeedSong = { slug: 'd', lines: [{ i: 0, tMs: 0, text: 'x', jp: true, repeat: 1, firstIndex: 0, pieces: [doubtful(withGloss(piece(1), 'same')), withGloss(piece(2), 'same')] }] };
+    expect(glossPieces(twins).map((p) => p.wordId)).toEqual([2]);
+  });
+});

@@ -796,6 +796,22 @@ describe('Reels quiz cards', () => {
   const withVermilion = (root: { container: TestInstance }) => all(root, (n) => [flat(n).backgroundColor, flat(n).borderColor].some((c) => c === R.vermilionFill || c === R.vermilionText)).length;
   const occurrences = (root: { container: TestInstance }, text: string) => texts(root).filter((t) => t === text).length;
 
+  it('a question on a doubtful word is rejected at grading: nothing is picked, recorded or brought back', async () => {
+    const { card, at, mountRoot } = await onQuiz(VIDEO);
+    const { recordSongAnswer } = jest.requireMock('@/services/db/practiceLog') as { recordSongAnswer: jest.Mock };
+    recordSongAnswer.mockClear();
+    const root = await mountRoot();
+    await scrollTo(root, at);
+    const length = dataOf(root).length;
+    (dataOf(root)[at] as QuizCard).answerPiece.uncertain = true;
+    for (const choice of card.choices) await act(async () => choiceNamed(root, meaning(choice)).props.onClick(CLICK));
+    await wait(700);
+    expect(songs.recordWordQuiz).not.toHaveBeenCalled();
+    expect(recordSongAnswer).not.toHaveBeenCalled();
+    expect(dataOf(root)).toHaveLength(length);
+    delete (dataOf(root)[at] as QuizCard).answerPiece.uncertain;
+  });
+
   it('a right first pick shows for a moment, then the card is a line: the answer, tappable words, Breakdown, no Next, no tick, no vermilion, nothing comes back', async () => {
     const { card, at, mountRoot } = await onQuiz(VIDEO);
     const root = await mountRoot();
@@ -1698,5 +1714,134 @@ describe('Reels with fancams', () => {
     const { root } = await start();
     await act(async () => (root as ReturnType<typeof createRoot>).render(tree({ focused: false })));
     expect(sent().filter((c) => c.includes('.pause(')).length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// docs/reels-n5-plan.md Q2d: a word the line leaves open is the learner's to say, and is never saved by guess.
+describe('a word the line leaves open', () => {
+  const option = (wordId: number, base: string, reading: string | null, gloss: string) => ({ wordId, reading, gloss, base: [{ text: base, reading }], furigana: [{ text: 'かぎ', reading: null }] });
+  const open: SongPiece = { ...piece(1, 'かぎ', 'key'), uncertain: true, options: [option(1, '鍵', 'かぎ', 'key'), option(6, '鉤', 'こう', 'hook')] };
+  /** Our own words for the meaning, and the word itself not in question. */
+  const meant: SongPiece = { ...piece(4, 'め', '-th (ordinal)'), uncertain: true };
+  const show = async (pieces: SongPiece[], videoId: string | null = VIDEO) => {
+    songImport.loadReelSong.mockResolvedValue({ ...reelSong(videoId), lines: [{ ...lines[0], text: pieces.map((p) => p.surface).join(' '), pieces }] });
+    return mount({ songId: 1 });
+  };
+  const tap = async (root: { container: TestInstance }, label: string) => {
+    await act(async () => word(root, label).props.onClick(CLICK));
+    await wait(OPEN_MS);
+  };
+  const radios = (root: { container: TestInstance }) => all(root, (n) => n.props.accessibilityRole === 'radio');
+  const choose = (root: { container: TestInstance }, gloss: string) => act(async () => radios(root).filter((n) => texts({ container: n }).includes(gloss))[0].props.onClick(CLICK));
+  const checked = (root: { container: TestInstance }) => radios(root).map((n) => n.props.accessibilityState.checked);
+  const dimmed = (root: { container: TestInstance }, label: string) => !!button(root, label).props.accessibilityState?.disabled;
+  const savedIds = () => songs.saveSongWord.mock.calls.map((c) => c[0].wordId);
+
+  it('offers the words where the meaning stands, none chosen, and saves nothing until one is', async () => {
+    const root = await show([open, piece(2, 'ひかり', 'light')]);
+    await tap(root, 'かぎ, key');
+    expect(texts(root)).toEqual(expect.arrayContaining(['Which word?', '鍵', 'key', '鉤', 'hook']));
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Which word is it?').length).toBeGreaterThan(0);
+    expect(checked(root)).toEqual([false, false]);
+    expect([dimmed(root, 'Save'), dimmed(root, 'I know this')]).toEqual([true, true]);
+    await press(root, 'Save');
+    await press(root, 'I know this');
+    await flush();
+    expect(songs.saveSongWord).not.toHaveBeenCalled();
+    expect(wordStates.setWordKnown).not.toHaveBeenCalled();
+  });
+
+  it('saves the word chosen, shows it saved, and keeps the choice when the word is opened again', async () => {
+    const root = await show([open, piece(2, 'ひかり', 'light')]);
+    await tap(root, 'かぎ, key');
+    await choose(root, 'hook');
+    expect(checked(root)).toEqual([false, true]);
+    expect([dimmed(root, 'Save'), dimmed(root, 'I know this')]).toEqual([false, false]);
+    await press(root, 'Save');
+    await flush();
+    expect(savedIds()).toEqual([6]);
+    expect(texts(root)).toContain('Saved');
+    await press(root, 'Close word');
+    now += 1000;
+    await tap(root, 'かぎ, key');
+    expect(checked(root)).toEqual([false, true]);
+    await choose(root, 'key');
+    expect(texts(root)).toContain('Save');
+  });
+
+  it('"I know this" marks the word chosen', async () => {
+    const root = await show([open]);
+    await tap(root, 'かぎ, key');
+    await choose(root, 'hook');
+    await press(root, 'I know this');
+    await flush();
+    expect(wordStates.setWordKnown).toHaveBeenCalledWith(6, true);
+  });
+
+  it('Hear it says the word chosen', async () => {
+    const root = await show([open], null);
+    await tap(root, 'かぎ, key');
+    await choose(root, 'hook');
+    speech.speakJapanese.mockClear();
+    await press(root, 'Hear it');
+    expect(speech.speakJapanese).toHaveBeenLastCalledWith('こう');
+  });
+
+  it('a word already saved by one of its ids shows as saved for that one', async () => {
+    const saved: SongPiece = { ...open, options: [option(1, '鍵', 'かぎ', 'key'), option(2, '鉤', 'こう', 'hook')] };
+    const root = await show([saved]);
+    await tap(root, 'かぎ, key');
+    expect(radios(root).map((n) => texts({ container: n }).includes('Saved'))).toEqual([false, true]);
+    await choose(root, 'hook');
+    expect(texts(root)).not.toContain('Save');
+  });
+
+  it('a double tap opens the panel and saves nothing', async () => {
+    const root = await show([open]);
+    await act(async () => word(root, 'かぎ, key').props.onClick(CLICK));
+    now += 150;
+    await tap(root, 'かぎ, key');
+    expect(texts(root)).toContain('Which word?');
+    expect(songs.saveSongWord).not.toHaveBeenCalled();
+  });
+
+  it('with the word not in question, shows the meaning and saves that word, by a double tap too', async () => {
+    const root = await show([meant]);
+    await tap(root, 'め, -th');
+    expect(texts(root)).toContain('-th (ordinal)');
+    expect(texts(root)).not.toContain('Which word?');
+    expect(radios(root)).toHaveLength(0);
+    expect(dimmed(root, 'Save')).toBe(false);
+    await press(root, 'Close word');
+    now += 1000;
+    await act(async () => word(root, 'め, -th').props.onClick(CLICK));
+    now += 150;
+    await tap(root, 'め, -th');
+    expect(savedIds()).toEqual([4]);
+  });
+
+  it('a word the line cannot name has no Save and no claim about the dictionary; a double tap saves nothing', async () => {
+    const unnamed: SongPiece = { ...piece(0, 'いれる', ''), wordId: null, gloss: null, uncertain: true };
+    const root = await show([unnamed, piece(2, 'ひかり', 'light')]);
+    await act(async () => word(root, 'いれる').props.onClick(CLICK));
+    now += 150;
+    await tap(root, 'いれる');
+    now += 1000;
+    if (!texts(root).includes('Hear it')) await tap(root, 'いれる');
+    expect(texts(root)).toContain('Hear it');
+    expect(texts(root)).not.toContain('Not in the dictionary');
+    expect(texts(root)).not.toContain('Save');
+    expect(texts(root)).not.toContain('I know this');
+    expect(songs.saveSongWord).not.toHaveBeenCalled();
+    expect(dimmed(root, 'Save all new words')).toBe(true);
+  });
+
+  it('Save all leaves the open word out, and has nothing to do when it is all there is', async () => {
+    const root = await show([open, meant]);
+    await press(root, 'Save all new words');
+    await flush();
+    expect(savedIds()).toEqual([4]);
+    const only = await show([open]);
+    expect(dimmed(only, 'Save all new words')).toBe(true);
   });
 });

@@ -204,3 +204,110 @@ describeIfBuilt('songImport', () => {
     expect(await songs.listSongs()).toEqual([]);
   });
 });
+
+// docs/reels-n5-plan.md, the reproduction appendix for Q1: invented lines that are hard on purpose.
+const HARD_LINES = [
+  '家のかぎをなくした', 'ドアの鍵を開ける', 'かぎに服をかける', '春になる', '先生になりたい', '電話が鳴る', 'だんだん寒くなる', '段々暗くなった', '駅まで十分かかる', '時間がかかる',
+  '風邪にかかった', '電話をかける', 'めがねをかける', '橋をかける', 'いすにかけてください', 'あめが降っている', 'あめを食べた', 'きょうはいい天気だ', '明日は何曜日ですか', '一日中雨だった',
+  '今日は一月一日です', '一人で行く', '二人で帰ろう', 'この店は人気がある', '友達に会いたい', 'ここではきものを脱ぐ', '花が好きです', 'シャツを着る', '紙を切る', '何時に起きる',
+  '電車に乗った', '学校に行っている', '猫がいる', 'お金がいる', '雨がやんだ', '水を飲みたい', '今日は大丈夫', 'もう帰っちゃった', 'よくわかんない', '君を待ってる',
+];
+const two = (n) => String(n).padStart(2, '0');
+const stamped = (lines) => lines.map((t, i) => `[${two(Math.floor((i * 5) / 60))}:${two((i * 5) % 60)}.00]${t}`).join('\n');
+/** The right entry of every word of these lines that a question could ask about. */
+const RIGHT = { 猫がいる: 157798099, お金がいる: 154664000, 橋をかける: 220896099, 電話をかける: 120761000, かぎに服をかける: 120761000, 風邪にかかった: 160950099, 時間がかかる: 120759000, 駅まで十分かかる: 120759000 };
+/** A word of a line and the only entry a question may ask it as. */
+const ENTRY = [['あめが降っている', 'あめ', 117190000], ['あめを食べた', 'あめ', 115352099], ['段々暗くなった', '段々', 159735000], ['駅まで十分かかる', '十分', 133507001], ['今日は一月一日です', '一日', 222504001]];
+/** Questions the same sessions asked before doubtful words were left out. */
+const BASELINE = 80;
+
+describeIfBuilt('questions about hard lines', () => {
+  const { getSongLyrics } = require('../../lrclib');
+  const songs = require('../songs');
+  const songImport = require('../songImport');
+  const { getWordCosts } = require('../songGlosses');
+  const { songPhrases } = require('../../../utils/reelsPhrases');
+  const { startSession } = require('../../../utils/reelsSession');
+  const { isRightChoice } = require('../../../utils/reelsQuiz');
+
+  beforeEach(() => {
+    mockDb = createNodeDatabase();
+    getSongLyrics.mockReset().mockResolvedValue(lyrics({ durationSec: 210, synced: stamped(HARD_LINES) }));
+  });
+
+  it('asks only words the line settles, accepts the right entry, and keeps asking', async () => {
+    const song = await songImport.loadReelSong(await songImport.importSong(4242, new Date(2026, 11, 22)));
+    const costs = await getWordCosts(song.lines.flatMap((l) => l.pieces.map((p) => p.wordId)).filter((id) => id != null));
+    const phrases = [{ slug: song.slug, lines: songPhrases(song.lines) }];
+    const asked = [];
+    for (let seed = 1; seed <= 20; seed++) {
+      const session = startSession(phrases, { knowledge: new Map(), video: [], savedFrom: {}, reach: { costs, lesson: null } }, seed);
+      asked.push(...session.cards.slice(0, 30).filter((card) => card.type !== 'line'));
+    }
+    expect(asked.filter((card) => card.answerPiece.uncertain)).toEqual([]);
+    for (const card of asked) {
+      expect(card.choices.filter((c) => isRightChoice(card, c))).toHaveLength(1);
+      for (const [text, surface, id] of ENTRY) {
+        if (card.line.text.includes(text) && card.answerPiece.surface === surface) expect([text, card.answerPiece.wordId]).toEqual([text, id]);
+      }
+      if (/いる|かける|かかる|かかった|かけて/.test(card.answerPiece.surface)) {
+        const line = Object.keys(RIGHT).find((t) => card.line.text.includes(t));
+        if (line) expect([line, card.answerPiece.wordId]).toEqual([line, RIGHT[line]]);
+      }
+    }
+    expect(asked.length).toBeGreaterThanOrEqual(BASELINE * 0.8);
+  });
+
+  it('makes an old format-5 song again once, with the new words and the timing the learner set', async () => {
+    getSongLyrics.mockResolvedValue(lyrics({ synced: stamped(['お金がいる', '橋をかける']) }));
+    const id = await songImport.importSong(4242, new Date(2026, 11, 22));
+    const built = await songImport.loadReelSong(id);
+    const old = built.lines.map((l) => ({ ...l, pieces: l.pieces.map((p) => ({ ...p, wordId: p.wordId && 1 })) }));
+    const version = (await songImport.currentDictVersion()).replace(/^f\d+/, 'f5');
+    await songs.setSongLines(id, JSON.stringify(old), version);
+    await songs.setSongOffset(id, 700);
+    await songs.setSongOffsetMarks(id, [{ fromMs: 4000, offsetMs: 900 }]);
+    const spy = jest.spyOn(require('../breakdown'), 'breakDownTexts');
+
+    const song = await songImport.loadReelSong(id);
+    expect(song.lines.flatMap((l) => l.pieces.map((p) => p.wordId))).toEqual(expect.arrayContaining([154664000, 220896099]));
+    expect(song.offsetMs).toBe(700);
+    expect(song.offsetMarks).toEqual([{ fromMs: 4000, offsetMs: 900 }]);
+    expect((await songs.getSong(id)).dictVersion).toMatch(/^f6\|/);
+    await songImport.loadReelSong(id);
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+});
+
+// docs/reels-n5-plan.md Q2d: the line, its breakdown and what Save takes are one entry.
+describeIfBuilt('one word everywhere on a card', () => {
+  const { getSongLyrics } = require('../../lrclib');
+  const songImport = require('../songImport');
+  const { lineBreakdown } = require('../../../utils/lineBreakdown');
+  const { newWordIds } = require('../../../utils/reelsView');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  it.each([
+    ['お金がいる', 'いる', 154664000, 'need'],
+    ['橋をかける', 'かける', 220896099, 'suspend'],
+    ['風邪にかかった', 'かかった', 160950099, 'contract'],
+    ['あめが降っている', 'あめ', 117190000, 'rain'],
+    ['段々暗くなった', '段々', 159735000, 'gradual'],
+  ])('%s: %s is %s', async (text, surface, id, english) => {
+    getSongLyrics.mockReset().mockResolvedValue(lyrics({ id, synced: `[00:01.00]${text}`, plain: null }));
+    const song = await songImport.loadReelSong(await songImport.importSong(id, new Date(2026, 11, 22)));
+    const [line] = song.lines;
+    const piece = line.pieces.find((p) => p.surface === surface);
+    expect([piece.wordId, !!piece.uncertain]).toEqual([id, false]);
+    expect(piece.gloss).toContain(english);
+    expect(newWordIds(line, () => undefined)).toContain(id);
+    const block = lineBreakdown(line.pieces, null).find((b) => b.parts.map((p) => p.text).join('').startsWith(surface));
+    expect(block.english.map((b) => b.text).join(' ')).toContain(english);
+    const read = (parts) => parts.map((p) => p.reading ?? p.text).join('');
+    expect(read(block.parts).startsWith(read(piece.furigana))).toBe(true);
+  });
+});

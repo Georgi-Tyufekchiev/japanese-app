@@ -3,6 +3,7 @@ import { deinflect, matchesConjugation } from '@/utils/deinflect';
 import { katakanaToHiragana } from '@/utils/kana';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
 import { surfaceFurigana, type Piece } from '@/utils/sentence';
+import { ruledWord } from '@/utils/songContext';
 
 import { kanaMixedIn, spellingFurigana } from './breakdown';
 import { getDatabase } from './connection';
@@ -232,10 +233,13 @@ export async function withSetPhrases(lines: readonly (readonly Piece[])[]): Prom
       const hits = readings
         .flatMap((r) => (byTerm.get(r.term) ?? []).filter((word) => matchesConjugation(r.type, word.conjugation)).map((word) => ({ first, word, steps: r.steps })))
         .sort((a, b) => a.steps.length - b.steps.length || b.word.usage - a.word.usage);
-      if (hits.length === 0) continue;
-      phrases.push(hits[0]);
       const last = first + PIECES - 1;
-      pieces[last] = readAsIn(pieces[last], hits[0].word);
+      // 壁に絵をかけた is no 絵を描く: a phrase of another verb than the line's rule took is not this one
+      const ruled = ruledWord(line, last);
+      const hit = hits.find((h) => !ruled || readAsIn(pieces[last], h.word) === pieces[last]);
+      if (!hit) continue;
+      phrases.push(hit);
+      pieces[last] = readAsIn(pieces[last], hit.word);
       free = last + 1;
     }
     return { pieces, phrases };

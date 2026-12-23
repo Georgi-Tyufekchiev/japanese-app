@@ -28,7 +28,7 @@ import { FANCAMS } from '@/utils/fancams';
 import { assignFootage, hasFootage, MAX_FAILED, workingClip, type FootageClip } from '@/utils/footage';
 import { classifyTap, DOUBLE_TAP_MS, formatOffset, type TapRecord } from '@/utils/reelsPlay';
 import { FRESH_UI, lineCardOf, quizMeets } from '@/utils/reelsQuiz';
-import { coverFrame, lineFontSize, lyricFontSize, newWordIds, songTitleOnly, videoBand, type Rect } from '@/utils/reelsView';
+import { coverFrame, lineFontSize, lyricFontSize, asChosen, newWordIds, songTitleOnly, videoBand, type Rect } from '@/utils/reelsView';
 import { wordRows, type WordRow } from '@/utils/reelsWords';
 import { wordEnding } from '@/utils/songEndings';
 import { pieceGrammar } from '@/utils/reelsGrammar';
@@ -128,6 +128,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const { toast, showToast } = useToast();
   const [picked, setPicked] = useState<PickedWord | null>(null);
   const [panelHeight, setPanelHeight] = useState(0);
+  /** The word chosen for a piece the line leaves open, by card and piece; kept while the screen is. */
+  const [choices, setChoices] = useState<ReadonlyMap<FeedCard, Readonly<Record<number, number>>>>(() => new Map());
   const [sheet, setSheet] = useState<'settings' | 'words' | 'timing' | 'saveTo' | 'breakdown' | null>(null);
   const [grammarId, setGrammarId] = useState<string | null>(null);
   const [scrollY] = useState(() => new Animated.Value(0));
@@ -255,8 +257,10 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
 
   const hearWord = (pieceIndex: number) => {
     const i = feed.indexNow();
-    const piece = feed.cardAt(i)?.line.pieces[pieceIndex];
-    if (!piece || !feed.songOf(i)) return;
+    const card = feed.cardAt(i);
+    const sung = card?.line.pieces[pieceIndex];
+    if (!card || !sung || !feed.songOf(i)) return;
+    const piece = asChosen(sung, choices.get(card)?.[pieceIndex]);
     playOrSay(i, piece.reading ?? piece.surface);
   };
 
@@ -318,7 +322,13 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       lastTap.current = kind === 'double' ? null : record;
       if (openTimer.current) clearTimeout(openTimer.current);
       // A particle or a sung sound has nothing to save: it opens at once.
-      const isNew = wordId != null && knowledgeOf(words.knownNow(), wordId) === 'new';
+      // Which word it is is asked first: a double tap saves nothing.
+      const unsettled = !!piece.options;
+      const isNew = !unsettled && wordId != null && knowledgeOf(words.knownNow(), wordId) === 'new';
+      if (kind === 'double' && unsettled) {
+        setPicked({ index: i, pieceIndex: tap.index, open: true });
+        return;
+      }
       if (kind === 'double' && isNew) {
         setPicked(null);
         void measureTap(tap).then((anchor) => flyWord(piece.surface, anchor));
@@ -628,7 +638,14 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   };
 
   const pickedPiece = picked?.open ? cards[picked.index]?.line.pieces[picked.pieceIndex] : undefined;
-  const pickedId = pickedPiece?.wordId ?? ID_NONE;
+  const pickedChoice = picked ? choices.get(cards[picked.index])?.[picked.pieceIndex] : undefined;
+  const panelPiece = pickedPiece ? asChosen(pickedPiece, pickedChoice) : undefined;
+  const pickedId = panelPiece?.wordId ?? ID_NONE;
+  const choose = (wordId: number) => {
+    if (!picked) return;
+    const card = cards[picked.index];
+    setChoices((all) => new Map(all).set(card, { ...all.get(card), [picked.pieceIndex]: wordId }));
+  };
 
   const currentClip = clipOf(index);
   // One page plays every clip: it stays between them, hidden, and has the next card's clip ready.
@@ -738,9 +755,12 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
 
       {picked && pickedPiece ? (
         <WordPanel
-          piece={pickedPiece}
+          piece={panelPiece ?? pickedPiece}
+          chosen={pickedChoice}
+          onChoose={choose}
+          knowledgeOf={(id) => knowledgeOf(knowledge, id)}
           ending={wordEnding(cards[picked.index].line.pieces, picked.pieceIndex, boot.lesson)}
-          grammar={pieceGrammar(pickedPiece, boot.lesson)}
+          grammar={pieceGrammar(panelPiece ?? pickedPiece, boot.lesson)}
           onGrammar={setGrammarId}
           knowledge={knowledgeOf(knowledge, pickedId)}
           pips={meets.get(pickedId) ?? 0}

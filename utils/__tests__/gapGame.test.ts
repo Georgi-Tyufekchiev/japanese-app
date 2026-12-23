@@ -664,3 +664,23 @@ test('choicesFor: never offers a word printed elsewhere in the same line', () =>
     expect(c.filter((x) => x.correct)).toHaveLength(1);
   }
 });
+
+// ---- a doubtful word ----
+
+test('a doubtful word is never a gap, a retry gap or an echo, but may be a wrong choice', () => {
+  const doubtful = w('あやふや', 20, { uncertain: true });
+  const s = song1([line(0, 1000, [doubtful, w('はっきり', 21)]), line(1, 5000, [doubtful])]);
+  for (const level of ['one', 'all'] as const) {
+    for (const known of [{}, { 20: 'learning' }, { 20: 'known', 21: 'known' }] as Record<number, WordKnowledge>[]) {
+      for (let seed = 0; seed < 8; seed++) {
+        const gaps = chooseGaps(s, knowing(known), { level, seed });
+        // every word known: only level one asks a clear word
+        expect(gaps[0]).toEqual(level === 'all' && 21 in known && known[21] === 'known' ? undefined : [1]);
+        expect(gaps[1]).toBeUndefined();
+      }
+    }
+  }
+  expect(retryGaps(s, 1, [], [20])).toEqual([]);
+  expect(echoPieces(s.lines[1], 1, { 20: 0 })).toEqual([]);
+  expect(choicesFor(s, w('はっきり', 21), 1).map((c) => c.wordId)).toContain(20);
+});
