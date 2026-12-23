@@ -37,6 +37,7 @@ jest.mock('@/services/db/songs', () => ({
   recordWordQuiz: jest.fn(),
   setRecentKeys: jest.fn(),
 }));
+jest.mock('@/services/db/practiceLog', () => ({ recordSongAnswer: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), setWordKnown: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn(), getReelsTranslation: jest.fn(), setReelsTranslation: jest.fn(), getSongSaveTo: jest.fn(async () => 'song'), setSongSaveTo: jest.fn(async () => undefined) }));
@@ -812,6 +813,9 @@ describe('Reels quiz cards', () => {
     await flush();
     expect(songs.recordWordQuiz).toHaveBeenCalledTimes(1);
     expect(songs.recordWordQuiz).toHaveBeenCalledWith(card.answerPiece.wordId, true, 1_000_000);
+    // the day counts for the streak
+    const { recordSongAnswer } = jest.requireMock('@/services/db/practiceLog') as { recordSongAnswer: jest.Mock };
+    expect(recordSongAnswer).toHaveBeenLastCalledWith(card.answerPiece.wordId, true, new Date(1_000_000));
     expect(songs.bumpMeet).not.toHaveBeenCalled(); // the word is not saved: no pip
     expect(dataOf(root)).toHaveLength(before); // right: nothing is scheduled to come back
   });
@@ -1255,6 +1259,17 @@ describe('Reels translation (EN)', () => {
     await press(root, 'English translation, off');
     expect(deviceState.setReelsTranslation).toHaveBeenLastCalledWith(true);
     expect(texts(root)).toContain('Invented English line 0');
+  });
+
+  it('with every word known the English comes a moment later; with a new word it is there at once (docs/songs.md 13.8)', async () => {
+    translations.getSongTranslation.mockResolvedValue(translationOf([0, 1, 2]));
+    const hidden = (root: { container: TestInstance }) =>
+      all(root, (n) => flat(n).opacity === 0 && n.queryAll((c) => c.children.includes('Invented English line 0'), { includeSelf: true }).length > 0).length;
+    expect(hidden(await mount({ songId: 1 }))).toBe(0);
+    wordStates.getWordKnowledge.mockImplementation(async (ids: number[]) => new Map(ids.map((id) => [id, 'known'])));
+    const root = await mount({ songId: 1 });
+    expect(texts(root)).toContain('Invented English line 0'); // its room is kept
+    expect(hidden(root)).toBeGreaterThan(0);
   });
 
   it('starts off when the learner left it off; no EN button for songs without a translation', async () => {

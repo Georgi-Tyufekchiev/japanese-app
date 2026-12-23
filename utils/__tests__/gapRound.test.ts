@@ -632,7 +632,7 @@ test('a Good answer while the video runs is a slow word: it is reviewed even tho
 });
 
 test('modes and options are carried in the state', () => {
-  const modes: GapMode[] = ['read', 'meaning', 'listen', 'mix'];
+  const modes: GapMode[] = ['read', 'listen', 'mix'];
   for (const mode of modes) {
     const s = startRound(song, knowing({}), base({ mode, level: 'all' })).state;
     expect(s.mode).toBe(mode);

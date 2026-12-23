@@ -9,6 +9,7 @@ import {
   judge,
   lineEnd,
   mixTypes,
+  MIX_TYPES,
   missedPlan,
   newRun,
   pausePoint,
@@ -640,7 +641,7 @@ export function startRound(song: FeedSong, knowledge: Knowledge, opts: RoundOpti
     .sort((a, b) => a - b);
   const english = opts.english ?? null;
   const tasks = retry || opts.mode !== 'mix' ? {} : mixTasks(song, order, english, opts.seed);
-  const mix = mixTypes(order.length, opts.seed, opts.hasVideo ? ['read', 'meaning', 'listen'] : ['read', 'meaning']);
+  const mix = mixTypes(order.length, opts.seed, opts.hasVideo ? MIX_TYPES : ['read']);
   const lines: Record<number, LineRecord> = {};
   let total = 0;
   order.forEach((li, at) => {

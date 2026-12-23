@@ -15,12 +15,13 @@ export function isPracticeLogFormat(value: unknown): value is PracticeLogFormat 
 /**
  * What a `practice_log` row records: a Practice format, or `'grammar'`, the lesson grammar drill (docs/grammar-drill.md),
  * whose rows name a grammar pattern instead of a word or kanji. Grammar is not a Practice format: the Practice sheet and
- * the reader's drills never see it.
+ * the reader's drills never see it. `'song'`: a word answered in Reels or the gap game (docs/songs.md 13.7), only so that
+ * the day counts: Practice and its misses never see it either.
  */
-export type PracticeLogKind = PracticeLogFormat | 'grammar';
+export type PracticeLogKind = PracticeLogFormat | 'grammar' | 'song';
 
 export function isPracticeLogKind(value: unknown): value is PracticeLogKind {
-  return value === 'grammar' || isPracticeLogFormat(value);
+  return value === 'grammar' || value === 'song' || isPracticeLogFormat(value);
 }
 
 /** One answer as backups and syncs carry it: the kanji by literal, like the review log. */

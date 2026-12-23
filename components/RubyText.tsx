@@ -11,8 +11,8 @@ type RubyTextProps = {
   hideReadings?: boolean;
   /** Characters to emphasise (e.g. the cloze target or the kanji being studied). */
   highlight?: string;
-  /** A span of the plain text to emphasise, in UTF-16 units (a grammar drill's blank, wherever its characters recur). */
-  highlightRange?: { start: number; end: number };
+  /** Spans of the plain text to emphasise, in UTF-16 units (a grammar drill's blank, wherever its characters recur). */
+  highlightRange?: Span | readonly Span[];
   /** The base text's colour; `colors.text` when omitted. */
   color?: string;
   /** The emphasised units' colour (a `*Text` shade); `indigoText` when omitted. */
@@ -23,6 +23,11 @@ type RubyTextProps = {
   /** Caps Dynamic Type for the base text and the furigana alike (so the two keep their ratio); no cap when omitted. */
   maxFontSizeMultiplier?: number;
 } & ({ segments: FuriganaSegment[]; text?: never } | { text: string; segments?: never });
+
+interface Span {
+  start: number;
+  end: number;
+}
 
 interface Unit {
   base: string;
@@ -60,6 +65,7 @@ export function RubyText({
       at += base.length;
     }
   }
+  const spans = highlightRange === undefined ? [] : 'start' in highlightRange ? [highlightRange] : highlightRange;
   const readingSize = Math.max(9, Math.round(fontSize * 0.5));
   const spoken = parsed.map((s) => (s.reading ? `${s.text} (${s.reading})` : s.text)).join('');
 
@@ -68,7 +74,7 @@ export function RubyText({
       {units.map((unit, index) => {
         const emphasised =
           (highlight !== undefined && Array.from(unit.base).some((ch) => highlight.includes(ch))) ||
-          (highlightRange !== undefined && unit.at < highlightRange.end && unit.at + unit.base.length > highlightRange.start);
+          spans.some((s) => unit.at < s.end && unit.at + unit.base.length > s.start);
         return (
           <View key={index} style={styles.unit}>
             <Text

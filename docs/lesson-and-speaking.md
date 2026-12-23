@@ -81,7 +81,7 @@ Chrome runs.
     words from a photo** ("Add the lesson's word table" before a list is linked) and "Also from your list".
   - **Kanji**: **Practise writing** (filled) and the started kanji of the words, status names, linking to the kanji
     page; when the words have kanji but none is started, a quiet line says they appear as you start them.
-  - **Lines**: in groups, `lessonLineGroups`: the notes lines lead, under "From your notes", then one group per pattern
+  - **Lines**: in groups, `lessonLineGroups`: the notes lines lead, under "From your notes", then "In your songs" (songs.md 13.9), then one group per pattern
     in the lesson's order, saved lines (labelled) before corpus sentences, `LESSON_LINES_SHOWN` (2) of each then "Show
     all N"; a tap opens the breakdown of the line, like every other line: a notes line is not a saved line; no English
     slot; loaded after the rest, once per lesson visit, with a small spinner meanwhile.

@@ -109,6 +109,7 @@ so 2.27.0 for S3-S4). Doc follow-ups when built: a rules.md item, README row, wo
    call takes the mark back.
 2. A **sound** for a line opening (the app has none today)? Plan: none in S4; decide after trying it.
 3. Does a Scroll session count as a **study day** for Tama's journey? Plan: no (nothing is logged); Keep's flashcards do.
+   **Since 23 Dec 2026 yes**, when a word was answered (13.7).
 
 ## 9. Three PC prototypes (to judge before S1)
 
@@ -524,6 +525,7 @@ differ from Reels.
   **Build the line**: put its three to six chunks in order (a wrong tile is shaken off, the third is a miss). **Line
   meaning**: pick its English out of three; only with a human translation of its own. The song always waits for a task,
   whatever Wait for me says. A missed one comes back in Retry my misses. Mix is the default; a mode already chosen stays.
+  Since 23 Dec 2026 the other gaps ask by Read or Listen only; Meaning, one word by its English, is what Reels ask.
 - **Flow:** the song stops 0.3 s after the line (`GRACE_MS`) and goes on from 0.6 s before the next one (`RESUME_LEAD_MS`), so
   its start is heard. After a right answer it goes on after about 0.8 s while the word card stays up.
 - **Look:** the blurred song picture under a dark veil, no panel or ring round the line, the round's progress as a thin line under
@@ -622,6 +624,30 @@ word not seen before in the session. The learner asked for this to be fixed.
 - **Play the line** (`components/songs/LineClip.tsx`): a saved line with a video and times plays on the card, on the front when the card asks
   in context, else on the back. The video loads with the tap and stops at the line's end. Also for lines saved from YouTube on the PC.
 - Pinned by `songCards.integration.test.js`, `LineClip.test.tsx`.
+
+### 13.7 Songs count for the day (23 Dec 2026)
+
+- A word answered in Reels (its first answer) or in the gap game (once a round, its first answer; a gap the song passed by does not count)
+  is a `practice_log` row of format `'song'` (`recordSongAnswer`). The day is a study day: streak, Tama's journey, Today's "practised".
+- Watching alone does not count. Practice, its misses, FSRS, boxes and Tricky kanji never read these rows.
+- Migration 24 → 25 (rows and ids kept), backup v18. Onigi Reader has to be rebuilt before it syncs with this version.
+
+### 13.8 English a moment later (23 Dec 2026)
+
+- On a line card where every word is known, the English fades in 3 s (`LATE_MS`) after the card settles, so the learner tries first. Its room
+  is kept. A line with a new or saved word shows it at once, and so does an answered question. VoiceOver always reads it.
+
+### 13.9 A lesson's grammar in the learner's songs (23 Dec 2026)
+
+- **In your songs** on a lesson page's Lines (`components/lesson/SongLineRow.tsx`): up to 8 lines, two before "Show all"; the grammar is marked,
+  its name, the singer and the song stand under the English (✦ on Apple's). A tap plays the line in Reels.
+- **Which lines** (`utils/songPatternLines.ts`): Reels' whole phrases, at most 30 letters, nearest to the learner first (`costOf` with this
+  page's lesson), with English before without; the lesson's patterns take turns and so do the songs.
+- **Only clear finds** (`utils/clearPatterns.ts`): the finder goes by looks and songs are full of look-alikes (いつと聞けない is no "and",
+  知って欲しい no が欲しい). Every pattern was read over the 74 songs of the starter list; one not in the table is never shown. A new pattern needs
+  reading over before it goes in.
+- Songs broken down by an older version are left out until Reels has opened them once.
+- Pinned by `songPatternLines.test.ts`, `songCards.integration.test.js`.
 
 ## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)
 

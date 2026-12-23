@@ -68,6 +68,33 @@ export interface ReelCardProps {
   machine?: boolean;
 }
 
+/** With no word to look up, the learner gets this long to understand the line before its English comes. */
+export const LATE_MS = 3000;
+
+/** The line's English: at once, or (`late`) faded in a moment after its card settled. Its room is kept, so nothing moves. */
+function Translation({ text, machine, late, current, reduceMotion, onCopy }: { text: string; machine?: boolean; late: boolean; current: boolean; reduceMotion: boolean; onCopy: (text: string) => void }) {
+  const [shown] = useState(() => new Animated.Value(late ? 0 : 1));
+  useEffect(() => {
+    // Once it has come it stays: swiping back does not start the wait again.
+    if (!late) {
+      shown.setValue(1);
+      return;
+    }
+    if (!current) return;
+    const animation = Animated.timing(shown, { toValue: 1, delay: LATE_MS, duration: reduceMotion ? 0 : LIFT_MS, useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [late, current, reduceMotion, shown]);
+  return (
+    <Animated.View style={{ opacity: shown }}>
+      <Text style={styles.translation} maxFontSizeMultiplier={1.3} onLongPress={() => onCopy(text)} suppressHighlighting>
+        {machine ? <Text style={styles.machineMark}>✦ </Text> : null}
+        {text}
+      </Text>
+    </Animated.View>
+  );
+}
+
 /** The words move up and back over this long. */
 const LIFT_MS = 220;
 
@@ -89,6 +116,8 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
   const answer = props.answer ?? meet;
   const status = lineStatus(card.line, knowledge);
   const parts = statusParts(status);
+  // Every word known, and no question behind it: the English waits a moment (docs/songs.md 13.8).
+  const late = !answer && status.newWords === 0 && status.savedWords === 0;
   const name = `${song.artist ? `${song.artist} · ` : ''}${songTitleOnly(song.artist, song.title)}`;
   const spoken = `${card.line.text}. ${meet ? `${meet.surface}, ${glossLabel(meet.gloss)}. ` : ''}${translation ? `${machine ? 'Machine translation: ' : ''}${translation}. ` : ''}${name}. ${parts.map((p) => p.text).join(', ')}`;
   // Where things are: the room left for the cover, the top of the words, and the height of the caption under them.
@@ -120,12 +149,6 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
         return props.onBreakdown();
     }
   };
-  const translationView = translation ? (
-    <Text style={styles.translation} maxFontSizeMultiplier={1.3} onLongPress={() => props.onCopy(translation)} suppressHighlighting>
-      {machine ? <Text style={styles.machineMark}>✦ </Text> : null}
-      {translation}
-    </Text>
-  ) : null;
   // Clipped: the poster overhangs the card (it lines up with the oversized video), and unclipped it drew over the
   // neighbouring cards (the next card's letterbox covered the bottom third of this one). QuizCards does the same.
   return (
@@ -163,7 +186,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
               {pips !== null ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} inline /> : null}
             </View>
           ) : null}
-          {translationView}
+          {translation ? <Translation text={translation} machine={machine} late={late} current={current} reduceMotion={reduceMotion} onCopy={props.onCopy} /> : null}
         </Animated.View>
         <View
           style={styles.caption}

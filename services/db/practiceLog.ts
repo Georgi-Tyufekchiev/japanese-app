@@ -13,13 +13,15 @@ import { getDatabase } from './connection';
  * The lesson grammar drill (docs/grammar-drill.md) keeps its answers here too, as format `'grammar'` rows naming a
  * pattern (`pattern_id`) instead of a word or kanji: they count for the streak, the journey and Today in the same way,
  * and have their own misses (`getGrammarMisses`), never Practice's.
+ *
+ * Words answered in Reels and the gap game are `'song'` rows (`recordSongAnswer`): the day counts, nothing else reads them.
  */
 
 /** How far back a miss still comes first (`getPracticeMisses`). */
 export const PRACTICE_MISS_DAYS = 30;
 
 export interface PracticeAnswer {
-  /** A Practice format, or `'grammar'` (the lesson grammar drill, which needs `patternId`). */
+  /** A Practice format, `'grammar'` (the lesson grammar drill, which needs `patternId`) or `'song'`. */
   format: PracticeLogKind;
   /** The word asked (null for grammar). */
   wordId: number | null;
@@ -47,6 +49,15 @@ export async function recordPracticeAnswer(answer: PracticeAnswer, now: Date = n
   );
 }
 
+/** A word answered in Reels or the gap game. A failure to keep it never stops the song. */
+export async function recordSongAnswer(wordId: number, correct: boolean, now: Date = new Date()): Promise<void> {
+  try {
+    await recordPracticeAnswer({ format: 'song', wordId, correct }, now);
+  } catch (e) {
+    console.warn('A song answer was not kept', e);
+  }
+}
+
 export type PracticeMisses = Record<PracticeLogFormat, number[]>;
 
 /**
@@ -64,7 +75,7 @@ export async function getPracticeMisses(now: Date = new Date(), days = PRACTICE_
                 ORDER BY answered_at DESC, id DESC
               ) AS rn
          FROM practice_log
-        WHERE format <> 'grammar' AND word_id IS NOT NULL AND answered_at >= ?
+        WHERE format NOT IN ('grammar', 'song') AND word_id IS NOT NULL AND answered_at >= ?
      )
      SELECT format, word_id, MAX(answered_at) AS at FROM latest
       WHERE rn = 1 AND correct = 0

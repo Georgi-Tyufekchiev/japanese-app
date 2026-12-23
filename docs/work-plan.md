@@ -44,7 +44,7 @@ Consolidated on 18 November 2026; versions and next steps brought up to date on 
 
 ## 2. Built
 
-**KanjiApp** (2.29.0 built, to install; 2.28.1 is the last recorded as installed, section 5):
+**KanjiApp** (2.30.0 next, 2.29.0 build 70 before it; 3.0 when the learner is satisfied with everything; 2.28.1 is the last recorded as installed, section 5):
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
   the practice sheet (docs/rules.md 5).
 - **Flashcards**: FSRS-6, queues Writing / Kanji / Words, card styles, English → Japanese cards for My words with their own memory,
@@ -70,7 +70,7 @@ Consolidated on 18 November 2026; versions and next steps brought up to date on 
   no learner data (`restoreWouldWipe`).
 - **The breakdown and the sentence card**, with spoken forms and card rules for spoken lines (`breakdown.md` 1–4, 7.4,
   7.5).
-- **Data and devices**: backup v17 (lesson notes from v15, `lesson-and-speaking.md` 2.3), Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
+- **Data and devices**: backup v18 (lesson notes from v15, `lesson-and-speaking.md` 2.3), Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
   widgets (`widgets.md`); Pencil detection and text from photos (item 16); the link with Onigi Reader over home Wi-Fi;
   daily results stored and synced.
 - **Streamlining** (KanjiApp 2.17.0, built 23 November 2026; the learner's decisions of 22 November): the queues are
@@ -99,7 +99,7 @@ Consolidated on 18 November 2026; versions and next steps brought up to date on 
   `MaxScale` and the type-scale guard, `Section`, VoiceOver fixes, Today and Review rebuilt around one question each, the
   JLPT rings and box ladder on the Kanji tab, sentence-case section titles, no combo badge.
 
-**Onigi Reader** (0.16.2, to rebuild; 0.10.0 is the last recorded in use; it reads backup v17, which the link and sync carry):
+**Onigi Reader** (0.16.2, to rebuild; 0.10.0 is the last recorded in use; the link and sync carry backup v18, which only a rebuilt reader reads):
 - **The foundation**: one Chrome extension, the database in an offscreen worker, the security baseline (`pc-reader.md` 6,
   10).
 - **Study**: Today, Practice, Read and watch, Mined lines, Library (Words, Kanji, Grammar, Lists), Stats, Journey, Daily,
@@ -308,7 +308,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.28.1 | Songs: video plays (Local is the default; Try all in Video test), no-video songs and failed videos fall back to text; the Songs tab (Reels, Gap game, Library); Apple machine translation ✦ as the backup; UI polish | installed 21 Dec |
 | KanjiApp 2.28.2 | Songs fixes from the 2.28.1 screenshots: Reels cards clip their poster (the next card hid the line and the choices), poster while paused, YouTube captions off; gap game: our cover over a stopped video, glosses no longer overlap, the judgement pops over the video, nothing restarts the video while paused; TWICE instead of "Twice (25)"; Play reels card padding | built, to install |
 | KanjiApp 2.29.0 | Sentence of the day and Lyric of the day: two new widgets (Home Screen small/medium, Lock Screen) and an "Of the day" card on Today (furigana, tap a word, Hear); the lyric opens Reels on its line | built, to install |
-| KanjiApp, next build | Songs, from the learner's screenshots of 22 Dec: Reels looks like a reel (album covers as pictures, no dimmed video, looping clips, a word panel, Settings; docs/songs.md 11.6); songs without a video are read aloud; the starter list's own translation pages are read first; timing from a line on, set by tapping the line heard; cards are whole phrases, not cut-off or English lines (11.7); songs whose music video was another cut play the album recording, and a clip that may be out of sync is never played; the video as a sharp full-width band, breakdown and grammar under a line, clips that stop before the next line (11.8); the gap game with Build the line and Line meaning, going on from before the next line (12.5); Today's sentence and lyric drawn alike with furigana and English; MISAMO's three albums; songs by album with a search in all three tabs (15); fancams behind the TWICE and MISAMO songs that have only a cover (11.9); a breakdown that shows how a line fits together, a calmer card and quiz, bigger tap areas (11.10); one gap game, Mix; Find translations on the Reels tab | to version and install; then Songs → Library → Add albums, and Find translations |
+| KanjiApp 2.29.0, build 69 | Songs, from the learner's screenshots of 22 Dec: Reels looks like a reel (album covers as pictures, no dimmed video, looping clips, a word panel, Settings; docs/songs.md 11.6); songs without a video are read aloud; the starter list's own translation pages are read first; timing from a line on, set by tapping the line heard; cards are whole phrases, not cut-off or English lines (11.7); songs whose music video was another cut play the album recording, and a clip that may be out of sync is never played; the video as a sharp full-width band, breakdown and grammar under a line, clips that stop before the next line (11.8); the gap game with Build the line and Line meaning, going on from before the next line (12.5); Today's sentence and lyric drawn alike with furigana and English; MISAMO's three albums; songs by album with a search in all three tabs (15); fancams behind the TWICE and MISAMO songs that have only a cover (11.9); a breakdown that shows how a line fits together, a calmer card and quiz, bigger tap areas (11.10); one gap game, Mix; Find translations on the Reels tab | to version and install; then Songs → Library → Add albums, and Find translations |
+| KanjiApp 2.30.0 | Songs taught better: Reels in small loops, words usually in kana asked in kana, Play the line on a card (also in 2.29.0 build 70), In your songs on the lesson page, songs count for the streak (`practice_log` v25, backup v18), English a moment later, no Meaning gaps (songs.md 13.5-13.9) | to build |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |

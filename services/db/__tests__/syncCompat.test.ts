@@ -24,7 +24,7 @@ describe('checkCompat', () => {
   });
 
   it('refuses a reader built before the practice log (backup 15, schema 21), both ways (docs/practice.md 5)', () => {
-    expect(mine).toMatchObject({ backup: 17, schema: 24 });
+    expect(mine).toMatchObject({ backup: 18, schema: 25 });
     const olderReader = { ...mine, backup: 15, schema: 21 };
     expect(checkCompat(mine, olderReader, names)).toEqual({
       ok: false,

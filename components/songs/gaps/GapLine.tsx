@@ -111,8 +111,7 @@ function GapSlot({ kind, width, height, top, fever, reduceMotion, shakeN, onNode
 
 /**
  * One line of the song as the game shows it: the pieces in wrap units (a word with its particle), furigana per the
- * setting, the gaps as slots (Meaning: with the gloss as the clue; Listen: the line is hidden until its gaps are
- * answered), the sweep brightening the current line while it is sung, the echo words underlined sage, and a tiny gloss
+ * setting, the gaps as slots (Listen: the line is hidden until its gaps are answered), the sweep brightening the current line while it is sung, the echo words underlined sage, and a tiny gloss
  * under every piece of a finished line.
  */
 export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, shake, reduceMotion, fever }: GapLineProps) {
@@ -164,8 +163,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
       );
     }
     if (g && role !== 'prev') {
-      const clue = mode === 'meaning' && role === 'cur' && p.gloss ? shortGlossMax(asSung(p), 18) : '';
-      const width = Math.max(glyphs(p.surface) * fontSize + 8, clue ? glyphs(clue) * Type.xs * 0.62 + 14 : 0);
+      const width = glyphs(p.surface) * fontSize + 8;
       const kind: SlotKind = pi === activeGap ? 'active' : hide ? 'bar' : 'open';
       return (
         <GapSlot
@@ -177,13 +175,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
           reduceMotion={reduceMotion}
           shakeN={0}
           onNode={(node) => slotRefs?.current.set(`${li}:${pi}`, node)}
-        >
-          {clue ? (
-            <Text maxFontSizeMultiplier={1.2} numberOfLines={1} style={styles.clue}>
-              {clue}
-            </Text>
-          ) : null}
-        </GapSlot>
+        />
       );
     }
     if (hide) {
@@ -307,11 +299,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'flex-end',
     rowGap: Spacing.sm,
-  },
-  clue: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xs,
-    color: R.amberText,
   },
   soft: {
     marginHorizontal: 2,

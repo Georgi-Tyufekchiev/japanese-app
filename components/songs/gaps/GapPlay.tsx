@@ -12,6 +12,7 @@ import { useLyricSweep } from '@/components/songs/reels/useLyricSweep';
 import { useToast } from '@/components/songs/reels/useToast';
 import { BlurredPicture, type CardSong } from '@/components/songs/reels/CardBackdrop';
 import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { recordSongAnswer } from '@/services/db/practiceLog';
 import type { ReelSong } from '@/services/db/songImport';
 import { FEVER_AT, lineEnd, type GapLevel } from '@/utils/gapGame';
 import {
@@ -137,6 +138,8 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
 
   const later = useLater(alive);
   const { toast, showToast } = useToast();
+  /** The words of this round whose first answer is kept for the study day. */
+  const kept = useRef(new Set<number>());
   const sweep = useLyricSweep();
   const countdown = useCountdown(() => api.current?.run(begin));
   const fx = useGapFx({ song, translation, alive, reduceMotion, later, onGoOn: () => api.current?.run(finishWait) });
@@ -149,11 +152,21 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     setRound(state);
   };
 
+  /** A word counts once a round, by its first answer; one the song passed by (`late`) was not answered. */
+  const keepAnswers = (events: readonly RoundEvent[]) => {
+    for (const e of events) {
+      if ((e.type !== 'hit' && e.type !== 'miss') || (e.type === 'miss' && e.reason === 'late') || kept.current.has(e.wordId)) continue;
+      kept.current.add(e.wordId);
+      void recordSongAnswer(e.wordId, e.type === 'hit');
+    }
+  };
+
   const commit = (step: RoundStep) => {
     const changed = step.state !== roundRef.current;
     if (changed) keep(step.state);
     for (const command of step.commands) video.execute(command);
     fx.show(step.events);
+    keepAnswers(step.events);
     if (!changed) return;
     const next = step.state;
     if (next.waiting && !next.replaying) {
@@ -203,6 +216,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     countdown.reset();
     video.reset();
     fx.clearAll();
+    kept.current.clear();
     sweep.stop(true);
     const step = startRound(song, known, {
       mode,
