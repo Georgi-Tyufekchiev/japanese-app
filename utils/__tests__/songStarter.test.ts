@@ -1,4 +1,4 @@
-import { cleanArtistName, correctedNames, EMPTY_STARTER, itemsFromAlbums, knownPages, newTrackCount, readStarter, songArt, starterNames, timedLengthSec, trackState, videoChanges, type StarterList } from '../songStarter';
+import { cleanArtistName, correctedNames, EMPTY_STARTER, itemsFromAlbums, knownPages, newTrackCount, readStarter, songArt, starterNames, timedLengthSec, trackState, videoChanges, type StarterList, timedByStarter } from '../songStarter';
 
 const track = (n: number, title: string, lrclibId: number | null, extra: Record<string, unknown> = {}) => ({
   n,
@@ -46,6 +46,19 @@ describe('readStarter', () => {
 
   it('an empty albums list is valid', () => {
     expect(readStarter({ version: 1, albums: [] })).toEqual({ version: 1, albums: [] });
+  });
+});
+
+describe('timedByStarter', () => {
+  const list = readStarter({ albums: [{ title: 'A', tracks: [{ title: 'Timed', lrclibId: 7, synced: true, lineTimes: [1000, 65250, 70000] }, { title: 'Not', lrclibId: 8 }] }] });
+
+  it('gives untimed lyrics the times of the list, line for line', () => {
+    expect(timedByStarter(list, 7, 'うみ\n\n そら ')).toBe('[00:01.00]うみ\n[01:05.25]そら\n[01:10.00]');
+  });
+
+  it('leaves lyrics alone that it did not time', () => {
+    expect(timedByStarter(list, 7, 'うみ')).toBeNull();
+    expect(timedByStarter(list, 8, 'うみ\nそら')).toBeNull();
   });
 });
 

@@ -212,6 +212,12 @@ export async function setSongOffsetMarks(id: number, marks: readonly OffsetMark[
   await getDatabase().runAsync('UPDATE songs SET offset_marks = ? WHERE id = ?', marks.length > 0 ? JSON.stringify(marks) : null, id);
 }
 
+/** Lyrics that were not timed get their times; the lines are made again from them. */
+export async function setSongTimed(id: number, lrc: string): Promise<void> {
+  await ensureTables();
+  await getDatabase().runAsync('UPDATE songs SET lrc = ?, synced = 1, lines_json = NULL WHERE id = ?', lrc, id);
+}
+
 /** The broken-down lines, with the dictionary version they were made with (redone when `dict.db` changes). */
 export async function setSongLines(id: number, linesJson: string, dictVersion: string): Promise<void> {
   await ensureTables();

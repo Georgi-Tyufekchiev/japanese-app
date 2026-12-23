@@ -322,7 +322,8 @@ After the learner's first weeks with it ("just make it like TikTok or Reels, but
   starter list is treated as a video.
 - **Sound:** a clip goes round until the learner swipes, opens a word or a sheet, or 20 rounds are over; under Reduce Motion
   it plays once. A card with nothing to play (no video, one that fails, a line without a time) is **read aloud** by itself
-  (Settings › Speech decides) and says "read aloud"; never a question before it is answered.
+  (Settings › Speech decides) and says "read aloud"; never a question before it is answered. A tap stops the voice, the next one
+  reads the line again.
 - **A word** opens a panel at the bottom (`WordPanel`, before: a bubble at the word): the word stays lit in the line, the
   line and the cover move up. Hear it, Save with its place, I know this.
 - **Rail:** Words, Save all, Breakdown (was Explain), EN, Replay; a question has only Replay. Sound, Furigana, Timing and the underlines'
@@ -420,6 +421,14 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
 - **The phrases**: one row per phrase (a word with its particle, its ending and what leads it). Left the Japanese, right
   what it says **in this line**, the particle's part in one colour on both sides. Under it what it belongs to ("→ 開ける, what
   is opened"; "→ 舟, says which one") and the endings that make it so; a tap opens the grammar. Amber: past the learner's lesson.
+- **The chain (23 Dec 2026):** the learner liked the arrows and wanted more of it. A line beside the phrases (`utils/lineChain.ts`) runs
+  each into the one it belongs to and lands on the verb. は, adverbs and a clause that goes on (て, から, なら…) have only the
+  line, no words. Nothing is drawn past a mark, って, よ or ね: a missing line is better than a wrong one.
+- **A の B is one row**, in English order: 心の奥で "deep inside the heart", 今日の気持ち "today's feeling" (`joined`).
+- **A particle has one meaning here** (`utils/songParticles.ts`, from the noun before it and the verb after it), never the
+  dictionary's "at / by / with", and the row says what the phrase tells: says where, when, how, to whom. Not sure: no
+  meaning is claimed. 時 and せい after a verb are "when" and "because".
+- **English said by one word is not another's too** (`fitLineGlosses`): 奥 was "heart" because 心 is in the translation.
 - **No English pieces**, marks or sung sounds.
 - **"No matter" and "even" (23 Dec 2026):** the learner had to look up どんな私でも, which the sheet called "me too". A question word
   that でも, だって, も or a verb in ても closes is "no matter what / who / when …" (`noMatter`), told in one row (どんな … でも); でも
@@ -657,7 +666,8 @@ T2 is built: Songs' menu has a **Translation** sheet (`components/songs/Translat
 
 **MISAMO (22 Dec 2026):** the starter list has *Masterpiece*, *HAUTE COUTURE* and *PLAY* (27 songs; Identity and Do not touch stand
 on PLAY too, with the same ids, so they are added once). Three have no Japanese lyrics on LRCLIB, only Latin letters (It's not easy
-for you, Deep Eden, Red Diamond): "No lyrics". Catch My Eye has no timed ones, so it is read aloud. Do not touch plays its music
+for you, Deep Eden, Red Diamond): "No lyrics". Catch My Eye is timed on LRCLIB only in Latin letters (28976941), line for line
+the untimed Japanese one, so the starter list carries the times (`lineTimes`, `timedByStarter`); a song added before gets them as it is loaded. Do not touch plays its music
 video (its lyrics are timed to that), the others the album recording. English was found for ten: eight on LyricsTranslate
 (Baby I'm good, Confetti, Daydream, Identity, Jealousy, NEW LOOK, RUNWAY, Wah Wah Wah) and Do not touch and Marshmallow on Color Coded
 Lyrics; the rest get Apple's ✦.

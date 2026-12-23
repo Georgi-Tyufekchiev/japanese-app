@@ -35,7 +35,7 @@ import { pieceGrammar } from '@/utils/reelsGrammar';
 import { phraseTranslation } from '@/utils/reelsPhrases';
 import { songArt } from '@/utils/songStarter';
 import { offsetAt, videoAt, type SongOffset, type TimingScope } from '@/utils/songTiming';
-import { speakAutomatically, speakJapanese, speakableReading, stopSpeaking } from '@/utils/speech';
+import { isSpeaking, speakAutomatically, speakJapanese, speakableReading, stopSpeaking } from '@/utils/speech';
 
 import { BreakdownSheet } from './BreakdownSheet';
 import { BlurredPicture } from './CardBackdrop';
@@ -240,6 +240,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       video.setUserPaused(false);
       video.startPlay(i, false);
     } else {
+      video.setUserPaused(false);
       void speakJapanese(speakableReading(aloud));
     }
   };
@@ -344,9 +345,14 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       }
       const i = feed.indexNow();
       if (!video.canPlay(i)) {
-        // no video, or one that cannot play: a tap reads the line aloud
+        // no video, or one that cannot play: a tap stops the voice, the next one reads the line again
         const card = feed.cardAt(i);
-        if (card && (card.type === 'line' || feed.uiOf(card)?.open)) void speakJapanese(speakableReading(card.line.text));
+        if (!card || (card.type !== 'line' && !feed.uiOf(card)?.open)) return;
+        void isSpeaking().then((on) => {
+          if (feed.indexNow() !== i) return;
+          video.setUserPaused(on);
+          void (on ? stopSpeaking() : speakJapanese(speakableReading(card.line.text)));
+        });
         return;
       }
       video.togglePlay(replay);

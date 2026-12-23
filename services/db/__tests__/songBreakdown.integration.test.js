@@ -44,7 +44,7 @@ describeIfBuilt('a song line broken down', () => {
   it('says each phrase as it stands in the line, with the phrase it belongs to', async () => {
     const { blocks } = await down('夜空に浮かんだ舟', 'A boat that floated in the night sky');
     expect(blocks).toEqual([
-      ['夜空に', '[in the] night sky', '浮かんだ'],
+      ['夜空に', '[in the] night sky', '浮かんだ says where'],
       ['浮かんだ', 'floated', '舟 says which one'],
       ['舟', 'boat', null],
     ]);
@@ -77,7 +77,7 @@ describeIfBuilt('a song line broken down', () => {
 
   it('する is not always "do"', async () => {
     const said = async (text) => (await down(text)).blocks;
-    expect(await said('猫の形をしている')).toEqual([['猫の', '[of] cat', '形'], ['形を', 'form', 'している what it has'], ['している', 'have', null]]);
+    expect(await said('猫の形をしている')).toEqual([['猫の形を', 'form [of] cat', 'している what it has'], ['している', 'have', null]]);
     expect((await said('青い目をした猫')).slice(0, 2)).toEqual([['青い目を', 'blue eye', 'した what it has'], ['した', 'have', '猫 says which one']]);
     expect(await said('歌にする')).toEqual([['歌に', 'song', 'する what it becomes'], ['する', 'make it', null]]);
     expect((await said('寂しくしないで')).at(-1)[1]).toBe("don't make");
@@ -86,6 +86,54 @@ describeIfBuilt('a song line broken down', () => {
     expect((await said('恋をしてた'))[0][1]).toBe('was in love');
     expect((await said('気にしないで'))[0][1]).toBe("don't mind");
     expect((await said('宿題をしている')).at(-1)[1]).toBe('is doing');
+  });
+
+  it('says A の B in one piece, as English has it', async () => {
+    const { blocks, rows } = await down('心の奥で眠る');
+    expect(blocks[0]).toEqual(['心の奥で', '[deep inside] the heart', '眠る says where']);
+    expect(rows).not.toContain('で: at / by / with');
+    const said = async (text) => (await down(text)).blocks[0][1];
+    expect(await said('時計の針')).toBe('hand [of] clock');
+    expect(await said('君の前で踊る')).toBe('[in front of] you');
+    expect(await said('光の中へ')).toBe('[into] the light');
+    expect(await said('今日の気持ち')).toBe("today's feeling");
+    expect(await said('その日のこと')).toBe('[everything about] that day');
+    expect(await said('本当の僕')).toBe('real me');
+    expect(await said('僕のために')).toBe('[for] me');
+  });
+
+  it('every phrase leads on to the one it belongs to, down to the verb', async () => {
+    const chain = async (text) => lineBreakdown(await piecesOf(text), 50).map((b) => [b.text, b.to]);
+    expect(await chain('僕は夜空に浮かぶ舟を見た')).toEqual([['僕は', 4], ['夜空に', 2], ['浮かぶ', 3], ['舟を', 4], ['見た', null]]);
+    expect(await chain('窓を開けて歌う')).toEqual([['窓を', 1], ['開けて', 2], ['歌う', null]]);
+    // って closes what is said: the topic in it does not reach the verb after it.
+    expect((await chain('冬は夢って星が光る'))[0]).toEqual(['冬は', null]);
+    expect(await chain('雨、風')).toEqual([['雨', null], ['風', null]]);
+  });
+
+  it('a particle has the one meaning it has here, or none is claimed', async () => {
+    const first = async (text) => (await down(text)).blocks[0].slice(1);
+    expect(await first('手で隠す')).toEqual(['[with] hand', '隠す says how']);
+    expect(await first('猫になる')).toEqual(['cat', 'なる what it becomes']);
+    expect(await first('君に会う')).toEqual(['you', '会う says whom']);
+    expect(await first('ここにいる')).toEqual(['[here]', 'いる says where']);
+    expect(await first('夜に歌う')).toEqual(['[at] night', '歌う says when']);
+    expect(await first('昨日と違う')).toEqual(['[from] yesterday', '違う']);
+    expect(await first('雨と風')).toEqual(['rain [and]', null]);
+    expect(await first('友達に救われた')).toEqual(['[by] friend', '救われた says who does it']);
+    expect((await down('噂に悩む')).rows.join()).not.toMatch(/ \/ /);
+  });
+
+  it('時 and せい after a verb are "when" and "because"', async () => {
+    const { blocks, rows } = await down('星が光った時は');
+    expect(blocks.slice(1)).toEqual([['光った', 'shone', '時 says when'], ['時は', '[when]', null]]);
+    expect(rows.filter((r) => r.startsWith('〜とき')).length).toBeLessThan(2);
+    expect((await down('夢を見たせい')).blocks.at(-1)[1]).toBe('[because]');
+  });
+
+  it('a meaning another word of the line has said is not taken twice', async () => {
+    const pieces = await piecesOf('心の奥', 'The bottom of our hearts');
+    expect(pieces.find((p) => p.surface === '奥').gloss).toMatch(/^depths/);
   });
 
   it('never loses a "not"', async () => {

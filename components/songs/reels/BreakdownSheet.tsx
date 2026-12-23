@@ -1,9 +1,10 @@
 import { ChevronRight, Copy } from 'lucide-react-native';
 import { useMemo } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { lineBreakdown, type Bit, type BlockPart, type LineBlock } from '@/utils/lineBreakdown';
+import { chainOf, type ChainCell } from '@/utils/lineChain';
 import type { SongPiece } from '@/utils/reelsFeed';
 
 import { R, Scrim } from './palette';
@@ -96,10 +97,43 @@ function Point({ name, meaning, patternId, isNew, onGrammar }: { name: string; m
   );
 }
 
-function Block({ block, onGrammar, onCopy }: { block: LineBlock; onGrammar: (id: string) => void; onCopy: (text: string) => void }) {
+/** Between two lines of the chain. */
+const LANE = 10;
+/** From the line to the phrase. */
+const ARM = 8;
+const STROKE = 2;
+const READING_LINE = 15;
+const PHRASE_LINE = 26;
+
+/** The line beside the phrases: each runs down into the one it belongs to, with an arrow where it lands. */
+function Chain({ cells, y }: { cells: readonly ChainCell[]; y: number }) {
+  if (cells.length === 0) return null;
+  const width = cells.length * LANE + ARM;
+  return (
+    <View style={{ width }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {cells.map((cell, lane) => {
+        const left = (cells.length - 1 - lane) * LANE;
+        return (
+          <View key={lane} style={StyleSheet.absoluteFill}>
+            {cell.up ? <View style={[styles.stroke, { left, top: 0, height: y, width: STROKE }]} /> : null}
+            {cell.down ? <View style={[styles.stroke, { left, top: y, bottom: 0, width: STROKE }]} /> : null}
+            {cell.from || cell.into ? <View style={[styles.stroke, { left, top: y - STROKE / 2, height: STROKE, width: width - left - ARM / 2 }]} /> : null}
+            {cell.into ? <View style={[styles.arrow, { left: width - ARM / 2 - 2, top: y - 4 }]} /> : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function Block({ block, cells, onGrammar, onCopy }: { block: LineBlock; cells: readonly ChainCell[]; onGrammar: (id: string) => void; onCopy: (text: string) => void }) {
   const { link } = block;
+  const scale = Math.min(useWindowDimensions().fontScale, 1.2);
+  const y = Spacing.sm + ((block.parts.some((p) => p.reading) ? READING_LINE : 0) + PHRASE_LINE / 2) * scale;
   return (
     <View style={styles.block}>
+      <Chain cells={cells} y={y} />
+      <View style={styles.body}>
       <Pressable onPress={() => onCopy(block.text)} accessibilityRole="button" accessibilityLabel={`${block.text}, copy`} style={({ pressed }) => [styles.left, pressed && SHARED.pressed]}>
         <Phrase parts={block.parts} />
       </Pressable>
@@ -109,6 +143,7 @@ function Block({ block, onGrammar, onCopy }: { block: LineBlock; onGrammar: (id:
         {block.rows.map((row, n) => (
           <Point key={n} name={row.text} meaning={row.meaning} patternId={row.patternId} isNew={row.isNew} onGrammar={onGrammar} />
         ))}
+      </View>
       </View>
     </View>
   );
@@ -129,6 +164,7 @@ function CopyButton({ label, onPress }: { label: string; onPress: () => void }) 
  */
 export function BreakdownSheet({ pieces, text, translation, machine, credit, lesson, onGrammar, onCopy, onClose, bottomInset, reduceMotion }: BreakdownSheetProps) {
   const blocks = useMemo(() => lineBreakdown(pieces, lesson, translation), [pieces, lesson, translation]);
+  const chain = useMemo(() => chainOf(blocks.map((b) => b.to)), [blocks]);
   const url = credit?.url;
   return (
     <Sheet title="Breakdown" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion} scrolls>
@@ -146,9 +182,11 @@ export function BreakdownSheet({ pieces, text, translation, machine, credit, les
             <CopyButton label="Copy the translation" onPress={() => onCopy(translation)} />
           </View>
         ) : null}
+        <View style={styles.blocks}>
         {blocks.map((block, n) => (
-          <Block key={n} block={block} onGrammar={onGrammar} onCopy={onCopy} />
+          <Block key={n} block={block} cells={chain[n]} onGrammar={onGrammar} onCopy={onCopy} />
         ))}
+        </View>
         {translation && credit ? (
           <Pressable
             onPress={() => {
@@ -192,11 +230,33 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: R.textSecondary,
   },
+  blocks: {
+    marginTop: Spacing.sm,
+  },
   block: {
     flexDirection: 'row',
+    gap: Spacing.xs,
+  },
+  stroke: {
+    position: 'absolute',
+    backgroundColor: R.indigoText,
+  },
+  arrow: {
+    position: 'absolute',
+    width: 0,
+    height: 0,
+    borderTopWidth: 4,
+    borderBottomWidth: 4,
+    borderLeftWidth: 6,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
+    borderLeftColor: R.indigoText,
+  },
+  body: {
+    flex: 1,
+    flexDirection: 'row',
     gap: Spacing.md,
-    marginTop: Spacing.sm,
-    paddingTop: Spacing.sm,
+    paddingVertical: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: Scrim.hairline,
   },
@@ -218,13 +278,13 @@ const styles = StyleSheet.create({
   reading: {
     fontFamily: Fonts.ui,
     fontSize: Type.xs,
-    lineHeight: 15,
+    lineHeight: READING_LINE,
     color: R.textSecondary,
   },
   phrase: {
     fontFamily: Fonts.uiBold,
     fontSize: Type.lg,
-    lineHeight: 26,
+    lineHeight: PHRASE_LINE,
     color: R.text,
   },
   glue: {

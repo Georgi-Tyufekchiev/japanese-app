@@ -42,9 +42,9 @@ interface LyricLineProps {
   onWordHold?: (index: number) => void;
 }
 
-/** English and marks between the Japanese are sung, not studied: a step smaller than the line. */
+/** English and its marks (What's, me?) between the Japanese are sung, not studied: a step smaller than the line. */
 const SUNG_ENGLISH = 0.7;
-export const sungSize = (piece: SongPiece, fontSize: number): number => (hasJapanese(piece.surface) || !/[A-Za-z(),.&-]/.test(piece.surface) ? fontSize : Math.round(fontSize * SUNG_ENGLISH));
+export const sungSize = (piece: SongPiece, fontSize: number): number => (hasJapanese(piece.surface) || !/[A-Za-z0-9(),.&'’"“”?!:;…-]/.test(piece.surface) ? fontSize : Math.round(fontSize * SUNG_ENGLISH));
 
 const DOT = 3;
 const DOT_GAP = 3;

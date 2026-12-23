@@ -85,7 +85,9 @@ export async function speakJapaneseParts(parts: readonly string[], { slower = 1 
   await ensureAudioMode();
   if (mine !== turn) return;
   // Stopping an idle synthesizer right before speaking can clip the start of the next word.
-  if (await Speech.isSpeakingAsync()) Speech.stop();
+  // Waited for: a stop that lands after the next word began would silence that one.
+  if (await Speech.isSpeakingAsync()) await Speech.stop();
+  if (mine !== turn) return;
   const gap = slower < 1 ? SLOW_PART_GAP : PART_GAP;
   const say = (i: number) => {
     if (mine !== turn) return;
@@ -103,8 +105,11 @@ export async function speakJapaneseParts(parts: readonly string[], { slower = 1 
 /** Stops the voice if it is speaking (before recording: the model never plays while the learner speaks). */
 export async function stopSpeaking(): Promise<void> {
   turn += 1;
-  if (await Speech.isSpeakingAsync().catch(() => false)) Speech.stop();
+  if (await isSpeaking()) await Speech.stop();
 }
+
+/** Is the voice saying something now? */
+export const isSpeaking = (): Promise<boolean> => Speech.isSpeakingAsync().catch(() => false);
 
 /** Speaks text unless the learner turned off auto-play (Settings → Speech); for prompts and card backs. */
 export function speakAutomatically(text: string): void {

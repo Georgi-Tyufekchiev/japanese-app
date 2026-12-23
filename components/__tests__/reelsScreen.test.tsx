@@ -19,7 +19,7 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
-jest.mock('@/utils/speech', () => ({ speakAutomatically: jest.fn(), speakJapanese: jest.fn(() => Promise.resolve()), stopSpeaking: jest.fn(() => Promise.resolve()), speakableReading: (s: string) => s }));
+jest.mock('@/utils/speech', () => ({ speakAutomatically: jest.fn(), speakJapanese: jest.fn(() => Promise.resolve()), stopSpeaking: jest.fn(() => Promise.resolve()), isSpeaking: jest.fn(() => Promise.resolve(false)), speakableReading: (s: string) => s }));
 jest.mock('@/services/db/grammarSettings', () => ({ getGrammarSettings: jest.fn(async () => ({ lesson: 10, view: 'level', lessonLists: {} })) }));
 jest.mock('@/services/db/songImport', () => ({ loadReelSong: jest.fn() }));
 jest.mock('@/services/db/songs', () => ({
@@ -50,7 +50,7 @@ const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'g
 const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'setWordKnown', jest.Mock>;
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana' | 'getReelsTranslation' | 'setReelsTranslation', jest.Mock>;
 const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
-const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock; speakAutomatically: jest.Mock; stopSpeaking: jest.Mock };
+const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock; speakAutomatically: jest.Mock; stopSpeaking: jest.Mock; isSpeaking: jest.Mock };
 const injectJavaScript = (globalThis as unknown as { __webViewInject: jest.Mock }).__webViewInject;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -370,7 +370,7 @@ describe('Reels screen', () => {
     const root = await mount({ songId: 1 });
     expect(texts(root)).not.toContain('light');
     await press(root, 'Breakdown');
-    expect(texts(root)).toEqual(expect.arrayContaining(['of', 'star', 'light', '→ ひかり']));
+    expect(texts(root)).toEqual(expect.arrayContaining(['light', 'of', 'star', '  ひかり of ほし']));
     expect(texts(root)).not.toContain('In English order');
     await press(root, 'Close');
     await wait(260);
@@ -1355,6 +1355,20 @@ describe('Reels without a playable video', () => {
     const back = all(root, (n) => typeof n.props.onClick === 'function' && n.props.accessibilityElementsHidden === true && n.props.importantForAccessibility === 'no');
     expect(back.length).toBeGreaterThan(0);
     await act(async () => back[0].props.onClick(CLICK));
+    expect(speech.speakJapanese).toHaveBeenCalledWith('ほし ひかり うた');
+  });
+
+  it('a tap stops the voice while it reads, and the next one reads the line again', async () => {
+    songImport.loadReelSong.mockResolvedValue(reelSong(null));
+    const root = await mount({ songId: 1 });
+    const tap = () => act(async () => all(root, (n) => typeof n.props.onClick === 'function' && n.props.accessibilityElementsHidden === true && n.props.importantForAccessibility === 'no')[0].props.onClick(CLICK));
+    speech.speakJapanese.mockClear();
+    speech.stopSpeaking.mockClear();
+    speech.isSpeaking.mockResolvedValueOnce(true);
+    await tap();
+    expect(speech.stopSpeaking).toHaveBeenCalledTimes(1);
+    expect(speech.speakJapanese).not.toHaveBeenCalled();
+    await tap();
     expect(speech.speakJapanese).toHaveBeenCalledWith('ほし ひかり うた');
   });
 
