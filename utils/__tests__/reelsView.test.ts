@@ -76,7 +76,15 @@ describe('words in a line', () => {
 
   it('leaves out a word the line leaves open, unless it also stands clear in it', () => {
     const open = (id: number) => ({ ...piece(id), uncertain: true as const, options: [] });
-    expect(newWordIds(line([open(1), open(5), piece(5), { ...piece(6), uncertain: true as const }]), () => undefined)).toEqual([5, 6]);
+    expect(newWordIds(line([open(1), open(5), piece(5), { ...piece(6), uncertain: true as const }]), () => undefined)).toEqual([5]);
+  });
+
+  it('leaves out a word whose meaning is in doubt, with or without other words to choose from', () => {
+    const meant = { ...piece(1), uncertain: true as const };
+    expect(newWordIds(line([meant, piece(5)]), () => undefined)).toEqual([5]);
+    expect(newWordIds(line([meant]), () => undefined)).toEqual([]);
+    // the clear twin of the same word still counts
+    expect(newWordIds(line([meant, piece(1)]), () => undefined)).toEqual([1]);
   });
 
   it('says how many are new and saved, or "All words known"', () => {

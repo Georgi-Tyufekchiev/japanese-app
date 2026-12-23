@@ -1977,11 +1977,11 @@ describe('a word the line leaves open', () => {
     expect(dimmed(root, 'Save all new words')).toBe(true);
   });
 
-  it('Save all leaves the open word out, and has nothing to do when it is all there is', async () => {
-    const root = await show([open, meant]);
+  it('Save all leaves every word in doubt out, and has nothing to do when that is all there is', async () => {
+    const root = await show([open, meant, piece(5, 'つき', 'moon')]);
     await press(root, 'Save all new words');
     await flush();
-    expect(savedIds()).toEqual([4]);
+    expect(savedIds()).toEqual([5]);
     const only = await show([open]);
     expect(dimmed(only, 'Save all new words')).toBe(true);
   });

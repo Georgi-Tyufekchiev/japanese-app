@@ -122,6 +122,17 @@ export async function getSavedLines(options: { wordId?: number; limit?: number }
   return rows.map(toSavedLine);
 }
 
+/** The words saved from songs of these list names, with the line each was saved from, the latest save first. */
+export async function getSongSavedWords(sourceTitles: readonly string[]): Promise<{ wordId: number; text: string; sourceTitle: string }[]> {
+  const rows = await getDatabase().getAllAsync<{ word_id: number; text: string; source_title: string }>(
+    `SELECT word_id, text, source_title FROM mined_sentences
+      WHERE source_kind IN ('youtube', 'song') AND word_id IS NOT NULL AND source_title IN (SELECT value FROM json_each(?))
+      ORDER BY updated_at DESC, key`,
+    JSON.stringify(sourceTitles),
+  );
+  return rows.map((r) => ({ wordId: r.word_id, text: r.text, sourceTitle: r.source_title }));
+}
+
 /** One saved line by its key, or null when it is gone (deleted here or by a sync). */
 export async function getSavedLine(key: string): Promise<SavedLine | null> {
   const row = await getDatabase().getFirstAsync<SavedLineRow>(`SELECT ${COLUMNS} FROM mined_sentences WHERE key = ?`, key);

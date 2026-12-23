@@ -2,24 +2,34 @@
 
 ## Prompt for the next session
 
-> Read CLAUDE.md, the N5 Reels section of docs/work-plan.md and docs/claude-reels.md. Check what has landed on main. Take the first open job that you can verify locally, starting with Q3. Keep the dictionary rebuild with the owner. Work through one job, test it, and record the evidence and next step in the handoff. Preserve offline use, existing imports and the Reader UI. Use invented lyrics and keep all learner data local.
+> Read CLAUDE.md, the N5 Reels section of docs/work-plan.md and docs/claude-reels.md. Check what has landed on main. Take the first open job that you can verify locally, starting with the table below. Keep the dictionary rebuild with the owner. Work through one job, test it, and record the evidence and next step in the handoff. Preserve offline use, existing imports and the Reader UI. Use invented lyrics and keep all learner data local.
 
 ## Pick the next job
 
 | Job | Ready when | Deliverable |
 |---|---|---|
-| Q3 · Quiz and save regression | Now | One repeatable test from a song import through a graded answer |
+| Q3 · Quiz and save regression | Done | One test from a song import to a graded answer and a saved word (below) |
 | D5 · Word evidence | Done | [All 27 word flags settled](n5-word-review.md) from the source page |
 | V1 and U2 · Phone checks | Installed iPhone build available | [Two separate results](reels-phone-plan.md) for a returning learner and a fresh install |
 | P2 · Startup | [Desktop profile done](reels-phone-plan.md). Phone measurements next | [Timing breakdown](reels-phone-plan.md) followed by one measured improvement if justified |
 | D4a · Rebuild verification | Owner supplies a new dictionary build | Audit comparison and example checks below |
 | U3 · One UX change | Phone feedback identifies a specific obstacle | One [experiment](reels-phone-plan.md) with a before and after result |
 
-Q3 can proceed while the phone and dictionary work wait. D5 may run in parallel using read-only data. Keep changes to song imports, linking rules and stored formats in one branch at a time. The [original plan](reels-n5-plan.md) contains the reproduction lines. The [mistake register](japanese-mistakes.md) explains the contrasts.
+The jobs left need the phone or the owner’s dictionary build. Keep changes to song imports, linking rules and stored formats in one branch at a time. The [original plan](reels-n5-plan.md) contains the reproduction lines. The [mistake register](japanese-mistakes.md) explains the contrasts.
 
 ## Q3 · Prove what the learner gets asked and saves
 
-**Started.** The import test “only grades いれたら” now covers a deterministic meaning card, including a doubtful distractor and a clear positive control. It constructs the card from imported pieces. Feed selection, explicit saves, retries and practice writes remain to be tested together.
+**Done** (23 December 2026). `components/__tests__/reelsChain.integration.test.tsx` runs the real import, feed, screen and writes on a real database; only the network and native modules are stand-ins.
+
+- 40-line fixture, 20 seeds: 103 questions, no uncertain answer, no wrong ID. New 18-line song, 20 seeds: 114 questions, none on a doubtful word, one accepted choice each.
+- A right first pick is one right row and still recognised after reopening. A miss stays a miss after the right retry, earns no pip and comes back 5 to 8 cards later.
+- あと is “the rest” in あとは任せた and “after” in 雨のあとは晴れ, in the panel, the breakdown and the question, also under a translation that says the other.
+- A format 7 song keeps its timing. The gap game makes no gap of a doubtful word.
+- Found and fixed: Save all kept 目 of 三人目 (shown as “-th”, its card says “eye”); the Words sheet missed a word chosen on an open line and could give a doubtful line as a word’s example (docs/songs.md 11.11).
+- The feed never asks いれたら, clear or not: a meaning question is not asked of a たら form. Hand-made cards cover it.
+- Limit: the sheet finds the line by the song’s list name and the line’s text. If either changes, a word chosen on an open line leaves the sheet after reopening; it stays in My words.
+
+The steps are kept for the next change of this kind.
 
 1. Start in `services/db/__tests__/songImport.integration.test.js`. Run the unchanged 40-line fixture and its 20 seeds. Record actual question count, uncertain targets and wrong IDs. Preserve the existing baseline and coverage floor. Add a separate small fixture so the old comparison stays meaningful.
 2. Use このままいる, このままいれたら, これをこのままいれたら, あとは任せた and 雨のあとは晴れ. Include an older format-7 song with manual timing, a new import and one misleading English translation. Use the actual import, gloss fitting and session builders. Check the word panel and choices use the same meaning. The same 後 ID can mean “the rest” or “after”, so assert the displayed text as well as the ID.
