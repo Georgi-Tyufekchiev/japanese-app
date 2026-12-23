@@ -272,7 +272,8 @@ In order. Each line names its model and effort.
 - **V1** — The dictionary is rebuilt (23 December 2026, 82.6 MB) and read against the old one. Same words, readings and kanji; 99 levels; 78,159 example sentences (74,665 before). `node scripts/auditN5.js` finds no wrong pair and exits with 0. The breakdown of the learner's 74 songs and of 2,960 sampled sentences is the same line for line. Crosswords, sentence order and the grammar drill pool are made again from it. `breakdown:snapshot` was not run (it needs `.etl-cache`). N5 words with no example: 御飯 and 零 (れい). **Open:** the installed app.
 - **U2** — Done in code. With no songs, Reels opens the album picker itself and offers "Add a song"; four cues shown once (tap, save, one ending that opens the Breakdown, replay); the pips say "Met", and "Recognised" stands apart for a question answered right at the first try (docs/songs.md 13.10). **Open:** the full `scripts/check.sh` was not run before the merge (the learner asked for that; the suites of the changed parts passed), and the first five minutes on the phone.
 - **D4a** — Example lookup now excludes the false 半 in ごはん. Rebuild with dictionary sources to remove the stored pair. The raw audit flags it until then.
-- **Next** — [D4b and phone checks](reels-next.md). Review the remaining N5 links and verify U2 on device.
+- **D4b and D4c** — [Five links checked](n5-link-review.md), three valid and two unresolved. Use `scripts/diffN5Links.js` to compare audit reports after a rebuild.
+- **Next** — [Word review and phone checks](reels-next.md). Review the 27 word-level findings and verify U2 on device.
 - **U3** — Pick one experiment from [the next builds](reels-next.md) after real use on the phone.
 
 ## 4. Not yet checked by hand

@@ -12,7 +12,7 @@ Based on main at `a0698a9` (PRs #13–17) plus the D4a lookup fix. Record comple
 | `7f33597`, `fb10fcd` | Rebuilt dictionary and derived data | Installed dictionary upgrade, saved history and the next review batch |
 | `a0698a9` | U2 album picker, one-time cues and Met/Recognised | First launch and returning learners on iPhone |
 
-**Order** — Continue with D4b while D4a awaits dictionary sources. Finish D4a when sources are available. V1 and U2 phone checks can proceed independently. Follow with D4c, P1 and P2. Each step should leave a focused diff and a short handoff with observed results. Use the existing checks in CLAUDE.md. Keep generated reports and private lyrics local.
+**Order** — Continue with D4b while D4a awaits dictionary sources. Finish D4a when sources are available. V1 and U2 phone checks can proceed independently. Continue P1 and measure P2. Each step should leave a focused diff and a short handoff with observed results. Use the existing checks in CLAUDE.md. Keep generated reports and private lyrics local.
 
 ## D4 · Close the gap after the rebuild
 
@@ -33,9 +33,9 @@ The review list now rejects this pair. The shared example query excludes it befo
 2. Repeat the SQL above. Verify the wrong link is absent, any rice link spans the whole word and ８時半 survives. Review replacement examples for 半.
 3. Run `node scripts/auditN5.js` and the integration tests. Require zero confirmed wrong pairs before shipping the new database.
 
-**D4b · Triage the rest, medium effort.** Of the original five link flags, rice is confirmed wrong. Review 104741 (hand raising, already unresolved), 10092025 (１０キロ), 10899748 (どうもありがとう) and 8922561 (いいんだよ). Separately revisit 80089 in the unresolved ledger. Do not blanket-reject a surface embedded in another plausible word. Preserve a reason for every decision. The other 27 flags cover 26 word IDs, including 19 homograph flags, six register flags and two missing examples. Check 御飯 and 零 against existing spelling variants before adding anything. Finish with counts of confirmed, valid, unresolved and unexamined cases.
+**D4b · Word review next.** [Five sentence links reviewed](n5-link-review.md), three valid and two unresolved. The 27 remaining word-level flags cover 26 word IDs, including 19 homograph flags, six register flags and two missing examples. Check 御飯 and 零 against existing spelling variants before adding anything. Finish with counts of confirmed, valid, unresolved and unexamined cases.
 
-**D4c · Prevent repeats.** Compare consecutive audit reports by reason, word ID, sentence ID and surface. Produce a small list of new high-risk links for the next dictionary review. Test a newly introduced bad link and a valid variant replacing another example. Preserve the existing failure for known wrong pairs. Keep uncertain candidates as review items.
+**D4c · Compare rebuilds.** Save each report with `node scripts/auditN5.js --json <file>`. Run `node scripts/diffN5Links.js before.json after.json` to list new sentence flags by reason, word ID, sentence ID and surface. The comparison skips reviewed valid examples. Always check the audit exit status separately, since a previously reported wrong pair can still be present.
 
 ## P1 · Stop teaching fragments as words
 

@@ -13,6 +13,7 @@
   { "sentenceId": 1136595, "wordId": 100900099, "surface": "どうも", "verdict": "variant", "reason": "どうも + ありがとう", "alternativeId": null },
   { "sentenceId": 1622570, "wordId": 100900099, "surface": "どうも", "verdict": "variant", "reason": "どうも + ありがとう", "alternativeId": null },
   { "sentenceId": 10175903, "wordId": 100900099, "surface": "どうも", "verdict": "variant", "reason": "どうも + ありがとう", "alternativeId": null },
+  { "sentenceId": 10899748, "wordId": 100900099, "surface": "どうも", "verdict": "variant", "reason": "どうも intensifies the thanks in どうもありがとうございました", "alternativeId": null },
   { "sentenceId": 1614414, "wordId": 101008099, "surface": "はい", "verdict": "wrong", "reason": "は + いや, no yes", "alternativeId": null },
   { "sentenceId": 9165412, "wordId": 101008099, "surface": "はい", "verdict": "wrong", "reason": "は + いとも, no yes", "alternativeId": null },
   { "sentenceId": 10327124, "wordId": 101008099, "surface": "はい", "verdict": "wrong", "reason": "a baby crawling linked to yes", "alternativeId": 147419099 },
@@ -82,6 +83,7 @@
   { "sentenceId": 11045336, "wordId": 154664000, "surface": "いった", "verdict": "wrong", "reason": "part of うまくいった", "alternativeId": 131050099 },
   { "sentenceId": 11455755, "wordId": 154664000, "surface": "いって", "verdict": "wrong", "reason": "ない + って, no verb at all", "alternativeId": null },
   { "sentenceId": 10369507, "wordId": 157935000, "surface": "三", "verdict": "wrong", "reason": "part of 三十路 linked to three", "alternativeId": 130070000 },
+  { "sentenceId": 10092025, "wordId": 157984000, "surface": "１０", "verdict": "variant", "reason": "１０キロ means ten kilometres from the sea. Live translates 住んでる.", "alternativeId": null },
   { "sentenceId": 10369507, "wordId": 157984000, "surface": "十", "verdict": "wrong", "reason": "part of 三十路 linked to ten", "alternativeId": 130070000 },
   { "sentenceId": 185320, "wordId": 158267000, "surface": "２人", "verdict": "wrong", "reason": "１２人 is twelve people, not ふたり", "alternativeId": null },
   { "sentenceId": 10987945, "wordId": 158309500, "surface": "やっつ", "verdict": "wrong", "reason": "part of つやっつや linked to eight things", "alternativeId": 159810000 },
@@ -112,5 +114,6 @@
   { "sentenceId": 216416, "wordId": 220896099, "surface": "かけて", "verdict": "wrong", "reason": "leaning (もたれかける) linked to building a bridge", "alternativeId": 120761000 },
   { "sentenceId": 3475194, "wordId": 220896099, "surface": "架け", "verdict": "variant", "reason": "part of 架け橋, a bridge", "alternativeId": 166485000 },
   { "sentenceId": 187751, "wordId": 282069099, "surface": "いい", "verdict": "variant", "reason": "言っていい is いい", "alternativeId": null },
-  { "sentenceId": 194295, "wordId": 282069099, "surface": "いい", "verdict": "variant", "reason": "いい + んだ", "alternativeId": null }
+  { "sentenceId": 194295, "wordId": 282069099, "surface": "いい", "verdict": "variant", "reason": "いい + んだ", "alternativeId": null },
+  { "sentenceId": 8922561, "wordId": 282069099, "surface": "いい", "verdict": "variant", "reason": "泣けばいい expresses permission, followed by explanatory んだよ", "alternativeId": null }
 ]
