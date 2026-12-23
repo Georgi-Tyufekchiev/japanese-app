@@ -237,6 +237,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Reels with EN on, over songs with and without English: the button is lit only where English shows, dims in place on the
       others, and the English is back by itself on the next line that has it.
 - [ ] VoiceOver says "No English for this line" on the dimmed button.
+- [ ] After the rebuilt dictionary: 勉強 and 散歩 show N5, 鍵 shows N5, and 成る has example sentences with "become".
 - [ ] Reels after the update: a song added before it still opens at the timing you set, and its words still tap.
 - [ ] A new song: a word the line leaves open (いる, きり, "-th") shows its meaning but is never asked.
 - [ ] Such a word with two possible words: the panel says "Which word?", Save waits until one is chosen, and that one is saved.

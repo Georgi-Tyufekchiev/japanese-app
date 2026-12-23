@@ -265,11 +265,12 @@ In order. Each line names its model and effort.
 - **Q2d** — Done. An open word asks "Which word?" in the word panel and saves the one chosen; a double tap opens the panel, Save all leaves it out.
 - **Checked on the learner's songs** — all 6,372 words of the 74 songs before and after: 7 lines changed, none for the worse, 2 words left open. Known and not fixed (cut wrongly by the breakdown itself): このままいれたら, あとは任せた, このままいる.
 - **U1** — Done. A failed load says so and has Try again (it said "No songs yet"), in the gap game too; EN is lit only where the line has English (docs/songs.md 11.12).
-- **D1** — Done. `node scripts/auditN5.js` screens the N5 words and their example links read-only (`--full`, `--json`), and keeps the verdicts in `scripts/auditN5/reviewed.json`. The linguistic review found **65 wrong pairs** in the bundled dictionary (コーヒーは|いやな under はい "yes", お風呂は|きれ|い under 切る, 風邪でつらい under からい "spicy"), 46 valid variants and 2 unresolved. Read by hand: about 500 links whose word is written like another or which today's breakdown reads otherwise. The other 7,200 were only screened. The audit exits with 1 until a rebuilt dictionary carries none of the 65. Two causes: the Tanaka index leaves a spelling with two readings open, and the lines linked by the phone's breakdown were linked before its later corrections.
-- **D2** — Code done, the dictionary is not rebuilt. Checked against the five real pages: every N5 and N4 row finds its word, about 100 words change level (docs/example-words.md 4.2). 勉強, 散歩, 掃除, 練習, おじさん and others move up to N5; 69 reviewed rows are pinned in `scripts/etl/data/tanosReviewed.json`.
-- **D3** — Code and tests done, not rebuilt. Run over every bundled link it leaves 0 of the 65 wrong pairs and changes no valid variant. The links of the newer lines are made by the phone's corrected breakdown, so `npm run tatoeba:link` has to run once before `npm run db:build`.
+- **D1** — Done. `node scripts/auditN5.js` screens the N5 words and their example links read-only (`--full`, `--json`), and keeps the verdicts in `scripts/auditN5/reviewed.json`. The linguistic review found **65 wrong pairs** in the bundled dictionary (コーヒーは|いやな under はい "yes", お風呂は|きれ|い under 切る, 風邪でつらい under からい "spicy"), 46 valid variants and 2 unresolved. Read by hand: about 500 links whose word is written like another or which today's breakdown reads otherwise. The other 7,200 were only screened. The rebuilt dictionary carries none of the 65. Two causes: the Tanaka index leaves a spelling with two readings open, and the lines linked by the phone's breakdown were linked before its later corrections.
+- **D2** — Done. Checked against the five real pages: every N5 and N4 row finds its word, 99 words changed level (docs/example-words.md 4.2). 勉強, 散歩, 掃除, 練習, おじさん and others move up to N5; 69 reviewed rows are pinned in `scripts/etl/data/tanosReviewed.json`.
+- **D3** — Done. Run over every bundled link it leaves 0 of the 65 wrong pairs and changes no valid variant. The links of the newer lines are made by the phone's corrected breakdown, so `npm run tatoeba:link` runs before `npm run db:build` when the breakdown changes.
 - **Phone checks pending** — `docs/testing-checklist.md`, "Which word?" and a song added before the update.
-- **Next: V1**, on the PC that has `.etl-cache`: `npm run tatoeba:link`, `npm run db:build`, read `.etl-cache/tanos-decisions.json`, `npm run db:diff`, `node scripts/auditN5.js` (exits with 0 when no wrong pair is left), then the evals. First file: `scripts/seed-kanji.js`. Then U2.
+- **V1** — The dictionary is rebuilt (23 December 2026, 82.6 MB) and read against the old one. Same words, readings and kanji; 99 levels; 78,159 example sentences (74,665 before). `node scripts/auditN5.js` finds no wrong pair and exits with 0. The breakdown of the learner's 74 songs and of 2,960 sampled sentences is the same line for line. Crosswords, sentence order and the grammar drill pool are made again from it. `breakdown:snapshot` was not run (it needs `.etl-cache`). N5 words with no example: 御飯 and 零 (れい). **Open:** the installed app.
+- **Next: U2**, after the phone check.
 
 ## 4. Not yet checked by hand
 
@@ -345,8 +346,8 @@ To release:
 - The breakdown splits all-kana sentences less reliably (no kanji to anchor words), and on the phone names come out as
   unknown. Onigi Reader has the parser and the names dictionary (`breakdown.md` 6, `pc-sources.md` V11).
 - `services/db/queries.ts` (about 1,100 lines) should be split by area when it is next touched.
-- `assets/dict.db` (93 MB) is committed on every rebuild and grows the git history, and GitHub refuses a file over
-  100 MB. The next rebuild takes about 11 MB off (`db-performance.md` D6) and `db:build` warns from 95 MB; Git LFS or
+- `assets/dict.db` (83 MB) is committed on every rebuild and grows the git history, and GitHub refuses a file over
+  100 MB. `db:build` warns from 95 MB; Git LFS or
   building it in CI would fix both.
 - Nothing is measured on the device yet: the speed of a 30-line breakdown, the first-launch dictionary copy. The
   database's hot paths are measured on the PC only (`db-performance.md` 1).

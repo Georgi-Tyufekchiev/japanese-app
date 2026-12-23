@@ -96,11 +96,26 @@ describeIfBuilt('the link corrections on every link of dict.db', () => {
     expect(settleByEnglish({ id: 1, japanese, english, tokens: [token] }, found).tokens[0].word.id).toBe(to);
   });
 
-  it('makes なる after に the verb, and leaves the literary one', () => {
+  // Tatoeba sentences as the index links them; the dictionary may have them linked right already, or not store them.
+  it.each([
+    [122806, '日本では十八歳になると車を運転できます。', 137561000],
+    [147634, '春になると畑をほりかえして種をまきます。', 137561000],
+    [235568, '２１世紀がどのようになるか想像できますか。', 137561000],
+    [75201, 'いかにも敬虔なるクリスチャンが送る、礼節重き言葉です。', 213826099],
+    [75317, '完璧な平和を。 永遠なる平和を祈ろう。', 213826099],
+    [148640, '手は我々の内なる感情を明らかに映し出す。', 213826099],
+    [202981, 'ちまたではインターネットなるものがはやっています。', 213826099],
+  ])('makes なる after に the verb, and leaves the literary one: %i', (id, japanese, wordId) => {
     const found = byId();
-    const naru = new Map(lines.map((l) => [l.id, settleNaru(l, found).tokens.filter((t) => t.surface.startsWith('な')).map((t) => t.word.id)]));
-    for (const id of [122806, 147634, 235568]) expect([id, naru.get(id).includes(137561000), naru.get(id).includes(213826099)]).toEqual([id, true, false]);
-    for (const id of [75201, 75317, 148640, 202981, 76944]) expect([id, naru.get(id).includes(213826099)]).toEqual([id, true]);
+    const token = { word: found.get(213826099), surface: 'なる', open: true, headword: 'なる' };
+    expect(settleNaru({ id, japanese, english: '', tokens: [token] }, found).tokens.map((t) => t.word.id)).toEqual([wordId]);
+  });
+
+  it('leaves no なる after に or く under the literary one anywhere, and keeps the literary ones', () => {
+    const linkedTo = (id) => made.filter((l) => l.tokens.some((t) => t.word.id === id));
+    expect(linkedTo(213826099).filter((l) => /[にく]なる/.test(l.japanese)).map((l) => l.id)).toEqual([]);
+    expect(linkedTo(213826099).map((l) => l.id)).toEqual(expect.arrayContaining([75201, 75317, 148640, 202981]));
+    expect(linkedTo(137561000).length).toBeGreaterThan(0);
   });
 
   it('prints what was settled', () => {
