@@ -195,3 +195,14 @@ export async function setVideoStrategy(strategy: EmbedStrategy): Promise<void> {
   await ensureTable();
   await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', VIDEO_STRATEGY_KEY, strategy);
 }
+
+const REELS_CUES_KEY = 'reelsCues';
+
+/** The first-time cues of Reels already seen (`utils/reelsCues.ts` reads and writes the value); null before the first. */
+export async function getReelsCues(): Promise<string | null> {
+  return getDeviceValue(REELS_CUES_KEY);
+}
+
+export async function setReelsCues(value: string): Promise<void> {
+  await setDeviceValue(REELS_CUES_KEY, value);
+}

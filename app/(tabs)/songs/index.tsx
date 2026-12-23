@@ -31,7 +31,7 @@ export default function SongsTab() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <SegmentedControl segments={PARTS} selected={part} onSelect={choose} accessibilityLabel="Songs" style={styles.segments} />
-      {part === 'reels' ? <ReelsHome onAddSongs={() => choose('library')} /> : null}
+      {part === 'reels' ? <ReelsHome /> : null}
       {part === 'gaps' ? (
         <GapGameScreen
           focused={focused}

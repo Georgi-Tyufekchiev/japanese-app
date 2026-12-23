@@ -270,7 +270,8 @@ In order. Each line names its model and effort.
 - **D3** — Done. Run over every bundled link it leaves 0 of the 65 wrong pairs and changes no valid variant. The links of the newer lines are made by the phone's corrected breakdown, so `npm run tatoeba:link` runs before `npm run db:build` when the breakdown changes.
 - **Phone checks pending** — `docs/testing-checklist.md`, "Which word?" and a song added before the update.
 - **V1** — The dictionary is rebuilt (23 December 2026, 82.6 MB) and read against the old one. Same words, readings and kanji; 99 levels; 78,159 example sentences (74,665 before). `node scripts/auditN5.js` finds no wrong pair and exits with 0. The breakdown of the learner's 74 songs and of 2,960 sampled sentences is the same line for line. Crosswords, sentence order and the grammar drill pool are made again from it. `breakdown:snapshot` was not run (it needs `.etl-cache`). N5 words with no example: 御飯 and 零 (れい). **Open:** the installed app.
-- **Next: U2**, after the phone check.
+- **U2** — Done in code. With no songs, Reels opens the album picker itself and offers "Add a song"; four cues shown once (tap, save, one ending that opens the Breakdown, replay); the pips say "Met", and "Recognised" stands apart for a question answered right at the first try (docs/songs.md 13.10). **Open:** the full `scripts/check.sh` was not run before the merge (the learner asked for that; the suites of the changed parts passed), and the first five minutes on the phone.
+- **Next: U3**, only after real use on the phone. First file: `docs/reels-n5-plan.md`.
 
 ## 4. Not yet checked by hand
 

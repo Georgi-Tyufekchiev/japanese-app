@@ -30,6 +30,7 @@ export function useReelsWords({ songs, boot, alive, reduced, showToast }: WordsO
   const [knowledge, setKnowledge] = useState(boot.knowledge);
   const [meets, setMeets] = useState(boot.meets);
   const [mine, setMine] = useState(boot.mine);
+  const [recognised, setRecognised] = useState(boot.recognised);
   const [pulse, setPulse] = useState<ReadonlySet<number>>(() => new Set());
   /** The card each word saved in this session came from (its key), by word id. */
   const [savedFromView, setSavedFromView] = useState<Record<number, string>>({});
@@ -127,11 +128,21 @@ export function useReelsWords({ songs, boot, alive, reduced, showToast }: WordsO
     await refreshKnowledge();
   };
 
+  /** A question's first answer: the last one decides (as `reel_word_quiz`). */
+  const markAsked = (wordId: number, right: boolean) =>
+    setRecognised((ids) => {
+      if (ids.has(wordId) === right) return ids;
+      const next = new Set(ids);
+      if (right) next.add(wordId);
+      else next.delete(wordId);
+      return next;
+    });
+
   /** What is known now, and which card each saved word came from: for the feed and for handlers. */
   const knownNow = (): Map<number, WordKnowledge> => live.current.knowledge;
   const savedFromNow = (): Record<number, string> => savedFrom.current;
 
-  return { knowledge, meets, mine, pulse, savedFromView, knownNow, savedFromNow, memoryOf, refreshKnowledge, award, save, takeBack };
+  return { knowledge, meets, recognised, markAsked, mine, pulse, savedFromView, knownNow, savedFromNow, memoryOf, refreshKnowledge, award, save, takeBack };
 }
 
 export type ReelsWords = ReturnType<typeof useReelsWords>;

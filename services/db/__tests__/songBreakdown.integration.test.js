@@ -41,6 +41,15 @@ describeIfBuilt('a song line broken down', () => {
     };
   };
 
+  it('a first-time cue names an ending only where the word says just that (docs/songs.md 13.10)', async () => {
+    const { plainEnding } = require('../../../utils/reelsCues');
+    const cue = async (text) => plainEnding(lineBreakdown(await piecesOf(text), 50, null))?.name ?? null;
+    expect(await cue('海に行きたい')).toBe('〜たい');
+    expect(await cue('歌を聴いている')).toBe('〜ている');
+    expect(await cue('何も言わない')).toBe('ない');
+    for (const other of ['今日は寒くない', '父に似ている', '誰にも譲れない', '海に行きたくて', '猫がいない', '雨が降っている']) expect([other, await cue(other)]).toEqual([other, null]);
+  });
+
   it('says each phrase as it stands in the line, with the phrase it belongs to', async () => {
     const { blocks } = await down('夜空に浮かんだ舟', 'A boat that floated in the night sky');
     expect(blocks).toEqual([

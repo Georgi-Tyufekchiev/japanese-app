@@ -67,7 +67,7 @@ export function WordsSheet({ rows, pulse, onPlay, onRemove, onClose, bottomInset
                 <Text style={styles.song} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                   {row.songTitle}
                 </Text>
-                <Pips count={row.pips} pulse={pulse.has(row.wordId)} reduceMotion={reduceMotion} />
+                <Pips count={row.pips} recognised={row.recognised} pulse={pulse.has(row.wordId)} reduceMotion={reduceMotion} />
               </View>
               <Pressable
                 onPress={() => onPlay(row)}

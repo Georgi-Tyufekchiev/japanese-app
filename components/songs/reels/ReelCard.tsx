@@ -4,10 +4,12 @@ import { Animated, Easing, StyleSheet, Text, View, type AccessibilityActionEvent
 import { Fonts, Spacing, Type } from '@/constants/theme';
 import { clipFrame, type FootageClip } from '@/utils/footage';
 import { knowledgeOf, type FeedCard, type Knowledge, type LineCard, type SongPiece } from '@/utils/reelsFeed';
+import type { Cue } from '@/utils/reelsCues';
 import type { CardUi } from '@/utils/reelsQuiz';
 import { glossLabel, lineStatus, songTitleOnly, statusParts, videoBand } from '@/utils/reelsView';
 
 import { Backdrop, PlayMark, type CardSong } from './CardBackdrop';
+import { CuePill } from './CuePill';
 import { LyricLine, type WordTap } from './LyricLine';
 import { Pips } from './Pips';
 import { QuestionCardView } from './QuizCards';
@@ -53,6 +55,9 @@ export interface ReelCardProps {
   onPrevious: () => void;
   onSaveAll: () => void;
   onBreakdown: () => void;
+  onReplay: () => void;
+  /** The first-time cue over this line; null: none. */
+  cue: Cue | null;
   /** What the learner did on this card (the picks of a quiz or Remember card). */
   ui: CardUi;
   /** The question is answered and its choices have shown which was right: the card is a line now. */
@@ -67,6 +72,9 @@ export interface ReelCardProps {
   /** The translation is Apple's on-device one: an amber ✦ before it, and never on a quiz or Remember card, even opened. */
   machine?: boolean;
 }
+
+/** Room a cue needs above the line. */
+const CUE_ROOM = 44 + Spacing.md;
 
 /** With no word to look up, the learner gets this long to understand the line before its English comes. */
 export const LATE_MS = 3000;
@@ -157,12 +165,17 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
       <Backdrop song={song} clip={clip} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} shade="foot" shadeLift={rise} onPress={props.onBackgroundPress} />
       {mark && !cover ? <PlayMark at={band} /> : null}
       <View style={[styles.column, { paddingTop: topInset + HEADER_HEIGHT, paddingBottom: bottomInset + Spacing.md }]} pointerEvents="box-none">
-        <View style={styles.slot} onLayout={onSlot} pointerEvents="none">
+        <View style={styles.slot} onLayout={onSlot} pointerEvents="box-none">
           {cover ? (
-            <Animated.View style={{ transformOrigin: 'top', transform: [{ scale: shrink }] }}>
+            <Animated.View pointerEvents="none" style={{ transformOrigin: 'top', transform: [{ scale: shrink }] }}>
               <Sleeve song={song} side={side} />
               {mark ? <PlayMark /> : null}
             </Animated.View>
+          ) : null}
+          {props.cue && panelHeight === 0 && slot >= CUE_ROOM ? (
+            <View style={styles.cue} pointerEvents="box-none">
+              <CuePill cue={props.cue} onBreakdown={props.onBreakdown} onReplay={props.onReplay} />
+            </View>
           ) : null}
         </View>
         <Animated.View style={[styles.body, { transform: [{ translateY: rise }] }]} onLayout={onBody} pointerEvents="box-none">
@@ -249,6 +262,14 @@ const styles = StyleSheet.create({
   slot: {
     flex: 1,
     alignItems: 'center',
+  },
+  /** Over the picture, not in the line's column: it comes and goes and no word moves under a finger. */
+  cue: {
+    position: 'absolute',
+    left: Spacing.md,
+    right: RAIL_ZONE,
+    bottom: Spacing.md,
+    alignItems: 'flex-start',
   },
   body: {
     paddingLeft: Spacing.md,

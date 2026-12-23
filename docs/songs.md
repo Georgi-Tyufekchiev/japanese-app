@@ -678,6 +678,21 @@ word not seen before in the session. The learner asked for this to be fixed.
 - Songs broken down by an older version are left out until Reels has opened them once.
 - Pinned by `songPatternLines.test.ts`, `songCards.integration.test.js`.
 
+### 13.10 The first five minutes (23 Dec 2026)
+
+- **No songs yet:** the Reels tab has **Add albums** (the Library's own picker, opened right there) and **Add a song**. The sheet stays
+  open when the first songs arrive, and says how it went.
+- **Four cues, each shown once** (`utils/reelsCues.ts`, `CuePill.tsx`), one at a time in a pill over the line: "Tap a word", "Tap twice to
+  save", one ending of the line with its meaning (opens the Breakdown), "Hear it again" (plays the line). A cue is gone when its
+  thing is done, or after 3 cards; it never shows on a question. It lies over the picture, so no word moves between two taps.
+  Kept per phone (`reelsCues` in `device_state`); someone with words saved or asked before gets only the ending.
+- **The ending** is 〜たい, 〜ている or ない, and only when the phrase ends in it, has no other grammar and its English says just that:
+  譲れない ("can't"), 似ている ("resemble") and 寒くない ("isn't cold") are left alone. Read over the 74 songs; most lines have none.
+- **"Met" and "Recognised":** the three pips only say how often a saved word came again, and now have the label "Met". **Recognised**
+  stands beside them in the word panel and My words when its last question was answered right at the first try; a miss takes it
+  back. It reads the quiz results Reels already keeps, and changes no scheduling. Not on the card itself (11.10).
+- Pinned by `utils/__tests__/reelsCues.test.ts`, `reelsScreen.test.tsx`, `songsTab.test.tsx`, `songBreakdown.integration.test.js`.
+
 ## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)
 
 Only human translations guide word meanings and phrase grouping in Reels. Apple translations stay available for display with ✦. Switching EN on or off does not change the quiz answer.
@@ -766,7 +781,7 @@ only the tab shown is mounted, and the last one shown is kept while the app runs
 - **Reels** (`components/songs/ReelsHome.tsx`): a dark accent card **Play reels** (all songs mixed) with "N songs · N saved
   words" (My words that occur in the songs), **Find translations** while a song has none, then the
   songs by album; a row plays that song (`/reels?songId=`).
-  No songs: "No songs yet" and **Add songs** (opens Library).
+  No songs: "No songs yet" with **Add albums** and **Add a song** (13.10).
 - **Gap game** (`GapGameScreen` with `embedded`): the start screen inline (the chosen song, then the songs by album with bests; the gear for settings; Play stays in reach). **Play** pushes the full-screen `/gaps` with `songId`, `level` and
   `play=1`, which starts the round at once; leaving the round goes back to the tab. `/reels` and `/gaps` stay stack
   routes over the tabs.
