@@ -694,6 +694,16 @@ word not seen before in the session. The learner asked for this to be fixed.
   back. It reads the quiz results Reels already keeps, and changes no scheduling. Not on the card itself (11.10).
 - Pinned by `utils/__tests__/reelsCues.test.ts`, `reelsScreen.test.tsx`, `songsTab.test.tsx`, `songBreakdown.integration.test.js`.
 
+### 13.11 Reels without questions (23 Dec 2026)
+
+- **Settings › Questions**, on by default and for this session only. Off, every question not answered yet is the plain line it was made from, in
+  its place, so the clip and the position stay; new batches and a returning miss too. Nothing is written to the quiz or practice history. A pip
+  for a saved word whose clip has played still counts, and so do saving and timing.
+- **On again**, the card on screen stays a line and the ones after it are the questions they were (`withoutQuestions`, `withQuestions`,
+  `utils/reelsSession.ts`, which keep each question by its line card because cards move).
+- A question scrolled past while off has had its turn for this session.
+- Pinned by `reelsSession.test.ts`, `reelsScreen.test.tsx`, and on a real database by `reelsChain.integration.test.tsx`.
+
 ## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)
 
 Only human translations guide word meanings and phrase grouping in Reels. Apple translations stay available for display with ✦. Switching EN on or off does not change the quiz answer.

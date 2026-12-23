@@ -2210,3 +2210,175 @@ describe('Reels EN button on the current line', () => {
     expect(enButtons(root)[0].props.accessibilityState).toEqual({ disabled: true, selected: false });
   });
 });
+
+describe('Reels without questions (listening)', () => {
+  const Practice = () => (jest.requireMock('@/services/db/practiceLog') as { recordSongAnswer: jest.Mock }).recordSongAnswer;
+  const questionsFrom = (root: { container: TestInstance }, from: number) => dataOf(root).slice(from).filter((c) => c.type !== 'line').length;
+  const questions = async (root: { container: TestInstance }, on: boolean) => {
+    await press(root, 'Settings');
+    await toggle(root, 'Questions', on);
+    await press(root, 'Close');
+    await wait(260);
+  };
+  async function onBig(entries: [number, string][] = [], videoId: string | null = VIDEO) {
+    const knowledge = setKnowledge(entries);
+    songImport.loadReelSong.mockResolvedValue(bigSong(videoId));
+    Practice().mockClear();
+    const root = await mount({ songId: 1 });
+    await act(async () => web(root)?.props.onLoadEnd?.());
+    const at = dataOf(root).findIndex((c) => c.type === 'quiz');
+    expect(at).toBeGreaterThan(0);
+    return { root, at, knowledge };
+  }
+
+  it('the switch is under Furigana, on to start with', async () => {
+    const root = await mount({ songId: 1 });
+    await press(root, 'Settings');
+    const switches = all(root, (n) => typeof n.props.onChange === 'function' && typeof n.props.accessibilityLabel === 'string');
+    expect(switches.map((n) => n.props.accessibilityLabel)).toEqual(['Sound', 'Furigana', 'Questions']);
+    expect(switches[2].props.value).toBe(true);
+  });
+
+  it('off on a line: the same card stays, no question is left ahead, and refills bring none; on again they come', async () => {
+    const { root } = await onBig();
+    const before = dataOf(root).slice();
+    injectJavaScript.mockClear();
+    await questions(root, false);
+    expect(dataOf(root)).toHaveLength(before.length);
+    expect(dataOf(root)[0]).toBe(before[0]);
+    expect(questionsFrom(root, 0)).toBe(0);
+    expect(sent().filter((s) => s.includes('seek'))).toEqual([]); // the clip goes on
+    // two refills: each word is asked once a session, so this song has questions left for a third
+    for (let round = 0; round < 2; round++) {
+      const length = dataOf(root).length;
+      await scrollTo(root, length - 2);
+      expect(dataOf(root).length).toBeGreaterThan(length);
+      expect(questionsFrom(root, 0)).toBe(0);
+    }
+    const here = dataOf(root).length - 8;
+    await scrollTo(root, here);
+    const current = dataOf(root)[here];
+    await questions(root, true);
+    expect(dataOf(root)[here]).toBe(current);
+    before.forEach((c, n) => n > here && expect(dataOf(root)[n]).toBe(c));
+    const length = dataOf(root).length;
+    await scrollTo(root, length - 2);
+    expect(dataOf(root).length).toBeGreaterThan(length);
+    expect(questionsFrom(root, length)).toBeGreaterThan(0); // the batch made after, not only the ones put back
+  });
+
+  it('off on an unanswered question: the same line at the same place, as a full line card; on again it stays one and the later questions are the ones they were', async () => {
+    const { root, at } = await onBig();
+    await scrollTo(root, at);
+    const before = dataOf(root).slice();
+    const card = before[at] as QuizCard;
+    injectJavaScript.mockClear();
+    await questions(root, false);
+    expect(dataOf(root)).toHaveLength(before.length);
+    expect(dataOf(root)[at]).toEqual({ type: 'line', slug: card.slug, line: card.line, key: card.key });
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Choices')).toHaveLength(0);
+    for (const label of ['Breakdown', 'Save all new words', 'Replay']) expect(hasButton(root, label)).toBe(true);
+    expect(sent().filter((s) => s.includes('seek'))).toEqual([]);
+    await press(root, 'Save all new words');
+    await flush();
+    expect(songs.saveSongWord).toHaveBeenCalledWith(expect.objectContaining({ lineText: card.line.text }));
+    const line = dataOf(root)[at];
+    await questions(root, true);
+    expect(dataOf(root)[at]).toBe(line);
+    before.forEach((c, n) => n !== at && expect(dataOf(root)[n]).toBe(c));
+    expect(songs.recordWordQuiz).not.toHaveBeenCalled();
+    expect(Practice()).not.toHaveBeenCalled();
+  });
+
+  it('off on a missed question: its line, the miss recorded once, its return a line; on again the return is the question', async () => {
+    const { root, at } = await onBig();
+    await scrollTo(root, at);
+    const card = dataOf(root)[at] as QuizCard;
+    const wrong = card.choices.find((c) => gloss(c.gloss) !== gloss(card.answerPiece.gloss)) as SongPiece;
+    const plain = dataOf(root).slice();
+    await act(async () => choiceNamed(root, gloss(wrong.gloss)).props.onClick(CLICK));
+    await flush();
+    const before = dataOf(root).slice();
+    const back = before.findIndex((c) => !plain.includes(c));
+    expect(back).toBeGreaterThan(at);
+    await questions(root, false);
+    expect(dataOf(root)).toHaveLength(before.length);
+    expect(dataOf(root)[at]).toEqual({ type: 'line', slug: card.slug, line: card.line, key: card.key });
+    expect(dataOf(root)[back].type).toBe('line');
+    expect(questionsFrom(root, at)).toBe(0);
+    expect(songs.recordWordQuiz).toHaveBeenCalledTimes(1);
+    expect(Practice()).toHaveBeenCalledTimes(1);
+    await questions(root, true);
+    expect(dataOf(root)[back]).toBe(before[back]);
+    expect(dataOf(root)[at].type).toBe('line');
+  });
+
+  it('a question already answered and open stays as it is', async () => {
+    const { root, at } = await onBig();
+    await scrollTo(root, at);
+    const card = dataOf(root)[at] as QuizCard;
+    await pickRight(root, card);
+    await questions(root, false);
+    expect(dataOf(root)[at]).toBe(card);
+    expect(questionsFrom(root, at + 1)).toBe(0);
+  });
+
+  it('a question passed without an answer is its line too, on a swipe back', async () => {
+    const { root, at } = await onBig();
+    const card = dataOf(root)[at];
+    expect(card.type).not.toBe('line');
+    await scrollTo(root, at + 1);
+    await questions(root, false);
+    await scrollTo(root, at);
+    expect(dataOf(root)[at]).toMatchObject({ type: 'line', key: card.key });
+    expect(questionsFrom(root, 0)).toBe(0);
+  });
+
+  it('a word saved on a question is not met again on its line', async () => {
+    const { root, at, knowledge } = await onBig();
+    songs.saveSongWord.mockImplementation(async (s: { wordId: number }) => {
+      knowledge.set(s.wordId, 'learning');
+      return { songId: 1, wordId: s.wordId, listId: 7, addedToMyWords: true, addedToList: true, savedLineKey: `k${s.wordId}` };
+    });
+    await scrollTo(root, at);
+    const card = dataOf(root)[at] as QuizCard;
+    const other = card.line.pieces.find((p) => p.wordId !== card.answerPiece.wordId) as SongPiece;
+    await press(root, `${other.surface}`);
+    await wait(OPEN_MS);
+    await press(root, 'Save');
+    await flush();
+    expect(songs.saveSongWord).toHaveBeenCalledTimes(1);
+    await questions(root, false);
+    const clip = reelClip(bigLines, card.line.i, 0, pieceChars(card.line.pieces), 125_000);
+    await send(root, { t: 'state', s: 1 });
+    now += 900;
+    await send(root, { t: 'time', ms: clip!.startMs + 500 });
+    now += 9000;
+    await send(root, { t: 'time', ms: clip!.endMs + 100 });
+    await flush();
+    expect(songs.bumpMeet).not.toHaveBeenCalled();
+    // the control: the line's other card does meet it
+    const again = dataOf(root).findIndex((c, n) => n > at && c.line.pieces.some((p) => p.wordId === other.wordId));
+    expect(again).toBeGreaterThan(at);
+    await scrollTo(root, again);
+    const next = reelClip(bigLines, dataOf(root)[again].line.i, 0, pieceChars(dataOf(root)[again].line.pieces), 125_000);
+    await send(root, { t: 'state', s: 1 });
+    now += 900;
+    await send(root, { t: 'time', ms: next!.startMs + 500 });
+    now += 9000;
+    await send(root, { t: 'time', ms: next!.endMs + 100 });
+    await flush();
+    expect(songs.bumpMeet).toHaveBeenCalledWith(other.wordId);
+  });
+
+  it('without a video the line that takes a question\'s place is read aloud', async () => {
+    const { root, at } = await onBig([], null);
+    await scrollTo(root, at);
+    const card = dataOf(root)[at] as QuizCard;
+    speech.speakAutomatically.mockClear();
+    await press(root, 'Settings');
+    expect(speech.speakAutomatically).not.toHaveBeenCalled();
+    await toggle(root, 'Questions', false);
+    expect(speech.speakAutomatically).toHaveBeenCalledWith(card.line.text);
+  });
+});

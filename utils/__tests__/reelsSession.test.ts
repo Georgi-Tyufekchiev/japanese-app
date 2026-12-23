@@ -1,5 +1,5 @@
 import { mulberry32, type FeedCard, type FeedLine, type FeedSong, type SongPiece } from '../reelsFeed';
-import { MIN_BATCH, PREFETCH, insertCard, lastKeysOf, markReviewed, markShown, moreCards, needsMore, recordQuizResult, replaceHearing, scheduleReturn, startSession, withCardAt } from '../reelsSession';
+import { MIN_BATCH, PREFETCH, insertCard, lastKeysOf, markReviewed, markShown, moreCards, needsMore, recordQuizResult, replaceHearing, scheduleReturn, startSession, withCardAt, withoutQuestions, withQuestions, type FeedSession } from '../reelsSession';
 
 const piece = (id: number): SongPiece => ({ surface: `ご${id}`, reading: null, kind: 'word', wordId: id, gloss: `gloss ${id}`, furigana: [{ text: `ご${id}`, reading: null }] });
 
@@ -274,5 +274,98 @@ describe('a doubtful question', () => {
     expect(scheduleReturn(s, 0, card, mulberry32(1))).toBe(s);
     const clear: FeedCard = { ...card, answerPiece: piece(1), choices: [piece(1), piece(3), piece(5)] };
     expect(scheduleReturn(s, 0, clear, mulberry32(1)).cards).toHaveLength(2);
+  });
+});
+
+describe('listening only: the session without its questions', () => {
+  const none = () => false;
+  const questions = (cards: readonly FeedCard[]) => cards.filter((c) => c.type !== 'line');
+  const songsOf = { 'one song': [song('1', 40)], mixed: [song('1', 30), song('2', 30)] };
+  const start = (songs: FeedSong[]) => startSession(songs, { ...inputs, video: songs.map((s) => s.slug) }, 7);
+  const refill = (s: FeedSession, n: number) => {
+    let out = s;
+    for (let i = 0; i < n; i++) out = moreCards(out, { ...inputs, video: ['1', '2'] });
+    return out;
+  };
+
+  it.each(Object.entries(songsOf))('%s: every question from the card on is the plain line of its line, in place; on again, the same objects', (_name, songs) => {
+    const s = start(songs);
+    const from = s.cards.findIndex((c) => c.type !== 'line') + 1;
+    expect(from).toBeGreaterThan(0);
+    const ahead = questions(s.cards.slice(from)).length;
+    expect(ahead).toBeGreaterThan(0);
+    const quiet = withoutQuestions(s, from, none);
+    expect(quiet.cards).toHaveLength(s.cards.length);
+    expect(questions(quiet.cards.slice(from))).toHaveLength(0);
+    quiet.cards.forEach((c, n) => {
+      const was = s.cards[n];
+      if (n < from || was.type === 'line') expect(c).toBe(was);
+      else {
+        expect(c).toEqual({ type: 'line', slug: was.slug, line: was.line, key: was.key });
+        expect(c.line).toBe(was.line);
+      }
+    });
+    const back = withQuestions(quiet, from - 1);
+    expect(back.cards).toHaveLength(s.cards.length);
+    back.cards.forEach((c, n) => expect(c).toBe(s.cards[n]));
+  });
+
+  it('an answered card stays; nothing to turn leaves the session as it is', () => {
+    const s = start(songsOf['one song']);
+    const open = questions(s.cards)[0];
+    const quiet = withoutQuestions(s, 0, (c) => c === open);
+    expect(questions(quiet.cards)).toEqual([open]);
+    expect(withoutQuestions(quiet, 0, (c) => c === open)).toBe(quiet);
+    expect(withQuestions(s, 0)).toBe(s);
+  });
+
+  it('on again the current card stays the line it is', () => {
+    const s = start(songsOf['one song']);
+    const at = s.cards.findIndex((c) => c.type !== 'line');
+    const quiet = withoutQuestions(s, at, none);
+    const back = withQuestions(quiet, at);
+    expect(back.cards[at]).toBe(quiet.cards[at]);
+    expect(back.cards[at].type).toBe('line');
+    back.cards.forEach((c, n) => n !== at && expect(c).toBe(s.cards[n]));
+  });
+
+  it('batches made while listening are turned as they are added, and come back as made', () => {
+    const first = start(songsOf.mixed);
+    let quiet = withoutQuestions(first, 0, none);
+    const made: FeedCard[] = [...first.cards];
+    for (let round = 0; round < 4; round++) {
+      const length = quiet.cards.length;
+      const next = refill(quiet, 1);
+      made.push(...next.cards.slice(length));
+      quiet = withoutQuestions(next, length, none);
+      expect(quiet.cards.length).toBeGreaterThan(length);
+    }
+    expect(questions(made).length).toBeGreaterThan(8);
+    expect(questions(quiet.cards)).toHaveLength(0);
+    const back = withQuestions(quiet, -1);
+    back.cards.forEach((c, n) => expect(c).toBe(made[n]));
+    // and the feed goes on asking
+    const later = refill(back, 2);
+    expect(questions(later.cards.slice(back.cards.length)).length).toBeGreaterThan(0);
+  });
+
+  it('a queued return and cards put before and among turned ones do not mix up the questions', () => {
+    const s = start(songsOf['one song']);
+    const at = s.cards.findIndex((c) => c.type !== 'line');
+    const missed = s.cards[at];
+    const queued = scheduleReturn(s, at, missed, mulberry32(3));
+    expect(queued.cards).toHaveLength(s.cards.length + 1);
+    const copy = queued.cards.find((c) => !s.cards.includes(c)) as FeedCard;
+    const quiet = withoutQuestions(queued, at, none);
+    expect(questions(quiet.cards.slice(at))).toHaveLength(0);
+    const extra: FeedCard = { type: 'line', slug: '1', line: s.cards[0].line, key: 'extra' };
+    const moved = withCardAt(withCardAt(quiet, 0, extra), at + 3, { ...extra, key: 'among' });
+    const back = withQuestions(moved, 0);
+    const added = back.cards.filter((c) => c.key === 'extra' || c.key === 'among');
+    expect(added).toHaveLength(2);
+    const rest = back.cards.filter((c) => !added.includes(c));
+    expect(rest).toHaveLength(queued.cards.length);
+    rest.forEach((c, n) => expect(c).toBe(queued.cards[n]));
+    expect(rest).toContain(copy);
   });
 });

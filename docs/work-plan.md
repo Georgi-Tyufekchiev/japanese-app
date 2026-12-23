@@ -282,6 +282,7 @@ In order. Each line names its model and effort.
 - **D6** — Done. Read all 1,491 example links of the N5 words that share their kanji with another word, and 118 suspicious ones of all common words: 96 were wrong (生 "raw" with 生徒, 実 "fruit" with 実は, 一月 "one month" with January) and are rejected ([review](n5-link-review.md)). The audit checks this from now on (`link-read-otherwise`). They move to the right word at the owner's rebuild.
 - **P2, desktop half** — Done. After an update the first open is almost all line breakdown and grows with the number of lines (74 songs: 7.1 of 7.3 s here); later opens have no single slow stage ([figures](reels-phone-plan.md)). Phone times are still needed before any change.
 - **U3B, Easier first** — Built from `f50b0de` at the learner's request ("start on some of them"), before any recorded friction (docs/songs.md 15). On the learner's 74 songs, with the N5 words as known, the shares run from 0 to 55% (median 31%), so the order does tell songs apart. The row leaves out the count of doubtful words, to keep it one line. **Open:** the phone, and whether the top songs feel easier. Remove it if they don't.
+- **U3C, Reels without questions** — Built from `f50b0de` at the learner's request, before any recorded friction (docs/songs.md 13.11). **Open:** the phone, and backgrounding the app while listening.
 - **U3** — Choose one of the [four experiment plans](reels-roadmap.md) after phone feedback. Options cover bookmarks, song selection, listening-only sessions and speaking practice.
 
 ## 4. Not yet checked by hand

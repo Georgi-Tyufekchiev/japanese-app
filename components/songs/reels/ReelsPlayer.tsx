@@ -472,6 +472,14 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     closeTiming();
   };
 
+  /** Settings › Questions. A line that takes the card's place is read like any line when nothing can play it. */
+  const setQuestions = (on: boolean) => {
+    const i = feed.indexNow();
+    const card = feed.cardAt(i);
+    feed.setQuestions(on);
+    if (feed.cardAt(i) !== card) readCard(i);
+  };
+
   // ---- the Words sheet ----
 
   /** The word's line becomes the next card, and plays. */
@@ -833,6 +841,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
             setFurigana(on);
             void setReelsFurigana(on).catch(() => undefined);
           }}
+          questions={feed.questions}
+          onQuestions={setQuestions}
           timing={formatOffset(currentTiming && current ? offsetAt(currentTiming.offset, current.line.tMs ?? 0) : 0)}
           onTiming={openTiming}
           onClose={() => setSheet(null)}
