@@ -603,6 +603,13 @@ condition of its own.
   (the audit's), so the set is contaminated and a fresh one is needed; they pass 4 → 7 of 34. とった as 摂る is still wrong
   and needs context.
 - **Card label** (`droppedParticleLabel`, 4): "(particle left out)" on 783 of 2,067 phrases before, 32 after.
+  Second pass, 23 December 2026, on 2,012 song lines and 2,000 bundled sentences (phone path): 212 phrases changed, each read. A
+  label that cannot be right is empty.
+  - 寒さは, 暑さで: a さ noun takes its particle's label ("predicate" before). 静かなその朝: describes 朝.
+  - "ends the sentence (… is)" only on nouns, numbers and な- and の-adjectives; empty on な, らしい, みたい, はず; "even …" on 今でも, "although …"
+    on なのに, "please …" on ご注意ください.
+  - "exclamation" not on 話してごらん or 亡くなったそうです; no "by (who did it)" on 春に発表される; いつだって is "even …", not "I heard".
+  - Left: 朝だって ("I heard"), 日本に and 発電に before a passive, 部分的には ("predicate"), words the breakdown splits wrongly.
 - **Deinflection once per call** (`LookupCache`, `lookups()` in `utils/sentence.ts`): one list of what the dictionary is asked
   about a text, used by `breakdownTerms` (the fetch) and `breakDownLine` (the candidates), so the fetch cannot miss a
   candidate; `breakDownTexts` passes one cache to both. `utils/__tests__/sentence.terms.test.ts`. `deinflect` calls per 400

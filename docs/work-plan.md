@@ -237,8 +237,8 @@ In order. Each line names its model and effort.
    - the grammar claims of the audit (`.private/reference-claims/`);
    - とった / 摂る;
    - the 5 surviving source mutants (3 scoring constants on the ending piece, 1 equivalent, 1 `unread && overlaps` filter);
-   - the card's other wrong labels: "ends the sentence" on wrong words, "exclamation" on あら / はい / ごらん / そうだ, "set
-     expression" on について / ように (needs reviewed wording);
+   - the card's "set expression" on について / ように and かもしれない says nothing useful (needs reviewed wording); its other wrong
+     labels were fixed on 23 December 2026 (breakdown.md, "Card label");
    - only Tatoeba lines were sampled for labels, not subtitle cards;
    - a fresh clean held-out set for readings (the header of `readings.eval.js` does not yet say the set is contaminated);
    - a version bump (KanjiApp and Onigi Reader) when the learner pushes; nothing is pushed.

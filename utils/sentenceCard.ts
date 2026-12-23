@@ -105,20 +105,27 @@ const isVerbClass = (c: string | null) => c !== null && c.startsWith('v') && c !
 const isAdjectiveClass = (c: string | null) => c === 'adj-i' || c === 'adj-ix' || c === 'adj-na';
 const pos = (word: Word) => word.senses[0]?.pos ?? [];
 
+/** An adjective made into a noun (寒さ): a noun, whatever its class says. */
+const isNessNoun = (piece: WordPiece) => piece.match.steps[piece.match.steps.length - 1] === 'さ: …ness (noun)';
+
+/** A noun written with its する (電話する: the breakdown folds する into the noun). */
+function withSuru(piece: WordPiece): boolean {
+  const word = piece.match.word;
+  const suru = word.conjugation === 'vs' || word.senses.some((s) => s.pos.includes('vs'));
+  return suru && piece.text.length > word.word.length && piece.text.startsWith(word.word);
+}
+
 /** A word that works as a predicate here: a verb or adjective, or a noun + する with its conjugation. */
 function isPredicate(piece: Piece | null): boolean {
-  if (!piece || piece.kind !== 'word') return false;
+  if (!piece || piece.kind !== 'word' || isNessNoun(piece)) return false;
   const c = piece.match.word.conjugation;
   if (isVerbClass(c)) return true;
   if (c === 'adj-i' || c === 'adj-ix') return true;
   // A suffix that inflects as an い-adjective though the dictionary gives it no class, when inflected (らしいです, っぽくて).
   if (c === null && piece.match.steps.length > 0 && piece.match.word.senses.some((s) => s.pos.includes('adj-i'))) return true;
-  // な-adjectives and nouns + する only when conjugated (静かだ, 勉強した): bare, they are like nouns. A noun written with
-  // its する (電話する: the breakdown folds する into the noun) is a verb.
+  // な-adjectives and nouns + する only when conjugated (静かだ, 勉強した): bare, they are like nouns.
   if ((c === 'adj-na' || c === 'adj-no' || c === 'vs') && piece.match.steps.length > 0) return true;
-  const word = piece.match.word;
-  const suru = c === 'vs' || word.senses.some((s) => s.pos.includes('vs'));
-  return suru && piece.text.length > word.word.length && piece.text.startsWith(word.word);
+  return withSuru(piece);
 }
 
 /** Sentence-final particles and endings: they set the tone, so they form their own phrase. */
@@ -137,6 +144,25 @@ const SPOKEN_STEP = /\((casual|rough|Kansai)/;
 
 /** Parts of speech that are never a whole phrase alone: a part of a compound, a number, a particle. */
 const NOT_A_NOUN_ALONE = new Set(['pref', 'suf', 'n-suf', 'n-pref', 'ctr', 'num', 'cop', 'prt', 'aux', 'aux-v', 'aux-adj', 'n-adv', 'n-t']);
+
+/** Parts of speech "ends the sentence (… is …)" is true of, and those it never is (まい, らしい, なのに). */
+const CAN_BE_IS = new Set(['n', 'pn', 'num', 'ctr', 'adj-na', 'adj-no']);
+const NEVER_IS = new Set(['prt', 'aux', 'aux-v', 'aux-adj', 'suf', 'cop']);
+/** Words with such a part of speech that do say "is". */
+const COPULA_WORDS = new Set(['なのだ', 'なんだ', 'なんです', 'なのです', 'である', 'で御座います']);
+
+/** Particles whose grammar meaning says more than is true at the end of a phrase (今でも is not "but"). */
+const END_PARTICLES: Record<string, string> = {
+  でも: 'even …',
+  のに: 'although …',
+  なのに: 'although …',
+  けど: 'but …',
+  なんだけど: 'but …',
+  ください: 'please …',
+};
+
+/** A number as written (２日, 三年). */
+const STARTS_WITH_NUMBER = /^[0-9０-９一二三四五六七八九十百千万]/;
 
 /** Nouns that tie a clause to the next (地震の後, 知る限り, 予報通り): they are never a dropped-は topic. */
 const RELATIONAL_NOUNS = new Set(['後', '前', '通り', '限り', '以来', '結果', '中', '間', '内', '上', '下', '際', '末', '頃', '時', '為', '度', '分', 'こと', '事', 'もの', '物', 'ところ', '所', 'ほう', '方', '夕べ', '留守中', '今日', '昨日', '明日', '今', '毎日', '毎朝', '最近', '今朝', '昨夜', '今夜']);
@@ -291,6 +317,8 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     (head.kind === 'unknown' ||
       (head.kind === 'word' && !isPredicate(head) && !['adv', 'adv-to', 'conj', 'adj-pn', 'int', 'exp', 'prt'].includes(pos(head.match.word)[0] ?? '')));
 
+  const isThatWord = (head: ContentPiece | null | undefined) => head?.kind === 'word' && pos(head.match.word).includes('adj-pn');
+
   // A line the code already reads as spoken: a casual, rough or Kansai form, or a sentence-final particle or ？.
   const spokenLine =
     pieces.some((p) =>
@@ -328,6 +356,8 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
   };
 
   // 2. Roles.
+  /** な-adjectives with something between them and their noun: what is before them is not said to be their clause. */
+  const setApart = new Set<number>();
   const phrases: Phrase[] = groups.map((group, index) => {
     const head = group.head;
     const particles = group.pieces.filter((p): p is GrammarPiece => p.kind === 'grammar');
@@ -377,6 +407,8 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
       } else if (lastParticle === 'って' && index === lastContent) {
         phrase.role = 'predicate';
         phrase.label = QUOTE_AT_END;
+      } else if (lastParticle && CASE[lastParticle] && lastStep === 'に: adverb' && word.conjugation === 'adj-no') {
+        phrase.role = 'predicate'; // 永遠には: no verb, and no case of one
       } else if (lastParticle === 'とは') {
         phrase.role = 'connector';
         phrase.label =
@@ -409,13 +441,34 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
       } else {
         const next = parse ? parseHeadGroup(index) : nextContent(index);
         const plain = !head.match.steps.some((s) => s.startsWith('Polite') || s.startsWith("Let's"));
+        // 静かなその朝, 静かな town, 静かな、…: a な-adjective before its noun, with something in between.
+        const after = groups[index + 1];
+        const apart =
+          lastStep === 'な: before a noun' &&
+          group.pieces.length === 1 &&
+          (!after || after.head !== null) &&
+          (group.pauseAfter || isThatWord(after?.head) || (after?.head?.kind === 'unknown' && /^[A-Za-z]/.test(after.head.text)));
         if (next !== null && !lastParticle && plain && !group.pauseAfter && isNounHead(groups[next].head)) {
           phrase.role = 'describes';
           phrase.describes = next;
           phrase.label = `describes ${textOf([groups[next].head!])}`;
+        } else if (apart) {
+          let noun = parse ? next : null;
+          if (noun === null || !isNounHead(groups[noun].head)) {
+            noun = index + 1;
+            while (isThatWord(groups[noun]?.head)) noun += 1;
+          }
+          phrase.role = 'describes';
+          setApart.add(index);
+          // An English word is not named: it may be no noun (きれいな In the end).
+          const target = groups[noun]?.head ?? null;
+          phrase.describes = target?.kind === 'word' && isNounHead(target) ? noun : null;
+          phrase.label = phrase.describes !== null ? `describes ${textOf([target!])}` : 'describes the next noun';
         } else {
           phrase.role = 'predicate';
-          phrase.label = index === lastContent ? 'main verb' : 'verb';
+          // 当然だ: an adj-no word is no verb.
+          const verb = word.conjugation !== 'adj-no' || withSuru(head);
+          phrase.label = index === lastContent ? (verb ? 'main verb' : 'main predicate') : verb ? 'verb' : 'predicate';
           if (isAdjectiveClass(word.conjugation) || (word.conjugation === null && word.senses.some((s) => s.pos.includes('adj-i')))) phrase.label = index === lastContent ? 'main predicate' : 'predicate';
         }
       }
@@ -435,7 +488,9 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     }
     if (lastParticle === 'だって' && index === lastContent) {
       phrase.role = 'predicate';
-      phrase.label = '…, I heard (だって: passing on what was said)';
+      // いつだって, 何度だって: "even", not something heard.
+      const asked = isQuestionWord(head) || word.word.startsWith('何') || pos(word).includes('num') || STARTS_WITH_NUMBER.test(head.text);
+      phrase.label = asked ? 'even …' : '…, I heard (だって: passing on what was said)';
       return phrase;
     }
     if (lastParticle === 'って' && index === lastContent) {
@@ -471,10 +526,24 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     }
     if (wordPos[0] === 'int') {
       phrase.role = index === lastContent ? 'predicate' : 'adverb';
-      phrase.label = 'exclamation / set phrase';
+      // In the middle, not one that runs on from what is before it. At the end it is one, but for a そうです of hearsay
+      // (亡くなったそうです), a ごらん after a て-form (見てごらん) and a verb after its が (穴があいた).
+      const before = groups[index - 1];
+      const beforeHead = before?.head?.kind === 'word' ? before.head : null;
+      const lastBefore = before?.pieces[before.pieces.length - 1];
+      const runsOn =
+        index === lastContent
+          ? (word.word === 'そうです' && index > 0) ||
+            (word.word === 'ご覧' && beforeHead?.match.steps[beforeHead.match.steps.length - 1] === 'て-form') ||
+            (lastBefore?.kind === 'grammar' && lastBefore.grammar.text === 'が')
+          : before !== undefined &&
+            !before.pauseAfter &&
+            !(beforeHead && pos(beforeHead.match.word)[0] === 'int') &&
+            groups.filter((g) => g.head).length > 1;
+      phrase.label = runsOn ? '' : 'exclamation / set phrase';
       return phrase;
     }
-    if (wordPos[0] === 'exp' && !lastParticle) {
+    if (wordPos[0] === 'exp' && !wordPos.includes('n') && !lastParticle) {
       phrase.role = index === lastContent ? 'predicate' : 'adverb';
       phrase.label = 'set expression';
       return phrase;
@@ -503,7 +572,15 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
     }
     if (index === lastContent) {
       phrase.role = 'predicate';
-      phrase.label = 'ends the sentence (… is / the thing is)';
+      const particle = particles[particles.length - 1]?.grammar;
+      const isIt = COPULA_WORDS.has(word.word) || isNessNoun(head) || (wordPos.some((p) => CAN_BE_IS.has(p)) && !wordPos.some((p) => NEVER_IS.has(p)));
+      // 今でも: the particle says what it is. ご注意ください: a request, inside the word.
+      if (particle && ['particle', 'conjunction', 'ending'].includes(particle.kind)) {
+        // 水をください gives something, so it keeps "please (give)".
+        const given = particle.text === 'ください' && particles.some((p) => p.grammar.text === 'を');
+        phrase.label = (!given && END_PARTICLES[particle.text]) || stripRuby(particle.meaning);
+      }
+      else phrase.label = isIt && !/(ください|下さい)(ませ)?$/.test(head.text) ? 'ends the sentence (… is / the thing is)' : '';
       return phrase;
     }
     phrase.role = 'loose';
@@ -514,8 +591,17 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
   // 3. Passive: に marks who did it.
   phrases.forEach((phrase, index) => {
     if (phrase.role !== 'case' || !phrase.text.endsWith('に')) return;
-    const predicate = phrases.slice(index + 1).find((p) => isPredicate(p.head));
-    if (predicate && predicate.head?.kind === 'word' && predicate.head.match.steps.some((s) => s === 'Passive')) {
+    // A さ noun still ends the search, so the に of a time before it is not handed on to a later passive.
+    const predicate = phrases.slice(index + 1).find((p) => isPredicate(p.head) || (p.head?.kind === 'word' && isNessNoun(p.head)));
+    // Not a time or a number (春に, ２日に, 1990年に).
+    const word = phrase.head?.kind === 'word' ? phrase.head.match.word : null;
+    const before = phrases[index - 1]?.head;
+    const when =
+      STARTS_WITH_NUMBER.test(phrase.text) ||
+      (word !== null && ((pos(word).includes('adv') && !pos(word).includes('pn')) || pos(word).includes('num'))) ||
+      (before?.kind === 'word' && pos(before.match.word).includes('num')) ||
+      /^[0-9０-９]+$/.test(before?.text ?? ''); // 1989|年に: the number as a piece of its own
+    if (!when && predicate && predicate.head?.kind === 'word' && predicate.head.match.steps.some((s) => s === 'Passive')) {
       phrase.label = 'by (who did it, passive)';
     }
   });
@@ -523,7 +609,7 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
   // 4. A clause before a noun: the phrases right before a describing predicate belong to it.
   const inClause = new Set<PhraseRole>(['subject', 'object', 'case', 'adverb', 'of', 'loose']);
   phrases.forEach((phrase, index) => {
-    if (phrase.role !== 'describes' || !isPredicate(phrase.head)) return;
+    if (phrase.role !== 'describes' || !isPredicate(phrase.head) || setApart.has(index)) return;
     let start = index;
     if (parse) {
       // The clause is everything that depends on this predicate, directly or through another phrase.
@@ -540,7 +626,9 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
         }
       }
     } else {
-      while (start > 0 && inClause.has(phrases[start - 1].role) && !phrases[start - 1].pauseAfter) start -= 1;
+      // A bare さ noun (若さという) does not carry the clause further back.
+      const bare = (p: Phrase) => p.role === 'loose' && p.head?.kind === 'word' && isNessNoun(p.head);
+      while (start > 0 && inClause.has(phrases[start - 1].role) && !phrases[start - 1].pauseAfter && !bare(phrases[start - 1])) start -= 1;
     }
     if (start < index) phrase.clauseStart = start;
   });
