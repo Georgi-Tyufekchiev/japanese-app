@@ -152,9 +152,13 @@ published no lists since 2010.
   a row on two lists takes the easier one. About 99% of the N5–N3 rows match. `vocab_jlpt` is null for words on no list;
   the kanji-based estimate stays in `jlpt`.
 - **The meaning cell (23 December 2026):** a kana-only row goes to the entry whose meaning the third cell names, among every entry read
-  so (かぎ "key" is 鍵, not かぎ "hook"; コート "coat, tennis court" is both). Without a match the older rule above holds. Every row this
-  changes is written to `.etl-cache/tanos-decisions.json` by `db:build`: read it before shipping a rebuilt dictionary.
-  `validate.js` prints `review:` lines for the known N5 homographs; they become failures once the page has confirmed them.
+  so (かぎ "key" is 鍵, not かぎ "hook"; コート "coat, tennis court" is both). Without a match the older rule above holds.
+- **Reviewed rows** (`scripts/etl/data/tanosReviewed.json`): the 64 rows the meaning rule changed were read one by one against
+  JMdict, and the file decides them, each with its reason. The list's English comes from an old dictionary that merged words spelt
+  alike, so its second meanings are mostly rare look-alikes (ファン "fun", カード "curd"): those get no level, and stay searchable. A row
+  that spells two words (いい / よい, より / ほう, キロ / キログラム) keeps both. Particles get none (と, し). `db:build` writes any other row the rule
+  changes to `.etl-cache/tanos-decisions.json`: read it, add it to the file, build again. `validate.js` prints `review:` lines for the
+  everyday N5 words.
 - **Tests**: `scripts/etl/__tests__/tanos.test.js` (small HTML fixture: link row, `見る  観る`, `・する`, an empty kanji
   cell, a homograph matched to both entries).
 

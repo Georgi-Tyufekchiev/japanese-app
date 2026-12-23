@@ -171,6 +171,7 @@ async function main() {
   const vocab = vocabLevels(
     Object.fromEntries([5, 4, 3, 2, 1].map((level) => [level, readSource(CACHE_DIR, `tanos-n${level}.html`)])),
     words,
+    require('./etl/data/tanosReviewed.json'),
   );
   for (const w of words) w.vocabJlpt = vocab.wordLevels.get(w.id) ?? null;
   console.log(
@@ -179,7 +180,8 @@ async function main() {
   for (const [level, { rows, matched }] of Object.entries(vocab.perLevel)) console.log(`      N${level}: ${matched} of ${rows}`);
   const decisionsFile = path.join(CACHE_DIR, 'tanos-decisions.json');
   fs.writeFileSync(decisionsFile, `${JSON.stringify(vocab.decisions, null, 2)}\n`);
-  console.log(`    ${vocab.decisions.length} kana rows levelled by their meaning differently: review ${path.relative(ROOT, decisionsFile)}`);
+  console.log(`    ${vocab.decisions.length} kana rows levelled by their meaning and not reviewed yet: see ${path.relative(ROOT, decisionsFile)}`);
+  for (const r of vocab.staleReviews) console.warn(`    review: tanosReviewed.json has ${r.kana.join('/')} "${r.meaning}" (N${r.level}), which is on no list`);
   for (const w of words) w.pitch = accentsFor(accents, w);
   console.log(`    pitch accent for ${words.filter((w) => w.pitch).length} of ${words.length} words (Kanjium)`);
   const coreRanks = buildCoreRanks(commonWords);
