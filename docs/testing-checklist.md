@@ -243,10 +243,10 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Such a word with two possible words: the panel says "Which word?", Save waits until one is chosen, and that one is saved.
       A double tap opens the panel. Save all leaves it out. Undo takes back only what was added.
       Close and reopen Reels: Words still lists the word chosen, and its play button goes to that line.
-- [ ] Reels, on a line ending in 〜たい, 〜ている or ない: a pill names the ending, a tap opens the Breakdown, and it does not come back.
-- [ ] My words in Reels: "Met" with its pips; after a question answered right at the first try, "Recognised" too.
-- [ ] On a phone with no songs (or a fresh install): Songs has Add albums and Add a song; then "Tap a word", "Tap twice to save" and
-      "Hear it again" each come once, over the picture and clear of the line, and a double tap still hits the word.
+- [ ] Reels on an eligible phrase with one familiar ending and a matching meaning. Tapping the hint opens Breakdown and retires that cue. An ambiguous lookalike does not trigger it.
+- [ ] My words in Reels shows Met with its pips. Recognised follows the latest first-try result.
+- [ ] Empty library shows Add a song. When starter albums exist, Add albums opens the picker and cancel returns to the empty state.
+- [ ] On a fresh profile each cue stops on completion or after three displays and leaves the line tappable. Also run the [returning profile and cue checks](reels-phone-plan.md).
 - [ ] VoiceOver reads the rows of "Which word?" as a choice, with the meaning.
 - [ ] A saved line from a song (Apple Music) opens the song on music.apple.com.
 

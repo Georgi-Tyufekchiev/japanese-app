@@ -682,12 +682,11 @@ word not seen before in the session. The learner asked for this to be fixed.
 
 ### 13.10 The first five minutes (23 Dec 2026)
 
-- **No songs yet:** the Reels tab has **Add albums** (the Library's own picker, opened right there) and **Add a song**. The sheet stays
+- **No songs yet** — Reels offers **Add a song**. If starter albums are available, **Add albums** opens the picker in place. The sheet stays
   open when the first songs arrive, and says how it went.
-- **Four cues, each shown once** (`utils/reelsCues.ts`, `CuePill.tsx`), one at a time in a pill over the line: "Tap a word", "Tap twice to
-  save", one ending of the line with its meaning (opens the Breakdown), "Hear it again" (plays the line). A cue is gone when its
-  thing is done, or after 3 cards; it never shows on a question. It lies over the picture, so no word moves between two taps.
-  Kept per phone (`reelsCues` in `device_state`); someone with words saved or asked before gets only the ending.
+- **Four cues, one at a time** (`utils/reelsCues.ts`, `CuePill.tsx`). A pill can say “Tap a word”, “Tap twice to save” or “Hear it again”, or show an ending that opens Breakdown.
+  Each cue retires after its action or three displays. It never shows on a question. It lies over the picture, so no word moves between two taps.
+  Counts persist per phone (`reelsCues` in `device_state`). With no valid counts, a saved learning word in the loaded songs or previous quiz history leaves only the ending cue eligible.
 - **The ending** is 〜たい, 〜ている or ない, and only when the phrase ends in it, has no other grammar and its English says just that:
   譲れない ("can't"), 似ている ("resemble") and 寒くない ("isn't cold") are left alone. Read over the 74 songs; most lines have none.
 - **"Met" and "Recognised":** the three pips only say how often a saved word came again, and now have the label "Met". **Recognised**

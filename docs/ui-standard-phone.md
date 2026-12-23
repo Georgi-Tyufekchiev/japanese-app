@@ -140,7 +140,7 @@ The chrome is flat paper: background, surface and soft tints, with hairlines and
   - **A setting's note**: one line, about 8 words, saying the effect ("Fewer new kanji while many are due"), never the mechanism.
   - **Empty states**: one short sentence. When a button beside it says how to fill it, the sentence doesn't repeat that ("Nothing due yet" + Open Review).
   - **Page and section intros**: none by default. The title and the content say it.
-  - **No "Tap X to …"** for what a tap obviously does ("Tap a level to see it"). The first-time cues of Reels, each shown once, are the one exception (docs/songs.md 13.10). No advice the learner didn't ask for ("study today to keep your streak").
+  - **No "Tap X to …"** for what a tap obviously does ("Tap a level to see it"). The first-time cues of Reels are the exception. Show one at a time and retire each after its action or three displays (docs/songs.md 13.10). No advice the learner didn't ask for ("study today to keep your streak").
   - **Don't repeat**: never say what the control, the title or the next line already shows.
   - **Behind a ?**: how something works goes behind a `?`, never inline. That means scheduling rules, limits and their exceptions, FSRS and retention, the boxes' rule, what counts as known, privacy and where data goes, file formats, and setup steps. The `?` is a small `CircleHelp` icon (`IconSize.sm`, `textSecondary`, `hitSlop` to 44, label `About …`) beside the title or setting it explains: `components/InfoButton.tsx`, or the `info` prop of `SettingRow`. It opens a `BottomSheet` with at most a few short lines.
   - **Alerts**: the title says what happens, and the message is at most one sentence ("Replaces all current data. A safety copy is kept.").

@@ -2,22 +2,11 @@
 
 See [the remaining iPhone plans](reels-roadmap.md) for dependencies, acceptance criteria and the four U3 options.
 
-## Prompt for the next session
+## Next session
 
-> Read CLAUDE.md, the N5 Reels section of docs/work-plan.md and docs/claude-reels.md. Check what has landed on main. Take the first open job that you can verify locally, starting with the table below. Keep the dictionary rebuild with the owner. Work through one job, test it, and record the evidence and next step in the handoff. Preserve offline use, existing imports and the Reader UI. Use invented lyrics and keep all learner data local.
+> Check main and the N5 Reels section in docs/work-plan.md. Read CLAUDE.md and docs/reels-roadmap.md. Pick one job whose prerequisites are available. Leave source downloads and dictionary generation to the owner. Use invented lyrics and keep learner data local. Record what was verified and what remains pending.
 
-## Pick the next job
-
-| Job | Ready when | Deliverable |
-|---|---|---|
-| Q3 · Quiz and save regression | Done | One test from a song import to a graded answer and a saved word (below) |
-| D5 · Word evidence | Done | [All 27 word flags settled](n5-word-review.md) from the source page |
-| V1 and U2 · Phone checks | Installed iPhone build available | [Two separate results](reels-phone-plan.md) for a returning learner and a fresh install |
-| P2 · Startup | [Desktop profile done](reels-phone-plan.md). Phone measurements next | [Timing breakdown](reels-phone-plan.md) followed by one measured improvement if justified |
-| D4a · Rebuild verification | Owner supplies a new dictionary build | Audit comparison and example checks below |
-| U3 · One UX change | Phone feedback identifies a specific obstacle | One [experiment](reels-phone-plan.md) with a before and after result |
-
-The jobs left need the phone or the owner’s dictionary build. Keep changes to song imports, linking rules and stored formats in one branch at a time. The [original plan](reels-n5-plan.md) contains the reproduction lines. The [mistake register](japanese-mistakes.md) explains the contrasts.
+The [roadmap](reels-roadmap.md) sets the order for D4a, V1, U2, P2 and the four U3 proposals. Use the [phone protocol](reels-phone-plan.md) for measurements and the [comparison sequence](reels-next.md) for the owner's candidate. Q3, D5 and [D6](n5-link-review.md) are complete in code. Keep the following results as regression references.
 
 ## Q3 · Prove what the learner gets asked and saves
 
@@ -50,9 +39,9 @@ Start with `npx jest --runInBand songImport.integration songBreakdown.integratio
 3. For any proposed reassignment, add a failing fixture to `scripts/etl/__tests__/tanos.test.js` or the appropriate link test. Preserve the competing entry and test the spelling the learner sees. Compare counts and explain every changed ID. An uncommon tag or usage difference alone never settles a level. Keep uncertain judgments visible.
 4. Update the word review with evidence for each decision. Keep source and generated-database changes separate. No silent merges of saved IDs, copied example text or changes to the learner’s review schedule.
 
-## D4a · Verify the owner's rebuild
+## D4a · Handoff boundary
 
-The owner handles source downloads, relinking and rebuilding locally. The [rebuild checklist](reels-next.md) has the SQL and commands. Before the rebuild, retain the previous audit JSON even if its exit code is 1 for the known rice pair. Use the same review list for both reports. Afterward, require zero confirmed wrong pairs, inspect new risks with `scripts/diffN5Links.js`, verify the full ごはん and genuine ８時半, and check examples that moved into view. Test a real upgrade separately. Leave the item pending until those results exist.
+Record the database comparison separately from the V1 upgrade result. Neither an empty diff of new flags nor an example hidden by the app proves that stored links are correct.
 
 ## End each session
 

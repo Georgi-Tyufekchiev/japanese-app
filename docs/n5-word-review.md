@@ -26,9 +26,11 @@ the audit now reports only what is new. The sections below are the first, read-o
 - **零 (れい)** has no example. The 20 sentences with 零 are 零細, 零下, 零度, 零点, 零時, 零れる and one row of numbers (9714208) that does not say whether it is read
   れい or ゼロ. It stays without one; the section is hidden.
 
-Read-only review of the bundled `assets/dict.db` and local audit output. The 27 flags cover 19 shared readings, six register checks and two missing examples. No flags justify changing JLPT levels or deleting dictionary entries from this evidence alone. Proposed disposition is retain pending curriculum/source evidence, with the two no-example cases checked for reusable spelling variants below.
+## Historical D4b screening
 
-## Homograph flags (19)
+These tables preserve the initial local evidence for the 27 flags. Provisional judgments below predate D5. The source review above supersedes them.
+
+### Homograph flags (19)
 
 | ID · entry | Audit alternative and local evidence | Disposition |
 |---|---|---|
@@ -52,26 +54,26 @@ Read-only review of the bundled `assets/dict.db` and local audit output. The 27 
 | 161040000 · 点ける | 付ける (149577000), 240 vs 28 | Retain. Turning on/light versus broad attaching entry. Spelling/sense handling merits source review if changing the learner target. |
 | 284217499 · コート (court) | コート (104900099, “coat”), 131 vs 7 | Retain both loanword senses. |
 
-## Register flags (6)
+### Register flags (6)
 
 All six have `common=0` in the local dictionary and the audit labels them “not a common word.” That metadata alone does not establish that the N5 assignment is wrong. Preserve pending a named JLPT curriculum/source comparison.
 
-| ID · entry | Local dictionary evidence | Disposition |
+| ID · entry | Local dictionary evidence | First-pass disposition before D5 |
 |---|---|---|
 | 107881099 · テープレコーダー | “tape recorder”. Usage 11 | Uncertain level. No change from frequency flag alone. |
 | 129968500 · お皿 | “plate/dish”. Usage 13 | Uncertain level. No change from frequency flag alone. |
 | 132901500 · お酒 | “alcohol/sake”. Usage 28, polite (`pol`) | Uncertain level/register. No change from frequency flag alone. |
 | 226149099 · おじさん | “uncle”. Usage 71. Familiar/honorific family senses | Uncertain level/register. No change from frequency flag alone. |
 | 226150099 · おばさん | “aunt”. Usage 33. Familiar/honorific family sense | Uncertain level/register. No change from frequency flag alone. |
-| 284239000 · 私 (わたくし) | “I/me”. Usage 5, distinct reading from common わたし | Uncertain reading/register assignment. Source comparison needed. |
+| 284239000 · 私 (わたくし) | “I/me”. Usage 5, distinct reading from common わたし | Initially unclear. D5 confirmed the formal reading in the N5 source. |
 
-## Missing-example flags (2)
+### Missing-example flags (2)
 
-| ID · entry | Local evidence | Proposed action |
+| ID · entry | Local evidence | Initial proposal before D5 |
 |---|---|---|
-| 127059001 · 御飯 (ごはん) | No linked sentence. Same-reading spelling ご飯 (127059000) has the same two senses (“cooked rice”, “meal”) and 22 links. 御飯 usage is 0. | Do not add a duplicate example or alter links based only on this flag. Treat 御飯 as a spelling variant candidate of ご飯. Verify with dictionary spelling metadata before any aliasing change. No separate example is needed unless the product requires per-spelling examples. |
+| 127059001 · 御飯 (ごはん) | No linked sentence. Same-reading spelling ご飯 (127059000) has the same two senses (“cooked rice”, “meal”) and 12 linked sentences. The usage values are 22 for ご飯 and 0 for 御飯. | Do not add a duplicate example or alter links based only on this flag. Treat 御飯 as a spelling variant candidate of ご飯. Verify with dictionary spelling metadata before any aliasing change. No separate example is needed unless the product requires per-spelling examples. |
 | 155763000 · 零 (れい) | No linked sentence. Zero/nought sense. Same-reading entries include 例 (158523000, “example”, usage 38), 令, 礼 and 霊. None is evidence for a zero example. | Do not borrow a 例 example. Leave without an example pending a verified zero usage in local sentence data or a suitable sourced example. |
 
 ## Disposition summary
 
-Across 26 unique IDs we found **0 confirmed word errors. 19 homograph flags retained as real lexical distinctions. 6 register/level flags uncertain pending curriculum evidence. 1 spelling-variant candidate (御飯) with no duplicate example proposed. 1 missing example (零) left open.** No JLPT levels or dictionary records changed.
+D5 confirmed all 27 level decisions across 26 IDs. No level changed. The six rejected example links are tracked separately in the [rebuild checklist](reels-next.md).
