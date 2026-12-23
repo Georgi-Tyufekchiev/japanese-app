@@ -8,9 +8,9 @@ The 77 moves and 19 drops in D6 were projections before ranking. Of those 96 pai
 
 The rice sentence 10917230 no longer appears under 半, and 413427 still shows ８時半. The five plain 私 examples and 零時半 (1241107) left the wrong entries. The target entries ご飯, わたし and 零時 already have full example sets. The missing わたくし example is expected and recorded in `reviewedWords.json`.
 
-### Four findings after the rebuild
+### Five findings after the rebuild
 
-The audit exited 0 with the original review lists. Comparing reports found two new reading flags. Reviewing all 66 newly stored N5 associations also found a fragment and a typo. All four are now excluded by `getSentencesForWord` in normal and human-only lookup. The expanded audit exits 1 on this raw bundle until these pairs disappear. No bundled database was edited by hand.
+The audit exited 0 with the original review lists. Comparing reports found two new reading flags. Reviewing all 66 newly stored N5 associations also found a fragment and a typo. The first four, and a fifth found later, are now excluded by `getSentencesForWord` in normal and human-only lookup. The expanded audit exits 1 on this raw bundle until these pairs disappear. No bundled database was edited by hand.
 
 | Sentence | Rejected example | Next build |
 |---|---|---|
@@ -18,6 +18,7 @@ The audit exited 0 with the original review lists. Comparing reports found two n
 | 13946753 | 九 (きゅう) in 九時間 | Drop the standalone link. The duration is くじかん. 九時 alone would teach a clock time. |
 | 112736 | 十 (じゅう) in 十歳 | Use 十歳 (じゅっさい). See the age and duration tables in `utils/numbers.ts`. |
 | 1198158 | 九 in a sentence containing 飼っていましが | Drop the example because of the source typo. 九匹 itself is valid. |
+| 1049205 | 三 in 三十分 | Use 三十, as in 167013 and 1171027. Found by a second reading of the 66 new links; the audit has no check for it, because 三 reads さん there too. |
 
 The old hand-raising case 104741 remains open. On the next build compare against `33248dc` with the same expanded lists on both sides. Inspect newly visible examples and require zero stored rejected pairs before clearing D4a.
 

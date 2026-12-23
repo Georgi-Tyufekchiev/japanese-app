@@ -1,6 +1,6 @@
 # iPhone Reels · remaining work
 
-The [rebuild report](n5-link-review.md) records the current D4a result. Build `33248dc` cleared 103 rejected pairs. Four newly selected examples are filtered in lookup and pending removal from the raw database. [Work plan](work-plan.md) tracks status, [phone protocol](reels-phone-plan.md) holds device checks and [rebuild checklist](reels-next.md) holds the comparison procedure.
+The [rebuild report](n5-link-review.md) records the current D4a result. Build `33248dc` cleared 103 rejected pairs. Five newly selected examples are filtered in lookup and pending removal from the raw database. [Work plan](work-plan.md) tracks status, [phone protocol](reels-phone-plan.md) holds device checks and [rebuild checklist](reels-next.md) holds the comparison procedure.
 
 ## Order and dependencies
 
@@ -21,7 +21,7 @@ The [rebuild report](n5-link-review.md) records the current D4a result. Build `3
 **Scope.** The owner handles downloads, relinking and rebuilding locally. Use [the existing SQL and build sequence](reels-next.md) for reference. With no candidate build, leave this job pending.
 
 1. Follow the [comparison sequence](reels-next.md). Run both audits with the same code and review lists, then compare the raw associations and the cards shown to learners. A filtered card alone cannot prove a stored association is fixed.
-2. Compare the next candidate with `33248dc`. Check the four [new findings](n5-link-review.md) and verify that none of the earlier 168 rejected pairs returned. Count distinct (sentence ID, word ID) pairs, since one pair can produce several findings.
+2. Compare the next candidate with `33248dc`. Check the five [new findings](n5-link-review.md) and verify that none of the earlier 168 rejected pairs returned. Count distinct (sentence ID, word ID) pairs, since one pair can produce several findings.
 3. For each changed pair record whether it was removed or reassigned. Confirm the full replacement surface and reading. Check normal and human-only lookup for newly visible examples.
 
 | Evidence | Expected result |
@@ -72,6 +72,8 @@ The [desktop profile and device matrix](reels-phone-plan.md) provide a starting 
 **Keep** if the learner can find and replay the intended occurrence without creating a review item. If the prototype is removed, preserve existing saved data.
 
 ## U3B · Find an approachable song
+
+**Built, on trial** (docs/songs.md 15). The plan below holds the reasons and the test for keeping it.
 
 **Trigger.** The learner cannot tell which song is within reach.
 

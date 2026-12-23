@@ -793,5 +793,11 @@ only the tab shown is mounted, and the last one shown is kept while the app runs
   album), then the starter list's albums, artists by name and the newest album first, a song of no known album under its artist.
   With more than 12 songs the albums stand closed; what was opened stays open in all three tabs while the app runs, and the open
   album's title stays on top while scrolling.
-- Settings → Video test stays where it is. Pinned by `components/__tests__/songsTab.test.tsx`, `songsScreen.test.tsx`
+- **Easier first** (23 Dec 2026, Reels only, `utils/songReach.ts`): "By album | Easier first" under the Play reels card, kept on the
+  phone (`reelsSongOrder` in `device_state`). One list without albums, the largest share of known words first, and each row says "52% known".
+  - Each distinct Japanese line counts once, so a repeated chorus changes nothing. K = words known (still learning is not known), R = words that
+    are one dictionary word, U = open words and Japanese the breakdown could not identify. Shown: K/R. Ranked by K/(R + U).
+  - "Not enough data", last in the list: fewer than five lines with a sure word, or U above R. Grammar and speed are not counted (the `?` says so).
+  - The control appears once the words are read and at least one word in the songs is known; until then the list is by album.
+- Settings → Video test stays where it is. Pinned by `utils/__tests__/songReach.test.ts`, `components/__tests__/songsTab.test.tsx`, `songsScreen.test.tsx`
   (the Library), `songsAddScreen.test.tsx`, `gapGameScreen.test.tsx`.

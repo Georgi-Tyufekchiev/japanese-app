@@ -59,6 +59,7 @@ jest.mock('@/services/db/songs', () => ({ listSongs: jest.fn(), deleteSong: jest
 jest.mock('@/services/db/songImport', () => ({ loadReelSong: jest.fn(), importSong: jest.fn() }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
+jest.mock('@/services/db/deviceState', () => ({ getReelsSongOrder: jest.fn(), setReelsSongOrder: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), songsWithGaps: jest.fn(() => Promise.resolve(new Set())), getSongTranslation: jest.fn() }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
 jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn(), listTranslationOptions: jest.fn(), pasteTranslationForSong: jest.fn() }));
@@ -69,6 +70,7 @@ const songsDb = jest.requireMock('@/services/db/songs') as { listSongs: jest.Moc
 const imports = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
 const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
 const states = jest.requireMock('@/services/db/wordStates') as { getWordKnowledge: jest.Mock };
+const device = jest.requireMock('@/services/db/deviceState') as Record<'getReelsSongOrder' | 'setReelsSongOrder', jest.Mock>;
 const stored = jest.requireMock('@/services/db/songTranslations') as Record<'songsWithTranslation' | 'songsWithMachineTranslation', jest.Mock>;
 const batch = jest.requireMock('@/services/songBatch') as { findTranslations: jest.Mock; addSongs: jest.Mock };
 const starterModule = jest.requireMock('@/services/songStarter') as { loadStarter: jest.Mock };
@@ -152,6 +154,8 @@ beforeEach(() => {
   imports.loadReelSong.mockReset().mockResolvedValue({ lines: [{ pieces: [piece(1), piece(2)] }, { pieces: [piece(2), piece(3)] }] });
   myWords.myWordIdsAmong.mockReset().mockResolvedValue(new Set([1, 3]));
   states.getWordKnowledge.mockReset().mockResolvedValue(new Map());
+  device.getReelsSongOrder.mockReset().mockResolvedValue('album');
+  device.setReelsSongOrder.mockReset().mockResolvedValue(undefined);
   stored.songsWithTranslation.mockReset().mockResolvedValue(new Set());
   stored.songsWithMachineTranslation.mockReset().mockResolvedValue(new Set());
   batch.findTranslations.mockReset();
@@ -297,6 +301,112 @@ describe('Songs tab', () => {
     setSongsPart('library');
     const root = await mount();
     expect(button(root, 'Library').props.accessibilityState).toEqual({ checked: true });
+  });
+});
+
+describe('Reels: Easier first', () => {
+  const jpLines = (...ids: number[]) => ({ lines: Array.from({ length: 5 }, (_, i) => ({ text: `うた${i}`, jp: true, pieces: ids.map(piece) })) });
+  /** Word 1 is known. Alpha (on the album) is all new, Candy Pop half known, Tokyo Night all known; Hush has no words. */
+  const songs = [
+    song({ id: 1, lrclibId: 101, title: 'Alpha' }),
+    song({ id: 2 }),
+    song({ id: 3, lrclibId: 12, title: 'Tokyo Night', artist: 'Yuki', videoId: null }),
+    song({ id: 4, lrclibId: 13, title: 'Hush', artist: 'Aoi' }),
+  ];
+  const reels: Record<number, unknown> = { 1: jpLines(2), 2: jpLines(1, 2), 3: jpLines(1), 4: { lines: [] } };
+  const TITLES = ['Alpha', 'Candy Pop', 'Tokyo Night', 'Hush'];
+  const titles = (root: Root) => texts(root).filter((t) => TITLES.includes(t));
+
+  beforeEach(() => {
+    songsDb.listSongs.mockResolvedValue(songs);
+    imports.loadReelSong.mockImplementation((id: number) => Promise.resolve(reels[id]));
+    states.getWordKnowledge.mockResolvedValue(new Map([[1, 'known']]));
+  });
+
+  it('By album is the default and shows no numbers; Easier first is one list, the most known first, and is kept', async () => {
+    const root = await mount();
+    expect(button(root, 'By album').props.accessibilityState).toEqual({ checked: true });
+    expect(texts(root)).toContain('Invented Album');
+    expect(texts(root).filter((t) => /known|Not enough/.test(t))).toHaveLength(0);
+    const before = titles(root);
+
+    await press(root, 'Easier first');
+    expect(device.setReelsSongOrder).toHaveBeenLastCalledWith('easier');
+    expect(titles(root)).toEqual(['Tokyo Night', 'Candy Pop', 'Alpha', 'Hush']);
+    expect(texts(root)).not.toContain('Invented Album');
+    expect(texts(root)).toEqual(
+      expect.arrayContaining(['Yuki · 100% known · No video', 'TWICE · 50% known', 'TWICE · 0% known', 'Aoi · Not enough data']),
+    );
+    expect(find(root, 'Candy Pop, TWICE, 50 percent known')).toHaveLength(1);
+    expect(find(root, 'Hush, Aoi, Not enough data')).toHaveLength(1);
+    // one load of the songs' lines and one look at what is known serve the count of saved words too
+    expect(imports.loadReelSong).toHaveBeenCalledTimes(songs.length);
+    expect(states.getWordKnowledge).toHaveBeenCalledTimes(1);
+
+    await press(root, 'Tokyo Night, Yuki, 100 percent known, No video');
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: '3' } });
+
+    await press(root, 'By album');
+    expect(device.setReelsSongOrder).toHaveBeenLastCalledWith('album');
+    expect(titles(root)).toEqual(before);
+    expect(texts(root)).toContain('Invented Album');
+  });
+
+  it('a stored Easier first is shown once the words are read, and nothing moves before', async () => {
+    device.getReelsSongOrder.mockResolvedValue('easier');
+    let answer: (known: Map<number, string>) => void = () => undefined;
+    states.getWordKnowledge.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const root = await mount();
+    expect(find(root, 'Easier first')).toHaveLength(0);
+    expect(texts(root)).toContain('Invented Album');
+    expect(texts(root).filter((t) => /known|Not enough/.test(t))).toHaveLength(0);
+    await act(async () => answer(new Map([[1, 'known']])));
+    await settle();
+    expect(button(root, 'Easier first').props.accessibilityState).toEqual({ checked: true });
+    expect(titles(root)).toEqual(['Tokyo Night', 'Candy Pop', 'Alpha', 'Hush']);
+  });
+
+  it('a choice that cannot be read means By album', async () => {
+    device.getReelsSongOrder.mockRejectedValue(new Error('no'));
+    const root = await mount();
+    expect(button(root, 'By album').props.accessibilityState).toEqual({ checked: true });
+  });
+
+  it('no known word in any song: no control, by album whatever was chosen', async () => {
+    device.getReelsSongOrder.mockResolvedValue('easier');
+    states.getWordKnowledge.mockResolvedValue(new Map([[1, 'learning']]));
+    const root = await mount();
+    expect(texts(root)).toContain('Play reels'); // the screen is there
+    expect(find(root, 'Easier first')).toHaveLength(0);
+    expect(find(root, 'By album')).toHaveLength(0);
+    expect(find(root, 'About this order')).toHaveLength(0);
+    expect(texts(root)).toContain('Invented Album');
+    expect(texts(root).filter((t) => /known|Not enough/.test(t))).toHaveLength(0);
+  });
+
+  it('the ? says what is counted', async () => {
+    const root = await mount();
+    await press(root, 'About this order');
+    expect(texts(root)).toContain('Counts how many of a song’s words you know. A repeated chorus counts once. Grammar and speed are not counted.');
+  });
+
+  it('a long list searches in the flat list, by album name too; the Library stays by album', async () => {
+    device.getReelsSongOrder.mockResolvedValue('easier');
+    const many = Array.from({ length: 13 }, (_, i) => song({ id: 10 + i, lrclibId: 500 + i, title: `Song ${i + 1}`, artist: 'Yuki' }));
+    songsDb.listSongs.mockResolvedValue([...many, ...songs]);
+    const root = await mount();
+    expect(titles(root)[0]).toBe('Tokyo Night');
+    const search = all(root, (n) => n.props.accessibilityLabel === 'Search songs')[0];
+    await act(async () => search.props.onChangeText('invented'));
+    expect(titles(root)).toEqual(['Alpha']);
+    expect(texts(root)).not.toContain('Song 1');
+    await act(async () => search.props.onChangeText('zzz'));
+    expect(texts(root)).toContain('No songs found');
+
+    await press(root, 'Library');
+    await settle();
+    expect(texts(root)).toContain('Invented Album');
+    expect(texts(root).filter((t) => /known|Not enough/.test(t))).toHaveLength(0);
   });
 });
 
