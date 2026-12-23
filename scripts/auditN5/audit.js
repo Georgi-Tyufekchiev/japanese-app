@@ -8,6 +8,8 @@
 const { stems, plain } = require('./text');
 
 const CHECKS = ['n5-homograph', 'n5-register', 'n5-no-example', 'link-surface-missing', 'link-kanji-foreign', 'link-sense', 'link-inside-word', 'reviewed-wrong'];
+/** The checks about a word, not a link: their verdicts are in reviewedWords.json, since reviewed.json is imported by the app. */
+const WORD_CHECKS = new Set(['n5-homograph', 'n5-register', 'n5-no-example']);
 const VERDICTS = new Set(['wrong', 'variant', 'unresolved']);
 /** JMdict misc codes of a first sense that a beginner's word should not have. Dialect is a separate JMdict field the dictionary does not store. */
 const ODD_REGISTER = new Set(['arch', 'obs', 'obsc', 'rare', 'sl', 'net-sl', 'm-sl', 'vulg']);
@@ -28,6 +30,20 @@ function parseReviewed(list) {
     if (!Number.isInteger(r.sentenceId) || !Number.isInteger(r.wordId) || !VERDICTS.has(r.verdict)) {
       throw new Error(`reviewed list: bad record ${JSON.stringify(r)}`);
     }
+  }
+  return list;
+}
+
+function parseReviewedWords(list) {
+  if (!Array.isArray(list)) throw new Error('reviewed words: not an array');
+  const seen = new Set();
+  for (const r of list) {
+    if (!Number.isInteger(r?.wordId) || !WORD_CHECKS.has(r.check) || r.verdict !== 'fine' || typeof r.reason !== 'string' || !r.reason.trim()) {
+      throw new Error(`reviewed words: bad record ${JSON.stringify(r)}`);
+    }
+    const key = `${r.wordId}:${r.check}`;
+    if (seen.has(key)) throw new Error(`reviewed words: ${r.wordId} ${r.check} is there twice`);
+    seen.add(key);
   }
   return list;
 }
@@ -180,9 +196,10 @@ function checkInside(word, link, kana, longest) {
 const compare = (a, b) =>
   byNumber(CHECKS.indexOf(a.reason), CHECKS.indexOf(b.reason)) || a.wordId - b.wordId || (a.sentenceId ?? 0) - (b.sentenceId ?? 0) || (a.surface ?? '').localeCompare(b.surface ?? '', 'ja');
 
-/** Runs every check. `db` is an open node:sqlite DatabaseSync; `reviewed` the parsed reviewed list. */
-function audit(db, reviewed = []) {
+/** Runs every check. `db` is an open node:sqlite DatabaseSync; `reviewed` and `reviewedWords` the parsed reviewed lists. */
+function audit(db, reviewed = [], reviewedWords = []) {
   parseReviewed(reviewed);
+  const fineWords = new Set(parseReviewedWords(reviewedWords).map((r) => `${r.wordId}:${r.check}`));
   const words = loadWords(db);
   const allWords = [...words.values()];
   const maps = index(words);
@@ -244,7 +261,11 @@ function audit(db, reviewed = []) {
 
   findings.sort(compare);
   for (const f of findings) {
-    const verdict = f.sentenceId === undefined ? undefined : verdicts.get(`${f.sentenceId}:${f.wordId}`);
+    if (f.sentenceId === undefined) {
+      f.status = fineWords.has(`${f.wordId}:${f.reason}`) ? 'fine' : 'open';
+      continue;
+    }
+    const verdict = verdicts.get(`${f.sentenceId}:${f.wordId}`);
     f.status = verdict === 'wrong' ? 'wrong' : verdict === 'variant' ? 'fine' : 'open';
   }
 
@@ -262,4 +283,4 @@ function audit(db, reviewed = []) {
   return { totals, summary, findings, confirmedWrong: findings.filter((f) => f.reason === 'reviewed-wrong').length };
 }
 
-module.exports = { CHECKS, audit, parseReviewed };
+module.exports = { CHECKS, audit, parseReviewed, parseReviewedWords };

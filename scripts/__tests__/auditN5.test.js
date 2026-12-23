@@ -9,11 +9,12 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const { audit, parseReviewed } = require('../auditN5/audit');
+const { audit, parseReviewed, parseReviewedWords } = require('../auditN5/audit');
 
 const SCRIPT = path.resolve(__dirname, '../auditN5.js');
 const DICT = path.resolve(__dirname, '../../assets/dict.db');
 const REVIEWED = require('../auditN5/reviewed.json');
+const REVIEWED_WORDS = require('../auditN5/reviewedWords.json');
 const open = (file) => {
   const { DatabaseSync } = require('node:sqlite');
   return new DatabaseSync(file, { readOnly: true, timeout: 10000 });
@@ -87,6 +88,7 @@ function makeDb(file, words = WORDS, sentences = SENTENCES, links = LINKS) {
 
 const pick = (result, reason) => result.findings.filter((f) => f.reason === reason);
 const wrong = { sentenceId: 6, wordId: 1100, surface: 'かぎ', verdict: 'wrong', reason: 'a key', alternativeId: 1200 };
+const fine = { wordId: 7000, check: 'n5-register', verdict: 'fine', reason: 'taught as it is' };
 
 describe('auditN5 on an invented database', () => {
   let dir;
@@ -168,6 +170,48 @@ describe('auditN5 on an invented database', () => {
 
   it('rejects a bad reviewed record', () => {
     expect(() => parseReviewed([{ sentenceId: 1, wordId: 2, verdict: 'maybe' }])).toThrow('bad record');
+  });
+
+  it('settles a word-level finding for its own word and check only', () => {
+    const settled = (records) => audit(db, [], records).findings.filter((f) => f.status !== 'open').map((f) => [f.reason, f.wordId, f.status]);
+    // 7000 also has no example, which the verdict on its register leaves open.
+    expect(settled([fine])).toEqual([['n5-register', 7000, 'fine']]);
+    expect(settled([{ ...fine, wordId: 1000, check: 'n5-homograph' }])).toEqual([['n5-homograph', 1000, 'fine']]);
+    expect(settled([{ ...fine, check: 'n5-no-example' }])).toEqual([['n5-no-example', 7000, 'fine']]);
+    expect(audit(db, [], [fine]).summary.find((s) => s.check === 'n5-register')).toMatchObject({ total: 1, open: 0, fine: 1 });
+    // 1100 has sentence findings only.
+    expect(settled([{ ...fine, wordId: 1100, check: 'n5-homograph' }])).toEqual([]);
+  });
+
+  it('rejects a bad reviewed word record', () => {
+    expect(() => parseReviewedWords({})).toThrow('not an array');
+    const bad = [
+      null,
+      { ...fine, wordId: '7000' },
+      { ...fine, wordId: 7000.5 },
+      { ...fine, check: 'link-sense' },
+      { ...fine, check: 'n5-other' },
+      { ...fine, verdict: 'wrong' },
+      { ...fine, reason: ' ' },
+      { ...fine, reason: undefined },
+    ];
+    for (const record of bad) expect(() => parseReviewedWords([record])).toThrow('bad record');
+    expect(() => parseReviewedWords([fine, { ...fine, reason: 'again' }])).toThrow('twice');
+    const both = [fine, { ...fine, check: 'n5-no-example' }];
+    expect(parseReviewedWords(both)).toBe(both);
+    expect(() => audit(db, [], [{ ...fine, verdict: 'wrong' }])).toThrow('bad record');
+  });
+
+  it('takes the reviewed words from --reviewed-words', () => {
+    const json = path.join(dir, 'words.json');
+    const run = cli([file, '--reviewed-words', list('fine.json', [fine]), '--json', json]);
+    expect(run.status).toBe(0);
+    const { findings } = JSON.parse(fs.readFileSync(json, 'utf8'));
+    expect(findings.filter((f) => f.status === 'fine').map((f) => [f.reason, f.wordId])).toEqual([['n5-register', 7000]]);
+    const bad = cli([file, '--reviewed-words', list('bad.json', [{ ...fine, reason: '' }])]);
+    expect(bad.status).toBe(2);
+    expect(bad.stderr).toContain('bad record');
+    expect(cli([file, '--reviewed-words']).status).toBe(2);
   });
 
   it('writes byte-identical output, leaves the database alone and exits by the confirmed pairs', () => {
@@ -288,6 +332,12 @@ describeIfBuilt('auditN5 on dict.db', () => {
   it('finds the parts of a longer word', () => {
     const inside = new Set(pick(result, 'link-inside-word').map((f) => f.sentenceId));
     if (baseline) expect([inside.has(1315771), inside.has(2196408)]).toEqual([true, true]);
+  });
+
+  // A verdict whose finding is gone (the word left N5, or the dictionary was repaired) has to be removed.
+  it('has a finding for every reviewed word', () => {
+    const found = new Set(result.findings.filter((f) => f.sentenceId === undefined).map((f) => `${f.wordId} ${f.reason}`));
+    expect(parseReviewedWords(REVIEWED_WORDS).map((r) => `${r.wordId} ${r.check}`).filter((key) => !found.has(key))).toEqual([]);
   });
 
   it('has the baseline counts', () => {

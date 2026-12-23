@@ -274,8 +274,10 @@ In order. Each line names its model and effort.
 - **D4a** — Example lookup now excludes the false 半 in ごはん. Rebuild with dictionary sources to remove the stored pair. The raw audit flags it until then.
 - **D4b and D4c** — [Five links checked](n5-link-review.md), three valid and two unresolved. Use `scripts/diffN5Links.js` to compare audit reports after a rebuild.
 - **P1** — All three [reported cases](reels-next.md) have song regression tests. Format 8 refreshes old imports. The owner's next local build needs `npm run tatoeba:link` for link rules 3.
-- **D4b word review** — [27 flags across 26 IDs](n5-word-review.md) checked. Six level questions and two missing examples need source evidence. No level changes.
-- **Next** — [Claude handoff](claude-reels.md). Q3 has a passing import-to-card test for ambiguous and clear いれたら. Continue with actual feed selection, saving, retry and practice writes. D5 can proceed independently. [V1, U2 and P2](reels-phone-plan.md) need phone evidence.
+- **D4b word review** — [27 flags across 26 IDs](n5-word-review.md) checked. D5 settled all of them.
+- **Next** — [Claude handoff](claude-reels.md). Q3 has a passing import-to-card test for ambiguous and clear いれたら. Continue with actual feed selection, saving, retry and practice writes. [V1, U2 and P2](reels-phone-plan.md) need phone evidence.
+- **D5** — Done. All 27 word flags have their own row on the N5 source page, so no level changes; `scripts/auditN5/reviewedWords.json` keeps the verdicts and the audit reports only new ones. Found on the way: わたくし had five examples that read わたし, and 零時半 stood under ゼロ. Both are rejected now and move at the rebuild. 零 (れい) keeps no example.
+- **P2, desktop half** — Done. After an update the first open is almost all line breakdown and grows with the number of lines (74 songs: 7.1 of 7.3 s here); later opens have no single slow stage ([figures](reels-phone-plan.md)). Phone times are still needed before any change.
 - **U3** — Pick one experiment from [the next builds](reels-next.md) after real use on the phone.
 
 ## 4. Not yet checked by hand

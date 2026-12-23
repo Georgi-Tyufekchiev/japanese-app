@@ -1,5 +1,31 @@
 # D4b N5 word flag review
 
+## D5 · Settled against the source (23 December 2026)
+
+Every one of the 27 flags was compared with the rows of the N5 page the build reads (Tanos, `source_tanosN5`). **Each word has its own row
+there with the spelling or reading and the meaning the app shows, so all levels stay.** The list itself is an unofficial estimate. The verdicts are in `scripts/auditN5/reviewedWords.json`, so
+the audit now reports only what is new. The sections below are the first, read-only pass.
+
+| Word | N5 row | Rows of the word it was compared with |
+|---|---|---|
+| 私 (わたくし) 284239000 | 私 · わたくし · (humble) I,myself | 私 · わたし · I,myself is its own N5 row |
+| お皿 129968500 | お皿 · おさら · plate, dish | 皿 is N3 |
+| お酒 132901500 | お酒 · おさけ · alcohol, rice wine | 酒 is N3 |
+| おじさん 226149099 | 伯父/叔父 · おじさん · uncle,middle aged gentleman | 伯父さん, 小父さん, 叔父さん are N2 |
+| おばさん 226150099 | 伯母さん/叔母さん · おばさん · aunt | 伯母さん, 叔母さん are N2 |
+| テープレコーダー 107881099 | テープレコーダー · tape recorder | none |
+
+- **わたくし taught わたし.** All five of its example sentences write a plain 私, which the app itself reads わたし. The pairs are rejected in
+  `scripts/auditN5/reviewed.json`: the word page shows no example now, and the rebuild gives the sentences to わたし.
+- **Open, from reading the code only:** if わたくし is added to a list, the reading drill can show 私 and expect わたくし. わたし is never offered as a wrong answer, so the
+  question is fair, but nothing says the formal reading is meant.
+- **零時半 stood under ゼロ** (sentence 1241107). Rejected too; the rebuild gives it to 零時 (れいじ).
+- **御飯** is the same JMdict entry as ご飯 with the same meanings, and the page writes it 御飯. Its page says "also ご飯", the N5 filter shows only ご飯, and
+  the nine sentences with 御飯 in kanji are all 晩御飯 or 夕御飯. No change. ご飯 has 12 linked sentences (22 is its usage). Showing the sentences of the other
+  spelling would help 1 N5 word and 244 others, with the highlight and cloze on a spelling the card does not have, so it is not done.
+- **零 (れい)** has no example. The 20 sentences with 零 are 零細, 零下, 零度, 零点, 零時, 零れる and one row of numbers (9714208) that does not say whether it is read
+  れい or ゼロ. It stays without one; the section is hidden.
+
 Read-only review of the bundled `assets/dict.db` and local audit output. The 27 flags cover 19 shared readings, six register checks and two missing examples. No flags justify changing JLPT levels or deleting dictionary entries from this evidence alone. Proposed disposition is retain pending curriculum/source evidence, with the two no-example cases checked for reusable spelling variants below.
 
 ## Homograph flags (19)

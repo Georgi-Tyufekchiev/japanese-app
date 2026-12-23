@@ -2,7 +2,8 @@
 /**
  * Read-only screening of the N5 words and their example sentence links (docs/reels-n5-plan.md D1a).
  *
- * Usage: node scripts/auditN5.js [db path = assets/dict.db] [--json file] [--reviewed file] [--full]
+ * Usage: node scripts/auditN5.js [db path = assets/dict.db] [--json file] [--reviewed file] [--reviewed-words file] [--full]
+ * --reviewed holds verdicts on sentence links, --reviewed-words (default scripts/auditN5/reviewedWords.json) on words.
  *
  * Prints one line per check; --full and --json give every finding. Totals cover N5 words (vocab_jlpt = 5) and their links
  * only. Exit 1 when a pair confirmed wrong in the reviewed list is still in the database, 2 on bad input, else 0.
@@ -18,16 +19,18 @@ const { audit } = require('./auditN5/audit');
 
 const DEFAULT_DB = path.resolve(__dirname, '../assets/dict.db');
 const DEFAULT_REVIEWED = path.resolve(__dirname, 'auditN5/reviewed.json');
+const DEFAULT_REVIEWED_WORDS = path.resolve(__dirname, 'auditN5/reviewedWords.json');
+const FILE_OPTIONS = { '--json': 'json', '--reviewed': 'reviewed', '--reviewed-words': 'reviewedWords' };
 
 function parseArgs(argv) {
-  const args = { db: DEFAULT_DB, reviewed: DEFAULT_REVIEWED, json: null, full: false };
+  const args = { db: DEFAULT_DB, reviewed: DEFAULT_REVIEWED, reviewedWords: DEFAULT_REVIEWED_WORDS, json: null, full: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--full') args.full = true;
-    else if (arg === '--json' || arg === '--reviewed') {
+    else if (Object.hasOwn(FILE_OPTIONS, arg)) {
       const value = argv[(i += 1)];
       if (value === undefined) throw new Error(`${arg} needs a file`);
-      args[arg.slice(2)] = path.resolve(value);
+      args[FILE_OPTIONS[arg]] = path.resolve(value);
     } else if (arg.startsWith('--')) throw new Error(`unknown option ${arg}`);
     else args.db = path.resolve(arg);
   }
@@ -46,7 +49,8 @@ function main(argv) {
   const db = new DatabaseSync(args.db, { readOnly: true, timeout: 10000 });
   let result;
   try {
-    result = audit(db, JSON.parse(fs.readFileSync(args.reviewed, 'utf8')));
+    const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+    result = audit(db, read(args.reviewed), read(args.reviewedWords));
   } finally {
     db.close();
   }

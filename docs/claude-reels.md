@@ -9,9 +9,9 @@
 | Job | Ready when | Deliverable |
 |---|---|---|
 | Q3 · Quiz and save regression | Now | One repeatable test from a song import through a graded answer |
-| D5 · Word evidence | Now, independently of Q3 | A source-backed disposition for each of the six level flags, then two example gaps |
+| D5 · Word evidence | Done | [All 27 word flags settled](n5-word-review.md) from the source page |
 | V1 and U2 · Phone checks | Installed iPhone build available | [Two separate results](reels-phone-plan.md) for a returning learner and a fresh install |
-| P2 · Startup | Local phone measurements possible | [Timing breakdown](reels-phone-plan.md) followed by one measured improvement if justified |
+| P2 · Startup | [Desktop profile done](reels-phone-plan.md). Phone measurements next | [Timing breakdown](reels-phone-plan.md) followed by one measured improvement if justified |
 | D4a · Rebuild verification | Owner supplies a new dictionary build | Audit comparison and example checks below |
 | U3 · One UX change | Phone feedback identifies a specific obstacle | One [experiment](reels-phone-plan.md) with a before and after result |
 
@@ -30,6 +30,8 @@ Q3 can proceed while the phone and dictionary work wait. D5 may run in parallel 
 Start with `npx jest --runInBand songImport.integration songBreakdown.integration reelsQuiz reelsSession reelsView practiceLog.integration`. Follow the repository checks in CLAUDE.md before release.
 
 ## D5 · Evidence before changing beginner content
+
+**Done** (23 December 2026). Results are in [the word review](n5-word-review.md). The steps are kept for the next flag.
 
 1. Use [the word review](n5-word-review.md) and `scripts/etl/tanos.js`. Trace 私 (わたくし) against わたし first. Then check テープレコーダー, お皿, お酒, おじさん and おばさん. Record source row, written form, reading, intended sense, competing ID and what the app actually shows. Treat the level list as an estimate. Leave an entry open if its source is unavailable.
 2. Check the two example gaps separately. For 御飯, compare shared dictionary entry identity, spelling metadata and senses with ご飯 before proposing any fallback. Test a genuine meal example and reject the はん fragment. For 零, require an attested zero reading and meaning. Exclude 例, 礼 and other same-reading words. Leave the card without an example if none is suitable.
