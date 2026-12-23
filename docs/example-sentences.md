@@ -154,6 +154,8 @@ Tanaka index stays the answer key and the source of `usage` and `word_bigrams` (
 
 ## 5. One selection rule
 
+When a correction precedes a rebuild, `getSentencesForWord` excludes word and sentence pairs marked `wrong` in `scripts/auditN5/reviewed.json` before applying the limit. The rebuild handles reassignment to a different word.
+
 ### 5.1 The rule
 
 For every place that shows example sentences for a word, a pattern or a probe:

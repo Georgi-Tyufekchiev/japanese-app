@@ -65,6 +65,7 @@
   { "sentenceId": 9732839, "wordId": 146559000, "surface": "入れた", "verdict": "wrong", "reason": "put in, 入れる, linked to enter", "alternativeId": 146561000 },
   { "sentenceId": 154653, "wordId": 146806000, "surface": "年", "verdict": "wrong", "reason": "ねん after a number or 年に, linked to とし", "alternativeId": 208484000 },
   { "sentenceId": 235891, "wordId": 146806000, "surface": "年", "verdict": "wrong", "reason": "ねん after a number or 年に, linked to とし", "alternativeId": 208484000 },
+  { "sentenceId": 10917230, "wordId": 147875000, "surface": "はん", "verdict": "wrong", "reason": "the end of ごはん (rice), not 半 (half)", "alternativeId": 127059000 },
   { "sentenceId": 126841, "wordId": 148318599, "surface": "彼方", "verdict": "wrong", "reason": "彼方, かなた, linked to あちら", "alternativeId": 148318000 },
   { "sentenceId": 138735, "wordId": 149577000, "surface": "つけてくれません", "verdict": "wrong", "reason": "turning on a light or radio linked to attach", "alternativeId": 161040000 },
   { "sentenceId": 158935, "wordId": 149577000, "surface": "つけた", "verdict": "wrong", "reason": "turning on a light or radio linked to attach", "alternativeId": 161040000 },

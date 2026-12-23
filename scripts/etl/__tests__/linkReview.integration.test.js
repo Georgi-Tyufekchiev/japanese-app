@@ -45,6 +45,20 @@ describeIfBuilt('the link corrections on every link of dict.db', () => {
 
   const linked = (list) => new Set(list.flatMap((l) => l.tokens.map((t) => `${l.id}:${t.word.id}`)));
 
+  it('repairs the complete rice word without dropping a separate half hour', () => {
+    const half = words.find((w) => w.word === '半' && w.reading === 'はん');
+    const tokens = (surface) => [{ word: half, surface }];
+    const input = [
+      { id: 10917230, japanese: '私はパンもごはんも好きです。', tokens: tokens('はん') },
+      { id: 413427, japanese: '８時半です。', tokens: tokens('半') },
+      { id: -1, japanese: 'ろくじはんです。', tokens: tokens('はん') },
+    ];
+    const [rice, clock, kana] = correctLinks(input, { words, reviewed: reviewedLinks(REVIEWED) }).lines;
+    expect(rice.tokens).toMatchObject([{ word: { word: 'ご飯', reading: 'ごはん' }, surface: 'ごはん' }]);
+    expect(clock.tokens).toEqual(tokens('半'));
+    expect(kana.tokens).toEqual(tokens('はん'));
+  });
+
   it('leaves no pair reviewed as wrong and changes no variant', () => {
     const before = linked(lines);
     const after = linked(made);

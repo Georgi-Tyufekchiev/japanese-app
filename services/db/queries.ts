@@ -1,3 +1,4 @@
+import reviewedLinks from '../../scripts/auditN5/reviewed.json';
 import {
   isJlptLevel,
   isLeitnerBox,
@@ -477,6 +478,16 @@ export async function saveKanjiNote(kanjiId: number, note: string): Promise<void
 // Words & sentences
 // ---------------------------------------------------------------------------
 
+// A review can land before the next dictionary rebuild. Exclude the rejected
+// (word, sentence) pair before LIMIT, leaving other words in the same line alone.
+const rejectedExamples = new Map<number, number[]>();
+for (const { verdict, wordId, sentenceId } of reviewedLinks) {
+  if (verdict !== 'wrong') continue;
+  const ids = rejectedExamples.get(wordId) ?? [];
+  ids.push(sentenceId);
+  rejectedExamples.set(wordId, ids);
+}
+
 /**
  * A word's stored sentences by `quality` (docs/example-sentences.md 5): the ones in the 8-30 character band first (a
  * line outside it only when the band has too few), then the higher quality, then closest to 16 characters, then id.
@@ -488,14 +499,17 @@ export async function getSentencesForWord(
   limit = DEFAULT_SENTENCES_PER_WORD,
   { humanOnly = false }: { humanOnly?: boolean } = {},
 ): Promise<ExampleSentence[]> {
+  const rejected = rejectedExamples.get(wordId) ?? [];
+  const exclude = rejected.length ? ` AND sw.sentence_id NOT IN (${rejected.map(() => '?').join(',')})` : '';
   const rows = await getDatabase().getAllAsync<SentenceRow>(
     `SELECT s.id, s.japanese, s.english, s.quality, s.flags, sw.surface
        FROM sentence_words sw
        JOIN sentences s ON s.id = sw.sentence_id
-      WHERE sw.word_id = ?${humanOnly ? ` AND ${notAiSql('s')}` : ''}
+      WHERE sw.word_id = ?${exclude}${humanOnly ? ` AND ${notAiSql('s')}` : ''}
       ORDER BY (length(s.japanese) BETWEEN ? AND ?) DESC, s.quality DESC, abs(length(s.japanese) - ?), s.id
       LIMIT ?`,
     wordId,
+    ...rejected,
     EXAMPLE_BAND.min,
     EXAMPLE_BAND.max,
     EXAMPLE_BAND.target,

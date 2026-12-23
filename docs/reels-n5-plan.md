@@ -4,34 +4,13 @@
 
 **Scope** — KanjiApp on iPhone first. Keep the existing player, offline dictionary, Breakdown, feed and scheduling. Test shared changes against Reader. Leave its UI alone.
 
-**Current state** — Q1a, Q1b, Q2a–d, U1 and D1–D3 are built and the dictionary is rebuilt; V1 waits for the installed app. The 2.30.0 code already includes songs on lesson pages, delayed English on all-known lines and first-answer streak credit. Protect those behaviours in every build. See [the mistake register](japanese-mistakes.md) for the evidence and [the handoff](work-plan.md#3-next) for status.
+**Current state** — Q1a, Q1b, Q2a–d, U1–U2 and D1–D3 are built. V1 awaits the installed app. D4a protects example lookup while the dictionary rebuild is pending. The 2.30.0 code already includes songs on lesson pages, delayed English on all-known lines and first-answer streak credit. Protect those behaviours in every build. See [the mistake register](japanese-mistakes.md) for the evidence and [the handoff](work-plan.md#3-next) for status.
 
-**What to build first**
+## Continue from the latest build
 
-1. Make assessment safe. Start with Q1a and Q2a together so real imports supply the signal the grader needs. Ship this repair as soon as its tests and phone checks pass.
-2. Make beginner data trustworthy. D1 can run alongside the first step. Fix vocabulary and sentence links at their sources, then verify the rebuilt dictionary separately.
-3. Improve the first song. Keep listening quick, make saving deliberate and let a learner understand one line before adding modes or scoring.
-4. Connect practice across the app. Use a word from a favourite song in a different context, then check whether the learner can recognize it the next day.
+Use [the next iPhone builds](reels-next.md) for active tasks. The original implementation notes below remain as regression references.
 
-## Give this prompt to either Codex or Claude
-
-> Read docs/reels-n5-plan.md and the latest handoff in docs/work-plan.md. Implement one unfinished task, starting with Q1a + Q2a as one small release unless I give an ID. Check the current code and applicable CLAUDE.md and docs/rules.md sections. Reproduce the problem first. Work in the existing checkout, preserve unrelated edits, and keep the change small. Follow the tests and handoff below. If evidence is missing, record the exact blocker and the next independent task. Never ask me to judge which Japanese answer is correct. Stop after the task and give me a short result.
-
-Share the latest commit and handoff before switching assistants. Keep progress in `docs/work-plan.md` under **N5 Reels**, with one line per step. This file is the specification.
-
-| Order | Task | Recommended effort | Depends on |
-|---|---|---|---|
-| Q1a + Q2a | Fix two graded errors from import through marking | High | Start here |
-| Q1b–c | Isolate translations and verify the assembled feed | Medium | Q1a + Q2a |
-| Q2b–d | Correct remaining readings and protect saves | High, one family per session | Q1a + Q2a |
-| D1 | Audit N5 vocabulary and sentence links | Medium, read-only | Independent |
-| D2 | Repair the vocabulary importer | High | D1 and source evidence |
-| D3 | Repair sentence links | High | D1, then recheck after D2 |
-| V1 | Verify the rebuilt dictionary and installed app | High | Q1–Q2 and D1–D3 |
-| U1 | Fix loading and English controls | Small | Independent |
-| U2 | Improve the first song and learning flow | Medium | V1 and U1 |
-
-**Spend limited usage on Q1a + Q2a first.** Use a strong reasoning model for ambiguity, parser changes and release review. A cheaper coding model can run D1a, implement U1 or repeat a well-specified test. If the dictionary sources are blocked, continue Q2 or U1. Keep the dictionary release pending.
+> Read the N5 Reels handoff in docs/work-plan.md and docs/reels-next.md. Start with the first unfinished task, currently D4b. Reproduce it against the current dictionary, protect the contrasting example and record the tests and next step. Keep the change limited to one task.
 
 ## First release and data repairs
 

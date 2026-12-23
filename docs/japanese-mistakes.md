@@ -40,6 +40,8 @@ A word nothing around it settles (いるよ alone, 君とあった日) stays ope
 
 ## Dictionary and sentence links
 
+**D4a, blocked in lookup and awaiting rebuild** — Sentence 10917230 has はん inside ごはん linked to 半 (half). Require the full ごはん for rice. Preserve the genuine half-hour use in 413427. See [the reproduction and repair plan](reels-next.md). The previous reviewed-pair check passed because this pair had not been adjudicated.
+
 A correct surface spelling can still point to the wrong sense. Compare sentence ID 10901877 (house key) with 103990 (hook), 124379 (become) with 75317 (literary なる), and 100180 (ladder) with 96690 (bridge). Sentence 82637 also links a bee sting to 差す instead of 刺す. Of 17 flags for unexpected written kanji, 14 had an alternative spelling within the same entry. Never drop those links automatically. Review these in the [data plan](reels-n5-plan.md) before changing any N5 level. These examples remain dictionary review items even when Reels gets the same word right.
 
 **Kinds of wrong links (D1 review)** — 65 pairs are confirmed in `scripts/auditN5/reviewed.json`, each with its reason and the right word where there is one. They fall into five kinds, and a repair has to answer for each:

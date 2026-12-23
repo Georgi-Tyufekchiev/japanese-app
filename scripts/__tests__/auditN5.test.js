@@ -270,7 +270,7 @@ describeIfBuilt('auditN5 on dict.db', () => {
 
   it('reports the confirmed pairs, and none of the controls by sense', () => {
     const reported = new Set(pick(result, 'reviewed-wrong').map((f) => f.sentenceId));
-    for (const id of [10901877, 124379, 82637, 100180]) expect([id, reported.has(id)]).toEqual([id, isLinked(id)]);
+    for (const id of [10901877, 124379, 82637, 100180, 10917230]) expect([id, reported.has(id)]).toEqual([id, isLinked(id)]);
     expect(result.confirmedWrong).toBe(pick(result, 'reviewed-wrong').length);
     const sense = new Set(pick(result, 'link-sense').map((f) => f.sentenceId));
     for (const id of [103990, 75317, 96690]) expect(sense.has(id)).toBe(false);

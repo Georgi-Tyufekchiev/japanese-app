@@ -37,6 +37,15 @@ describeIfBuilt('example sentences for the learner', () => {
     for (const k of await queries.getKanjiSummaries(literals)) await writing.setLeitnerStatus(k.id, 2);
   }
 
+  it('keeps half hours but never teaches はん inside ごはん as 半', async () => {
+    const half = await find('半');
+    for (const humanOnly of [false, true]) {
+      const rows = await queries.getSentencesForWord(half.id, 100, { humanOnly });
+      expect(rows.some((row) => row.japanese.includes('時半'))).toBe(true);
+      expect(rows.map((row) => row.id)).not.toContain(10917230);
+    }
+  });
+
   it('orders a word\'s sentences by quality inside the band, the same every time', async () => {
     const eat = await find('食べる');
     const sentences = await queries.getSentencesForWord(eat.id);

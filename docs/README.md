@@ -9,6 +9,7 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 |---|---|
 | [work-plan.md](work-plan.md) | **Start here**: how we work, what is built, what is next, what needs a look by hand, releases, decisions |
 | [rules.md](rules.md) | The architecture and every feature's rules in detail (CLAUDE.md is the short form): read the item for the area you change |
+| [reels-next.md](reels-next.md) | Next iPhone builds after PR #16, starting with the rebuilt dictionary |
 | [reels-n5-plan.md](reels-n5-plan.md) | KanjiApp action plan for N5 learners, implementation steps and reproducible quiz examples |
 | [japanese-mistakes.md](japanese-mistakes.md) | Japanese errors, contrasting meanings and regression checks for future builds |
 | [lesson-and-speaking.md](lesson-and-speaking.md) | The lesson page and lesson notes (2.15.0, built) |
