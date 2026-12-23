@@ -280,7 +280,7 @@ In order. Each line names its model and effort.
 - **D5** — Done. All 27 word flags have their own row on the N5 source page, so no level changes; `scripts/auditN5/reviewedWords.json` keeps the verdicts and the audit reports only new ones. Found on the way: わたくし had five examples that read わたし, and 零時半 stood under ゼロ. Both are rejected now and move at the rebuild. 零 (れい) keeps no example.
 - **D6** — Done. Read all 1,491 example links of the N5 words that share their kanji with another word, and 118 suspicious ones of all common words: 96 were wrong (生 "raw" with 生徒, 実 "fruit" with 実は, 一月 "one month" with January) and are rejected ([review](n5-link-review.md)). The audit checks this from now on (`link-read-otherwise`). They move to the right word at the owner's rebuild.
 - **P2, desktop half** — Done. After an update the first open is almost all line breakdown and grows with the number of lines (74 songs: 7.1 of 7.3 s here); later opens have no single slow stage ([figures](reels-phone-plan.md)). Phone times are still needed before any change.
-- **U3** — Pick one experiment from [the next builds](reels-next.md) after real use on the phone.
+- **U3** — Choose one of the [four experiment plans](reels-roadmap.md) after phone feedback. Options cover bookmarks, song selection, listening-only sessions and speaking practice.
 
 ## 4. Not yet checked by hand
 

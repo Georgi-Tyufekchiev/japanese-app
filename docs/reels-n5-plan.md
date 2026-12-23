@@ -10,7 +10,7 @@
 
 Use [the next iPhone builds](reels-next.md) for active tasks. The original implementation notes below remain as regression references.
 
-> Read docs/claude-reels.md and the N5 Reels section in docs/work-plan.md. Start with Q3 if still open. Leave the local dictionary rebuild to the owner.
+> Read the N5 Reels section in docs/work-plan.md and pick one ready task from docs/reels-roadmap.md. Leave dictionary generation to the owner.
 
 ## First release and data repairs
 

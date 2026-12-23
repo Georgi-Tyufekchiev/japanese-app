@@ -1,5 +1,7 @@
 # Claude handoff · N5 on iPhone
 
+See [the remaining iPhone plans](reels-roadmap.md) for dependencies, acceptance criteria and the four U3 options.
+
 ## Prompt for the next session
 
 > Read CLAUDE.md, the N5 Reels section of docs/work-plan.md and docs/claude-reels.md. Check what has landed on main. Take the first open job that you can verify locally, starting with the table below. Keep the dictionary rebuild with the owner. Work through one job, test it, and record the evidence and next step in the handoff. Preserve offline use, existing imports and the Reader UI. Use invented lyrics and keep all learner data local.

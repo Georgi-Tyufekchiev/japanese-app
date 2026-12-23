@@ -12,7 +12,7 @@ Based on main at `a0698a9` (PRs #13–17) plus the N5 lookup and song fixes. Rec
 | `7f33597`, `fb10fcd` | Rebuilt dictionary and derived data | Installed dictionary upgrade, saved history and the next review batch |
 | `a0698a9` | U2 album picker, one-time cues and Met/Recognised | First launch and returning learners on iPhone |
 
-**Next session** — Use the [Claude handoff](claude-reels.md) for Q3 and D5. The owner handles D4a locally. [Phone checks and startup measurements](reels-phone-plan.md) can proceed independently. Keep generated reports and private lyrics local.
+**Next session** — Q3 and D5 are complete. Use the [remaining roadmap](reels-roadmap.md) for the next eligible job. The owner handles dictionary generation locally. Keep generated reports and private lyrics local.
 
 ## D4 · Close the gap after the rebuild
 

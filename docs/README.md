@@ -9,7 +9,8 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 |---|---|
 | [work-plan.md](work-plan.md) | **Start here**: how we work, what is built, what is next, what needs a look by hand, releases, decisions |
 | [rules.md](rules.md) | The architecture and every feature's rules in detail (CLAUDE.md is the short form): read the item for the area you change |
-| [claude-reels.md](claude-reels.md) | Start here for Claude’s next N5 jobs and copy-paste prompt |
+| [reels-roadmap.md](reels-roadmap.md) | Remaining iPhone release checks, performance work and four independent feature plans |
+| [claude-reels.md](claude-reels.md) | Claude handoff and completed N5 work |
 | [reels-next.md](reels-next.md) | Reels regression cases and local dictionary rebuild checklist |
 | [reels-phone-plan.md](reels-phone-plan.md) | iPhone validation, startup measurements and one UX experiment |
 | [n5-word-review.md](n5-word-review.md) | Review of 27 N5 word flags |

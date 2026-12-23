@@ -1,5 +1,7 @@
 # Reels phone validation and follow-up plans
 
+See [the remaining iPhone plans](reels-roadmap.md) for dependencies, acceptance criteria and the four U3 options.
+
 Run U2 on the installed app independently of the dictionary upgrade. Leave the upgrade portion of V1 pending until the owner provides the new build. Record observations only after seeing them on device. Keep learner songs and timings private. Log the app version, device and iOS version, test data state, and any skipped step in the handoff.
 
 ## V1 · Existing and upgraded learner data
