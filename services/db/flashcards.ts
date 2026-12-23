@@ -44,7 +44,8 @@ import {
   type PriorityLists,
   type StoredCardKind,
 } from '@/types/review';
-import type { FuriganaSegment } from '@/types/kanji';
+import type { FuriganaSegment, Sense } from '@/types/kanji';
+import { usuallyKana } from '@/utils/grammarNotes';
 import { findListByRef } from '@/utils/listRefs';
 
 import { getDatabase } from './connection';
@@ -177,14 +178,27 @@ function firstMeaning(json: string | null | undefined): string | null {
   }
 }
 
+/** JMdict's 'uk' on the first sense, as `usuallyKana`; false for senses that cannot be read. */
+function writtenInKana(row: CardRow): boolean {
+  if (row.kind !== 'word' || !row.reading || row.reading === row.label) return false;
+  try {
+    return usuallyKana(JSON.parse(row.senses ?? '[]') as Sense[]);
+  } catch {
+    return false;
+  }
+}
+
 function toFlashcard(row: CardRow, isNew: boolean): Flashcard {
+  const kana = writtenInKana(row);
   return {
     kind: row.kind,
     refId: row.ref_id,
-    label: row.label,
+    // A word usually written in kana is asked in kana: 貴方 is not how あなた is met, in a song or in a book.
+    label: kana ? (row.reading as string) : row.label,
+    ...(kana ? { written: row.label } : {}),
     reading: row.reading ?? null,
     conjugation: row.conjugation ?? null,
-    furigana: row.kind === 'word' ? parseFurigana(row.furigana) : [],
+    furigana: row.kind === 'word' && !kana ? parseFurigana(row.furigana) : [],
     meaning: row.kind === 'word' ? firstMeaning(row.senses) : null,
     memory: memoryOf(row),
     isNew,

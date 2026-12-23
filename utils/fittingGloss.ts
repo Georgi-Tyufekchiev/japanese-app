@@ -49,9 +49,9 @@ export function shortGloss(glosses: readonly string[]): string {
   return `${text.slice(0, text.lastIndexOf(' ', GLOSS_MAX - 1))}…`;
 }
 
-/** The gloss to show: the fitting meaning with the word that fits first, at most two; null when none fits the English. */
-export function fittingGloss(senses: readonly (readonly string[])[], english: string): string | null {
-  const said = new Set(stems(english));
+/** The gloss to show: the fitting meaning with the word that fits first, at most two; null when none fits the English. `taken`: English that other words of the line say. */
+export function fittingGloss(senses: readonly (readonly string[])[], english: string, taken: ReadonlySet<string> = new Set()): string | null {
+  const said = new Set(stems(english).filter((s) => !taken.has(s)));
   if (said.size === 0) return null;
   for (const glosses of senses) {
     const fits = glosses.find((g) => {
@@ -69,9 +69,18 @@ export function fitLineGlosses(lines: readonly FeedLine[], translation: Readonly
     const english = translation[line.i];
     if (!english || line.pieces.length === 0) return line;
     let changed = false;
+    // "hearts" is 心 in 心の奥, so it is not a meaning of 奥 as well.
+    const words = stems(english);
+    const saidBy = new Map<string, number>();
+    for (const piece of line.pieces) {
+      if (piece.kind !== 'word' || piece.wordId == null || !piece.gloss) continue;
+      const own = stems(plain(piece.gloss.split(';')[0]));
+      if (own.length > 0 && own.every((s) => words.includes(s))) for (const s of own) if (words.indexOf(s) === words.lastIndexOf(s) && !saidBy.has(s)) saidBy.set(s, piece.wordId);
+    }
     const pieces = line.pieces.map((piece): SongPiece => {
       const own = piece.kind === 'word' && !piece.settled && piece.wordId != null ? senses.get(piece.wordId) : undefined;
-      const gloss = own ? fittingGloss(own, english) : null;
+      const taken = new Set([...saidBy].filter(([, id]) => id !== piece.wordId).map(([s]) => s));
+      const gloss = own ? fittingGloss(own, english, taken) : null;
       if (!gloss || gloss === piece.gloss) return piece;
       changed = true;
       return { ...piece, gloss };

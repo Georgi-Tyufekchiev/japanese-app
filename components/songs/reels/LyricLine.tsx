@@ -38,11 +38,13 @@ interface LyricLineProps {
   /** The word a quiz just asked: it stays lit in the opened line. */
   lit?: SongPiece | null;
   onWordPress: (tap: WordTap) => void;
+  /** A word held down: it is copied. */
+  onWordHold?: (index: number) => void;
 }
 
-/** English and marks between the Japanese are sung, not studied: a step smaller than the line. */
+/** English and its marks (What's, me?) between the Japanese are sung, not studied: a step smaller than the line. */
 const SUNG_ENGLISH = 0.7;
-export const sungSize = (piece: SongPiece, fontSize: number): number => (hasJapanese(piece.surface) || !/[A-Za-z(),.&-]/.test(piece.surface) ? fontSize : Math.round(fontSize * SUNG_ENGLISH));
+export const sungSize = (piece: SongPiece, fontSize: number): number => (hasJapanese(piece.surface) || !/[A-Za-z0-9(),.&'’"“”?!:;…-]/.test(piece.surface) ? fontSize : Math.round(fontSize * SUNG_ENGLISH));
 
 const DOT = 3;
 const DOT_GAP = 3;
@@ -106,9 +108,10 @@ interface PieceViewProps {
   fontSize: number;
   opacity: Animated.AnimatedInterpolation<number> | number;
   onWordPress: (tap: WordTap) => void;
+  onWordHold?: (index: number) => void;
 }
 
-function PieceView({ piece, index, kind, furigana, picked, lit, gap, fontSize, opacity, onWordPress }: PieceViewProps) {
+function PieceView({ piece, index, kind, furigana, picked, lit, gap, fontSize, opacity, onWordPress, onWordHold }: PieceViewProps) {
   const node = useRef<MeasurableNode | null>(null);
   const canTap = isTappable(piece);
   const body = <PieceBody piece={piece} kind={kind} furigana={furigana} fontSize={fontSize} />;
@@ -122,6 +125,7 @@ function PieceView({ piece, index, kind, furigana, picked, lit, gap, fontSize, o
           onPress={(event: GestureResponderEvent) =>
             onWordPress({ index, node: node.current, pageX: event.nativeEvent.pageX ?? 0, pageY: event.nativeEvent.pageY ?? 0 })
           }
+          onLongPress={onWordHold ? () => onWordHold(index) : undefined}
           style={{ paddingRight: gap }}
           accessibilityRole="button"
           accessibilityState={{ selected: picked }}
@@ -140,7 +144,7 @@ function PieceView({ piece, index, kind, furigana, picked, lit, gap, fontSize, o
  * The line, large, wrapping only between words (`lineClusters`). New words are underlined amber, saved ones dotted sage, known ones plain.
  * While the clip plays the pieces brighten one by one (`sweep`): opacity 0.7 → 1, each over its share of the line.
  */
-export const LyricLine = memo(function LyricLine({ pieces, parts, text, knowledge, furigana, fontSize, sweep, picked = null, lit = null, onWordPress }: LyricLineProps) {
+export const LyricLine = memo(function LyricLine({ pieces, parts, text, knowledge, furigana, fontSize, sweep, picked = null, lit = null, onWordPress, onWordHold }: LyricLineProps) {
   if (pieces.length === 0) {
     return (
       <Text style={[styles.base, { fontSize, lineHeight: Math.round(fontSize * 1.5) }]}>
@@ -172,6 +176,7 @@ export const LyricLine = memo(function LyricLine({ pieces, parts, text, knowledg
                 fontSize={fontSize}
                 opacity={opacity}
                 onWordPress={onWordPress}
+                onWordHold={onWordHold}
               />
             );
           })}

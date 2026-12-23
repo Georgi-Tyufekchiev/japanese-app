@@ -11,13 +11,15 @@ import { pieceChars, reelClip } from '@/utils/reelsPlay';
 import { startSession } from '@/utils/reelsSession';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 jest.mock('expo-haptics', () => ({
+  selectionAsync: jest.fn(() => Promise.resolve()),
   impactAsync: jest.fn(() => Promise.resolve()),
   notificationAsync: jest.fn(() => Promise.resolve()),
   ImpactFeedbackStyle: { Light: 'light' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
-jest.mock('@/utils/speech', () => ({ speakAutomatically: jest.fn(), speakJapanese: jest.fn(() => Promise.resolve()), stopSpeaking: jest.fn(() => Promise.resolve()), speakableReading: (s: string) => s }));
+jest.mock('@/utils/speech', () => ({ speakAutomatically: jest.fn(), speakJapanese: jest.fn(() => Promise.resolve()), stopSpeaking: jest.fn(() => Promise.resolve()), isSpeaking: jest.fn(() => Promise.resolve(false)), speakableReading: (s: string) => s }));
 jest.mock('@/services/db/grammarSettings', () => ({ getGrammarSettings: jest.fn(async () => ({ lesson: 10, view: 'level', lessonLists: {} })) }));
 jest.mock('@/services/db/songImport', () => ({ loadReelSong: jest.fn() }));
 jest.mock('@/services/db/songs', () => ({
@@ -48,7 +50,7 @@ const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'g
 const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'setWordKnown', jest.Mock>;
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana' | 'getReelsTranslation' | 'setReelsTranslation', jest.Mock>;
 const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
-const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock; speakAutomatically: jest.Mock; stopSpeaking: jest.Mock };
+const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock; speakAutomatically: jest.Mock; stopSpeaking: jest.Mock; isSpeaking: jest.Mock };
 const injectJavaScript = (globalThis as unknown as { __webViewInject: jest.Mock }).__webViewInject;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -368,8 +370,8 @@ describe('Reels screen', () => {
     const root = await mount({ songId: 1 });
     expect(texts(root)).not.toContain('light');
     await press(root, 'Breakdown');
-    expect(texts(root)).toEqual(expect.arrayContaining(['In English order', 'In Japanese order', 'of', 'star', 'light', '→ ひかり']));
-    expect(all(root, (n) => n.props.accessibilityLabel === 'light, of star')).toHaveLength(1);
+    expect(texts(root)).toEqual(expect.arrayContaining(['light', 'of', 'star', '  ひかり of ほし']));
+    expect(texts(root)).not.toContain('In English order');
     await press(root, 'Close');
     await wait(260);
     expect(texts(root)).not.toContain('In English order');
@@ -716,6 +718,27 @@ const setKnowledge = (entries: [number, string][]) => {
   return map;
 };
 const bigIds = bigLines.flatMap((l) => l.pieces.map((p) => p.wordId as number));
+
+describe('a new word to meet (docs/songs.md 13.5)', () => {
+  it('stands with its meaning under the line; the card where it comes again leaves it to the learner', async () => {
+    const knowledge = setKnowledge([]);
+    const song = bigSong(VIDEO);
+    songImport.loadReelSong.mockResolvedValue(song);
+    const cards = feedOf(song, knowledge, true);
+    const first = cards[0];
+    const met = first.type === 'line' ? first.meet : undefined;
+    expect(met).toBeDefined();
+    const root = await mount({ songId: 1 });
+    const shown = texts(root);
+    const at = shown.indexOf(gloss(met?.gloss ?? null));
+    expect(at).toBeGreaterThan(0);
+    expect(shown.slice(at - 2, at)).toEqual([met?.surface, '  ']);
+    const again = cards.findIndex((c, n) => n > 0 && c.line.pieces.some((p) => p.wordId === met?.wordId));
+    expect(again).toBeGreaterThan(2);
+    const card = cards[again];
+    expect(card.type === 'line' && card.meet?.wordId !== met?.wordId).toBe(true);
+  });
+});
 
 describe('Reels quiz cards', () => {
   /** The big song on screen with its first quiz card (the feed is the same one the screen makes). */
@@ -1257,6 +1280,31 @@ describe('Reels translation (EN)', () => {
     expect(open).toHaveBeenCalledWith('https://example.test/translation/1');
   });
 
+  it('copies the line, its translation and a phrase from the breakdown, a word from its panel or by holding it', async () => {
+    const { setStringAsync } = jest.requireMock('expo-clipboard') as { setStringAsync: jest.Mock };
+    translations.getSongTranslation.mockResolvedValue(translationOf([0, 1, 2]));
+    const root = await mount({ songId: 1 });
+    const { line } = dataOf(root)[0];
+    const word = line.pieces.find((p) => p.wordId != null) as (typeof line.pieces)[number];
+    const label = (n: TestInstance) => String(n.props.accessibilityLabel ?? '');
+    const held = all(root, (n) => typeof n.props.onResponderGrant === 'function' && label(n).startsWith(word.surface))[0];
+    await act(async () => held.props.onResponderGrant({ ...CLICK, persist: () => undefined, currentTarget: null, nativeEvent: { pageX: 0, pageY: 0 } }));
+    await wait(600);
+    expect(setStringAsync).toHaveBeenLastCalledWith(word.surface);
+    expect(texts(root)).toContain('Copied');
+    await press(root, 'Breakdown');
+    await press(root, 'Copy the line');
+    expect(setStringAsync).toHaveBeenLastCalledWith(line.text);
+    await press(root, 'Copy the translation');
+    expect(setStringAsync).toHaveBeenLastCalledWith('Invented English line 0');
+    const phrase = all(root, (n) => label(n).endsWith(', copy') && typeof n.props.onClick === 'function')[0];
+    await act(async () => phrase.props.onClick(CLICK));
+    expect(line.text).toContain(setStringAsync.mock.lastCall?.[0]);
+    setStringAsync.mockRejectedValueOnce(new Error('no'));
+    await press(root, 'Copy the line');
+    expect(texts(root)).toContain('Could not copy');
+  });
+
   it('a pasted translation has a credit without a link', async () => {
     translations.getSongTranslation.mockResolvedValue(translationOf([0], 'paste'));
     const root = await mount({ songId: 1 });
@@ -1328,6 +1376,20 @@ describe('Reels without a playable video', () => {
     const back = all(root, (n) => typeof n.props.onClick === 'function' && n.props.accessibilityElementsHidden === true && n.props.importantForAccessibility === 'no');
     expect(back.length).toBeGreaterThan(0);
     await act(async () => back[0].props.onClick(CLICK));
+    expect(speech.speakJapanese).toHaveBeenCalledWith('ほし ひかり うた');
+  });
+
+  it('a tap stops the voice while it reads, and the next one reads the line again', async () => {
+    songImport.loadReelSong.mockResolvedValue(reelSong(null));
+    const root = await mount({ songId: 1 });
+    const tap = () => act(async () => all(root, (n) => typeof n.props.onClick === 'function' && n.props.accessibilityElementsHidden === true && n.props.importantForAccessibility === 'no')[0].props.onClick(CLICK));
+    speech.speakJapanese.mockClear();
+    speech.stopSpeaking.mockClear();
+    speech.isSpeaking.mockResolvedValueOnce(true);
+    await tap();
+    expect(speech.stopSpeaking).toHaveBeenCalledTimes(1);
+    expect(speech.speakJapanese).not.toHaveBeenCalled();
+    await tap();
     expect(speech.speakJapanese).toHaveBeenCalledWith('ほし ひかり うた');
   });
 

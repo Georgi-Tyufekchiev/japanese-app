@@ -1,4 +1,4 @@
-import { lineTime, savedLineKey, savedLineSource, savedLineUrl } from '../savedLines';
+import { lineTime, savedLineClip, savedLineKey, savedLineSource, savedLineUrl } from '../savedLines';
 
 describe('saved lines', () => {
   const line = { sourceKind: 'youtube', sourceRef: 'IxcAKhB3_HI', startMs: 62_500, wordId: 1234500, text: '昨日は映画を見た。' } as const;
@@ -36,5 +36,18 @@ describe('saved lines', () => {
     expect(savedLineUrl({ ...web, sourceRef: 'javascript:alert(1)' })).toBeNull();
     expect(savedLineUrl({ ...web, sourceRef: 'notes.txt' })).toBeNull();
     expect(savedLineSource({ sourceKind: 'youtube', sourceTitle: 'T', startMs: 0 })).toBe('T · YouTube · 0:00');
+  });
+});
+
+describe('the part of the video a line is in', () => {
+  const line = { sourceKind: 'youtube' as const, sourceRef: 'dQw4w9WgXcQ', startMs: 60_000, endMs: 64_000 };
+  it('a YouTube line with its times; a long one is cut', () => {
+    expect(savedLineClip(line)).toEqual({ videoId: 'dQw4w9WgXcQ', startMs: 60_000, endMs: 64_000 });
+    expect(savedLineClip({ ...line, endMs: 200_000 })?.endMs).toBe(75_000);
+  });
+  it('no clip without a video, or without times (lyrics with no timing are kept as 0 to 0)', () => {
+    expect(savedLineClip({ ...line, sourceKind: 'song', sourceRef: 'lrclib:1' })).toBeNull();
+    expect(savedLineClip({ ...line, startMs: 0, endMs: 0 })).toBeNull();
+    expect(savedLineClip({ ...line, endMs: null })).toBeNull();
   });
 });

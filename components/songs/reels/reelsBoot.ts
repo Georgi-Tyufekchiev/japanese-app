@@ -4,7 +4,7 @@ import { myWordIdsAmong } from '@/services/db/myWords';
 import { getCustomList } from '@/services/db/queries';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 import { getGroupSeen, getMeets, getRecentKeys, getWordQuiz, listSongs, type SaveDestination } from '@/services/db/songs';
-import { withFittingGlosses } from '@/services/db/songGlosses';
+import { getWordCosts, withFittingGlosses } from '@/services/db/songGlosses';
 import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { correctStarterNames, loadStarter } from '@/services/songStarter';
@@ -116,10 +116,11 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
   ]);
   const [meets, mine] = await Promise.all([getMeets(learningIds(knowledge)), myWordIdsAmong(learningIds(knowledge))]);
   // What the earlier sessions remember (docs/songs.md 13.1); a failure to read it never blocks the reels.
-  const [lastKeys, groupSeen, wordQuiz] = await Promise.all([
+  const [lastKeys, groupSeen, wordQuiz, costs] = await Promise.all([
     getRecentKeys().catch(() => [] as string[]),
     getGroupSeen().catch(() => new Map<string, number>()),
     getWordQuiz().catch(() => new Map<number, { result: 'right' | 'wrong'; at: number }>()),
+    getWordCosts(wordIdsOf(songs)),
   ]);
   songs = await withFittingGlosses(songs, (s) => translations.get(s.slug)?.lines);
   // Apple's translation goes line by line, so two lines it gives the same English are not one sentence.
@@ -127,7 +128,7 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
     const own = translations.get(s.slug);
     return { slug: s.slug, lines: songPhrases(s.lines, own && own.source !== 'machine' ? own.lines : undefined) };
   });
-  let session = startSession(phrases, { knowledge, video: videoSlugs(songs), moving: movingSlugs(songs), hearing: NO_HEARING, savedFrom: {}, lastKeys, groupSeen, wordQuiz }, Date.now());
+  let session = startSession(phrases, { knowledge, video: videoSlugs(songs), moving: movingSlugs(songs), hearing: NO_HEARING, savedFrom: {}, lastKeys, groupSeen, wordQuiz, reach: { costs, lesson } }, Date.now());
   // Opened from a saved line (the Lyric of the day): start on that line.
   const opened = songId !== undefined && (at !== undefined || line !== undefined) ? songs[0] : undefined;
   const own = phrases[0].lines;

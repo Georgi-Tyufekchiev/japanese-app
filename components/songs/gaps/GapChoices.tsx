@@ -85,14 +85,16 @@ interface WordCardProps {
   /** The word's line in English (a human translation); null: none. */
   line?: string | null;
   onDismiss: () => void;
+  onCopy: (text: string) => void;
 }
 
-/** After every answer: the word, its reading and its short meaning. Tap to put it away. */
-export function WordCard({ piece, ok, retry, line = null, onDismiss }: WordCardProps) {
+/** After every answer: the word, its reading and its short meaning. Tap to put it away, hold to copy the word. */
+export function WordCard({ piece, ok, retry, line = null, onDismiss, onCopy }: WordCardProps) {
   const gloss = shortGlossMax(asSung(piece), 60);
   return (
     <Pressable
       onPress={onDismiss}
+      onLongPress={() => onCopy(piece.surface)}
       accessibilityRole="button"
       accessibilityLabel={`${piece.surface}${piece.reading ? `, ${piece.reading}` : ''}${gloss ? `, ${gloss}` : ''}${line ? `. ${line}` : ''}`}
       accessibilityHint="Closes the word"

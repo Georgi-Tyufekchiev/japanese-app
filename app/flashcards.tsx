@@ -480,7 +480,7 @@ export default function FlashcardSessionScreen() {
           />
         ) : null}
         {showBack && heardHere ? <Text style={[styles.heard, { color: colors.textSecondary }]}>{heardHere}</Text> : null}
-        {showBack || card.intro ? <FlashcardBack key={at} card={card} /> : null}
+        {showBack || card.intro ? <FlashcardBack key={at} card={card} style={card.intro ? 'read' : style} /> : null}
       </ScrollView>
 
       <View style={styles.footer}>

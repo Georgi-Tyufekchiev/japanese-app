@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { LineClip } from '@/components/songs/LineClip';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { PitchAccent } from '@/components/PitchAccent';
 import { RubyNote } from '@/components/RubyNote';
@@ -21,7 +22,7 @@ import { contextParts, type ContextPart } from '@/utils/contextCard';
 import { AI_EXAMPLE_LABEL, isAiExample } from '@/utils/exampleRanking';
 import { cardWords } from '@/utils/exampleWords';
 import { wordType } from '@/utils/partOfSpeech';
-import { isAiTranslation, savedLineSource } from '@/utils/savedLines';
+import { isAiTranslation, savedLineClip, savedLineSource } from '@/utils/savedLines';
 import { spokenReadings } from '@/utils/reviewPrompt';
 import { parseRubyText, rubySpokenText, stripRuby } from '@/utils/ruby';
 import { speakAutomatically, speakJapanese } from '@/utils/speech';
@@ -57,7 +58,7 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
   // A kanji's first on and kun reading, for its hint and audio.
   const [kanjiReading, setKanjiReading] = useState<string | null>(null);
   // A context card's saved line, split around the word, and where it is from (for the card it was loaded for).
-  const [loadedContext, setContext] = useState<{ refId: number; parts: ContextPart[]; source: string } | null>(null);
+  const [loadedContext, setContext] = useState<{ refId: number; parts: ContextPart[]; source: string; clip: ReturnType<typeof savedLineClip> } | null>(null);
   const context = style === 'context' && loadedContext?.refId === card.refId ? loadedContext : null;
   const polite =
     politeVerbs && card.kind === 'word' && card.reading
@@ -88,15 +89,15 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
     getCardExample([], card.refId)
       .then((example) => {
         if (active && example?.saved) {
-          const parts = contextParts(example.saved.text, example.pieces, card.refId, [card.label, card.reading]);
-          setContext({ refId: card.refId, parts, source: savedLineSource(example.saved) });
+          const parts = contextParts(example.saved.text, example.pieces, card.refId, [card.label, card.written ?? null, card.reading]);
+          setContext({ refId: card.refId, parts, source: savedLineSource(example.saved), clip: savedLineClip(example.saved) });
         }
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [style, card.kind, card.refId, card.label, card.reading]);
+  }, [style, card.kind, card.refId, card.label, card.written, card.reading]);
 
   // A listening card says the word as soon as it appears.
   useEffect(() => {
@@ -127,6 +128,7 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
           ))}
         </Text>
         <Text style={[styles.contextSource, { color: colors.textSecondary }]}>{context.source}</Text>
+        {context.clip ? <LineClip {...context.clip} /> : null}
       </View>
     );
   }
@@ -163,7 +165,8 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
       ) : null}
       {style === 'read' ? (
         <View style={styles.hints}>
-          {!alwaysReading ? (
+          {/* A word in kana is its own reading. */}
+          {!alwaysReading && card.label !== card.reading ? (
             <Pressable
               onPress={() => setRevealed((on) => !on)}
               accessibilityRole="button"
@@ -185,8 +188,8 @@ export function FlashcardFront({ card, style = 'read' }: { card: Flashcard; styl
   );
 }
 
-/** Card back: readings, meanings, vocabulary and sentences, loaded for the card. */
-export function FlashcardBack({ card }: { card: Flashcard }) {
+/** Card back: readings, meanings, vocabulary and sentences, loaded for the card. `style`: the front's, which already plays a context card's line. */
+export function FlashcardBack({ card, style = 'read' }: { card: Flashcard; style?: CardStyle }) {
   const { colors } = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -250,7 +253,7 @@ export function FlashcardBack({ card }: { card: Flashcard }) {
       {current.kind === 'kanji' ? (
         <KanjiBack kanji={current.kanji} sentences={current.sentences} hideNote={slipping} />
       ) : (
-        <WordBack word={current.word} polite={politeVerbs ? politeVerb(current.word) : null} />
+        <WordBack word={current.word} polite={politeVerbs ? politeVerb(current.word) : null} playable={style !== 'context'} />
       )}
     </>
   );
@@ -301,7 +304,7 @@ function KanjiBack({ kanji, sentences, hideNote = false }: { kanji: KanjiDetails
 }
 
 /** `polite`: a verb's ます form, shown as the headword until the learner has met the dictionary form. */
-function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | null }) {
+function WordBack({ word, polite, playable }: { word: WordDetails; polite: PoliteVerb | null; playable: boolean }) {
   const { colors } = useTheme();
   // The example the learner can read best, with furigana; the plain first sentence until it is ready.
   const [example, setExample] = useState<CardExample | null>(null);
@@ -317,6 +320,7 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
     };
   }, [word.sentences, word.id]);
   const sentence = example?.sentence ?? word.sentences[0];
+  const clip = playable && example?.saved ? savedLineClip(example.saved) : null;
   // The one grammar line for the word (よく vs たくさん); a tap opens the refresher without leaving the review.
   const grammar = useMemo(() => cardGrammar(word), [word]);
   const [grammarOpen, setGrammarOpen] = useState(false);
@@ -402,6 +406,7 @@ function WordBack({ word, polite }: { word: WordDetails; polite: PoliteVerb | nu
             </View>
             <AudioButton text={sentence.japanese} size={IconSize.md} label="Read sentence aloud" />
           </View>
+          {clip ? <LineClip {...clip} /> : null}
         </Section>
       ) : null}
     </View>

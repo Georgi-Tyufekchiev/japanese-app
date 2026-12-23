@@ -96,6 +96,7 @@ const FIXED: Readonly<Record<string, Pick>> = {
   何でもない: 1,
   なんでもない: 1,
   想い: 'feelings',
+  奥: '=depths; inner part',
   思い: 'feelings',
 };
 
@@ -162,6 +163,9 @@ const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
   もう: ({ ahead, no }) => (/^もう(?:一|1|１|少し|すこし|ちょっと|ひと|いち|いっ)/.test(ahead) ? 2 : /^もうすぐ/.test(ahead) ? 1 : no ? '(not) any more' : 0),
   中々: ({ no }) => (no ? 1 : 0),
   様に: ({ before, ahead }) => (/(?:Negative|Potential|ず|ん: not)/.test(steps(before)) || (before?.kind === 'word' && /^(?:出来る|見える|聞こえる)$/.test(before.match.word.word)) ? 1 : /祈|願/.test(ahead) ? 3 : 0),
+  針: ({ noun }) => (has('時計', noun) ? 3 : undefined),
+  // 橋ができる, ここに出来た店
+  出来る: ({ noun, link }) => (has('橋 虹 穴 店 列 影 傷 友達 恋人 仲間 道', noun) ? 2 : link === 'に' && has('ここ そこ 街 町 駅 コーナー 隣 近く 心 胸', noun) ? 3 : undefined),
   限り: ({ before }) => (before?.kind === 'word' && before.match.word.conjugation !== null ? 3 : 0),
   外れ: ({ noun, link }) => (noun !== '' && link === '' ? 1 : 0),
   外れる: ({ noun }) => (has('予想 予報 予感 期待', noun) ? 1 : undefined),

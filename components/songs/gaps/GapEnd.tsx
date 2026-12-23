@@ -4,6 +4,7 @@ import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWin
 
 import { SquishPressable } from '@/components/Motion';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { copyText } from '@/components/songs/reels/copy';
 import { getSongSaveTo } from '@/services/db/deviceState';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { bumpMeet, getBest, recordBest, saveSongWord, undoSongWord, type SongWordReceipt } from '@/services/db/songs';
@@ -247,7 +248,7 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
             </SquishPressable>
           </View>
           {words.map((word) => (
-            <WordRow key={word.wordId} word={word} status={statusOf(word.wordId)} onKeep={() => void keep([word])} />
+            <WordRow key={word.wordId} word={word} status={statusOf(word.wordId)} onKeep={() => void keep([word])} onCopy={() => void copyText(word.piece.surface, showToast)} />
           ))}
         </View>
       ) : null}
@@ -309,7 +310,7 @@ function Rank({ rank, reduceMotion }: { rank: keyof typeof RANK_COLOR; reduceMot
   );
 }
 
-function WordRow({ word, status, onKeep }: { word: WordResult; status: WordKnowledge; onKeep: () => void }) {
+function WordRow({ word, status, onKeep, onCopy }: { word: WordResult; status: WordKnowledge; onKeep: () => void; onCopy: () => void }) {
   const piece = word.piece;
   const gloss = shortGlossMax(asSung(piece), 40);
   const markLabel = word.got ? 'Got it' : 'Missed';
@@ -318,9 +319,9 @@ function WordRow({ word, status, onKeep }: { word: WordResult; status: WordKnowl
       <View accessible accessibilityLabel={markLabel} style={styles.mark}>
         {word.got ? <Check size={IconSize.sm} color={R.sageText} /> : <X size={IconSize.sm} color={R.vermilionText} />}
       </View>
-      <View style={styles.rowWord}>
+      <Pressable onLongPress={onCopy} accessibilityHint="Hold to copy" style={styles.rowWord}>
         <Ruby parts={rubyParts(piece)} size={Type.xl} readings />
-      </View>
+      </Pressable>
       <View style={styles.rowMeta}>
         {piece.reading ? <Text style={styles.rowReading}>{piece.reading}</Text> : null}
         <View style={styles.rowGlossLine}>

@@ -10,7 +10,7 @@ jest.mock('../db/songTranslations', () => ({ getSongTranslation: jest.fn(), setS
 jest.mock('../ccl', () => ({ findCclCandidates: jest.fn(), getCclPost: jest.fn() }));
 jest.mock('../lyricstranslate', () => ({ findLyricsTranslateSongs: jest.fn(), getLyricsTranslatePage: jest.fn(), getTranslationLinks: jest.fn(), songPageUrl: (path: string) => `https://lt.test${path}` }));
 jest.mock('../songStarter', () => ({ loadStarter: jest.fn() }));
-jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn(), machineTranslate: jest.fn() }));
+jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn(), machineTranslate: jest.fn(), machineTranslationModel: jest.fn(async () => 'standard') }));
 
 const songs = jest.requireMock('../db/songs') as { getSong: jest.Mock };
 const imports = jest.requireMock('../db/songImport') as { loadReelSong: jest.Mock };
@@ -18,7 +18,7 @@ const stored = jest.requireMock('../db/songTranslations') as { getSongTranslatio
 const ccl = jest.requireMock('../ccl') as { findCclCandidates: jest.Mock; getCclPost: jest.Mock };
 const lt = jest.requireMock('../lyricstranslate') as Record<'findLyricsTranslateSongs' | 'getLyricsTranslatePage' | 'getTranslationLinks', jest.Mock>;
 const starter = jest.requireMock('../songStarter') as { loadStarter: jest.Mock };
-const machine = jest.requireMock('../../modules/kanji-translate/src') as { machineTranslationAvailability: jest.Mock; machineTranslate: jest.Mock };
+const machine = jest.requireMock('../../modules/kanji-translate/src') as { machineTranslationAvailability: jest.Mock; machineTranslate: jest.Mock; machineTranslationModel: jest.Mock };
 
 // Line 2 repeats line 0; line 3 is English.
 const reel = {
@@ -114,6 +114,21 @@ describe('machine translation as the backup', () => {
     }
     expect(machine.machineTranslate).not.toHaveBeenCalled();
     expect(stored.setSongTranslation).not.toHaveBeenCalled();
+  });
+
+  it('Apple Intelligence does again what the older models translated, once, and never a human one', async () => {
+    machine.machineTranslationAvailability.mockResolvedValue('installed');
+    machine.machineTranslationModel.mockResolvedValue('fluent');
+    machine.machineTranslate.mockImplementation(english);
+    stored.getSongTranslation.mockResolvedValue({ songId: 1, source: 'machine', title: 'Apple Translation', lines: { 0: 'x' } });
+    expect(await fetchTranslationForSong(1)).toMatchObject({ status: 'ok', source: 'machine', title: 'Apple Intelligence' });
+    stored.setSongTranslation.mockClear();
+    for (const earlier of [{ source: 'machine', title: 'Apple Intelligence' }, { source: 'ccl', title: 'Blue Moon Road' }]) {
+      stored.getSongTranslation.mockResolvedValue({ songId: 1, lines: { 0: 'x' }, ...earlier });
+      expect(await fetchTranslationForSong(1)).toEqual({ status: 'no-match' });
+    }
+    expect(stored.setSongTranslation).not.toHaveBeenCalled();
+    machine.machineTranslationModel.mockResolvedValue('standard');
   });
 
   it('a human translation found later replaces the machine one (Find translations for all)', async () => {

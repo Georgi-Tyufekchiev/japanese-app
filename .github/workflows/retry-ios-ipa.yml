@@ -1,0 +1,43 @@
+# GitHub often has no free Mac: the IPA build then fails after 15 minutes without having started. This starts it again
+# until it gets one. A build that really ran and failed is left alone. Cancel the build to stop the retries.
+name: Retry the IPA build
+
+on:
+  workflow_run:
+    workflows: ['iOS unsigned IPA']
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    # The longest a job may run: about 20 tries.
+    timeout-minutes: 355
+    # Only the newest failed build is retried.
+    concurrency:
+      group: retry-ipa
+      cancel-in-progress: true
+    steps:
+      - name: Start the build again until it gets a Mac
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -u
+          api() { gh api "repos/$REPO/actions/runs/$RUN$1" "${@:2}"; }
+          while true; do
+            state=$(api "" --jq '"\(.status) \(.conclusion) \(.run_attempt)"') || { sleep 60; continue; }
+            read -r status conclusion attempt <<< "$state"
+            if [ "$status" != completed ]; then sleep 60; continue; fi
+            if [ "$conclusion" != failure ]; then echo "Attempt $attempt: $conclusion"; exit 0; fi
+            # A job without steps never got a Mac. Anything else is a real build error, which a retry would only repeat.
+            steps=$(api /jobs --jq '[.jobs[].steps | length] | add // 0') || { sleep 60; continue; }
+            if [ "$steps" != 0 ]; then echo "Attempt $attempt failed in the build itself: not retried"; exit 1; fi
+            echo "Attempt $attempt got no Mac: trying again"
+            api /rerun-failed-jobs -X POST > /dev/null || echo "GitHub refused the retry; asking again in a minute"
+            sleep 60
+          done

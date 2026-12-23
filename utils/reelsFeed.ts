@@ -1,4 +1,6 @@
 import type { GrammarKind } from './grammar';
+import { getPattern } from './grammarPatterns';
+import { dueAgain, dueAsk, lineCost, LOOP_SIZE, loopKey, seenOn, type LoopWord, type WordCost } from './reelsLoop';
 import { quizWordByNeed, rankGroups, type GroupSeen, type WordQuiz } from './reelsMemory';
 import type { SongLine } from './songLines';
 import { stems } from './fittingGloss';
@@ -16,8 +18,10 @@ import { stems } from './fittingGloss';
  * Cards: a `line`; a `quiz` ("Which word did you hear?" needs a video; "What does this mean?" needs none); a
  * `remember` card for a saved word. Order: lines with 1-2 new words first (repeats / choruses first), then lines with
  * 3+ new words, an all-known line every 6th card, every 3rd a line with a saved word, every 5th a quiz (hear and
- * meaning alternate), every 7th a Remember card once 3 or more words are saved. Lines with no Japanese word piece
+ * meaning alternate; only words seen before), every 7th a Remember card once 3 or more words are saved. Lines with no Japanese word piece
  * never come. Songs with a video are favoured 3:1 when some of the songs have none.
+ *
+ * Loops (docs/songs.md 13.5, `reelsLoop.ts`): a new word is met (`LineCard.meet`), seen again in another line, then asked.
  */
 
 // ---- types ----
@@ -87,6 +91,8 @@ export interface LineCard {
   line: FeedLine;
   key: string;
   why?: 'saved';
+  /** The new word this card is for: shown with its meaning, seen again and then asked (`utils/reelsLoop.ts`). */
+  meet?: SongPiece;
 }
 export interface QuizCard {
   type: 'quiz';
@@ -125,6 +131,10 @@ export const MEETS_MAX = 3;
 const PREFER_RATIO = 3; // cards of songs with a video per card of a song without
 const MOVING_EVERY = 3; // with `moving`: one card in this many is of a song with a moving video
 const LOOK_AHEAD = 6; // how far down the ranking a line of another song is looked for
+const BARE_COST = 5; // a line without its translation comes after every line that has one
+const OLD_EVERY = 3; // one quiz slot in this many asks a word of an earlier session again
+const CARRIED = 3; // the words a session takes over from the one before
+const LOST_AFTER = 30; // a word that found no question in this many cards leaves its loop
 const FEW_NEW = 2; // a line with at most this many new words is a "few new" line
 
 // ---- seeded randomness ----
@@ -338,6 +348,10 @@ const keyOf = (slug: string, firstIndex: number): LineKey => `${slug}:${firstInd
 /** Does the line have a Japanese word piece? Lines without one are never cards. */
 const hasWord = (line: FeedLine): boolean => line.pieces.some((p) => p.kind === 'word');
 
+/** A word with the meaning it has in its line. */
+const keyOfPiece = (p: SongPiece): string => loopKey(p.wordId as number, glossKey(p));
+const wordKeys = (line: FeedLine): Set<string> => new Set(line.pieces.filter((p) => p.kind === 'word' && p.wordId != null).map(keyOfPiece));
+
 /** The number of distinct new words of a line. */
 export function newCount(line: FeedLine, knowledge: Knowledge): number {
   const seen = new Set<number>();
@@ -441,6 +455,18 @@ export function glossDistractors(answer: SongPiece, pieces: readonly SongPiece[]
   return out.length === 2 ? out : null;
 }
 
+/** Would `glossDistractors` find two? Without making them: every word of every line is asked this (it took 2 s for 74 songs). */
+function hasGlossChoices(answer: SongPiece, pieces: readonly SongPiece[]): boolean {
+  const taken = new Set<string>([glossKey(answer)]);
+  for (const p of pieces) {
+    const key = glossKey(p);
+    if (!key || (answer.wordId != null && p.wordId === answer.wordId)) continue;
+    taken.add(key);
+    if (taken.size > 2) return true;
+  }
+  return false;
+}
+
 /** The answer piece and its two wrong glosses, shuffled; null when the song cannot give two distinct wrong glosses. */
 export function glossChoices(answer: SongPiece | null, pieces: readonly SongPiece[], rand: () => number): SongPiece[] | null {
   if (!answer || !asksMeaning(answer)) return null;
@@ -477,6 +503,8 @@ interface Cand {
   key: LineKey;
   nNew: number;
   tier: number;
+  /** How far the line is from the learner (`lineCost`). */
+  cost: number;
   jitter: number;
 }
 interface QuizCand {
@@ -525,6 +553,23 @@ function learningPieces(line: FeedLine, knowledge: Knowledge): SongPiece[] {
   return out;
 }
 
+/** What the learner can reach: what each word costs to learn now (`wordCost`), and their lesson (null: not set). */
+export interface Reach {
+  costs: ReadonlyMap<number, WordCost>;
+  lesson: number | null;
+}
+
+/** Has the line grammar the learner's lessons have not come to? */
+function pastLesson(line: FeedLine, lesson: number | null): boolean {
+  if (lesson === null) return false;
+  return line.pieces.some((p) => (p.patterns ?? []).some((id) => (getPattern(id)?.mnn ?? Infinity) > lesson));
+}
+
+function costOf(line: FeedLine, knowledge: Knowledge, reach: Reach): number {
+  const words = line.pieces.filter((p) => pieceState(p, knowledge) === 'barred').map((p) => p.wordId as number);
+  return lineCost(words, reach.costs, pastLesson(line, reach.lesson)) + (line.bare ? BARE_COST : 0);
+}
+
 interface Analysis {
   few: Cand[];
   many: Cand[];
@@ -538,7 +583,7 @@ interface Analysis {
 }
 
 /** Ranked candidate lists of one song: few (1-2 new words), many (3+), known (0), quiz-able lines, lines with a saved word. */
-function analyseSong(song: FeedSong, knowledge: Knowledge, rand: () => number): Analysis {
+function analyseSong(song: FeedSong, knowledge: Knowledge, rand: () => number, reach?: Reach): Analysis {
   const byIndex = new Map<number, FeedLine>();
   song.lines.forEach((line, n) => byIndex.set(typeof line.i === 'number' ? line.i : n, line));
   const words = songWords(song);
@@ -555,7 +600,7 @@ function analyseSong(song: FeedSong, knowledge: Knowledge, rand: () => number): 
     if (!line || !line.jp || !hasWord(line)) continue;
     const nNew = newCount(line, knowledge);
     const tier = nNew === 0 ? 2 : nNew <= FEW_NEW ? 0 : 1;
-    const cand: Cand = { slug: song.slug, line, repeat: group.repeat || 1, key: keyOf(song.slug, group.firstIndex), nNew, tier, jitter: rand() };
+    const cand: Cand = { slug: song.slug, line, repeat: group.repeat || 1, key: keyOf(song.slug, group.firstIndex), nNew, tier, cost: reach ? costOf(line, knowledge, reach) : 0, jitter: rand() };
     if (!line.weak) (tier === 0 ? few : tier === 1 ? many : known).push(cand);
     const lp = learningPieces(line, knowledge);
     if (lp.length) {
@@ -565,18 +610,16 @@ function analyseSong(song: FeedSong, knowledge: Knowledge, rand: () => number): 
     if (line.weak) continue;
     const asks = quizzableWords(line, knowledge);
     const qc = (ws: SongPiece[]): QuizCand => ({ slug: cand.slug, line, repeat: cand.repeat, key: cand.key, tier, jitter: cand.jitter, blank: ws[0], words: ws });
-    // The first word is the line's default blank: its meaning check draws from `rand` as before (the ranking jitter of
-    // later lines stays the same); the other words are checked with a fixed function, the result does not depend on it.
     const first = asks[0];
     const hearOk = asks.filter((p) => distractorPool(words, p).length >= 2);
-    const meaningOk = asks.filter((p, n) => asksMeaning(p) && (n === 0 ? glossDistractors(p, glosses, rand) : glossDistractors(p, glosses, () => 0)));
+    const meaningOk = asks.filter((p) => asksMeaning(p) && hasGlossChoices(p, glosses));
     if (first && hearOk.length) quiz.push(qc(hearOk));
     // a meaning quiz needs no video: the blank word and two other glosses of the song
     if (first && meaningOk.length) meaning.push(qc(meaningOk));
   }
   learn.sort((a, b) => Number(a.line.weak ?? false) - Number(b.line.weak ?? false));
-  few.sort(byRepeat);
-  many.sort((a, b) => byBare(a, b) || effort(a) - effort(b) || b.repeat - a.repeat || a.jitter - b.jitter);
+  few.sort((a, b) => a.cost - b.cost || (reach ? a.nNew - b.nNew : 0) || byRepeat(a, b));
+  many.sort((a, b) => a.cost - b.cost || byBare(a, b) || effort(a) - effort(b) || b.repeat - a.repeat || a.jitter - b.jitter);
   known.sort(byRepeat);
   quiz.sort(byTierRepeat);
   meaning.sort(byTierRepeat);
@@ -592,6 +635,12 @@ function interleave<T>(lists: readonly (readonly T[])[]): T[] {
     for (const l of lists) if (n < l.length) out.push(l[n]);
   }
   return out;
+}
+
+/** `interleave`, the lines nearest to the learner first over all the songs, so no song puts a hard line before another's easy one. */
+function interleaveByCost(lists: readonly (readonly Cand[])[]): Cand[] {
+  const costs = [...new Set(lists.flatMap((l) => l.map((c) => c.cost)))].sort((a, b) => a - b);
+  return costs.flatMap((cost) => interleave(lists.map((l) => l.filter((c) => c.cost === cost))));
 }
 
 /** Reorder a ranked list so cards of the preferred songs come 3 for every 1 of the others (ranks kept inside each group). */
@@ -633,7 +682,7 @@ function learnEntries(songs: SongsInput, knowledge: Knowledge): { byId: Map<numb
 function rememberKinds(piece: SongPiece, slug: string, hasVideo: boolean, wordsOf: ReadonlyMap<string, SongPiece[]>, glossesOf: ReadonlyMap<string, SongPiece[]>): ('hear' | 'meaning')[] {
   const kinds: ('hear' | 'meaning')[] = [];
   if (hasVideo && distractorPool(wordsOf.get(slug) ?? [], piece).length >= 2) kinds.push('hear');
-  if (glossChoices(piece, glossesOf.get(slug) ?? [], () => 0)) kinds.push('meaning');
+  if (asksMeaning(piece) && hasGlossChoices(piece, glossesOf.get(slug) ?? [])) kinds.push('meaning');
   return kinds;
 }
 
@@ -710,6 +759,12 @@ export interface FeedOptions {
   wordQuiz?: WordQuiz;
   /** Word ids last missed, most recent first: the first quiz slots ask them (each in a line that has it). */
   missedFirst?: readonly number[];
+  /** What the learner can reach; omitted, every new word and line is as good as another. */
+  reach?: Reach;
+  /** The words met and not asked yet (`utils/reelsLoop.ts`); omitted at a session's start: the last ones of the session before. */
+  loop?: readonly LoopWord[];
+  /** The words already asked in this session: they start no new loop, and an old word's question is not one of them. */
+  asked?: readonly number[];
 }
 
 function quizChoicesFor(
@@ -726,6 +781,11 @@ function quizChoicesFor(
 
 /** `count` cards. Pure: the same songs, knowledge and options always give the same cards. */
 export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: FeedOptions): FeedCard[] {
+  return feed(songs, knowledge, options).cards;
+}
+
+/** The cards, and the loops they leave open for the next batch. */
+function feed(songs: SongsInput, knowledge: Knowledge, options?: FeedOptions): { cards: FeedCard[]; loop: LoopWord[]; asked: number[] } {
   const o = options ?? {};
   const seed = o.seed ?? 1;
   const count = o.count ?? 30;
@@ -740,7 +800,7 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   const rand = mulberry32(seed);
 
   const list = songArray(songs);
-  const per = list.map((song) => analyseSong(song, knowledge, rand));
+  const per = list.map((song) => analyseSong(song, knowledge, rand, o.reach));
   const wordsOf = new Map<string, SongPiece[]>();
   const glossesOf = new Map<string, SongPiece[]>();
   list.forEach((song, n) => {
@@ -760,7 +820,7 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   const mixed = shuffle(per, mulberry32(seed + 7919));
   // Each pool keeps its rank tier (few-new before many-new, known and saved apart); inside one, a group never shown
   // comes before one shown long ago (the longest ago first). With no memory the order is the plain rank order.
-  const pool = <K extends 'few' | 'many' | 'known' | 'saved'>(field: K): Cand[] => rankGroups(share(interleave(mixed.map((p) => p[field]))), groupSeen);
+  const pool = <K extends 'few' | 'many' | 'known' | 'saved'>(field: K): Cand[] => rankGroups(share(interleaveByCost(mixed.map((p) => p[field]))), groupSeen);
   // a quiz list keeps its tiers too: never-shown before long-ago inside each tier
   const poolQuiz = (field: 'quiz' | 'meaning'): QuizCand[] => {
     const ranked = share(interleave(mixed.map((p) => p[field])));
@@ -796,6 +856,48 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
   const quizList = poolQuiz('quiz').filter((c) => hearingHere.includes(c.slug));
   const meaningList = poolQuiz('meaning');
 
+  // The loops (`utils/reelsLoop.ts`): the lines each word with its meaning is in, and the ones that can ask it.
+  const placesOf = new Map<string, Cand[]>();
+  const lineAtKey = new Map<string, FeedLine>();
+  for (const c of allList) {
+    lineAtKey.set(c.key, c.line);
+    for (const key of wordKeys(c.line)) placesOf.set(key, [...(placesOf.get(key) ?? []), c]);
+  }
+  const askersOf = (l: readonly QuizCand[]): Map<string, QuizCand[]> => {
+    const out = new Map<string, QuizCand[]>();
+    for (const c of l) for (const w of c.words) out.set(keyOfPiece(w), [...(out.get(keyOfPiece(w)) ?? []), c]);
+    return out;
+  };
+  const askers = { hear: askersOf(quizList), meaning: askersOf(meaningList) };
+  const asked = new Set(o.asked ?? []);
+  /** The words the learner has seen, in this session or an earlier one: only they are asked. */
+  const met = new Set<number>();
+  const meetLine = (line: FeedLine | undefined): void => line?.pieces.forEach((p) => p.kind === 'word' && p.wordId != null && met.add(p.wordId));
+  for (const key of [...(groupSeen?.keys() ?? []), ...recent]) meetLine(lineAtKey.get(key));
+  let loop: LoopWord[] = (o.loop ?? []).filter((w) => knowledgeOf(knowledge, w.wordId) !== 'known');
+  /** The new word a line is good to meet now: the most useful one that another line has and that can be asked. */
+  const meetOf = (line: FeedLine): SongPiece | null => {
+    let best: SongPiece | null = null;
+    const cost = (p: SongPiece): number => o.reach?.costs.get(p.wordId as number) ?? 3;
+    for (const p of line.pieces) {
+      if (pieceState(p, knowledge) !== 'barred' || asked.has(p.wordId as number) || loop.some((w) => w.wordId === p.wordId) || !asksMeaning(p)) continue;
+      const key = keyOfPiece(p);
+      if ((placesOf.get(key)?.length ?? 0) < 2 || !askers.meaning.has(key)) continue;
+      if (!best || cost(p) < cost(best)) best = p;
+    }
+    return best;
+  };
+  if (!o.loop && groupSeen) {
+    // The last words of the session before that were met and never asked go on from where they were.
+    const latest = [...groupSeen].sort((a, b) => b[1] - a[1]).map(([key]) => key);
+    for (const key of latest) {
+      if (loop.length >= CARRIED) break;
+      const line = lineAtKey.get(key);
+      const piece = line && meetOf(line);
+      if (piece && !wordQuiz?.has(piece.wordId as number)) loop.push({ wordId: piece.wordId as number, key: keyOfPiece(piece), sights: 1, last: startAt - LOST_AFTER / 2 - loop.length, slug: key.slice(0, key.lastIndexOf(':')) });
+    }
+  }
+
   const lastUsed = new Map<string, number>();
   recent.forEach((key, at) => lastUsed.set(key, 1 - (recent.length - 1 - at))); // the latest counts as slot 1, so it stays out of all of the next 20 cards
   let prevKey: string | null = recent.length ? recent[recent.length - 1] : null;
@@ -822,7 +924,7 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
     const first = pickByRank(l, slot, gap);
     if (!first || first.slug !== prevSlug) return first;
     const at = l.indexOf(first);
-    const other = l.slice(at + 1, at + 1 + LOOK_AHEAD).find((c) => c.slug !== prevSlug && c.tier === first.tier && ago(c, slot) === ago(first, slot));
+    const other = l.slice(at + 1, at + 1 + LOOK_AHEAD).find((c) => c.slug !== prevSlug && c.tier === first.tier && c.cost === first.cost && ago(c, slot) === ago(first, slot));
     return other ?? first;
   };
   /** The candidate (not the previous group) unused for the longest; ties by rank. */
@@ -871,6 +973,43 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
     return null;
   };
 
+  /** The word seen again: in another song when there is one, in the line with the fewest other new words. */
+  const pickAgain = (w: LoopWord, slot: number): Cand | null => {
+    const places = (placesOf.get(w.key) ?? []).slice().sort((a, b) => Number(a.slug === w.slug) - Number(b.slug === w.slug) || a.nNew - b.nNew || a.cost - b.cost);
+    return pickByRank(places, slot, GAP) ?? pickByRank(places, slot, SMALL_GAP);
+  };
+  /** The question of a word that was met and seen again. */
+  const askLoop = (n: number, slot: number, kinds: readonly ('hear' | 'meaning')[]): { cand: QuizCand; kind: 'hear' | 'meaning'; piece: SongPiece } | null => {
+    for (const w of dueAsk(loop, n)) {
+      for (const kind of kinds) {
+        const lines = askers[kind].get(w.key) ?? [];
+        const cand = pickByRank(lines, slot, SMALL_GAP) ?? pickByRank(lines, slot, 2);
+        if (cand) return { cand, kind, piece: cand.words.find((p) => keyOfPiece(p) === w.key) as SongPiece };
+      }
+    }
+    return null;
+  };
+  /**
+   * A question on a word seen before (saved, or met in an earlier card), not one asked already or on its way in a loop. The
+   * word never asked comes first, then the one asked longest ago; with `again` only words asked in an earlier session.
+   */
+  const askOld = (slot: number, kinds: readonly ('hear' | 'meaning')[], again = false): { cand: QuizCand; kind: 'hear' | 'meaning'; piece: SongPiece } | null => {
+    const may = (p: SongPiece): boolean => {
+      const id = p.wordId as number;
+      if (asked.has(id) || loop.some((w) => w.wordId === id) || (again && !wordQuiz?.has(id))) return false;
+      return met.has(id) || knowledgeOf(knowledge, id) === 'learning';
+    };
+    const askedAt = (c: QuizCand): number => Math.min(...c.words.filter(may).map((p) => wordQuiz?.get(p.wordId as number)?.at ?? -Infinity));
+    for (const kind of kinds) {
+      const lines = (kind === 'hear' ? quizList : meaningList).filter((c) => c.words.some(may)).map((c) => ({ c, at: askedAt(c) }));
+      const byNeed = lines.sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)).map(({ c }) => c);
+      const cand = pickByRank(byNeed, slot, GAP) ?? pickByRank(byNeed, slot, SMALL_GAP);
+      const piece = cand && quizWordByNeed(cand.words.filter(may), wordQuiz, rand);
+      if (cand && piece) return { cand, kind, piece };
+    }
+    return null;
+  };
+
   const cards: FeedCard[] = [];
   for (let slot = 1; slot <= count; slot++) {
     const n = startAt + slot;
@@ -885,30 +1024,32 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
       cand = remember;
     }
     if (!cand && n % QUIZ_EVERY === 0) {
-      const missedHit = pickMissed(slot);
-      if (missedHit) {
-        quizCand = missedHit.cand;
-        quizKind = missedHit.kind;
-        quizPiece = missedHit.piece;
-        cand = quizCand;
-      }
       // hearing (needs a video) and meaning (needs none) alternate; a kind with nothing to offer gives way to the other
-      const kinds: ('hear' | 'meaning')[] = Math.floor(n / QUIZ_EVERY) % 2 === 1 ? ['hear', 'meaning'] : ['meaning', 'hear'];
-      for (let q = 0; q < kinds.length && !cand; q++) {
-        const ql = kinds[q] === 'hear' ? quizList : meaningList;
-        quizCand = pickByRank(ql, slot, GAP) ?? pickByRank(ql, slot, SMALL_GAP);
-        cand = quizCand;
-        if (cand) quizKind = kinds[q];
+      const turnOf = Math.floor(n / QUIZ_EVERY);
+      const kinds: ('hear' | 'meaning')[] = turnOf % 2 === 1 ? ['hear', 'meaning'] : ['meaning', 'hear'];
+      const hit =
+        pickMissed(slot) ?? (turnOf % OLD_EVERY === 0 ? askOld(slot, kinds, true) : null) ?? askLoop(n, slot, kinds) ?? askOld(slot, kinds);
+      if (hit) {
+        cand = quizCand = hit.cand;
+        quizKind = hit.kind;
+        quizPiece = hit.piece;
       }
-      // the word to blank is the one that needs it most (a miss first, then never asked, then asked longest ago)
-      if (quizCand && !quizPiece) quizPiece = quizWordByNeed(quizCand.words, wordQuiz, rand) ?? quizCand.blank;
     }
     if (!cand && n % SAVED_EVERY === 0 && savedList.length) {
       cand = pickByRank(savedList, slot, SMALL_GAP);
       if (cand) why = 'saved';
     }
     if (!cand && n % KNOWN_EVERY === 4) cand = pickByRank(knownList, slot, GAP) ?? pickByRank(knownList, slot, SMALL_GAP);
-    if (!cand) cand = pickFresh(mainList, slot, GAP) ?? pickByRank(knownList, slot, GAP) ?? pickOldest(allList, slot);
+    const again = cand ? null : dueAgain(loop, n, loop.length >= LOOP_SIZE);
+    if (again) {
+      cand = pickAgain(again, slot);
+      if (!cand) loop = seenOn(loop, new Set([again.key]), n); // no other line to show now: it is asked next
+    }
+    let meet: SongPiece | null = null;
+    if (!cand) {
+      cand = pickFresh(mainList, slot, GAP) ?? pickByRank(knownList, slot, GAP) ?? pickOldest(allList, slot);
+      if (cand && loop.length < LOOP_SIZE) meet = meetOf(cand.line);
+    }
     if (!cand) break;
 
     let choices: SongPiece[] | null = null;
@@ -921,13 +1062,23 @@ export function buildFeed(songs: SongsInput, knowledge: Knowledge, options?: Fee
     } else {
       const card: LineCard = { type: 'line', slug: cand.slug, line: cand.line, key: cand.key };
       if (why) card.why = why;
+      if (meet) card.meet = meet;
       cards.push(card);
     }
+    const shown = cards[cards.length - 1];
+    if (shown.type !== 'line' && shown.answerPiece.wordId != null) {
+      const id = shown.answerPiece.wordId;
+      asked.add(id);
+      loop = loop.filter((w) => w.wordId !== id);
+    }
+    loop = seenOn(loop, wordKeys(cand.line), n).filter((w) => n - w.last <= LOST_AFTER);
+    if (meet) loop.push({ wordId: meet.wordId as number, key: keyOfPiece(meet), sights: 1, last: n, slug: cand.slug });
+    meetLine(cand.line);
     lastUsed.set(cand.key, slot);
     prevKey = cand.key;
     prevSlug = cand.slug;
   }
-  return cards;
+  return { cards, loop, asked: [...asked] };
 }
 
 // ---- endless scrolling ----
@@ -953,12 +1104,17 @@ export interface FeedState {
   wordQuiz: WordQuiz;
   /** Missed words not yet asked in a quiz slot (the ones asked are dropped after each batch). */
   missedFirst: readonly number[];
+  reach?: Reach;
+  /** The words met and not asked yet; undefined until the first batch (`FeedOptions.loop`). */
+  loop?: readonly LoopWord[];
+  /** The words asked in this session. */
+  asked: readonly number[];
 }
 
 export function createState(
   songs: SongsInput,
   knowledge: Knowledge,
-  options?: Pick<FeedOptions, 'seed' | 'count' | 'video' | 'moving' | 'hearing' | 'savedFrom' | 'review' | 'recent' | 'groupSeen' | 'wordQuiz' | 'missedFirst'>,
+  options?: Pick<FeedOptions, 'seed' | 'count' | 'video' | 'moving' | 'hearing' | 'savedFrom' | 'review' | 'recent' | 'groupSeen' | 'wordQuiz' | 'missedFirst' | 'reach'>,
 ): FeedState {
   const o = options ?? {};
   return {
@@ -976,12 +1132,14 @@ export function createState(
     groupSeen: o.groupSeen ?? new Map(),
     wordQuiz: o.wordQuiz ?? new Map(),
     missedFirst: o.missedFirst ?? [],
+    reach: o.reach,
+    asked: [],
   };
 }
 
 /** The next batch for endless scrolling: the cards and the next state (a new object). */
 export function nextCards(state: FeedState): { cards: FeedCard[]; state: FeedState } {
-  const cards = buildFeed(state.songs, state.knowledge, {
+  const { cards, loop, asked: askedNow } = feed(state.songs, state.knowledge, {
     seed: state.seed,
     count: state.count,
     recent: state.recent,
@@ -994,6 +1152,9 @@ export function nextCards(state: FeedState): { cards: FeedCard[]; state: FeedSta
     groupSeen: state.groupSeen,
     wordQuiz: state.wordQuiz,
     missedFirst: state.missedFirst,
+    reach: state.reach,
+    loop: state.loop,
+    asked: state.asked,
   });
   // A saved word made into a card has had its turn, answered or not: the next batch tests other ones.
   let latest = Math.max(0, ...Object.values(state.review));
@@ -1005,6 +1166,8 @@ export function nextCards(state: FeedState): { cards: FeedCard[]; state: FeedSta
     state: {
       ...state,
       review,
+      loop,
+      asked: askedNow,
       missedFirst: state.missedFirst.filter((id) => !asked.has(id)),
       seed: (state.seed + 0x9e3779b9) >>> 0,
       recent: [...state.recent, ...cards.map((c) => c.key)].slice(-60),

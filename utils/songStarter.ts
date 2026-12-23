@@ -11,6 +11,8 @@ export interface StarterTrack {
   /** The LRCLIB id; null when LRCLIB has no lyrics for the song. */
   lrclibId: number | null;
   synced: boolean;
+  /** When each line of LRCLIB's untimed lyrics is sung (ms), and last the end of the final one, for a song it only times in Latin letters. */
+  lineTimes?: readonly number[];
   durationSec: number;
   videoId: string | null;
   videoKind: string | null;
@@ -58,6 +60,7 @@ function readTrack(raw: unknown, position: number): StarterTrack | null {
     title,
     lrclibId: idOrNull(r.lrclibId),
     synced: r.synced === true,
+    ...(Array.isArray(r.lineTimes) ? { lineTimes: r.lineTimes.map(num) } : null),
     durationSec: num(r.durationSec),
     videoId: str(r.videoId).trim() || null,
     videoKind: str(r.videoKind).trim() || null,
@@ -203,6 +206,19 @@ export function knownPages(list: StarterList, song: { lrclibId: number; artist: 
   const key = nameKey(cleanArtistName(song.artist), song.title);
   const track = tracks.find((t) => t.lrclibId === song.lrclibId) ?? tracks.find((t) => nameKey(t.artist, t.title) === key);
   return { ltPath: track?.ltPath ?? null, cclPostId: track?.cclPostId ?? null };
+}
+
+const stamp = (ms: number): string => `[${String(Math.floor(ms / 60000)).padStart(2, '0')}:${((ms % 60000) / 1000).toFixed(2).padStart(5, '0')}]`;
+
+/**
+ * Untimed lyrics with the starter list's times, as an LRC text; null when the list has none for the song, or the lyrics are
+ * not the ones it timed (another number of lines).
+ */
+export function timedByStarter(list: StarterList, lrclibId: number, plain: string): string | null {
+  const times = list.albums.flatMap((a) => a.tracks).find((t) => t.lrclibId === lrclibId)?.lineTimes;
+  const lines = plain.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '');
+  if (!times || times.length !== lines.length + 1) return null;
+  return times.map((ms, n) => `${stamp(ms)}${lines[n] ?? ''}`).join('\n');
 }
 
 /** The songs whose video the list changed: `from` null is a song that had none. */

@@ -4,6 +4,7 @@ import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { PlayerState, YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
+import { copyText } from '@/components/songs/reels/copy';
 import { TimingSheet } from '@/components/songs/reels/TimingSheet';
 import { Toast } from '@/components/songs/reels/Toast';
 import { useAlive } from '@/components/songs/reels/useAlive';
@@ -437,6 +438,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
             onTile={(n) => run((s) => placeTile(s, n, Date.now()))}
             onSense={(n) => run((s) => pickSense(s, n, Date.now()))}
             onCardGone={fx.cardGone}
+            onCopy={(text) => void copyText(text, showToast)}
             onSkip={() => run(skipLine)}
             onNext={doNext}
             onReplay={() => run((s) => replay(s, video.lyricNow(), Date.now()))}

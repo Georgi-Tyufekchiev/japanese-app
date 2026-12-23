@@ -9,12 +9,14 @@ import { shortGloss } from '@/utils/fittingGloss';
 import { settleReadings } from '@/utils/songReadings';
 import { sungMeaning } from '@/utils/songSenses';
 import { songLinesFromLrc, type SongLine } from '@/utils/songLines';
+import { timedByStarter } from '@/utils/songStarter';
 import type { Piece } from '@/utils/sentence';
 
+import { loadStarter } from '../songStarter';
 import { breakDownTexts } from './breakdown';
 import { getDatabaseInfo } from './queries';
 import { SET_PHRASE_PIECES, withSetPhrases, withWholeWords, type SetPhrase } from './setPhrases';
-import { addSong, getSong, listSongs, setSongLines, setSongOffset, setSongOffsetMarks, type Song } from './songs';
+import { addSong, getSong, listSongs, setSongLines, setSongOffset, setSongOffsetMarks, setSongTimed, type Song } from './songs';
 
 /**
  * From an LRCLIB pick to a song the reels can play (docs/songs.md 11.3). `importSong` fetches the lyrics, makes the
@@ -36,7 +38,7 @@ export class SongImportError extends Error {
 }
 
 /** Bump when the way pieces are made from a breakdown changes: stored lines are then made again. */
-const LINES_FORMAT = 4;
+const LINES_FORMAT = 5;
 /** Until this format the lines followed the file's `[offset:…]` tag. */
 const OFFSET_FOLLOWED_UNTIL = 2;
 /** What identifies the built dictionary: its schema, its build time (`dict.meta`) and the format of the stored pieces. */
@@ -194,7 +196,9 @@ export async function importSong(lrclibId: number, now: Date = new Date()): Prom
     { source: lyrics.synced, synced: true },
     { source: lyrics.plain, synced: false },
   ];
-  const picked = candidates.find((c) => linesOrNone(c.source, lyrics.durationSec).length > 0);
+  let picked = candidates.find((c) => linesOrNone(c.source, lyrics.durationSec).length > 0);
+  const timed = picked?.source && !picked.synced ? timedByStarter(loadStarter(), lrclibId, picked.source) : null;
+  if (timed) picked = { source: timed, synced: true };
   if (!picked || !picked.source) throw new SongImportError('no-lyrics');
 
   const lines = await withPieces(linesOrNone(picked.source, lyrics.durationSec));
@@ -273,6 +277,12 @@ const toReelSong = (song: Song, lines: readonly FeedLine[]): ReelSong => ({
 export async function loadReelSong(songId: number): Promise<ReelSong | null> {
   let song = await getSong(songId);
   if (!song) return null;
+  // Added before the starter list had its times.
+  const timed = !song.synced && song.lrc ? timedByStarter(loadStarter(), song.lrclibId, song.lrc) : null;
+  if (timed) {
+    await setSongTimed(song.id, timed);
+    song = { ...song, lrc: timed, synced: true, linesJson: null };
+  }
   const version = await currentDictVersion();
   let lines = song.dictVersion === version ? parseStoredLines(song.linesJson) : null;
   if (!lines) {

@@ -1,5 +1,5 @@
 import { playable, quizUsable, type QuestionCard } from './reelsQuiz';
-import { createState, glossChoices, glossPieces, nextCards, shuffle, type FeedCard, type FeedState, type Knowledge, type SongsInput } from './reelsFeed';
+import { createState, glossChoices, glossPieces, nextCards, shuffle, type FeedCard, type FeedState, type Knowledge, type Reach, type SongsInput } from './reelsFeed';
 import { LAST_KEYS, returnSlot, startQuizWords, type GroupSeen, type WordQuiz } from './reelsMemory';
 
 /**
@@ -37,6 +37,8 @@ export interface SessionInputs {
   groupSeen?: GroupSeen;
   /** The last quiz result per word: a quiz blanks the word that needs it; words last missed open the quiz slots. */
   wordQuiz?: WordQuiz;
+  /** What the learner can reach; what the session started with when omitted. */
+  reach?: Reach;
 }
 
 export function startSession(songs: SongsInput, inputs: SessionInputs, seed: number): FeedSession {
@@ -53,6 +55,7 @@ export function startSession(songs: SongsInput, inputs: SessionInputs, seed: num
     groupSeen: inputs.groupSeen,
     wordQuiz: inputs.wordQuiz,
     missedFirst: startQuizWords(inputs.wordQuiz),
+    reach: inputs.reach,
   });
   return moreCards({ state, cards: [] }, inputs);
 }

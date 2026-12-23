@@ -54,6 +54,21 @@ describeIfBuilt('songImport', () => {
     }
   });
 
+  it('gives a song the times of the starter list, also one added before the list had them', async () => {
+    const { loadStarter } = require('../../songStarter');
+    const track = loadStarter().albums.flatMap((a) => a.tracks).find((t) => t.lineTimes);
+    const plain = track.lineTimes.slice(1).map((_, n) => `月が出た${'あ'.repeat(n % 3)}`).join('\n');
+    getSongLyrics.mockResolvedValue(lyrics({ id: track.lrclibId, synced: null, plain }));
+    const id = await songImport.importSong(track.lrclibId, at);
+    expect((await songs.getSong(id)).synced).toBe(true);
+
+    await mockDb.runAsync('UPDATE songs SET synced = 0, lrc = ? WHERE id = ?', plain, id);
+    const song = await songImport.loadReelSong(id);
+    expect(song.synced).toBe(true);
+    expect(song.lines[0].tMs).toBe(track.lineTimes[0]);
+    expect((await songs.getSong(id)).synced).toBe(true);
+  });
+
   it('imports synced lyrics: lines, repeats broken down once, pieces with word ids that exist', async () => {
     const id = await songImport.importSong(4242, at);
     expect(breakSpy).toHaveBeenCalledTimes(1);

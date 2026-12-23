@@ -23,6 +23,12 @@ describe('kanji-translate with a native module', () => {
     expect(await (await load({ availability: async () => Promise.reject(new Error('x')) })).machineTranslationAvailability()).toBe('unsupported');
   });
 
+  it('says which model translates; a build without the question has the older one', async () => {
+    expect(await (await load({ model: async () => 'fluent' })).machineTranslationModel()).toBe('fluent');
+    expect(await (await load({ model: async () => Promise.reject(new Error('x')) })).machineTranslationModel()).toBe('standard');
+    expect(await (await load({})).machineTranslationModel()).toBe('standard');
+  });
+
   it('keeps the order and the count, and rejects a short answer', async () => {
     const ok = await load({ translate: async (lines: string[]) => lines.map((l) => (l === '' ? '' : `E ${l}`)) });
     expect(await ok.machineTranslate(['一', '', '二'])).toEqual(['E 一', '', 'E 二']);

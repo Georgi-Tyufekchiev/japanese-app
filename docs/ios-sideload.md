@@ -121,6 +121,9 @@ From here on, the PC is no longer needed.
 
 - **The run never appears in Actions:** the workflow file isn't on GitHub yet (`git push`), or Actions are
   disabled for the repository.
+- **The run fails after 15 minutes with no steps** ("not acquired by Runner"): GitHub had no free Mac. Nothing to do: the
+  workflow **Retry the IPA build** (`.github/workflows/retry-ios-ipa.yml`) starts it again until it gets one, for up to about
+  6 hours. A build that ran and failed is not retried. To stop it, cancel the build, or the retry run if the build has just failed.
 - **"Type-check" fails:** run `npm run typecheck` locally; fix and push.
 - **"Check dependencies match the Expo SDK" fails:** run `npx expo install --fix` locally, run the checks
   (`npm test`, `npm run typecheck`), commit `package.json` and `package-lock.json`.

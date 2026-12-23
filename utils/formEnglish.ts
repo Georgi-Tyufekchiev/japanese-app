@@ -322,6 +322,7 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         }
         break;
       case 'ても':
+      case 'たって':
         wrap.push((s) => `even if … ${s}`);
         break;
       case 'ちゃ':

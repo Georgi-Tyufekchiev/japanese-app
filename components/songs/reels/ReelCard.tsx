@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View, type AccessibilityActionEvent
 
 import { Fonts, Spacing, Type } from '@/constants/theme';
 import { clipFrame, type FootageClip } from '@/utils/footage';
-import type { FeedCard, Knowledge, LineCard, SongPiece } from '@/utils/reelsFeed';
+import { knowledgeOf, type FeedCard, type Knowledge, type LineCard, type SongPiece } from '@/utils/reelsFeed';
 import type { CardUi } from '@/utils/reelsQuiz';
 import { glossLabel, lineStatus, songTitleOnly, statusParts, videoBand } from '@/utils/reelsView';
 
@@ -45,6 +45,9 @@ export interface ReelCardProps {
   sweep: Animated.Value | null;
   reduceMotion: boolean;
   onWordPress: (tap: WordTap) => void;
+  /** Held down: a word (by its place in the line) or the translation is copied. */
+  onCopyWord: (index: number) => void;
+  onCopy: (text: string) => void;
   onBackgroundPress: () => void;
   onNext: () => void;
   onPrevious: () => void;
@@ -80,11 +83,14 @@ function useLift(up: boolean, reduceMotion: boolean): Animated.Value {
 }
 
 function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiece }) {
-  const { card, song, clip, width, height, topInset, bottomInset, voice, picked, panelHeight, current, revealed, paused, knowledge, furigana, fontSize, sweep, reduceMotion, answer, pips, pulse, translation, machine } = props;
+  const { card, song, clip, width, height, topInset, bottomInset, voice, picked, panelHeight, current, revealed, paused, knowledge, furigana, fontSize, sweep, reduceMotion, pips, pulse, translation, machine } = props;
+  // The word a question asked, or the new word this card is for (`LineCard.meet`): it stands with its meaning under the line.
+  const meet = card.meet && knowledgeOf(knowledge, card.meet.wordId as number) !== 'known' ? card.meet : undefined;
+  const answer = props.answer ?? meet;
   const status = lineStatus(card.line, knowledge);
   const parts = statusParts(status);
   const name = `${song.artist ? `${song.artist} · ` : ''}${songTitleOnly(song.artist, song.title)}`;
-  const spoken = `${card.line.text}. ${translation ? `${machine ? 'Machine translation: ' : ''}${translation}. ` : ''}${name}. ${parts.map((p) => p.text).join(', ')}`;
+  const spoken = `${card.line.text}. ${meet ? `${meet.surface}, ${glossLabel(meet.gloss)}. ` : ''}${translation ? `${machine ? 'Machine translation: ' : ''}${translation}. ` : ''}${name}. ${parts.map((p) => p.text).join(', ')}`;
   // Where things are: the room left for the cover, the top of the words, and the height of the caption under them.
   const [slot, setSlot] = useState(Math.round(height * 0.44));
   const [bodyTop, setBodyTop] = useState(0);
@@ -115,7 +121,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
     }
   };
   const translationView = translation ? (
-    <Text style={styles.translation} maxFontSizeMultiplier={1.3}>
+    <Text style={styles.translation} maxFontSizeMultiplier={1.3} onLongPress={() => props.onCopy(translation)} suppressHighlighting>
       {machine ? <Text style={styles.machineMark}>✦ </Text> : null}
       {translation}
     </Text>
@@ -147,6 +153,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
             picked={picked}
             lit={answer}
             onWordPress={props.onWordPress}
+            onWordHold={props.onCopyWord}
           />
           {answer ? (
             <View style={styles.answer}>
@@ -263,7 +270,7 @@ const styles = StyleSheet.create({
   machineMark: {
     color: R.amberText,
   },
-  /** The word a quiz asked, with its meaning: over the line's English. */
+  /** The word a quiz asked, or the new word to meet, with its meaning: over the line's English. */
   answer: {
     marginTop: Spacing.sm,
     flexDirection: 'row',

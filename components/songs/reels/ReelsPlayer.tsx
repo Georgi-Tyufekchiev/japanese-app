@@ -35,7 +35,7 @@ import { pieceGrammar } from '@/utils/reelsGrammar';
 import { phraseTranslation } from '@/utils/reelsPhrases';
 import { songArt } from '@/utils/songStarter';
 import { offsetAt, videoAt, type SongOffset, type TimingScope } from '@/utils/songTiming';
-import { speakAutomatically, speakJapanese, speakableReading, stopSpeaking } from '@/utils/speech';
+import { isSpeaking, speakAutomatically, speakJapanese, speakableReading, stopSpeaking } from '@/utils/speech';
 
 import { BreakdownSheet } from './BreakdownSheet';
 import { BlurredPicture } from './CardBackdrop';
@@ -46,6 +46,7 @@ import { measureTap, measureWordsButton } from './measure';
 import { HEADER_HEIGHT, R } from './palette';
 import { Rail, type PressableNode } from './Rail';
 import { ReelCard, type CardSong } from './ReelCard';
+import { copyText } from './copy';
 import { creditOf, type Boot, type Destination } from './reelsBoot';
 import { ReelsSettingsSheet } from './ReelsSettingsSheet';
 import { SaveToSheet } from './SaveToSheet';
@@ -89,6 +90,8 @@ interface Actions {
   clipEnded: () => Promise<void>;
   choose: (index: number) => void;
   onWordPress: (tap: WordTap) => void;
+  copy: (text: string) => void;
+  copyWord: (index: number) => void;
   onBackgroundPress: () => void;
   next: () => void;
   previous: () => void;
@@ -237,6 +240,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       video.setUserPaused(false);
       video.startPlay(i, false);
     } else {
+      video.setUserPaused(false);
       void speakJapanese(speakableReading(aloud));
     }
   };
@@ -341,9 +345,14 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       }
       const i = feed.indexNow();
       if (!video.canPlay(i)) {
-        // no video, or one that cannot play: a tap reads the line aloud
+        // no video, or one that cannot play: a tap stops the voice, the next one reads the line again
         const card = feed.cardAt(i);
-        if (card && (card.type === 'line' || feed.uiOf(card)?.open)) void speakJapanese(speakableReading(card.line.text));
+        if (!card || (card.type !== 'line' && !feed.uiOf(card)?.open)) return;
+        void isSpeaking().then((on) => {
+          if (feed.indexNow() !== i) return;
+          video.setUserPaused(on);
+          void (on ? stopSpeaking() : speakJapanese(speakableReading(card.line.text)));
+        });
         return;
       }
       video.togglePlay(replay);
@@ -371,6 +380,11 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         if (receipts && receipts.length > 0) setSavedAll((s) => new Map(s).set(card, receipts));
       })();
     },
+    copy: (text) => void copyText(text, showToast),
+    copyWord: (pieceIndex) => {
+      const piece = feed.cardAt(feed.indexNow())?.line.pieces[pieceIndex];
+      if (piece) void copyText(piece.surface, showToast);
+    },
     breakdown: () => {
       closeWord();
       setSheet('breakdown');
@@ -384,6 +398,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   // The handlers the cards get never change, so the cards are not drawn again for nothing.
   const [stable] = useState(() => ({
     onWordPress: (tap: WordTap) => actions.current?.onWordPress(tap),
+    onCopyWord: (pieceIndex: number) => actions.current?.copyWord(pieceIndex),
+    onCopy: (text: string) => actions.current?.copy(text),
     onBackgroundPress: () => actions.current?.onBackgroundPress(),
     onNext: () => actions.current?.next(),
     onPrevious: () => actions.current?.previous(),
@@ -593,6 +609,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         sweep={reduced ? null : video.sweep.value}
         reduceMotion={reduced}
         onWordPress={stable.onWordPress}
+        onCopyWord={stable.onCopyWord}
+        onCopy={stable.onCopy}
         onBackgroundPress={stable.onBackgroundPress}
         onNext={stable.onNext}
         onPrevious={stable.onPrevious}
@@ -734,6 +752,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           onChooseList={() => setSheet('saveTo')}
           onSave={() => void saveWithToast([pickedId], destination.name ? `Saved to ${destination.name}` : 'Saved')}
           onHear={() => hearWord(picked.pieceIndex)}
+          onCopy={() => void copyText(pickedPiece.surface, showToast)}
           onKnow={() => markKnown(pickedId)}
           onClose={closeWord}
         />
@@ -826,6 +845,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           credit={credits.get(current.slug) ?? null}
           lesson={boot.lesson}
           onGrammar={setGrammarId}
+          onCopy={(text) => void copyText(text, showToast)}
           onClose={() => setSheet(null)}
           bottomInset={insets.bottom}
           reduceMotion={reduced}

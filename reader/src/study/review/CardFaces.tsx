@@ -70,7 +70,7 @@ export function CardFront({
       <div className="card-front">
         <p className="card-tag">{tag}</p>
         <p className="card-context" lang="ja">
-          {contextParts(saved.text, example.pieces, card.refId, [card.label, card.reading]).map((part, i) =>
+          {contextParts(saved.text, example.pieces, card.refId, [card.label, card.written ?? null, card.reading]).map((part, i) =>
             part.target ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>,
           )}
         </p>

@@ -322,7 +322,8 @@ After the learner's first weeks with it ("just make it like TikTok or Reels, but
   starter list is treated as a video.
 - **Sound:** a clip goes round until the learner swipes, opens a word or a sheet, or 20 rounds are over; under Reduce Motion
   it plays once. A card with nothing to play (no video, one that fails, a line without a time) is **read aloud** by itself
-  (Settings › Speech decides) and says "read aloud"; never a question before it is answered.
+  (Settings › Speech decides) and says "read aloud"; never a question before it is answered. A tap stops the voice, the next one
+  reads the line again.
 - **A word** opens a panel at the bottom (`WordPanel`, before: a bubble at the word): the word stays lit in the line, the
   line and the cover move up. Hear it, Save with its place, I know this.
 - **Rail:** Words, Save all, Breakdown (was Explain), EN, Replay; a question has only Replay. Sound, Furigana, Timing and the underlines'
@@ -415,16 +416,31 @@ window of its own; the learner kept it.
 The learner: "i open it and i say ahaaaa i get it, this is how this sentence works", and "i already have a breakdown of the
 word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic `utils/lineBreakdown.ts`) has no word list.
 
-- **The line and its English**, then **In English order**: the same phrases, word for word, where English puts them.
-  夜空に浮かんだ舟 is "boat · that floated · in the night sky". A line whose phrases stand alone has none.
-- **In Japanese order**: one row per phrase (a word with its particle, its ending and what leads it). Left the Japanese, right
+- **The line and its English** first. (An "In English order" part stood here for a day; the learner found it "confusing and out
+  of place", 23 Dec 2026.)
+- **The phrases**: one row per phrase (a word with its particle, its ending and what leads it). Left the Japanese, right
   what it says **in this line**, the particle's part in one colour on both sides. Under it what it belongs to ("→ 開ける, what
   is opened"; "→ 舟, says which one") and the endings that make it so; a tap opens the grammar. Amber: past the learner's lesson.
+- **The chain (23 Dec 2026):** the learner liked the arrows and wanted more of it. A line beside the phrases (`utils/lineChain.ts`) runs
+  each into the one it belongs to and lands on the verb. は, adverbs and a clause that goes on (て, から, なら…) have only the
+  line, no words. Nothing is drawn past a mark, って, よ or ね: a missing line is better than a wrong one.
+- **A の B is one row**, in English order: 心の奥で "deep inside the heart", 今日の気持ち "today's feeling" (`joined`).
+- **A particle has one meaning here** (`utils/songParticles.ts`, from the noun before it and the verb after it), never the
+  dictionary's "at / by / with", and the row says what the phrase tells: says where, when, how, to whom. Not sure: no
+  meaning is claimed. 時 and せい after a verb are "when" and "because".
+- **English said by one word is not another's too** (`fitLineGlosses`): 奥 was "heart" because 心 is in the translation.
 - **No English pieces**, marks or sung sounds.
+- **"No matter" and "even" (23 Dec 2026):** the learner had to look up どんな私でも, which the sheet called "me too". A question word
+  that でも, だって, も or a verb in ても closes is "no matter what / who / when …" (`noMatter`), told in one row (どんな … でも); でも
+  after a noun is "even", and "or something" only in an offer (お茶でも飲もう).
+- **する is not always "do"** (`notDone`): 形をしている "have", 歌にする "make it", 恋をしてる "be in love", 気にしないで "don't mind".
+- **Copy (23 Dec 2026):** a copy button beside the line and its English, and a tap on a phrase copies it; the word panel has the
+  button too. On the card a word or the English held down is copied, in the gap game the word card and the end screen's words.
+  Always the text as it is sung, with a "Copied" toast (`components/songs/reels/copy.ts`).
 - **Where the words come from:** glosses are the dictionary's, forms `utils/formEnglish.ts`, grammar the pattern table. The
   line's translation only decides between them (に: "in", "at" or "to"). Without it nothing is claimed. It is rules, not a
   translation: a "not" is never dropped, the rest may sound stiff.
-- **Better pieces for songs** (at import; `LINES_FORMAT` 4 makes stored lines again; the shared breakdown is not touched):
+- **Better pieces for songs** (at import; `LINES_FORMAT` 5 makes stored lines again; the shared breakdown is not touched):
   words it cuts in two are whole again when the dictionary has them (踏み出そう, 振りむく, 必要ない; `withWholeWords`), a set phrase
   has its own meaning (手に入れる; `withSetPhrases`), a word is read as it is sung (風 かぜ, 日 ひ; `utils/songReadings.ts`), and a word
   with several meanings shows the one the translation has (携帯 "mobile phone"; `utils/fittingGloss.ts`, when the songs are loaded).
@@ -580,6 +596,33 @@ These go into 2.28.0 (not yet pushed) with the gap game.
 video loads; unanswered hearing cards from the card on screen are then replaced in place (meaning, else the plain line).
 The Timing sheet offers **Timing is right**, which stores the offset in use; hearing returns from the next batch.
 
+### 13.5 Small loops: meet, see again, be asked (23 Dec 2026)
+
+Looked at as an N5 student, Reels showed about 60 new words in 60 cards, 4 to 10 of them twice, and 87% of the questions were about a
+word not seen before in the session. The learner asked for this to be fixed.
+
+- **A loop** (`utils/reelsLoop.ts`, picked in `utils/reelsFeed.ts`): a new word is **met** with its meaning under the line (`LineCard.meet`,
+  the same place a question's answer stands), **seen again** at least 3 cards later in another line, of another song when there is one, with
+  nothing pointed out, and then **asked**. At most 4 words at once; with no room for another, one waiting for its question is seen once more.
+- **The same meaning throughout** (`loopKey`): 前 met as "before" is not seen again as "front". A word is only met where its form keeps
+  its meaning (`asksMeaning`), and only when another line has it.
+- **No question about a word not seen**, in this session or an earlier one, or saved. So the first questions come a little later. Every third
+  one asks again a word of an earlier session, the one asked longest ago.
+- **Over sessions:** the last words met and not asked go on in the next session (from `reel_group_seen`; nothing new is stored).
+- **Useful words first** (`wordCost`, `lineCost`): a line costs its hardest new word (N5, N4, N3, the rest; a word on no list by its use) and
+  one more for grammar past the learner's lesson. Near lines come first over all songs. With no lesson set, grammar counts nothing.
+- **Start-up:** making the cards of 74 songs took over 2 s (wrong answers were made for every word only to see whether they exist); now
+  about 45 ms, on the same machine.
+- Pinned by `utils/__tests__/reelsLoop.test.ts`.
+
+### 13.6 A word of a song on its flashcard (23 Dec 2026)
+
+- **In kana when it is usually written so** (JMdict `uk` on the first meaning, `usuallyKana`): あなた was asked as 貴方, いつも as 何時も. All word
+  cards, in KanjiApp and Onigi Reader (`toFlashcard`); the kanji is on the back. The memory of a card is not touched.
+- **Play the line** (`components/songs/LineClip.tsx`): a saved line with a video and times plays on the card, on the front when the card asks
+  in context, else on the back. The video loads with the tap and stops at the line's end. Also for lines saved from YouTube on the PC.
+- Pinned by `songCards.integration.test.js`, `LineClip.test.tsx`.
+
 ## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)
 
 The learner wants a translation of the whole line next to the word glosses ("songs can be abstract"), from the human
@@ -600,7 +643,12 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
   bundled, committed or backed up; the source is credited with a link ("Translation: Color Coded Lyrics"). It is a
   human translation, so no ✦. This changes the learner's "no translation on the phone" rule for song lines only,
   at the learner's request (21 Dec 2026). A machine translation is only the backup below.
-- **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in the breakdown only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates; unverified until built on a device.
+- **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in the breakdown only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates.
+- **Which of Apple's models (23 Dec 2026):** the learner found the machine lines poor. They are translated one by one, without the
+  song around them, and until now without asking for a model. From iOS 26.4 Apple has two, and the module asks for `highFidelity` (Apple
+  Intelligence) when Japanese and English are on the phone for it, otherwise the older ones (`model`: "fluent" / "standard"). Its lines are stored with the
+  title "Apple Intelligence"; **Find translations** does the machine songs again once when the better model is there. Unverified until
+  built on a device; whether Japanese is offered depends on the phone (Apple's pages do not list the languages).
 - **Find:** the artist's category, then its posts matched to the title (Japanese Ver. preferred for a Japanese
   song); the learner confirms the page. On adding a song it is tried at once; **Find translations** (Reels and Library; Reels only for songs with none) does all
   songs without one. A page without a translation column says so.
@@ -645,7 +693,8 @@ T2 is built: Songs' menu has a **Translation** sheet (`components/songs/Translat
 
 **MISAMO (22 Dec 2026):** the starter list has *Masterpiece*, *HAUTE COUTURE* and *PLAY* (27 songs; Identity and Do not touch stand
 on PLAY too, with the same ids, so they are added once). Three have no Japanese lyrics on LRCLIB, only Latin letters (It's not easy
-for you, Deep Eden, Red Diamond): "No lyrics". Catch My Eye has no timed ones, so it is read aloud. Do not touch plays its music
+for you, Deep Eden, Red Diamond): "No lyrics". Catch My Eye is timed on LRCLIB only in Latin letters (28976941), line for line
+the untimed Japanese one, so the starter list carries the times (`lineTimes`, `timedByStarter`); a song added before gets them as it is loaded. Do not touch plays its music
 video (its lyrics are timed to that), the others the album recording. English was found for ten: eight on LyricsTranslate
 (Baby I'm good, Confetti, Daydream, Identity, Jealousy, NEW LOOK, RUNWAY, Wah Wah Wah) and Do not touch and Marshmallow on Color Coded
 Lyrics; the rest get Apple's ✦.

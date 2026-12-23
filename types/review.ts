@@ -428,8 +428,10 @@ export interface Flashcard {
   kind: CardKind;
   /** Kanji code point or word id. */
   refId: number;
-  /** Kanji literal or word as written. */
+  /** Kanji literal, or the word as it is usually written: あなた, not 貴方 (`displayForm`). */
   label: string;
+  /** Word cards whose label is in kana for that reason: the word in kanji (its saved line may have it so). */
+  written?: string;
   /** Word cards: the reading and JMdict conjugation class (null for kanji cards). */
   reading: string | null;
   conjugation: string | null;
