@@ -281,6 +281,78 @@ describe('auditN5 link-inside-word', () => {
   });
 });
 
+describe('auditN5 link-read-otherwise', () => {
+  const words = [
+    [100, '南', 'みなみ', ['south'], { n5: true }],
+    [200, '南下', 'なんか', ['going south'], {}],
+    [300, '南口', 'みなみぐち', ['south exit'], {}],
+    [400, '花', 'はな', ['flower'], { n5: true }],
+    [500, '生花', 'いけばな', ['flower arranging'], {}],
+    [600, '八', 'はち', ['eight'], { n5: true }],
+    [700, '八歳', 'はっさい', ['eight years old'], {}],
+    [800, '後', 'あと', ['after'], { n5: true }],
+    [900, '後に', 'のちに', ['later'], {}],
+    [1000, '下りる', 'おりる', ['to go down'], { n5: true }],
+    [1100, '下り坂', 'くだりざか', ['downhill'], {}],
+    [1200, '話す', 'はなす', ['to speak'], { n5: true }],
+    [1300, '立ち話', 'たちばなし', ['chat while standing'], {}],
+    // Another spelling of the linked entry never counts against it.
+    [101, '南風', 'はえ', ['south wind'], {}],
+  ];
+  const sentences = [
+    [1, '船は南下した。', 'x'],
+    [2, '南口で会う。', 'x'],
+    [3, '生花を習う。', 'x'],
+    [4, '八歳です。', 'x'],
+    [5, '食事の後に寝る。', 'x'],
+    [6, '南下して南へ。', 'x'],
+    [7, '下り坂だ。', 'x'],
+    [8, '立ち話をした。', 'x'],
+    [9, '南風が吹く。', 'x'],
+  ];
+  const links = [
+    [1, 100, '南'], // 南下 is read without みなみ
+    [2, 100, '南'], // the reading is inside 南口's
+    [3, 400, '花'], // voiced: ばな
+    [4, 600, '八'], // はち as はっ
+    [5, 800, '後'], // only the surface and a particle
+    [6, 100, '南'], // one occurrence is free
+    [7, 1000, '下り'], // inflected: お is not in くだりざか
+    [8, 1200, '話し'], // inflected: はな, voiced, is in たちばなし
+    [9, 100, '南'], // another spelling of the linked entry
+  ];
+  let dir;
+  let db;
+  beforeAll(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-read-'));
+    makeDb(path.join(dir, 'dict.db'), words, sentences, links);
+    db = open(path.join(dir, 'dict.db'));
+  });
+  afterAll(() => {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('finds a written surface that only stands inside a longer word read without it', () => {
+    const found = pick(audit(db), 'link-read-otherwise');
+    expect(found.map((f) => [f.sentenceId, f.status, f.alternatives.map((a) => a.id), f.evidence])).toEqual([
+      [1, 'open', [200], 'the surface only stands inside 南下 (なんか)'],
+      [7, 'open', [1100], 'the surface only stands inside 下り坂 (くだりざか)'],
+    ]);
+  });
+
+  it('settles it by the reviewed list', () => {
+    const reviewed = [
+      { sentenceId: 1, wordId: 100, surface: '南', verdict: 'wrong', alternativeId: 200 },
+      { sentenceId: 7, wordId: 1000, surface: '下り', verdict: 'variant', alternativeId: null },
+    ];
+    expect(pick(audit(db, reviewed), 'link-read-otherwise').map((f) => [f.sentenceId, f.status])).toEqual([
+      [1, 'wrong'],
+      [7, 'fine'],
+    ]);
+  });
+});
+
 /** The build the baseline counts of the plan were taken on; a rebuilt dictionary moves them. */
 const BASELINE_BUILD = '2026-12-08T19:53:43.454Z';
 const describeIfBuilt = fs.existsSync(DICT) ? describe : describe.skip;
@@ -289,6 +361,7 @@ describeIfBuilt('auditN5 on dict.db', () => {
   let result;
   let isN5;
   let isLinked;
+  let hasLink;
   let baseline;
   beforeAll(() => {
     const db = open(DICT);
@@ -299,6 +372,8 @@ describeIfBuilt('auditN5 on dict.db', () => {
     const pairs = new Set(REVIEWED.filter((r) => link.get(r.sentenceId, r.wordId)).map((r) => r.sentenceId));
     isN5 = (id) => n5Ids.has(id);
     isLinked = (sentenceId) => pairs.has(sentenceId);
+    const held = new Set([[10199585, 145987000], [8555901, 126454000]].filter((pair) => link.get(...pair)).map(([sentenceId]) => sentenceId));
+    hasLink = (sentenceId) => held.has(sentenceId);
     baseline = db.prepare("SELECT value FROM meta WHERE key = 'built_at'").get().value === BASELINE_BUILD;
     db.close();
   }, 30000);
@@ -332,6 +407,14 @@ describeIfBuilt('auditN5 on dict.db', () => {
   it('finds the parts of a longer word', () => {
     const inside = new Set(pick(result, 'link-inside-word').map((f) => f.sentenceId));
     if (baseline) expect([inside.has(1315771), inside.has(2196408)]).toEqual([true, true]);
+  });
+
+  it('finds a written surface read otherwise by the longer word', () => {
+    // Controls: 十 in 三十分, read with じゅう, and 今日 in 今日は, only a particle longer.
+    const controls = [167013, 9034225];
+    const otherwise = new Set(pick(result, 'link-read-otherwise').map((f) => f.sentenceId));
+    for (const id of [10199585, 8555901]) expect([id, otherwise.has(id)]).toEqual([id, hasLink(id)]);
+    for (const id of controls) expect([id, otherwise.has(id)]).toEqual([id, false]);
   });
 
   // A verdict whose finding is gone (the word left N5, or the dictionary was repaired) has to be removed.

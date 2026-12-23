@@ -70,6 +70,18 @@ describeIfBuilt('the link corrections on every link of dict.db', () => {
     expect(swim.tokens).toMatchObject([{ word: { word: '私', reading: 'わたし' }, surface: '私' }]);
   });
 
+  it.each([
+    [9826845, '私は生徒じゃなくて、教師です。', 137845000, '生', '生徒', 'せいと', '生徒'],
+    [10141109, '実はハンバーガー、苦手なんだ。', 132081000, '実', '実は', 'じつは', '実は'],
+    [184391, '学校は四月十日から始まります。', 157984000, '十', '十日', 'とおか', '十日'],
+    [10192046, 'その紅の花は一月に咲きます。', 116213000, '一月', '一月', 'いちがつ', '一月'],
+    [8555901, 'フランス語の辞書って持ってる？', 126454000, '辞', '辞書', 'じしょ', '辞書'],
+  ])('moves %i 「%s」 to the word that stands there', (id, japanese, wordId, from, word, reading, surface) => {
+    const input = [{ id, japanese, tokens: [{ word: words.find((w) => w.id === wordId), surface: from }] }];
+    const [line] = correctLinks(input, { words, reviewed: reviewedLinks(REVIEWED) }).lines;
+    expect(line.tokens).toMatchObject([{ word: { word, reading }, surface }]);
+  });
+
   it('leaves no pair reviewed as wrong and changes no variant', () => {
     const before = linked(lines);
     const after = linked(made);

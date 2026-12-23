@@ -56,6 +56,25 @@ describeIfBuilt('example sentences for the learner', () => {
     expect(zero.filter((row) => !row.japanese.includes('ゼロ'))).toEqual([]);
   });
 
+  // [the word, a sentence where its kanji belongs to another word or is read another way, one that stays]
+  it.each([
+    ['生', 'なま', 9826845, null], // 生徒
+    ['実', 'み', 10141109, null], // 実は
+    ['形', 'かたち', 467354, null], // 人形
+    ['一月', 'ひとつき', 10192046, null], // いちがつ
+    ['辛い', 'からい', 142853, null], // つらい
+    ['南', 'みなみ', 10199585, 11329104], // 南下; 南アメリカ stays
+    ['女', 'おんな', 3596646, 3625005], // 女の子; 女の人 stays
+    ['後', 'あと', 3024539, 163669], // 後ほど; 私の後に stays
+    ['口', 'くち', null, 11287556], // 口にしない is the mouth's own idiom
+  ])('%s (%s) is not taught by a sentence that has another word', async (word, reading, wrong, right) => {
+    const { id } = await mockDb.getFirstAsync('SELECT id FROM words WHERE word = ? AND reading = ? ORDER BY common DESC, id', word, reading);
+    const ids = (await queries.getSentencesForWord(id, 100)).map((row) => row.id);
+    expect(ids.length).toBeGreaterThan(0);
+    if (wrong) expect(ids).not.toContain(wrong);
+    if (right) expect(ids).toContain(right);
+  });
+
   it('orders a word\'s sentences by quality inside the band, the same every time', async () => {
     const eat = await find('食べる');
     const sentences = await queries.getSentencesForWord(eat.id);

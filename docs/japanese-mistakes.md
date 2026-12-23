@@ -48,6 +48,8 @@ A word nothing around it settles (いるよ alone, 君とあった日) stays ope
 
 ## Dictionary and sentence links
 
+**A kanji inside another word** — 生 in 生徒, 実 in 実は, 十 in 十日: the link is to a word the sentence does not have. 96 pairs rejected ([review](n5-link-review.md)). Pinned by the same two tests.
+
 **私 under わたくし** — A plain 私 reads わたし. わたくし needs kana or a stated reading, so its five kanji-only examples are rejected. Same for 零 in 零時半: れいじ, not ゼロ. Pinned by `examples.integration.test.js` and `linkReview.integration.test.js`.
 
 **D4a, blocked in lookup and awaiting rebuild** — Sentence 10917230 has はん inside ごはん linked to 半 (half). Require the full ごはん for rice. Preserve the genuine half-hour use in 413427. See [the reproduction and repair plan](reels-next.md). The previous reviewed-pair check passed because this pair had not been adjudicated.
