@@ -1,5 +1,5 @@
 import { loadListed } from '@/components/songs/LoadState';
-import { getReelsFurigana, getReelsTranslation, getSongSaveTo } from '@/services/db/deviceState';
+import { getReelsCues, getReelsFurigana, getReelsTranslation, getSongSaveTo } from '@/services/db/deviceState';
 import { getGrammarSettings } from '@/services/db/grammarSettings';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { getCustomList } from '@/services/db/queries';
@@ -9,6 +9,7 @@ import { getWordCosts, withFittingGlosses } from '@/services/db/songGlosses';
 import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { correctStarterNames, loadStarter } from '@/services/songStarter';
+import { parseCues, type CueState } from '@/utils/reelsCues';
 import type { FeedSong, WordKnowledge } from '@/utils/reelsFeed';
 import { songPhrases } from '@/utils/reelsPhrases';
 import { startSession, type FeedSession } from '@/utils/reelsSession';
@@ -25,6 +26,10 @@ export interface Boot {
   phrases: FeedSong[];
   knowledge: Map<number, WordKnowledge>;
   meets: Map<number, number>;
+  /** Words whose last question was answered right at the first try. */
+  recognised: ReadonlySet<number>;
+  /** The first-time cues still to come. */
+  cues: CueState;
   /** Which of the learning words are in My words (the Words sheet lists those). */
   mine: Set<number>;
   furigana: boolean;
@@ -131,12 +136,15 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
   ]);
   const [meets, mine] = await Promise.all([getMeets(learningIds(knowledge)), myWordIdsAmong(learningIds(knowledge))]);
   // What the earlier sessions remember (docs/songs.md 13.1); a failure to read it never blocks the reels.
-  const [lastKeys, groupSeen, wordQuiz, costs] = await Promise.all([
+  const [lastKeys, groupSeen, wordQuiz, costs, storedCues] = await Promise.all([
     getRecentKeys().catch(() => [] as string[]),
     getGroupSeen().catch(() => new Map<string, number>()),
     getWordQuiz().catch(() => new Map<number, { result: 'right' | 'wrong'; at: number }>()),
     getWordCosts(wordIdsOf(songs)),
+    getReelsCues().catch(() => null),
   ]);
+  const recognised = new Set([...wordQuiz].filter(([, quiz]) => quiz.result === 'right').map(([id]) => id));
+  const cues = parseCues(storedCues, mine.size > 0 || wordQuiz.size > 0);
   // Only human translations can guide word meanings or identify a sentence across lines.
   const humanLines = (song: ReelSong) => {
     const translation = translations.get(song.slug);
@@ -152,5 +160,5 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
   const start = !opened ? null : ((line !== undefined ? startLineByIndex(own, line) : null) ?? (at !== undefined ? startLineAt(own, at, opened.videoId ? { baseMs: opened.offsetMs ?? 0, marks: opened.offsetMarks ?? [] } : null) : null));
   if (opened && start) session = startSessionOn(session, opened.slug, start);
   if (session.cards.length === 0) return { status: 'noLines', others: songId !== undefined && (await hasOtherSongs(songId)) };
-  return { status: 'ready', boot: { songs, phrases, knowledge, meets, mine, furigana, session, translations, showTranslation, lesson, saveTo } };
+  return { status: 'ready', boot: { songs, phrases, knowledge, meets, recognised, cues, mine, furigana, session, translations, showTranslation, lesson, saveTo } };
 }

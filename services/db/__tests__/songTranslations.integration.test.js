@@ -200,4 +200,11 @@ describeIfBuilt('song translations', () => {
     await state.setReelsTranslation(true);
     expect(await state.getReelsTranslation()).toBe(true);
   });
+
+  it('remembers the first-time cues of the reels on this device', async () => {
+    const state = require('../deviceState');
+    expect(await state.getReelsCues()).toBeNull();
+    await state.setReelsCues('{"tap":3}');
+    expect(await state.getReelsCues()).toBe('{"tap":3}');
+  });
 });

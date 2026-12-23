@@ -26,10 +26,12 @@ import { loadStarter } from '@/services/songStarter';
 import { knowledgeOf, meetIds, poolWords, type FeedCard } from '@/utils/reelsFeed';
 import { FANCAMS } from '@/utils/fancams';
 import { assignFootage, hasFootage, MAX_FAILED, workingClip, type FootageClip } from '@/utils/footage';
+import { plainEnding } from '@/utils/reelsCues';
 import { classifyTap, DOUBLE_TAP_MS, formatOffset, type TapRecord } from '@/utils/reelsPlay';
 import { FRESH_UI, lineCardOf, quizMeets } from '@/utils/reelsQuiz';
 import { coverFrame, lineFontSize, lyricFontSize, asChosen, newWordIds, songTitleOnly, videoBand, type Rect } from '@/utils/reelsView';
 import { wordRows, type WordRow } from '@/utils/reelsWords';
+import { lineBreakdown } from '@/utils/lineBreakdown';
 import { wordEnding } from '@/utils/songEndings';
 import { pieceGrammar } from '@/utils/reelsGrammar';
 import { phraseTranslation } from '@/utils/reelsPhrases';
@@ -55,6 +57,7 @@ import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 import { useAlive } from './useAlive';
 import { useClipPlayer } from './useClipPlayer';
+import { useReelsCues } from './useReelsCues';
 import { useReelsFeed } from './useReelsFeed';
 import { useReelsWords } from './useReelsWords';
 import { useSongTiming } from './useSongTiming';
@@ -135,11 +138,12 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const [scrollY] = useState(() => new Animated.Value(0));
   const timing = useSongTiming(songs);
   const words = useReelsWords({ songs, boot, alive, reduced, showToast });
+  const cues = useReelsCues(boot.cues);
   const feed = useReelsFeed({ songs, boot, timing, words });
   // A clip goes round while nothing else is asked of the learner; under Reduce Motion it plays once.
   const loop = !reduced && focused && picked === null && sheet === null && grammarId === null;
   const video = useClipPlayer({ player, initialVideoId, feed, timing, alive, reduced, loop, showToast, onClipEnd: () => void actions.current?.clipEnded(), onUnfit: () => readCard(feed.indexNow()) });
-  const { knowledge, meets, mine, pulse } = words;
+  const { knowledge, meets, recognised, mine, pulse } = words;
   const { cards, index, ui } = feed;
   const { userPaused, revealed, failed } = video;
 
@@ -214,6 +218,12 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     video.setUserPaused(false);
     video.startPlay(i, true);
     readCard(i);
+    const line = feed.cardAt(i)?.line;
+    cues.show(feed.cardAt(i), {
+      hasWord: !!line?.pieces.some((p) => p.kind === 'word' && p.wordId != null),
+      hasNew: !!line && newWordIds(line, words.knownNow()).length > 0,
+      ending: () => (line ? plainEnding(lineBreakdown(line.pieces, boot.lesson, phraseTranslation(line, boot.translations.get(feed.songOf(i)?.slug ?? '')?.lines))) : null),
+    });
     feed.appendIfNeeded(i);
   };
 
@@ -282,6 +292,11 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     return receipts;
   };
 
+  /** One word, by a double tap or from its panel. */
+  const saveOne = async (wordId: number, label: string) => {
+    if (await saveWithToast([wordId], label)) cues.done('save');
+  };
+
   const nextActions: Actions = {
     clipEnded: async () => {
       const card = feed.cardAt(feed.indexNow());
@@ -302,12 +317,14 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
         void AccessibilityInfo.announceForAccessibility('Right');
         if (result.first) {
+          if (card.answerPiece.wordId != null) words.markAsked(card.answerPiece.wordId, true);
           const mem = words.memoryOf(card);
           void words.award(quizMeets(card, result.ui, words.knownNow(), { skip: mem.savedHere, done: mem.met }), mem);
         }
       } else {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
         void AccessibilityInfo.announceForAccessibility('Not that one');
+        if (result.first && card.answerPiece.wordId != null) words.markAsked(card.answerPiece.wordId, false);
         // the clip once more: the right word lights up as it is sung
         if (card.kind === 'hear') replay();
       }
@@ -316,6 +333,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       const i = feed.indexNow();
       const piece = feed.cardAt(i)?.line.pieces[tap.index];
       if (!piece) return;
+      cues.done('tap');
       const wordId = piece.wordId;
       const record: TapRecord = { card: i, piece: tap.index, at: Date.now() };
       const kind = classifyTap(lastTap.current, record);
@@ -332,7 +350,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       if (kind === 'double' && isNew) {
         setPicked(null);
         void measureTap(tap).then((anchor) => flyWord(piece.surface, anchor));
-        void saveWithToast([wordId], 'Saved');
+        void saveOne(wordId, 'Saved');
         return;
       }
       const was = pickedNow.current;
@@ -397,9 +415,13 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     },
     breakdown: () => {
       closeWord();
+      cues.done('breakdown');
       setSheet('breakdown');
     },
-    replay,
+    replay: () => {
+      cues.done('replay');
+      replay();
+    },
   };
   useEffect(() => {
     actions.current = nextActions;
@@ -415,6 +437,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     onPrevious: () => actions.current?.previous(),
     onSaveAll: () => actions.current?.saveAll(),
     onBreakdown: () => actions.current?.breakdown(),
+    onReplay: () => actions.current?.replay(),
     onChoose: (choice: number) => actions.current?.choose(choice),
   }));
 
@@ -548,7 +571,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const pool = useMemo(() => poolWords(boot.phrases, knowledge, words.savedFromView), [boot.phrases, knowledge, words.savedFromView]);
   const songTitles = useMemo(() => Object.fromEntries(songs.map((s) => [s.slug, songTitleOnly(s.artist, s.title)])), [songs]);
   // The Words sheet and the rail's badge are one list: My words that occur in the songs.
-  const rows = useMemo(() => wordRows(pool, mine, songTitles, meets), [pool, mine, songTitles, meets]);
+  const rows = useMemo(() => wordRows(pool, mine, songTitles, meets, recognised), [pool, mine, songTitles, meets, recognised]);
   const current = cards[index];
   const currentSong = current ? feed.songBySlug.get(current.slug) : undefined;
   const currentOpen = !!current && (current.type === 'line' || (!!ui.get(current)?.open && answering !== current));
@@ -626,6 +649,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         onPrevious={stable.onPrevious}
         onSaveAll={stable.onSaveAll}
         onBreakdown={stable.onBreakdown}
+        onReplay={stable.onReplay}
+        cue={here && cues.shown?.card === item ? cues.shown.cue : null}
         ui={ui.get(item) ?? FRESH_UI}
         opened={opened}
         pips={saved && answerId != null ? (meets.get(answerId) ?? 0) : null}
@@ -702,7 +727,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         onScroll={onScroll}
         scrollEventThrottle={1}
         data={cards}
-        extraData={{ index, footage, clipShown, clipsFailed, knowledge, furigana, answering, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, meets, pulse, insets, picked, panelHeight }}
+        extraData={{ index, footage, clipShown, clipsFailed, knowledge, furigana, answering, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, meets, pulse, insets, picked, panelHeight, cue: cues.shown }}
         keyExtractor={(_, i) => String(i)}
         renderItem={renderItem}
         pagingEnabled
@@ -765,13 +790,14 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           onGrammar={setGrammarId}
           knowledge={knowledgeOf(knowledge, pickedId)}
           pips={meets.get(pickedId) ?? 0}
+          recognised={recognised.has(pickedId)}
           pulse={pulse.has(pickedId)}
           reduceMotion={reduced}
           bottomInset={insets.bottom}
           onHeight={setPanelHeight}
           saveName={destination.name}
           onChooseList={() => setSheet('saveTo')}
-          onSave={() => void saveWithToast([pickedId], destination.name ? `Saved to ${destination.name}` : 'Saved')}
+          onSave={() => void saveOne(pickedId, destination.name ? `Saved to ${destination.name}` : 'Saved')}
           onHear={() => hearWord(picked.pieceIndex)}
           onCopy={() => void copyText(pickedPiece.surface, showToast)}
           onKnow={() => markKnown(pickedId)}

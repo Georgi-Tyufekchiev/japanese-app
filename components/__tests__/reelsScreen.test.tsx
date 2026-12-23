@@ -45,7 +45,7 @@ jest.mock('@/services/db/songs', () => ({
 jest.mock('@/services/db/practiceLog', () => ({ recordSongAnswer: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), setWordKnown: jest.fn() }));
-jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn(), getReelsTranslation: jest.fn(), setReelsTranslation: jest.fn(), getSongSaveTo: jest.fn(async () => 'song'), setSongSaveTo: jest.fn(async () => undefined) }));
+jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn(), getReelsTranslation: jest.fn(), setReelsTranslation: jest.fn(), getReelsCues: jest.fn(), setReelsCues: jest.fn(), getSongSaveTo: jest.fn(async () => 'song'), setSongSaveTo: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/queries', () => ({ getCustomList: jest.fn(async () => null), getCustomLists: jest.fn(async () => []), createCustomList: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 
@@ -54,10 +54,12 @@ const myWords = jest.requireMock('@/services/db/myWords') as Record<'myWordIdsAm
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
 const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'getMeets' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'setSongOffsetMarks' | 'getRecentKeys' | 'getGroupSeen' | 'getWordQuiz' | 'markGroupsSeen' | 'recordWordQuiz' | 'setRecentKeys', jest.Mock>;
 const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'setWordKnown', jest.Mock>;
-const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana' | 'getReelsTranslation' | 'setReelsTranslation', jest.Mock>;
+const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana' | 'getReelsTranslation' | 'setReelsTranslation' | 'getReelsCues' | 'setReelsCues', jest.Mock>;
 const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
 const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock; speakAutomatically: jest.Mock; stopSpeaking: jest.Mock; isSpeaking: jest.Mock };
 const injectJavaScript = (globalThis as unknown as { __webViewInject: jest.Mock }).__webViewInject;
+
+const reelsCues = jest.requireActual('@/utils/reelsCues') as typeof import('@/utils/reelsCues');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -194,6 +196,8 @@ beforeEach(() => {
   deviceState.setReelsFurigana.mockResolvedValue(undefined);
   deviceState.getReelsTranslation.mockResolvedValue(true);
   deviceState.setReelsTranslation.mockResolvedValue(undefined);
+  deviceState.getReelsCues.mockResolvedValue(null);
+  deviceState.setReelsCues.mockResolvedValue(undefined);
   translations.getSongTranslation.mockReset().mockResolvedValue(null);
   const knowledge = new Map<number, string>([
     [1, 'new'],
@@ -361,7 +365,7 @@ describe('Reels screen', () => {
     await wait(OPEN_MS);
     expect(texts(root)).toContain('Saved');
     expect(texts(root)).not.toContain('Save');
-    expect(all(root, (n) => n.props.accessibilityLabel === '1 of 3 meetings').length).toBeGreaterThan(0);
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Met 1 of 3 times').length).toBeGreaterThan(0);
   });
 
   it('Save all saves every new word of the line and says Saved all; tapping again takes them back', async () => {
@@ -938,6 +942,41 @@ describe('Reels quiz cards', () => {
     expect(withVermilion(root)).toBe(0);
   });
 
+  const glowing = (pips: TestInstance) => all({ container: pips }, (n) => flat(n).shadowOpacity === 0.9).length > 0;
+
+  it('a question answered right at the first try makes a saved word "Recognised", heard only "Met"', async () => {
+    const { card, at, mountRoot } = await onQuiz(VIDEO, bigIds.map((id) => [id, 'learning']));
+    const root = await mountRoot();
+    await scrollTo(root, at);
+    await pickRight(root, card);
+    await flush();
+    // the card itself says how often it was met, nothing about the answer (docs/songs.md 11.10)
+    expect(texts(root)).toContain('Met');
+    expect(texts(root)).not.toContain('Recognised');
+    await press(root, `Words, ${new Set(bigIds).size} saved`);
+    expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').endsWith('times, recognised')).length).toBeGreaterThan(0);
+    expect(occurrences(root, 'Recognised')).toBe(1);
+  });
+
+  it('a first pick that misses is not "Recognised", even right on the retry, and an earlier one is taken back', async () => {
+    const { card, at, mountRoot } = await onQuiz(VIDEO);
+    setKnowledge(bigIds.map((id) => [id, 'learning']));
+    songs.getWordQuiz.mockResolvedValue(new Map([[card.answerPiece.wordId as number, { result: 'right', at: 1 }]]));
+    const root = await mountRoot();
+    const words = `Words, ${new Set(bigIds).size} saved`;
+    await press(root, words);
+    expect(occurrences(root, 'Recognised')).toBe(1);
+    await press(root, 'Close');
+    await wait(300);
+    const where = dataOf(root).findIndex((c) => c.type !== 'line' && c.answerPiece.wordId === card.answerPiece.wordId);
+    const again = dataOf(root)[where >= 0 ? where : at] as QuizCard;
+    await scrollTo(root, dataOf(root).indexOf(again));
+    await act(async () => choiceNamed(root, meaning(wrongOnes(again, meaning)[0])).props.onClick(CLICK));
+    await pickRight(root, again);
+    await press(root, words);
+    expect(occurrences(root, 'Recognised')).toBe(again.answerPiece.wordId === card.answerPiece.wordId ? 0 : 1);
+  });
+
   it('a right answer on a saved word fills one pip, pulses when the third fills, and the clip end does not count it again', async () => {
     const { song, card, at, mountRoot } = await onQuiz(VIDEO, bigIds.map((id) => [id, 'learning']));
     const id = card.answerPiece.wordId as number;
@@ -949,9 +988,9 @@ describe('Reels quiz cards', () => {
     await flush();
     expect(songs.bumpMeet).toHaveBeenCalledTimes(1);
     expect(songs.bumpMeet).toHaveBeenCalledWith(id);
-    const pips = all(root, (n) => n.props.accessibilityLabel === '3 of 3 meetings');
+    const pips = all(root, (n) => n.props.accessibilityLabel === 'Met 3 of 3 times');
     expect(pips.length).toBeGreaterThan(0);
-    expect(flat(pips[0]).shadowOpacity).toBe(0.9); // the pulse
+    expect(glowing(pips[0])).toBe(true); // the pulse
     // the clip played to its end on the same card: no second pip
     const clip = reelClip(song.lines, card.line.i, 0, pieceChars(card.line.pieces));
     expect(clip).not.toBeNull();
@@ -971,9 +1010,9 @@ describe('Reels quiz cards', () => {
     await scrollTo(root, at);
     await pickRight(root, card);
     await flush();
-    const pips = all(root, (n) => n.props.accessibilityLabel === '3 of 3 meetings');
+    const pips = all(root, (n) => n.props.accessibilityLabel === 'Met 3 of 3 times');
     expect(pips.length).toBeGreaterThan(0);
-    expect(flat(pips[0]).shadowOpacity).toBeUndefined();
+    expect(glowing(pips[0])).toBe(false);
   });
 
   it('a right retry on a saved word gives no pip', async () => {
@@ -1049,7 +1088,7 @@ describe('Reels Remember cards', () => {
     expect(texts(root)).toContain('What does this mean?');
     expect(texts(root)).not.toContain('Remember this word?');
     expect(choicesOf(root)).toHaveLength(3);
-    expect(all(root, (n) => n.props.accessibilityLabel === '1 of 3 meetings').length).toBeGreaterThan(0);
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Met 1 of 3 times').length).toBeGreaterThan(0);
     for (const label of ['Show meaning', 'Got it', 'Not yet', 'Next']) expect(hasButton(root, label)).toBe(false);
     // a quiz's rail: Replay
     expect(hasButton(root, 'Breakdown')).toBe(false);
@@ -1140,12 +1179,106 @@ describe('Reels card memory', () => {
   });
 });
 
+describe('the first-time cues (docs/songs.md 13.10)', () => {
+  const stored = (over: object = {}) => JSON.stringify({ tap: 0, save: 0, breakdown: 0, replay: 0, ...over });
+  const CUES = ['Tap a word', 'Tap twice to save', 'Hear it again'];
+  const cueOf = (root: { container: TestInstance }) => CUES.filter((c) => texts(root).includes(c));
+  const last = () => JSON.parse(String(deviceState.setReelsCues.mock.calls.at(-1)?.[0]));
+
+  it('a new learner: tap a word, then save one, each gone once done and kept on the phone', async () => {
+    songImport.loadReelSong.mockResolvedValue(bigSong(VIDEO));
+    const known = setKnowledge([]);
+    const root = await mount({ songId: 1 });
+    expect(cueOf(root)).toEqual(['Tap a word']);
+    expect(last()).toMatchObject({ tap: 1 });
+    const first = dataOf(root)[0].line.pieces[0];
+    await act(async () => word(root, `${first.surface}, ${gloss(first.gloss)}`).props.onClick(CLICK));
+    expect(cueOf(root)).toEqual([]);
+    expect(last()).toMatchObject({ tap: 3, save: 0 });
+    await wait(OPEN_MS);
+    expect(texts(root)).toContain('Save');
+
+    songs.saveSongWord.mockImplementation(async (s: { wordId: number }) => {
+      known.set(s.wordId, 'learning');
+      return { songId: 1, wordId: s.wordId, listId: 7, addedToMyWords: true, addedToList: true, savedLineKey: 'k' };
+    });
+    await scrollTo(root, 1);
+    expect(cueOf(root)).toEqual(['Tap twice to save']);
+    const next = dataOf(root)[1].line.pieces[0];
+    const label = `${next.surface}, ${gloss(next.gloss)}`;
+    now += 1000;
+    await act(async () => word(root, label).props.onClick(CLICK));
+    // the first of the two taps moves nothing: the cue is still there
+    expect(cueOf(root)).toEqual(['Tap twice to save']);
+    now += 100;
+    await act(async () => word(root, label).props.onClick(CLICK));
+    await wait(OPEN_MS);
+    expect(songs.saveSongWord).toHaveBeenCalledTimes(1);
+    expect(texts(root)).toContain('Undo');
+    expect(cueOf(root)).toEqual([]);
+    expect(last()).toMatchObject({ save: 3 });
+  });
+
+  it('a save that fails leaves the cue to come back', async () => {
+    deviceState.getReelsCues.mockResolvedValue(stored({ tap: 3 }));
+    songs.saveSongWord.mockRejectedValue(new Error('db'));
+    const root = await mount({ songId: 1 });
+    if (dataOf(root)[0].line.i !== 0) throw new Error('the first card is not the first line');
+    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
+    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
+    await wait(OPEN_MS);
+    expect(texts(root)).toContain('Could not save');
+    expect(last()).toMatchObject({ save: 1 });
+  });
+
+  it('Hear it again plays the line and is gone', async () => {
+    deviceState.getReelsCues.mockResolvedValue(stored({ tap: 3, save: 3 }));
+    const root = await mount({ songId: 1 });
+    await act(async () => web(root).props.onLoadEnd());
+    injectJavaScript.mockClear();
+    await press(root, 'Hear it again');
+    expect(sent().some((c) => c.includes('.seek('))).toBe(true);
+    expect(cueOf(root)).toEqual([]);
+    expect(last()).toMatchObject({ replay: 3 });
+  });
+
+  it('an ending of the line opens the Breakdown, and is gone; a line without one claims nothing', async () => {
+    const said = (root: { container: TestInstance }) => all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Breakdown:'));
+    deviceState.getReelsCues.mockResolvedValue(stored({ tap: 3, save: 3, replay: 3 }));
+    expect(said(await mount({ songId: 1 }))).toHaveLength(0);
+    jest.spyOn(reelsCues, 'plainEnding').mockReturnValue({ name: '〜たい', meaning: 'I want to …' });
+    const root = await mount({ songId: 1 });
+    await press(root, 'Breakdown: 〜たい, I want to …');
+    expect(hasButton(root, 'Copy the line')).toBe(true);
+    expect(said(root)).toHaveLength(0);
+    expect(last()).toMatchObject({ breakdown: 3 });
+  });
+
+  it('never on a question, and none for someone who has saved words from songs', async () => {
+    songImport.loadReelSong.mockResolvedValue(bigSong(VIDEO));
+    setKnowledge([]);
+    const root = await mount({ songId: 1 });
+    const at = dataOf(root).findIndex((c) => c.type === 'quiz');
+    expect(at).toBeGreaterThan(0);
+    await scrollTo(root, at);
+    expect(cueOf(root)).toEqual([]);
+    setKnowledge(bigIds.map((id) => [id, 'learning']));
+    expect(cueOf(await mount({ songId: 1 }))).toEqual([]);
+  });
+
+  it('a phone that cannot read or keep them still plays', async () => {
+    deviceState.getReelsCues.mockRejectedValue(new Error('db'));
+    deviceState.setReelsCues.mockRejectedValue(new Error('db'));
+    expect(texts(await mount({ songId: 1 }))).toContain('ほし');
+  });
+});
+
 describe('Reels Words sheet', () => {
   it('lists My words in the songs with furigana, the meaning, the song, the pips, play and remove; the badge matches', async () => {
     const root = await mount({ songId: 1 });
     await press(root, 'Words, 1 saved');
     expect(texts(root)).toEqual(expect.arrayContaining(['My words (1)', 'ひかり', 'light', 'Night']));
-    expect(all(root, (n) => n.props.accessibilityLabel === '1 of 3 meetings').length).toBe(1);
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Met 1 of 3 times').length).toBe(1);
     expect(hasButton(root, 'Play the line of ひかり')).toBe(true);
     expect(hasButton(root, 'Remove ひかり from My words')).toBe(true);
   });

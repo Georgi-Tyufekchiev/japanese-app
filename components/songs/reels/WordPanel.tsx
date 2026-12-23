@@ -28,6 +28,8 @@ interface WordPanelProps {
   knowledge: WordKnowledge;
   /** How often the saved word has been met again, 0..3. */
   pips: number;
+  /** Its last question was answered right at the first try. */
+  recognised: boolean;
   /** The three pips just filled: they pulse. */
   pulse?: boolean;
   reduceMotion: boolean;
@@ -50,7 +52,7 @@ interface WordPanelProps {
  * and another word of the line can be tapped while it is open. A particle or an ending has its meaning and its grammar instead
  * of Save; a sung sound the dictionary does not have says so.
  */
-export function WordPanel({ piece, chosen, onChoose, knowledgeOf, ending, grammar, onGrammar, saveName, onChooseList, knowledge, pips, pulse, reduceMotion, bottomInset, onHeight, onSave, onHear, onCopy, onKnow, onClose }: WordPanelProps) {
+export function WordPanel({ piece, chosen, onChoose, knowledgeOf, ending, grammar, onGrammar, saveName, onChooseList, knowledge, pips, recognised, pulse, reduceMotion, bottomInset, onHeight, onSave, onHear, onCopy, onKnow, onClose }: WordPanelProps) {
   const [slide] = useState(() => new Animated.Value(reduceMotion ? 0 : 1));
   useEffect(() => {
     const animation = Animated.timing(slide, { toValue: 0, duration: reduceMotion ? 0 : ENTER_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
@@ -119,7 +121,7 @@ export function WordPanel({ piece, chosen, onChoose, knowledgeOf, ending, gramma
           <ChevronRight size={IconSize.sm} color={grammar.isNew ? R.amberText : R.indigoText} />
         </Pressable>
       ) : null}
-      {isWord && saved ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} /> : null}
+      {isWord && saved ? <Pips count={pips} recognised={recognised} pulse={pulse} reduceMotion={reduceMotion} /> : null}
       {isWord ? <View style={styles.actions}>
         {unsaid ? (
           <>

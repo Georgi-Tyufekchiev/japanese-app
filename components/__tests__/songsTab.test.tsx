@@ -62,7 +62,7 @@ jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), songsWithGaps: jest.fn(() => Promise.resolve(new Set())), getSongTranslation: jest.fn() }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
 jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn(), listTranslationOptions: jest.fn(), pasteTranslationForSong: jest.fn() }));
-jest.mock('@/services/songBatch', () => ({ ...jest.requireActual('@/services/songBatch'), findTranslations: jest.fn() }));
+jest.mock('@/services/songBatch', () => ({ ...jest.requireActual('@/services/songBatch'), findTranslations: jest.fn(), addSongs: jest.fn() }));
 jest.mock('@/services/songStarter', () => ({ loadStarter: jest.fn(), correctStarterNames: jest.fn(() => Promise.resolve()) }));
 
 const songsDb = jest.requireMock('@/services/db/songs') as { listSongs: jest.Mock };
@@ -70,7 +70,7 @@ const imports = jest.requireMock('@/services/db/songImport') as { loadReelSong: 
 const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
 const states = jest.requireMock('@/services/db/wordStates') as { getWordKnowledge: jest.Mock };
 const stored = jest.requireMock('@/services/db/songTranslations') as Record<'songsWithTranslation' | 'songsWithMachineTranslation', jest.Mock>;
-const batch = jest.requireMock('@/services/songBatch') as { findTranslations: jest.Mock };
+const batch = jest.requireMock('@/services/songBatch') as { findTranslations: jest.Mock; addSongs: jest.Mock };
 const starterModule = jest.requireMock('@/services/songStarter') as { loadStarter: jest.Mock };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -155,6 +155,7 @@ beforeEach(() => {
   stored.songsWithTranslation.mockReset().mockResolvedValue(new Set());
   stored.songsWithMachineTranslation.mockReset().mockResolvedValue(new Set());
   batch.findTranslations.mockReset();
+  batch.addSongs.mockReset();
   starterModule.loadStarter.mockReset().mockReturnValue(starter);
 });
 
@@ -227,15 +228,38 @@ describe('Songs tab', () => {
     expect(texts(root)).not.toContain('Alpha');
   });
 
-  it('Reels with no songs: one line and a button to the Library', async () => {
+  it('Reels with no songs: one line, the albums at hand and a way to one song', async () => {
     songsDb.listSongs.mockResolvedValue([]);
     const root = await mount();
     expect(texts(root)).toContain('No songs yet');
     expect(find(root, 'Play reels')).toHaveLength(0);
-    await press(root, 'Add songs');
+    await press(root, 'Add a song');
+    expect(mockPush).toHaveBeenLastCalledWith('/songs/add');
+    await press(root, 'Add albums');
+    expect(button(root, 'Reels').props.accessibilityState).toEqual({ checked: true }); // no trip to the Library
+    expect(texts(root)).toEqual(expect.arrayContaining(['Invented Album', 'Alpha']));
+  });
+
+  it('the first songs arrive while the albums are open: the sheet stays and says how it went, over the songs', async () => {
+    songsDb.listSongs.mockResolvedValue([]);
+    batch.addSongs.mockImplementation(async () => {
+      songsDb.listSongs.mockResolvedValue([song({ lrclibId: 101, title: 'Alpha' })]);
+      return { added: 1, noLyrics: 0, failed: 0, withTranslation: 0, busy: false, offline: false, cancelled: false, songIds: [1] };
+    });
+    const root = await mount();
+    await press(root, 'Add albums');
+    await press(root, 'Add 1 song');
     await settle();
-    expect(button(root, 'Library').props.accessibilityState).toEqual({ checked: true });
-    expect(texts(root)).toContain('Add a song');
+    await settle();
+    expect(texts(root)).toEqual(expect.arrayContaining(['Added 1 song', 'Play reels']));
+  });
+
+  it('Reels with no songs and no album list: a song can still be added', async () => {
+    songsDb.listSongs.mockResolvedValue([]);
+    starterModule.loadStarter.mockReturnValue({ version: 1, albums: [] });
+    const root = await mount();
+    expect(find(root, 'Add albums')).toHaveLength(0);
+    expect(find(root, 'Add a song')).toHaveLength(1);
   });
 
   it('Gap game: Play opens the full-screen route with the song and level', async () => {

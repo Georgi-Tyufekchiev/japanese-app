@@ -1,13 +1,15 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Play } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { Play, Plus } from 'lucide-react-native';
+import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
 import { SquishPressable } from '@/components/Motion';
 import { FindTranslations, useFindTranslations } from '@/components/songs/FindTranslations';
 import { SongLead } from '@/components/songs/SongLead';
 import { SongSections } from '@/components/songs/SongSections';
+import { StarterPanel } from '@/components/songs/StarterPanel';
 import { Gradient } from '@/components/songs/reels/Gradient';
 import { R } from '@/components/songs/reels/palette';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
@@ -15,7 +17,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { loadReelSong } from '@/services/db/songImport';
 import { listSongs, type Song } from '@/services/db/songs';
-import { correctStarterNames } from '@/services/songStarter';
+import { correctStarterNames, loadStarter } from '@/services/songStarter';
 import { songTitleOnly } from '@/utils/reelsView';
 
 /** How many of the songs' words are in My words ("saved"); null when the lines could not be read. */
@@ -32,12 +34,21 @@ async function countSavedWords(songs: readonly Song[]): Promise<number | null> {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The Reels part of the Songs tab (docs/songs.md 15): Play reels (all songs mixed), then each song's own reels. */
-export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
+export function ReelsHome() {
   const router = useRouter();
   const { colors } = useTheme();
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [albumsOpen, setAlbumsOpen] = useState(false);
+  const starter = useMemo(() => {
+    try {
+      return loadStarter();
+    } catch {
+      return { version: 1, albums: [] };
+    }
+  }, []);
+  const addedIds = useMemo(() => new Set((songs ?? []).map((s) => s.lrclibId)), [songs]);
   const finder = useFindTranslations();
   const refreshTranslated = finder.refresh;
 
@@ -79,12 +90,24 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
     );
   }
 
+  // Over both: the first songs arrive while it is still open, and it says how that went.
+  const albums = (
+    <BottomSheet visible={albumsOpen} title="Add albums" onClose={() => setAlbumsOpen(false)}>
+      {albumsOpen ? <StarterPanel list={starter} addedLrclibIds={addedIds} onChanged={() => load()} onClose={() => setAlbumsOpen(false)} /> : null}
+    </BottomSheet>
+  );
+
   if (songs.length === 0) {
+    const hasAlbums = starter.albums.length > 0;
     return (
-      <View style={styles.center}>
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>No songs yet</Text>
-        <FilledButton label="Add songs" onPress={onAddSongs} />
-      </View>
+      <>
+        <View style={styles.center}>
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>No songs yet</Text>
+          {hasAlbums ? <FilledButton label="Add albums" onPress={() => setAlbumsOpen(true)} /> : null}
+          <FilledButton label="Add a song" icon={Plus} variant={hasAlbums ? 'outline' : undefined} onPress={() => router.push('/songs/add')} />
+        </View>
+        {albums}
+      </>
     );
   }
 
@@ -130,36 +153,39 @@ export function ReelsHome({ onAddSongs }: { onAddSongs: () => void }) {
   );
 
   return (
-    <SongSections
-      songs={songs}
-      idOf={(song) => song.id}
-      header={header}
-      renderSong={(song, { n, underHeader }) => {
-        const title = songTitleOnly(song.artist, song.title);
-        const facts = [underHeader ? null : song.artist || null, song.videoId ? null : 'No video'].filter((fact) => fact !== null);
-        return (
-          <Pressable
-            onPress={() => router.push({ pathname: '/reels', params: { songId: String(song.id) } })}
-            accessibilityRole="button"
-            accessibilityLabel={[title, song.artist, song.videoId ? null : 'No video'].filter(Boolean).join(', ')}
-            accessibilityHint="Plays this song’s reels"
-            style={({ pressed }) => [styles.row, { borderBottomColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
-          >
-            <SongLead n={n} videoId={song.videoId} colors={colors} />
-            <View style={styles.rowText}>
-              <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
-                {title}
-              </Text>
-              {facts.length > 0 ? (
-                <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {facts.join(' · ')}
+    <>
+      <SongSections
+        songs={songs}
+        idOf={(song) => song.id}
+        header={header}
+        renderSong={(song, { n, underHeader }) => {
+          const title = songTitleOnly(song.artist, song.title);
+          const facts = [underHeader ? null : song.artist || null, song.videoId ? null : 'No video'].filter((fact) => fact !== null);
+          return (
+            <Pressable
+              onPress={() => router.push({ pathname: '/reels', params: { songId: String(song.id) } })}
+              accessibilityRole="button"
+              accessibilityLabel={[title, song.artist, song.videoId ? null : 'No video'].filter(Boolean).join(', ')}
+              accessibilityHint="Plays this song’s reels"
+              style={({ pressed }) => [styles.row, { borderBottomColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            >
+              <SongLead n={n} videoId={song.videoId} colors={colors} />
+              <View style={styles.rowText}>
+                <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
+                  {title}
                 </Text>
-              ) : null}
-            </View>
-          </Pressable>
-        );
-      }}
-    />
+                {facts.length > 0 ? (
+                  <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>
+                    {facts.join(' · ')}
+                  </Text>
+                ) : null}
+              </View>
+            </Pressable>
+          );
+        }}
+      />
+      {albums}
+    </>
   );
 }
 
