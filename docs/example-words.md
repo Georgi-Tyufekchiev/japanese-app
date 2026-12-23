@@ -153,12 +153,14 @@ published no lists since 2010.
   the kanji-based estimate stays in `jlpt`.
 - **The meaning cell (23 December 2026):** a kana-only row goes to the entry whose meaning the third cell names, among every entry read
   so (かぎ "key" is 鍵, not かぎ "hook"; コート "coat, tennis court" is both). Without a match the older rule above holds.
-- **Reviewed rows** (`scripts/etl/data/tanosReviewed.json`): the 64 rows the meaning rule changed were read one by one against
-  JMdict, and the file decides them, each with its reason. The list's English comes from an old dictionary that merged words spelt
-  alike, so its second meanings are mostly rare look-alikes (ファン "fun", カード "curd"): those get no level, and stay searchable. A row
-  that spells two words (いい / よい, より / ほう, キロ / キログラム) keeps both. Particles get none (と, し). `db:build` writes any other row the rule
-  changes to `.etl-cache/tanos-decisions.json`: read it, add it to the file, build again. `validate.js` prints `review:` lines for the
-  everyday N5 words.
+- **Reviewed rows** (`scripts/etl/data/tanosReviewed.json`): the 64 rows the meaning rule changed, and five the lists misspell (uncle's
+  kanji on おじいさん), were read one by one against the lists and JMdict; the file decides them, each with its reason. The list's
+  English comes from an old dictionary that merged words spelt alike, so its second meanings are mostly rare look-alikes (ファン
+  "fun", カード "curd"): those get no level, and stay searchable. A row that spells two words (いい / よい, より / ほう, キロ / キログラム)
+  keeps both. と and し get none. `db:build` writes any other row the meaning changes to `.etl-cache/tanos-decisions.json`: read
+  it, add it to the file, build again. `validate.js` prints `review:` lines for the everyday N5 words.
+- **する verbs and rare words (23 December 2026):** a row like さんぽする takes the noun 散歩 (勉強, 掃除, 練習 and コピー were N3 for want of
+  it). An entry that is not common and never used takes nothing from a row an everyday entry matches (妻 "gable", the novel 坊っちゃん).
 - **Tests**: `scripts/etl/__tests__/tanos.test.js` (small HTML fixture: link row, `見る  観る`, `・する`, an empty kanji
   cell, a homograph matched to both entries).
 

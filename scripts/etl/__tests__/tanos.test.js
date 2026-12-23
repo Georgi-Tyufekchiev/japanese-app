@@ -271,6 +271,39 @@ describeIfBuilt('the five kana rows against the words of dict.db', () => {
 
 const REVIEWED = require('../data/tanosReviewed.json');
 
+describe('rows the dictionary spells another way', () => {
+  const words = [
+    sensed(40, '散歩', 'さんぽ', ['walk', 'stroll'], { usage: 248 }),
+    sensed(41, 'コピー', 'コピー', ['copy'], { usage: 28 }),
+    sensed(42, '愛する', 'あいする', ['to love'], { usage: 100 }),
+    sensed(43, '愛', 'あい', ['love'], { usage: 200 }),
+    sensed(44, 'する', 'する', ['to do'], { usage: 9000 }),
+    sensed(45, '妻', 'つま', ['wife'], { usage: 286 }),
+    sensed(46, '妻', 'つま', ['gable'], { common: false }),
+    sensed(47, '都', 'と', ['metropolis'], { common: false, usage: 2 }),
+    sensed(48, '次', 'つぎ', ['next'], { usage: 50 }),
+    sensed(49, '次', 'つぎ', ['patch'], { common: false, usage: 3 }),
+  ];
+  const run = (rows) => {
+    const { levels, decisions } = vocabLevels({ 5: page(rows) }, words);
+    expect(decisions).toEqual([]);
+    return [...levels.keys()].sort();
+  };
+
+  it('finds the noun of a する verb, and leaves a verb of its own and する itself', () => {
+    expect(run(row('散歩', 'さんぽする', 'to stroll'))).toEqual([40]);
+    expect(run(row('', 'コピーする', 'to copy'))).toEqual([41]);
+    expect(run(row('愛する', 'あいする', 'to love'))).toEqual([42]);
+    expect(run(row('', 'する', 'to do'))).toEqual([44]);
+  });
+
+  it('gives nothing to an unused word spelt like an everyday one, and keeps one that is used or alone', () => {
+    expect(run(row('妻', 'つま', 'my wife'))).toEqual([45]);
+    expect(run(row('次', 'つぎ', 'next'))).toEqual([48, 49]);
+    expect(run(row('都', 'と', 'metropolitan'))).toEqual([47]);
+  });
+});
+
 describe('the reviewed rows', () => {
   const review = (kana, meaning, entries) => ({ level: 5, kana: [kana], meaning, entries, why: 'x' });
 
@@ -287,11 +320,13 @@ describe('the reviewed rows', () => {
     expect(matched).toBe(0);
   });
 
-  it('hold only for their own level, spelling and meaning, never for a row with kanji', () => {
+  it('hold only for their own level, kanji, kana and meaning', () => {
     const mine = [review('かぎ', 'key', [2])];
     const run = (pages) => vocabLevels(pages, HOMOGRAPHS, mine);
     expect([...run({ 4: page(row('', 'かぎ', 'key')) }).levels.keys()]).toEqual([1]);
     expect([...run({ 5: page(row('', 'かぎ', 'lock')) }).levels.keys()]).toEqual([1]);
+    const withKanji = [{ ...review('かぎ', 'key', [2]), kanji: ['鍵'] }];
+    expect([...vocabLevels({ 5: page(row('鍵', 'かぎ', 'key')) }, HOMOGRAPHS, withKanji).levels.keys()]).toEqual([2]);
     const other = run({ 5: page(row('鍵', 'かぎ', 'key')) });
     expect([...other.levels.keys()]).toEqual([1]);
     expect(other.staleReviews).toEqual(mine);
@@ -308,7 +343,7 @@ describeIfBuilt('tanosReviewed.json over the words of dict.db', () => {
   beforeAll(() => {
     words = dictWords();
     const pages = {};
-    for (const r of REVIEWED) pages[r.level] = (pages[r.level] ?? '') + row('', r.kana.join('/'), r.meaning);
+    for (const r of REVIEWED) pages[r.level] = (pages[r.level] ?? '') + row((r.kanji ?? []).join('/'), r.kana.join('/'), r.meaning);
     for (const level of Object.keys(pages)) pages[level] = page(pages[level]);
     const result = vocabLevels(pages, words, REVIEWED);
     expect(result.decisions).toEqual([]);
@@ -317,13 +352,12 @@ describeIfBuilt('tanosReviewed.json over the words of dict.db', () => {
   }, 60000);
 
   it('names each row once, with a reason, and only entries read as the row says', () => {
-    expect(new Set(REVIEWED.map((r) => JSON.stringify([r.level, r.kana, r.meaning]))).size).toBe(REVIEWED.length);
-    // A list spelling JMdict keeps under another one: グランド is グラウンド, ボール (bowl) is ボウル.
+    expect(new Set(REVIEWED.map((r) => JSON.stringify([r.level, r.kanji, r.kana, r.meaning]))).size).toBe(REVIEWED.length);
     for (const r of REVIEWED) {
       expect(r.why).toBeTruthy();
       for (const entry of r.entries) {
         const forms = words.filter((w) => w.entSeq === entry).flatMap((w) => w.forms);
-        expect([r.kana, entry, r.kana.some((k) => forms.includes(k))]).toEqual([r.kana, entry, true]);
+        expect([r.kana, entry, r.kana.some((k) => forms.includes(k) || forms.includes(k.replace(/と$/, '')))]).toEqual([r.kana, entry, true]);
       }
     }
   });
@@ -331,7 +365,12 @@ describeIfBuilt('tanosReviewed.json over the words of dict.db', () => {
   it.each([
     ['いい', 282069099, 5],
     ['良い', 160582000, 5],
-    ['あの (that)', 100042099, 5],
+    ['お祖父さん', 100232000, 5],
+    ['おじさん', 226149099, 5],
+    ['誰か', 141684000, 5],
+    ['ゆっくり', 101305099, 5],
+    ['真ん中', 160435000, 4],
+    ['ああ (ah)', 156544099, 4],
     ['より', 101319099, 5],
     ['方', 151693000, 5],
     ['キロ', 104261099, 5],
@@ -368,7 +407,7 @@ describeIfBuilt('tanosReviewed.json over the words of dict.db', () => {
 
 describe('the N5 words to review after a build', () => {
   const { levelWarnings, validateDictionaryFile } = require('../validate');
-  const MUST = [126049000, 137561000, 159735000, 120761000, 120759000, 282069099, 160582000, 100042099, 101319099, 104261099, 123741000, 147641000, 160726000];
+  const MUST = [126049000, 137561000, 159735000, 120761000, 120759000, 282069099, 160582000, 100042099, 101319099, 104261099, 123741000, 147641000, 160726000, 151267000, 130362000, 226149099];
   const MUST_NOT = [163296099, 213826099, 254618099];
   const run = (levels) => {
     const { DatabaseSync } = require('node:sqlite');

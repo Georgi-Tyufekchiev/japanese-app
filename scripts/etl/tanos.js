@@ -169,7 +169,25 @@ function matchRowEntries(row, index) {
     const meant = meantEntries(row, index);
     if (meant.size > 0) return withNames(row, index, meant);
   }
-  return oldRowEntries(row, index);
+  return spelledEntries(row, index);
+}
+
+/** The entries of a row by its spellings alone. */
+function spelledEntries(row, index) {
+  const found = oldRowEntries(row, index);
+  if (found.size > 0) return withoutRare(index, found);
+  // A noun listed as its する verb (さんぽする, コピーする): the dictionary has the noun.
+  const noun = { ...row, kanji: row.kanji.map(dropSuru), kana: row.kana.map(dropSuru) };
+  return noun.kana.join() === row.kana.join() ? found : withoutRare(index, oldRowEntries(noun, index));
+}
+
+const dropSuru = (spelling) => spelling.replace(/(.)する$/u, '$1');
+
+/** Entries spelt the same as an everyday one and never used (妻 "gable" beside 妻 "wife") take nothing from its row. */
+function withoutRare(index, found) {
+  const standing = [...found.keys()].map((entry) => entryStanding(index, entry));
+  if (!standing.some((e) => e.common)) return found;
+  return new Map(standing.filter((e) => e.common || e.usage > 0).map((e) => [e.entry, found.get(e.entry)]));
 }
 
 /** The entries of a kana row, each with its words spelt as the row spells them. */
@@ -178,9 +196,9 @@ function withNames(row, index, entries) {
   return new Map([...entries].map((entry) => [entry, new Set((index.entryWords.get(entry) ?? []).filter(spells).map((w) => w.id))]));
 }
 
-const rowKey = (level, row) => JSON.stringify([Number(level), row.kana, row.meaning]);
+const rowKey = (level, row) => JSON.stringify([Number(level), row.kanji ?? [], row.kana, row.meaning]);
 
-/** `matchRowEntries` without the row's meaning: what a row with kanji gets, and what `decisions` compares against. */
+/** The first match by spelling, before a する is dropped and the rare entries are left out (`spelledEntries`). */
 function oldRowEntries(row, index) {
   const kana = row.kana;
   const found = new Map(); // entry -> Set of named word ids
@@ -242,9 +260,9 @@ function levelledWords(index, entry, named) {
  * higher number). Returns { levels: Map<ent_seq, level>, wordLevels: Map<word id, level>, rows, matched,
  * perLevel: { level: { rows, matched } }, decisions, staleReviews }; `wordLevels` is what a word is given.
  *
- * `reviewed` (`data/tanosReviewed.json`) says what a kana row stands for where a person has read it; it goes before every
- * rule, and `entries: []` gives nothing a level. `decisions` lists the other kana rows whose meaning picked other entries
- * than the old rule, for review before a build ships; `staleReviews` the reviewed rows that no page has any more.
+ * `reviewed` (`data/tanosReviewed.json`) says what a row stands for where it has been read (`kanji` when the row has any); it goes
+ * before every rule, and `entries: []` gives nothing a level. `decisions` lists the other kana rows whose meaning picked other entries
+ * than their spelling, for review before a build ships; `staleReviews` the reviewed rows that no page has any more.
  */
 function vocabLevels(pages, words, reviewed = []) {
   const reviews = new Map(reviewed.map((r) => [rowKey(r.level, r), r]));
@@ -261,7 +279,7 @@ function vocabLevels(pages, words, reviewed = []) {
     for (const row of parseTanosVocab(html)) {
       rows += 1;
       perLevel[level].rows += 1;
-      const review = row.kanji.length === 0 ? reviews.get(rowKey(level, row)) : undefined;
+      const review = reviews.get(rowKey(level, row));
       if (review) {
         stale.delete(rowKey(level, row));
         const gone = review.entries.filter((entry) => !index.entryWords.has(entry));
@@ -270,7 +288,7 @@ function vocabLevels(pages, words, reviewed = []) {
       const entries = review ? withNames(row, index, review.entries) : matchRowEntries(row, index);
       if (row.kanji.length === 0 && !review) {
         const sorted = (map) => [...map.keys()].sort((a, b) => a - b);
-        const [from, to] = [sorted(oldRowEntries(row, index)), sorted(entries)];
+        const [from, to] = [sorted(spelledEntries(row, index)), sorted(entries)];
         if (from.join() !== to.join()) {
           const decision = { level: Number(level), kana: row.kana, meaning: row.meaning, from, to };
           decisions.set(JSON.stringify(decision), decision);
