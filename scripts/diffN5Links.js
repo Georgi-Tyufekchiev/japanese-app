@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 
 // Sentence-link checks that can indicate a wrong example or a misleading word boundary.
-const HIGH_RISK = new Set(['link-surface-missing', 'link-kanji-foreign', 'link-sense', 'link-inside-word', 'reviewed-wrong']);
+const HIGH_RISK = new Set(['link-surface-missing', 'link-kanji-foreign', 'link-sense', 'link-inside-word', 'link-read-otherwise', 'reviewed-wrong']);
 const key = (f) => JSON.stringify([f.reason, f.wordId, f.sentenceId, f.surface]);
 
 function parseReport(file) {

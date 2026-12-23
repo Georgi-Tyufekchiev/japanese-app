@@ -7,7 +7,7 @@
 
 const { stems, plain } = require('./text');
 
-const CHECKS = ['n5-homograph', 'n5-register', 'n5-no-example', 'link-surface-missing', 'link-kanji-foreign', 'link-sense', 'link-inside-word', 'reviewed-wrong'];
+const CHECKS = ['n5-homograph', 'n5-register', 'n5-no-example', 'link-surface-missing', 'link-kanji-foreign', 'link-sense', 'link-inside-word', 'link-read-otherwise', 'reviewed-wrong'];
 /** The checks about a word, not a link: their verdicts are in reviewedWords.json, since reviewed.json is imported by the app. */
 const WORD_CHECKS = new Set(['n5-homograph', 'n5-register', 'n5-no-example']);
 const VERDICTS = new Set(['wrong', 'variant', 'unresolved']);
@@ -16,6 +16,15 @@ const ODD_REGISTER = new Set(['arch', 'obs', 'obsc', 'rare', 'sl', 'net-sl', 'm-
 /** "Far more used": this many times the word's usage, and at least this many uses. */
 const USAGE_RATIO = 5;
 const USAGE_FLOOR = 20;
+/** How far a longer word may start before a surface with kanji, and end after it. */
+const READ_BEFORE = 5;
+const READ_AFTER = 6;
+/** The surface with one of these after it says nothing about how the surface is read (今日は, 外に). */
+const PARTICLES = ['は', 'に', 'で', 'の'];
+/** First kana of a reading -> its voiced and half-voiced forms (rendaku). */
+const VOICED = Object.fromEntries(
+  [...'かきくけこさしすせそたちつてとはひふへほ'].map((k, i) => [k, ['がぎぐげござじずぜぞだぢづでどばびぶべぼ'[i], ...('はひふへほ'.includes(k) ? ['ぱぴぷぺぽ'['はひふへほ'.indexOf(k)]] : [])]]),
+);
 
 const KANA = /^[ぁ-ゖァ-ヺー]+$/;
 
@@ -23,6 +32,7 @@ const entryOf = (id) => Math.floor(id / 100);
 const kanjiOf = (text) => text.match(/[一-龯]/g) ?? [];
 const glossesOf = (word) => word.senses.flatMap((s) => s.glosses);
 const byNumber = (a, b) => a - b;
+const hiragana = (text) => text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 96));
 
 function parseReviewed(list) {
   if (!Array.isArray(list)) throw new Error('reviewed list: not an array');
@@ -193,6 +203,60 @@ function checkInside(word, link, kana, longest) {
   return finding('link-inside-word', word, link, sortAlternatives([...around.values()].map(([w]) => w)), `the surface only stands inside ${texts.join(', ')}`);
 }
 
+/** Spellings with kanji of every word, indexed once: text -> words. */
+function writtenWords(db, words) {
+  const found = new Map();
+  for (const { form, word_id: id } of db.prepare('SELECT form, word_id FROM word_forms ORDER BY word_id, form').all()) {
+    const word = words.get(id);
+    if (!word || !/[一-龯々]/.test(form)) continue;
+    if (!found.has(form)) found.set(form, []);
+    found.get(form).push(word);
+  }
+  return found;
+}
+
+/** The ways the linked reading can sound inside a longer word. */
+function soundsOf(word, surface) {
+  let reading = hiragana(word.reading);
+  if (surface !== word.word) {
+    // An inflected surface: without the okurigana the word and its reading share.
+    let shared = 0;
+    while (shared < Math.min(word.word.length, reading.length) && /[ぁ-ん]/.test(word.word.at(-1 - shared)) && word.word.at(-1 - shared) === reading.at(-1 - shared)) shared += 1;
+    reading = reading.slice(0, reading.length - shared) || reading;
+  }
+  const sounds = [reading, ...(VOICED[reading[0]] ?? []).map((first) => first + reading.slice(1))];
+  return [...sounds, ...sounds.filter((s) => s.length > 1 && /[ちつくき]$/.test(s)).map((s) => `${s.slice(0, -1)}っ`)];
+}
+
+/** A surface with kanji that only stands inside longer words read without the linked reading (南 in 南下). */
+function checkReading(word, link, written) {
+  const { surface, japanese } = link;
+  if (kanjiOf(surface).length === 0) return null;
+  const sounds = soundsOf(word, surface);
+  const around = new Map();
+  const named = new Set();
+  for (let at = japanese.indexOf(surface); at >= 0; at = japanese.indexOf(surface, at + 1)) {
+    const after = at + surface.length;
+    let covered = false;
+    for (let start = Math.max(0, at - READ_BEFORE); start <= at; start += 1) {
+      for (let end = after; end <= Math.min(japanese.length, after + READ_AFTER); end += 1) {
+        const text = japanese.slice(start, end);
+        if (text === surface || PARTICLES.some((p) => text === surface + p)) continue;
+        const others = (written.get(text) ?? []).filter((w) => entryOf(w.id) !== entryOf(word.id));
+        if (others.length === 0 || others.some((w) => sounds.some((s) => hiragana(w.reading).includes(s)))) continue;
+        covered = true;
+        for (const w of others) {
+          around.set(w.id, w);
+          named.add(`${text} (${w.reading})`);
+        }
+      }
+    }
+    if (!covered) return null;
+  }
+  if (around.size === 0) return null;
+  return finding('link-read-otherwise', word, link, sortAlternatives([...around.values()]), `the surface only stands inside ${[...named].sort().join(', ')}`);
+}
+
 const compare = (a, b) =>
   byNumber(CHECKS.indexOf(a.reason), CHECKS.indexOf(b.reason)) || a.wordId - b.wordId || (a.sentenceId ?? 0) - (b.sentenceId ?? 0) || (a.surface ?? '').localeCompare(b.surface ?? '', 'ja');
 
@@ -230,6 +294,7 @@ function audit(db, reviewed = [], reviewedWords = []) {
   const spellings = new Map();
   const kana = kanaWords(allWords);
   const longest = Math.max(0, ...[...kana.keys()].map((text) => text.length));
+  const written = writtenWords(db, words);
   for (const link of links) {
     const word = words.get(link.word_id);
     let own = spellings.get(word.id);
@@ -241,6 +306,7 @@ function audit(db, reviewed = [], reviewedWords = []) {
     add(checkKanji(word, link, own, maps, entryForms, allWords));
     add(checkSense(word, link, maps));
     add(checkInside(word, link, kana, longest));
+    add(checkReading(word, link, written));
   }
 
   // Confirmed pairs are looked up directly, so they stay checked when the word leaves N5 or no check finds them.

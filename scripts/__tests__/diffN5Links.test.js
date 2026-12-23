@@ -20,9 +20,10 @@ describe('diffN5Links', () => {
       finding({ reason: 'n5-register', sentenceId: 13 }),
       finding({ sentenceId: 14, status: 'fine' }),
       finding({ sentenceId: 15, reason: 'reviewed-wrong', status: 'wrong' }),
+      finding({ reason: 'link-read-otherwise', sentenceId: 16 }),
     ] };
     expect(diffReports(old, current).map(({ reason, sentenceId }) => [reason, sentenceId])).toEqual([
-      ['link-kanji-foreign', 12], ['link-sense', 11], ['reviewed-wrong', 15],
+      ['link-kanji-foreign', 12], ['link-read-otherwise', 16], ['link-sense', 11], ['reviewed-wrong', 15],
     ]);
   });
 
