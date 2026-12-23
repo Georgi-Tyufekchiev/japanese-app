@@ -41,4 +41,22 @@ jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
     mockDb = { getAllAsync: () => Promise.reject(new Error('closed')) };
     expect((await getWordCosts([you])).size).toBe(0);
   });
+
+  it('the grammar of a lesson in the songs: only from songs broken down by this version', async () => {
+    const songs = require('../songs');
+    const { currentDictVersion } = require('../songImport');
+    const { getSongPatternLines } = require('../songPatternLines');
+    const piece = (surface, wordId, patterns) => ({ surface, reading: null, kind: wordId ? 'word' : 'grammar', wordId, gloss: 'g', furigana: [{ text: surface, reading: null }], ...(patterns ? { patterns } : {}) });
+    const pieces = [piece('世界', await idOf('世界', 'せかい')), piece('も', null, ['mo-also']), piece('未来', await idOf('未来', 'みらい'))];
+    const lines = JSON.stringify([{ i: 0, tMs: 1000, text: '世界も未来', jp: true, repeat: 1, firstIndex: 0, pieces }]);
+    const add = (lrclibId, title) => songs.addSong({ lrclibId, artist: 'Invented', title, durationSec: 60, synced: true, lrc: '[00:01.00]世界も未来' }, new Date(2026, 11, 1));
+    expect(await getSongPatternLines(['mo-also'], 1)).toEqual([]);
+    const [now, before] = [await add(1, 'Invented - Now'), await add(2, 'Before')];
+    await songs.setSongLines(now, lines, await currentDictVersion());
+    await songs.setSongLines(before, lines, 'f1|old');
+    const got = await getSongPatternLines(['mo-also', 'wa-topic'], 1);
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ slug: String(now), title: 'Now', line: 0, patternId: 'mo-also', english: null });
+    expect(await getSongPatternLines([], 1)).toEqual([]);
+  });
 });

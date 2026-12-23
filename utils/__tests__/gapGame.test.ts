@@ -568,7 +568,7 @@ test('mixTypes: the right count, deterministic, never the same type 3 times in a
   expect(a).toHaveLength(60);
   expect(a).toEqual(mixTypes(60, 'seed-a'));
   for (let n = 2; n < a.length; n++) expect(a[n] === a[n - 1] && a[n] === a[n - 2]).toBe(false);
-  expect([...new Set(a)].sort()).toEqual(['listen', 'meaning', 'read']);
+  expect([...new Set(a)].sort()).toEqual(['listen', 'read']);
   expect(a).not.toEqual(mixTypes(60, 'seed-b'));
 });
 
@@ -586,10 +586,8 @@ test('mixTypes: many seeds never break the 3-in-a-row rule; it rotates more ofte
   expect(same / steps).toBeLessThan(0.34);
 });
 
-test('mixTypes: an allowed list limits the types (no video: Read and Meaning), the rule still holds', () => {
-  const t = mixTypes(30, 1, ['read', 'meaning']);
-  expect(t.every((x) => x === 'read' || x === 'meaning')).toBe(true);
-  for (let n = 2; n < t.length; n++) expect(t[n] === t[n - 1] && t[n] === t[n - 2]).toBe(false);
+test('mixTypes: an allowed list limits the types (no video: only Read)', () => {
+  expect(new Set(mixTypes(30, 1, ['read']))).toEqual(new Set(['read']));
   expect(mixTypes(0, 1)).toEqual([]);
   expect(mixTypes(3, 1, ['listen'])).toEqual(['listen', 'listen', 'listen']);
 });

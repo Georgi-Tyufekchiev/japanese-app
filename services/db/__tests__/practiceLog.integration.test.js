@@ -64,6 +64,19 @@ jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
     await expect(answer('reading', null, true, at(10))).rejects.toThrow(/word or a kanji/);
   });
 
+  it('a word answered in a song makes a study day, and is no miss of Practice (docs/songs.md 13.7)', async () => {
+    const today = require('../today');
+    await practiceLog.recordSongAnswer(7, false, at(10));
+    await practiceLog.recordSongAnswer(8, true, at(10, 13));
+    expect(await today.getStudyDays()).toEqual(['2026-11-10']);
+    expect(await practiceLog.getPracticeAnswersToday(at(10, 18))).toBe(2);
+    expect(await practiceLog.getPracticeMisses(at(11))).toEqual({ reading: [], listening: [], cloze: [], compounds: [] });
+    expect((await practiceLog.getPracticeLog()).map((p) => [p.format, p.wordId, p.correct])).toEqual([
+      ['song', 7, false],
+      ['song', 8, true],
+    ]);
+  });
+
   describe('grammar answers (docs/grammar-drill.md)', () => {
     const grammar = (patternId, correct, now) => practiceLog.recordPracticeAnswer({ format: 'grammar', wordId: null, patternId, correct }, now);
 
@@ -195,5 +208,30 @@ describe('migration 23 -> 24: practice_log takes grammar answers', () => {
     db.prepare("INSERT INTO practice_log (format, pattern_id, correct, answered_at) VALUES ('grammar', 'ga-subject', 1, 'x')").run();
     expect(db.prepare("SELECT id FROM practice_log WHERE format = 'grammar'").get().id).toBe(10);
     expect(() => db.prepare("INSERT INTO practice_log (format, correct, answered_at) VALUES ('grammar', 1, 'x')").run()).toThrow(/CHECK/);
+  });
+});
+
+describe('migration 24 -> 25: practice_log takes song answers', () => {
+  it('keeps every row, its id, its pattern and the indexes', () => {
+    const { DatabaseSync } = require('node:sqlite');
+    const { USER_MIGRATIONS } = require('../userSchema');
+    const db = new DatabaseSync(':memory:');
+    for (const sql of USER_MIGRATIONS.slice(0, 24)) db.exec(sql);
+    const insert = db.prepare('INSERT INTO practice_log (id, format, word_id, kanji_id, pattern_id, correct, answered_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    const rows = [
+      [3, 'reading', 100, null, null, 0, '2026-11-20T09:00:00.000Z'],
+      [8, 'grammar', null, null, 'ga-subject', 1, '2026-11-21T09:00:00.000Z'],
+    ];
+    for (const r of rows) insert.run(...r);
+    expect(() => insert.run(9, 'song', 100, null, null, 1, 'x')).toThrow(/CHECK/);
+
+    db.exec(USER_MIGRATIONS[24]);
+
+    const read = db.prepare('SELECT id, format, word_id, kanji_id, pattern_id, correct, answered_at FROM practice_log ORDER BY id').all();
+    expect(read.map((r) => Object.values(r))).toEqual(rows);
+    const indexes = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'practice_log' ORDER BY name").all();
+    expect(indexes.map((i) => i.name)).toEqual(['idx_practice_log_pattern', 'idx_practice_log_time', 'idx_practice_log_word']);
+    db.prepare("INSERT INTO practice_log (format, word_id, correct, answered_at) VALUES ('song', 100, 1, 'x')").run();
+    expect(db.prepare("SELECT id FROM practice_log WHERE format = 'song'").get().id).toBe(9);
   });
 });

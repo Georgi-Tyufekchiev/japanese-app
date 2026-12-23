@@ -221,6 +221,9 @@ count for the streak, the journey and Today's "practised" line like the others. 
 (required on grammar rows, left out of every other entry, so their JSON is unchanged); the sync key appends it only when
 set, so existing keys are unchanged.
 
+Migration 24 → 25 and backup v18 add format `'song'`: words answered in Reels and the gap game (docs/songs.md 13.7). They count for
+the streak, the journey and "practised"; `getPracticeMisses` leaves them out.
+
 - **Never moves FSRS**, boxes or Tricky kanji (those read `review_log` only). Stats and the optimizer ignore it.
   Flashcard and E→J answers stay in `review_log` (`practice = 1`), never here, so nothing counts twice.
 - **Backup v16** (`backupFormat.ts`, `backup.ts`): `practiceLog: { format, literal: string | null, wordId: number |

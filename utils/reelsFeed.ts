@@ -565,7 +565,8 @@ function pastLesson(line: FeedLine, lesson: number | null): boolean {
   return line.pieces.some((p) => (p.patterns ?? []).some((id) => (getPattern(id)?.mnn ?? Infinity) > lesson));
 }
 
-function costOf(line: FeedLine, knowledge: Knowledge, reach: Reach): number {
+/** How far a line is from the learner (`lineCost`); one without its translation comes after the others. */
+export function costOf(line: FeedLine, knowledge: Knowledge, reach: Reach): number {
   const words = line.pieces.filter((p) => pieceState(p, knowledge) === 'barred').map((p) => p.wordId as number);
   return lineCost(words, reach.costs, pastLesson(line, reach.lesson)) + (line.bare ? BARE_COST : 0);
 }

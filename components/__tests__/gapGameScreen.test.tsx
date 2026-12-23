@@ -31,6 +31,7 @@ jest.mock('@/services/db/songs', () => ({
   setSongOffset: jest.fn(),
   setSongOffsetMarks: jest.fn(),
 }));
+jest.mock('@/services/db/practiceLog', () => ({ recordSongAnswer: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
@@ -60,6 +61,7 @@ const songsDb = jest.requireMock('@/services/db/songs') as Record<
 const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
 const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
 const wordStates = jest.requireMock('@/services/db/wordStates') as { getWordKnowledge: jest.Mock };
+const practiceLog = jest.requireMock('@/services/db/practiceLog') as { recordSongAnswer: jest.Mock };
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<string, jest.Mock>;
 const sfx = jest.requireMock('@/services/sfx') as Record<'playHit' | 'playMiss' | 'playClear' | 'playTick' | 'playEcho', jest.Mock>;
 const injectJavaScript = (globalThis as unknown as { __webViewInject: jest.Mock }).__webViewInject;
@@ -145,6 +147,7 @@ afterEach(async () => {
   await act(async () => roots.splice(0).forEach((r) => r.unmount()));
 });
 beforeEach(() => {
+  practiceLog.recordSongAnswer.mockClear();
   jest.restoreAllMocks();
   (jest.requireActual('react-native') as typeof import('react-native')).AccessibilityInfo.isReduceMotionEnabled = jest.fn(() => Promise.resolve(false));
   now = 1_000_000;
@@ -280,6 +283,8 @@ describe('Gap game in text mode', () => {
     await press(root, 'あおぞら');
     expect(sfx.playHit).toHaveBeenCalledTimes(1);
     expect(scoreOf(root)).toBeGreaterThan(0);
+    // the day counts for the streak
+    expect(practiceLog.recordSongAnswer.mock.calls.map((c) => c[1])).toEqual([true]);
     // the buttons show right for a moment, then the word card
     now += 1000;
     await wait(420);
@@ -319,6 +324,7 @@ describe('Gap game in text mode', () => {
     await wait(40);
     await press(root, 'Skip line');
     expect(find(root, 'Next line').length).toBe(1);
+    expect(practiceLog.recordSongAnswer).not.toHaveBeenCalled(); // let go is not answered
     await press(root, 'Back to songs');
     expect(texts(root)).toContain('Gap game');
     expect(find(root, 'Play').length).toBe(1);
@@ -346,7 +352,7 @@ describe('Gap game with a video', () => {
   const startAsking = (first: GapType) => {
     now = 1_000_000;
     for (;;) {
-      const [a, b] = mixTypes(3, now, ['read', 'meaning', 'listen']);
+      const [a, b] = mixTypes(3, now, ['read', 'listen']);
       if (a === first && b !== 'listen') return;
       now += 1;
     }

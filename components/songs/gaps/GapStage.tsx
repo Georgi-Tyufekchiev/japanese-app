@@ -72,8 +72,8 @@ export function GapStage({ round, hasVideo, fever, furigana, sweep, flash, shake
               <Text style={styles.typeLabel}>{TASK_LABEL[task.kind]}</Text>
             </View>
           ) : mixType ? (
-            <View style={[styles.typeTag, mixType === 'listen' && styles.typeListen, mixType === 'meaning' && styles.typeMeaning]}>
-              <Text style={[styles.typeLabel, mixType === 'listen' && styles.typeListenLabel, mixType === 'meaning' && styles.typeMeaningLabel]}>{GAP_LABEL[mixType]}</Text>
+            <View style={[styles.typeTag, mixType === 'listen' && styles.typeListen]}>
+              <Text style={[styles.typeLabel, mixType === 'listen' && styles.typeListenLabel]}>{GAP_LABEL[mixType]}</Text>
             </View>
           ) : null}
           {yourTurn ? (
@@ -179,9 +179,6 @@ const styles = StyleSheet.create({
   typeListen: {
     backgroundColor: R.indigoSoft,
   },
-  typeMeaning: {
-    backgroundColor: R.amberSoft,
-  },
   typeLabel: {
     fontFamily: Fonts.uiBold,
     fontSize: Type.xs,
@@ -189,9 +186,6 @@ const styles = StyleSheet.create({
   },
   typeListenLabel: {
     color: R.indigoText,
-  },
-  typeMeaningLabel: {
-    color: R.amberText,
   },
   turn: {
     paddingHorizontal: Spacing.sm,

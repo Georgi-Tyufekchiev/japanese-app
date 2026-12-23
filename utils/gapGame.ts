@@ -452,17 +452,16 @@ export function isNewBest(score: number, previousBest?: number | null): boolean 
 
 // ---- Mix mode: which type each gap line asks ----
 
-export type GapType = 'read' | 'meaning' | 'listen';
-export const MIX_TYPES: readonly GapType[] = ['read', 'meaning', 'listen'];
+export type GapType = 'read' | 'listen';
+/** Not Meaning: what one word means is what Reels ask (docs/songs.md 13.8). */
+export const MIX_TYPES: readonly GapType[] = ['read', 'listen'];
 
 /**
- * `count` types for Mix mode, in order, from `allowed` (default Read / Meaning / Listen; without a video pass
- * ['read', 'meaning']). Seeded; it rotates (the same type again is less likely than a change) and never gives the same
+ * `count` types for Mix mode, in order, from `allowed` (default Read / Listen; without a video pass ['read']). Seeded; it rotates (the same type again is less likely than a change) and never gives the same
  * type 3 times in a row.
  */
 export function mixTypes(count: number, seed: Seed, allowed?: readonly GapType[] | null): GapType[] {
-  let types = (allowed && allowed.length ? allowed : MIX_TYPES).filter((t) => MIX_TYPES.includes(t));
-  if (!types.length) types = MIX_TYPES.slice();
+  const types = allowed && allowed.length ? allowed : MIX_TYPES;
   const rand = rng(`mix:${seed}`);
   const out: GapType[] = [];
   for (let n = 0; n < count; n++) {

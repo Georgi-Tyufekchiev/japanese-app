@@ -70,7 +70,7 @@ Consolidated on 18 November 2026; versions and next steps brought up to date on 
   no learner data (`restoreWouldWipe`).
 - **The breakdown and the sentence card**, with spoken forms and card rules for spoken lines (`breakdown.md` 1–4, 7.4,
   7.5).
-- **Data and devices**: backup v17 (lesson notes from v15, `lesson-and-speaking.md` 2.3), Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
+- **Data and devices**: backup v18 (lesson notes from v15, `lesson-and-speaking.md` 2.3), Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
   widgets (`widgets.md`); Pencil detection and text from photos (item 16); the link with Onigi Reader over home Wi-Fi;
   daily results stored and synced.
 - **Streamlining** (KanjiApp 2.17.0, built 23 November 2026; the learner's decisions of 22 November): the queues are
@@ -99,7 +99,7 @@ Consolidated on 18 November 2026; versions and next steps brought up to date on 
   `MaxScale` and the type-scale guard, `Section`, VoiceOver fixes, Today and Review rebuilt around one question each, the
   JLPT rings and box ladder on the Kanji tab, sentence-case section titles, no combo badge.
 
-**Onigi Reader** (0.16.2, to rebuild; 0.10.0 is the last recorded in use; it reads backup v17, which the link and sync carry):
+**Onigi Reader** (0.16.2, to rebuild; 0.10.0 is the last recorded in use; the link and sync carry backup v18, which only a rebuilt reader reads):
 - **The foundation**: one Chrome extension, the database in an offscreen worker, the security baseline (`pc-reader.md` 6,
   10).
 - **Study**: Today, Practice, Read and watch, Mined lines, Library (Words, Kanji, Grammar, Lists), Stats, Journey, Daily,

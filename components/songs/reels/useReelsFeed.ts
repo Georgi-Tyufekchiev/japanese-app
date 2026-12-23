@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ReelSong } from '@/services/db/songImport';
+import { recordSongAnswer } from '@/services/db/practiceLog';
 import { markGroupsSeen, recordWordQuiz, setRecentKeys } from '@/services/db/songs';
 import type { FeedCard } from '@/utils/reelsFeed';
 import { answerQuiz, FRESH_UI, type CardUi } from '@/utils/reelsQuiz';
@@ -110,6 +111,7 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
       const wordId = card.answerPiece.wordId;
       if (wordId != null) {
         void recordWordQuiz(wordId, result.right, at).catch(() => undefined);
+        void recordSongAnswer(wordId, result.right, new Date(at));
         session.current = recordQuizResult(session.current, wordId, result.right, at);
         if (card.type === 'remember') session.current = markReviewed(session.current, wordId, at);
       }

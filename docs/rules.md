@@ -96,7 +96,7 @@ Sentence breakdown (`app/(tabs)/words/breakdown.tsx`, `services/db/breakdown.ts`
 
 ### 14. Backup
 
-Backup: JSON export/import via the Share Sheet (`backupFiles.ts`, snapshot `backup.ts`), format v17 (v14 `dailyResults`, the daily games' results (`services/db/daily.ts`, no screens); v15 `lessonNotes`, merged in from a partial backup holding only them; v16 `practiceLog`, union-merged in sync, an older Onigi Reader is refused; v17 an optional `patternId` on `practiceLog`, required on grammar rows, the sync key appends it only when set), v1-v16 still import. Restore replaces (but refuses a file with no learner data, such as lesson notes only, when the app has some: `restoreWouldWipe`); Merge a backup file uses the sync rules (`pickAndMergeBackup`). A restore keeps the device's own `speech` / `sync` settings, and after a restore or a merge list words join My words (`addListWordsToMyWordsIn`, `myWord` tombstones respected). The last backup's date is per device (`getLastBackupAt`, user.db `device_state`), never in the synced `ui` area. Safety copies before each sync and restore and once a day (`services/safetyCopies.ts`). `backupRoundTrip.integration.test.js` checks export → restore → export is identical.
+Backup: JSON export/import via the Share Sheet (`backupFiles.ts`, snapshot `backup.ts`), format v18 (v18 `practiceLog` rows of format `song`, docs/songs.md 13.7; v14 `dailyResults`, the daily games' results (`services/db/daily.ts`, no screens); v15 `lessonNotes`, merged in from a partial backup holding only them; v16 `practiceLog`, union-merged in sync, an older Onigi Reader is refused; v17 an optional `patternId` on `practiceLog`, required on grammar rows, the sync key appends it only when set), v1-v16 still import. Restore replaces (but refuses a file with no learner data, such as lesson notes only, when the app has some: `restoreWouldWipe`); Merge a backup file uses the sync rules (`pickAndMergeBackup`). A restore keeps the device's own `speech` / `sync` settings, and after a restore or a merge list words join My words (`addListWordsToMyWordsIn`, `myWord` tombstones respected). The last backup's date is per device (`getLastBackupAt`, user.db `device_state`), never in the synced `ui` area. Safety copies before each sync and restore and once a day (`services/safetyCopies.ts`). `backupRoundTrip.integration.test.js` checks export → restore → export is identical.
 
 ### 15. Known words and saved lines
 
@@ -146,6 +146,8 @@ only for a wrong quiz pick; no coins; word glosses, plus a line's human translat
 
 **Loops** (docs/songs.md 13.5, `utils/reelsLoop.ts`): Reels meet a new word with its meaning, show it again in another line, then ask it;
 a question never asks a word not seen before. Useful words and grammar the learner has had come first (`Reach`).
+**Songs on a lesson page** (docs/songs.md 13.9): a pattern shows only what `utils/clearPatterns.ts` calls clear; add a pattern there
+only after reading its finds over real songs.
 **How the two play screens are divided**: `ReelsPlayer.tsx` and `GapPlay.tsx` hold what a tap does and the drawing; the rest
 is in hooks next to them. Reels: `useReelsFeed` (cards, quiz answers), `useClipPlayer` (the video and its clip), `useReelsWords`
 (knowledge, pips, saving), `useSongTiming` (offsets), loading in `reelsBoot.ts`. Gap game: `useRoundVideo` (the round's commands,

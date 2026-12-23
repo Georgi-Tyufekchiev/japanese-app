@@ -1,12 +1,13 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { BookOpenCheck, Languages, Pencil, ScanText, Shapes, TextCursorInput } from 'lucide-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { ExampleBlock } from '@/components/ExampleBlock';
 import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { ShowAllToggle } from '@/components/lesson/ShowAllToggle';
+import { SongLineRow } from '@/components/lesson/SongLineRow';
 import { StepButton } from '@/components/lesson/StepButton';
 import { FadeIn } from '@/components/Motion';
 import { Section } from '@/components/Section';
@@ -26,6 +27,7 @@ import {
 import { useTheme } from '@/hooks/useTheme';
 import { getLessonLines, getLessonPage, type LessonLine, type LessonPage } from '@/services/db';
 import { getGrammarDrillReady } from '@/services/db/grammarDrill';
+import { getSongPatternLines } from '@/services/db/songPatternLines';
 import { hasNativeInput } from '@/services/nativeInput';
 import type { Word } from '@/types/kanji';
 import { formsCode } from '@/utils/conjugation';
@@ -42,6 +44,7 @@ import {
   type LessonPagePart,
 } from '@/utils/lessonPage';
 import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
+import type { SongPatternLine } from '@/utils/songPatternLines';
 
 const PRESET = COURSE_PRESETS[0];
 
@@ -54,7 +57,7 @@ const PARTS_MAX_WIDTH = 480;
  * link can open one): Grammar (each pattern with its refresher points; a tap opens the refresher), Words (by kind,
  * `lessonWordGroups`, the notes words in their kind with their example line under them; review them), Kanji (the
  * kanji of those words the learner has started, with their writing status; practise them) and Lines (the notes lines,
- * then lines per pattern; loaded after the rest: they take a moment). Words come from the course preset, from the
+ * the lesson's grammar in the learner's songs, then lines per pattern; loaded after the rest: they take a moment). Words come from the course preset, from the
  * learner's lesson notes and from the lesson's list, which is linked when its word table is added from a photo.
  */
 export default function LessonPageScreen() {
@@ -66,6 +69,8 @@ export default function LessonPageScreen() {
   const [page, setPage] = useState<LessonPage | null>(null);
   // The lines take longest (a corpus search per pattern), so the page shows first and they follow.
   const [lineSet, setLineSet] = useState<{ lesson: number; lines: LessonLine[] } | null>(null);
+  // The lesson's grammar in the learner's songs, read when Lines is first open: it takes a moment too.
+  const [songSet, setSongSet] = useState<{ lesson: number; lines: SongPatternLine[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   // Whether the lesson has a grammar drill (Practise grammar), per lesson; unknown until checked.
@@ -125,7 +130,22 @@ export default function LessonPageScreen() {
       active = false;
     };
   }, [valid, hasPage, lesson, lineSet?.lesson]);
-  const linesLoaded = lineSet?.lesson === viewLesson;
+  useEffect(() => {
+    if (!valid || !hasPage || part !== 'lines' || songSet?.lesson === lesson) return;
+    let active = true;
+    getSongPatternLines(
+      lessonPatterns(lesson).map((p) => p.id),
+      lesson,
+    )
+      .catch(() => [])
+      .then((lines) => {
+        if (active) setSongSet({ lesson, lines });
+      });
+    return () => {
+      active = false;
+    };
+  }, [valid, hasPage, part, lesson, songSet?.lesson]);
+  const linesLoaded = lineSet?.lesson === viewLesson && songSet?.lesson === viewLesson;
   // Once per lesson too: whether the drill has anything to ask.
   useEffect(() => {
     if (!valid || drillReady?.lesson === lesson) return;
@@ -405,25 +425,48 @@ export default function LessonPageScreen() {
     </Text>
   );
 
+  const songLines = linesLoaded ? (songSet?.lines ?? []) : [];
+  const allSongs = isOpen('lines:songs', false);
+  const hasNotes = lineGroups[0]?.patternId === null;
+  const inYourSongs =
+    songLines.length > 0 ? (
+      <View style={[styles.lineGroup, hasNotes && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+        <Text style={[styles.lineGroupTitle, { color: colors.text }]}>In your songs</Text>
+        {songLines.slice(0, allSongs ? undefined : LESSON_LINES_SHOWN).map((line, j) => {
+          const row = (
+            <SongLineRow
+              line={line}
+              onPress={() => router.push({ pathname: '/reels', params: { songId: line.slug, line: String(line.line) } })}
+            />
+          );
+          return j < LESSON_LINES_SHOWN ? <View key={line.key}>{row}</View> : <FadeIn key={line.key}>{row}</FadeIn>;
+        })}
+        {songLines.length > LESSON_LINES_SHOWN ? (
+          <ShowAllToggle expanded={allSongs} onToggle={() => toggle('lines:songs', false)} more={`Show all ${songLines.length}`} />
+        ) : null}
+      </View>
+    ) : null;
+
   const lines = !linesLoaded ? (
     <ActivityIndicator color={colors.indigo} style={styles.linesLoading} />
-  ) : lineGroups.length === 0 ? (
+  ) : lineGroups.length === 0 && !inYourSongs ? (
     <Text style={[styles.empty, { color: colors.textSecondary }]}>No lines for this lesson yet.</Text>
   ) : (
     <View>
+      {hasNotes ? null : inYourSongs}
       {lineGroups.map((group, i) => {
         const all = isOpen(`lines:${group.key}`, false);
         const shown: LessonLine[] = all ? group.lines : group.lines.slice(0, LESSON_LINES_SHOWN);
-        return (
+        const block = (
           <View
             key={group.key}
-            style={[styles.lineGroup, i > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+            style={[styles.lineGroup, (i > 0 || (!hasNotes && inYourSongs !== null)) && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
           >
             <Text style={[styles.lineGroupTitle, { color: colors.text }]}>
               {group.patternId === null ? 'From your notes' : patternJapanese(group.patternId)}
             </Text>
             {shown.map((line, j) => {
-              const block = (
+              const row = (
                 <View style={styles.line}>
                   {line.source === 'saved' ? (
                     <Text style={[styles.lineLabel, { color: colors.textSecondary }]}>Your saved line</Text>
@@ -434,9 +477,9 @@ export default function LessonPageScreen() {
               );
               // Lines past the first few fade in as "Show all" opens them (at once with Reduce Motion).
               return j < LESSON_LINES_SHOWN ? (
-                <View key={line.example.breakdown.text}>{block}</View>
+                <View key={line.example.breakdown.text}>{row}</View>
               ) : (
-                <FadeIn key={line.example.breakdown.text}>{block}</FadeIn>
+                <FadeIn key={line.example.breakdown.text}>{row}</FadeIn>
               );
             })}
             {group.lines.length > LESSON_LINES_SHOWN ? (
@@ -447,6 +490,15 @@ export default function LessonPageScreen() {
               />
             ) : null}
           </View>
+        );
+        // The learner's own lines first: the notes', then the songs'.
+        return group.patternId === null ? (
+          <Fragment key={group.key}>
+            {block}
+            {inYourSongs}
+          </Fragment>
+        ) : (
+          block
         );
       })}
     </View>

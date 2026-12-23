@@ -83,6 +83,8 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     expect(again).toMatchObject({ score: 90, result: '{"answer":"明"}', finishedAt: at(3).toISOString() });
     const open = await daily.saveDailyResult({ ...play, game: 'hive', level: 5, score: 4, result: '{"found":["日本","本日"]}', finished: false }, at(3, 13));
     expect(open).toMatchObject({ score: 4, finishedAt: null });
+    // A word answered in Reels.
+    await practiceLog.recordSongAnswer(student.id, true, at(5, 8));
     // Practice answers with no card: a missed reading, a Fill the gap kanji, a compound written kanji by kanji.
     await practiceLog.recordPracticeAnswer({ format: 'reading', wordId: student.id, correct: false }, at(5, 9));
     await practiceLog.recordPracticeAnswer({ format: 'cloze', wordId: student.id, kanjiId: id('学'), correct: true }, at(5, 10));
@@ -184,7 +186,7 @@ jest.mock('expo-file-system', () => ({ File: class {}, Paths: {} }));
     const result = await backup.importUserDataFromJson(JSON.stringify(first));
     expect(result.unknownLiterals).toEqual([]);
     expect(result.unknownWords).toBe(0);
-    expect(result.practiceLog).toBe(5);
+    expect(result.practiceLog).toBe(6);
     const second = await backup.createUserDataSnapshot();
     expect(comparable(second)).toEqual(comparable(first));
 
