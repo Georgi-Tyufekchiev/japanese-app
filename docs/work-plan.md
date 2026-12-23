@@ -275,7 +275,7 @@ In order. Each line names its model and effort.
 - **D4b and D4c** — [Five links checked](n5-link-review.md), three valid and two unresolved. Use `scripts/diffN5Links.js` to compare audit reports after a rebuild.
 - **P1** — All three [reported cases](reels-next.md) have song regression tests. Format 8 refreshes old imports. The owner's next local build needs `npm run tatoeba:link` for link rules 3.
 - **D4b word review** — [27 flags across 26 IDs](n5-word-review.md) checked. Six level questions and two missing examples need source evidence. No level changes.
-- **Next** — [Claude handoff](claude-reels.md). Start Q3 with the quiz and save regression. D5 can proceed independently. [V1, U2 and P2](reels-phone-plan.md) need phone evidence.
+- **Next** — [Claude handoff](claude-reels.md). Q3 has a passing import-to-card test for ambiguous and clear いれたら. Continue with actual feed selection, saving, retry and practice writes. D5 can proceed independently. [V1, U2 and P2](reels-phone-plan.md) need phone evidence.
 - **U3** — Pick one experiment from [the next builds](reels-next.md) after real use on the phone.
 
 ## 4. Not yet checked by hand

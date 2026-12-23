@@ -228,7 +228,7 @@ describeIfBuilt('questions about hard lines', () => {
   const { getWordCosts } = require('../songGlosses');
   const { songPhrases } = require('../../../utils/reelsPhrases');
   const { startSession } = require('../../../utils/reelsSession');
-  const { isRightChoice } = require('../../../utils/reelsQuiz');
+  const { isRightChoice, playable } = require('../../../utils/reelsQuiz');
 
   beforeEach(() => {
     mockDb = createNodeDatabase();
@@ -256,6 +256,29 @@ describeIfBuilt('questions about hard lines', () => {
       }
     }
     expect(asked.length).toBeGreaterThanOrEqual(BASELINE * 0.8);
+  });
+
+  it('only grades いれたら when the imported line settles the meaning', async () => {
+    const lines = ['このままいれたら', 'これをこのままいれたら', '猫がいる', '水を飲む'];
+    getSongLyrics.mockResolvedValue(lyrics({ synced: stamped(lines) }));
+    const song = await songImport.loadReelSong(await songImport.importSong(4242, new Date(2026, 11, 22)));
+    const [open, clear, cat, water] = song.lines;
+    const cardFor = (line) => {
+      const answerPiece = line.pieces.at(-1);
+      return {
+        type: 'quiz', kind: 'meaning', slug: song.slug, line, key: song.slug + ':' + line.i,
+        answerPiece, choices: [cat.pieces[0], answerPiece, water.pieces[0]],
+      };
+    };
+    const ambiguous = cardFor(open);
+    const resolved = cardFor(clear);
+    expect(ambiguous.answerPiece.surface).toBe('いれたら');
+    expect(playable(ambiguous).type).toBe('line');
+    expect(ambiguous.choices.some((choice) => isRightChoice(ambiguous, choice))).toBe(false);
+    expect(resolved.answerPiece).toMatchObject({ surface: 'いれたら', wordId: 146561000 });
+    expect(playable(resolved).type).toBe('quiz');
+    expect(resolved.choices.filter((choice) => isRightChoice(resolved, choice))).toEqual([resolved.answerPiece]);
+    expect(playable({ ...resolved, choices: [ambiguous.answerPiece, ...resolved.choices.slice(1)] }).type).toBe('line');
   });
 
   it.each([5, 6, 7])('refreshes format %i once with corrected words and the learner’s timing', async (format) => {

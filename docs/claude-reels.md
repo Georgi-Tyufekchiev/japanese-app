@@ -19,6 +19,8 @@ Q3 can proceed while the phone and dictionary work wait. D5 may run in parallel 
 
 ## Q3 · Prove what the learner gets asked and saves
 
+**Started.** The import test “only grades いれたら” now covers a deterministic meaning card, including a doubtful distractor and a clear positive control. It constructs the card from imported pieces. Feed selection, explicit saves, retries and practice writes remain to be tested together.
+
 1. Start in `services/db/__tests__/songImport.integration.test.js`. Run the unchanged 40-line fixture and its 20 seeds. Record actual question count, uncertain targets and wrong IDs. Preserve the existing baseline and coverage floor. Add a separate small fixture so the old comparison stays meaningful.
 2. Use このままいる, このままいれたら, これをこのままいれたら, あとは任せた and 雨のあとは晴れ. Include an older format-7 song with manual timing, a new import and one misleading English translation. Use the actual import, gloss fitting and session builders. Check the word panel and choices use the same meaning. The same 後 ID can mean “the rest” or “after”, so assert the displayed text as well as the ID.
 3. In `utils/reelsSession.ts`, `utils/reelsQuiz.ts` and `utils/reelsView.ts`, trace what can become a question, a distractor and a bulk save. Exercise a correct answer, a wrong answer and a retry. Trace the write to `services/db/practiceLog.ts` using its integration tests. If the random feed never picks a target, add a deterministic card test and report coverage separately.
