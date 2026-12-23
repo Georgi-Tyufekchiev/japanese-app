@@ -180,7 +180,9 @@ function countCorpus(text, words, grammarTexts = new Set(), { perEntry = true } 
       if (key && previous && !heldOut) pairs.set(`${previous} ${key}`, (pairs.get(`${previous} ${key}`) ?? 0) + 1);
       previous = key;
       if (parsed.checked) record.checked = true;
-      record.tokens.push({ word, surface: parsed.surface });
+      // `open`: the index names neither reading nor entry, so db:build may settle the word by the English (linkReview.js).
+      const open = parsed.entSeq === null && parsed.reading === null;
+      record.tokens.push({ word, surface: parsed.surface, ...(open ? { open, headword: parsed.headword } : {}) });
     }
     records.push(record);
     i += 1;

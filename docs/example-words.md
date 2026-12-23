@@ -151,6 +151,10 @@ published no lists since 2010.
   the kana-only word of that reading, else the single entry with that form. Every word of a matched entry gets the level;
   a row on two lists takes the easier one. About 99% of the N5–N3 rows match. `vocab_jlpt` is null for words on no list;
   the kanji-based estimate stays in `jlpt`.
+- **The meaning cell (23 December 2026):** a kana-only row goes to the entry whose meaning the third cell names, among every entry read
+  so (かぎ "key" is 鍵, not かぎ "hook"; コート "coat, tennis court" is both). Without a match the older rule above holds. Every row this
+  changes is written to `.etl-cache/tanos-decisions.json` by `db:build`: read it before shipping a rebuilt dictionary.
+  `validate.js` prints `review:` lines for the known N5 homographs; they become failures once the page has confirmed them.
 - **Tests**: `scripts/etl/__tests__/tanos.test.js` (small HTML fixture: link row, `見る  観る`, `・する`, an empty kanji
   cell, a homograph matched to both entries).
 

@@ -259,9 +259,16 @@ In order. Each line names its model and effort.
 
 ### N5 Reels
 
-- **Q1b** — Reels keeps machine English out of word meaning selection. The translation tests check the accepted choice with EN on and off. The two Japanese context errors still need Q1a + Q2a.
-- **Next on main** — [Q1a + Q2a](reels-n5-plan.md) together. The 2.30.0 baseline still graded two incorrect senses in invented lines. Start in `services/db/__tests__/songBreakdown.integration.test.js` and follow the [mistake register](japanese-mistakes.md). Use a strong reasoning model for the word choice and review. A cheaper coding model can build the independent D1 audit.
-- **Handoff** — The initial experiment showed that changing the selected word before grading can repair both answers while keeping questions available. The interrupted implementation is not part of this documentation change. Reproduce the baseline and verify the full path, including practice logging and cached songs. Keep later status updates here.
+- **Q1b** — Reels keeps machine English out of word meaning selection. The translation tests check the accepted choice with EN on and off.
+- **Q1a + Q2a** — Done. The words around いる, かける, かかる and ある say which word they are; a word they leave open is shown but never asked, logged or brought back (docs/songs.md 11.11). お金がいる: "to exist" was marked right → 要る "to be needed". The 40 invented lines over 20 seeds ask no wrong word and more questions than before (80 → 97).
+- **Q2b + Q2c** — Done. あめ, 段々, かぎ, かく, あれ, あと; dates, minutes, 後 / 前 / 目 and how a number and its counter are read. 駅まで十分かかる: "sufficient" → じゅっぷん "ten minutes".
+- **Q2d** — Done. An open word asks "Which word?" in the word panel and saves the one chosen; a double tap opens the panel, Save all leaves it out.
+- **Checked on the learner's songs** — all 6,372 words of the 74 songs before and after: 7 lines changed, none for the worse, 2 words left open. Known and not fixed (cut wrongly by the breakdown itself): このままいれたら, あとは任せた, このままいる.
+- **D1** — Done. `node scripts/auditN5.js` screens the N5 words and their example links read-only (`--full`, `--json`), and keeps the verdicts in `scripts/auditN5/reviewed.json`. The linguistic review found **65 wrong pairs** in the bundled dictionary (コーヒーは|いやな under はい "yes", お風呂は|きれ|い under 切る, 風邪でつらい under からい "spicy"), 46 valid variants and 2 unresolved. Read by hand: about 500 links whose word is written like another or which today's breakdown reads otherwise. The other 7,200 were only screened. The audit exits with 1 until a rebuilt dictionary carries none of the 65. Two causes: the Tanaka index leaves a spelling with two readings open, and the lines linked by the phone's breakdown were linked before its later corrections.
+- **D2** — Code and fixtures done, the dictionary is not rebuilt. A kana row of the N5–N1 lists now goes to the entry its English names (かぎ "key" → 鍵, not "hook"). **Blocker:** the list's real pages have not been read; `db:build` writes every changed row to `.etl-cache/tanos-decisions.json` for that review.
+- **D3** — Code and tests done, not rebuilt. Run over every bundled link it leaves 0 of the 65 wrong pairs and changes no valid variant. The links of the newer lines are made by the phone's corrected breakdown, so `npm run tatoeba:link` has to run once before `npm run db:build`.
+- **Phone checks pending** — `docs/testing-checklist.md`, "Which word?" and a song added before the update.
+- **Next: V1**, on the PC that has `.etl-cache`: `npm run tatoeba:link`, `npm run db:build`, read `.etl-cache/tanos-decisions.json`, `npm run db:diff`, `node scripts/auditN5.js` (exits with 0 when no wrong pair is left), then the evals. First file: `scripts/seed-kanji.js`. U1 can be built meanwhile.
 
 ## 4. Not yet checked by hand
 

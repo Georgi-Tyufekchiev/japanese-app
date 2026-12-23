@@ -4,7 +4,7 @@
  * The links of the Tatoeba lines that have no Tanaka index line (docs/tatoeba.md 8, step T2).
  *
  * `npm run tatoeba:link` (scripts/etl/__eval__/link.tatoeba-link.js) breaks every such line down with the phone's
- * breakdown and writes `.etl-cache/tatoeba/links.jsonl`: one JSON object per line, `{ id, hash, words, unknown }`,
+ * breakdown and writes `.etl-cache/tatoeba/links.jsonl`: one JSON object per line, `{ id, v, hash, words, unknown }`,
  * `words` being [wordId, surface] pairs in text order. `db:build` reads the file back with `loadLinks`, which keeps a
  * link only while its line's text still hashes the same and every word id still exists; the others are skipped and
  * counted, and a missing file means that only index lines are stored. Everything here is pure except `readCandidates`
@@ -14,6 +14,12 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+
+/**
+ * The version of the rules the links are made with (the phone's corrections, `correctedPieces` in services/db/songWords.ts). Bump it
+ * when they change: `db:build` then skips the links made before and asks for `npm run tatoeba:link`.
+ */
+const LINK_RULES = 1;
 
 /** Where the file lives, inside the cache folder. */
 const linksFile = (cacheDir) => path.join(cacheDir, 'tatoeba', 'links.jsonl');
@@ -58,7 +64,7 @@ function linkRecord(id, text, pieces) {
     if (piece.kind === 'word') words.push([piece.match.word.id, piece.text]);
     else if (piece.kind === 'unknown') unknown += 1;
   }
-  return JSON.stringify({ id, hash: lineHash(text), words, unknown });
+  return JSON.stringify({ id, v: LINK_RULES, hash: lineHash(text), words, unknown });
 }
 
 const isLink = (r) =>
@@ -70,7 +76,7 @@ const isLink = (r) =>
   r.words.every((w) => Array.isArray(w) && Number.isSafeInteger(w[0]) && typeof w[1] === 'string') &&
   Number.isSafeInteger(r.unknown);
 
-const emptyStats = () => ({ read: 0, linked: 0, skippedHash: 0, skippedWordId: 0, skippedGone: 0, malformed: 0, missing: false });
+const emptyStats = () => ({ read: 0, linked: 0, skippedHash: 0, skippedWordId: 0, skippedGone: 0, skippedOld: 0, malformed: 0, missing: false });
 
 /**
  * Validates the text of a links.jsonl. `texts` is a Map line id -> the line's current text, `wordIds` a Set (or any
@@ -78,6 +84,7 @@ const emptyStats = () => ({ read: 0, linked: 0, skippedHash: 0, skippedWordId: 0
  * - skippedHash: the text changed since the link was made;
  * - skippedWordId: a word of the link is no longer in the dictionary;
  * - skippedGone: the line no longer exists in the export;
+ * - skippedOld: made by rules of another version (`LINK_RULES`);
  * - malformed: not a link at all (never fatal).
  * A line that appears twice keeps its last record.
  */
@@ -98,7 +105,8 @@ function validateLinks(content, texts, wordIds) {
     }
     stats.read += 1;
     const text = texts.get(record.id);
-    if (text === undefined) stats.skippedGone += 1;
+    if (record.v !== LINK_RULES) stats.skippedOld += 1;
+    else if (text === undefined) stats.skippedGone += 1;
     else if (lineHash(text) !== record.hash) stats.skippedHash += 1;
     else if (record.words.some((w) => !wordIds.has(w[0]))) stats.skippedWordId += 1;
     else links.set(record.id, { words: record.words.map(([wordId, surface]) => ({ wordId, surface })), unknown: record.unknown });
@@ -145,11 +153,13 @@ function describeLinkStats(stats) {
   return (
     `${stats.linked} of ${stats.read} Tatoeba links valid; skipped ${stats.skippedHash} by text hash, ` +
     `${stats.skippedWordId} by word id, ${stats.skippedGone} no longer in the export` +
-    (stats.malformed ? `, ${stats.malformed} unreadable` : '')
+    (stats.malformed ? `, ${stats.malformed} unreadable` : '') +
+    (stats.skippedOld ? `, ${stats.skippedOld} made by older rules (run npm run tatoeba:link)` : '')
   );
 }
 
 module.exports = {
+  LINK_RULES,
   describeLinkStats,
   indexLineIds,
   lineHash,

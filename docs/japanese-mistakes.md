@@ -15,27 +15,52 @@ Baseline `2d1f934`. Both graded errors were reproduced again on `9ddd2f7` (2.30.
 
 | Example | What went wrong | Check this contrast | Evidence |
 |---|---|---|---|
-| お金がいる | Reels awarded credit for animate existence (157798099). The intended verb is 要る (154664000), need. | 猫がいる really does mean a cat exists. Preserve 歩いている. | Graded error, Q2a |
-| 橋をかける | Reels awarded credit for hanging up (120761000). Building a bridge uses 架ける (220896099). | 電話をかける is making a call. 服をかける is hanging clothes. | Graded error, Q2a |
-| 風邪にかかった | The word panel data selected time or money (120759000) instead of catching an illness (160950099). | 時間がかかった took time. | Import error, Q2a |
-| あめが降っている | Candy instead of rain. | あめを食べた is candy. | Import error, Q2b |
-| 段々暗くなった | ギザギザ and notches instead of だんだん and gradually. | Kana だんだん寒くなる worked already. | Import error, Q2b |
-| 今日は一月一日です | いちにち instead of the calendar day ついたち. | 一日中 is all day. | Import error, Q2c |
-| 駅まで十分かかる | Sufficient instead of ten minutes in a journey. | 十分な時間 is enough time. 三分 can also be misread as division into thirds. | Import error, Q2c |
+| お金がいる | Reels awarded credit for animate existence (157798099). The intended verb is 要る (154664000), need. | 猫がいる really does mean a cat exists. Preserve 歩いている. | Graded error, fixed in Q2a |
+| 橋をかける | Reels awarded credit for hanging up (120761000). Building a bridge uses 架ける (220896099). | 電話をかける is making a call. 服をかける is hanging clothes. | Graded error, fixed in Q2a |
+| 風邪にかかった | The word panel data selected time or money (120759000) instead of catching an illness (160950099). | 時間がかかった took time. | Import error, fixed in Q2a |
+| あめが降っている | Candy instead of rain. | あめを食べた is candy. | Import error, fixed in Q2b |
+| 段々暗くなった | ギザギザ and notches instead of だんだん and gradually. | Kana だんだん寒くなる worked already. | Import error, fixed in Q2b |
+| 今日は一月一日です | いちにち instead of the calendar day ついたち. | 一日中 is all day. | Import error, fixed in Q2c |
+| 駅まで十分かかる | Sufficient instead of ten minutes in a journey. | 十分な時間 is enough time. 三分 can also be misread as division into thirds. | Import error, fixed in Q2c |
 
-**Additional review leads** — Test 声をかける (call out to someone), いすにかけてください (take a seat), and context-free いる, かける and かかる. A likely interpretation may be useful for browsing while still unsafe for grading.
+**Found and fixed on the way (Q2a–c)** — Each has its contrast in `services/db/__tests__/songBreakdown.integration.test.js`.
+
+| Example | What went wrong | Check this contrast |
+|---|---|---|
+| 壁に絵をかけた | "Can scratch", and then taken for the set phrase 絵を描く. | 絵をかく is to draw; 頭をかく is to scratch. |
+| 鍵をかける, 声をかける, 迷惑をかける, 塩をかける | All "to hang up". | 服をかける is. |
+| あれは何 | The command "be!" of ある. | 光あれ is that command. |
+| 三分待って, 一分だけ | Trisection; one tenth. | 三分の一 is a third. |
+| 五分後 | 後 read あと. | 雨の後で is あと. |
+| 三回目 | 目 as "eye". | 目を閉じて. |
+| 百回, 八百, 三匹 | ひゃくかい, はちひゃく, さんひき. | 二回, 二百, 二匹 change nothing. |
+| 午前2時 | 時 read とき. | あの時 is とき. |
+
+A word nothing around it settles (いるよ alone, 君とあった日) stays open and is not graded.
 
 ## Dictionary and sentence links
 
 A correct surface spelling can still point to the wrong sense. Compare sentence ID 10901877 (house key) with 103990 (hook), 124379 (become) with 75317 (literary なる), and 100180 (ladder) with 96690 (bridge). Sentence 82637 also links a bee sting to 差す instead of 刺す. Of 17 flags for unexpected written kanji, 14 had an alternative spelling within the same entry. Never drop those links automatically. Review these in the [data plan](reels-n5-plan.md) before changing any N5 level. These examples remain dictionary review items even when Reels gets the same word right.
 
+**Kinds of wrong links (D1 review)** — 65 pairs are confirmed in `scripts/auditN5/reviewed.json`, each with its reason and the right word where there is one. They fall into five kinds, and a repair has to answer for each:
+
+| Kind | Example (sentence → linked word) | Contrast that must stay |
+|---|---|---|
+| Same kana, another word | 2660422 やさしい人 → 易しい easy; 7562229 攻撃をかわした → 川 river | 易しい問題, 川 itself |
+| Same kanji, another reading | 100266 風邪でつらい思い → からい spicy; 127129 値段の高い方 → かた person | 199884 辛いカレー, 2412133 日本の方 |
+| Cut out of a longer word | 2196408 きれい → 切る; 1315771 いったい → 要る; 185320 １２人 → ふたり | 切れ, 二人 on its own |
+| Across a word boundary | 1614414 コーヒーはいやな → はい yes | はい、そうです |
+| Particles read as a conjunction | 187507 アメリカでは → では "well then" | 202136 では始めましょう |
+
+A pair is unresolved, never guessed, when both entries are in use for the sentence (104741 手を挙げる).
+
 ## Checks for future builds
 
-**Translation regression (Q1b)** — Machine English could change the accepted word meaning even with EN off. The Reels translation cases in `components/__tests__/reelsScreen.test.tsx` check that only a human translation can change the selected gloss. The two original graded errors occurred without translation and need separate fixes.
+**Translation regression (Q1b)** — Machine English could change the accepted word meaning even with EN off. The Reels translation cases in `components/__tests__/reelsScreen.test.tsx` check that only a human translation can change the selected gloss. The two original graded errors occurred without translation; Q2a fixed them.
 
-The table is a record of observed failures. The tests for the proposed fixes still need to be added to main. The task IDs refer to the [action plan](reels-n5-plan.md).
+The tables are a record of observed failures and keep their examples after the fix. The task IDs refer to the [action plan](reels-n5-plan.md).
 
 - Run `npm test -- --runInBand --runTestsByPath services/db/__tests__/songBreakdown.integration.test.js services/db/__tests__/songImport.integration.test.js utils/__tests__/reelsFeed.test.ts utils/__tests__/reelsQuiz.test.ts utils/__tests__/reelsSession.test.ts` for context, cache refresh, choice generation and grading. Verify dictionary suites actually ran.
-- Once D1 adds the proposed audit, run `node scripts/auditN5.js assets/dict.db` before and after a dictionary change. Compare reviewed evidence by ID. Homophones and spelling variants are leads, not automatic corrections. Keep the full generated report local.
+- Run `node scripts/auditN5.js assets/dict.db` before and after a dictionary change. Compare reviewed evidence by ID. Homophones and spelling variants are leads, not automatic corrections. Keep the full generated report local.
 - Run `bash scripts/check.sh` for the release checks. Add the new regression cases to the existing Jest suites so the same command runs them on future builds. A green build establishes only the covered cases. The linguistic review queue still requires inspection.
 - For each new error record the old result, intended interpretation, contrasting sentence, failing test and source evidence. Keep real lyrics and private learner data out of fixtures.

@@ -1,5 +1,6 @@
 /**
- * `npm run tatoeba:link` (docs/tatoeba.md 8.2): the phone's sentence breakdown (no hybrid) over every Japanese Tatoeba
+ * `npm run tatoeba:link` (docs/tatoeba.md 8.2): the phone's sentence breakdown (no hybrid), with its corrections
+ * (__testSupport__/linkChain.js), over every Japanese Tatoeba
  * line that has English and no Tanaka index line, on the current assets/dict.db (`DICT_DB=` for another copy), written
  * to .etl-cache/tatoeba/links.jsonl for db:build (scripts/etl/tatoebaLinks.js). About 3-4 minutes; needs the Tatoeba
  * exports in .etl-cache/tatoeba/ (`npm run db:build` downloads them once T3 reads them, or see tatoeba.md 2).
@@ -25,6 +26,7 @@ const OUT = Number.isFinite(LIMIT) ? path.join(path.dirname(linksFile(CACHE)), '
 it('links the Tatoeba lines that the index does not cover', async () => {
   mockDb = createNodeDatabase();
   const { breakDownTexts } = require('../../../services/db/breakdown');
+  const { correctedPieces } = require('../__testSupport__/linkChain');
   const started = Date.now();
   const lines = readCandidates(CACHE).slice(0, LIMIT);
   console.log(`${lines.length} lines to link (read in ${Math.round((Date.now() - started) / 1000)} s)`);
@@ -38,9 +40,9 @@ it('links the Tatoeba lines that the index does not cover', async () => {
   try {
     for (let i = 0; i < lines.length; i += BATCH) {
       const chunk = lines.slice(i, i + BATCH);
-      const results = await breakDownTexts(chunk.map((s) => s.text));
-      const records = results.map((r, j) => {
-        const record = linkRecord(chunk[j].id, chunk[j].text, r.pieces);
+      const results = await correctedPieces(await breakDownTexts(chunk.map((s) => s.text)));
+      const records = results.map((pieces, j) => {
+        const record = linkRecord(chunk[j].id, chunk[j].text, pieces);
         const parsed = JSON.parse(record);
         words += parsed.words.length;
         unknown += parsed.unknown;
