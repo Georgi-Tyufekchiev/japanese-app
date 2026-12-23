@@ -1,11 +1,8 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
-import { SquishPressable } from '@/components/Motion';
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { LoadState } from '@/components/songs/LoadState';
 
-import { R } from './palette';
 import { loadBoot, type Loaded } from './reelsBoot';
 import { ReelsPlayer } from './ReelsPlayer';
 
@@ -22,11 +19,16 @@ export interface ReelsScreenProps {
   onBack: () => void;
   /** Leaves the reels for a grammar pattern's page. */
   onOpenPattern: (id: string) => void;
+  /** Leaves for where songs are added (the Songs tab's Library). */
+  onAddSongs: () => void;
+  /** The mixed reels, in place of this screen. */
+  onPlayAll: () => void;
 }
 
 /** Lyric reels (docs/songs.md 11): swipe up for the next line of your songs over their video; tap a word, save it. */
-export function ReelsScreen({ songId, at, line, focused, onBack, onOpenPattern }: ReelsScreenProps) {
+export function ReelsScreen({ songId, at, line, focused, onBack, onOpenPattern, onAddSongs, onPlayAll }: ReelsScreenProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     loadBoot(songId, at, line)
@@ -34,57 +36,35 @@ export function ReelsScreen({ songId, at, line, focused, onBack, onOpenPattern }
         if (alive) setLoaded(result);
       })
       .catch(() => {
-        if (alive) setLoaded({ status: 'empty', hasSongs: false });
+        if (alive) setLoaded({ status: 'failed' });
       });
     return () => {
       alive = false;
     };
-  }, [songId, at, line]);
+  }, [songId, at, line, attempt]);
 
   if (loaded.status === 'ready') return <ReelsPlayer boot={loaded.boot} focused={focused} onBack={onBack} onOpenPattern={onOpenPattern} />;
+
+  const add = { label: 'Add songs', onPress: onAddSongs };
+  const playAll = { label: 'Play all songs', onPress: onPlayAll };
+  const retry = () => {
+    setLoaded({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  };
+  const shown = {
+    loading: { message: null, action: undefined },
+    failed: { message: 'Could not load your songs', action: { label: 'Try again', onPress: retry } },
+    none: { message: 'No songs yet', action: add },
+    gone: { message: 'This song is no longer here', action: playAll },
+    noLines: {
+      message: songId === undefined ? 'No lines to study in your songs' : 'No lines to study in this song',
+      action: loaded.status === 'noLines' && loaded.others ? playAll : add,
+    },
+  }[loaded.status];
   return (
-    <View style={styles.center}>
+    <>
       <StatusBar style="light" />
-      {loaded.status === 'loading' ? (
-        <ActivityIndicator color={R.textSecondary} accessibilityLabel="Loading" />
-      ) : (
-        <>
-          <Text style={styles.emptyText}>{loaded.hasSongs ? 'No lines to show' : 'No songs yet'}</Text>
-          <SquishPressable onPress={onBack} accessibilityRole="button" style={styles.emptyButton}>
-            <Text style={styles.emptyButtonLabel}>Back to Songs</Text>
-          </SquishPressable>
-        </>
-      )}
-    </View>
+      <LoadState message={shown.message} action={shown.action} failed={loaded.status === 'failed'} onBack={loaded.status === 'loading' ? undefined : onBack} />
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.md,
-    padding: Spacing.lg,
-    backgroundColor: R.background,
-  },
-  emptyText: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    color: R.text,
-    textAlign: 'center',
-  },
-  emptyButton: {
-    minHeight: 48,
-    paddingHorizontal: Spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    backgroundColor: R.sageFill,
-  },
-  emptyButtonLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.onSolid,
-  },
-});

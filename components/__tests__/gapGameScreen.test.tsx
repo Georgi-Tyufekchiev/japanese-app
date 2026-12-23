@@ -923,3 +923,84 @@ describe('Gap game translations', () => {
     expect(texts(root)).toContain(english[clue]);
   });
 });
+
+// ---- loading states (docs/reels-n5-plan.md U1) ----
+
+const FAILED = 'Could not load your songs';
+const stateLine = (root: Root, text: string) => all(root, (n) => n.type === 'Text' && n.props.accessibilityLiveRegion === 'polite' && texts(n).join('') === text);
+const embed = (onAddSongs: () => void = () => undefined) => ({ onPlay: () => undefined, onAddSongs });
+const noJapanese = (id: number): ReelSong => ({ ...reelSong(id, `Invented - Hum ${id}`, null), lines: [{ i: 0, tMs: 10_000, text: 'la la', jp: false, repeat: 1, firstIndex: 0, pieces: [] }] });
+
+describe('Gap game loading states', () => {
+  it('a failed load says so and Try again loads the songs', async () => {
+    songsDb.listSongs.mockRejectedValueOnce(new Error('SQLITE_BUSY: invented'));
+    const back = jest.fn();
+    const root = await mount({ onBack: back });
+    expect(stateLine(root, FAILED)).toHaveLength(1);
+    expect(texts(root)).not.toContain('No songs yet');
+    expect(texts(root).join(' ')).not.toContain('SQLITE_BUSY');
+    await press(root, 'Back to Songs');
+    expect(back).toHaveBeenCalled();
+    await press(root, 'Try again');
+    await wait(40);
+    expect(texts(root)).toContain('Night Video');
+  });
+
+  it('failing twice shows it again; leaving during the retry ignores the result', async () => {
+    songsDb.listSongs.mockRejectedValue(new Error('no'));
+    const root = await mount({ embedded: embed() });
+    await press(root, 'Try again');
+    await wait(40);
+    expect(stateLine(root, FAILED)).toHaveLength(1);
+    let arrive: (v: unknown) => void = () => undefined;
+    songsDb.listSongs.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
+    await press(root, 'Try again');
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Loading').length).toBeGreaterThan(0);
+    // nothing is left to draw: the late result must simply not throw
+    await act(async () => roots.splice(0).forEach((r) => r.unmount()));
+    await act(async () => arrive([{ id: 1 }]));
+    await wait(40);
+  });
+
+  it('full screen with no songs: Add songs', async () => {
+    songsDb.listSongs.mockResolvedValue([]);
+    const onAddSongs = jest.fn();
+    const root = await mount({ onAddSongs });
+    await press(root, 'Add songs');
+    expect(onAddSongs).toHaveBeenCalled();
+  });
+
+  it('no song with a line to gap says so and offers Add songs; one such song among others stays in the list', async () => {
+    songImport.loadReelSong.mockImplementation(async (id: number) => noJapanese(id));
+    const onAddSongs = jest.fn();
+    const root = await mount({ embedded: embed(onAddSongs) });
+    expect(stateLine(root, 'No lines to study in your songs')).toHaveLength(1);
+    await press(root, 'Add songs');
+    expect(onAddSongs).toHaveBeenCalled();
+    songImport.loadReelSong.mockImplementation(async (id: number) => (id === 1 ? noJapanese(1) : reelSong(2, 'Invented - Night Video', VIDEO)));
+    const some = await mount({ songId: 1 });
+    expect(texts(some)).toContain('No gaps in this song');
+  });
+
+  it('a song asked for that is gone: says so, and Choose a song opens the start screen', async () => {
+    songsDb.listSongs.mockResolvedValue([{ id: 2 }]);
+    const root = await mount({ songId: 1, autoPlay: true });
+    expect(stateLine(root, 'This song is no longer here')).toHaveLength(1);
+    await press(root, 'Choose a song');
+    expect(texts(root)).toContain('Night Video');
+    expect(find(root, 'Play').length).toBeGreaterThan(0);
+    songsDb.listSongs.mockResolvedValue([]);
+    expect(stateLine(await mount({ songId: 1 }), 'No songs yet')).toHaveLength(1);
+  });
+
+  it('one broken song does not take the others down; the broken one asked for, or all broken, is a failure', async () => {
+    songImport.loadReelSong.mockImplementation(async (id: number) => {
+      if (id === 1) throw new Error('bad row');
+      return reelSong(2, 'Invented - Night Video', VIDEO);
+    });
+    expect(texts(await mount())).toContain('Night Video');
+    expect(stateLine(await mount({ songId: 1 }), FAILED)).toHaveLength(1);
+    songImport.loadReelSong.mockRejectedValue(new Error('bad row'));
+    expect(stateLine(await mount(), FAILED)).toHaveLength(1);
+  });
+});

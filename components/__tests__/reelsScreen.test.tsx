@@ -12,6 +12,7 @@ import { Colors } from '@/constants/theme';
 import type { FeedCard, FeedLine, QuizCard, SongPiece } from '@/utils/reelsFeed';
 import { pieceChars, reelClip } from '@/utils/reelsPlay';
 import { answerQuiz, FRESH_UI, isRightChoice } from '@/utils/reelsQuiz';
+import { phraseTranslation } from '@/utils/reelsPhrases';
 import { startSession } from '@/utils/reelsSession';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
@@ -127,13 +128,20 @@ const OPEN_MS = 330;
 
 const roots: { unmount: () => void }[] = [];
 
-const tree = (props: { songId?: number; onBack?: () => void; focused?: boolean }) => (
+interface MountProps {
+  songId?: number;
+  onBack?: () => void;
+  focused?: boolean;
+  onAddSongs?: () => void;
+  onPlayAll?: () => void;
+}
+const tree = (props: MountProps) => (
   <SafeAreaProvider initialMetrics={METRICS}>
-    <ReelsScreen songId={props.songId} focused={props.focused ?? true} onBack={props.onBack ?? (() => undefined)} onOpenPattern={() => undefined} />
+    <ReelsScreen songId={props.songId} focused={props.focused ?? true} onBack={props.onBack ?? (() => undefined)} onOpenPattern={() => undefined} onAddSongs={props.onAddSongs ?? (() => undefined)} onPlayAll={props.onPlayAll ?? (() => undefined)} />
   </SafeAreaProvider>
 );
 
-async function mount(props: { songId?: number; onBack?: () => void; focused?: boolean } = {}) {
+async function mount(props: MountProps = {}) {
   const root = createRoot();
   roots.push(root);
   await act(async () => {
@@ -1843,5 +1851,229 @@ describe('a word the line leaves open', () => {
     expect(savedIds()).toEqual([4]);
     const only = await show([open]);
     expect(dimmed(only, 'Save all new words')).toBe(true);
+  });
+});
+
+// ---- loading states and the EN button (docs/reels-n5-plan.md U1) ----
+
+const FAILED = 'Could not load your songs';
+/** The state's line: announced, in the live region. */
+const stateLine = (root: { container: TestInstance }, text: string) => all(root, (n) => n.type === 'Text' && n.props.accessibilityLiveRegion === 'polite' && texts({ container: n }).join('') === text);
+/** A second song with its own words, so the two can be told apart. */
+const dawn = (): ReelSong => ({ ...reelSong(VIDEO), slug: '2', songId: 2, title: 'Invented - Dawn', lines: [{ ...lines[0], text: 'あさ', pieces: [piece(11, 'あさ', 'morning')] }] });
+/** Lines the reels cannot study: no Japanese. */
+const noJapanese = (): ReelSong => ({ ...reelSong(VIDEO), lines: [{ i: 0, tMs: 10_000, text: 'la la', jp: false, repeat: 1, firstIndex: 0, pieces: [] }] });
+
+describe('Reels loading states', () => {
+  it('a failed load says so, never "No songs yet", and Try again loads the songs', async () => {
+    songs.listSongs.mockRejectedValueOnce(new Error('SQLITE_BUSY: invented'));
+    const back = jest.fn();
+    const root = await mount({ onBack: back });
+    expect(stateLine(root, FAILED)).toHaveLength(1);
+    expect(texts(root)).not.toContain('No songs yet');
+    expect(texts(root).join(' ')).not.toContain('SQLITE_BUSY');
+    expect(flat(stateLine(root, FAILED)[0]).color).toBe(R.amberText);
+    await press(root, 'Back to Songs');
+    expect(back).toHaveBeenCalled();
+    await press(root, 'Try again');
+    await wait(60);
+    expect(texts(root)).toEqual(expect.arrayContaining(['ほし', 'Invented · Night']));
+    expect(texts(root)).not.toContain(FAILED);
+  });
+
+  it('a second failure shows the state again, with a spinner between', async () => {
+    songs.listSongs.mockRejectedValue(new Error('no'));
+    const root = await mount();
+    let fail: (e: Error) => void = () => undefined;
+    songs.listSongs.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+    await press(root, 'Try again');
+    expect(all(root, (n) => n.props.accessibilityLabel === 'Loading').length).toBeGreaterThan(0);
+    await act(async () => fail(new Error('still no')));
+    await wait(20);
+    expect(stateLine(root, FAILED)).toHaveLength(1);
+    expect(button(root, 'Try again')).toBeDefined();
+  });
+
+  it('a result that arrives after leaving, or after a newer load, is ignored', async () => {
+    songs.listSongs.mockRejectedValueOnce(new Error('no'));
+    const root = await mount();
+    let arrive: (v: unknown) => void = () => undefined;
+    songs.listSongs.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
+    await press(root, 'Try again');
+    // a newer load: the screen is given one song
+    songImport.loadReelSong.mockImplementation(async (id: number) => (id === 2 ? dawn() : reelSong(VIDEO)));
+    await act(async () => root.render(tree({ songId: 2 })));
+    await wait(60);
+    await act(async () => arrive([]));
+    await wait(20);
+    expect(texts(root)).toContain('Invented · Dawn');
+    expect(texts(root)).not.toContain('No songs yet');
+
+    songs.listSongs.mockRejectedValueOnce(new Error('no'));
+    const left = await mount();
+    songs.listSongs.mockImplementationOnce(() => new Promise((resolve) => (arrive = resolve)));
+    await press(left, 'Try again');
+    speech.speakAutomatically.mockClear();
+    await act(async () => left.unmount());
+    await act(async () => arrive([{ id: 1 }]));
+    await wait(60);
+    expect(speech.speakAutomatically).not.toHaveBeenCalled();
+  });
+
+  it('with no songs, Add songs goes to adding them', async () => {
+    songs.listSongs.mockResolvedValue([]);
+    const add = jest.fn();
+    const root = await mount({ onAddSongs: add });
+    expect(stateLine(root, 'No songs yet')).toHaveLength(1);
+    await press(root, 'Add songs');
+    expect(add).toHaveBeenCalled();
+    expect(button(root, 'Back to Songs')).toBeDefined();
+  });
+
+  it('songs with no line to study: all mixed offers Add songs', async () => {
+    songImport.loadReelSong.mockResolvedValue(noJapanese());
+    const add = jest.fn();
+    const root = await mount({ onAddSongs: add });
+    expect(stateLine(root, 'No lines to study in your songs')).toHaveLength(1);
+    await press(root, 'Add songs');
+    expect(add).toHaveBeenCalled();
+    expect(button(root, 'Back to Songs')).toBeDefined();
+  });
+
+  it('one song with no line to study offers all songs, or Add songs when it is the only one', async () => {
+    songImport.loadReelSong.mockResolvedValue(noJapanese());
+    songs.listSongs.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    const playAll = jest.fn();
+    const root = await mount({ songId: 1, onPlayAll: playAll });
+    expect(stateLine(root, 'No lines to study in this song')).toHaveLength(1);
+    await press(root, 'Play all songs');
+    expect(playAll).toHaveBeenCalled();
+    songs.listSongs.mockResolvedValue([{ id: 1 }]);
+    const only = await mount({ songId: 1 });
+    expect(stateLine(only, 'No lines to study in this song')).toHaveLength(1);
+    expect(hasButton(only, 'Play all songs')).toBe(false);
+    expect(button(only, 'Add songs')).toBeDefined();
+  });
+
+  it('a song that is no longer there offers all songs, or Add songs when there are none', async () => {
+    songImport.loadReelSong.mockResolvedValue(null);
+    songs.listSongs.mockResolvedValue([{ id: 2 }]);
+    const playAll = jest.fn();
+    const root = await mount({ songId: 1, onPlayAll: playAll });
+    expect(stateLine(root, 'This song is no longer here')).toHaveLength(1);
+    await press(root, 'Play all songs');
+    expect(playAll).toHaveBeenCalled();
+    songs.listSongs.mockResolvedValue([]);
+    const none = await mount({ songId: 1 });
+    expect(stateLine(none, 'No songs yet')).toHaveLength(1);
+    expect(button(none, 'Add songs')).toBeDefined();
+  });
+
+  it('one broken song does not take the others down; all broken or gone is a failure', async () => {
+    songs.listSongs.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+    songImport.loadReelSong.mockImplementation(async (id: number) => {
+      if (id === 1) throw new Error('bad row');
+      return dawn();
+    });
+    const root = await mount();
+    expect(texts(root)).toContain('Invented · Dawn');
+    songImport.loadReelSong.mockRejectedValue(new Error('bad row'));
+    expect(stateLine(await mount(), FAILED)).toHaveLength(1);
+    songImport.loadReelSong.mockResolvedValue(null);
+    expect(stateLine(await mount(), FAILED)).toHaveLength(1);
+  });
+});
+
+describe('Reels EN button on the current line', () => {
+  const NONE = 'No English for this line';
+  const mixedSong = (songId: number): ReelSong => ({
+    ...reelSong(null),
+    slug: String(songId),
+    songId,
+    title: `Invented - Song ${songId}`,
+    lines: Array.from({ length: 4 }, (_, i) => ({
+      i,
+      tMs: 10_000 + i * 5000,
+      text: `うた${songId}${i}`,
+      jp: true,
+      repeat: 1,
+      firstIndex: i,
+      pieces: [piece(songId * 100 + i, `ことば${songId}${i}`, `form ${songId}${i}`)],
+    })),
+  });
+  /** Song 1 has all its English, song 2 none, song 3 some of its lines (its lines pair into phrases: one whole, one half). */
+  const englishLines: Record<number, number[]> = { 1: [0, 1, 2, 3], 2: [], 3: [0, 1, 2] };
+  const own = (songId: number) => Object.fromEntries(englishLines[songId].map((i) => [i, `Invented English ${songId}:${i}`]));
+  const mixed = () => {
+    songs.listSongs.mockResolvedValue([{ id: 1 }, { id: 2 }, { id: 3 }]);
+    songImport.loadReelSong.mockImplementation(async (id: number) => mixedSong(id));
+    translations.getSongTranslation.mockImplementation(async (id: number) =>
+      englishLines[id].length ? { songId: id, source: 'lyricstranslate', url: null, title: 'Invented', lines: own(id), matched: 1, total: 4, fetchedAt: '2026-12-21T00:00:00.000Z' } : null,
+    );
+  };
+  const enButtons = (root: { container: TestInstance }) =>
+    all(root, (n) => n.props.accessibilityRole === 'button' && (n.props.accessibilityLabel === NONE || String(n.props.accessibilityLabel ?? '').startsWith('English translation')));
+  const englishShown = (root: { container: TestInstance }) => texts(root).filter((t) => t.startsWith('Invented English'));
+
+  it.each([true, false])('swiping a mixed feed both ways with EN %s: the button and the text follow the line, the preference stays', async (on) => {
+    mixed();
+    deviceState.getReelsTranslation.mockResolvedValue(on);
+    const root = await mount();
+    const seen = new Set<string>();
+    const order = [...Array(14).keys()];
+    for (const k of [...order, ...order.slice(0, -1).reverse()]) {
+      await scrollTo(root, k);
+      const card = dataOf(root)[k];
+      if (card.type !== 'line') {
+        expect(enButtons(root)).toHaveLength(0);
+        continue;
+      }
+      const english = phraseTranslation(card.line, own(Number(card.slug)));
+      seen.add(`${card.slug}:${english !== null}`);
+      const [en] = enButtons(root);
+      expect(enButtons(root)).toHaveLength(1);
+      expect(en.props.accessibilityLabel).toBe(english === null ? NONE : `English translation, ${on ? 'on' : 'off'}`);
+      expect(en.props.accessibilityState).toEqual({ disabled: english === null, selected: english !== null && on });
+      if (english === null) await act(async () => en.props.onClick?.(CLICK));
+      else expect(englishShown(root).includes(english)).toBe(on);
+      if (!on) expect(englishShown(root)).toEqual([]);
+    }
+    expect([...seen].sort()).toEqual(['1:true', '2:false', '3:false', '3:true']);
+    expect(deviceState.setReelsTranslation).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it('an unanswered question has no EN button and no English, right up to the opened card', async () => {
+    const song = bigSong(VIDEO);
+    songImport.loadReelSong.mockResolvedValue(song);
+    translations.getSongTranslation.mockResolvedValue({ songId: 1, source: 'lyricstranslate', url: null, title: 'Invented', lines: Object.fromEntries(bigLines.map((l) => [l.i, `Invented English line ${l.i}`])), matched: 20, total: 20, fetchedAt: '2026-12-21T00:00:00.000Z' });
+    const feed = feedOf(song, new Map(), true);
+    const at = feed.findIndex((c) => c.type === 'quiz');
+    const card = feed[at] as QuizCard;
+    const line = `Invented English line ${card.line.i}`;
+    const root = await mount({ songId: 1 });
+    await scrollTo(root, at);
+    const hidden = () => {
+      expect(enButtons(root)).toHaveLength(0);
+      expect(texts(root)).not.toContain(line);
+    };
+    hidden();
+    await act(async () => choiceNamed(root, gloss(card.answerPiece.gloss)).props.onClick(CLICK));
+    hidden();
+    await wait(700);
+    expect(enButtons(root)[0].props.accessibilityState).toEqual({ disabled: false, selected: true });
+    expect(texts(root)).toContain(line);
+  });
+
+  it('an opened question with only machine English: the button is dimmed', async () => {
+    const song = bigSong(VIDEO);
+    songImport.loadReelSong.mockResolvedValue(song);
+    translations.getSongTranslation.mockResolvedValue({ songId: 1, source: 'machine', url: null, title: 'Apple Translation', lines: Object.fromEntries(bigLines.map((l) => [l.i, `Invented English line ${l.i}`])), matched: 20, total: 20, fetchedAt: '2026-12-21T00:00:00.000Z' });
+    const feed = feedOf(song, new Map(), true);
+    const at = feed.findIndex((c) => c.type === 'quiz');
+    const root = await mount({ songId: 1 });
+    await scrollTo(root, at);
+    await pickRight(root, feed[at] as QuizCard);
+    expect(enButtons(root)[0].props.accessibilityLabel).toBe(NONE);
+    expect(enButtons(root)[0].props.accessibilityState).toEqual({ disabled: true, selected: false });
   });
 });

@@ -1,10 +1,10 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SquishPressable, useReducedMotion } from '@/components/Motion';
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { useReducedMotion } from '@/components/Motion';
+import { LoadState, loadListed } from '@/components/songs/LoadState';
 import {
   getGapLevel,
   getGapSong,
@@ -15,7 +15,7 @@ import {
   setGapLevel,
   setGapSong,
 } from '@/services/db/deviceState';
-import { loadReelSong, type ReelSong } from '@/services/db/songImport';
+import type { ReelSong } from '@/services/db/songImport';
 import { withFittingGlosses } from '@/services/db/songGlosses';
 import { getBests, listSongs } from '@/services/db/songs';
 import { getSongTranslation } from '@/services/db/songTranslations';
@@ -45,7 +45,15 @@ interface Boot {
   settings: GapSettingsValues;
 }
 
-type Loaded = { status: 'loading' } | { status: 'empty' } | { status: 'ready'; boot: Boot };
+type Loaded =
+  | { status: 'loading' }
+  | { status: 'failed' }
+  | { status: 'none' }
+  | { status: 'noLines' }
+  /** The song asked for no longer exists; the others are ready to pick from. */
+  | { status: 'gone'; boot: Boot }
+  /** `picked`: chosen after the song asked for was gone, so nothing starts by itself. */
+  | { status: 'ready'; boot: Boot; picked?: boolean };
 
 function wordIdsOf(songs: readonly ReelSong[]): number[] {
   const ids = new Set<number>();
@@ -61,8 +69,11 @@ function wordIdsOf(songs: readonly ReelSong[]): number[] {
 async function loadBoot(songId: number | undefined, pickedLevel: GapLevel | undefined): Promise<Loaded> {
   await correctStarterNames();
   const all = await listSongs();
-  const songs = (await Promise.all(all.map((s) => loadReelSong(s.id)))).filter((s): s is ReelSong => s !== null);
-  if (songs.length === 0) return { status: 'empty' };
+  const songs = await loadListed(all);
+  if (songs.length === 0) return { status: 'none' };
+  const asked = songId === undefined || songs.some((s) => s.songId === songId);
+  // Still listed, so it is there but would not load.
+  if (!asked && all.some((s) => s.id === songId)) throw new Error('The song could not be loaded');
   const [knowledge, bests, storedLevel, last, wait, furigana, sound, volume] = await Promise.all([
     getWordKnowledge(wordIdsOf(songs)),
     getBests(songs.map((s) => s.songId)),
@@ -85,7 +96,10 @@ async function loadBoot(songId: number | undefined, pickedLevel: GapLevel | unde
   const fitted = await withFittingGlosses(songs, (s) => translations.get(s.songId));
   const selectedId = has(songId) ? songId : has(last) ? last : songs[0].songId;
   const level = pickedLevel ?? storedLevel;
-  return { status: 'ready', boot: { songs: fitted, knowledge, translations, bests, selectedId, level, settings: { wait, furigana, sound, volume } } };
+  // Level one takes a known word when there is nothing newer, so no gap here means no line can have one.
+  if (fitted.every((s) => Object.keys(chooseGaps(s, knowledge, { level: 'one', seed: 1 })).length === 0)) return { status: 'noLines' };
+  const boot = { songs: fitted, knowledge, translations, bests, selectedId, level, settings: { wait, furigana, sound, volume } };
+  return { status: asked ? 'ready' : 'gone', boot };
 }
 
 /** What the Songs tab's Gap game panel is given: it shows the start screen inline and hands Play to the full-screen route. */
@@ -109,11 +123,14 @@ export interface GapGameScreenProps {
   focused: boolean;
   /** Back to Songs. */
   onBack: () => void;
+  /** Full screen: leaves for where songs are added (inside the tab, `embedded` has its own). */
+  onAddSongs?: () => void;
 }
 
 /** The gap game (docs/songs.md 12): pick a song, play it over its video (or as text), see the end. */
-export function GapGameScreen({ songId, level, autoPlay = false, embedded, focused, onBack }: GapGameScreenProps) {
+export function GapGameScreen({ songId, level, autoPlay = false, embedded, focused, onBack, onAddSongs }: GapGameScreenProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     loadBoot(songId, level)
@@ -121,12 +138,12 @@ export function GapGameScreen({ songId, level, autoPlay = false, embedded, focus
         if (alive) setLoaded(result);
       })
       .catch(() => {
-        if (alive) setLoaded({ status: 'empty' });
+        if (alive) setLoaded({ status: 'failed' });
       });
     return () => {
       alive = false;
     };
-  }, [songId, level]);
+  }, [songId, level, attempt]);
 
   const inTab = !!embedded;
   useEffect(() => {
@@ -136,21 +153,34 @@ export function GapGameScreen({ songId, level, autoPlay = false, embedded, focus
     return () => releaseSfx();
   }, [inTab]);
 
-  if (loaded.status === 'ready') return <GapGame boot={loaded.boot} autoPlay={autoPlay} embedded={embedded} focused={focused} onBack={onBack} />;
+  if (loaded.status === 'ready') return <GapGame boot={loaded.boot} autoPlay={autoPlay && !loaded.picked} embedded={embedded} focused={focused} onBack={onBack} />;
+
+  const addSongs = embedded?.onAddSongs ?? onAddSongs;
+  const add = addSongs && { label: 'Add songs', onPress: addSongs };
+  const retry = () => {
+    setLoaded({ status: 'loading' });
+    setAttempt((n) => n + 1);
+  };
+  const shown = {
+    loading: { message: null, action: undefined },
+    failed: { message: 'Could not load your songs', action: { label: 'Try again', onPress: retry } },
+    none: { message: 'No songs yet', action: add },
+    noLines: { message: 'No lines to study in your songs', action: add },
+    gone: {
+      message: 'This song is no longer here',
+      action: {
+        label: 'Choose a song',
+        onPress: () => {
+          if (loaded.status === 'gone') setLoaded({ status: 'ready', boot: loaded.boot, picked: true });
+        },
+      },
+    },
+  }[loaded.status];
   return (
-    <View style={styles.center}>
+    <>
       {embedded ? null : <StatusBar style="light" />}
-      {loaded.status === 'loading' ? (
-        <ActivityIndicator color={R.textSecondary} accessibilityLabel="Loading" />
-      ) : (
-        <>
-          <Text style={styles.emptyText}>No songs yet</Text>
-          <SquishPressable onPress={embedded ? embedded.onAddSongs : onBack} accessibilityRole="button" style={styles.emptyButton}>
-            <Text style={styles.emptyButtonLabel}>{embedded ? 'Add songs' : 'Back to Songs'}</Text>
-          </SquishPressable>
-        </>
-      )}
-    </View>
+      <LoadState message={shown.message} action={shown.action} failed={loaded.status === 'failed'} onBack={embedded || loaded.status === 'loading' ? undefined : onBack} />
+    </>
   );
 }
 
@@ -280,32 +310,5 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: R.background,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.md,
-    padding: Spacing.lg,
-    backgroundColor: R.background,
-  },
-  emptyText: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    color: R.text,
-    textAlign: 'center',
-  },
-  emptyButton: {
-    minHeight: 48,
-    paddingHorizontal: Spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    backgroundColor: R.sageFill,
-  },
-  emptyButtonLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.onSolid,
   },
 });

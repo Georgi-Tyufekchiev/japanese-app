@@ -80,6 +80,8 @@ interface RailProps {
   hasTranslation: boolean;
   /** The EN switch is on: lines show their translation. */
   translation: boolean;
+  /** The line on screen has English this card may show; without it the switch is dimmed. */
+  translationHere: boolean;
   onTranslation: () => void;
   wordsCount: number;
   wordsBump: number;
@@ -132,8 +134,9 @@ export function Rail(props: RailProps) {
               Icon={Captions}
               label="EN"
               onPress={props.onTranslation}
-              active={props.translation}
-              accessibilityLabel={props.translation ? 'English translation, on' : 'English translation, off'}
+              active={props.translationHere && props.translation}
+              disabled={!props.translationHere}
+              accessibilityLabel={!props.translationHere ? 'No English for this line' : props.translation ? 'English translation, on' : 'English translation, off'}
             />
           ) : null}
         </>

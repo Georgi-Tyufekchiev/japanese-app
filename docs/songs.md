@@ -478,6 +478,14 @@ Many everyday words are written alike in kana, and a quiz once marked お金が�
 - Pinned by `songBreakdown.integration.test.js` (each word with its contrast) and `songImport.integration.test.js` (40 invented
   lines, 20 seeds: no wrong word is asked and there are at least as many questions as before).
 
+### 11.12 Before there is something to play, and the EN button (23 Dec 2026)
+
+- `components/songs/LoadState.tsx` is what Reels and the gap game show before they start. A failure is never shown as "No songs yet": it
+  has **Try again**. No songs has Add songs (the Library). A song with nothing to study, or one that is gone, offers the other
+  songs. One song that will not load does not take the others down (`loadListed`); none of them loading is a failure.
+- **EN** is lit only when the line on screen shows English. On a line without it the button stays in its place, dimmed ("No English
+  for this line"), and the learner's choice is kept for the next line. An unanswered question has no EN button at all.
+
 ## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
 
 The prototype (`prototypes/songs/c-game.*`, `c-gaps.js`, after the phone-polish round) is the spec for the look, the
