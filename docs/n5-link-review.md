@@ -1,10 +1,31 @@
-# D4b · N5 example links
+# N5 example links
+
+## D4a · Rebuild 33248dc
+
+Compared the 14:56 and 21:50 UTC bundles of 23 December 2026 using the same review lists from `33248dc`. All 103 previously stored rejected pairs disappeared. None of the earlier 65 returned. SQLite checks and dictionary invariants passed. Word and kanji rows did not change. The new bundle has 78,161 sentences and 97,840 links, including 7,953 links across 683 N5 words.
+
+The 77 moves and 19 drops in D6 were projections before ranking. Of those 96 pairs, 55 now have their intended target linked, including one target already present. The other 41 have no stored replacement. Across all 103, 36 proposed alternatives without a replacement were already at their limit of 12 or 4 examples, and 12 pairs lacked a proposed target. Never force a replacement past the ranking limit.
+
+The rice sentence 10917230 no longer appears under 半, and 413427 still shows ８時半. The five plain 私 examples and 零時半 (1241107) left the wrong entries. The target entries ご飯, わたし and 零時 already have full example sets. The missing わたくし example is expected and recorded in `reviewedWords.json`.
+
+### Four findings after the rebuild
+
+The audit exited 0 with the original review lists. Comparing reports found two new reading flags. Reviewing all 66 newly stored N5 associations also found a fragment and a typo. All four are now excluded by `getSentencesForWord` in normal and human-only lookup. The expanded audit exits 1 on this raw bundle until these pairs disappear. No bundled database was edited by hand.
+
+| Sentence | Rejected example | Next build |
+|---|---|---|
+| 10596523 | 女 within 女の子 | Use the complete 女の子, as in the other D6 girl examples. |
+| 13946753 | 九 (きゅう) in 九時間 | Drop the standalone link. The duration is くじかん. 九時 alone would teach a clock time. |
+| 112736 | 十 (じゅう) in 十歳 | Use 十歳 (じゅっさい). See the age and duration tables in `utils/numbers.ts`. |
+| 1198158 | 九 in a sentence containing 飼っていましが | Drop the example because of the source typo. 九匹 itself is valid. |
+
+The old hand-raising case 104741 remains open. On the next build compare against `33248dc` with the same expanded lists on both sides. Inspect newly visible examples and require zero stored rejected pairs before clearing D4a.
 
 ## D6 · Kanji spellings that several words share (23 December 2026)
 
 149 N5 words are written like another word (後 あと / のち / ご, 一月 ひとつき / いちがつ). All 1,491 of their example links were read. A second pass looked for any
 common word whose kanji stands only inside a longer word read without it; its 118 hits were read too. **96 pairs are wrong** and were added to
-`scripts/auditN5/reviewed.json`: the app leaves them out at once, and the next rebuild moves 77 to the word that stands in the sentence and drops 19.
+`scripts/auditN5/reviewed.json`. Before ranking, 77 replacements and 19 removals were expected. See the actual stored results above.
 
 | Wrong | Example | The word there |
 |---|---|---|

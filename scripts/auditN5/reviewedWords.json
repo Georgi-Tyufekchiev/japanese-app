@@ -25,5 +25,6 @@
   { "wordId": 226150099, "check": "n5-register", "verdict": "fine", "reason": "own row on the N5 page: 伯母さん/叔母さん · おばさん · aunt" },
   { "wordId": 284239000, "check": "n5-register", "verdict": "fine", "reason": "own row on the N5 page: 私 · わたくし · (humble) I,myself" },
   { "wordId": 127059001, "check": "n5-no-example", "verdict": "fine", "reason": "a spelling of ご飯 (127059000), which has examples; no sentence writes 御飯 on its own" },
+  { "wordId": 284239000, "check": "n5-no-example", "verdict": "fine", "reason": "the five plain 私 examples read わたし. Keep わたくし without an example until its formal reading is supported." },
   { "wordId": 155763000, "check": "n5-no-example", "verdict": "fine", "reason": "no bundled sentence says 零 as れい on its own (docs/n5-word-review.md)" }
 ]

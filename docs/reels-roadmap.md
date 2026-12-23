@@ -1,6 +1,6 @@
 # iPhone Reels · remaining work
 
-This is the decision guide for the work remaining after PR #21. [Work plan](work-plan.md) tracks status, [phone protocol](reels-phone-plan.md) holds the device checks and [rebuild checklist](reels-next.md) holds the database comparison. Q3, D5 and D6 are complete in code. The bundled dictionary predates the latest corrections.
+The [rebuild report](n5-link-review.md) records the current D4a result. Build `33248dc` cleared 103 rejected pairs. Four newly selected examples are filtered in lookup and pending removal from the raw database. [Work plan](work-plan.md) tracks status, [phone protocol](reels-phone-plan.md) holds device checks and [rebuild checklist](reels-next.md) holds the comparison procedure.
 
 ## Order and dependencies
 
@@ -21,13 +21,13 @@ This is the decision guide for the work remaining after PR #21. [Work plan](work
 **Scope.** The owner handles downloads, relinking and rebuilding locally. Use [the existing SQL and build sequence](reels-next.md) for reference. With no candidate build, leave this job pending.
 
 1. Follow the [comparison sequence](reels-next.md). Run both audits with the same code and review lists, then compare the raw associations and the cards shown to learners. A filtered card alone cannot prove a stored association is fixed.
-2. On the baseline bundle the 103 rejected pairs still stored comprise one rice error, six D5 links and 96 D6 links. Count distinct (sentence ID, word ID) pairs, since one pair can produce several findings. Account for all 103 and check that none of the 65 earlier corrections returned.
+2. Compare the next candidate with `33248dc`. Check the four [new findings](n5-link-review.md) and verify that none of the earlier 168 rejected pairs returned. Count distinct (sentence ID, word ID) pairs, since one pair can produce several findings.
 3. For each changed pair record whether it was removed or reassigned. Confirm the full replacement surface and reading. Check normal and human-only lookup for newly visible examples.
 
 | Evidence | Expected result |
 |---|---|
 | 10917230 and 413427 | No 半 inside ごはん. Any rice link covers the whole word. Keep genuine ８時半. |
-| 私 and 零時半 | Five examples move away from わたくし to わたし. Check the expected missing example for 284239000 before recording its verdict. Sentence 1241107 uses 零時. |
+| 私 and 零時半 | The five plain 私 examples must stay off わたくし. Its missing example was reviewed on 33248dc. Keep 零時半 off ゼロ. A full destination may omit a replacement. |
 | D6 reading collisions | Check all 96 rejected links. Include 生徒 versus 生, 実は versus 実 and January versus a duration. Review new `link-read-otherwise` findings. |
 
 **Candidate decision.** Require zero confirmed wrong pairs, an explanation for changed levels and missing examples, and passing example, quiz and derived-data checks. Keep unresolved candidates listed. If a rejected pair persists or a valid control disappears, hold the candidate and keep the last working bundle. Otherwise proceed to V1 on a disposable copy.

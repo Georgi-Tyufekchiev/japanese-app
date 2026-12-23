@@ -37,6 +37,18 @@ describeIfBuilt('example sentences for the learner', () => {
     for (const k of await queries.getKanjiSummaries(literals)) await writing.setLeitnerStatus(k.id, 2);
   }
 
+  it.each([
+    [134493000, [10596523]], // 女 is part of 女の子
+    [157815000, [13946753, 1198158]], // 九時間 reads くじかん, and a separate source sentence has a typo
+    [157984000, [112736]], // 十歳 reads じゅっさい
+  ])('excludes the rejected replacement examples for %i without hiding the word', async (wordId, rejected) => {
+    for (const humanOnly of [false, true]) {
+      const rows = await queries.getSentencesForWord(wordId, 100, { humanOnly });
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.filter((row) => rejected.includes(row.id))).toEqual([]);
+    }
+  });
+
   it('keeps half hours but never teaches はん inside ごはん as 半', async () => {
     const half = await find('半');
     for (const humanOnly of [false, true]) {

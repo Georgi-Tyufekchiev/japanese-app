@@ -16,10 +16,10 @@ the audit now reports only what is new. The sections below are the first, read-o
 | テープレコーダー 107881099 | テープレコーダー · tape recorder | none |
 
 - **わたくし taught わたし.** All five of its example sentences write a plain 私, which the app itself reads わたし. The pairs are rejected in
-  `scripts/auditN5/reviewed.json`: the word page shows no example now, and the rebuild gives the sentences to わたし.
+  `scripts/auditN5/reviewed.json`. The rebuild removed all five links. わたし already has 12 examples, so these five were not stored there.
 - **Open, from reading the code only:** if わたくし is added to a list, the reading drill can show 私 and expect わたくし. わたし is never offered as a wrong answer, so the
   question is fair, but nothing says the formal reading is meant.
-- **零時半 stood under ゼロ** (sentence 1241107). Rejected too; the rebuild gives it to 零時 (れいじ).
+- **零時半 stood under ゼロ** (sentence 1241107). Removed in `33248dc`. 零時 (れいじ) already has its four examples.
 - **御飯** is the same JMdict entry as ご飯 with the same meanings, and the page writes it 御飯. Its page says "also ご飯", the N5 filter shows only ご飯, and
   the nine sentences with 御飯 in kanji are all 晩御飯 or 夕御飯. No change. ご飯 has 12 linked sentences (22 is its usage). Showing the sentences of the other
   spelling would help 1 N5 word and 244 others, with the highlight and cloze on a spelling the card does not have, so it is not done.

@@ -16,7 +16,7 @@ Later work through PR #21 includes [Q3](claude-reels.md), [D5](n5-word-review.md
 
 ## D4 · Close the gap after the rebuild
 
-**D4a · Lookup protected, raw data pending.** For bundle `2026-12-23T14:56:39.683Z` and the review lists at `dd3798c`, 103 of 168 rejected word and sentence pairs are still stored. The other 65 were removed before PR #17. This explains why the previous audit passed and the current one should fail on the same bundle.
+**D4a · [Rebuild results](n5-link-review.md).** The owner supplied `33248dc` (21:50 UTC). It cleared the 103 rejected links still stored in the 14:56 bundle. The next comparison starts from `33248dc` with four newly rejected example pairs.
 
 The original audit covered 683 N5 words and 7,966 links across 6,153 sentences. Its 32 open findings predate the later verdicts.
 
@@ -29,7 +29,7 @@ JOIN sentences s ON s.id = sw.sentence_id
 WHERE sw.sentence_id IN (10917230, 413427);
 ```
 
-The review list now rejects this pair. The shared example query excludes it before ranking. Integration tests cover the query, the rebuild correction to the complete ごはん (ご飯, 127059000) and both kanji and kana half-hour controls. The current bundled database still contains the bad pair, so the raw audit should fail.
+The rebuilt database omits 10917230. The full ごはん correction is covered by the link review tests. The valid half-hour in 413427 remains. The four newly rejected pairs are separate from this check.
 
 ### Comparison sequence
 
@@ -43,8 +43,8 @@ npm run db:diff -- /tmp/old.db /tmp/new.db
 node scripts/diffN5Links.js /tmp/before.json /tmp/after.json
 ```
 
-3. **Check the candidate.** Require audit exit 0. The comparison only lists newly flagged links. Inspect the full report for persistent errors, new word flags and `link-read-otherwise` findings. Repeat the SQL above. Verify the [D4a controls](reels-roadmap.md) including replacement examples and the [D6](n5-link-review.md) breakdown. Account for differences from the projected 77 reassignments and 19 removals using actual before and after rows.
-4. **Record verdicts after comparison.** Check that the five 私 examples moved to わたし and 零時半 (1241107) moved to 零時. If わたくし (284239000) now has no valid example, document the new `n5-no-example` verdict in `scripts/auditN5/reviewedWords.json` only after confirming the gap. Keep the original reports. Run the integration tests against the candidate bundle, then proceed to V1 if cleared.
+3. **Check the candidate.** Require audit exit 0. Inspect the full report for persistent errors, new word flags and `link-read-otherwise` findings. Repeat the SQL above and verify the [D4a controls](reels-roadmap.md) and [newly rejected pairs](n5-link-review.md).
+4. **Record verdicts after comparison.** Keep the original reports. Inspect newly visible examples, refresh derived files and run integration tests against the candidate bundle. Proceed to V1 if cleared.
 
 **D4b · Reviewed.** [Five sentence links](n5-link-review.md) yielded three valid and two unresolved decisions. [27 word flags](n5-word-review.md) covered 26 IDs. [D5](n5-word-review.md) confirmed the levels for all 27.
 
