@@ -596,6 +596,33 @@ These go into 2.28.0 (not yet pushed) with the gap game.
 video loads; unanswered hearing cards from the card on screen are then replaced in place (meaning, else the plain line).
 The Timing sheet offers **Timing is right**, which stores the offset in use; hearing returns from the next batch.
 
+### 13.5 Small loops: meet, see again, be asked (23 Dec 2026)
+
+Looked at as an N5 student, Reels showed about 60 new words in 60 cards, 4 to 10 of them twice, and 87% of the questions were about a
+word not seen before in the session. The learner asked for this to be fixed.
+
+- **A loop** (`utils/reelsLoop.ts`, picked in `utils/reelsFeed.ts`): a new word is **met** with its meaning under the line (`LineCard.meet`,
+  the same place a question's answer stands), **seen again** at least 3 cards later in another line, of another song when there is one, with
+  nothing pointed out, and then **asked**. At most 4 words at once; with no room for another, one waiting for its question is seen once more.
+- **The same meaning throughout** (`loopKey`): 前 met as "before" is not seen again as "front". A word is only met where its form keeps
+  its meaning (`asksMeaning`), and only when another line has it.
+- **No question about a word not seen**, in this session or an earlier one, or saved. So the first questions come a little later. Every third
+  one asks again a word of an earlier session, the one asked longest ago.
+- **Over sessions:** the last words met and not asked go on in the next session (from `reel_group_seen`; nothing new is stored).
+- **Useful words first** (`wordCost`, `lineCost`): a line costs its hardest new word (N5, N4, N3, the rest; a word on no list by its use) and
+  one more for grammar past the learner's lesson. Near lines come first over all songs. With no lesson set, grammar counts nothing.
+- **Start-up:** making the cards of 74 songs took over 2 s (wrong answers were made for every word only to see whether they exist); now
+  about 45 ms, on the same machine.
+- Pinned by `utils/__tests__/reelsLoop.test.ts`.
+
+### 13.6 A word of a song on its flashcard (23 Dec 2026)
+
+- **In kana when it is usually written so** (JMdict `uk` on the first meaning, `usuallyKana`): あなた was asked as 貴方, いつも as 何時も. All word
+  cards, in KanjiApp and Onigi Reader (`toFlashcard`); the kanji is on the back. The memory of a card is not touched.
+- **Play the line** (`components/songs/LineClip.tsx`): a saved line with a video and times plays on the card, on the front when the card asks
+  in context, else on the back. The video loads with the tap and stops at the line's end. Also for lines saved from YouTube on the PC.
+- Pinned by `songCards.integration.test.js`, `LineClip.test.tsx`.
+
 ## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)
 
 The learner wants a translation of the whole line next to the word glosses ("songs can be abstract"), from the human

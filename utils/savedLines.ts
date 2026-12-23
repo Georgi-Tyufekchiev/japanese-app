@@ -64,6 +64,15 @@ export function savedLineUrl(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 
   return null;
 }
 
+/** A longer stretch is not a line. */
+const CLIP_MAX_MS = 15_000;
+
+/** The part of a YouTube video where the line is said or sung, to play it on its card; null when the line has no such times. */
+export function savedLineClip(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 'startMs' | 'endMs'>): { videoId: string; startMs: number; endMs: number } | null {
+  if (line.sourceKind !== 'youtube' || !/^[\w-]{11}$/.test(line.sourceRef) || line.startMs === null || line.endMs === null || line.endMs <= line.startMs) return null;
+  return { videoId: line.sourceRef, startMs: line.startMs, endMs: Math.min(line.endMs, line.startMs + CLIP_MAX_MS) };
+}
+
 /** Web pages and texts have no moment, so they show no time (a 0:00 would be wrong). */
 export const hasLineTime = (kind: SavedLineSource): boolean => kind !== 'web' && kind !== 'text';
 

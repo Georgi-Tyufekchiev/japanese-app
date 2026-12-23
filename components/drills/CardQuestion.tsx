@@ -63,7 +63,7 @@ export function CardQuestion({
           />
         ) : null}
         {showBack && heard ? <Text style={[styles.heard, { color: colors.textSecondary }]}>{heard}</Text> : null}
-        {showBack ? <FlashcardBack card={item} /> : null}
+        {showBack ? <FlashcardBack card={item} style={style} /> : null}
       </ScrollView>
 
       <View style={styles.footer}>

@@ -719,6 +719,27 @@ const setKnowledge = (entries: [number, string][]) => {
 };
 const bigIds = bigLines.flatMap((l) => l.pieces.map((p) => p.wordId as number));
 
+describe('a new word to meet (docs/songs.md 13.5)', () => {
+  it('stands with its meaning under the line; the card where it comes again leaves it to the learner', async () => {
+    const knowledge = setKnowledge([]);
+    const song = bigSong(VIDEO);
+    songImport.loadReelSong.mockResolvedValue(song);
+    const cards = feedOf(song, knowledge, true);
+    const first = cards[0];
+    const met = first.type === 'line' ? first.meet : undefined;
+    expect(met).toBeDefined();
+    const root = await mount({ songId: 1 });
+    const shown = texts(root);
+    const at = shown.indexOf(gloss(met?.gloss ?? null));
+    expect(at).toBeGreaterThan(0);
+    expect(shown.slice(at - 2, at)).toEqual([met?.surface, '  ']);
+    const again = cards.findIndex((c, n) => n > 0 && c.line.pieces.some((p) => p.wordId === met?.wordId));
+    expect(again).toBeGreaterThan(2);
+    const card = cards[again];
+    expect(card.type === 'line' && card.meet?.wordId !== met?.wordId).toBe(true);
+  });
+});
+
 describe('Reels quiz cards', () => {
   /** The big song on screen with its first quiz card (the feed is the same one the screen makes). */
   async function onQuiz(videoId: string | null, entries: [number, string][] = [], reduceMotion = false) {

@@ -18,17 +18,17 @@ describe('the reels session', () => {
   it('starts with at least a batch of cards of every kind the feed gives', () => {
     const s = startSession([song('1', 40)], inputs, 7);
     expect(s.cards.length).toBeGreaterThanOrEqual(MIN_BATCH);
-    // no video: meaning quizzes only (every 5th card), never a hearing quiz
+    // no video: meaning quizzes only (every 5th card, once a word was seen), never a hearing quiz
     expect(s.cards.map((c) => c.type)).toContain('quiz');
     expect(s.cards.filter((c) => c.type === 'quiz').every((c) => c.type === 'quiz' && c.kind === 'meaning')).toBe(true);
-    expect(s.cards.map((c) => c.type === 'quiz')).toEqual(s.cards.map((_, n) => (n + 1) % 5 === 0));
+    expect(s.cards.map((c) => c.type === 'quiz')).toEqual(s.cards.map((_, n) => n >= 9 && (n + 1) % 5 === 0));
   });
 
-  it('with a video the quizzes alternate hearing and meaning, starting with hearing at the 5th card', () => {
+  it('with a video the quizzes alternate hearing and meaning, from the 10th card, when there is a word to ask', () => {
     const s = startSession([song('1', 40)], { ...inputs, video: ['1'] }, 7);
     const kinds = s.cards.flatMap((c) => (c.type === 'quiz' ? [c.kind] : []));
-    expect(kinds.slice(0, 4)).toEqual(['hear', 'meaning', 'hear', 'meaning']);
-    expect(s.cards[4].type).toBe('quiz');
+    expect(kinds.slice(0, 4)).toEqual(['meaning', 'hear', 'meaning', 'hear']);
+    expect(s.cards[9].type).toBe('quiz');
   });
 
   it('once 3 saved words are in the songs, every 7th card is a Remember card', () => {
@@ -151,10 +151,10 @@ describe('card memory in the session', () => {
   it('the last session\'s keys stay away at the start, and groups shown before come after never-shown ones', () => {
     const lastKeys = Array.from({ length: 20 }, (_, n) => `1:${n}`);
     const s = startSession([song('1', 40)], { ...inputs, lastKeys }, 7);
-    s.cards.slice(0, 15).forEach((c) => expect(lastKeys).not.toContain(c.key));
+    s.cards.slice(0, 15).filter((c) => c.type === 'line').forEach((c) => expect(lastKeys).not.toContain(c.key));
     const seen = new Map(Array.from({ length: 30 }, (_, n) => [`1:${n}`, 1000 + n] as [string, number]));
     const t = startSession([song('1', 40)], { ...inputs, groupSeen: seen }, 7);
-    t.cards.slice(0, 8).forEach((c) => expect(seen.has(c.key)).toBe(false)); // lines 30-39 were never shown
+    t.cards.slice(0, 8).filter((c) => c.type === 'line').forEach((c) => expect(seen.has(c.key)).toBe(false)); // lines 30-39 were never shown
   });
 
   it('words last missed open the quiz slots, the most recent miss first', () => {
@@ -244,7 +244,8 @@ describe('card memory in the session', () => {
       expect(keys).toHaveLength(20);
       expect(keys[keys.length - 1]).toBe(a.cards[25].key);
       expect(new Set(keys).size).toBe(20);
-      expect(lastKeysOf(a.cards, 25)).toEqual(a.cards.slice(6, 26).map((c) => c.key));
+      const shown = a.cards.slice(0, 26).map((c) => c.key);
+      expect(keys).toEqual([...new Set(shown.reverse())].slice(0, 20).reverse()); // a line asked again counts where it was asked
     });
 
     it('fewer cards give fewer keys; a repeat counts once; nothing gives none', () => {

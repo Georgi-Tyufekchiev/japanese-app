@@ -1,5 +1,6 @@
 import type { SongPiece } from '@/utils/reelsFeed';
 import { fitLineGlosses } from '@/utils/fittingGloss';
+import { wordCost, type WordCost } from '@/utils/reelsLoop';
 
 import { getDatabase } from './connection';
 import type { ReelSong } from './songImport';
@@ -27,5 +28,18 @@ export async function withFittingGlosses(songs: readonly ReelSong[], lines: (son
     });
   } catch {
     return [...songs];
+  }
+}
+
+/** What each word costs to learn now (`wordCost`): Reels bring the useful ones first. Empty when it cannot be read. */
+export async function getWordCosts(ids: readonly number[]): Promise<Map<number, WordCost>> {
+  try {
+    const rows = await getDatabase().getAllAsync<{ id: number; level: number | null; usage: number | null }>(
+      'SELECT id, vocab_jlpt AS level, usage FROM words WHERE id IN (SELECT value FROM json_each(?))',
+      JSON.stringify(ids),
+    );
+    return new Map(rows.map((row) => [row.id, wordCost(row.level, row.usage)]));
+  } catch {
+    return new Map();
   }
 }
