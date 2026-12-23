@@ -128,3 +128,210 @@ describe('the time label', () => {
     expect(sentenceStructure(pieces).find((p) => p.text === '時')?.label).toBe('when (time)');
   });
 });
+
+const SA = ['さ: …ness (noun)'];
+const NA = ['な: before a noun'];
+const adjective = (text: string, dictionary: string, conj: string, pos: string[], steps: string[]) => word({ text, pos, conj, steps }, dictionary);
+const unknown = (text: string): Piece => {
+  const start = at;
+  at += text.length;
+  return { kind: 'unknown', text, start } as Piece;
+};
+const phraseOf = (pieces: Piece[], target: string) => {
+  const phrase = sentenceStructure(pieces).find((p) => p.text.startsWith(target));
+  if (!phrase) throw new Error(`no phrase starts with ${target}`);
+  return phrase;
+};
+const ENDS = 'ends the sentence (… is / the thing is)';
+
+describe('an adjective made into a noun with さ', () => {
+  const coldness = () => adjective('寒さ', '寒い', 'adj-i', ['adj-i'], SA);
+
+  it('takes its particle like a noun (寒さは)', () => {
+    expect(labelOf([coldness(), grammar('は'), word(verb('続く', '続く', []), '続く')], '寒さ')).toBe('topic (as for …)');
+  });
+
+  it('still ends a sentence as a noun', () => {
+    expect(labelOf([word(noun('山')), grammar('の'), coldness()], '寒さ')).toBe(ENDS);
+  });
+
+  it('keeps the copula label (厚さだ)', () => {
+    expect(labelOf([coldness(), grammar('だ', 'copula')], '寒さ')).toBe('main predicate (… is)');
+  });
+});
+
+describe('a time before a さ noun', () => {
+  it('is not handed on to a later passive', () => {
+    const pieces = [word(noun('夕方')), grammar('に'), word({ text: '寒さ', pos: ['adj-i'], conj: 'adj-i', steps: SA }, '寒い'), grammar('に'), word(verb('やられた', 'やる', ['Passive', 'Past']), 'やる')];
+    expect(labelOf(pieces, '夕方')).toBe('to / at / in');
+  });
+});
+
+describe('a な-adjective before its noun', () => {
+  const quiet = () => adjective('静かな', '静か', 'adj-na', ['adj-na'], NA);
+  const that = () => word({ text: 'その', pos: ['adj-pn'] });
+
+  it('describes the noun after その', () => {
+    expect(phraseOf([quiet(), that(), word(noun('朝'))], '静か')).toMatchObject({ role: 'describes', describes: 2, label: 'describes 朝' });
+  });
+
+  it('does not name an English word', () => {
+    expect(phraseOf([quiet(), comma(), unknown('town')], '静か')).toMatchObject({ role: 'describes', describes: null, label: 'describes the next noun' });
+  });
+
+  it('takes no clause when something is in between', () => {
+    expect(phraseOf([word(noun('町')), grammar('に'), quiet(), comma(), word(noun('朝'))], '静か')).toMatchObject({ role: 'describes', clauseStart: null });
+  });
+
+  it('names no noun when none follows', () => {
+    expect(phraseOf([quiet(), comma(), word({ text: 'どうぞ', pos: ['adv'] })], '静か')).toMatchObject({ role: 'describes', describes: null, label: 'describes the next noun' });
+  });
+
+  it('stays the predicate before んだ', () => {
+    expect(phraseOf([quiet(), grammar('んだ', 'ending')], '静か')).toMatchObject({ role: 'predicate', label: 'main predicate' });
+  });
+});
+
+describe('main verb', () => {
+  it('is not said of an adj-no word (当然だ)', () => {
+    expect(labelOf([adjective('当然だ', '当然', 'adj-no', ['adj-no'], ['Plain copula'])], '当然')).toBe('main predicate');
+  });
+
+  it('is still said of a noun with する', () => {
+    expect(labelOf([adjective('料理した', '料理', 'vs', ['n', 'vs'], ['Past'])], '料理')).toBe('main verb');
+  });
+
+  it('says nothing of a particle after the に-form of an adj-no word (永遠には)', () => {
+    expect(labelOf([adjective('永遠に', '永遠', 'adj-no', ['n', 'adj-no'], ['に: adverb']), grammar('は'), word(verb('待てない', '待つ', ['Negative']), '待つ')], '永遠')).toBe('');
+  });
+});
+
+describe('the end of a sentence', () => {
+  const end = (spec: Spec, ...after: Piece[]) => [word(noun('山')), grammar('の'), word(spec), ...after];
+
+  it('"is" is said of a noun', () => {
+    expect(labelOf(end(noun('朝')), '朝')).toBe(ENDS);
+  });
+
+  it.each([['prt'], ['aux'], ['suf'], ['cop']])('nothing is said of a word that is a %s', (pos) => {
+    expect(labelOf(end({ text: 'まい', pos: [pos] }), 'まい')).toBe('');
+  });
+
+  it('"is" is still said of なんだ', () => {
+    expect(labelOf([word(noun('山')), grammar('の'), word({ text: 'なんだ', pos: ['aux'] }, 'なのだ')], 'なんだ')).toBe(ENDS);
+  });
+
+  it('a particle with no label of its own says its meaning (今でも)', () => {
+    expect(labelOf(end(noun('朝'), grammar('こそ', 'particle', 'precisely')), '朝')).toBe('precisely');
+  });
+
+  it.each([
+    ['でも', 'even …'],
+    ['のに', 'although …'],
+    ['なのに', 'although …'],
+    ['けど', 'but …'],
+    ['なんだけど', 'but …'],
+    ['ください', 'please …'],
+  ])('%s at the end says "%s"', (particle, expected) => {
+    expect(labelOf(end(noun('朝'), grammar(particle, 'particle', 'a longer meaning')), '朝')).toBe(expected);
+  });
+
+  it('keeps "please (give)" after を (水をください)', () => {
+    expect(labelOf(end(noun('水'), grammar('を'), grammar('ください', 'ending', 'please (give)')), '水')).not.toBe('please …');
+  });
+
+  it('nothing is said of a noun with ください in it', () => {
+    expect(labelOf(end({ text: 'ご注意ください', pos: ['n', 'vs'] }), 'ご注意')).toBe('');
+  });
+
+  it('a set expression that is a noun is one (女の子)', () => {
+    expect(labelOf(end({ text: '女の子', pos: ['exp', 'n'] }), '女の子')).toBe(ENDS);
+  });
+
+  it('another set expression stays one', () => {
+    expect(labelOf(end({ text: 'かもしれない', pos: ['exp'] }), 'かも')).toBe('set expression');
+  });
+});
+
+describe('an exclamation', () => {
+  const hey = (text: string): Spec => ({ text, pos: ['int'] });
+  const LABEL = 'exclamation / set phrase';
+
+  it('is one at the start, after a pause, after another one and alone', () => {
+    expect(labelOf([word(hey('ほら')), word(noun('朝'))], 'ほら')).toBe(LABEL);
+    expect(labelOf([word(noun('朝')), comma(), word(hey('ほら'))], 'ほら')).toBe(LABEL);
+    expect(labelOf([word(hey('さあ')), word(hey('ほら'))], 'ほら')).toBe(LABEL);
+    expect(labelOf([word(hey('よし')), grammar('よ')], 'よし')).toBe(LABEL);
+  });
+
+  it.each([
+    ['after を (プレゼントをありがとう)', 'を'],
+    ['after に (家にようこそ)', 'に'],
+    ['after へ (こちらへようこそ)', 'へ'],
+  ])('is still one at the end %s', (_, particle) => {
+    expect(labelOf([word(noun('朝')), grammar(particle), word(hey('ようこそ'))], 'ようこそ')).toBe(LABEL);
+  });
+
+  it('is still one at the end after a bare noun (先生ありがとう)', () => {
+    expect(labelOf([word(noun('先生')), word(hey('ありがとう'))], 'ありがとう')).toBe(LABEL);
+  });
+
+  it('is not said of ごらん after a て-form (見てごらん)', () => {
+    expect(labelOf([word(verb('見て', '見る', ['て-form']), '見る'), word(hey('ごらん'), 'ご覧')], 'ごらん')).toBe('');
+  });
+
+  it('is not said of そうです after another phrase (降ったそうです)', () => {
+    expect(labelOf([word(verb('降った', '降る')), word(hey('そうです'))], 'そうです')).toBe('');
+  });
+
+  it('is not said of a verb after its が (穴があいた)', () => {
+    expect(labelOf([word(noun('穴')), grammar('が'), word(hey('あいた'))], 'あいた')).toBe('');
+  });
+
+  it('is not said in the middle of a sentence, running on', () => {
+    expect(labelOf([word(noun('朝')), word(hey('ほら')), word(noun('雨'))], 'ほら')).toBe('');
+  });
+});
+
+describe('by (who did it, passive)', () => {
+  const praised = () => word(verb('ほめられた', 'ほめる', ['Passive', 'Past']), 'ほめる');
+  const BY = 'by (who did it, passive)';
+
+  it('is said of a person', () => {
+    expect(labelOf([word(noun('先生')), grammar('に'), praised()], '先生')).toBe(BY);
+    expect(labelOf([word({ text: 'みんな', pos: ['pn', 'adv'] }), grammar('に'), praised()], 'みんな')).toBe(BY);
+  });
+
+  it.each([
+    ['a time word', { text: '春', pos: ['n', 'adv'] }],
+    ['a date', { text: '２日', pos: ['n'] }],
+  ])('is not said of %s', (_, spec) => {
+    expect(labelOf([word(spec), grammar('に'), praised()], spec.text)).toBe('to / at / in');
+  });
+
+  it('is not said of a year after its number', () => {
+    expect(labelOf([word({ text: '1990', pos: ['num'] }), word(noun('年')), grammar('に'), praised()], '年')).toBe('to / at / in');
+  });
+});
+
+describe('a year written in digits', () => {
+  it('is a time too (1990|年に)', () => {
+    const pieces = [unknown('1990'), word(noun('年')), grammar('に'), word(verb('ほめられた', 'ほめる', ['Passive', 'Past']), 'ほめる')];
+    expect(labelOf(pieces, '年')).toBe('to / at / in');
+  });
+});
+
+describe('だって at the end', () => {
+  const datte = () => grammar('だって', 'conjunction', 'but / because (casual)');
+  const HEARD = '…, I heard (だって: passing on what was said)';
+
+  it('is what was heard after a noun', () => {
+    expect(labelOf([word(noun('雨')), datte()], '雨')).toBe(HEARD);
+  });
+
+  it('is "even" after a question word or a number', () => {
+    expect(labelOf([word(pronoun('いつ')), datte()], 'いつ')).toBe('even …');
+    expect(labelOf([word(noun('何度')), datte()], '何度')).toBe('even …');
+    expect(labelOf([word({ text: '三', pos: ['num'] }), datte()], '三')).toBe('even …');
+  });
+});
