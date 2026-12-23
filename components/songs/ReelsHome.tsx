@@ -1,11 +1,13 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Play, Plus } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { SquishPressable } from '@/components/Motion';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { FindTranslations, useFindTranslations } from '@/components/songs/FindTranslations';
 import { SongLead } from '@/components/songs/SongLead';
 import { SongSections } from '@/components/songs/SongSections';
@@ -14,22 +16,42 @@ import { Gradient } from '@/components/songs/reels/Gradient';
 import { R } from '@/components/songs/reels/palette';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { getReelsSongOrder, setReelsSongOrder, type ReelsSongOrder } from '@/services/db/deviceState';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { loadReelSong } from '@/services/db/songImport';
 import { listSongs, type Song } from '@/services/db/songs';
+import { getWordKnowledge } from '@/services/db/wordStates';
 import { correctStarterNames, loadStarter } from '@/services/songStarter';
 import { songTitleOnly } from '@/utils/reelsView';
+import { countSongWords, easierFirst, percentKnown, type SongWords } from '@/utils/songReach';
 
-/** How many of the songs' words are in My words ("saved"); null when the lines could not be read. */
-async function countSavedWords(songs: readonly Song[]): Promise<number | null> {
+/**
+ * One read of every song's lines, for both: how many of their words are in My words ("saved"), and how many of each
+ * song's the learner knows. null: could not be read.
+ */
+async function readWords(songs: readonly Song[]): Promise<{ saved: number | null; words: Map<number, SongWords> | null }> {
   const reels = await Promise.all(songs.map((s) => loadReelSong(s.id)));
   const ids = new Set<number>();
   for (const reel of reels) {
     if (!reel) continue;
     for (const line of reel.lines) for (const piece of line.pieces) if (piece.wordId !== null) ids.add(piece.wordId);
   }
-  return (await myWordIdsAmong([...ids])).size;
+  const [saved, knowledge] = await Promise.all([
+    myWordIdsAmong([...ids])
+      .then((mine) => mine.size)
+      .catch(() => null),
+    getWordKnowledge([...ids]).catch(() => null),
+  ]);
+  const words = knowledge && new Map(songs.map((s, i) => [s.id, countSongWords(reels[i]?.lines ?? [], knowledge)]));
+  return { saved, words };
 }
+
+const ORDERS = [
+  { key: 'album', label: 'By album' },
+  { key: 'easier', label: 'Easier first' },
+] as const;
+
+const ABOUT_ORDER = 'Counts how many of a song’s words you know. A repeated chorus counts once. Grammar and speed are not counted.';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -39,6 +61,10 @@ export function ReelsHome() {
   const { colors } = useTheme();
   const [songs, setSongs] = useState<Song[] | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
+  const [words, setWords] = useState<ReadonlyMap<number, SongWords> | null>(null);
+  // null: not read yet
+  const [order, setOrder] = useState<ReelsSongOrder | null>(null);
+  const reading = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [albumsOpen, setAlbumsOpen] = useState(false);
   const starter = useMemo(() => {
@@ -52,6 +78,12 @@ export function ReelsHome() {
   const finder = useFindTranslations();
   const refreshTranslated = finder.refresh;
 
+  useEffect(() => {
+    getReelsSongOrder()
+      .catch((): ReelsSongOrder => 'album')
+      .then(setOrder);
+  }, []);
+
   const load = useCallback(() => {
     let active = true;
     correctStarterNames()
@@ -60,10 +92,15 @@ export function ReelsHome() {
         if (!active) return;
         setSongs(rows);
         setError(null);
-        void refreshTranslated();
-        countSavedWords(rows)
-          .then((count) => {
-            if (active) setSaved(count);
+        const read = ++reading.current;
+        // The translations first: they settle ties, and the list must not move again once it is shown.
+        refreshTranslated()
+          .then(() => readWords(rows))
+          .then((found) => {
+            // a newer read (songs being added) wins
+            if (!active || read !== reading.current) return;
+            setSaved(found.saved);
+            setWords(found.words);
           })
           .catch(() => undefined);
       })
@@ -118,6 +155,17 @@ export function ReelsHome() {
   // Songs with no English at all; the Library looks for the lines that are missing in others.
   const bare = finder.known ? songs.filter((song) => !finder.translated.all.has(song.id)) : [];
 
+  // Offered once every song's words are read and at least one is known: until then, and without, the list is by album.
+  const counted = words && songs.every((s) => words.has(s.id)) ? words : null;
+  const offered = order !== null && counted !== null && songs.some((s) => (counted.get(s.id)?.known ?? 0) > 0);
+  const easier = offered && order === 'easier';
+  const listed = easier ? easierFirst(songs, (s) => counted.get(s.id), (s) => finder.translated.all.has(s.id)) : songs;
+
+  const choose = (next: ReelsSongOrder) => {
+    setOrder(next);
+    setReelsSongOrder(next).catch(() => undefined);
+  };
+
   const header = (
     <>
       <SquishPressable
@@ -148,6 +196,12 @@ export function ReelsHome() {
           </View>
         </View>
       </SquishPressable>
+      {offered ? (
+        <View style={styles.order}>
+          <SegmentedControl segments={ORDERS} selected={order} onSelect={choose} accessibilityLabel="Song order" style={styles.orderControl} />
+          <InfoButton title="Easier first" text={ABOUT_ORDER} accessibilityLabel="About this order" />
+        </View>
+      ) : null}
       <FindTranslations songs={bare} finder={finder} />
     </>
   );
@@ -155,17 +209,21 @@ export function ReelsHome() {
   return (
     <>
       <SongSections
-        songs={songs}
+        songs={listed}
+        flat={easier}
         idOf={(song) => song.id}
         header={header}
         renderSong={(song, { n, underHeader }) => {
           const title = songTitleOnly(song.artist, song.title);
-          const facts = [underHeader ? null : song.artist || null, song.videoId ? null : 'No video'].filter((fact) => fact !== null);
+          const count = easier ? counted.get(song.id) : undefined;
+          const percent = count ? percentKnown(count) : null;
+          const known = count ? (percent === null ? 'Not enough data' : `${percent}% known`) : null;
+          const facts = [underHeader ? null : song.artist || null, known, song.videoId ? null : 'No video'].filter((fact) => fact !== null);
           return (
             <Pressable
               onPress={() => router.push({ pathname: '/reels', params: { songId: String(song.id) } })}
               accessibilityRole="button"
-              accessibilityLabel={[title, song.artist, song.videoId ? null : 'No video'].filter(Boolean).join(', ')}
+              accessibilityLabel={[title, song.artist, known?.replace('%', ' percent'), song.videoId ? null : 'No video'].filter(Boolean).join(', ')}
               accessibilityHint="Plays this song’s reels"
               style={({ pressed }) => [styles.row, { borderBottomColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
             >
@@ -207,6 +265,14 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     lineHeight: 18,
+  },
+  order: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  orderControl: {
+    flex: 1,
   },
   hero: {
     overflow: 'hidden',
@@ -267,5 +333,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     lineHeight: 18,
+    fontVariant: ['tabular-nums'],
   },
 });

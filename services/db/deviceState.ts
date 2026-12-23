@@ -84,6 +84,19 @@ export async function setReelsTranslation(on: boolean): Promise<void> {
   await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', REELS_TRANSLATION_KEY, on ? '1' : '0');
 }
 
+const REELS_SONG_ORDER_KEY = 'reelsSongOrder';
+
+export type ReelsSongOrder = 'album' | 'easier';
+
+/** How the Reels home lists the songs; by album until the learner chooses Easier first. */
+export async function getReelsSongOrder(): Promise<ReelsSongOrder> {
+  return (await getDeviceValue(REELS_SONG_ORDER_KEY)) === 'easier' ? 'easier' : 'album';
+}
+
+export async function setReelsSongOrder(order: ReelsSongOrder): Promise<void> {
+  await setDeviceValue(REELS_SONG_ORDER_KEY, order);
+}
+
 const SONG_VIDEOS_KEY = 'songVideosFixed';
 
 /** The starter list's changed videos (`videoChanges`) were given to the songs on this phone, up to this version. */

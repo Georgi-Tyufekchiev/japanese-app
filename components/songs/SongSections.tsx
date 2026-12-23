@@ -39,12 +39,14 @@ interface SongSectionsProps<T extends GroupableSong> {
   colors?: ThemeColors;
   /** This song's album opens by itself (the song picked for the gap game). */
   openAt?: number;
+  /** One list in the order the songs come in, with no albums (the search still finds by album). */
+  flat?: boolean;
 }
 
 const plural = (n: number): string => `${n} ${n === 1 ? 'song' : 'songs'}`;
 
 /** The learner's songs by album (docs/songs.md 15): a search box, and albums that open and close; the open one's title stays on top. */
-export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong, header, empty, colors: own, openAt }: SongSectionsProps<T>) {
+export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong, header, empty, colors: own, openAt, flat }: SongSectionsProps<T>) {
   const theme = useTheme();
   const colors = own ?? theme.colors;
   const [query, setQuery] = useState('');
@@ -62,7 +64,14 @@ export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong,
   const single = !searching && groups.length === 1;
   const isOpen = (group: SongGroup<T>): boolean =>
     searching || single || (toggled.get(group.key) ?? (short || (openAt !== undefined && group.songs.some(({ song }) => idOf(song) === openAt))));
-  const sections = groups.map((group) => ({ group, open: isOpen(group), data: isOpen(group) ? group.songs : [] }));
+  let sections = groups.map((group) => ({ group, open: isOpen(group), data: isOpen(group) ? group.songs : [] }));
+  if (flat) {
+    const found = new Set(groups.flatMap((group) => group.songs.map(({ song }) => song)));
+    // No album number: it would say nothing out of the album's order, so each row shows its video's picture.
+    const data = songs.filter((song) => found.has(song)).map((song) => ({ song, n: null }));
+    const all: SongGroup<T> = { key: 'all', title: '', artist: null, year: null, coverId: null, songs: data };
+    sections = data.length > 0 ? [{ group: all, open: true, data }] : [];
+  }
 
   const toggle = (group: SongGroup<T>, open: boolean) => {
     void Haptics.selectionAsync();
@@ -87,7 +96,7 @@ export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong,
       }
       ListEmptyComponent={songs.length === 0 ? empty : <Text style={[styles.none, { color: colors.textSecondary }]}>No songs found</Text>}
       renderSectionHeader={({ section: { group, open } }) => {
-        if (single) return null;
+        if (single || flat) return null;
         const facts = [group.artist, group.year, plural(group.songs.length)].filter((fact) => fact !== null).join(' · ');
         const Chevron = open ? ChevronDown : ChevronRight;
         return (
@@ -112,7 +121,7 @@ export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong,
           </Pressable>
         );
       }}
-      renderItem={({ item }) => renderSong(item.song, { n: item.n, underHeader: !single })}
+      renderItem={({ item }) => renderSong(item.song, { n: item.n, underHeader: !single && !flat })}
     />
   );
 }
