@@ -441,7 +441,7 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
 - **Where the words come from:** glosses are the dictionary's, forms `utils/formEnglish.ts`, grammar the pattern table. The
   line's translation only decides between them (に: "in", "at" or "to"). Without it nothing is claimed. It is rules, not a
   translation: a "not" is never dropped, the rest may sound stiff.
-- **Better pieces for songs** (at import; `LINES_FORMAT` 6 makes stored lines again; the shared breakdown is not touched):
+- **Better pieces for songs** (at import. `LINES_FORMAT` 7 refreshes stored lines for the song-specific このまま + いる boundary fix and keeps manual timing):
   words it cuts in two are whole again when the dictionary has them (踏み出そう, 振りむく, 必要ない; `withWholeWords`), a set phrase
   has its own meaning (手に入れる; `withSetPhrases`), a word is read as it is sung (風 かぜ, 日 ひ; `utils/songReadings.ts`), and a word
   with several meanings shows the one the translation has (携帯 "mobile phone"; `utils/fittingGloss.ts`, when the songs are loaded).

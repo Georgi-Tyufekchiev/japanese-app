@@ -41,6 +41,8 @@ const word = (text: string, dictionary: string, reading: string, more: Pick<Word
 const say = (text: string): Cut => ({ text, grammar: text });
 
 const MISCUT: readonly Miscut[] = [
+  // The second ま belongs to まま. Keep a genuine まいる (参る) after a complete まま.
+  { from: ['この', 'ま', 'まいる'], to: [word('この', 'この', 'この'), word('まま', 'まま', 'まま'), word('いる', 'いる', 'いる')] },
   { from: ['ひとりが'], to: [word('ひとり', '一人', 'ひとり'), say('が')] },
   { from: ['な', 'にも', 'かも'], to: [word('なにもかも', '何もかも', 'なにもかも')] },
   { from: ['ふ', 'たり'], to: [word('ふたり', '二人', 'ふたり')] },

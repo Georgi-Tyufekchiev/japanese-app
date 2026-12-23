@@ -1,6 +1,6 @@
 # KanjiApp · next iPhone builds
 
-Based on main at `a0698a9` (PRs #13–17) plus the D4a lookup fix. Record completed work and the next step under **N5 Reels** in [work-plan.md](work-plan.md). The [first plan](reels-n5-plan.md) holds the original 40-line reproduction.
+Based on main at `a0698a9` (PRs #13–17) plus the N5 lookup and song fixes. Record completed work and the next step under **N5 Reels** in [work-plan.md](work-plan.md). The [first plan](reels-n5-plan.md) holds the original 40-line reproduction.
 
 ## What changed
 
@@ -29,7 +29,7 @@ WHERE sw.sentence_id IN (10917230, 413427);
 
 The review list now rejects this pair. The shared example query excludes it before ranking. Integration tests cover the query, the rebuild correction to the complete ごはん (ご飯, 127059000) and both kanji and kana half-hour controls. The current bundled database still contains the bad pair, so the raw audit should fail.
 
-1. With dictionary sources available, save a copy of the old database and run `npm run db:build`. Use `npm run db:diff -- <old.db> assets/dict.db` to compare builds and refresh derived files per the build instructions.
+1. With dictionary sources available, save a copy of the old database. Regenerate Tatoeba links with `npm run tatoeba:link` for `LINK_RULES` 2 before `npm run db:build`. Use `npm run db:diff -- <old.db> assets/dict.db` to compare builds and refresh derived files per the build instructions.
 2. Repeat the SQL above. Verify the wrong link is absent, any rice link spans the whole word and ８時半 survives. Review replacement examples for 半.
 3. Run `node scripts/auditN5.js` and the integration tests. Require zero confirmed wrong pairs before shipping the new database.
 
@@ -39,11 +39,11 @@ The review list now rejects this pair. The shared example query excludes it befo
 
 ## P1 · Stop teaching fragments as words
 
-Use the three cases recorded in the previous song review. Inspect token spans before changing glosses. Start with one pair per change.
+The first row is fixed in song imports. Format 7 refreshes older songs on load. The import tests cover timing and the existing 20 quiz seeds. Next, inspect the conditional form separately before changing glosses.
 
 | Boundary to investigate | Contrasts to test |
 |---|---|
-| このままいる | このままでいる, ここにいる and お金がいる |
+| このままいる (fixed in songs) | このままでいる, ここにいる and お金がいる |
 | このままいれたら | このままでいれたら and 箱に入れたら |
 | あとは任せた | あとは任せる and 雨のあとは晴れ |
 

@@ -38,6 +38,10 @@ Baseline `2d1f934`. Both graded errors were reproduced again on `9ddd2f7` (2.30.
 
 A word nothing around it settles (いるよ alone, 君とあった日) stays open and is not graded.
 
+## Song word boundaries
+
+**このままいる** — Treating the second ま as the start of まいる (参る, “to go”) hid いる (“to be”). In songs, check the exact pieces この + まま + いる and the imported word ID 157798099. Preserve actual 参る in すぐまいる. Check the longer line しばらくこのままいるよ and older imports with timing marks. The conditional form このままいれたら still needs its own review.
+
 ## Dictionary and sentence links
 
 **D4a, blocked in lookup and awaiting rebuild** — Sentence 10917230 has はん inside ごはん linked to 半 (half). Require the full ごはん for rice. Preserve the genuine half-hour use in 413427. See [the reproduction and repair plan](reels-next.md). The previous reviewed-pair check passed because this pair had not been adjudicated.

@@ -273,6 +273,7 @@ In order. Each line names its model and effort.
 - **U2** — Done in code. With no songs, Reels opens the album picker itself and offers "Add a song"; four cues shown once (tap, save, one ending that opens the Breakdown, replay); the pips say "Met", and "Recognised" stands apart for a question answered right at the first try (docs/songs.md 13.10). **Open:** the full `scripts/check.sh` was not run before the merge (the learner asked for that; the suites of the changed parts passed), and the first five minutes on the phone.
 - **D4a** — Example lookup now excludes the false 半 in ごはん. Rebuild with dictionary sources to remove the stored pair. The raw audit flags it until then.
 - **D4b and D4c** — [Five links checked](n5-link-review.md), three valid and two unresolved. Use `scripts/diffN5Links.js` to compare audit reports after a rebuild.
+- **P1** — Songs now keep この + まま + いる together as three pieces. Format 7 refreshes old imports. Regenerate Tatoeba links with `npm run tatoeba:link` before rebuilding. Next boundary to check is このままいれたら.
 - **Next** — [Word review and phone checks](reels-next.md). Review the 27 word-level findings and verify U2 on device.
 - **U3** — Pick one experiment from [the next builds](reels-next.md) after real use on the phone.
 

@@ -19,7 +19,7 @@ const path = require('node:path');
  * The version of the rules the links are made with (the phone's corrections, `correctedPieces` in services/db/songWords.ts). Bump it
  * when they change: `db:build` then skips the links made before and asks for `npm run tatoeba:link`.
  */
-const LINK_RULES = 1;
+const LINK_RULES = 2;
 
 /** Where the file lives, inside the cache folder. */
 const linksFile = (cacheDir) => path.join(cacheDir, 'tatoeba', 'links.jsonl');

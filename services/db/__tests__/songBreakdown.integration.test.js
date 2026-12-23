@@ -246,6 +246,13 @@ describeIfBuilt('a song line broken down', () => {
     expect(await read('理想通りの空', '通り')).toBe('どおり');
   });
 
+  it('keeps まま whole before いる and preserves a separate まいる', async () => {
+    expect(await words('このままいる')).toEqual(['この', 'まま', 'いる']);
+    expect(await words('このままでいる')).toEqual(['この', 'まま', 'で', 'いる']);
+    expect(await words('このまままいる')).toEqual(['この', 'まま', 'まいる']);
+    expect(await words('すぐまいる')).toEqual(['すぐ', 'まいる']);
+  });
+
   it('cuts where a listener would', async () => {
     expect(await words('傷も隠す')).toEqual(['傷', 'も', '隠す']);
     expect(await words('初めてって怖い')).toEqual(['初めて', 'って', '怖い']);
@@ -305,6 +312,8 @@ describeIfBuilt('the word the line says it is', () => {
   it.each([
     // [line, surface, word id, gloss start, uncertain]
     // いる: after a て-form, まま, ずに, an adverb, or で/に/と/へ; a living subject; a thing that is needed
+    ['このままいる', 'いる', IRU, 'to be (of animate', false],
+    ['しばらくこのままいるよ', 'いる', IRU, 'to be (of animate', false],
     ['そばにいる', 'いる', IRU, 'to be (of animate', false],
     ['二人でいれば', 'いれば', IRU, 'to be (of animate', false],
     ['君といる', 'いる', IRU, 'to be (of animate', false],
