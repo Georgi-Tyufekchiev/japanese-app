@@ -31,6 +31,8 @@ A correct surface spelling can still point to the wrong sense. Compare sentence 
 
 ## Checks for future builds
 
+**Translation regression (Q1b)** — Machine English could change the accepted word meaning even with EN off. The Reels translation cases in `components/__tests__/reelsScreen.test.tsx` check that only a human translation can change the selected gloss. The two original graded errors occurred without translation and need separate fixes.
+
 The table is a record of observed failures. The tests for the proposed fixes still need to be added to main. The task IDs refer to the [action plan](reels-n5-plan.md).
 
 - Run `npm test -- --runInBand --runTestsByPath services/db/__tests__/songBreakdown.integration.test.js services/db/__tests__/songImport.integration.test.js utils/__tests__/reelsFeed.test.ts utils/__tests__/reelsQuiz.test.ts utils/__tests__/reelsSession.test.ts` for context, cache refresh, choice generation and grading. Verify dictionary suites actually ran.

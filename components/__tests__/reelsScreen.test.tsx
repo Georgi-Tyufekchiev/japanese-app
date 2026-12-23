@@ -4,10 +4,14 @@ import { Dimensions, FlatList } from 'react-native';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import { ReelsScreen } from '@/components/songs/reels/ReelsScreen';
+import { loadBoot } from '@/components/songs/reels/reelsBoot';
+import * as connection from '@/services/db/connection';
 import type { ReelSong } from '@/services/db/songImport';
+import type { SongTranslation } from '@/services/db/songTranslations';
 import { Colors } from '@/constants/theme';
 import type { FeedCard, FeedLine, QuizCard, SongPiece } from '@/utils/reelsFeed';
 import { pieceChars, reelClip } from '@/utils/reelsPlay';
+import { answerQuiz, FRESH_UI, isRightChoice } from '@/utils/reelsQuiz';
 import { startSession } from '@/utils/reelsSession';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
@@ -1245,6 +1249,57 @@ describe('Reels translation (EN)', () => {
     matched: lineIndexes.length,
     total: lineIndexes.length,
     fetchedAt: '2026-12-21T00:00:00.000Z',
+  });
+
+  it.each([
+    ['machine', 'The carrier echoed', true, 'cellphone'],
+    ['machine', 'My mobile phone echoed', true, 'cellphone'],
+    ['machine', 'My mobile phone echoed', false, 'cellphone'],
+    ['lyricstranslate', 'My mobile phone echoed', true, 'mobile phone'],
+    ['lyricstranslate', 'My mobile phone echoed', false, 'mobile phone'],
+    [null, '', true, 'cellphone'],
+  ] as const)('grades the expected sense with %s translation "%s" and EN=%s', async (source, english, showTranslation, expected) => {
+    const phone = piece(100, '携帯', 'cellphone');
+    const ring = { ...piece(101, '鳴った', 'to ring'), settled: true } as const;
+    const song = bigSong(null);
+    song.lines = song.lines.map((line) => ({
+      ...line,
+      pieces: line.pieces.map((p) => p.wordId === 100 ? phone : p.wordId === 101 ? ring : p),
+    }));
+    songImport.loadReelSong.mockResolvedValue(song);
+    setKnowledge([[100, 'learning']]);
+    songs.getWordQuiz.mockResolvedValue(new Map([[100, { result: 'wrong', at: 10 }]]));
+
+    const translation: SongTranslation | null = source && {
+      ...translationOf([0, 19]), source, lines: { 0: english, 19: english },
+      url: source === 'machine' ? null : 'https://example.test/translation/1',
+    };
+    translations.getSongTranslation.mockResolvedValue(translation);
+    deviceState.getReelsTranslation.mockResolvedValue(showTranslation);
+    // Let the real fitting service read controlled dictionary senses through its normal query.
+    const getAllAsync = jest.fn(async (sql: string) => sql.includes('SELECT id, senses') ? [
+      { id: 100, senses: JSON.stringify([{ glosses: ['cellphone'] }, { glosses: ['mobile phone'] }, { glosses: ['carrier'] }]) },
+      { id: 101, senses: JSON.stringify([{ glosses: ['to ring'] }, { glosses: ['to echo'] }]) },
+    ] : []);
+    jest.spyOn(connection, 'getDatabase').mockReturnValue({
+      getAllAsync: async <T,>(sql: string) => (await getAllAsync(sql)) as T[],
+      getFirstAsync: jest.fn(),
+      runAsync: jest.fn(),
+      execAsync: jest.fn(),
+    });
+
+    const loaded = await loadBoot(1);
+    if (loaded.status !== 'ready') throw new Error('expected a Reels session');
+    const { boot } = loaded;
+    const question = boot.session.cards.find((card) => card.type === 'quiz' && card.answerPiece.wordId === 100);
+    if (!question || question.type !== 'quiz') throw new Error('expected a question for 携帯');
+    const answerIndex = question.choices.findIndex((choice) => isRightChoice(question, choice));
+    expect(question.choices[answerIndex].gloss).toBe(expected);
+    expect(answerQuiz(question, FRESH_UI, answerIndex)).toMatchObject({ right: true, first: true });
+    expect(boot.songs[0].lines[0].pieces).toContain(ring);
+    expect(boot.translations.get('1')).toBe(translation ?? undefined);
+    expect(boot.showTranslation).toBe(showTranslation);
+    expect(getAllAsync.mock.calls.filter(([sql]) => sql.includes('SELECT id, senses'))).toHaveLength(source === 'lyricstranslate' ? 1 : 0);
   });
 
   it('shows the first line translation under the line, EN turns it off and on and is remembered', async () => {

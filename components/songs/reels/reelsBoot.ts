@@ -122,12 +122,13 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
     getWordQuiz().catch(() => new Map<number, { result: 'right' | 'wrong'; at: number }>()),
     getWordCosts(wordIdsOf(songs)),
   ]);
-  songs = await withFittingGlosses(songs, (s) => translations.get(s.slug)?.lines);
-  // Apple's translation goes line by line, so two lines it gives the same English are not one sentence.
-  const phrases = songs.map((s) => {
-    const own = translations.get(s.slug);
-    return { slug: s.slug, lines: songPhrases(s.lines, own && own.source !== 'machine' ? own.lines : undefined) };
-  });
+  // Only human translations can guide word meanings or identify a sentence across lines.
+  const humanLines = (song: ReelSong) => {
+    const translation = translations.get(song.slug);
+    return translation?.source !== 'machine' ? translation?.lines : undefined;
+  };
+  songs = await withFittingGlosses(songs, humanLines);
+  const phrases = songs.map((song) => ({ slug: song.slug, lines: songPhrases(song.lines, humanLines(song)) }));
   let session = startSession(phrases, { knowledge, video: videoSlugs(songs), moving: movingSlugs(songs), hearing: NO_HEARING, savedFrom: {}, lastKeys, groupSeen, wordQuiz, reach: { costs, lesson } }, Date.now());
   // Opened from a saved line (the Lyric of the day): start on that line.
   const opened = songId !== undefined && (at !== undefined || line !== undefined) ? songs[0] : undefined;

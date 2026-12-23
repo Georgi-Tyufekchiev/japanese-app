@@ -651,6 +651,8 @@ word not seen before in the session. The learner asked for this to be fixed.
 
 ## 14. Line translations from LyricsTranslate and Color Coded Lyrics (plan, 21 Dec 2026)
 
+Only human translations guide word meanings and phrase grouping in Reels. Apple translations stay available for display with ✦. Switching EN on or off does not change the quiz answer.
+
 The learner wants a translation of the whole line next to the word glosses ("songs can be abstract"), from the human
 translations online rather than a machine. Checked 21 Dec 2026: colorcodedlyrics.com has TWICE's Japanese songs with
 Romanization / Japanese / Translation side by side, line by line, in two layouts (an older `<table>` with one cell per

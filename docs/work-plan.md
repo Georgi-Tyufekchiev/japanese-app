@@ -259,6 +259,7 @@ In order. Each line names its model and effort.
 
 ### N5 Reels
 
+- **Q1b** — Reels keeps machine English out of word meaning selection. The translation tests check the accepted choice with EN on and off. The two Japanese context errors still need Q1a + Q2a.
 - **Next on main** — [Q1a + Q2a](reels-n5-plan.md) together. The 2.30.0 baseline still graded two incorrect senses in invented lines. Start in `services/db/__tests__/songBreakdown.integration.test.js` and follow the [mistake register](japanese-mistakes.md). Use a strong reasoning model for the word choice and review. A cheaper coding model can build the independent D1 audit.
 - **Handoff** — The initial experiment showed that changing the selected word before grading can repair both answers while keeping questions available. The interrupted implementation is not part of this documentation change. Reproduce the baseline and verify the full path, including practice logging and cached songs. Keep later status updates here.
 
