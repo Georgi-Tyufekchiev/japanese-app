@@ -46,6 +46,23 @@ Run U2 on the installed app independently of the dictionary upgrade. Leave the u
 
 **Handoff** include device/build, local data-state description, run timings, slowest stage, any temporary instrumentation removed, the one change made, before/after comparison and regression observations. Do not include private song content or export raw learner data.
 
+### What the desktop shows (23 December 2026)
+
+The same boot in Node on the 74 songs, medians of three runs. These are not phone times; they say where to look first.
+
+| Stage | 1 song | 10 songs | 74 songs |
+|---|---|---|---|
+| First open after an update: making the stored lines again (`loadReelSong`) | 129 ms | 911 ms | 7,124 ms |
+| First open, everything | 151 ms | 951 ms | 7,315 ms |
+| Later opens, everything | 17 ms | 55 ms | 256 ms |
+| Later opens, SQL statements | 36 | 99 | 547 |
+
+- **After a format or dictionary change** nearly all of the time is breaking the lines down again, in step with their number. All songs are started
+  together (`loadListed`) and the first card waits for all of them. Opening one song from the list costs only that song (100 ms, then 8 ms).
+- **Later opens** have no single slow stage: `startSession` 71 ms, the glosses 61 ms, the songs 41 ms. Statements grow by 7 per song and the stored lines (4 MB) are read
+  twice; what that costs across the phone's bridge is what to measure.
+- **Measure on the phone first:** the mixed feed with all songs, once right after an update and three times on reopening. Not measured here: app launch, video, first audio.
+
 ## U3 · Select one experiment from phone feedback
 
 **Purpose.** Choose a single follow-up that addresses a problem the learner actually reports after V1 or U2. Do not start with a new mode or run multiple changes together.

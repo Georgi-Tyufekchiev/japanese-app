@@ -31,7 +31,8 @@ The review list now rejects this pair. The shared example query excludes it befo
 
 1. With dictionary sources available, save a copy of the old database. Regenerate Tatoeba links with `npm run tatoeba:link` for `LINK_RULES` 3 before `npm run db:build`. Use `npm run db:diff -- <old.db> assets/dict.db` to compare builds and refresh derived files per the build instructions.
 2. Repeat the SQL above. Verify the wrong link is absent, any rice link spans the whole word and ８時半 survives. Review replacement examples for 半.
-3. Run `node scripts/auditN5.js` and the integration tests. Require zero confirmed wrong pairs before shipping the new database.
+3. Expect 私 (わたくし, 284239000) as a new `n5-no-example` flag: its five sentences move to わたし. 零時半 (1241107) moves to 零時. Then add the わたくし verdict to `scripts/auditN5/reviewedWords.json`.
+4. Run `node scripts/auditN5.js` and the integration tests. Require zero confirmed wrong pairs before shipping the new database.
 
 **D4b · Reviewed.** [Five sentence links](n5-link-review.md) yielded three valid and two unresolved decisions. [27 word flags](n5-word-review.md) covered 26 IDs. D5 tracks the remaining evidence needs.
 

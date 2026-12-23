@@ -115,5 +115,11 @@
   { "sentenceId": 3475194, "wordId": 220896099, "surface": "架け", "verdict": "variant", "reason": "part of 架け橋, a bridge", "alternativeId": 166485000 },
   { "sentenceId": 187751, "wordId": 282069099, "surface": "いい", "verdict": "variant", "reason": "言っていい is いい", "alternativeId": null },
   { "sentenceId": 194295, "wordId": 282069099, "surface": "いい", "verdict": "variant", "reason": "いい + んだ", "alternativeId": null },
-  { "sentenceId": 8922561, "wordId": 282069099, "surface": "いい", "verdict": "variant", "reason": "泣けばいい expresses permission, followed by explanatory んだよ", "alternativeId": null }
+  { "sentenceId": 8922561, "wordId": 282069099, "surface": "いい", "verdict": "variant", "reason": "泣けばいい expresses permission, followed by explanatory んだよ", "alternativeId": null },
+  { "sentenceId": 138186, "wordId": 284239000, "surface": "私", "verdict": "wrong", "reason": "a plain 私, which reads わたし; nothing in the line asks for わたくし", "alternativeId": 131111000 },
+  { "sentenceId": 159334, "wordId": 284239000, "surface": "私", "verdict": "wrong", "reason": "a plain 私, which reads わたし; nothing in the line asks for わたくし", "alternativeId": 131111000 },
+  { "sentenceId": 180022, "wordId": 284239000, "surface": "私", "verdict": "wrong", "reason": "a plain 私, which reads わたし; nothing in the line asks for わたくし", "alternativeId": 131111000 },
+  { "sentenceId": 214098, "wordId": 284239000, "surface": "私", "verdict": "wrong", "reason": "a plain 私, which reads わたし; nothing in the line asks for わたくし", "alternativeId": 131111000 },
+  { "sentenceId": 2607450, "wordId": 284239000, "surface": "私", "verdict": "wrong", "reason": "a plain 私, which reads わたし; nothing in the line asks for わたくし", "alternativeId": 131111000 },
+  { "sentenceId": 1241107, "wordId": 283996202, "surface": "零", "verdict": "wrong", "reason": "零時 (midnight, 12 o'clock) in 零時半, not ゼロ", "alternativeId": 155769000 }
 ]

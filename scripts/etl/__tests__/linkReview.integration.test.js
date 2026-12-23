@@ -59,6 +59,17 @@ describeIfBuilt('the link corrections on every link of dict.db', () => {
     expect(kana.tokens).toEqual(tokens('はん'));
   });
 
+  it('gives 零時半 to 零時, the whole word, and a plain 私 to わたし', () => {
+    const at = (id) => words.find((w) => w.id === id);
+    const input = [
+      { id: 1241107, japanese: '時計が零時半を打った。', tokens: [{ word: at(283996202), surface: '零' }] },
+      { id: 159334, japanese: '私は泳げません。', tokens: [{ word: at(284239000), surface: '私' }] },
+    ];
+    const [clock, swim] = correctLinks(input, { words, reviewed: reviewedLinks(REVIEWED) }).lines;
+    expect(clock.tokens).toMatchObject([{ word: { word: '零時', reading: 'れいじ' }, surface: '零時' }]);
+    expect(swim.tokens).toMatchObject([{ word: { word: '私', reading: 'わたし' }, surface: '私' }]);
+  });
+
   it('leaves no pair reviewed as wrong and changes no variant', () => {
     const before = linked(lines);
     const after = linked(made);

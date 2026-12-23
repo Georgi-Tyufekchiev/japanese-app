@@ -46,6 +46,16 @@ describeIfBuilt('example sentences for the learner', () => {
     }
   });
 
+  it('shows no plain 私 (わたし) as an example of わたくし, and no 零時 as one of ゼロ', async () => {
+    const WATAKUSHI = 284239000;
+    const ZERO = 283996202;
+    expect(await queries.getSentencesForWord(WATAKUSHI, 100)).toEqual([]);
+    expect((await examples.getWordExamples(131111000, 5)).length).toBe(5);
+    const zero = await queries.getSentencesForWord(ZERO, 100);
+    expect(zero.length).toBeGreaterThan(5);
+    expect(zero.filter((row) => !row.japanese.includes('ゼロ'))).toEqual([]);
+  });
+
   it('orders a word\'s sentences by quality inside the band, the same every time', async () => {
     const eat = await find('食べる');
     const sentences = await queries.getSentencesForWord(eat.id);
