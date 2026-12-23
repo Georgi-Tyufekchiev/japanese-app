@@ -126,19 +126,16 @@ export function underlineOf(piece: SongPiece, knowledge: Knowledge): Underline {
   return k === 'known' ? 'none' : k === 'learning' ? 'saved' : 'new';
 }
 
-/** A piece the line leaves open, as the word the learner chose for it; else the piece as it is. */
-export function asChosen(piece: SongPiece, wordId: number | undefined): SongPiece {
-  const option = piece.options?.find((o) => o.wordId === wordId);
-  return option ? { ...piece, wordId: option.wordId, reading: option.reading, gloss: option.gloss, furigana: option.furigana } : piece;
-}
+// it lives beside `poolWords`, which needs it
+export { asChosen } from './reelsFeed';
 
 /** The distinct new word ids of a line, in order. */
 export function newWordIds(line: FeedLine, knowledge: Knowledge): number[] {
   const seen = new Set<number>();
   const out: number[] = [];
   for (const piece of line.pieces) {
-    // which word it is is the learner's to say (WordPanel): never saved by guess
-    if (piece.options || underlineOf(piece, knowledge) !== 'new' || seen.has(piece.wordId as number)) continue;
+    // the word or its meaning is in doubt: a tap saves it, never a guess in bulk
+    if (piece.uncertain || underlineOf(piece, knowledge) !== 'new' || seen.has(piece.wordId as number)) continue;
     seen.add(piece.wordId as number);
     out.push(piece.wordId as number);
   }

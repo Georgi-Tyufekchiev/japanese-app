@@ -568,7 +568,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
 
   // ---- rendering ----
 
-  const pool = useMemo(() => poolWords(boot.phrases, knowledge, words.savedFromView), [boot.phrases, knowledge, words.savedFromView]);
+  // what this session saved wins over what earlier ones left
+  const pool = useMemo(() => poolWords(boot.phrases, knowledge, { ...boot.savedLineKeys, ...words.savedFromView }), [boot.phrases, boot.savedLineKeys, knowledge, words.savedFromView]);
   const songTitles = useMemo(() => Object.fromEntries(songs.map((s) => [s.slug, songTitleOnly(s.artist, s.title)])), [songs]);
   // The Words sheet and the rail's badge are one list: My words that occur in the songs.
   const rows = useMemo(() => wordRows(pool, mine, songTitles, meets, recognised), [pool, mine, songTitles, meets, recognised]);

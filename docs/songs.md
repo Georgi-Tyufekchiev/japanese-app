@@ -471,8 +471,10 @@ Many everyday words are written alike in kana, and a quiz once marked お金が�
   lists the words it may be. The same word standing clear in another line is still asked.
 - In the 74 songs only two words are left open, so this costs next to no questions. A rule that would leave many open is
   too careful: measure it on the songs.
-- **Saving an open word**: the word panel asks "Which word?" and saves the one chosen. A double tap opens the panel. Save all and
-  Keep all leave such a word out.
+- **Saving an open word**: the word panel asks "Which word?" and saves the one chosen. A double tap opens the panel. Save all
+  leaves out every `uncertain` word, also one doubtful only in its meaning (三人目 shows "-th", the card of 目 says "eye"): a tap saves it.
+- **The Words sheet** lists the word chosen with the line it was saved from, after reopening too (the saved line keeps the word's id). An
+  open word is never another word's example line (`poolWords`).
 - The sentence links of the dictionary come from the same chain (`npm run tatoeba:link`): a change here bumps `LINK_RULES`
   (`scripts/etl/tatoebaLinks.js`) and `LINES_FORMAT`.
 - Pinned by `songBreakdown.integration.test.js` (each word with its contrast) and `songImport.integration.test.js` (40 invented

@@ -242,6 +242,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] A new song: a word the line leaves open (いる, きり, "-th") shows its meaning but is never asked.
 - [ ] Such a word with two possible words: the panel says "Which word?", Save waits until one is chosen, and that one is saved.
       A double tap opens the panel. Save all leaves it out. Undo takes back only what was added.
+      Close and reopen Reels: Words still lists the word chosen, and its play button goes to that line.
 - [ ] Reels, on a line ending in 〜たい, 〜ている or ない: a pill names the ending, a tap opens the Breakdown, and it does not come back.
 - [ ] My words in Reels: "Met" with its pips; after a question answered right at the first try, "Recognised" too.
 - [ ] On a phone with no songs (or a fresh install): Songs has Add albums and Add a song; then "Tap a word", "Tap twice to save" and
