@@ -258,8 +258,8 @@ describeIfBuilt('questions about hard lines', () => {
     expect(asked.length).toBeGreaterThanOrEqual(BASELINE * 0.8);
   });
 
-  it.each([5, 6])('refreshes format %i once with corrected words and the learner’s timing', async (format) => {
-    getSongLyrics.mockResolvedValue(lyrics({ synced: stamped(['お金がいる', '橋をかける', 'このままいる']) }));
+  it.each([5, 6, 7])('refreshes format %i once with corrected words and the learner’s timing', async (format) => {
+    getSongLyrics.mockResolvedValue(lyrics({ synced: stamped(['お金がいる', '橋をかける', 'このままいる', 'このままいれたら', 'あとは任せた']) }));
     const id = await songImport.importSong(4242, new Date(2026, 11, 22));
     const built = await songImport.loadReelSong(id);
     const old = built.lines.map((l) => ({ ...l, pieces: l.pieces.map((p) => ({ ...p, wordId: p.wordId && 1 })) }));
@@ -270,12 +270,14 @@ describeIfBuilt('questions about hard lines', () => {
     const spy = jest.spyOn(require('../breakdown'), 'breakDownTexts');
 
     const song = await songImport.loadReelSong(id);
+    expect(song.lines[3].pieces.at(-1)).toMatchObject({ surface: 'いれたら', uncertain: true });
+    expect(song.lines[4].pieces[0].gloss).toContain('the rest');
     expect(song.lines[2].pieces.map((p) => p.wordId)).toContain(157798099);
     expect(song.lines[2].pieces.map((p) => p.wordId)).not.toContain(130207000);
     expect(song.lines.flatMap((l) => l.pieces.map((p) => p.wordId))).toEqual(expect.arrayContaining([154664000, 220896099]));
     expect(song.offsetMs).toBe(700);
     expect(song.offsetMarks).toEqual([{ fromMs: 4000, offsetMs: 900 }]);
-    expect((await songs.getSong(id)).dictVersion).toMatch(/^f7\|/);
+    expect((await songs.getSong(id)).dictVersion).toMatch(/^f8\|/);
     await songImport.loadReelSong(id);
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();

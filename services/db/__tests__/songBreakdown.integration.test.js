@@ -246,6 +246,16 @@ describeIfBuilt('a song line broken down', () => {
     expect(await read('理想通りの空', '通り')).toBe('どおり');
   });
 
+  it.each([
+    ['あとは任せた', 'the rest'],
+    ['あとは任せる', 'the rest'],
+    ['あとは私に任せて', 'the rest'],
+    ['雨のあとは晴れ', 'after'],
+  ])('uses the meaning of あと in %s', async (text, gloss) => {
+    const piece = (await piecesOf(text)).find((p) => p.surface === 'あと');
+    expect(piece).toMatchObject({ wordId: 126932000, gloss: expect.stringContaining(gloss), settled: true });
+  });
+
   it('keeps まま whole before いる and preserves a separate まいる', async () => {
     expect(await words('このままいる')).toEqual(['この', 'まま', 'いる']);
     expect(await words('このままでいる')).toEqual(['この', 'まま', 'で', 'いる']);
@@ -648,10 +658,22 @@ describeIfBuilt('a kana いれる', () => {
   const NEEDED = 154664000;
   const lineOf = async (text) => toSongPieces((await correctedPieces(await breakDownTexts([text])))[0]);
 
+  it('offers both meanings of いれたら without silently saving either one', async () => {
+    const pieces = await lineOf('このままいれたら');
+    expect(pieces.map((p) => p.surface)).toEqual(['この', 'まま', 'いれたら']);
+    expect(pieces[2].form).toMatch(/Potential.*たら/);
+    const ids = newWordIds({ pieces }, () => undefined);
+    for (const id of [IRU, PUT, 130207000]) expect(ids).not.toContain(id);
+  });
+
   it.each([
     // [line, surface, word id, options]
     ['休まずにいれる', 'いれる', IRU, undefined],
     ['君といれる', 'いれる', IRU, undefined],
+    ['このままいれたら', 'いれたら', IRU, [IRU, PUT]],
+    ['ずっとこのままいれたらいいな', 'いれたら', IRU, [IRU, PUT]],
+    ['これをこのままいれたら', 'いれたら', PUT, undefined],
+    ['箱に入れたら', '入れたら', PUT, undefined],
     ['このままでいれたら', 'いれたら', IRU, undefined],
     ['友達でいれたら', 'いれたら', IRU, undefined],
     ['泣かないでいれる', 'いれる', IRU, undefined],

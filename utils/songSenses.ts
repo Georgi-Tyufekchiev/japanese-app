@@ -102,6 +102,11 @@ const FIXED: Readonly<Record<string, Pick>> = {
 
 const FEELING = '気持ち 想い 思い 感情 本音 本気 愛 苦しみ 悲しみ 痛み 言葉 全て すべて';
 const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
+  後: ({ piece, before, ahead }) => {
+    if (piece.kind !== 'word' || piece.match.word.reading !== 'あと') return undefined;
+    if (before?.text === 'の' && /^(?:あと|後)は晴れ/.test(ahead)) return 'after';
+    return /^(?:あと|後)は(?:(?:私|僕|俺|君|あなた)に)?任せ/.test(ahead) ? 'the rest' : undefined;
+  },
   振り: ({ piece }) => (piece.kind === 'word' && (piece.match.steps.length > 0 || piece.match.word.reading === 'ぶり') ? 0 : 2),
   伸ばす: ({ noun }) => (has('髪 爪 ひげ', noun) ? 0 : 2),
   伝わる: ({ noun }) => (has('噂 うわさ', noun) ? 0 : 3),

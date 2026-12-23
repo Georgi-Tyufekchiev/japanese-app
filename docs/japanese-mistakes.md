@@ -40,7 +40,11 @@ A word nothing around it settles (いるよ alone, 君とあった日) stays ope
 
 ## Song word boundaries
 
-**このままいる** — Treating the second ま as the start of まいる (参る, “to go”) hid いる (“to be”). In songs, check the exact pieces この + まま + いる and the imported word ID 157798099. Preserve actual 参る in すぐまいる. Check the longer line しばらくこのままいるよ and older imports with timing marks. The conditional form このままいれたら still needs its own review.
+**このままいる** — Treating the second ま as the start of まいる (参る, “to go”) hid いる (“to be”). In songs, check the exact pieces この + まま + いる and the imported word ID 157798099. Preserve actual 参る in すぐまいる. Check the longer line しばらくこのままいるよ and older imports with timing marks.
+
+**このままいれたら** — The same bad boundary produced 参る. The corrected いれたら can mean “if I could stay” or “if I put it in”. Offer both and skip automatic saving and grading when unresolved. Compare このままでいれたら and これをこのままいれたら.
+
+**あとは任せた** — 後 (あと) was already the right dictionary ID. Its first gloss “behind” was wrong here. Check “the rest” in あとは任せた and “after” in 雨のあとは晴れ. Test the displayed gloss even when IDs match.
 
 ## Dictionary and sentence links
 

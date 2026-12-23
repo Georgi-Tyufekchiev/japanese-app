@@ -341,6 +341,10 @@ function decide(pieces: readonly Piece[], i: number): Decision | null {
   // 友達じゃいられない: 要る has no such form
   if (kana && piece.text.startsWith('いられ') && has(IRU)) return { id: IRU, doubt: false };
   if (BEING.test(piece.text) && has(ARU) && /^v/.test(posOf(piece)) && !pickedByReading(piece)) return being(pieces, i);
+  if (piece.text === 'いれたら' && pieces[i - 1]?.text === 'まま' && has(IRU) && has(PUT)) {
+    const object = argsOf(pieces, i).some((a) => a.link.includes('を'));
+    return object ? { id: PUT, doubt: false } : { id: IRU, doubt: true, family: [IRU, PUT] };
+  }
   if (kana && saysCanBe(piece)) return canBeOrPut(pieces, i);
   if (kana && has(IRU) && has(NEEDED)) return exists(pieces, i);
   if (has(KAKERU) && (kana || piece.match.word.id === KAKERU)) return hangs(pieces, i);

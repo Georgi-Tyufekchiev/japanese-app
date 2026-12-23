@@ -20,6 +20,7 @@ interface WordCut {
   reading: string;
   read?: string;
   steps?: string[];
+  alternative?: Pick<WordCut, 'word' | 'reading' | 'steps'>;
 }
 /** A particle, a word, or something no dictionary has, which then has no meaning rather than a wrong one. */
 type Cut = { text: string; grammar: string } | WordCut | { text: string; unknown: string };
@@ -37,12 +38,23 @@ interface Miscut {
 const isGap = (piece: Piece | undefined): boolean => !piece || piece.kind === 'punctuation';
 const atHead = ({ before }: Place): boolean => isGap(before);
 const isPredicate = (piece: Piece | undefined): boolean => piece?.kind === 'word' && /^(?:v|adj-i|aux)/.test(piece.match.word.conjugation ?? '');
-const word = (text: string, dictionary: string, reading: string, more: Pick<WordCut, 'read' | 'steps'> = {}): WordCut => ({ text, word: dictionary, reading, ...more });
+const word = (text: string, dictionary: string, reading: string, more: Pick<WordCut, 'read' | 'steps' | 'alternative'> = {}): WordCut => ({ text, word: dictionary, reading, ...more });
 const say = (text: string): Cut => ({ text, grammar: text });
 
 const MISCUT: readonly Miscut[] = [
   // The second ま belongs to まま. Keep a genuine まいる (参る) after a complete まま.
   { from: ['この', 'ま', 'まいる'], to: [word('この', 'この', 'この'), word('まま', 'まま', 'まま'), word('いる', 'いる', 'いる')] },
+  // Without で, いれたら can also be 入れる with an omitted object. Keep both analyses.
+  {
+    from: ['この', 'ま', 'まいれたら'],
+    to: [
+      word('この', 'この', 'この'), word('まま', 'まま', 'まま'),
+      word('いれたら', 'いる', 'いる', {
+        steps: ['Potential (can)', 'たら: if / when'],
+        alternative: { word: '入れる', reading: 'いれる', steps: ['たら: if / when'] },
+      }),
+    ],
+  },
   { from: ['ひとりが'], to: [word('ひとり', '一人', 'ひとり'), say('が')] },
   { from: ['な', 'にも', 'かも'], to: [word('なにもかも', '何もかも', 'なにもかも')] },
   { from: ['ふ', 'たり'], to: [word('ふたり', '二人', 'ふたり')] },
@@ -169,7 +181,16 @@ function stepsOf(cut: WordCut, dictionary: Word): string[] {
 /** The lines with these words cut as they are sung. */
 export async function recut(lines: readonly (readonly Piece[])[]): Promise<Piece[][]> {
   const whole = lines.map(soundsWhole);
-  const wanted = new Set(whole.flatMap((pieces) => pieces.flatMap((_, i) => found(pieces, i)?.to.flatMap((c) => ('word' in c ? [c.word] : [])) ?? [])));
+  const wanted = new Set<string>();
+  for (const pieces of whole) {
+    for (let i = 0; i < pieces.length; i++) {
+      for (const cut of found(pieces, i)?.to ?? []) {
+        if (!('word' in cut)) continue;
+        wanted.add(cut.word);
+        if (cut.alternative) wanted.add(cut.alternative.word);
+      }
+    }
+  }
   const rows = wanted.size === 0 ? [] : await getDatabase().getAllAsync<WordRow>('SELECT * FROM words WHERE word IN (SELECT value FROM json_each(?)) ORDER BY usage DESC', JSON.stringify([...wanted]));
   const words = rows.map(toWord);
   const made = (cut: Cut, start: number): Piece | null => {
@@ -182,7 +203,11 @@ export async function recut(lines: readonly (readonly Piece[])[]): Promise<Piece
     const dictionary = words.find((w) => w.word === cut.word && w.reading === cut.reading);
     if (!dictionary) return null;
     const furigana = !HAN.test(text) && !cut.read ? [{ text }] : cut.read ? spellingFurigana(text, cut.read) : surfaceFurigana(dictionary, text);
-    return { kind: 'word', text, start, match: { word: dictionary, steps: stepsOf(cut, dictionary) }, furigana, alternatives: [] };
+    const other = cut.alternative;
+    const rival = other && words.find((w) => w.word === other.word && w.reading === other.reading);
+    if (other && !rival) return null;
+    const alternatives = rival && other ? [{ word: rival, steps: other.steps ?? [] }] : [];
+    return { kind: 'word', text, start, match: { word: dictionary, steps: stepsOf(cut, dictionary) }, furigana, alternatives };
   };
   return whole.map((pieces) => {
     const out: Piece[] = [];
