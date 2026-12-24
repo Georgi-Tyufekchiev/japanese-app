@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,8 +12,17 @@ interface ActionBarProps {
   secondary?: ReactNode;
   /** Ride above the keyboard while it is up (a page with a text field). */
   aboveKeyboard?: boolean;
-  /** False on a page above the tab bar, which already keeps clear of the home indicator. */
+  /** Keep clear of the home indicator. By default only on a page without the tab bar under it, which does that itself. */
   safeArea?: boolean;
+}
+
+/** Whether the page has the tab bar under it (set by the tabs' layout). */
+export const AboveTabBar = createContext(false);
+
+/** The home indicator's space: `full`, and `open` where no tab bar already keeps clear of it. */
+export function useBottomInset(): { full: number; open: number } {
+  const { bottom } = useSafeAreaInsets();
+  return { full: bottom, open: use(AboveTabBar) ? 0 : bottom };
 }
 
 /** The keyboard's height while it is up, else 0. */
@@ -36,11 +45,11 @@ function useKeyboardHeight(on: boolean): number {
  * The bottom of a practice or detail page: its action at the thumb, outside the scrolling content. Put it after the
  * `ScrollView` in a `flex: 1` page.
  */
-export function ActionBar({ children, secondary, aboveKeyboard = false, safeArea = true }: ActionBarProps) {
+export function ActionBar({ children, secondary, aboveKeyboard = false, safeArea }: ActionBarProps) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const insets = useBottomInset();
   const keyboard = useKeyboardHeight(aboveKeyboard);
-  const bottom = keyboard > 0 ? keyboard + Spacing.ms : Math.max(safeArea ? insets.bottom : 0, Spacing.md);
+  const bottom = keyboard > 0 ? keyboard + Spacing.ms : Math.max(safeArea === undefined ? insets.open : safeArea ? insets.full : 0, Spacing.md);
   return (
     <View style={[styles.bar, { backgroundColor: colors.background, paddingBottom: bottom }]}>
       <View style={styles.primary}>{children}</View>

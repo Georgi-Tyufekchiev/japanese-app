@@ -15,6 +15,7 @@ jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react') as typeof import('react');
   return {
     useRouter: () => ({ navigate: jest.fn() }),
+    useSegments: () => ['settings'],
     useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
   };
 });

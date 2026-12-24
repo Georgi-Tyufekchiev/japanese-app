@@ -14,6 +14,7 @@ import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { encodeSiblings } from '@/components/WordSwiper';
 import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getFlashcardQueue, getFlashcardSettings, getMyWords } from '@/services/db';
 import { hasNativeInput } from '@/services/nativeInput';
@@ -33,6 +34,7 @@ interface MyWordsState {
  */
 export default function MyWordsScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [state, setState] = useState<MyWordsState | null>(null);
   const [filter, setFilter] = useState('');
@@ -64,11 +66,8 @@ export default function MyWordsScreen() {
   const words = useMemo(() => state?.words.filter((w) => wordMatchesFilter(w, filter)), [state?.words, filter]);
   const openWord = useCallback(
     (word: Word) =>
-      router.push({
-        pathname: '/words/[id]',
-        params: { id: String(word.id), siblings: encodeSiblings((words ?? []).map((w) => w.id)) },
-      }),
-    [router, words],
+      router.push(routes.word(word.id, encodeSiblings((words ?? []).map((w) => w.id)))),
+    [router, routes, words],
   );
   // Select mode: mark many known, add them to a list, or take them out of My words (WordSelectionBar).
   const { selection, toggle, start, clear, begin } = useWordSelection();
@@ -115,13 +114,13 @@ export default function MyWordsScreen() {
               <SearchField value={filter} onChangeText={setFilter} placeholder="Japanese, reading or meaning" label="Search My words" />
             ) : null}
             <View>
-              <ListRow icon={FileUp} title="Import from Shirabe Jisho" onPress={() => router.push('/words/import')} />
+              <ListRow icon={FileUp} title="Import from Shirabe Jisho" onPress={() => router.push(routes.importWords())} />
               {/* Reading text from a picture needs the installed app (modules/kanji-input). */}
               {hasNativeInput ? (
                 <ListRow
                   icon={ScanText}
                   title="Words from a photo"
-                  onPress={() => router.push({ pathname: '/words/photo-words', params: { mine: '1' } })}
+                  onPress={() => router.push(routes.photoWords({ mine: '1' }))}
                 />
               ) : null}
             </View>
@@ -159,7 +158,7 @@ export default function MyWordsScreen() {
       {selection ? (
         <WordSelectionBar ids={[...selection]} context={{ kind: 'mine' }} onChanged={load} onClear={clear} />
       ) : total > 0 ? (
-        <ActionBar safeArea={false}>
+        <ActionBar>
           <FilledButton
             label={left > 0 ? `Study · ${state.due} due · ${state.fresh} new` : 'Practise My words'}
             icon={Layers}

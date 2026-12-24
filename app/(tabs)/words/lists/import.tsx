@@ -12,6 +12,7 @@ import { ListRow } from '@/components/ListRow';
 import { SettingRow } from '@/components/SettingRow';
 import { TextField } from '@/components/TextField';
 import { Spacing, SWITCH_ON } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomLists, getWordsInList, importWords, matchImportRows, splitListName, type ImportMatch } from '@/services/db';
 import type { CustomList } from '@/types/kanji';
@@ -41,6 +42,7 @@ const words = (count: number) => `${count} ${count === 1 ? 'word' : 'words'}`;
  */
 export default function ImportWordsSheet() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [picked, setPicked] = useState<Picked | null>(null);
   const [listName, setListName] = useState('');
@@ -139,11 +141,7 @@ export default function ImportWordsSheet() {
     const open = () => {
       // Opened from the Lists screen or from My words: close the sheet first, then open the list(s).
       router.back();
-      if (written.listId !== null) {
-        router.push({ pathname: '/words/lists/[id]', params: { id: String(written.listId) } }, { withAnchor: true });
-      } else {
-        router.push('/words/lists', { withAnchor: true });
-      }
+      router.push(written.listId !== null ? routes.list(written.listId) : routes.lists());
     };
     return (
       <FlowResult

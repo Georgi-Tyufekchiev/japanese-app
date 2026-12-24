@@ -7,9 +7,8 @@ import { rootHeader } from '@/components/navigation/RootHeader';
 import { useTheme } from '@/hooks/useTheme';
 
 /**
- * Screens pushed from other tabs (kanji of the day, problem kanji) land on top of the browser, so the
- * Kanji tab and the back button lead to it instead of leaving that screen alone in the stack.
- * Only applies to pushes with `{ withAnchor: true }`: every cross-tab push into this stack needs it.
+ * A screen opened from outside (a widget, an old link) lands on top of the browser, so Back leads to it. Pages of the
+ * app never push into another tab's stack (hooks/stackRoutes.ts), or Back would leave the page they came from.
  */
 export const unstable_settings = { anchor: 'index' };
 

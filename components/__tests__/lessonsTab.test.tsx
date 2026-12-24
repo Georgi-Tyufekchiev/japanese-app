@@ -13,6 +13,7 @@ jest.mock('expo-router', () => {
   return {
     Stack: { Screen: () => null },
     useRouter: () => ({ push: mockPush, setParams: jest.fn() }),
+    useSegments: () => ['(tabs)', 'lessons'],
     useLocalSearchParams: () => ({}),
     useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
   };

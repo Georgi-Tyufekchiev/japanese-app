@@ -14,6 +14,7 @@ import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { Section } from '@/components/Section';
 import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { useDataRevision } from '@/store/dataRevision';
 import {
@@ -51,6 +52,7 @@ interface ReviewState extends ReviewQueues {
  */
 export default function ReviewScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const navigation = useNavigation();
   const { colors } = useTheme();
   // A sync, a restore or coming back to the front (perhaps on a new day): load again while the tab is open.
@@ -234,7 +236,7 @@ export default function ReviewScreen() {
               title="My words"
               queue={null}
               detail="No words yet"
-              onPress={() => router.navigate('/words/my-words', { withAnchor: true })}
+              onPress={() => router.push(routes.myWords())}
             />
           )}
         </View>
@@ -264,7 +266,7 @@ export default function ReviewScreen() {
               }
               value={`${trouble.length} to revisit`}
               accessibilityLabel={`Tricky kanji: ${trouble.length} to revisit`}
-              onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
+              onPress={() => router.push(routes.tricky())}
             />
           ) : null}
           {state && state.slipping > 0 ? (
@@ -275,7 +277,7 @@ export default function ReviewScreen() {
               onPress={() => router.push({ pathname: '/flashcards', params: { slipping: '1' } })}
             />
           ) : null}
-          <ListRow title="Study history" onPress={() => router.navigate('/stats')} />
+          <ListRow title="Study history" onPress={() => router.push(routes.stats())} />
         </View>
       </Section>
 

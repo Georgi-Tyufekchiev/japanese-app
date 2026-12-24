@@ -12,6 +12,7 @@ import { ReferencePage } from '@/components/reference/ReferencePage';
 import { RubyNote } from '@/components/RubyNote';
 import { Section } from '@/components/Section';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { findWordsFor } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -33,6 +34,7 @@ const MAP = diagramById('kosoado');
  */
 export default function KosoadoScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [words, setWords] = useState<Map<string, Word>>(new Map());
   const [selected, setSelected] = useState<{ row: number; column: number } | null>(null);
@@ -50,7 +52,7 @@ export default function KosoadoScreen() {
   }, []);
 
   const openWord = (word: Word | undefined) => {
-    if (word) router.push({ pathname: '/lessons/word/[id]', params: { id: String(word.id) } });
+    if (word) router.push(routes.word(word.id));
   };
 
   const choose = (row: number, column: number, form: KosoadoForm) => {

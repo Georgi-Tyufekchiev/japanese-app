@@ -29,14 +29,11 @@ import { workbook } from '@/utils/workbook';
 export function GrammarSheet({
   patternId,
   onClose,
-  stack,
   links = true,
   onFullPage,
 }: {
   patternId: string | null;
   onClose: () => void;
-  /** Where "All notes and examples" opens the pattern when the sheet is not inside the Words or Lessons stack (Today). */
-  stack?: 'lessons';
   /** false leaves out the links to the pattern's and the reference page, and the practice button: in a review session. */
   links?: boolean;
   /**
@@ -46,7 +43,7 @@ export function GrammarSheet({
   onFullPage?: (patternId: string) => void;
 }) {
   const router = useRouter();
-  const routes = useStackRoutes(stack);
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const current = patternId ? getPattern(patternId) : undefined;
   // The last pattern stays while the sheet slides away.
@@ -55,7 +52,7 @@ export function GrammarSheet({
   const pattern = current ?? shown;
   const openPage = useRef<string | null>(null);
   // The reference page (Making questions) that covers the pattern opens the same way, once the sheet has gone.
-  const openReference = useRef<string | null>(null);
+  const openReference = useRef<ReferencePage | null>(null);
   const openPractice = useRef<{ lesson: number; pattern: string } | null>(null);
   const reference = pattern ? referencePageFor(pattern.id) : undefined;
   const diagram = pattern ? diagramFor(pattern.id) : undefined;
@@ -88,14 +85,14 @@ export function GrammarSheet({
       onDismiss={() => {
         const id = openPage.current;
         openPage.current = null;
-        const route = openReference.current;
+        const page = openReference.current;
         openReference.current = null;
         const drill = openPractice.current;
         openPractice.current = null;
-        // The pattern opens in the stack the sheet is in; a reference page is in the Lessons tab, on top of its hub.
+        // Both open over the page the sheet is on, so Back returns to it.
         if (id && onFullPage) onFullPage(id);
-        else if (id) router.push(routes.pattern(id), { withAnchor: true });
-        else if (route) router.push(route as ReferencePage['route'], { withAnchor: true });
+        else if (id) router.push(routes.pattern(id));
+        else if (page) router.push(routes.reference(page));
         else if (drill) router.push({ pathname: '/grammar-drill', params: { mode: 'pattern', ...drill } });
       }}
     >
@@ -144,7 +141,7 @@ export function GrammarSheet({
                 <TextLink
                   label={`Also in ${reference.title}`}
                   onPress={() => {
-                    openReference.current = reference.route;
+                    openReference.current = reference;
                     onClose();
                   }}
                 />

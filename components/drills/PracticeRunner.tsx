@@ -1,4 +1,4 @@
-import { useRouter, type Href } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { DrillSummary, type SummaryMiss } from '@/components/DrillSummary';
 import { withNa } from '@/components/RubyWord';
 import { EmptyView, LoadingView } from '@/components/StateView';
 import { usePracticeAnswers } from '@/hooks/usePracticeAnswers';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getFlashcardSettings, getSpeechSettings, practiceSubjects } from '@/services/db';
 import { deviceEngine, prepareRecognition, voiceAvailability } from '@/services/voice';
@@ -29,20 +30,21 @@ interface Miss {
   key: string;
   label: string;
   detail?: string;
-  href: Href;
+  /** The page to open: a kanji's or a word's. */
+  open: { literal: string } | { wordId: number };
 }
 
 const kanjiMiss = (literal: string): Miss => ({
   key: `k:${literal}`,
   label: literal,
-  href: { pathname: '/kanji/[literal]', params: { literal } },
+  open: { literal },
 });
 
 const wordMiss = (id: number, written: string, reading: string | null, conjugation: string | null): Miss => ({
   key: `w:${id}`,
   label: withNa(written, conjugation),
   detail: reading && reading !== written ? withNa(reading, conjugation) : undefined,
-  href: { pathname: '/words/[id]', params: { id: String(id) } },
+  open: { wordId: id },
 });
 
 /** What a miss on this item sends to the summary: the kanji asked, or the word. */
@@ -73,6 +75,7 @@ function missOf(item: PracticeItem, answer: QuestionAnswer): Miss | null {
  */
 export function PracticeRunner({ load }: { load: (exclude: readonly string[]) => Promise<PracticeItem[]> }) {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { answer, burst } = usePracticeAnswers();
@@ -131,11 +134,9 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
   }, [start]);
 
   const close = () => router.back();
-  /** A miss's page opens in its tab, the session closed (everything in it is saved). */
-  const openPage = (href: Href) => {
-    router.back();
-    router.push(href, { withAnchor: true });
-  };
+  /** A miss's page takes the session's place (everything in it is saved), so Back returns to where it was started. */
+  const openPage = (open: Miss['open']) =>
+    router.replace('literal' in open ? routes.kanji.page(open.literal) : routes.word(open.wordId));
 
   const item = items[index] as PracticeItem | undefined;
   const style = item && (item.format === 'flashcards' || item.format === 'produce') ? cardStyle(item.card, cardSettings) : undefined;
@@ -176,7 +177,7 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
       key: miss.key,
       label: miss.label,
       detail: miss.detail,
-      onPress: () => openPage(miss.href),
+      onPress: () => openPage(miss.open),
     }));
     return (
       <DrillSummary

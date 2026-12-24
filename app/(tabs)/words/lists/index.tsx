@@ -14,6 +14,7 @@ import { SearchField } from '@/components/SearchField';
 import { SectionTitle } from '@/components/SectionTitle';
 import { ErrorView, LoadingView } from '@/components/StateView';
 import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addCoreLists,
@@ -60,6 +61,7 @@ const ADD_OPTIONS: Option<AddAction | ''>[] = [
  */
 export default function ListsScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [data, setData] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -167,12 +169,12 @@ export default function ListsScreen() {
     }
   };
 
-  const openList = (id: number) => router.push({ pathname: '/words/lists/[id]', params: { id: String(id) } });
+  const openList = (id: number) => router.push(routes.list(id));
   // My words is the Words tab's screen (the `mine` deck), not a list of its own.
-  const openMyWords = () => router.navigate('/words/my-words');
-  const openWord = (word: Word) => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } });
+  const openMyWords = () => router.push(routes.myWords());
+  const openWord = (word: Word) => router.push(routes.word(word.id));
   const openKanji = (kanji: KanjiSummary) =>
-    router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }, { withAnchor: true });
+    router.push(routes.kanji.page(kanji.literal));
 
   const create = async (typed: string) => {
     const name = typed.trim();
@@ -200,8 +202,8 @@ export default function ListsScreen() {
 
   const run = (action: AddAction) => {
     if (action === 'new') newList();
-    else if (action === 'import') router.push('/words/lists/import');
-    else router.push('/words/lists/photo-words');
+    else if (action === 'import') router.push(routes.importWords());
+    else router.push(routes.photoWords());
   };
 
   const header = (
@@ -274,7 +276,7 @@ export default function ListsScreen() {
     if (own.length === 0) {
       rows.push(
         <ListRow key="new" title="New list" icon={ListPlus} onPress={newList} chevron={false} />,
-        <ListRow key="import" title="Import words" icon={FileUp} onPress={() => router.push('/words/lists/import')} />,
+        <ListRow key="import" title="Import words" icon={FileUp} onPress={() => router.push(routes.importWords())} />,
       );
     }
     rows.push(
@@ -287,7 +289,7 @@ export default function ListsScreen() {
         detail="Words, kanji, grammar, lines"
         icon={GraduationCap}
         onPress={() =>
-          router.push({ pathname: '/lessons/[n]', params: { n: String(data.myLesson ?? 1) } }, { withAnchor: true })
+          router.push(routes.lesson(data.myLesson ?? 1))
         }
       />,
       ...course.map(listRow),

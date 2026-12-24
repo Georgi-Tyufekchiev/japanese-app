@@ -14,6 +14,7 @@ import type { QuestionAnswer } from '@/components/drills/question';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { useSessionAnswers } from '@/hooks/useSessionAnswers';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { recordPracticeAnswer } from '@/services/db';
 import { buildGrammarDrill, getGrammarDrillReady } from '@/services/db/grammarDrill';
@@ -43,6 +44,7 @@ export default function GrammarDrillScreen() {
     useLocalSearchParams<{ lesson?: string; mode?: string; pattern?: string }>();
   const lesson = Number(lessonParam);
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { answer, burst } = useSessionAnswers<Item>(saveGrammarAnswer);
@@ -107,11 +109,8 @@ export default function GrammarDrillScreen() {
   };
 
   const close = () => router.back();
-  /** A pattern's page opens in the Lessons tab, the session closed first (everything in it is saved). */
-  const openPattern = (id: string) => {
-    router.back();
-    router.push({ pathname: '/lessons/grammar/[id]', params: { id } }, { withAnchor: true });
-  };
+  /** A pattern's page takes the session's place (everything in it is saved), so Back returns to where it was started. */
+  const openPattern = (id: string) => router.replace(routes.pattern(id));
 
   const item = items[index] as Item | undefined;
 

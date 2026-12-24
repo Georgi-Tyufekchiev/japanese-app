@@ -11,6 +11,7 @@ import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { ANSWERING, QUESTION_WORDS, QWORD_PARTICLES, QWORD_TABLE, QWORD_TABLE_NOTE, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '@/utils/questions';
 import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
@@ -29,12 +30,13 @@ const spoken = (ja: string) => rubyPlainText(parseRubyText(ja));
  */
 export default function QuestionsScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((current) => (current === key ? null : key));
-  const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
-  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
+  const openPattern = (id: string) => router.push(routes.pattern(id));
+  const openSentence = (text: string) => router.push(routes.breakdown(text));
 
   // Three forms side by side, or one under another where a column would be cramped (large text).
   const stacked = (width - Spacing.md * 2) / QWORD_PARTICLES.length < FORM_WIDTH * fontScale;

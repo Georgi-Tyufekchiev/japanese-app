@@ -14,6 +14,7 @@ import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { LoadingView } from '@/components/StateView';
 import { Fonts, imageOutline, MaxScale, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney, getKanjiSummaries, getWritingBox, markPostcardSeen, type JourneyData } from '@/services/db';
 import { refreshWidgets } from '@/services/widget';
@@ -52,6 +53,7 @@ export default function PostcardScreen() {
   } = useLocalSearchParams<{ station: string; road?: string; from?: string }>();
   const { road, index, station } = postcardStation(roadParam, param);
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const [journey, setJourney] = useState<JourneyData | null>(null);
@@ -169,7 +171,7 @@ export default function PostcardScreen() {
                 </>
               }
               accessibilityLabel={`Kanji from the trip: ${station.kanji}. Writing: ${leitnerName(box)}. Open it`}
-              onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: station.kanji } }, { withAnchor: true })}
+              onPress={() => router.push(routes.kanji.page(station.kanji))}
               last={!gift}
             />
             {gift ? (

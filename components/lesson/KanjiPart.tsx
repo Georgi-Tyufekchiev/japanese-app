@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-na
 import { FilledButton } from '@/components/FilledButton';
 import { SectionTitle } from '@/components/SectionTitle';
 import { Fonts, leitnerTextColor, MaxScale, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import type { LessonPage } from '@/services/db';
 
@@ -14,6 +15,7 @@ const LARGE_TEXT = 1.35;
 /** The kanji of the lesson's words that the learner has started, as tiles with their writing status, and their practice. */
 export function KanjiPart({ view }: { view: LessonPage }) {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors, isDark } = useTheme();
   const { fontScale } = useWindowDimensions();
   const columns = fontScale > LARGE_TEXT ? COLUMNS - 1 : COLUMNS;
@@ -41,7 +43,7 @@ export function KanjiPart({ view }: { view: LessonPage }) {
             {row.map(({ kanji, status, statusName }) => (
               <Pressable
                 key={kanji.literal}
-                onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }, { withAnchor: true })}
+                onPress={() => router.push(routes.kanji.page(kanji.literal))}
                 accessibilityRole="button"
                 accessibilityLabel={`${kanji.literal}, ${kanji.meanings[0] ?? ''}, ${statusName}`}
                 style={({ pressed }) => [styles.tile, { backgroundColor: colors.surface, opacity: pressed ? PRESSED_OPACITY : 1 }]}

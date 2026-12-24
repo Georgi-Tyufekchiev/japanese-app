@@ -18,7 +18,7 @@ export default function WordsTabWordScreen() {
         key={id}
         id={id}
         onOpenWord={(related) => router.push(routes.word(related.id))}
-        onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } }, { withAnchor: true })}
+        onOpenKanji={(literal) => router.push(routes.kanji.page(literal))}
         onAddToList={(word) =>
           router.push(routes.addToList(word.id, fullForm(word)))
         }

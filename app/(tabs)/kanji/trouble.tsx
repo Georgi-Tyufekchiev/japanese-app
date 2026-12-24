@@ -9,6 +9,7 @@ import { InfoButton } from '@/components/InfoButton';
 import { ListRow } from '@/components/ListRow';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getTroubleKanji } from '@/services/db';
 import { leitnerName, TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type TroubleKanji } from '@/types/kanji';
@@ -16,6 +17,7 @@ import { leitnerName, TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type TroubleKanji } f
 /** Kanji missed often and still in an early box ("leeches"), most missed first, each with why it is here. */
 export default function TroubleKanjiScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [kanji, setKanji] = useState<TroubleKanji[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,14 +97,14 @@ export default function TroubleKanjiScreen() {
                   <Pencil color={colors.indigo} size={IconSize.md} />
                 </Pressable>
               }
-              onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: item.literal } })}
+              onPress={() => router.push(routes.kanji.page(item.literal))}
               last={index === kanji.length - 1}
             />
           );
         }}
       />
       {/* The most missed first. */}
-      <ActionBar safeArea={false}>
+      <ActionBar>
         <FilledButton label={`Practise ${kanji[0].literal}`} icon={Pencil} onPress={() => practise(kanji[0].literal)} />
       </ActionBar>
     </View>
