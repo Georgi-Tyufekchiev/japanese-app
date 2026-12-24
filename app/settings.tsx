@@ -1,18 +1,19 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronRight, Download, History, Merge, Upload, Volume2, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Card } from '@/components/Card';
-import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
+import { ListRow } from '@/components/ListRow';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
+import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
-import { LinkCard } from '@/components/LinkCard';
+import { BackupRows, type BusyAction } from '@/components/settings/BackupRows';
+import { DictionaryData, YourData } from '@/components/settings/DataSections';
+import { OnigiReaderRows } from '@/components/settings/OnigiReaderRows';
+import { SpeechSection } from '@/components/settings/SpeechSection';
 import { SyncCard } from '@/components/SyncCard';
-import { Stepper } from '@/components/Stepper';
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   exportUserDataToJson,
@@ -27,70 +28,25 @@ import {
   type DataCounts,
   type ImportResult,
 } from '@/services/db';
-import { voiceAvailability } from '@/services/voice';
 import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } from '@/services/safetyCopies';
 import { pickAndMergeBackup } from '@/services/sync';
 import { getWidgetStatus } from '@/services/widget';
 import { notifyDataChanged } from '@/store/dataRevision';
 import { useDisplayStore } from '@/store/displayStore';
-import { SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
-import { backupAgeText } from '@/utils/backupReminder';
-import { getInstalledVoices, setSpeechOptions, speakJapanese } from '@/utils/speech';
-import { japaneseVoices, resolveVoice, voiceLabel, type VoiceInfo } from '@/utils/voices';
-
-type BusyAction = 'export' | 'import' | 'merge' | null;
+import { type SpeechOptions } from '@/types/speech';
+import { getInstalledVoices, setSpeechOptions } from '@/utils/speech';
+import { japaneseVoices, type VoiceInfo } from '@/utils/voices';
 
 const SAFETY_REASON_LABELS = { sync: 'before a sync', restore: 'before a restore', daily: 'daily' } as const;
 
 const WIDGET_STATUS_TEXT = {
-  ready: 'Add one from the Home or Lock Screen',
+  ready: 'Ready to add',
   'no-app-group': 'No shared storage. Reinstall with SideStore and keep app extensions.',
   unavailable: 'Needs the installed app',
 } as const;
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/** One backup action: an icon, a label, a note under it and a chevron; at least 44 pt tall (the label says what is running while busy). */
-function ActionRow({
-  icon: Icon,
-  label,
-  note,
-  destructive = false,
-  disabled = false,
-  onPress,
-}: {
-  icon: LucideIcon;
-  label: string;
-  note?: string;
-  /** Replaces or removes data: the row sits in the group at the end. */
-  destructive?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const tint = destructive ? colors.textSecondary : colors.indigoText;
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [
-        styles.actionRow,
-        { borderTopColor: colors.border, opacity: disabled ? 0.45 : pressed ? PRESSED_OPACITY : 1 },
-      ]}
-    >
-      <Icon color={tint} size={IconSize.md} />
-      <View style={styles.actionText}>
-        <Text style={[styles.actionLabel, { color: colors.text }]}>{label}</Text>
-        {note ? <Text style={[styles.actionNote, { color: colors.textSecondary }]}>{note}</Text> : null}
-      </View>
-      <ChevronRight color={colors.textSecondary} size={IconSize.md} />
-    </Pressable>
-  );
 }
 
 export default function SettingsScreen() {
@@ -101,7 +57,6 @@ export default function SettingsScreen() {
   const [counts, setCounts] = useState<DataCounts | null>(null);
   const [speech, setSpeech] = useState<SpeechOptions | null>(null);
   const [voices, setVoices] = useState<VoiceInfo[]>([]);
-  const [pickingVoice, setPickingVoice] = useState(false);
   const [reviewSettingsOpen, setReviewSettingsOpen] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
   const refreshLastBackup = () =>
@@ -268,77 +223,70 @@ export default function SettingsScreen() {
     ]);
   };
 
-  const infoRows: [string, string | undefined][] = [
-    ['Built', info.built_at?.slice(0, 10)],
-    ['Schema', info.schema_version],
-    ['KANJIDIC2', info.source_kanjidic2],
-    ['KanjiVG', info.source_kanjivg],
-    ['JMdict', info.source_jmdict],
-    ['JmdictFurigana', info.source_jmdictFurigana],
-    ['Tanaka corpus (index)', info.source_tanaka],
-    ['Tatoeba sentences', info.source_tatoeba],
-  ];
-
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Card title="Reviews">
-        <SettingRow
-          name="Review settings"
+      <Section title="Reviews">
+        <ListRow
+          title="Review settings"
+          detail="Daily limits, cards and retention"
           onPress={() => setReviewSettingsOpen(true)}
-        >
-          <ChevronRight color={colors.textSecondary} size={IconSize.md} />
-        </SettingRow>
-      </Card>
+        />
+      </Section>
 
-      <Card
-        title="Backup"
-        style={styles.rowsCard}
+      <SpeechSection speech={speech} voices={voices} onChange={changeSpeech} />
+
+      <Section title="My words">
+        <ListRow
+          title="Browse and import"
+          value={counts?.myWords.toLocaleString()}
+          onPress={() => router.navigate('/words/my-words', { withAnchor: true })}
+        />
+      </Section>
+
+      <Section
+        title="Widgets"
         action={
           <InfoButton
-            title="Backup"
+            title="Widgets"
+            text="Long-press the Home Screen or Lock Screen, tap Edit, then Add Widget and search for KanjiApp. Without shared storage they can’t show your data; see docs/widgets.md."
+          />
+        }
+      >
+        <SettingRow name="Home and Lock Screen" note={WIDGET_STATUS_TEXT[getWidgetStatus()]} divider />
+      </Section>
+
+      <Section
+        title="Sync & backups"
+        action={
+          <InfoButton
+            title="Sync & backups"
             text={[
-              'Export saves a file to Files or iCloud Drive. Do it regularly.',
+              'Progress lives only on your devices. Export saves a file to Files or iCloud Drive; do it regularly.',
               'Merge combines a file with your data like a sync: reviews from both count and the newer change wins.',
               'Restore replaces your data with the file.',
+              'A safety copy is made before each sync and restore, and daily.',
             ]}
           />
         }
       >
-        <Text style={[styles.body, styles.cardNote, { color: colors.textSecondary }]}>
-          Progress lives only on this device
-        </Text>
-        <ActionRow
-          icon={Download}
-          label={busy === 'export' ? 'Exporting…' : 'Export progress'}
-          note={lastBackupAt !== undefined ? backupAgeText(lastBackupAt, new Date()) : undefined}
-          disabled={busy !== null}
-          onPress={() => void runExport()}
-        />
-        <ActionRow
-          icon={Merge}
-          label={busy === 'merge' ? 'Merging…' : 'Merge a backup file'}
-          note="Nothing is replaced"
-          disabled={busy !== null}
-          onPress={confirmMerge}
-        />
-        <Text style={[styles.groupLabel, { color: colors.textSecondary }]}>Replaces your data</Text>
-        <ActionRow
-          icon={Upload}
-          label={busy === 'import' ? 'Restoring…' : 'Restore from backup'}
-          note="A safety copy is kept first"
-          destructive
-          disabled={busy !== null}
-          onPress={confirmImport}
-        />
-        <ActionRow
-          icon={History}
-          label="Restore a safety copy"
-          note="Made before each sync and restore, and daily"
-          destructive
-          disabled={busy !== null}
-          onPress={openSafetyCopies}
-        />
-      </Card>
+        <View>
+          <SyncCard />
+          <OnigiReaderRows />
+          <BackupRows
+            busy={busy}
+            lastBackupAt={lastBackupAt}
+            onExport={() => void runExport()}
+            onMerge={confirmMerge}
+            onRestore={confirmImport}
+            onSafetyCopies={openSafetyCopies}
+          />
+        </View>
+      </Section>
+
+      <YourData counts={counts} />
+      <DictionaryData counts={counts} info={info} />
+
+      <ListRow title="Video test" detail="Check YouTube playback" onPress={() => router.navigate('/video-test')} />
 
       <OptionSheet<string>
         visible={copies !== null}
@@ -351,172 +299,6 @@ export default function SettingsScreen() {
         onSelect={chooseSafetyCopy}
         onClose={() => setCopies(null)}
       />
-
-      <OptionSheet
-        visible={pickingVoice}
-        title="Japanese voice"
-        options={[
-          { value: 'auto', label: `Automatic (most natural: ${voices[0] ? voiceLabel(voices[0]) : 'none'})` },
-          ...voices.map((v) => ({ value: v.identifier, label: voiceLabel(v) })),
-        ]}
-        selected={speech?.voice ?? 'auto'}
-        onSelect={(value) => {
-          changeSpeech({ voice: value === 'auto' ? null : value });
-        }}
-        onClose={() => setPickingVoice(false)}
-      />
-
-      <Card title="Speech">
-        <SettingRow
-          name="Auto-play in reviews"
-          note="Readings in writing, answers in flashcards"
-        >
-          <Switch
-            value={speech?.autoPlay ?? true}
-            onValueChange={(autoPlay) => changeSpeech({ autoPlay })}
-            disabled={!speech}
-            trackColor={{ true: colors.indigo }}
-          />
-        </SettingRow>
-        {/* Only where this build recognises speech (docs/speaking.md). */}
-        {voiceAvailability().recognize ? (
-          <SettingRow name="Answer cards aloud" note="A mic on reading and English → Japanese cards">
-            <Switch
-              value={speech?.answerAloud ?? true}
-              onValueChange={(answerAloud) => changeSpeech({ answerAloud })}
-              disabled={!speech}
-              accessibilityLabel="Answer cards aloud"
-              trackColor={{ true: colors.indigo }}
-            />
-          </SettingRow>
-        ) : null}
-        <SettingRow name="Speed">
-          <Stepper
-            value={speech?.rate ?? null}
-            min={SPEECH_RATE_RANGE[0]}
-            max={SPEECH_RATE_RANGE[1]}
-            step={0.1}
-            format={(v) => `${v.toFixed(1)}×`}
-            onChange={(rate) => changeSpeech({ rate })}
-            label="speech speed"
-          />
-        </SettingRow>
-        <SettingRow name="Pitch">
-          <Stepper
-            value={speech?.pitch ?? null}
-            min={SPEECH_PITCH_RANGE[0]}
-            max={SPEECH_PITCH_RANGE[1]}
-            step={0.1}
-            format={(v) => `${v.toFixed(1)}×`}
-            onChange={(pitch) => changeSpeech({ pitch })}
-            label="speech pitch"
-          />
-        </SettingRow>
-        <SettingRow name="Voice" onPress={() => setPickingVoice(true)} disabled={!speech || voices.length === 0}>
-          <Text style={[styles.voiceValue, { color: colors.indigoText }]} numberOfLines={1}>
-            {voices.length === 0
-              ? 'System default'
-              : `${speech?.voice ? '' : 'Auto: '}${voiceLabel(resolveVoice(voices, speech?.voice ?? null) ?? voices[0])}`}
-          </Text>
-          <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
-        </SettingRow>
-        {voices.every((v) => !/premium|enhanced/i.test(v.identifier) && v.quality !== 'Enhanced') ? (
-          <SettingRow
-            name="Basic voice only"
-            info="For a natural voice, download Kyoko or Otoya (Enhanced or Premium, free) in iOS Settings → Accessibility → Spoken Content → Voices → Japanese. Then restart the app."
-          />
-        ) : null}
-        <FilledButton
-          label="Test: 日本語を勉強しています"
-          icon={Volume2}
-          variant="outline"
-          onPress={() => void speakJapanese('日本語を勉強しています')}
-        />
-      </Card>
-
-      <SyncCard />
-      <LinkCard />
-
-      <Card title="My words">
-        <SettingRow
-          name="My words & import"
-          onPress={() => router.navigate('/words/my-words', { withAnchor: true })}
-        >
-          <ChevronRight color={colors.textSecondary} size={IconSize.md} />
-        </SettingRow>
-      </Card>
-
-      <Card
-        title="Widgets"
-        action={
-          <InfoButton
-            title="Widgets"
-            text="Long-press the Home Screen or Lock Screen, tap Edit, then Add Widget and search for KanjiApp. Without shared storage they can’t show your data; see docs/widgets.md."
-          />
-        }
-      >
-        <Text style={[styles.body, { color: colors.textSecondary }]}>{WIDGET_STATUS_TEXT[getWidgetStatus()]}</Text>
-      </Card>
-
-      <Card title="Your data">
-        {counts ? (
-          (
-            [
-              ['Flashcards', counts.flashcards],
-              ['My words', counts.myWords],
-              ['Words known', counts.knownWords],
-              ['Reviews logged', counts.reviews],
-              ['Lists', counts.customLists],
-              ['Your sentences', counts.customSentences],
-            ] as const
-          ).map(([label, value]) => (
-            <View key={label} style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>{label}</Text>
-              <Text style={[styles.infoValue, { color: colors.text }]}>{value.toLocaleString()}</Text>
-            </View>
-          ))
-        ) : (
-          <ActivityIndicator color={colors.indigo} />
-        )}
-      </Card>
-
-      <Card title="Dictionary data">
-        {counts
-          ? (
-              [
-                ['Kanji', counts.kanji],
-                ['Words', counts.words],
-                ['Example sentences', counts.sentences],
-              ] as const
-            ).map(([label, value]) => (
-              <View key={label} style={styles.infoRow}>
-                <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>{label}</Text>
-                <Text style={[styles.infoValue, { color: colors.text }]}>{value.toLocaleString()}</Text>
-              </View>
-            ))
-          : null}
-        {infoRows.map(([label, value]) =>
-          value ? (
-            <View key={label} style={styles.infoRow}>
-              <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>{label}</Text>
-              <Text style={[styles.infoValue, { color: colors.text }]}>{value}</Text>
-            </View>
-          ) : null,
-        )}
-        <Text style={[styles.attribution, { color: colors.textSecondary }]}>
-          KANJIDIC2 and JMdict © EDRDG (CC BY-SA 4.0). KanjiVG © Ulrich Apel (CC BY-SA 3.0). JmdictFurigana © Doublevil
-          (CC BY-SA 4.0). Example sentences from Tatoeba (tatoeba.org), CC BY 2.0 FR; word counts from the Tanaka Corpus. JLPT levels from
-          kanji-data (MIT); word JLPT levels from Jonathan Waller’s JLPT Resources (tanos.co.uk, CC BY). Pitch accent from Kanjium © mifunetoshiro (CC BY-SA 4.0). Radical names from the Unicode
-          Character Database (Unicode License v3). Synonyms and antonyms from the Japanese WordNet (© NICT, WordNet license) with English
-          definitions from CILI (CC BY 4.0). Grammar notes checked against Irodori: Japanese for Life in Japan (The Japan
-          Foundation) and Minna no Nihongo, written in our own words.
-        </Text>
-      </Card>
-      <Card>
-        <SettingRow name="Video test" onPress={() => router.navigate('/video-test')}>
-          <ChevronRight color={colors.textSecondary} size={IconSize.md} />
-        </SettingRow>
-      </Card>
       <ReviewSettingsSheet visible={reviewSettingsOpen} onClose={() => setReviewSettingsOpen(false)} />
     </ScrollView>
   );
@@ -525,74 +307,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.lg,
     paddingBottom: Spacing.xl,
-  },
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
-  },
-  rowsCard: {
-    gap: 0,
-  },
-  cardNote: {
-    paddingBottom: Spacing.sm,
-  },
-  groupLabel: {
-    marginTop: Spacing.md,
-    paddingBottom: Spacing.xs,
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    minHeight: 56,
-    paddingVertical: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  actionText: {
-    flex: 1,
-    gap: 2,
-  },
-  actionLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  actionNote: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 16,
-  },
-  voiceValue: {
-    flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: Spacing.md,
-  },
-  infoLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-  },
-  infoValue: {
-    flexShrink: 1,
-    textAlign: 'right',
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-  },
-  attribution: {
-    marginTop: Spacing.sm,
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 17,
   },
 });

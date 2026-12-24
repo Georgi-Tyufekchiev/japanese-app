@@ -29,7 +29,7 @@ export function SettingRow({ name, note, info, children, onPress, disabled, acce
       <View style={styles.text}>
         {info ? (
           <View style={styles.nameLine}>
-            <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
+            <Text style={[styles.name, styles.shrink, { color: colors.text }]}>{name}</Text>
             <InfoButton title={name} text={info} />
           </View>
         ) : (
@@ -75,6 +75,10 @@ const styles = StyleSheet.create({
   },
   name: {
     ...TextStyles.rowTitle,
+  },
+  // A long name wraps beside its "?" rather than pushing it off a narrow screen.
+  shrink: {
+    flexShrink: 1,
   },
   note: {
     ...TextStyles.rowDetail,

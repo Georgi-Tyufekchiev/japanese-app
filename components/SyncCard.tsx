@@ -1,12 +1,10 @@
 import { RefreshCw } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { Alert, StyleSheet, Switch, Text } from 'react-native';
+import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
-import { InfoButton } from '@/components/InfoButton';
 import { SettingRow } from '@/components/SettingRow';
-import { Fonts, Type } from '@/constants/theme';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { canSync, configureSync, getSyncSettings, syncNow, useSyncStore, type SyncStatus } from '@/services/sync';
 
@@ -31,8 +29,9 @@ function ago(iso: string | null): string {
 }
 
 /**
- * Settings → Sync: keeps the iPhone and iPad in step on the same Wi-Fi (services/sync.ts). With Sync on on
- * both, they sync whenever both have the app open.
+ * Settings → Sync & backups, the other device: keeps the iPhone and iPad in step on the same Wi-Fi
+ * (services/sync.ts). With Sync on on both, they sync whenever both have the app open. A plain row; its state and
+ * Sync now show under it while on.
  */
 export function SyncCard() {
   const { colors } = useTheme();
@@ -47,21 +46,26 @@ export function SyncCard() {
   const enabled = settings?.enabled ?? false;
   const toggle = (on: boolean) => configureSync({ enabled: on }).catch(fail);
 
+  const open = canSync && enabled;
+
   return (
-    <Card
-      title="Sync"
-      action={
-        <InfoButton
-          title="Sync"
-          text="Keeps your iPhone and iPad in step: reviews, lists, My words, notes and settings. Turn it on on both. They sync on the same Wi-Fi when both have the app open."
+    <View>
+      <SettingRow
+        name="Sync with my other device"
+        note={canSync ? undefined : STATUS_TEXT.unavailable}
+        info="Keeps your iPhone and iPad in step: reviews, lists, My words, notes and settings. Turn it on on both. They sync on the same Wi-Fi when both have the app open."
+        divider={!open}
+      >
+        <Switch
+          value={enabled}
+          onValueChange={toggle}
+          disabled={!canSync}
+          accessibilityLabel="Sync with my other device"
+          trackColor={{ true: colors.indigo }}
         />
-      }
-    >
-      <SettingRow name="Sync with my other device" note={canSync ? undefined : STATUS_TEXT.unavailable}>
-        <Switch value={enabled} onValueChange={toggle} disabled={!canSync} trackColor={{ true: colors.indigo }} />
       </SettingRow>
-      {canSync && enabled ? (
-        <>
+      {open ? (
+        <View style={[styles.state, { borderBottomColor: colors.border }]}>
           <Text style={[styles.status, { color: status === 'error' ? colors.amberText : colors.text }]}>
             {status === 'connected' && peerName ? `Connected to ${peerName}.` : STATUS_TEXT[status]}
             {message ? ` ${message}` : ''}
@@ -74,24 +78,27 @@ export function SyncCard() {
             label="Sync now"
             icon={RefreshCw}
             variant="outline"
+            size="small"
             disabled={status !== 'connected'}
             onPress={() => void syncNow().catch(fail)}
           />
-        </>
+        </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  state: {
+    gap: Spacing.xs,
+    paddingBottom: Spacing.ms,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 20,
+    ...TextStyles.rowDetail,
   },
   status: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.rowTitle,
     fontWeight: '600',
   },
 });
