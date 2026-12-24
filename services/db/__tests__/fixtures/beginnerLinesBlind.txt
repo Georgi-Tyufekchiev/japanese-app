@@ -1,0 +1,82 @@
+# A third set, written after the rules were done and measured once before anything was changed for it (docs/japanese-quality.md 4).
+# Same format as beginnerLines.txt. All lines are our own.
+毎朝コーヒーを二杯飲みます。 ; 毎朝(まいあさ)=every morning コーヒー=coffee 飲みます(のみます)=drink
+道に迷ってしまいました。 ; 道(みち)=road|way|street 迷って~(まよって)=lost|lose
+電車に傘を忘れました。 ; 電車(でんしゃ)=train 傘(かさ)=umbrella 忘れました(わすれました)=forget|leave
+次の角で止まってください。 ; 次(つぎ)=next 角(かど)=corner 止まって~(とまって)=stop
+切符はどこで買えますか。 ; 切符(きっぷ)=ticket どこ=where 買えます(かえます)=buy
+この席は空いていますか。 ; 席(せき)=seat 空いて~(あいて)=vacant|free|empty|unoccupied|available
+すみません、写真を撮ってもいいですか。 ; 写真(しゃしん)=photo|picture 撮って~(とって)=take
+ここでたばこを吸わないでください。 ; たばこ=tobacco|cigar|smok 吸わない~(すわない)=smoke|inhale|breathe in
+郵便局は何時までですか。 ; 郵便局(ゆうびんきょく)=post office 何時(なんじ)=what time|time|o'clock
+荷物が重くて持てません。 ; 荷物(にもつ)=luggage|baggage|package 重くて(おもくて)=heavy 持てません(もてません)=hold|carry
+妹は背が高いです。 ; 妹(いもうと)=sister 背(せ)=height|stature|back 高い(たかい)=tall|high
+母は料理が上手です。 ; 母(はは)=mother 料理(りょうり)=cook|cuisine|dish 上手(じょうず)=skil|good
+兄は銀行に勤めています。 ; 兄(あに)=brother 銀行(ぎんこう)=bank 勤めて~(つとめて)=work
+木村さんはまだ来ていません。 ; 木村(きむら)=^name$ まだ=yet|still 来て~(きて)=come
+小林さんのお母さんは医者です。 ; 小林(こばやし)=^name$ お母さん(おかあさん)=mother 医者(いしゃ)=doctor
+頭が痛いので、薬を飲みました。 ; 頭(あたま)=head 痛い(いたい)=sore|hurt|pain 薬(くすり)=medicine 飲みました(のみました)=take|drink|swallow
+熱が三十九度あります。 ; 熱(ねつ)=fever
+のどが渇きました。 ; 渇きました(かわきました)=thirst
+足が痛くて歩けない。 ; 足(あし)=foot|leg 痛くて(いたくて)=sore|hurt|pain 歩けない(あるけない)=walk
+歯を磨いてから寝ます。 ; 歯(は)=tooth|teeth 磨いて~(みがいて)=brush|polish 寝ます(ねます)=sleep|go to bed|lie down
+シャワーを浴びました。 ; シャワー=shower 浴びました(あびました)=shower|bathe
+部屋が暗いですね。電気をつけましょう。 ; 部屋(へや)=room 暗い(くらい)=dark 電気(でんき)=light つけましょう=turn on|switch on|light
+テレビを消して、勉強しなさい。 ; テレビ=TV|television 消して(けして)=turn off|switch off 勉強し~(べんきょうし)=study
+帽子をかぶっている人は誰ですか。 ; 帽子(ぼうし)=hat|cap かぶって~=put on|wear 人(ひと)=person|someone 誰(だれ)=who
+靴をはいて外へ出た。 ; 靴(くつ)=shoe はいて=put on|wear 外(そと)=outside 出た(でた)=leave|go out|exit
+眼鏡をかけると、よく見えます。 ; 眼鏡(めがね)=glasses かける~=put on|wear よく=well|good 見えます(みえます)=seen|visible|see
+毎日ギターの練習をしています。 ; 毎日(まいにち)=every day ギター=guitar 練習(れんしゅう)=practi
+ピアノを弾くのが好きです。 ; ピアノ=piano 弾く(ひく)=play 好き(すき)=lik|fond
+駅の近くに新しい店ができました。 ; 駅(えき)=station 近く(ちかく)=near|vicinity 新しい(あたらしい)=new 店(みせ)=shop|store できました=come into existence|be made|be built|open|form
+私は車の運転ができません。 ; 車(くるま)=car 運転(うんてん)=driv できません=able|can
+冬は五時ごろ暗くなります。 ; 冬(ふゆ)=winter 五時(ごじ)=five|o'clock 暗く~(くらく)=dark なります=become|get
+夏休みに国へ帰ります。 ; 夏休み(なつやすみ)=summer 国(くに)=country|home 帰ります(かえります)=return|go home|come home
+飛行機は十時に着きます。 ; 飛行機(ひこうき)=plane|aircraft 着きます(つきます)=arrive
+学校まで歩いて何分かかりますか。 ; 学校(がっこう)=school 歩いて(あるいて)=walk 何分(なんぷん)=minute かかります=take
+橋を渡って右に曲がってください。 ; 橋(はし)=bridge 渡って(わたって)=cross 右(みぎ)=right 曲がって~(まがって)=turn
+箸で食べるのは難しいです。 ; 箸(はし)=chopstick 食べる(たべる)=eat 難しい(むずかしい)=difficult|hard
+この漢字の読み方を教えてください。 ; 漢字(かんじ)=kanji|Chinese char 読み方(よみかた)=read|pronunc 教えて~(おしえて)=teach|tell
+電話番号を教えてくれませんか。 ; 電話番号(でんわばんごう)=phone number 教えて~(おしえて)=tell|inform|teach
+もしもし、山本ですが。 ; もしもし=hello 山本(やまもと)=^name$
+では、また明日。 ; また=again 明日(あした|あす)=tomorrow
+遅くなってすみません。 ; 遅く~(おそく)=late すみません=sorry|excuse
+いってらっしゃい。気をつけてね。 ; いってらっしゃい=good day|take care|see you|bon voyage|have a つけて(つけて)=careful|take care|pay attention
+ごちそうさまでした。とてもおいしかったです。 ; ごちそうさま~=thank|meal とても=very おいしかった=delicious|tasty|good
+いいえ、大丈夫です。 ; いいえ=no 大丈夫(だいじょうぶ)=all right|OK|safe|no, thank|fine|okay
+お会計をお願いします。 ; 会計(かいけい)=bill|check お願いします(おねがいします)=please
+これをください。いくらですか。 ; これ=this ください=please|give いくら=how much
+もっと安いのを見せてください。 ; もっと=more 安い(やすい)=cheap 見せて~(みせて)=show
+この本は字が小さくて読みにくい。 ; 本(ほん)=book 字(じ)=character|letter 小さくて(ちいさくて)=small 読み~(よみ)=read|hard|difficult
+図書館で本を三冊借りました。 ; 図書館(としょかん)=library 本(ほん)=book 借りました(かりました)=borrow
+友達にお金を貸しました。 ; 友達(ともだち)=friend お金(おかね)=money 貸しました(かしました)=lend
+姉からプレゼントをもらいました。 ; 姉(あね)=sister プレゼント=present|gift もらいました=receive|get
+窓を開けてもいいですか。 ; 窓(まど)=window 開けて~(あけて)=open
+ドアが閉まります。ご注意ください。 ; ドア=door 閉まります(しまります)=close|shut 注意(ちゅうい)=care|caution|attention
+庭に猫が三匹います。 ; 庭(にわ)=garden|yard 猫(ねこ)=cat います=be|exist
+昨日は風が強かったです。 ; 昨日(きのう)=yesterday 風(かぜ)=wind 強かった(つよかった)=strong
+空が曇っていて、雨が降りそうです。 ; 空(そら)=sky 曇って~(くもって)=cloud 雨(あめ)=rain 降り~(ふり)=fall
+来週、日本語の試験を受けます。 ; 来週(らいしゅう)=next week 日本語(にほんご)=Japanese 試験(しけん)=exam|test 受けます(うけます)=take|undergo
+分からない言葉は辞書で調べます。 ; 分からない(わからない)=understand|know 言葉(ことば)=word|phrase|expression 辞書(じしょ)=dictionary 調べます(しらべます)=look up|examine|investigate|check
+明日は早く起きなければなりません。 ; 明日(あした|あす)=tomorrow 早く(はやく)=early 起き~(おき)=get up|wake
+父は毎晩ビールを飲みながら新聞を読む。 ; 父(ちち)=father 毎晩(まいばん)=every (?:night|evening) ビール=beer 飲み~(のみ)=drink 新聞(しんぶん)=newspaper 読む(よむ)=read
+一人で旅行したことがありますか。 ; 一人で(ひとりで)~=alone|by oneself 旅行し~(りょこうし)=trip|travel
+二人で歩いた帰り道 ; 二人(ふたり)=two people|couple|pair 歩いた(あるいた)=walk 帰り道(かえりみち)=way (?:home|back)|return
+手をつないで走り出そう ; 手(て)=hand つないで=hold|join|connect|tie 走り出そう(はしりだそう)=run|start
+涙が止まらない夜もある ; 涙(なみだ)=tear 止まらない(とまらない)=stop 夜(よる)=night
+まぶしい朝日に目を閉じた ; まぶしい=dazzl|bright 朝日(あさひ)=morning sun 目(め)=eye 閉じた(とじた)=close|shut
+君の声が聞きたくて ; 君(きみ)=you 声(こえ)=voice 聞きたくて(ききたくて)=hear
+変わらないものなんてない ; 変わらない(かわらない)=change もの=thing なんて=such|like ない=not|exist|nonexistent
+どんな時もそばにいるよ ; 時(とき)=time|when そば=near|side|close|beside いる=be|exist
+胸がドキドキして眠れない ; 胸(むね)=chest|breast|heart ドキドキ~=throb|pound|beat|nervous|thump 眠れない(ねむれない)=sleep
+桜の花が風に舞う ; 桜(さくら)=cherry 花(はな)=flower|blossom 風(かぜ)=wind 舞う(まう)=dance|flutter|whirl
+あなたのことをずっと待ってる ; あなた=you ずっと=whole time|always|continuous|all the way 待ってる(まってる)=wait
+窓の外は雪が降っていた ; 窓(まど)=window 外(そと)=outside 雪(ゆき)=snow 降って~(ふって)=fall
+さよならを言えないまま電車が出る ; さよなら=good-?bye 言えない~(いえない)=say まま=as|remain|state|condition 電車(でんしゃ)=train 出る(でる)=leave|depart|go out
+夢を見ていた 遠い昔の ; 夢(ゆめ)=dream 見て~(みて)=see|have 遠い(とおい)=far|distant 昔(むかし)=old days|long ago|past|olden|former
+壊れた時計は今も動かない ; 壊れた(こわれた)=break|broken 時計(とけい)=clock|watch 今(いま)=now 動かない(うごかない)=move|work|run
+笑顔のまま手を振った ; 笑顔(えがお)=smil 手(て)=hand 振った(ふった)=wave|shake|swing
+空に星が光っている ; 空(そら)=sky 星(ほし)=star 光って~(ひかって)=shine|glitter
+心の中に君がいる ; 心(こころ)=heart|mind 中(なか)=in|inside 君(きみ)=you いる=be|exist
+何度も名前を呼んだ ; 何度も(なんども)=many times|again and again|often 名前(なまえ)=name 呼んだ(よんだ)=call
+雨上がりの道を急ぐ ; 雨上がり(あめあがり)=after (?:the )?rain 道(みち)=road|way|street|path 急ぐ(いそぐ)=hurry|rush

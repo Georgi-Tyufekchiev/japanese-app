@@ -1,6 +1,6 @@
 import { EXAMPLE_BAND, lookupWordIds, notAiSql, rankExamples, type ExampleCandidate } from '@/utils/exampleRanking';
 import { findPattern, searchTerms, type GrammarPattern } from '@/utils/grammarPatterns';
-import { isAiTranslation } from '@/utils/savedLines';
+import { groupSavedLines, isAiTranslation } from '@/utils/savedLines';
 import { coveringChars } from '@/utils/corpusPrefilter';
 import { findProbe, type TextProbe } from '@/utils/referenceProbe';
 import type { Piece } from '@/utils/sentence';
@@ -200,7 +200,8 @@ async function corpusExamples(search: string[], match: Matcher, limit: number, a
 
 /** The learner's saved lines (from videos and songs) that contain one of each search's texts and pass its `match`, most recent first. */
 async function savedLineExamplesFor(searches: readonly Search[]): Promise<PatternExample[][]> {
-  const saved = await getSavedLines();
+  // One lyric saved for two words is one example.
+  const saved = groupSavedLines(await getSavedLines()).map((group) => group.line);
   const lines = searches.map((s) => saved.filter((line) => s.search.some((text) => line.text.includes(text))));
   const texts = [...new Set(lines.flat().map((line) => line.text))];
   const broken = new Map<string, SentenceBreakdown>();

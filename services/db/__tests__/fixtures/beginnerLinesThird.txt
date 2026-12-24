@@ -1,0 +1,42 @@
+# Second meanings again, written after the guard of utils/companions.ts and before its first count (docs/japanese-quality.md 4).
+# Same format as beginnerLines.txt. All lines are our own.
+彼は口が軽い。 ; 口(くち)=mouth|speech|talk 軽い(かるい)=loose|careless|light|frivol|trivial|serious
+父は頭が固い。 ; 頭(あたま)=head|mind 固い(かたい)=stubborn|rigid|hard|obstinate|firm
+黒い猫がいます。 ; 黒い(くろい)=black 猫(ねこ)=cat
+白い紙に名前を書く。 ; 白い(しろい)=white|blank 紙(かみ)=paper 名前(なまえ)=name 書く(かく)=write
+地図を書いてください。 ; 地図(ちず)=map 書いて~(かいて)=draw|write
+友達に写真を見せる。 ; 写真(しゃしん)=photo|picture 見せる(みせる)=show
+荷物が重くて持てない。 ; 荷物(にもつ)=luggage|baggage|package 重くて(おもくて)=heavy 持てない(もてない)=hold|carry
+責任が重い。 ; 責任(せきにん)=responsib|duty 重い(おもい)=important|serious|heavy
+朝ご飯を軽く食べる。 ; 食べる(たべる)=eat
+軽い食事をした。 ; 軽い(かるい)=light|small|slight
+彼女は私に冷たい。 ; 冷たい(つめたい)=unfeeling|coldhearted|emotionally|indifferent
+この町は夜が静かだ。 ; 町(まち)=town 夜(よる)=night 静か~(しずか)=quiet
+日が当たる部屋。 ; 日(ひ)=sun
+母の日にプレゼントをあげた。 ; プレゼント=present|gift あげた=give
+電車を降りて、バスに乗る。 ; 降りて(おりて)=get off|alight 乗る(のる)=get on|board|ride
+相談に乗ってください。 ; 相談(そうだん)=consult|advice|discuss 乗って~(のって)=take part|participate|give|share|get involved|join|respond
+時間がたつのは早い。 ; 時間(じかん)=time たつ=pass|elapse 早い(はやい)=fast|quick
+髪が伸びた。 ; 髪(かみ)=hair 伸びた(のびた)=grow|long
+会議が一時間延びた。 ; 会議(かいぎ)=meeting 延びた(のびた)=postpone|extend|prolong|delay
+電話が遠いです。 ; 電話(でんわ)=phone|call 遠い~(とおい)=hear|distant|far
+犬に手をかまれた。 ; 手(て)=hand かまれた=bite
+手が足りない。 ; 手(て)=help|hand|worker 足りない(たりない)=sufficient|enough
+彼は目が高い。 ; 目(め)=eye
+会社に勤めています。 ; 会社(かいしゃ)=company 勤めて~(つとめて)=work
+店がすいている。 ; 店(みせ)=shop|store すいて~=crowded|empty
+バターを塗る。 ; バター=butter 塗る(ぬる)=spread|apply|paint
+壁にペンキを塗る。 ; 壁(かべ)=wall 塗る(ぬる)=paint
+山を登る。 ; 山(やま)=mountain 登る(のぼる)=climb|ascend
+新しい仕事に慣れた。 ; 新しい(あたらしい)=new 慣れた(なれた)=used to|accustom
+友達とけんかしてしまった。 ; けんかして~=quarrel|fight|argue
+時計が止まっている。 ; 時計(とけい)=watch|clock 止まって~(とまって)=stop
+鳥が木に止まっている。 ; 鳥(とり)=bird 木(き)=tree 止まって~(とまって)=perch|alight
+夢がかなった。 ; 夢(ゆめ)=dream かなった=come true|realiz|fulfil
+お茶が濃い。 ; お茶(おちゃ)=tea 濃い(こい)=strong
+色が濃い。 ; 色(いろ)=colou?r 濃い(こい)=dark|deep
+霧が深い。 ; 霧(きり)=fog|mist 深い(ふかい)=dense|deep|thick
+テストで悪い点を取った。 ; 悪い(わるい)=bad|poor 点(てん)=score|mark|point 取った(とった)=get|take|obtain|earn
+雪が積もった。 ; 雪(ゆき)=snow 積もった(つもった)=pile|accumulate|cover
+国へ帰りたい。 ; 国(くに)=country|home 帰りたい(かえりたい)=return|go home
+彼女に会うのを楽しみにしている。 ; 会う(あう)=meet 楽しみ~(たのしみ)=forward|pleasure|enjoy

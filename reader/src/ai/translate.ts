@@ -1,4 +1,6 @@
 import type { SentenceBreakdown } from '@/services/db/breakdown';
+import { asGiven } from '@/utils/everydaySense';
+import type { Piece } from '@/utils/sentence';
 import { sentenceCard } from '@/utils/sentenceCard';
 import { stripRuby } from '@/utils/ruby';
 
@@ -69,10 +71,15 @@ export const EXAMPLE_PROMPT =
   'Line: 俺はもう誰にも負けない。\nType: A statement · plain\nPhrases:\n- 俺は: topic (as for …) ("I")\n- もう: adverb ("already")\n- 誰にも: to … too ("who")\n- 負けない: main verb ("don\'t lose")\nNotes already shown:\n- 誰にも + negative ✓: no one, not (to) anyone.\n- もう: With a past form: already. With a negative: no longer, not any more.\nBreakdown:\n1. 俺: 俺 (おれ); senses: [0] I; me\n2. は: grammar, topic: as for …\n3. もう: もう (もう); senses: [0] already; yet; by now; now [1] soon; shortly; before long; presently [2] further; more; again; another [3] jeez; geez; gee; boy [4] truly; really; extremely\n4. 誰: 誰 (だれ); senses: [0] who\n5. にも: grammar, to … too\n6. 負けない: 負ける (まける); form: Negative; senses: [0] to lose; to be defeated; to be beaten [1] to give in (to); to yield; to succumb; to give way [2] to be inferior (to); to be second (to); to be outdone (by) [3] to get a rash (from); to come out in a rash [4] to reduce the price; to give a discount; to throw in (something extra) for free';
 export const EXAMPLE_ANSWER = JSON.stringify({ translation: "I won't lose to anyone anymore." });
 
+/** The meanings in the dictionary's own order (`settleWords` puts the one the line means first): the prompt was measured with it. */
+const inDictionaryOrder = (piece: Piece): Piece =>
+  piece.kind === 'word' ? { ...piece, match: { ...piece.match, word: { ...piece.match.word, senses: [...asGiven(piece.match.word.senses)] } } } : piece;
+
 /** The line as the model reads it: the code-made card (type, phrases, notes) and the breakdown with its senses. */
 export function translationPrompt(line: SentenceBreakdown): string {
   // With the parse (`line.phrases`) what a phrase describes is what it depends on, not the next noun (docs/breakdown.md 6.6).
-  const card = sentenceCard(line.text, line.pieces, { phrases: line.phrases });
+  const given = line.pieces.map(inDictionaryOrder);
+  const card = sentenceCard(line.text, given, { phrases: line.phrases });
   const phrases = card.phrases
     .map((p) => {
       // `describes` is an index into the card's phrases (not a piece index).
@@ -81,7 +88,7 @@ export function translationPrompt(line: SentenceBreakdown): string {
     })
     .join('\n');
   const notes = card.notes.length ? card.notes.map((n) => `- ${n}`).join('\n') : '- (none)';
-  const pieces = line.pieces
+  const pieces = given
     .filter((p) => p.kind !== 'punctuation')
     .map((p, i) => {
       if (p.kind === 'word') {

@@ -1,5 +1,5 @@
 import type { Word, WordRow } from '@/types/kanji';
-import { savedLineKey, type SavedLine, type SavedLineSource } from '@/utils/savedLines';
+import { savedLineGroupId, savedLineKey, type SavedLine, type SavedLineSource } from '@/utils/savedLines';
 
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
@@ -158,9 +158,12 @@ export async function getSavedLineWord(wordId: number): Promise<Word | null> {
   return row ? toWord(row) : null;
 }
 
+/** How many entries Words → Saved lines lists (`groupSavedLines`), not how many records there are. */
 export async function countSavedLines(): Promise<number> {
-  const row = await getDatabase().getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM mined_sentences');
-  return row?.count ?? 0;
+  const rows = await getDatabase().getAllAsync<Pick<SavedLineRow, 'source_kind' | 'source_ref' | 'text'>>(
+    'SELECT source_kind, source_ref, text FROM mined_sentences',
+  );
+  return new Set(rows.map((r) => savedLineGroupId({ sourceKind: r.source_kind, sourceRef: r.source_ref, text: r.text }))).size;
 }
 
 /** Deletes a saved line, with a tombstone so a sync doesn't bring it back. */

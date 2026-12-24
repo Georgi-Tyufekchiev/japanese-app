@@ -45,6 +45,7 @@ import {
   type StoredCardKind,
 } from '@/types/review';
 import type { FuriganaSegment, Sense } from '@/types/kanji';
+import { everydayFirst } from '@/utils/everydaySense';
 import { usuallyKana } from '@/utils/grammarNotes';
 import { findListByRef } from '@/utils/listRefs';
 
@@ -167,11 +168,12 @@ function parseFurigana(json: string | null | undefined): FuriganaSegment[] {
   }
 }
 
-/** The first sense's glosses, for a production card's prompt. */
-function firstMeaning(json: string | null | undefined): string | null {
+/** The glosses of the meaning a word is shown with everywhere (`everydayFirst`), for a production card's prompt. */
+function firstMeaning(row: CardRow): string | null {
   try {
-    const senses: unknown = JSON.parse(json ?? '[]');
-    const glosses = Array.isArray(senses) ? (senses[0] as { glosses?: unknown } | undefined)?.glosses : null;
+    const senses: unknown = JSON.parse(row.senses ?? '[]');
+    const shown = Array.isArray(senses) ? everydayFirst({ word: row.label, reading: row.reading ?? row.label }, senses as Sense[]) : [];
+    const glosses: unknown = shown[0]?.glosses;
     return Array.isArray(glosses) ? glosses.filter((g) => typeof g === 'string').slice(0, 3).join('; ') || null : null;
   } catch {
     return null;
@@ -199,7 +201,7 @@ function toFlashcard(row: CardRow, isNew: boolean): Flashcard {
     reading: row.reading ?? null,
     conjugation: row.conjugation ?? null,
     furigana: row.kind === 'word' && !kana ? parseFurigana(row.furigana) : [],
-    meaning: row.kind === 'word' ? firstMeaning(row.senses) : null,
+    meaning: row.kind === 'word' ? firstMeaning(row) : null,
     memory: memoryOf(row),
     isNew,
     ...(row.has_saved_line ? { hasSavedLine: true } : {}),

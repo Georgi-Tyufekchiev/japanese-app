@@ -281,7 +281,7 @@ describeIfBuilt('questions about hard lines', () => {
     expect(playable({ ...resolved, choices: [ambiguous.answerPiece, ...resolved.choices.slice(1)] }).type).toBe('line');
   });
 
-  it.each([5, 6, 7, 8, 9])('refreshes format %i once with corrected words and the learner’s timing', async (format) => {
+  it.each([5, 6, 7, 8, 9, 10])('refreshes format %i once with corrected words and the learner’s timing', async (format) => {
     getSongLyrics.mockResolvedValue(lyrics({ synced: stamped(['お金がいる', '橋をかける', 'このままいる', 'このままいれたら', 'あとは任せた']) }));
     const id = await songImport.importSong(4242, new Date(2026, 11, 22));
     const built = await songImport.loadReelSong(id);
@@ -300,10 +300,32 @@ describeIfBuilt('questions about hard lines', () => {
     expect(song.lines.flatMap((l) => l.pieces.map((p) => p.wordId))).toEqual(expect.arrayContaining([154664000, 220896099]));
     expect(song.offsetMs).toBe(700);
     expect(song.offsetMarks).toEqual([{ fromMs: 4000, offsetMs: 900 }]);
-    expect((await songs.getSong(id)).dictVersion).toMatch(/^f10\|/);
+    expect((await songs.getSong(id)).dictVersion).toMatch(/^f11\|/);
     await songImport.loadReelSong(id);
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();
+  });
+
+  // docs/japanese-quality.md 5
+  it('corrects an old song when it is opened and leaves the learner’s words, lines and reviews as they are', async () => {
+    getSongLyrics.mockResolvedValue(lyrics({ synced: stamped(['先生に聞いてください', 'お腹がすきました', 'もう結構です']) }));
+    const id = await songImport.importSong(4242, new Date(2026, 11, 22));
+    const built = await songImport.loadReelSong(id);
+    // as format 10 had it: "to hear", asked with no doubt
+    const wrong = (p) => (p.surface.startsWith('聞い') ? { ...p, gloss: 'to hear', settled: undefined } : p);
+    const old = built.lines.map((l) => ({ ...l, pieces: l.pieces.map(wrong) }));
+    await songs.setSongLines(id, JSON.stringify(old), (await songImport.currentDictVersion()).replace(/^f\d+/, 'f10'));
+    const word = old[0].pieces.find((p) => p.surface.startsWith('聞い')).wordId;
+    await songs.saveSongWord({ songId: id, wordId: word, lineText: old[0].text, startMs: 1000, endMs: 3000 }, new Date(2026, 11, 22));
+    await require('../flashcards').recordFlashcardReview('word', word, 'good', { now: new Date(2026, 11, 23) });
+    const learners = async () => Promise.all(['mined_sentences', 'srs_cards', 'review_log', 'my_words', 'word_list_items'].map((t) => mockDb.getAllAsync(`SELECT * FROM ${t}`)));
+    const before = await learners();
+    for (const rows of before) expect(rows.length).toBeGreaterThan(0);
+
+    const song = await songImport.loadReelSong(id);
+    const asked = song.lines[0].pieces.find((p) => p.wordId === word);
+    expect(asked.gloss).toMatch(/^to ask/);
+    expect(await learners()).toEqual(before);
   });
 });
 

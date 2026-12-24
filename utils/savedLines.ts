@@ -50,6 +50,41 @@ export function savedLineKey(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 
   return [line.sourceKind, line.sourceRef, line.startMs ?? '', line.wordId ?? 'line', fnv1a(line.text)].join(':');
 }
 
+/** One entry in a list: the same line from the same source, however many words (or moments) it was saved for. */
+export interface SavedLineGroup {
+  /** The newest record, with the English of the newest record that has one (a human one before an AI one). */
+  line: SavedLine;
+  /** Every saved line of the entry, newest first. None is merged or changed: this is for display. */
+  records: SavedLine[];
+  /** The words it was saved for, the newest save first. */
+  wordIds: number[];
+}
+
+/** What makes two saved lines one entry: the text and the source (kind and reference). */
+export const savedLineGroupId = (line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 'text'>): string =>
+  JSON.stringify([line.sourceKind, line.sourceRef, line.text.normalize('NFC').trim()]);
+
+/** Saved lines as they are listed (a chorus, or one lyric saved for two words, is one entry), the newest first. */
+export function groupSavedLines(lines: readonly SavedLine[]): SavedLineGroup[] {
+  const newestFirst = [...lines].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.key.localeCompare(b.key));
+  const groups = new Map<string, SavedLine[]>();
+  for (const line of newestFirst) {
+    const id = savedLineGroupId(line);
+    const records = groups.get(id);
+    if (records) records.push(line);
+    else groups.set(id, [line]);
+  }
+  return [...groups.values()].map((records) => {
+    const translated = records.filter((r) => r.translation.trim() !== '');
+    const english = translated.find((r) => !isAiTranslation(r.translationBy)) ?? translated[0];
+    return {
+      line: english ? { ...records[0], translation: english.translation, translationBy: english.translationBy } : records[0],
+      records,
+      wordIds: [...new Set(records.flatMap((r) => (r.wordId === null ? [] : [r.wordId])))],
+    };
+  });
+}
+
 /** Where the line is said: the video at that second (YouTube `&t=`, Netflix `?t=`); null where no link can say it. */
 export function savedLineUrl(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 'startMs'>): string | null {
   const seconds = Math.max(0, Math.floor((line.startMs ?? 0) / 1000));

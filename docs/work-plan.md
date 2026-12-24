@@ -262,9 +262,11 @@ In order. Each line names its model and effort.
 
 - [x] **Batch 1 · corrections** (24 December 2026): the twelve points of Codex's review, each with what was found
   (`phone-ui-overhaul.md` 8).
-- [ ] **Batch 2 · Japanese accuracy in Reels and breakdowns** (the learner's top priority; no new features or redesign until it is
-  done): the root causes behind seven wrong beginner sentences, a hand-checked test set, no graded question on an uncertain
-  meaning, imported songs made again.
+- [x] **Batch 2 · Japanese accuracy in Reels and breakdowns** (24 December 2026, the learner's top priority): the root causes behind seven
+  wrong beginner sentences, six hand-written test sets, no graded question on an unsure meaning, imported songs made again
+  ([japanese-quality.md](japanese-quality.md)). **Open:** a fluent reader has not checked the expected answers and the tables; the owner's next
+  dictionary build needs `npm run tatoeba:link` first (link rules 6).
+- [x] **Saved lines**: one row per line with every word it was saved for; **Open in Reels** on a song's line.
 
 ### N5 Reels
 

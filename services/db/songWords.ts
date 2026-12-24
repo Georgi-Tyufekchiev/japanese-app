@@ -39,7 +39,8 @@ function found(pieces: readonly Piece[]): Found[] {
       out.push({ at, size: 2, text: piece.text + next.text, form: spelled(number, next.text) });
       continue;
     }
-    const whole = piece.kind === 'word' && piece.match.steps.length === 0 ? /^([0-9０-９]{1,2}|[一二三四五六七八九十]{1,3})([日分])$/.exec(piece.text) : null;
+    // 十分です is one piece too
+    const whole = piece.kind === 'word' ? /^([0-9０-９]{1,2}|[一二三四五六七八九十]{1,3})([日分])(?:です|でした|だ)?$/.exec(piece.text) : null;
     if (whole) out.push({ at, size: 1, text: piece.text, form: spelled(halfWidth(whole[1]), whole[2]) });
   }
   return out;
@@ -64,7 +65,8 @@ export async function withNumberWords(lines: readonly (readonly Piece[])[]): Pro
       const entries = rows.filter((row) => row.form === form).map(toWord);
       const piece = out[at];
       const held: WordMatch[] = size === 1 && piece.kind === 'word' ? [piece.match, ...piece.alternatives] : [];
-      const more = entries.filter((word) => !held.some((m) => m.word.id === word.id)).map((word) => ({ word, steps: [] }));
+      const steps = held[0]?.steps ?? [];
+      const more = entries.filter((word) => !held.some((m) => m.word.id === word.id)).map((word) => ({ word, steps }));
       const [match, ...alternatives] = [...held, ...more];
       if (!match) continue;
       if (size === 1 && piece.kind === 'word') out[at] = { ...piece, alternatives };

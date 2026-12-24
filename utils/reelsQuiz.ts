@@ -82,7 +82,7 @@ const choiceKey = (card: QuestionCard, p: SongPiece): string => (card.kind === '
 /** A quiz needs exactly three distinct choices, one of them the answer. */
 export function quizUsable(card: QuestionCard): boolean {
   if (card.choices.length !== 3 || card.answerPiece.uncertain) return false;
-  if (card.kind === 'meaning' && card.choices.some((c) => c.uncertain)) return false;
+  if (card.kind === 'meaning' && card.choices.some((c) => c.uncertain || c.open)) return false;
   if (new Set(card.choices.map((c) => choiceKey(card, c))).size !== 3) return false;
   if (card.kind === 'meaning' && card.choices.some((c) => !shortGloss(c.gloss))) return false;
   return card.choices.filter((c) => isRightChoice(card, c)).length === 1;

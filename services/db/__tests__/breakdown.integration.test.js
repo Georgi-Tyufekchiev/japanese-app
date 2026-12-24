@@ -178,7 +178,7 @@ describeIfBuilt('sentence breakdown', () => {
     // Words the corpus mostly writes in kana (`kana_usage`) though JMdict has no "usually kana" note on them: not や + んだ
     // + ら, か + ま + いません, 切る + いる. 綺麗's uses are counted for its entry (the index writes it 奇麗).
     ['雨がやんだら外出するかもしれない', '雨=雨 が やんだら=止む 外出する=外出 かもしれない=かも知れない'],
-    ['ラジオをつけてもかまいませんか', 'ラジオ=ラジオ を つけても=付ける かまいません=構う か'],
+    ['ラジオをつけてもかまいませんか', 'ラジオ=ラジオ を つけても=点ける かまいません=構いません か'],
     ['この花、すごくきれいだよ', 'この=この 花=花 すごく=凄い きれいだ=綺麗 よ'],
     // Spoken and old forms from watched lines (docs/breakdown.md 7.6.3): ちまう; ば said fast, behind a word of its own
     // (そりゃ); past + ろ; ざるを得ない; the old き and う of い-adjectives; め after a noun; emphasis inside a word; a kana

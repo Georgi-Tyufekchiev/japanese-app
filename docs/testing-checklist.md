@@ -232,6 +232,10 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Words → Saved lines: lines mined on their own (no word chip) are listed too; a tap opens the line's page
       (furigana, English with ✦ when the AI wrote it, the link to the video, the words, Grammar in this line).
 - [ ] On the line page a grammar chip opens the short card; a word opens its page.
+- [ ] One lyric saved for two words is one row with both words; its page says Saved for each; deleting it names both
+      words and removes it for both.
+- [ ] A line saved from a song in the library: **Open in Reels** starts on that line, and Back returns to the line page;
+      after the song is deleted the link is gone.
 - [ ] Breakdown: a pattern link opens the short card first.
 - [ ] Reels with EN on, over songs with and without English: the button is lit only where English shows, dims in place on the
       others, and the English is back by itself on the next line that has it.

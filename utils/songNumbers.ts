@@ -118,6 +118,8 @@ function tenMinutes(pieces: readonly Piece[], i: number, piece: WordPiece): Deci
     /時$/.test(earlier) ||
     last?.text === 'まで' ||
     last?.text === 'から';
+  // 駅まで歩いて十分です
+  if (/(?:歩いて|走って)$/.test(earlier)) return { id: JUPPUN, doubt: false, written: true };
   const enough = ENOUGH_NEXT.test(said) || piece.match.steps.some((s) => ENOUGH_STEP.test(s)) || /(?:もう|これで)$/.test(earlier);
   if (minutes === enough) return { doubt: true, family: [ENOUGH, JUPPUN] };
   return { id: minutes ? JUPPUN : ENOUGH, doubt: false, written: true };
@@ -194,6 +196,9 @@ function said(n: number, symbol: string): [string, string][] | null {
   });
 }
 
+/** 何 with a counter whose sound changes after it; the others are said as they are. */
+const HOW_MANY: Readonly<Record<string, string>> = { 分: 'ぷん', 本: 'ぼん', 杯: 'ばい', 匹: 'びき', 百: 'びゃく', 千: 'ぜん', 階: 'がい', 軒: 'げん', 足: 'ぞく', 羽: 'わ' };
+
 const read = (piece: Piece): string => ('furigana' in piece ? piece.furigana.map((f) => f.reading || f.text).join('') : piece.text);
 const KANJI = /\p{Script=Han}/u;
 const reading = <T extends Piece>(piece: T, kana: string): T =>
@@ -214,13 +219,20 @@ export function settleNumbers(pieces: readonly Piece[]): Piece[] {
   for (let i = 1; i < out.length; i++) {
     const [first, counter] = [out[i - 1], out[i]];
     if (counter.kind !== 'word' || !joined(first, counter) || counter.match.steps.length > 0) continue;
+    if (first.text === '何' && Object.hasOwn(HOW_MANY, counter.text)) {
+      out[i - 1] = reading(first, 'なん');
+      out[i] = reading(counter, HOW_MANY[counter.text]);
+      continue;
+    }
     const n = numeral(first.text);
     const ways = n === null ? null : said(n, counter.text);
     if (!ways) continue;
     const now = (KANJI.test(first.text) ? read(first) : '') + read(counter);
-    const known = ways.find(([a, b]) => (KANJI.test(first.text) ? a + b : b) === now);
+    // 三階 is さんがい first, as on the counters page; しち or なな stays as the dictionary has it
+    const known = n === 3 ? undefined : ways.find(([a, b]) => (KANJI.test(first.text) ? a + b : b) === now);
     const [a, b] = known ?? ways[0];
-    out[i - 1] = reading(first, a);
+    // 六百 + 円: 百 was read with its 六
+    if (!(/^[百千]$/.test(first.text) && joined(out[i - 2], first) && numeral(out[i - 2].text) !== null)) out[i - 1] = reading(first, a);
     out[i] = reading(counter, b);
   }
   // 七分, 九分: no entry says minutes; the reading is still a time

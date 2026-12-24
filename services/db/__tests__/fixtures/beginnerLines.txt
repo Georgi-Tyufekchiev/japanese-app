@@ -4,13 +4,13 @@
 ## the seven of 24 December 2026
 いいえ、もう結構です。 ; いいえ=no 結構(けっこう)=no.?thank|enough
 もう一杯いかがですか。 ; もう=another|more 一杯(いっぱい)=cup|glass|drink いかが=how about|would you like
-田中さんは先生です。 ; 田中(たなか)=^$ 先生(せんせい)=teacher
+田中さんは先生です。 ; 田中(たなか)=^name$ 先生(せんせい)=teacher
 お腹がすきました。 ; お腹(おなか)=stomach|belly すきました=hungry|empty
 これは何ですか。 ; これ=this 何(なん)=what
 先生に聞いてください。 ; 先生(せんせい)=teacher 聞いて~(きいて)=\bask
 風邪をひきました。 ; 風邪(かぜ)=cold ひきました=catch|cold
 ## greetings and set replies
-はじめまして。田中です。 ; はじめまして=meet|do you do 田中(たなか)=^$
+はじめまして。田中です。 ; はじめまして=meet|do you do 田中(たなか)=^name$
 お元気ですか。 ; お元気~(おげんき)=how are
 はい、元気です。 ; 元気(げんき)=well|healthy|lively|energetic|fine
 お先に失礼します。 ; 失礼(しつれい)~=leav|excus|bye
@@ -31,19 +31,19 @@
 いらっしゃいませ。 ; いらっしゃいませ=welcome
 どういたしまして。 ; どういたしまして=welcome|mention
 ## people and names
-山田さんは会社員です。 ; 山田(やまだ)=^$ 会社員(かいしゃいん)=employee|worker
-鈴木さんはどこですか。 ; 鈴木(すずき)=^$ どこ=where
-佐藤さんのかばんです。 ; 佐藤(さとう)=^$ かばん=bag
-山本さんに電話をかけました。 ; 山本(やまもと)=^$ 電話(でんわ)=phone|telephone かけました=call|phone
-高橋さんと昼ご飯を食べます。 ; 高橋(たかはし)=^$ 昼ご飯(ひるごはん)=lunch 食べます(たべます)=eat
-小林先生は親切です。 ; 小林(こばやし)=^$ 先生(せんせい)=teacher 親切(しんせつ)=kind
-中村くんは元気ですか。 ; 中村(なかむら)=^$ 元気(げんき)=well|healthy|lively|energetic|fine
-田中さんはいますか。 ; 田中(たなか)=^$ いますか~=be|exist|there
-木村さんの奥さんはきれいです。 ; 木村(きむら)=^$ 奥さん(おくさん)=wife きれい=pretty|beautiful|lovely
-石川さんは石川に住んでいます。 ; 石川(いしかわ)=^$
-林さんは林の中を歩きました。 ; 林(はやし)=forest|wood|grove|^$ 歩きました(あるきました)=walk
-森さんは医者です。 ; 森(もり)=^$ 医者(いしゃ)=doctor
-原さんに本を借りました。 ; 原(はら)=^$ 本(ほん)=book 借りました(かりました)=borrow
+山田さんは会社員です。 ; 山田(やまだ)=^name$ 会社員(かいしゃいん)=employee|worker
+鈴木さんはどこですか。 ; 鈴木(すずき)=^name$ どこ=where
+佐藤さんのかばんです。 ; 佐藤(さとう)=^name$ かばん=bag
+山本さんに電話をかけました。 ; 山本(やまもと)=^name$ 電話(でんわ)=phone|telephone かけました=call|phone
+高橋さんと昼ご飯を食べます。 ; 高橋(たかはし)=^name$ 昼ご飯(ひるごはん)=lunch 食べます(たべます)=eat
+小林先生は親切です。 ; 小林(こばやし)=^name$ 先生(せんせい)=teacher 親切(しんせつ)=kind
+中村くんは元気ですか。 ; 中村(なかむら)=^name$ 元気(げんき)=well|healthy|lively|energetic|fine
+田中さんはいますか。 ; 田中(たなか)=^name$ いますか~=be|exist|there
+木村さんの奥さんはきれいです。 ; 木村(きむら)=^name$ 奥さん(おくさん)=wife きれい=pretty|beautiful|lovely
+石川さんは石川に住んでいます。 ; 石川(いしかわ)=^name$
+林さんは林の中を歩きました。 ; 林(はやし)=forest|wood|grove|^name$ 歩きました(あるきました)=walk
+森さんは医者です。 ; 森(もり)=^name$ 医者(いしゃ)=doctor
+原さんに本を借りました。 ; 原(はら)=^name$ 本(ほん)=book 借りました(かりました)=borrow
 私の名前は山口です。 ; 私(わたし)=I|me 名前(なまえ)=name
 あの人は誰ですか。 ; あの人(あのひと)=he|that person 誰(だれ)=who
 あの方はどなたですか。 ; あの方(あのかた)=that (gentleman|lady|person) どなた=who
@@ -134,7 +134,7 @@
 喉が渇きました。 ; 喉(のど)=throat 渇きました(かわきました)=thirsty|dry
 のどがかわいた。 ; のど=throat かわいた=thirsty|dry
 おなかが痛い。 ; おなか=stomach|belly 痛い(いたい)=hurt|painful|sore
-電車がすいています。 ; 電車(でんしゃ)=train すいて~=empty|not crowded|uncrowded
+電車がすいています。 ; 電車(でんしゃ)=train すいて~=empty|less crowded|not crowded|uncrowded
 この席は空いていますか。 ; 席(せき)=seat 空いて~(あいて|すいて)=empty|vacant|available|free|open
 背が高いです。 ; 背(せ)=height|stature|back 高い(たかい)=tall|high
 この本は高いです。 ; この=this 本(ほん)=book 高い(たかい)=expensive|high
@@ -176,7 +176,7 @@
 肉が好きです。 ; 肉(にく)=meat 好き(すき)=lik|fond|fav
 魚は好きじゃありません。 ; 魚(さかな)=fish
 兄弟がいますか。 ; 兄弟(きょうだい)=brother|sibling いますか~=be|exist|have|there
-気をつけてください。 ; 気をつけて~(きをつけて)=careful|care|attention
+気をつけてください。 ; つけて~=careful|care|attention
 ちょっと待ってください。 ; ちょっと=moment|little|bit|minute 待って~(まって)=wait
 名前を書いてください。 ; 名前(なまえ)=name 書いて~(かいて)=write
 ゆっくり話してください。 ; ゆっくり=slow 話して~(はなして)=talk|speak

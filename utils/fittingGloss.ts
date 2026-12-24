@@ -80,10 +80,11 @@ export function fitLineGlosses(lines: readonly FeedLine[], translation: Readonly
     const pieces = line.pieces.map((piece): SongPiece => {
       const own = piece.kind === 'word' && !piece.settled && piece.wordId != null ? senses.get(piece.wordId) : undefined;
       const taken = new Set([...saidBy].filter(([, id]) => id !== piece.wordId).map(([s]) => s));
-      const gloss = own ? fittingGloss(own, english, taken) : null;
-      if (!gloss || gloss === piece.gloss) return piece;
+      const gloss = own ? fittingGloss([[...(piece.gloss ?? '').split('; ')], ...own], english, taken) : null;
+      if (!gloss || (gloss === piece.gloss && !piece.open)) return piece;
       changed = true;
-      return { ...piece, gloss };
+      const { open: _open, ...sure } = piece;
+      return { ...sure, gloss };
     });
     return changed ? { ...line, pieces } : line;
   });

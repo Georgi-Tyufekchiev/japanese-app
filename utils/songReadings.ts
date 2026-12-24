@@ -27,7 +27,7 @@ export const pickedByReading = (piece: Piece): boolean => PICKED.has(piece);
 
 /** The piece with another of its readings; the one it had stays among the alternatives. */
 export function taking(piece: Piece, match: WordMatch | undefined): Piece {
-  if (piece.kind !== 'word' || !match || match === piece.match) return piece;
+  if (piece.kind !== 'word' || piece.settled || !match || match === piece.match) return piece;
   const made = { ...piece, match, furigana: surfaceFurigana(match.word, piece.text), alternatives: [piece.match, ...piece.alternatives.filter((m) => m !== match)] };
   PICKED.add(made);
   return made;

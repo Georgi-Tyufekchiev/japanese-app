@@ -35,7 +35,7 @@ import { conjugate, formsCode } from '@/utils/conjugation';
 import { displayForm, grammarNotes, partnerOf, usuallyKana } from '@/utils/grammarNotes';
 import { miscLabels } from '@/utils/miscLabels';
 import { posLabels } from '@/utils/partOfSpeech';
-import type { SavedLine } from '@/utils/savedLines';
+import { groupSavedLines, type SavedLine } from '@/utils/savedLines';
 
 interface LoadResult {
   id: number;
@@ -275,7 +275,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList, header }: W
       {savedLines.length > 0 ? (
         <Section title="From your videos">
           <View>
-            {savedLines.map((line) => (
+            {groupSavedLines(savedLines).map(({ line }) => (
               <SavedLineRow key={line.key} line={line} />
             ))}
           </View>

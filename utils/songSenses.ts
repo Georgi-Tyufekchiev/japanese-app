@@ -1,5 +1,6 @@
 import type { Word } from '@/types/kanji';
 
+import { asGiven } from './everydaySense';
 import { shortGloss } from './fittingGloss';
 import { katakanaToHiragana } from './kana';
 import type { Piece } from './sentence';
@@ -348,6 +349,7 @@ export function sungMeaning(pieces: readonly Piece[], i: number): { text: string
   const piece = pieces[i];
   if (piece.kind !== 'word') return null;
   const { word } = piece.match;
+  if (piece.settled && !helpsVerb(piece, pieces[i - 1])) return { text: shortGloss(word.senses[0]?.glosses ?? [word.meaning]), settled: true };
   if (helpsVerb(piece, pieces[i - 1])) {
     const known = HELPING[word.word];
     if (known) return { text: known, settled: true };
@@ -363,7 +365,7 @@ export function sungMeaning(pieces: readonly Piece[], i: number): { text: string
   if (DESCRIBING[word.word] && /^(?:な: before a noun|で: … and)$/.test(steps(piece))) return { text: DESCRIBING[word.word], settled: true };
   if (steps(piece) === BEFORE_NOUN && pick === undefined) {
     // 自然な: "natural", not "nature"
-    const describes = word.senses.findIndex((s) => s.pos.includes('adj-na'));
+    const describes = asGiven(word.senses).findIndex((s) => s.pos.includes('adj-na'));
     if (describes > 0) return { text: meaningAt(word, describes), settled: true };
   }
   const text = meaningAt(word, pick);
@@ -378,6 +380,6 @@ export function meaningAt(word: Word, pick: Pick): string {
       return shortGloss([first, ...sense.glosses.filter((g) => g !== first)]);
     }
   }
-  const glosses = ((typeof pick === 'number' ? word.senses[pick] : undefined) ?? word.senses[0])?.glosses ?? [];
+  const glosses = ((typeof pick === 'number' ? asGiven(word.senses)[pick] : undefined) ?? word.senses[0])?.glosses ?? [];
   return glosses.length > 0 ? shortGloss(glosses) : shortGloss([word.meaning]);
 }

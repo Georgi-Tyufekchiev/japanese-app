@@ -11,7 +11,7 @@ import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getSavedLines, getSavedLineWords } from '@/services/db';
 import type { Word } from '@/types/kanji';
-import type { SavedLine } from '@/utils/savedLines';
+import { groupSavedLines, type SavedLine, type SavedLineGroup } from '@/utils/savedLines';
 
 interface Loaded {
   lines: SavedLine[];
@@ -19,12 +19,13 @@ interface Loaded {
 }
 
 /** Lines grouped by the video they come from, the group of the newest line first. */
-function bySource(lines: readonly SavedLine[]): { title: string; data: SavedLine[] }[] {
-  const groups = new Map<string, { title: string; data: SavedLine[] }>();
-  for (const line of lines) {
+function bySource(entries: readonly SavedLineGroup[]): { title: string; data: SavedLineGroup[] }[] {
+  const groups = new Map<string, { title: string; data: SavedLineGroup[] }>();
+  for (const entry of entries) {
+    const { line } = entry;
     const id = `${line.sourceKind}:${line.sourceRef}`;
     const group = groups.get(id) ?? { title: line.sourceTitle || line.sourceRef, data: [] };
-    group.data.push(line);
+    group.data.push(entry);
     groups.set(id, group);
   }
   return [...groups.values()];
@@ -32,8 +33,8 @@ function bySource(lines: readonly SavedLine[]): { title: string; data: SavedLine
 
 /**
  * Saved lines (docs/pc-reader.md 5.2): lines saved in Onigi Reader on the PC, with a word or on their own, newest
- * first, grouped by video. A tap opens the line's page (its words and grammar); its word chip opens the word, its
- * source the video at that second; long-press to delete one.
+ * first, grouped by video, the same line once (`groupSavedLines`). A tap opens the line's page (its words and
+ * grammar); a word chip opens the word, its source the video at that second; long-press to delete one.
  */
 export default function SavedLinesScreen() {
   const router = useRouter();
@@ -75,7 +76,8 @@ export default function SavedLinesScreen() {
     );
   }
 
-  const count = loaded.lines.length;
+  const entries = groupSavedLines(loaded.lines);
+  const count = entries.length;
   const about = (
     <InfoButton
       title="Saved lines"
@@ -92,19 +94,22 @@ export default function SavedLinesScreen() {
     <SectionList
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
-      sections={bySource(loaded.lines)}
-      keyExtractor={(line) => line.key}
+      sections={bySource(entries)}
+      keyExtractor={(entry) => entry.line.key}
       stickySectionHeadersEnabled={false}
       renderSectionHeader={({ section }) => <SectionTitle style={styles.sectionTitle}>{section.title}</SectionTitle>}
-      renderItem={({ item }) => {
-        const word = item.wordId === null ? undefined : loaded.words.get(item.wordId);
+      renderItem={({ item: { line, records, wordIds } }) => {
+        const words = wordIds.flatMap((id) => loaded.words.get(id) ?? []);
         return (
           <SavedLineRow
-            line={item}
-            word={word?.word ?? null}
-            onOpenWord={word ? () => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } }) : undefined}
-            onPress={() => router.push({ pathname: '/words/saved-line/[key]', params: { key: item.key } })}
-            onLongPress={() => confirmDeleteSavedLine(item, load)}
+            line={line}
+            words={words.map((word) => ({
+              id: word.id,
+              word: word.word,
+              onOpen: () => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } }),
+            }))}
+            onPress={() => router.push({ pathname: '/words/saved-line/[key]', params: { key: line.key } })}
+            onLongPress={() => confirmDeleteSavedLine(records, words.map((word) => word.word), load)}
           />
         );
       }}

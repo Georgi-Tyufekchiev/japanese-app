@@ -3,9 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Fonts, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { BreakdownKanji } from '@/services/db';
+import { nameLabel } from '@/utils/names';
 import type { Piece } from '@/utils/sentence';
 
-/** A piece the dictionary doesn't have: said so, with any guessed readings marked as guesses. */
+/** A piece the dictionary doesn't have: a name with its reading, else said so, with any guessed readings marked as guesses. */
 export function UnknownRow({
   piece,
   kanji,
@@ -16,13 +17,13 @@ export function UnknownRow({
   onOpenKanji: (literal: string) => void;
 }) {
   const { colors } = useTheme();
-  const guessed = piece.furigana.filter((s) => s.reading);
+  const guessed = piece.name ? [] : piece.furigana.filter((s) => s.reading);
   return (
     <View style={[styles.row, { borderBottomColor: colors.border }]}>
       <Text style={[styles.japanese, { color: colors.text }]}>{piece.text}</Text>
       <Text style={[styles.meta, { color: colors.textSecondary }]}>
-        {piece.sound ? 'sound' : 'not in the dictionary'}
-        {guessed.length > 0 ? ' · Furigana is a guess' : ''}
+        {piece.name ? `name · ${nameLabel(piece.name.kinds)}` : piece.sound ? 'sound' : 'not in the dictionary'}
+        {piece.name ? (piece.name.readings.length > 0 ? ` · ${piece.name.readings[0]}` : '') : guessed.length > 0 ? ' · Furigana is a guess' : ''}
       </Text>
       {guessed.length > 0 ? (
         <View style={styles.guesses}>

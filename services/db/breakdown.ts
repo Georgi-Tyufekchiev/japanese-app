@@ -1,11 +1,13 @@
 import type { FuriganaSegment, LeitnerStatus, Word, WordRow } from '@/types/kanji';
 import { isLeitnerBox } from '@/types/kanji';
 import { GRAMMAR } from '@/utils/grammar';
+import { commonName } from '@/utils/commonNames';
 import { katakanaToHiragana } from '@/utils/kana';
 import { applyReadingHints, extractBracketReadings } from '@/utils/readingHints';
 import { parsePhrases, phrasesForPieces, type SentencePhrase, type StructureWeights } from '@/utils/parse/dependency';
 import type { Morpheme } from '@/utils/parse/lattice';
 import { breakDownSentence, breakdownTerms, type HybridWeights, type LookupCache, type Piece } from '@/utils/sentence';
+import { settleWords } from '@/utils/wordContext';
 
 import { BREAKDOWN_HISTORY_LIMIT } from './backupFormat';
 import { getDatabase } from './connection';
@@ -207,7 +209,11 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
   const pairs = new Map(pairRows.map((r) => [`${r.prev} ${r.next}`, r.pmi]));
 
   const byTerm = new Map<string, Word[]>();
-  const file = (key: string, word: Word) => byTerm.set(key, [...(byTerm.get(key) ?? []), word]);
+  const file = (key: string, word: Word) => {
+    // 何時 and 何時まで are なんじ: いつ is not written so today, whatever old spellings the dictionary has
+    if (/^何時(?:まで)?$/.test(key) && word.reading.startsWith('いつ')) return;
+    byTerm.set(key, [...(byTerm.get(key) ?? []), word]);
+  };
   for (const row of rows) {
     const word = toWord(row);
     if (row.form === null) {
@@ -234,15 +240,16 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
   );
   return cleaned.map((text, at) => {
     const morphemes = analyse ? analyse(text) : null;
-    const pieces = breakDownSentence(
+    const cut = breakDownSentence(
       text,
       (term) => byTerm.get(term) ?? [],
       (kanji) => guesses.get(kanji) ?? null,
       (prev, next) => pairs.get(`${prev} ${next}`) ?? 0,
       morphemes && analyse ? { morphemes, weights: options.weights, analyse } : undefined,
-      names.size > 0 ? (term) => names.get(term) : undefined,
+      (term) => names.get(term) ?? commonName(term),
       lookupCache,
     );
+    const pieces = settleWords(cut);
     const kanji: Record<string, BreakdownKanji> = {};
     for (const ch of Array.from(text)) {
       const found = allKanji.get(ch);

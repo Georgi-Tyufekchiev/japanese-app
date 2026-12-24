@@ -1,0 +1,42 @@
+# A fourth set, written after the third had been learned from and measured once on the finished rules (docs/japanese-quality.md 4).
+# Same format as beginnerLines.txt. All lines are our own.
+この近くに薬局はありますか。 ; 近く(ちかく)=near|vicinity 薬局(やっきょく)=pharmacy|drugstore ありますか~=be|exist
+日曜日は何をしますか。 ; 日曜日(にちようび)=Sunday 何(なに)=what しますか~=do
+友達と公園でお弁当を食べました。 ; 友達(ともだち)=friend 公園(こうえん)=park お弁当(おべんとう)=bento|lunch 食べました(たべました)=eat
+息子は来年小学校に入ります。 ; 息子(むすこ)=son 来年(らいねん)=next year 小学校(しょうがっこう)=school 入ります(はいります)=enter|join
+卵を六個使います。 ; 卵(たまご)=egg 使います(つかいます)=use
+財布を落としてしまった。 ; 財布(さいふ)=wallet|purse 落として~(おとして)=drop|lose
+エレベーターが止まっています。 ; エレベーター=elevator|lift 止まって~(とまって)=stop
+荷物を送りたいんですが。 ; 荷物(にもつ)=luggage|baggage|package 送りたい~(おくりたい)=send
+佐藤さんは今、出かけています。 ; 佐藤(さとう)=^name$ 今(いま)=now 出かけて~(でかけて)=go out|leave
+中村先生に手紙を書きます。 ; 中村(なかむら)=^name$ 先生(せんせい)=teacher 手紙(てがみ)=letter 書きます(かきます)=write
+駅の前で待っています。 ; 駅(えき)=station 前(まえ)=front 待って~(まって)=wait
+寝る前に本を読みます。 ; 寝る(ねる)=sleep|go to bed|lie down 前(まえ)=before|ago|earlier 本(ほん)=book 読みます(よみます)=read
+三年前に日本へ行きました。 ; 前(まえ)=ago|before 日本(にほん|にっぽん)=Japan 行きました(いきました)=go
+熱いお茶が飲みたい。 ; 熱い(あつい)=hot お茶(おちゃ)=tea 飲みたい(のみたい)=drink
+今日は暑いですね。 ; 今日(きょう)=today 暑い(あつい)=hot|warm
+辛い料理は食べられません。 ; 辛い(からい)=spicy|hot 料理(りょうり)=cook|cuisine|dish 食べられません(たべられません)=eat
+声が小さくて聞こえません。 ; 声(こえ)=voice 小さくて(ちいさくて)=small|quiet|low|little 聞こえません(きこえません)=hear|audible
+子供が二人います。 ; 子供(こども)=child 二人(ふたり)=two います=be|exist|have
+バスに乗って、駅で降ります。 ; バス=bus 乗って(のって)=get on|ride|board|take 駅(えき)=station 降ります(おります)=get off|alight
+宿題を出すのを忘れました。 ; 宿題(しゅくだい)=homework 出す(だす)=submit|hand in|turn in 忘れました(わすれました)=forget
+かぎがかかっています。 ; かぎ=key|lock かかって~=lock
+お風呂に入ってから寝る。 ; お風呂(おふろ)=bath 入って~(はいって)=enter|bath|get in|go in 寝る(ねる)=sleep|go to bed|lie down
+やっと仕事が終わった。 ; やっと=at last|finally 仕事(しごと)=work|job 終わった(おわった)=end|finish|over
+手伝ってくれてありがとう。 ; 手伝って~(てつだって)=help ありがとう=thank
+昼ご飯はもう食べましたか。 ; 昼ご飯(ひるごはん)=lunch もう=already|yet 食べました~(たべました)=eat
+もうお腹がいっぱいです。 ; もう=already|now お腹(おなか)=stomach|belly いっぱい=full
+静かにしてください。 ; 静かに~(しずかに)=quiet
+ゆっくり休んでください。 ; ゆっくり=slow|leisure|restful|at ease 休んで~(やすんで)=rest|sleep
+上着を脱いで、いすに座った。 ; 上着(うわぎ)=jacket|coat 脱いで(ぬいで)=take off 座った(すわった)=sit
+この道をまっすぐ行ってください。 ; 道(みち)=road|way|street まっすぐ=straight 行って~(いって)=go
+髪を切ったの、気づいた？ ; 髪(かみ)=hair 切った(きった)=cut 気づいた(きづいた)=notice|realize|aware
+一緒に帰ろうと言ったのに ; 一緒に(いっしょに)=together 帰ろう(かえろう)=return|go home|come home 言った~(いった)=say
+雨の中で君を待っていた ; 雨(あめ)=rain 中(なか)=in|middle|during 君(きみ)=you 待って~(まって)=wait
+ふたりの未来を描こう ; ふたり=two|couple|pair 未来(みらい)=future 描こう(えがこう|かこう)=draw|paint|picture|imagine
+消えないで 私の光 ; 消えないで~(きえないで)=disappear|go out|vanish 私(わたし)=I|me 光(ひかり)=light
+泣いてもいいよ 今夜だけは ; 泣いて~(ないて)=cry|weep 今夜(こんや)=tonight|this evening
+指輪をはずした左手 ; 指輪(ゆびわ)=ring はずした=remove|take off 左手(ひだりて)=left hand
+言葉にできない気持ち ; 言葉(ことば)=word|phrase できない=able|can 気持ち(きもち)=feeling
+思い出の海が見えた ; 思い出(おもいで)=memor|recollection 海(うみ)=sea|ocean 見えた(みえた)=seen|visible|see
+生まれ変わっても会いたい ; 生まれ変わって~(うまれかわって)=reborn|born again|start 会いたい(あいたい)=meet|see
