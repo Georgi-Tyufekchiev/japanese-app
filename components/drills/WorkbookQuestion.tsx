@@ -6,6 +6,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { RubyNote } from '@/components/RubyNote';
 import { PRESSED_OPACITY, Radius, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { replyLines } from '@/utils/grammarDrillView';
 import { getPattern } from '@/utils/grammarPatterns';
 import { chooseSlot, gradeExercise, OMIT, type Picks, type WorkbookItem } from '@/utils/grammarWorkbook';
 import { stripRuby } from '@/utils/ruby';
@@ -98,11 +99,11 @@ export function WorkbookQuestion({ item, header, meta, last, onAnswer, onNext, o
     return { text: item.skill === 'particles' && value === OMIT ? '' : value, color };
   };
 
+  const replies = replyLines(item);
   const sentence = (
     <View style={styles.sentence}>
       {item.lines.map((parts, row) => (
-        // Every other line is the reply; a lone true-or-false gap under a statement is nobody's turn.
-        <Turn key={row} reply={row % 2 === 1 && !(item.skill === 'reading' && parts.every((p) => typeof p === 'number'))}>
+        <Turn key={row} reply={replies[row]}>
           <JapaneseLine
             label={result ? stripRuby(result.lines[row]) : undefined}
             parts={parts.map((p) => (typeof p === 'string' ? { text: p } : result ? solved(p) : { node: gap(p) }))}

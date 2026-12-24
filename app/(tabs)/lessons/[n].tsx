@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { LessonBody } from '@/components/lesson/LessonBody';
-import { useMyLesson } from '@/components/lesson/useMyLesson';
+import { useLessonChoice } from '@/components/lesson/useLessonChoice';
 import { lessonPagePart } from '@/utils/lessonPage';
 
 /**
@@ -11,7 +11,7 @@ import { lessonPagePart } from '@/utils/lessonPage';
 export default function LessonPageScreen() {
   const { n, part } = useLocalSearchParams<{ n: string; part?: string }>();
   const router = useRouter();
-  const [mine, setMine] = useMyLesson();
+  const [mine, setMine] = useLessonChoice();
 
   return (
     <>

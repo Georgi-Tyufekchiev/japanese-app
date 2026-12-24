@@ -3,7 +3,7 @@ import { BookMarked } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { LessonBody } from '@/components/lesson/LessonBody';
-import { useMyLesson } from '@/components/lesson/useMyLesson';
+import { useLessonChoice } from '@/components/lesson/useLessonChoice';
 import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { LoadingView } from '@/components/StateView';
 import { lessonPagePart } from '@/utils/lessonPage';
@@ -17,7 +17,7 @@ import { previewAfter, shownLesson } from '@/utils/lessonView';
 export default function LessonsHomeScreen() {
   const { part } = useLocalSearchParams<{ part?: string }>();
   const router = useRouter();
-  const [mine, setMine] = useMyLesson();
+  const [mine, setMine] = useLessonChoice();
   const [preview, setPreview] = useState<number | null>(null);
 
   return (

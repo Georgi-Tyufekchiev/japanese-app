@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Stamp } from '@/components/Celebrate';
@@ -26,6 +27,12 @@ export type SummaryMiss =
     };
 
 interface DrillSummaryProps {
+  /** A heading over the stamp ("Session complete"). */
+  title?: string;
+  /** Drawn in place of "7 of 10" (a flashcard session's two figures). */
+  score?: ReactNode;
+  /** More under the misses (the week ahead, Keep going). */
+  children?: ReactNode;
   correct: number;
   total: number;
   /** Shown when there were no questions at all. */
@@ -39,6 +46,8 @@ interface DrillSummaryProps {
   onRetry?: () => void;
   onMenu?: () => void;
   onClose: () => void;
+  /** The closing button's words, when it goes somewhere ("Continue to flashcards"). */
+  closeLabel?: string;
 }
 
 /**
@@ -47,6 +56,9 @@ interface DrillSummaryProps {
  * another drill are links.
  */
 export function DrillSummary({
+  title,
+  score,
+  children,
   correct,
   total,
   emptyText,
@@ -57,6 +69,7 @@ export function DrillSummary({
   onRetry,
   onMenu,
   onClose,
+  closeLabel = 'Done',
 }: DrillSummaryProps) {
   const { colors } = useTheme();
   const stamp = sessionStamp(correct, total);
@@ -66,10 +79,15 @@ export function DrillSummary({
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: paddingTop + Spacing.xl }]}>
+        {title ? (
+          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+            {title}
+          </Text>
+        ) : null}
         {stamp ? <Stamp phrase={stamp} /> : null}
         {total === 0 ? (
-          <Text style={[styles.empty, { color: colors.textSecondary }]}>{emptyText}</Text>
-        ) : (
+          emptyText ? <Text style={[styles.empty, { color: colors.textSecondary }]}>{emptyText}</Text> : null
+        ) : (score ?? (
           <Text
             style={[styles.score, { color: colors.text }]}
             accessibilityRole="header"
@@ -78,7 +96,7 @@ export function DrillSummary({
             {correct}
             <Text style={[styles.of, { color: colors.textSecondary }]}> of {total}</Text>
           </Text>
-        )}
+        ))}
         {missed.length > 0 ? (
           <View>
             <SectionTitle>Worth another look</SectionTitle>
@@ -103,14 +121,15 @@ export function DrillSummary({
             ))}
           </View>
         ) : null}
+        {children}
       </ScrollView>
       <View style={[styles.actions, { paddingBottom: Math.max(paddingBottom, Spacing.xl) }]}>
         {onRetry ? <FilledButton label="Retry missed questions" onPress={onRetry} /> : null}
-        <FilledButton label="Done" variant={onRetry ? 'outline' : 'filled'} onPress={onClose} />
+        <FilledButton label={closeLabel} variant={onRetry ? 'outline' : 'filled'} onPress={onClose} />
         {(onAgain && total > 0) || onMenu ? (
           <View style={styles.links}>
-            {onAgain && total > 0 ? <FilledButton label="Again" variant="plain" size="small" onPress={onAgain} /> : null}
-            {onMenu ? <FilledButton label="Choose another drill" variant="plain" size="small" onPress={onMenu} /> : null}
+            {onAgain && total > 0 ? <FilledButton label="Another round" variant="plain" size="small" onPress={onAgain} /> : null}
+            {onMenu ? <FilledButton label="Other ways to practise" variant="plain" size="small" onPress={onMenu} /> : null}
           </View>
         ) : null}
       </View>
@@ -126,6 +145,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.lg,
     gap: Spacing.lg,
+  },
+  title: {
+    ...TextStyles.title,
+    textAlign: 'center',
   },
   score: {
     ...TextStyles.numeral,

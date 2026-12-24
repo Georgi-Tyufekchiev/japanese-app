@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
@@ -12,7 +12,9 @@ import { RubyText } from '@/components/RubyText';
 import { IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
+import { getGrammarSettings } from '@/services/db/grammarSettings';
 import { diagramFor } from '@/utils/grammarDiagrams';
+import { patternPracticeLesson } from '@/utils/grammarDrillView';
 import { getPattern, patternPlace } from '@/utils/grammarPatterns';
 import { patternHeading } from '@/utils/patternHeadings';
 import { referencePageFor, type ReferencePage } from '@/utils/referencePages';
@@ -22,7 +24,7 @@ import { workbook } from '@/utils/workbook';
 /**
  * A grammar point as a refresher (the learner has had it in class): its heading, one example, how it is built and the
  * points to keep in mind. "All notes and examples" opens the pattern's page once the sheet has gone (docs/rules.md 8);
- * "Practise this pattern" starts its workbook exercises when there are any up to its lesson.
+ * "Practise this pattern" starts its workbook exercises when there are any (`patternPracticeLesson`).
  */
 export function GrammarSheet({
   patternId,
@@ -61,8 +63,22 @@ export function GrammarSheet({
   const heading = pattern ? patternHeading(pattern) : null;
   const meaning = pattern && heading && stripRuby(pattern.meaning).toLowerCase() !== heading.english.toLowerCase() ? pattern.meaning : null;
   // Not from a session (`onFullPage`, `links`): it would open a drill over one.
-  const practise = links && !onFullPage && pattern?.mnn != null
-    && workbook.some((e) => e.patternId === pattern.id && e.lesson <= pattern.mnn!) ? pattern.mnn : null;
+  const offersPractice = links && !onFullPage;
+  // The learner's lesson, read as the sheet opens; until then (or with none set) the pattern's own stands.
+  const [mine, setMine] = useState<number | null>(null);
+  useEffect(() => {
+    if (!patternId || !offersPractice) return;
+    let active = true;
+    getGrammarSettings()
+      .then((settings) => {
+        if (active) setMine(settings.lesson);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [patternId, offersPractice]);
+  const practise = offersPractice && pattern ? patternPracticeLesson(pattern.id, pattern.mnn, mine, workbook) : null;
 
   return (
     <BottomSheet

@@ -105,12 +105,13 @@ export function FormText({
       </Text>
     );
   }
-  let at = 0;
+  const segments = headSegments(form, reading);
+  // Where each segment starts in the form, to know which of its characters are the ending.
+  const starts = segments.map((_, i) => segments.slice(0, i).reduce((length, s) => length + s.text.length, 0));
   return (
     <View style={styles.ruby} accessible accessibilityLabel={`${form}, ${reading}`}>
-      {headSegments(form, reading).map((segment, index) => {
-        const plain = segment.text.slice(0, Math.max(0, stem.length - at));
-        at += segment.text.length;
+      {segments.map((segment, index) => {
+        const plain = segment.text.slice(0, Math.max(0, stem.length - starts[index]));
         return (
           <View key={index} style={styles.unit}>
             <Text style={[styles.reading, { color: colors.textSecondary }]}>{segment.reading ?? ' '}</Text>

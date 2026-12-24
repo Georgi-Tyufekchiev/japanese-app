@@ -1,7 +1,7 @@
 import type { FuriganaSegment } from '@/types/kanji';
 import type { GrammarDrillItem } from '@/utils/grammarDrillSession';
 import { getPattern } from '@/utils/grammarPatterns';
-import { skills, type Exercise, type Focus, type Skill } from '@/utils/grammarWorkbook';
+import { skills, type Exercise, type Focus, type Skill, type WorkbookItem } from '@/utils/grammarWorkbook';
 import { patternHeading } from '@/utils/patternHeadings';
 import { parseRubyText, rubyFromReading, rubyPlainText } from '@/utils/ruby';
 import { lineFurigana, surfaceFurigana, type Piece } from '@/utils/sentence';
@@ -148,6 +148,37 @@ export function resolveDrillStart(
     return typeof pattern === 'string' && sofar.some((e) => e.patternId === pattern) ? `pattern:${pattern}` : null;
   }
   return typeof mode === 'string' && Object.hasOwn(skills, mode) && sofar.some((e) => e.skill === mode) ? (mode as Skill) : null;
+}
+
+/**
+ * The lesson a pattern is practised at from its sheet or page: the learner's own once it is past the pattern's, so
+ * exercises of it in later lessons count; never one past both. Null (no button) when the book doesn't teach the
+ * pattern or no exercise of it is that early.
+ */
+export function patternPracticeLesson(
+  patternId: string,
+  mnn: number | null,
+  learnerLesson: number | null,
+  bank: readonly Exercise[],
+): number | null {
+  if (mnn === null) return null;
+  const lesson = Math.max(mnn, learnerLesson ?? mnn);
+  return bank.some((e) => e.patternId === patternId && e.lesson <= lesson) ? lesson : null;
+}
+
+/** Lines (from 0) of an exercise where the speaker before carries on, so the turns don't alternate there. */
+const CARRIES_ON: Record<string, readonly number[]> = { 'w:lunch-plan': [2] };
+
+/**
+ * Which lines of a question are the reply: every other one, but for `CARRIES_ON`. A lone true-or-false gap under a
+ * reading's statement is nobody's turn.
+ */
+export function replyLines(item: Pick<WorkbookItem, 'key' | 'skill' | 'lines'>): boolean[] {
+  let reply = true;
+  return item.lines.map((parts, row) => {
+    if (!CARRIES_ON[item.key]?.includes(row)) reply = !reply;
+    return reply && !(item.skill === 'reading' && parts.every((p) => typeof p === 'number'));
+  });
 }
 
 /**

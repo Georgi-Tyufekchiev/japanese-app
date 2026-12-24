@@ -15,10 +15,12 @@ import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
 import { EmptyView } from '@/components/StateView';
 import { Fonts, IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useMyLesson } from '@/hooks/useMyLesson';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getPatternExamples, getPatternInHistory, getPatternInSavedLines, type PatternExample } from '@/services/db';
 import { diagramFor } from '@/utils/grammarDiagrams';
+import { patternPracticeLesson } from '@/utils/grammarDrillView';
 import { getPattern, patternNeighbours, type GrammarPattern } from '@/utils/grammarPatterns';
 import { patternHeading, type PatternHeading } from '@/utils/patternHeadings';
 import { referencePageFor } from '@/utils/referencePages';
@@ -46,6 +48,7 @@ export default function GrammarPatternScreen() {
   const routes = useStackRoutes();
   const { colors } = useTheme();
   const pattern = getPattern(id);
+  const mine = useMyLesson();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   useEffect(() => {
@@ -76,9 +79,9 @@ export default function GrammarPatternScreen() {
   const { previous, next } = patternNeighbours(pattern.id);
   // Previous / Next replace this page, so stepping through a lesson doesn't pile up the stack.
   const go = (to: GrammarPattern) => router.replace(routes.pattern(to.id));
-  // As the sheet's: exercises of this pattern up to the lesson that teaches it (utils/grammarDrillView.ts).
   const lesson = pattern.mnn;
-  const practise = lesson !== null && workbook.some((e) => e.patternId === pattern.id && e.lesson <= lesson);
+  // The sheet's rule, at the learner's lesson when that is later.
+  const practise = patternPracticeLesson(pattern.id, lesson, mine, workbook);
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
@@ -171,11 +174,11 @@ export default function GrammarPatternScreen() {
           </View>
         ) : null}
       </ScrollView>
-      {practise ? (
+      {practise !== null ? (
         <ActionBar safeArea={false}>
           <FilledButton
             label="Practise this pattern"
-            onPress={() => router.push({ pathname: '/grammar-drill', params: { lesson, mode: 'pattern', pattern: pattern.id } })}
+            onPress={() => router.push({ pathname: '/grammar-drill', params: { lesson: practise, mode: 'pattern', pattern: pattern.id } })}
           />
         </ActionBar>
       ) : null}

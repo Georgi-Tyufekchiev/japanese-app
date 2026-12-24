@@ -8,10 +8,14 @@ import {
   grammarHintFurigana,
   grammarHintLabel,
   grammarMissChip,
+  patternPracticeLesson,
+  replyLines,
   resolveDrillStart,
 } from '@/utils/grammarDrillView';
 import { rubyPlainText } from '@/utils/ruby';
 import type { Piece } from '@/utils/sentence';
+import { createRandom } from '@/utils/daily/seed';
+import { prepareExercise } from '@/utils/grammarWorkbook';
 import { workbook } from '@/utils/workbook';
 
 const word = (written: string, furigana: FuriganaSegment[], conjugation: string | null) =>
@@ -190,6 +194,38 @@ describe('resolveDrillStart', () => {
   it('leaves the options page for no mode, an unknown one or no pattern', () => {
     for (const mode of [undefined, '', 'nonsense', 'toString', 'pattern']) expect(at(11, mode)).toBeNull();
     expect(resolveDrillStart({ mode: ['lesson'] }, 11, true, workbook)).toBeNull();
+  });
+});
+
+describe('patternPracticeLesson', () => {
+  // no-possessive is taught in lesson 1; its first exercises come later.
+  const first = Math.min(...workbook.filter((e) => e.patternId === 'no-possessive').map((e) => e.lesson));
+
+  it('uses the later of the pattern’s lesson and the learner’s', () => {
+    expect(first).toBeGreaterThan(1);
+    expect(patternPracticeLesson('no-possessive', 1, 11, workbook)).toBe(11);
+    expect(patternPracticeLesson('duration', 11, 4, workbook)).toBe(11);
+    expect(patternPracticeLesson('duration', 11, null, workbook)).toBe(11);
+  });
+
+  it('offers nothing without an exercise that early, or a lesson in the book', () => {
+    expect(patternPracticeLesson('no-possessive', 1, null, workbook)).toBeNull();
+    expect(patternPracticeLesson('no-possessive', 1, first - 1, workbook)).toBeNull();
+    expect(patternPracticeLesson('rashii', 32, 50, workbook)).toBeNull();
+    expect(patternPracticeLesson('duration', null, 11, workbook)).toBeNull();
+  });
+});
+
+describe('replyLines', () => {
+  const turns = (key: string) => replyLines(prepareExercise(workbook.find((e) => e.key === key)!, createRandom(1)));
+
+  it('pins the turns of the long dialogues', () => {
+    const long = workbook.filter((e) => e.prompt.split('\n').length > 2).map((e) => e.key);
+    expect(long).toEqual(['w:wine', 'w:tomorrow', 'w:lunch-plan']);
+    expect(turns('w:wine')).toEqual([false, true, false, true]);
+    expect(turns('w:tomorrow')).toEqual([false, true, false, true]);
+    // The second speaker carries on in the third line.
+    expect(turns('w:lunch-plan')).toEqual([false, true, true]);
   });
 });
 

@@ -8,7 +8,7 @@ import { getGrammarSettings, updateGrammarSettings } from '@/services/db';
  * The learner's lesson, read again on each focus, and the one way the Lessons tab writes it. Undefined until the
  * settings are read, so no page flashes lesson 1 before theirs; null when they have chosen none.
  */
-export function useMyLesson(): [number | null | undefined, (lesson: number) => void] {
+export function useLessonChoice(): [number | null | undefined, (lesson: number) => void] {
   const [mine, setMine] = useState<number | null | undefined>(undefined);
 
   useFocusEffect(

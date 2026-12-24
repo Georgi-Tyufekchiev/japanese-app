@@ -127,7 +127,7 @@ it('opens a lesson, edits an answer, logs once, retries only the missed exercise
   expect(recordPracticeAnswer).toHaveBeenLastCalledWith({ format: 'grammar', patternId: 'he-direction', correct: true, wordId: null });
   await press('Finish');
   expect(texts(root.container)).not.toContain('Retry missed questions');
-  await press('Choose another drill');
+  await press('Other ways to practise');
   expect(button('Lesson 5')).toBeDefined();
   await press('Close');
   expect(mockRouter.back).toHaveBeenCalledTimes(1);

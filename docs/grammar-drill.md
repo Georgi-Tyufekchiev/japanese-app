@@ -33,8 +33,7 @@ bank uses each tile once and tapping an already placed tile swaps positions. Res
 answer stays at the foot and becomes available when all gaps are filled. Checked, the sentence is filled in (the
 learner's right picks green, corrected gaps indigo) over the verdict, audio, corrections, other accepted answers, a short
 reason and **Review the pattern** (the grammar sheet; the question keeps its state). Only a fully correct response earns
-a point. The summary offers a retry of the exact missed items with shuffled choices, Done, a fresh round or another
-drill. A retry is a new round and leaves the original attempt in the practice log.
+a point. The summary offers a retry of the exact missed items with shuffled choices, Done, **Another round** or **Other ways to practise**. A retry is a new round and leaves the original attempt in the practice log.
 
 **Adding exercises.** Each entry needs a stable key, its earliest lesson, a taught pattern, a worked
 model, an unambiguous goal, a prompt and a reason. Keep a single grading target even in a dialogue.
@@ -236,8 +235,9 @@ The budgets are statement counts in `dbBudget.integration.test.js`.
 
 ### UI
 
-- **Lesson page** (`app/(tabs)/lessons/[n].tsx`, Grammar part): an amber **Practise grammar** `FilledButton` at the top
-  (mixed practice is amber), only when the lesson has patterns. The menu checks sentence availability separately from the workbook. Review these words on the Words part is sage (flashcards).
+- **Lesson page** (`components/lesson/GrammarPart.tsx`): under the patterns, the primary button (**Practise grammar** for
+  a lesson with its own exercises) starts a round at once (`mode=start`), and the sliders button beside it opens
+  **Practice options**. Only when the lesson has patterns.
 - **Route** `app/grammar-drill.tsx` (`lesson`, `mode`, `pattern`, above): `fullScreenModal`, `gestureEnabled: false`,
   registered in `app/_layout.tsx`. It is not a Practice format, so nothing leaks into the Practice sheet.
 - **Item** (`components/drills/GrammarQuestion.tsx`, text from `utils/grammarDrillView.ts`), laid out as a workbook
@@ -251,7 +251,8 @@ The budgets are statement counts in `dbBudget.integration.test.js`.
   further practice.
 - **Summary:** missed patterns are rows headed by `patternHeading`, opening their pages.
 - **`GrammarSheet`:** the pattern's heading and meaning, one example, How it works, the points, the diagram, "All notes
-  and examples", and **Practise this pattern** when the workbook has exercises for it up to its lesson.
+  and examples", and **Practise this pattern** (also on the pattern's page) when the workbook has an exercise for it up to the later of
+  its lesson and the learner's (`patternPracticeLesson`).
 - **Answers hook:** `useSessionAnswers(save)` is generic; `usePracticeAnswers` is a wrapper.
 - Follows `docs/ui-standard-phone.md`.
 

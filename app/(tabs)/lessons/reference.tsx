@@ -4,7 +4,7 @@ import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BilingualRow } from '@/components/BilingualRow';
 import { FilledButton } from '@/components/FilledButton';
-import { useMyLesson } from '@/components/lesson/useMyLesson';
+import { useLessonChoice } from '@/components/lesson/useLessonChoice';
 import { ListRow } from '@/components/ListRow';
 import { SearchField } from '@/components/SearchField';
 import { Section } from '@/components/Section';
@@ -32,7 +32,7 @@ const LEVEL_ROWS = [
 export default function ReferenceScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const [mine] = useMyLesson();
+  const [mine] = useLessonChoice();
   const [query, setQuery] = useState('');
   const found = useMemo(() => searchPatterns(query), [query]);
   const searching = query.trim() !== '';
