@@ -37,8 +37,8 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
   away and back), is a list of its own: it keeps its items, and the old list's copy on the other device brings only
   what was added to it after the deletion. A rename that only changes case is not a deletion.
 - **Deletions are remembered for a year.** After a year a device forgets a deletion (at launch and after a sync), so
-  the list of deletions doesn't grow forever. Two are never forgotten: a kanji sent back to New (its memory starts again
-  there) and a word taken out of My words while it is still in a list (the list would put it back). A device or a backup
+  the list of deletions doesn't grow forever. Three are never forgotten: a kanji sent back to New (its memory starts again
+  there), a Known mark taken back with Undo (the word follows its flashcard again) and a word taken out of My words while it is still in a list (the list would put it back). A device or a backup
   file last up to date before a forgotten deletion could bring the deleted thing back, and nothing tells it from
   something new, so merging it is refused: "Not merged: it has things from before … that may have been deleted here".
   Bring that device up to date by restoring a recent backup from this one on it. Restoring any backup still works.

@@ -1963,7 +1963,8 @@ describeIfBuilt('queries against the built dictionary', () => {
       expect(snapshot.days.map((d) => d.streak)).toEqual([1, 1, 0]);
       expect(snapshot.days[0]).toMatchObject({ studied: true, done: 1, writing: 4 });
       expect(snapshot.days[1].studied).toBe(false);
-      const dashboard = await today.getKanjiOfTheDay({ kind: 'all' }, at(6));
+      // No source picked yet: JLPT N5, as on the Today tab.
+      const dashboard = await today.getKanjiOfTheDay({ kind: 'jlpt', level: 5 }, at(6));
       expect(snapshot.days[1].kanji.literal).toBe(dashboard.literal);
       // Tama packs today, is back with 品川's postcard tomorrow, and naps the day after.
       expect(snapshot.days.map((d) => d.tama.pose)).toEqual(['waiting', 'back', 'asleep']);
@@ -1978,7 +1979,8 @@ describeIfBuilt('queries against the built dictionary', () => {
 
       // A deleted list falls back to all kanji, as on the Today tab.
       await settings.updateUiSettings({ kanjiOfTheDaySource: { kind: 'list', listId: 999 } });
-      expect((await buildWidgetSnapshot(at(5, 9))).days[1].kanji.literal).toBe(dashboard.literal);
+      const all = await today.getKanjiOfTheDay({ kind: 'all' }, at(6));
+      expect((await buildWidgetSnapshot(at(5, 9))).days[1].kanji.literal).toBe(all.literal);
     });
   });
 

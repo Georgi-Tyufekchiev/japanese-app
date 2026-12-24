@@ -1,9 +1,18 @@
+import { inLocalDay, localDateString } from '@/services/srs/dates';
 import type { FlashcardQueue, FlashcardSettings, WritingQueue, WritingSettings, WritingSource } from '@/types/review';
 import { usableWritingSource, type NamedList } from '@/utils/listRefs';
 
-import { countSlippingCards, flashcardDay, getFlashcardQueue, getFlashcardSettings, type FlashcardDay } from './flashcards';
+import { getDatabase } from './connection';
+import {
+  countFlashcardPractice,
+  countSlippingCards,
+  flashcardDay,
+  getFlashcardQueue,
+  getFlashcardSettings,
+  type FlashcardDay,
+} from './flashcards';
 import { getFsrsParameters } from './fsrsParameters';
-import { getWritingQueue, getWritingSettings, writingDayCounts } from './writing';
+import { countWritingPractice, getWritingQueue, getWritingSettings, writingDayCounts } from './writing';
 
 /** The writing review's queues: the chosen source's, and what "Review all due" serves besides. */
 export interface ReviewWritingQueues {
@@ -77,4 +86,31 @@ export async function getReviewQueues(lists: readonly NamedList[], now: Date = n
     countSlippingCards(now, { settings: cardSettings, queues: () => decks }),
   ]);
   return { ...writing, cardSettings, cards, myWords, slipping };
+}
+
+/** Per queue, what a row with nothing left may truthfully say and offer. */
+export interface ReviewPractice {
+  /** Reviews done today (practice not counted): only then is a queue with nothing left "Done". */
+  done: { writing: number; cards: number; myWords: number };
+  /** What a practice round started now can draw on. */
+  available: { writing: number; cards: number; myWords: number };
+}
+
+/** `source`: the writing source as the session uses it. */
+export async function getReviewPractice(source: WritingSource, now: Date = new Date()): Promise<ReviewPractice> {
+  const [rows, writing, cards, myWords] = await Promise.all([
+    getDatabase().getAllAsync<{ queue: keyof ReviewPractice['done']; n: number }>(
+      `SELECT CASE WHEN mode = 'writing' THEN 'writing' WHEN kanji_id IS NOT NULL THEN 'cards' ELSE 'myWords' END AS queue,
+              COUNT(*) AS n
+         FROM review_log
+        WHERE practice = 0 AND ${inLocalDay('reviewed_at', localDateString(now))}
+        GROUP BY queue`,
+    ),
+    countWritingPractice(source, [], now.toISOString()),
+    countFlashcardPractice('main', [], now),
+    countFlashcardPractice('mine', [], now),
+  ]);
+  const done = { writing: 0, cards: 0, myWords: 0 };
+  for (const row of rows) done[row.queue] = row.n;
+  return { done, available: { writing, cards, myWords } };
 }

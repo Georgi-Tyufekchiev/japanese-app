@@ -58,7 +58,14 @@ export function WordsPart({ view }: { view: LessonPage }) {
     <View style={styles.part}>
       {view.words.length > 0 ? (
         <View style={styles.stack}>
-          <SectionTitle style={styles.tabular}>{`${view.counts.wordsKnown} of ${view.counts.wordsTotal} known`}</SectionTitle>
+          <SectionTitle style={styles.tabular}>
+            {`${view.counts.wordsKnown} of ${view.counts.wordsTotal} ${view.startersOnly ? 'starter words ' : ''}known`}
+          </SectionTitle>
+          {view.startersOnly ? (
+            <Text style={[styles.note, { color: colors.textSecondary }]}>
+              {hasNativeInput ? 'Not the whole lesson yet. Add its word table to complete it.' : 'Not the whole lesson yet.'}
+            </Text>
+          ) : null}
           <FilledButton label="Review words" onPress={() => review('meaning')} />
           {hasForms ? (
             <View style={styles.seconds}>

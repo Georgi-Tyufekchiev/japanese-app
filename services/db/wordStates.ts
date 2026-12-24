@@ -1,6 +1,7 @@
 import type { WordKnowledge } from '@/types/kanji';
 
 import { getDatabase } from './connection';
+import { recordDeletion } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 
 /**
@@ -66,19 +67,46 @@ export async function getListKnownCounts(): Promise<Map<number, number>> {
   return new Map(rows.map((row) => [row.list_id, row.known]));
 }
 
+const UPSERT_SQL = `INSERT INTO word_states (word_id, state, updated_at) VALUES (?, ?, ?)
+  ON CONFLICT (word_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`;
+
 /**
  * Marks a word known (true) or not known (false), overriding what its flashcard says. Returns its
  * knowledge afterwards.
  */
 export async function setWordKnown(wordId: number, known: boolean, now: Date = new Date()): Promise<WordKnowledge> {
-  await getDatabase().runAsync(
-    `INSERT INTO word_states (word_id, state, updated_at) VALUES (?, ?, ?)
-     ON CONFLICT (word_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
-    wordId,
-    known ? 'known' : 'unknown',
-    now.toISOString(),
-  );
+  await getDatabase().runAsync(UPSERT_SQL, wordId, known ? 'known' : 'unknown', now.toISOString());
   return (await getWordKnowledge([wordId])).get(wordId) ?? 'new';
+}
+
+/** The learner's own mark on a word, or null when there is none and its flashcard decides (`knowledgeSql`). */
+export type WordMark = 'known' | 'unknown' | null;
+
+/** Marks a word known and says what its mark was before, for an Undo (`restoreWordMark`). */
+export async function markWordKnown(wordId: number, now: Date = new Date()): Promise<WordMark> {
+  return runInTransactionAsync(getDatabase(), async (db) => {
+    const row = await db.getFirstAsync<{ state: 'known' | 'unknown' }>('SELECT state FROM word_states WHERE word_id = ?', wordId);
+    await db.runAsync(UPSERT_SQL, wordId, 'known', now.toISOString());
+    return row?.state ?? null;
+  });
+}
+
+/**
+ * Undoes `markWordKnown`: the word's mark is again what it was. Without one before, the row goes and leaves a tombstone,
+ * so a device the mark had already synced to drops it too; writing 'unknown' instead would overrule the flashcard for good.
+ */
+export async function restoreWordMark(wordId: number, before: WordMark, now: Date = new Date()): Promise<void> {
+  await runInTransactionAsync(getDatabase(), async (db) => {
+    const marked = await db.getFirstAsync<{ updated_at: string }>('SELECT updated_at FROM word_states WHERE word_id = ?', wordId);
+    // Later than the mark it undoes, even within the same millisecond: on a tie the merge keeps what was added.
+    const at = new Date(Math.max(now.getTime(), marked ? Date.parse(marked.updated_at) + 1 : 0)).toISOString();
+    if (before !== null) {
+      await db.runAsync(UPSERT_SQL, wordId, before, at);
+      return;
+    }
+    await db.runAsync('DELETE FROM word_states WHERE word_id = ?', wordId);
+    await recordDeletion(db, 'wordState', String(wordId), at);
+  });
 }
 
 /** Marks several words known (or not known) at once (Select mode in word lists). */

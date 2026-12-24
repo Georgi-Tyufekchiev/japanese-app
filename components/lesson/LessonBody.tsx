@@ -113,6 +113,9 @@ export function LessonBody({ lesson, part, onPart, onChoose, mine, onSetLesson }
               loaded={data.linesLoaded}
               lines={data.lines}
               songLines={data.songLines}
+              failed={data.linesFailed}
+              retrying={data.linesRetrying}
+              onRetry={data.retryLines}
               isOpen={(group) => toggled[`${view.lesson}:${group}`] ?? false}
               toggle={(group) => setToggled((t) => ({ ...t, [`${view.lesson}:${group}`]: !t[`${view.lesson}:${group}`] }))}
             />

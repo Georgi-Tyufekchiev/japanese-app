@@ -1,4 +1,4 @@
-import { computeStreak, dailyRotation, dayIndex, estimateMinutes, reviewTotals } from '../today';
+import { computeStreak, dailyRotation, dayIndex, estimateMinutes, reviewTotals, studyWords } from '../today';
 
 describe('computeStreak', () => {
   it('counts consecutive days ending today', () => {
@@ -100,16 +100,27 @@ describe('reviewTotals', () => {
 
   it('adds each queue and all of them', () => {
     const totals = reviewTotals({ due: 40, fresh: 1 }, { due: 6, fresh: 1 }, { due: 51, fresh: 2 });
-    expect(totals).toMatchObject({ writing: 41, flashcards: 7, myWords: 53, left: 101 });
+    expect(totals).toMatchObject({ writing: 41, flashcards: 7, myWords: 53, left: 101, due: 97, fresh: 4 });
     // Kanji cards and My words take the same time each.
     expect(totals.minutes).toBe(estimateMinutes(41, 60));
   });
 
   it('is zero, with no time, when nothing is left', () => {
-    expect(reviewTotals(none, none, none)).toEqual({ writing: 0, flashcards: 0, myWords: 0, left: 0, minutes: 0 });
+    expect(reviewTotals(none, none, none)).toEqual({ writing: 0, flashcards: 0, myWords: 0, left: 0, due: 0, fresh: 0, minutes: 0 });
   });
 
   it('says at least a minute for a single card', () => {
     expect(reviewTotals(none, none, { due: 1, fresh: 0 })).toMatchObject({ left: 1, minutes: 1 });
+  });
+});
+
+describe('studyWords', () => {
+  it('says "to study" with the split once anything new is in it', () => {
+    expect(studyWords({ due: 12, fresh: 5 })).toEqual({ verb: 'to study', split: '12 due · 5 new' });
+    expect(studyWords({ due: 0, fresh: 5 })).toEqual({ verb: 'to study', split: '5 new' });
+  });
+
+  it('says "to review", with no split, when all of it is due', () => {
+    expect(studyWords({ due: 12, fresh: 0 })).toEqual({ verb: 'to review', split: null });
   });
 });

@@ -461,6 +461,7 @@ export default function ListDetailScreen() {
       <PracticeCountSheet
         visible={countFor !== null}
         noun={countFor === 'writing' ? 'kanji' : 'words'}
+        max={countFor === 'writing' ? kanji.length : words.length}
         onStart={(count) =>
           countFor === 'writing'
             ? router.push({ pathname: '/session', params: { source: encodeWritingSource(source), mode: 'practice', count } })

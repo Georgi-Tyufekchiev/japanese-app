@@ -7,8 +7,9 @@ import { runInTransactionAsync } from './transaction';
 /**
  * Tombstones don't grow forever (docs/sync.md, "Deletions"): one older than `TOMBSTONE_HORIZON_DAYS` is removed on this
  * device, at launch and after a sync applies, never in the merge (`mergeSnapshots` stays pure and timeless). Kept for
- * good: a Back to New (`writing`: where the kanji's replay starts, `writingResetAtSql`) and a word taken out of My words
- * while it is still in a list (`addListWordsToMyWordsIn` would add it back). The newest removed tombstone's time is kept
+ * good: a Back to New (`writing`: where the kanji's replay starts, `writingResetAtSql`), a Known mark taken back
+ * (`wordState`: a mark is one row a word, rarely undone, so there are few) and a word taken out of My words while it is
+ * still in a list (`addListWordsToMyWordsIn` would add it back). The newest removed tombstone's time is kept
  * as the `pruned` marker, which travels with the data; a merge that would bring back an item older than it is refused
  * (`resurrectionRisk`): its deletion may be one that is gone.
  */
@@ -25,12 +26,14 @@ const DAY_MS = 86_400_000;
 export const tombstoneCutoff = (now: Date): string => new Date(now.getTime() - TOMBSTONE_HORIZON_DAYS * DAY_MS).toISOString();
 
 /** SQL over `sync_tombstones t`, bound to the cutoff: the tombstones pruning removes. Keep `isPrunable` the same. */
-const PRUNABLE_SQL = `t.deleted_at < ? AND t.entity NOT IN ('writing', 'pruned')
+const PRUNABLE_SQL = `t.deleted_at < ? AND t.entity NOT IN ('writing', 'wordState', 'pruned')
   AND NOT (t.entity = 'myWord' AND EXISTS (SELECT 1 FROM word_list_items i WHERE CAST(i.word_id AS TEXT) = t.key))`;
+
+const KEPT: ReadonlySet<string> = new Set(['writing', 'wordState', 'pruned']);
 
 /** Whether pruning removes `t`; `listWords` are the words in a list (as text, the `myWord` key). `PRUNABLE_SQL` in JS. */
 function isPrunable(t: BackupSnapshot['tombstones'][number], cutoff: string, listWords: ReadonlySet<string>): boolean {
-  return t.deletedAt < cutoff && t.entity !== 'writing' && t.entity !== 'pruned' && !(t.entity === 'myWord' && listWords.has(t.key));
+  return t.deletedAt < cutoff && !KEPT.has(t.entity) && !(t.entity === 'myWord' && listWords.has(t.key));
 }
 
 /** `snapshot` without the tombstones pruning would remove at once (the sync's "nothing new" check ignores them). */
@@ -73,9 +76,9 @@ export function prunedBefore(snapshot: Pick<BackupSnapshot, 'tombstones'>): stri
  * What `merged` would bring back that may have been deleted here before a tombstone was pruned: an item this device
  * lacks, dated (by the time the merge compares with deletions) before this device's `pruned` marker. Its tombstone
  * may be one that is gone, so the merge can't tell a deletion from an item never seen: a device or file that old
- * must be brought up to date first. Empty when nothing was pruned. Kanji progress never counts (`writing` tombstones
- * are kept), nor the breakdown history (trimmed without tombstones) or what is never deleted (reviews, practice,
- * known words, daily results, settings). Pure.
+ * must be brought up to date first. Empty when nothing was pruned. Kanji progress and known words never count (their
+ * tombstones are kept), nor the breakdown history (trimmed without tombstones) or what is never deleted (reviews, practice,
+ * daily results, settings). Pure.
  */
 export function resurrectionRisk(local: BackupSnapshot, merged: BackupSnapshot): string[] {
   const floor = prunedBefore(local);

@@ -24,7 +24,6 @@ const READ_TITLES: Record<string, { ja: string }> = {
   hajimeru: { ja: '〜始[はじ]める / 〜終[お]わる / 〜続[つづ]ける' },
   'yoku-zenzen': { ja: '少[すこ]し / たくさん / 全然[ぜんぜん]' },
   'position-words': { ja: 'の上[うえ] / の中[なか] / の前[まえ]' },
-  'doko-ka': { ja: 'どこか / 何[なに]か / 誰[だれ]か' },
   'go-de-nan': { ja: '英語[えいご]で何[なん]ですか' },
   'counter-placement': { ja: '数[かず] + counter' },
   duration: { ja: '二[に]時間[じかん] / 三日[みっか] / |一か月[いっかげつ]' },

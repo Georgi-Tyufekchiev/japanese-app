@@ -22,7 +22,7 @@ import { YouTubePlayer, type YouTubePlayerHandle } from '@/components/songs/YouT
 import { setReelsFurigana, setReelsTranslation, setSongSaveTo } from '@/services/db/deviceState';
 import { addMyWords, removalForgetsCard, removeMyWord } from '@/services/db/myWords';
 import type { SongWordReceipt } from '@/services/db/songs';
-import { setWordKnown } from '@/services/db/wordStates';
+import { markWordKnown, restoreWordMark } from '@/services/db/wordStates';
 import { loadStarter } from '@/services/songStarter';
 import { knowledgeOf, meetIds, poolWords, type FeedCard } from '@/utils/reelsFeed';
 import { FANCAMS } from '@/utils/fancams';
@@ -538,9 +538,15 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
 
   const markKnown = (wordId: number) => {
     setPicked(null);
-    void setWordKnown(wordId, true)
-      .then(() => words.refreshKnowledge())
-      .then(() => showToast('Marked known', () => void setWordKnown(wordId, false).then(() => words.refreshKnowledge())))
+    void markWordKnown(wordId)
+      .then((before) => {
+        // Undo puts back what was there, no mark included, so the word's flashcard decides again.
+        const undo = () =>
+          void restoreWordMark(wordId, before)
+            .then(() => words.refreshKnowledge())
+            .catch(() => showToast('Could not save'));
+        return words.refreshKnowledge().then(() => showToast('Marked known', undo));
+      })
       .catch(() => showToast('Could not save'));
   };
 

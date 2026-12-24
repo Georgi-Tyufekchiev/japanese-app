@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Play } from 'lucide-react-native';
+import { Play, Shuffle } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -15,7 +15,7 @@ import { NoSongs } from '@/components/songs/NoSongs';
 import { SongLead } from '@/components/songs/SongLead';
 import { SongSections } from '@/components/songs/SongSections';
 import { StarterPanel } from '@/components/songs/StarterPanel';
-import { PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
+import { IconSize, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getReelsSongOrder, setReelsSongOrder, type ReelsSongOrder } from '@/services/db/deviceState';
 import { myWordIdsAmong } from '@/services/db/myWords';
@@ -58,8 +58,8 @@ const ABOUT_ORDER = 'Counts how many of a song’s words you know. A repeated ch
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * The Reels part of the Songs tab (docs/songs.md 15): one song up front, Play reels (all songs mixed), then the songs by
- * album, each with its own reels.
+ * The Reels part of the Songs tab (docs/songs.md 15): one song up front ("Play this song"), Mix all songs, then the songs
+ * by album, each with its own reels. With one song there is nothing to mix: only Play this song, as the button.
  */
 export function ReelsHome() {
   const router = useRouter();
@@ -169,27 +169,50 @@ export function ReelsHome() {
   const nextTitle = songTitleOnly(next.artist, next.title);
   const play = (song: Song) => router.push({ pathname: '/reels', params: { songId: String(song.id) } });
 
+  // One song: nothing to mix, so the one action is the button and the song up front only names it.
+  const single = songs.length === 1;
+  const lead = (
+    <>
+      <AlbumCover videoId={songArt(starter, next).coverId ?? next.videoId} side={COVER} colors={colors} />
+      <View style={styles.nextText}>
+        <Text style={[styles.caption, { color: colors.amberText }]}>{caption}</Text>
+        <Text style={[styles.nextTitle, { color: colors.text }]}>{nextTitle}</Text>
+        {next.artist ? <Text style={[styles.artist, { color: colors.textSecondary }]}>{next.artist}</Text> : null}
+        {single ? null : (
+          <View style={styles.playThis}>
+            <Play color={colors.indigoText} size={IconSize.sm} />
+            <Text style={[styles.playThisLabel, { color: colors.indigoText }]}>{PLAY_THIS}</Text>
+          </View>
+        )}
+      </View>
+    </>
+  );
+  const leadLabel = [`${caption}: ${nextTitle}`, next.artist].filter(Boolean).join(', ');
+
   const header = (
     <View style={styles.header}>
-      {wordsRead ? (
+      {!wordsRead ? (
+        <View style={styles.next} />
+      ) : single ? (
+        <View style={styles.next} accessible accessibilityLabel={leadLabel}>
+          {lead}
+        </View>
+      ) : (
         <Pressable
           onPress={() => play(next)}
           accessibilityRole="button"
-          accessibilityLabel={[`${caption}: ${nextTitle}`, next.artist].filter(Boolean).join(', ')}
-          accessibilityHint="Plays this song’s reels"
+          accessibilityLabel={`${leadLabel}, ${PLAY_THIS}`}
           style={({ pressed }) => [styles.next, pressed && styles.pressed]}
         >
-          <AlbumCover videoId={songArt(starter, next).coverId ?? next.videoId} side={COVER} colors={colors} />
-          <View style={styles.nextText}>
-            <Text style={[styles.caption, { color: colors.amberText }]}>{caption}</Text>
-            <Text style={[styles.nextTitle, { color: colors.text }]}>{nextTitle}</Text>
-            {next.artist ? <Text style={[styles.artist, { color: colors.textSecondary }]}>{next.artist}</Text> : null}
-          </View>
+          {lead}
         </Pressable>
-      ) : (
-        <View style={styles.next} />
       )}
-      <FilledButton label="Play reels" icon={Play} accessibilityLabel={`Play reels, ${facts.join(', ')}`} onPress={() => router.push('/reels')} />
+      <FilledButton
+        label={single ? PLAY_THIS : 'Mix all songs'}
+        icon={single ? Play : Shuffle}
+        accessibilityLabel={`${single ? PLAY_THIS : 'Mix all songs'}, ${facts.join(', ')}`}
+        onPress={() => (single ? play(next) : router.push('/reels'))}
+      />
       <Text style={[styles.facts, { color: colors.textSecondary }]}>{facts.join(' · ')}</Text>
     </View>
   );
@@ -239,7 +262,9 @@ export function ReelsHome() {
   );
 }
 
+// Also the height of the song up front, held while the words are read: its four lines fit in it.
 const COVER = 96;
+const PLAY_THIS = 'Play this song';
 
 const styles = StyleSheet.create({
   header: {
@@ -265,6 +290,15 @@ const styles = StyleSheet.create({
   },
   artist: {
     ...TextStyles.rowDetail,
+  },
+  playThis: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+  },
+  playThisLabel: {
+    ...TextStyles.rowDetail,
+    fontWeight: '600',
   },
   facts: {
     ...TextStyles.meta,

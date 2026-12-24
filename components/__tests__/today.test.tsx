@@ -59,12 +59,24 @@ describe('TodayCard', () => {
         minutes: 37,
       }),
     );
-    expect(out.replaceAll('|', '')).toContain('101 to review');
+    expect(out.replaceAll('|', '')).toContain('101 to study');
+    expect(out).toContain('97 due · 4 new');
     expect(out.replaceAll('|', '')).toContain('About 37 min');
     expect(out).toContain('Start studying');
     expect(out).toContain('12 done · 5 practised · 8 more tomorrow');
     expect(out).not.toContain('Writing');
     expect(out).not.toContain('My words');
+  });
+
+  it('says "to review" with no split when all of it is due, and only "new" when none is', async () => {
+    const due = await shown(plan({ writing: { due: 3, fresh: 0 }, minutes: 2 }));
+    expect(due.replaceAll('|', '')).toContain('3 to review');
+    expect(due).not.toContain('due ·');
+    expect(due).not.toContain('3 due');
+    const fresh = await shown(plan({ writing: { due: 0, fresh: 5 }, minutes: 3 }));
+    expect(fresh.replaceAll('|', '')).toContain('5 to study');
+    expect(fresh).toContain('5 new');
+    expect(fresh).not.toContain('0 due');
   });
 
   it('says a finished day is done, with no Start', async () => {

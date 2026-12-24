@@ -117,7 +117,11 @@ const button = (root: Root, label: string) => {
   return found;
 };
 const press = (root: Root, label: string) => act(async () => button(root, label).props.onClick(CLICK));
-const wait = (ms: number) => act(async () => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+/**
+ * Lets the screen's timers run, on Jest's clock: the countdown sets each step from the one before, so a real wait with a
+ * little to spare lost the race on a busy machine.
+ */
+const wait = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
 const labelled = (root: Root, prefix: string) => all(root, (n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith(prefix));
 /** The top bar's count of right answers. */
 const rightOf = (root: Root): number => Number(texts(root).join('\n').match(/^(\d+) right$/m)?.[1]);
@@ -141,10 +145,13 @@ let now = 1_000_000;
 let know = new Map<number, WordKnowledge>();
 afterEach(async () => {
   await act(async () => roots.splice(0).forEach((r) => r.unmount()));
+  jest.useRealTimers();
 });
 beforeEach(() => {
   practiceLog.recordSongAnswer.mockClear();
   jest.restoreAllMocks();
+  // Before the Date.now spy, which the tests move by hand.
+  jest.useFakeTimers();
   (jest.requireActual('react-native') as typeof import('react-native')).AccessibilityInfo.isReduceMotionEnabled = jest.fn(() => Promise.resolve(false));
   now = 1_000_000;
   jest.spyOn(Date, 'now').mockImplementation(() => now);

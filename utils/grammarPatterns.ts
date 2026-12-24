@@ -39,7 +39,8 @@ import { REFRESHERS } from './grammarRefreshers';
  * `search` lists text that must appear in a sentence for it to be worth breaking down.
  * Examples use ruby bracket syntax (utils/ruby.ts) so they show furigana.
  *
- * Ids are stable keys (the learner's lesson and links use them): never rename one. The refresher points and the
+ * Ids are stable keys (the learner's lesson, answers and links use them): never rename one; a duplicate is merged by
+ * `MERGED_PATTERNS`, its id kept. The refresher points and the
  * Minna no Nihongo lesson are in utils/grammarRefreshers.ts.
  */
 
@@ -273,7 +274,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     title: '何か, 誰か, どこか — something, someone, somewhere',
     meaning: 'a question word + か: an unspecified thing, person, place or time',
     formation: '何[なに] / 誰[だれ] / どこ / いつ / どれ + か',
-    note: 'Not a question by itself: 何[なに]か食[た]べたい is “I want to eat something”. Asked with ですか / ますか it asks “anything?”.',
+    note: 'Not a question by itself: 何[なに]か食[た]べたい is “I want to eat something”. In a question it is often “anything?”.',
     example: { ja: '何[なに]か飲[の]みませんか。', en: 'Would you like to drink something?' },
     detect: { words: ['何か', 'なにか', '誰か', 'だれか', 'どこか', 'いつか', 'どれか', 'どちらか', 'どっちか'], sequence: ['何|なに|誰|だれ|どこ|いつ|どれ', '=か'] },
     search: ['何か', 'なにか', '誰か', 'だれか', 'どこか', 'いつか', 'どれか'],
@@ -493,7 +494,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     title: 'だけ — only',
     meaning: 'only, just',
     formation: 'noun / number + だけ',
-    note: 'Limits to that much: 一[ひと]つだけ, 少[すこ]しだけ. With a negative verb, しか is used instead.',
+    note: 'Limits to that much: 一[ひと]つだけ, 少[すこ]しだけ. しか + a negative also means only, and stresses how little.',
     example: { ja: '水[みず]だけ飲[の]みました。', en: 'I only drank water.' },
     detect: { grammar: ['だけ'] },
     search: ['だけ'],
@@ -1639,7 +1640,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     title: 'とても / あまり — very, not very',
     meaning: 'very / (not) much',
     formation: 'とても + adjective; あまり + negative',
-    note: 'あまり always goes with a negative: あまり高[たか]くない (not very expensive). とても is plain "very".',
+    note: 'In this meaning あまり goes with a negative: あまり高[たか]くない (not very expensive). とても is plain "very".',
     example: { ja: 'この料理[りょうり]はあまり辛[から]くないです。', en: 'This dish is not very spicy.' },
     detect: { words: ['とても', 'あまり', '余り'] },
     search: ['とても', 'あまり', '余り'],
@@ -1663,7 +1664,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     title: '少し / たくさん / 全然 — how much',
     meaning: 'a little / a lot / not at all',
     formation: '少[すこ]し, たくさん, だいたい, 全然[ぜんぜん] before the verb',
-    note: '全然[ぜんぜん] and あまり go with a negative in the textbook (全然[ぜんぜん]分[わ]からない). Before a noun, たくさん needs no の: たくさん本[ほん]がある.',
+    note: '全然[ぜんぜん] and あまり go with a negative in the textbook (全然[ぜんぜん]分[わ]からない). たくさん goes before the verb (本[ほん]がたくさんある) or, with の, before a noun (たくさんの本[ほん]).',
     example: { ja: '日本語[にほんご]が少[すこ]し分[わ]かります。', en: 'I understand a little Japanese.' },
     detect: { words: ['少し', 'すこし', '沢山', 'たくさん', '大体', 'だいたい', '全然', 'ぜんぜん'] },
     search: ['少し', 'すこし', 'たくさん', '沢山', 'だいたい', '大体', '全然', 'ぜんぜん'],
@@ -1701,22 +1702,10 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     title: 'い-adjective + の — "the … one"',
     meaning: 'the red one, the big one',
     formation: 'い-adjective + の (な-adjective + なの)',
-    note: 'の stands for a noun already known: 赤[あか]いのをください (the red one, please). Not for people.',
+    note: 'の stands for a noun already known: 赤[あか]いのをください (the red one, please). Use it for things; for a person say 人[ひと].',
     example: { ja: '赤[あか]いのをください。', en: 'The red one, please.' },
     detect: { sequence: ['%adj', 'の', 'が|は|を|です|に|も|で|だ'] },
     search: ['いのを', 'いのが', 'いのは', 'いのです', 'いのに', 'いのも', 'いので'],
-  }),
-  p({
-    id: 'doko-ka',
-    level: 5,
-    group: 'Sentence basics',
-    title: 'どこか / 何か / 誰か — somewhere, something',
-    meaning: 'somewhere, something, someone',
-    formation: 'question word + か',
-    note: 'The question word plus か is "some-": どこかへ行[い]きたい. Drop を and が after it: 何[なに]か食[た]べますか.',
-    example: { ja: 'どこかへ行[い]きたいです。', en: 'I want to go somewhere.' },
-    detect: { sequence: ['どこ|何|なに|誰|だれ|いつ', 'か'], words: ['どこか', '何か', '誰か', 'いつか'] },
-    search: ['どこか', '何か', 'なにか', '誰か', 'だれか', 'いつか'],
   }),
   p({
     id: 'mashouka',
@@ -1725,7 +1714,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     title: '〜ましょうか — shall I …?',
     meaning: 'shall I …? (an offer)',
     formation: 'ます-stem + ましょうか',
-    note: 'Offers help: 手伝[てつだ]いましょうか. Answer お願[ねが]いします (please) or 大丈夫[だいじょうぶ]です (no need).',
+    note: 'Mostly offers help: 手伝[てつだ]いましょうか. Answer お願[ねが]いします (please) or 大丈夫[だいじょうぶ]です (no need).',
     example: { ja: '荷物[にもつ]を持[も]ちましょうか。', en: 'Shall I carry your bags?' },
     detect: { sequence: ["@Let's (polite)", 'か'] },
     search: ['ましょうか'],
@@ -1734,10 +1723,10 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     id: 'dou-yatte',
     level: 5,
     group: 'Sentence basics',
-    title: 'どうやって — how (by what steps)',
+    title: 'どうやって — how (by what means or steps)',
     meaning: 'how, in what way',
     formation: 'どうやって + verb',
-    note: 'Asks the way or the method: 駅[えき]へはどうやって行[い]きますか。 The answer is a chain of て-forms.',
+    note: 'Asks the way or the method. Answer with a means (電車[でんしゃ]で行[い]きます) or with the steps in order (電車[でんしゃ]に乗[の]って、次[つぎ]の駅[えき]で降[お]ります).',
     example: { ja: '駅[えき]へはどうやって行[い]きますか。', en: 'How do I get to the station?' },
     detect: { words: ['どうやって'], sequence: ['どう', 'やる|やって'] },
     search: ['どうやって'],
@@ -2208,8 +2197,19 @@ export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]
 
 export const PATTERN_LEVELS: readonly PatternLevel[] = [5, 4, 3];
 
+/**
+ * Ids of patterns that were the same as another one and are now part of it. An id is a stable key, so a link, a song line
+ * read earlier, an old grammar answer or a game file that names one still opens the pattern it became; no list shows it.
+ */
+const MERGED_PATTERNS: Readonly<Record<string, string>> = { 'doko-ka': 'qword-ka' };
+
+/** The id a pattern goes by today (a merged one's is the pattern it became). */
+export const canonicalPatternId = (id: string): string => MERGED_PATTERNS[id] ?? id;
+
+/** The pattern of an id, a merged one's included. */
 export function getPattern(id: string): GrammarPattern | undefined {
-  return GRAMMAR_PATTERNS.find((pattern) => pattern.id === id);
+  const current = canonicalPatternId(id);
+  return GRAMMAR_PATTERNS.find((pattern) => pattern.id === current);
 }
 
 /** "≈ N4 · MNN 26 · Linking actions": where the pattern sits, by JLPT level and by the learner's textbook. */
@@ -2246,7 +2246,7 @@ export function patternsInLine(pieces: readonly Piece[]): GrammarPattern[] {
 /** The patterns before and after one in course order, for a pattern page's Previous / Next. */
 export function patternNeighbours(id: string): { previous: GrammarPattern | null; next: GrammarPattern | null } {
   const order = courseOrder();
-  const index = order.findIndex((p) => p.id === id);
+  const index = order.findIndex((p) => p.id === canonicalPatternId(id));
   if (index < 0) return { previous: null, next: null };
   return { previous: order[index - 1] ?? null, next: order[index + 1] ?? null };
 }

@@ -186,7 +186,8 @@ describe('resolveDrillStart', () => {
     expect(at(5, 'classic', false)).toBeNull();
     expect(at(11, 'scene')).toBe('scene');
     expect(at(1, 'scene')).toBeNull();
-    expect(at(11, 'pattern', true, 'gurai-goro')).toBeNull();
+    expect(at(13, 'pattern', true, 'qword-ka')).toBeNull();
+    expect(at(11, 'pattern', true, 'gurai-goro')).toBe('pattern:gurai-goro');
     expect(at(11, 'pattern', true, 'duration')).toBe('pattern:duration');
     expect(at(4, 'pattern', true, 'duration')).toBeNull();
   });
@@ -221,7 +222,9 @@ describe('replyLines', () => {
 
   it('pins the turns of the long dialogues', () => {
     const long = workbook.filter((e) => e.prompt.split('\n').length > 2).map((e) => e.key);
-    expect(long).toEqual(['w:wine', 'w:tomorrow', 'w:lunch-plan']);
+    expect(long).toEqual(['w:i-see', 'w:wine', 'w:check-time', 'w:tomorrow', 'w:lunch-plan']);
+    expect(turns('w:i-see')).toEqual([false, true, false]);
+    expect(turns('w:check-time')).toEqual([false, true, false]);
     expect(turns('w:wine')).toEqual([false, true, false, true]);
     expect(turns('w:tomorrow')).toEqual([false, true, false, true]);
     // The second speaker carries on in the third line.

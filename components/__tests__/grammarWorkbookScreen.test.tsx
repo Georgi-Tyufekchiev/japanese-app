@@ -111,10 +111,10 @@ it('opens a lesson, edits an answer, logs once, retries only the missed exercise
   expect(recordPracticeAnswer).toHaveBeenCalledTimes(1);
   expect(recordPracticeAnswer).toHaveBeenCalledWith({ format: 'grammar', patternId: 'he-direction', correct: false, wordId: null });
   // Answer the rest of the lesson in its shuffled order.
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     await press('Next');
     const line = texts(root.container).join('');
-    const correct = line.includes('カリナ') ? 'いつ' : line.includes('神戸') ? 'だれ' : line.includes('地下鉄') ? '何' : 'に';
+    const correct = line.includes('カリナ') ? 'いつ' : line.includes('神戸') ? 'だれ' : line.includes('地下鉄') ? '何' : line.includes('大阪') ? 'へも' : line.includes('次') ? 'よ' : 'に';
     await press(correct);
     await press('Check answer');
   }
@@ -123,7 +123,7 @@ it('opens a lesson, edits an answer, logs once, retries only the missed exercise
   await press('で');
   await press('に');
   await press('Check answer');
-  expect(recordPracticeAnswer).toHaveBeenCalledTimes(6);
+  expect(recordPracticeAnswer).toHaveBeenCalledTimes(8);
   expect(recordPracticeAnswer).toHaveBeenLastCalledWith({ format: 'grammar', patternId: 'he-direction', correct: true, wordId: null });
   await press('Finish');
   expect(texts(root.container)).not.toContain('Retry missed questions');

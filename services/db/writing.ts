@@ -244,6 +244,24 @@ export async function getNewKanji(
   return rows.map(toKanjiSummary);
 }
 
+/** What a writing practice round takes from: the join and condition (on `k` and `wp`) and their parameters. */
+async function writingPracticeFrom(source: WritingSource, excludeIds: number[], now: string) {
+  const where = await sourceClause(source);
+  const isList = source.kind === 'list';
+  // A list is practised whole: its kanji that are not started yet come too (a lesson's are all started).
+  const withNew = isList;
+  return {
+    isList,
+    sql: `FROM kanji k
+       ${PROGRESS_JOIN}
+       ${isList ? 'LEFT JOIN kanji_list_items i ON i.kanji_id = k.id AND i.list_id = ?' : ''}
+      WHERE ${where.sql}
+        AND k.id NOT IN (SELECT value FROM json_each(?))
+        AND (${withNew ? 'wp.kanji_id IS NULL OR ' : ''}${WRITING_DUE_DATE_SQL} > date(?, 'localtime'))`,
+    params: [...(isList ? [source.listId] : []), ...where.params, JSON.stringify(excludeIds), now],
+  };
+}
+
 /**
  * Extra practice once today's reviews are done: started kanji from `source` that are not due (the lists' kanji
  * first, `priorityLists`, then the weakest), and for a list also its kanji not started yet. Kanji in `excludeIds` (already practised this
@@ -255,28 +273,28 @@ export async function getWritingPracticeQueue(
   limit: number = PRACTICE_ROUND,
   now: string = new Date().toISOString(),
 ): Promise<KanjiSummary[]> {
-  const where = await sourceClause(source);
-  const isList = source.kind === 'list';
-  const lists = isList ? [] : await getPriorityListIds();
-  // A list is practised whole: its kanji that are not started yet come too (a lesson's are all started).
-  const withNew = isList;
+  const from = await writingPracticeFrom(source, excludeIds, now);
+  const lists = from.isList ? [] : await getPriorityListIds();
   const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(
     `SELECT ${SUMMARY_COLUMNS}
-       FROM kanji k
-       ${PROGRESS_JOIN}
-       ${isList ? 'LEFT JOIN kanji_list_items i ON i.kanji_id = k.id AND i.list_id = ?' : ''}
-      WHERE ${where.sql}
-        AND k.id NOT IN (SELECT value FROM json_each(?))
-        AND (${withNew ? 'wp.kanji_id IS NULL OR ' : ''}${WRITING_DUE_DATE_SQL} > date(?, 'localtime'))
-      ORDER BY wp.kanji_id IS NULL, ${isList ? '' : `${inPriorityKanjiSql('k.id', lists)} DESC, `}wp.box, wp.updated_at, ${isList ? 'i.added_at, i.rowid, ' : ''}k.id
+       ${from.sql}
+      ORDER BY wp.kanji_id IS NULL, ${from.isList ? '' : `${inPriorityKanjiSql('k.id', lists)} DESC, `}wp.box, wp.updated_at, ${from.isList ? 'i.added_at, i.rowid, ' : ''}k.id
       LIMIT ?`,
-    ...(isList ? [source.listId] : []),
-    ...where.params,
-    JSON.stringify(excludeIds),
-    now,
+    ...from.params,
     limit,
   );
   return rows.map(toKanjiSummary);
+}
+
+/** How many kanji `getWritingPracticeQueue` has to give, so a round is never offered or promised past that. */
+export async function countWritingPractice(
+  source: WritingSource,
+  excludeIds: number[] = [],
+  now: string = new Date().toISOString(),
+): Promise<number> {
+  const from = await writingPracticeFrom(source, excludeIds, now);
+  const row = await getDatabase().getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n ${from.sql}`, ...from.params);
+  return row?.n ?? 0;
 }
 
 /**

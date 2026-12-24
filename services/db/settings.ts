@@ -75,7 +75,10 @@ const UI_KEY = 'ui';
  */
 export interface UiSettings {
   reviewIntroDismissed: boolean;
-  /** Where the Today tab's kanji of the day comes from (a list by name: `usableWritingSource`); independent of the writing review's source. */
+  /**
+   * Where the Today tab's kanji of the day comes from (a list by name: `usableWritingSource`); independent of the
+   * writing review's source. JLPT N5 until the learner picks one.
+   */
   kanjiOfTheDaySource: WritingSourceSetting;
   /** Items in a practice round: the learner's last pick, offered again next time. */
   practiceCount: number;
@@ -93,7 +96,7 @@ export async function getUiSettings(): Promise<UiSettings> {
   const stored = await readSettingObject(UI_KEY);
   return {
     reviewIntroDismissed: boolSetting(stored.reviewIntroDismissed, false),
-    kanjiOfTheDaySource: writingSourceSetting(stored.kanjiOfTheDaySource) ?? { kind: 'all' },
+    kanjiOfTheDaySource: writingSourceSetting(stored.kanjiOfTheDaySource) ?? { kind: 'jlpt', level: 5 },
     practiceCount: intSetting(stored.practiceCount, 1, PRACTICE_ROUND_MAX, PRACTICE_ROUND),
     politeVerbs: boolSetting(stored.politeVerbs, true),
     listFurigana: boolSetting(stored.listFurigana, true),
@@ -103,7 +106,11 @@ export async function getUiSettings(): Promise<UiSettings> {
 }
 
 export async function updateUiSettings(changes: Partial<UiSettings>): Promise<UiSettings> {
+  const stored = await readSettingObject(UI_KEY);
   const next = { ...(await getUiSettings()), ...changes };
-  await writeSettingObject(UI_KEY, next);
+  // The default source is never stored as though the learner had picked it: saving another setting leaves it unset.
+  const chosen = changes.kanjiOfTheDaySource ?? writingSourceSetting(stored.kanjiOfTheDaySource);
+  const { kanjiOfTheDaySource: _default, ...others } = next;
+  await writeSettingObject(UI_KEY, chosen ? next : others);
   return next;
 }

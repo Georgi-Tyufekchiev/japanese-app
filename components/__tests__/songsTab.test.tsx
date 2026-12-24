@@ -170,22 +170,22 @@ describe('Songs tab', () => {
     const root = await mount();
     for (const label of ['Reels', 'Gap game', 'Library']) expect(find(root, label).length).toBeGreaterThan(0);
     expect(button(root, 'Reels').props.accessibilityState).toEqual({ checked: true });
-    expect(texts(root)).toContain('Play reels');
+    expect(texts(root)).toContain('Mix all songs');
 
     await press(root, 'Gap game');
     expect(button(root, 'Gap game').props.accessibilityState).toEqual({ checked: true });
     expect(texts(root)).toContain('Gap start');
-    expect(texts(root)).not.toContain('Play reels');
+    expect(texts(root)).not.toContain('Mix all songs');
 
     await press(root, 'Library');
     await settle();
     expect(texts(root)).toContain('Add a song');
   });
 
-  it('Reels: a Play reels card with the facts, and each song as a row', async () => {
+  it('Reels: Mix all songs with the facts, and each song as a row', async () => {
     const root = await mount();
-    expect(texts(root)).toEqual(expect.arrayContaining(['Play reels', '2 songs · 2 saved words', 'Candy Pop', 'Tokyo Night']));
-    await press(root, 'Play reels, 2 songs, 2 saved words');
+    expect(texts(root)).toEqual(expect.arrayContaining(['Mix all songs', 'Play this song', '2 songs · 2 saved words', 'Candy Pop', 'Tokyo Night']));
+    await press(root, 'Mix all songs, 2 songs, 2 saved words');
     expect(mockPush).toHaveBeenLastCalledWith('/reels');
     await press(root, 'Candy Pop, TWICE');
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: '1' } });
@@ -196,11 +196,20 @@ describe('Songs tab', () => {
   it('Reels: the song added last stands up front and plays; Add albums and the header plus are at hand', async () => {
     songsDb.listSongs.mockResolvedValue([song({}), song({ id: 2, lrclibId: 11, title: 'Tokyo Night', artist: 'Yuki', addedAt: '2026-12-22T00:00:00.000Z' })]);
     const root = await mount();
-    await press(root, 'Newest: Tokyo Night, Yuki');
+    await press(root, 'Newest: Tokyo Night, Yuki, Play this song');
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: '2' } });
     expect(mockNavigation.setOptions).toHaveBeenCalled();
     await press(root, 'Add albums, 1 not added');
     expect(texts(root)).toContain('Add 1 song');
+  });
+
+  it('Reels: one song has one action, with nothing to mix', async () => {
+    songsDb.listSongs.mockResolvedValue([song({})]);
+    const root = await mount();
+    expect(texts(root)).not.toContain('Mix all songs');
+    expect(all(root, (n) => n.props.accessibilityRole === 'button' && texts(n).includes('Play this song'))).toHaveLength(1);
+    await press(root, 'Play this song, 1 song, 2 saved words');
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: '1' } });
   });
 
   it('Reels: with words known, the easiest song stands up front', async () => {
@@ -210,7 +219,7 @@ describe('Songs tab', () => {
     );
     states.getWordKnowledge.mockResolvedValue(new Map([[2, 'known']]));
     const root = await mount();
-    expect(find(root, 'Easiest now: Tokyo Night, Yuki')).toHaveLength(1);
+    expect(find(root, 'Easiest now: Tokyo Night, Yuki, Play this song')).toHaveLength(1);
   });
 
   it('Reels: Find translations looks for the songs with no English, says how it went and goes away', async () => {
@@ -260,7 +269,7 @@ describe('Songs tab', () => {
     songsDb.listSongs.mockResolvedValue([]);
     const root = await mount();
     expect(texts(root)).toContain('No songs yet');
-    expect(find(root, 'Play reels')).toHaveLength(0);
+    expect(find(root, 'Mix all songs')).toHaveLength(0);
     await press(root, 'Add a song');
     expect(mockPush).toHaveBeenLastCalledWith('/songs/add');
     await press(root, 'Add albums');
@@ -279,7 +288,7 @@ describe('Songs tab', () => {
     await press(root, 'Add 1 song');
     await settle();
     await settle();
-    expect(texts(root)).toEqual(expect.arrayContaining(['Added 1 song', 'Play reels']));
+    expect(texts(root)).toEqual(expect.arrayContaining(['Added 1 song', 'Play this song']));
   });
 
   it('Reels with no songs and no album list: a song can still be added', async () => {
@@ -297,13 +306,13 @@ describe('Songs tab', () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/gaps', params: { songId: '2', level: 'all', play: '1' } });
   });
 
-  it('Library: Add a song and Add albums, without the Play reels and Gap game buttons', async () => {
+  it('Library: Add a song and Add albums, without the mix and Gap game buttons', async () => {
     const root = await mount();
     await press(root, 'Library');
     await settle();
     expect(texts(root)).toContain('Add a song');
     expect(find(root, 'Add albums, 1 not added')).toHaveLength(1);
-    expect(find(root, 'Play reels')).toHaveLength(0);
+    expect(find(root, 'Mix all songs')).toHaveLength(0);
     await press(root, 'Add a song');
     expect(mockPush).toHaveBeenLastCalledWith('/songs/add');
   });
@@ -404,7 +413,7 @@ describe('Reels: Easier first', () => {
     device.getReelsSongOrder.mockResolvedValue('easier');
     states.getWordKnowledge.mockResolvedValue(new Map([[1, 'learning']]));
     const root = await mount();
-    expect(texts(root)).toContain('Play reels'); // the screen is there
+    expect(texts(root)).toContain('Mix all songs'); // the screen is there
     expect(find(root, 'Easier first')).toHaveLength(0);
     expect(find(root, 'By album')).toHaveLength(0);
     expect(find(root, 'About this order')).toHaveLength(0);

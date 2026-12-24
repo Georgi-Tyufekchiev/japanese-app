@@ -11,7 +11,7 @@ export interface QueueLeft {
 /**
  * What Today and Review both say is left, so the two can never disagree: each queue's cards, their sum and the rough
  * time for it. Kanji cards and My words take the same time each. Reviews past a daily limit aren't in the queues, so
- * they aren't counted.
+ * they aren't counted. `due` and `fresh` split the sum (`studyWords`).
  */
 export function reviewTotals(writing: QueueLeft, flashcards: QueueLeft, myWords: QueueLeft) {
   const count = (q: QueueLeft) => q.due + q.fresh;
@@ -19,8 +19,19 @@ export function reviewTotals(writing: QueueLeft, flashcards: QueueLeft, myWords:
   return {
     ...left,
     left: left.writing + left.flashcards + left.myWords,
+    due: writing.due + flashcards.due + myWords.due,
+    fresh: writing.fresh + flashcards.fresh + myWords.fresh,
     minutes: estimateMinutes(left.writing, left.flashcards + left.myWords),
   };
+}
+
+/**
+ * How Today and Review word what is left: "to study" once anything new is in it, with the split ("12 due · 5 new",
+ * a zero part left out); "to review" when all of it is due, where a split would only repeat the count.
+ */
+export function studyWords({ due, fresh }: QueueLeft): { verb: 'to study' | 'to review'; split: string | null } {
+  if (fresh === 0) return { verb: 'to review', split: null };
+  return { verb: 'to study', split: [due > 0 ? `${due} due` : null, `${fresh} new`].filter(Boolean).join(' · ') };
 }
 
 export interface Streak {

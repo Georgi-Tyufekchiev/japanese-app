@@ -258,6 +258,14 @@ In order. Each line names its model and effort.
    - a lesson view in Onigi Reader's Study (the lesson's words, notes sentences and grammar on the wide screen); the
      learner keeps it on the phone for now.
 
+### After the redesign
+
+- [x] **Batch 1 · corrections** (24 December 2026): the twelve points of Codex's review, each with what was found
+  (`phone-ui-overhaul.md` 8).
+- [ ] **Batch 2 · Japanese accuracy in Reels and breakdowns** (the learner's top priority; no new features or redesign until it is
+  done): the root causes behind seven wrong beginner sentences, a hand-checked test set, no graded question on an uncertain
+  meaning, imported songs made again.
+
 ### N5 Reels
 
 - **Q1b** — Reels keeps machine English out of word meaning selection. The translation tests check the accepted choice with EN on and off.

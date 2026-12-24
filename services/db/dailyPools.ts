@@ -31,7 +31,7 @@ import { NARABEKAE_SENTENCES, narabekaeEntry, type NarabekaeEntry, type Narabeka
 import { rotationIndex } from '@/utils/daily/rotation';
 import { FLAG_AI } from '@/utils/exampleRanking';
 import { buildWadoIndex, generateWado, type WadoDay, type WadoIndex } from '@/utils/daily/wado';
-import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
+import { findPattern, getPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { pieceKey, type Piece } from '@/utils/sentence';
 
 import { breakDownTexts, type BreakdownOptions } from './breakdown';
@@ -534,7 +534,9 @@ export async function getNarabekaeEntry(
   options: BreakdownOptions = {},
 ): Promise<NarabekaeEntry | null> {
   const rows = await getDatabase().getAllAsync<SentenceRow>(`SELECT id, japanese, english FROM sentences WHERE id = ? AND (flags & ${UNFIT_FLAGS}) = 0`, sentenceId);
-  const pattern = patternId === null ? null : (GRAMMAR_PATTERNS.find((p) => p.id === patternId) ?? null);
+  const pattern = patternId === null ? null : (getPattern(patternId) ?? null);
   if (rows.length === 0 || (patternId !== null && !pattern)) return null;
-  return (await entriesOf(rows, level, pattern, 1, options))[0] ?? null;
+  const [entry] = await entriesOf(rows, level, pattern, 1, options);
+  // The id asked for, so a file made before its pattern was merged into another still matches.
+  return entry ? { ...entry, patternId } : null;
 }
