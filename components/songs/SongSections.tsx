@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { ListRow } from '@/components/ListRow';
@@ -16,9 +16,20 @@ import { groupSongs, type GroupableSong, type GroupedSong, type SongGroup } from
 const SHORT_LIST = 12;
 
 /** Which albums the learner opened or closed, for all lists of the Songs tab, while the app runs. */
-const toggled = new Map<string, boolean>();
+let toggled: ReadonlyMap<string, boolean> = new Map();
+const watchers = new Set<() => void>();
+/** Always a new map: the React Compiler draws again only for a value that is another one. */
+function setToggled(next: ReadonlyMap<string, boolean>): void {
+  toggled = next;
+  for (const changed of watchers) changed();
+}
+const watchToggled = (changed: () => void) => {
+  watchers.add(changed);
+  return () => void watchers.delete(changed);
+};
+const getToggled = () => toggled;
 /** For tests. */
-export const forgetToggledAlbums = (): void => toggled.clear();
+export const forgetToggledAlbums = (): void => setToggled(new Map());
 
 /** How a row stands in its group. */
 export interface RowPlace {
@@ -55,7 +66,7 @@ const plural = (n: number): string => `${n} ${n === 1 ? 'song' : 'songs'}`;
 export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong, header, action, tools, searchFirst = false, openAt, flat }: SongSectionsProps<T>) {
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
-  const [, redraw] = useState(0);
+  const openedOrClosed = useSyncExternalStore(watchToggled, getToggled);
   const starter = useMemo(() => {
     try {
       return loadStarter();
@@ -68,7 +79,7 @@ export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong,
   const short = songs.length <= SHORT_LIST;
   const single = !searching && groups.length === 1;
   const isOpen = (group: SongGroup<T>): boolean =>
-    searching || single || (toggled.get(group.key) ?? (short || (openAt !== undefined && group.songs.some(({ song }) => idOf(song) === openAt))));
+    searching || single || (openedOrClosed.get(group.key) ?? (short || (openAt !== undefined && group.songs.some(({ song }) => idOf(song) === openAt))));
   let sections = groups.map((group) => ({ group, open: isOpen(group), data: isOpen(group) ? group.songs : [] }));
   if (flat) {
     const found = new Set(groups.flatMap((group) => group.songs.map(({ song }) => song)));
@@ -80,8 +91,7 @@ export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong,
 
   const toggle = (group: SongGroup<T>, open: boolean) => {
     void Haptics.selectionAsync();
-    toggled.set(group.key, !open);
-    redraw((n) => n + 1);
+    setToggled(new Map(toggled).set(group.key, !open));
   };
 
   const search =
