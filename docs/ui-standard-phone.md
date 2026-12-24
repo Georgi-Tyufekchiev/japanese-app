@@ -209,8 +209,8 @@ delete its line. `lucide-react-native` is the only icon set.
   several filled buttons on one page, own empty states.
 - **Weights and radii**: some `'700'` / `'800'` and raw radii remain.
 - **Odd spacing** values remain (`kanji/[literal].tsx`, `WordPage.tsx`, `words/breakdown.tsx`).
-- **Targets under 44**: `compare.tsx`, `words/index.tsx`, `practice/[literal].tsx`,
-  `StrokePlayer.tsx`, `ListSearchResults.tsx`.
+- **Targets under 44**: `compare.tsx`, `words/index.tsx`,
+  `ListSearchResults.tsx`.
 - **Motion** has no duration tokens.
 - **iPad**: reading pages have no text measure.
 

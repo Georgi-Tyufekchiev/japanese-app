@@ -27,8 +27,6 @@ interface KanjiCanvasProps {
   underlay?: ReactNode;
   /** SVG drawn above the ink (e.g. the stroke replay or revealed reference), in viewBox units. */
   overlay?: ReactNode;
-  /** Absolutely positioned views over the canvas, such as the stroke counter. */
-  children?: ReactNode;
 }
 
 /** Finished strokes only re-render when one is added or removed, not on every touch move. */
@@ -63,7 +61,6 @@ export function KanjiCanvas({
   disabled = false,
   underlay,
   overlay,
-  children,
 }: KanjiCanvasProps) {
   const { colors } = useTheme();
   const { activePoints, viewRef, responderProps } = useInkInput({
@@ -108,7 +105,6 @@ export function KanjiCanvas({
           {overlay}
         </Svg>
       </View>
-      {children}
     </View>
   );
 }

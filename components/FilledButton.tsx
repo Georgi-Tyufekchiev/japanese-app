@@ -2,7 +2,7 @@ import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { accentFill, Fonts, IconSize, MaxScale, Radius, Spacing, Type, type FillAccent } from '@/constants/theme';
+import { accentFill, Fonts, IconSize, MaxScale, Radius, Spacing, TextStyles, Type, type FillAccent } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /** What a button grades; `primary` for everything else, whatever kind of study it starts. */
@@ -12,6 +12,8 @@ const ACCENT: Record<ButtonTone, FillAccent> = { primary: 'indigo', pass: 'sage'
 
 interface FilledButtonProps {
   label: string;
+  /** A second, small line under the label (a rating's next review). */
+  detail?: string;
   onPress: () => void;
   /** Only for grading buttons (pass, miss, guide); the default is the one primary look. */
   tone?: ButtonTone;
@@ -34,6 +36,7 @@ interface FilledButtonProps {
 /** The app's action button (Start, Save, Pass, Next, Done…); squishes when pressed. */
 export function FilledButton({
   label,
+  detail,
   onPress,
   tone = 'primary',
   variant = 'filled',
@@ -61,6 +64,7 @@ export function FilledButton({
         styles.button,
         small && styles.small,
         variant === 'plain' && styles.plain,
+        detail !== undefined && styles.stacked,
         { backgroundColor: background, opacity: disabled ? 0.45 : 1 },
         style,
       ]}
@@ -74,6 +78,11 @@ export function FilledButton({
       >
         {label}
       </Text>
+      {detail !== undefined ? (
+        <Text style={[styles.detail, { color: foreground }]} maxFontSizeMultiplier={MaxScale.label}>
+          {detail}
+        </Text>
+      ) : null}
       {chevron ? <ChevronRight color={foreground} size={IconSize.md} strokeWidth={2} /> : null}
     </SquishPressable>
   );
@@ -107,6 +116,17 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: '600',
     // "Start · 20" keeps its width as the count changes.
+    fontVariant: ['tabular-nums'],
+  },
+  // Label over detail, with the narrow sides four in a row need.
+  stacked: {
+    flexDirection: 'column',
+    gap: 0,
+    paddingHorizontal: Spacing.xs,
+  },
+  detail: {
+    ...TextStyles.meta,
+    textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
   smallLabel: {

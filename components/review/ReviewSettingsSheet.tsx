@@ -206,7 +206,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
           action={
             <InfoButton
               title="Lists first"
-              text="Kanji and words of these lists come first in writing, Kanji and My words: due ones, then new ones, then Practice more. When they are done, the rest as usual."
+              text="Kanji and words of these lists come first in writing, Kanji and My words: due ones, then new ones, then Practise more. When they are done, the rest as usual."
             />
           }
         >

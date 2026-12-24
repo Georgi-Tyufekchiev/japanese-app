@@ -208,6 +208,15 @@ describeIfBuilt('example sentences for the learner', () => {
     const [item] = await require('../drills').getClozeDrill({ count: 1, source: { kind: 'started' } });
     expect(item.sentence.masked).toMatch(/^(私は|これは)/);
     expect(item.sentence.masked).toContain('〇');
+    expect(item.sentence.englishAi).toBe(false);
+
+    // A line the AI on the PC translated keeps saying so.
+    const lines = await savedLines.getSavedLines();
+    for (const [i, saved] of lines.entries()) {
+      await savedLines.saveLine({ ...line, text: saved.text, wordId: saved.wordId, sourceRef: saved.sourceRef, translation: 'By the AI.', translationBy: 'ai:test' }, new Date(Date.UTC(2026, 9, 3, 0, i)));
+    }
+    const [marked] = await require('../drills').getClozeDrill({ count: 1, source: { kind: 'started' } });
+    expect(marked.sentence).toMatchObject({ english: 'By the AI.', englishAi: true });
   });
 
   it("keeps a pattern's corpus examples in the band, without near-duplicates, with their English", async () => {

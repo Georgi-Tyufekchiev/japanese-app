@@ -1,17 +1,17 @@
-import { Volume2 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
-import { SquishPressable } from '@/components/Motion';
 import { QuizChoices } from '@/components/QuizChoices';
-import { RubyText } from '@/components/RubyText';
-import { withNa } from '@/components/RubyWord';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { RubyWord, withNa } from '@/components/RubyWord';
+import { MaxScale, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { ListeningItem } from '@/types/review';
 import { speakJapanese } from '@/utils/speech';
 
+import { Verdict } from './drillPieces';
+import { Instruction, QuestionPage, useShortScreen, useWordSize } from './practicePieces';
+import { Replay } from './Replay';
 import type { QuestionProps } from './question';
 
 /** Speed factor for "Slower" replays. */
@@ -19,55 +19,48 @@ const SLOW = 0.6;
 
 /**
  * Listening: the word is spoken as it appears; pick it among four written words. Meanings show under the choices on
- * easy; once answered every choice shows its reading.
+ * easy; once answered every choice shows its reading, and the word stands where the replay buttons were.
  */
 export function ListeningQuestion({ item, header, last, onAnswer, onNext }: QuestionProps<ListeningItem>) {
   const { colors } = useTheme();
   const [chosen, setChosen] = useState<string | null>(null);
+  const picked = useRef(false);
   const answered = chosen !== null;
+  const correct = chosen === String(item.word.id);
+  const short = useShortScreen();
+  const size = useWordSize(withNa(item.word.word, item.word.conjugation), short ? 34 : 44);
 
   useEffect(() => {
     void speakJapanese(item.word.reading);
   }, [item]);
 
   const choose = (key: string) => {
-    if (answered) return;
+    if (picked.current) return;
+    picked.current = true;
     setChosen(key);
     onAnswer({ correct: key === String(item.word.id) });
   };
 
   return (
-    <View style={styles.column}>
-      {header}
-      <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <QuestionPage header={header} showEnd={answered} footer={answered ? <FilledButton label={last ? 'Finish' : 'Next'} onPress={onNext} /> : null}>
+      <Instruction text="Choose what you hear" />
+      <View style={[styles.prompt, short && styles.promptShort]}>
         {answered ? (
           <>
-            <RubyText segments={item.word.furigana} fontSize={Type.display} />
-            <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={2}>
-              {item.word.meaning}
-            </Text>
+            <RubyWord
+              segments={item.word.furigana}
+              conjugation={item.word.conjugation}
+              fontSize={size}
+              maxFontSizeMultiplier={MaxScale.display}
+            />
+            <Text style={[styles.meaning, { color: colors.textSecondary }]}>{item.word.meaning}</Text>
           </>
         ) : (
-          <>
-            <SquishPressable
-              onPress={() => void speakJapanese(item.word.reading)}
-              accessibilityRole="button"
-              accessibilityLabel="Play again"
-              style={[styles.play, { backgroundColor: colors.indigoSoft }]}
-            >
-              <Volume2 color={colors.indigo} size={IconSize.lg} />
-            </SquishPressable>
-            <Pressable
-              onPress={() => void speakJapanese(item.word.reading, { slower: SLOW })}
-              accessibilityRole="button"
-              accessibilityLabel="Play slower"
-              style={({ pressed }) => [styles.slow, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-            >
-              <Text style={[styles.slowLabel, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
-                Slower
-              </Text>
-            </Pressable>
-          </>
+          <Replay
+            small={short}
+            onPlay={() => void speakJapanese(item.word.reading)}
+            onSlower={() => void speakJapanese(item.word.reading, { slower: SLOW })}
+          />
         )}
       </View>
 
@@ -80,58 +73,22 @@ export function ListeningQuestion({ item, header, last, onAnswer, onNext }: Ques
         answerKey={String(item.word.id)}
         chosenKey={chosen}
         onChoose={choose}
-        variant="kanji"
       />
-
-      <View style={styles.footer}>
-        {answered ? (
-          <FilledButton label={last ? 'Finish' : 'Next'} onPress={onNext} chevron />
-        ) : null}
-      </View>
-    </View>
+      {answered ? <Verdict correct={correct} text={correct ? 'Correct' : 'Check the answer'} speech={item.word.reading} /> : null}
+    </QuestionPage>
   );
 }
 
 const styles = StyleSheet.create({
-  column: {
-    flex: 1,
-    gap: Spacing.md,
-  },
+  // Room for the answered word, so the choices don't move.
   prompt: {
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.lg,
-    gap: Spacing.xs,
-    alignItems: 'center',
-    minHeight: 180,
+    minHeight: 112,
     justifyContent: 'center',
   },
-  play: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  slow: {
-    minHeight: 44,
-    minWidth: 44,
-    paddingHorizontal: Spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  slowLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+  promptShort: {
+    minHeight: 88,
   },
   meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
-    textAlign: 'center',
-  },
-  footer: {
-    marginTop: 'auto',
+    ...TextStyles.body,
   },
 });

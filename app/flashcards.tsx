@@ -1,18 +1,23 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Grid3x3, X } from 'lucide-react-native';
+import { Grid3x3 } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActionBar } from '@/components/ActionBar';
 import { CardVoice } from '@/components/CardVoice';
 import { DistributionBars } from '@/components/DistributionBars';
-import { FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
-import { FilledButton } from '@/components/FilledButton';
+import { FeedbackBurst, nextBurst, type Burst } from '@/components/Celebrate';
+import { DrillSummary } from '@/components/DrillSummary';
+import { PracticeHeader } from '@/components/drills/PracticeHeader';
+import { FilledButton, type ButtonTone } from '@/components/FilledButton';
 import { FlashcardBack, FlashcardFront, frontQuestion } from '@/components/FlashcardContent';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
-import { accentFill, Fonts, IconSize, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { Section } from '@/components/Section';
+import { EmptyView, LoadingView } from '@/components/StateView';
+import { MaxScale, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   flashcardDay,
@@ -45,7 +50,6 @@ import {
 } from '@/types/review';
 import { useDisplayStore } from '@/store/displayStore';
 import { cardVoiceTarget } from '@/utils/cardVoice';
-import { sessionStamp } from '@/utils/encouragement';
 import { sessionProgress, withIntroductions } from '@/utils/introductions';
 import { holdSync } from '@/services/sync';
 import { deviceEngine, prepareRecognition, voiceAvailability } from '@/services/voice';
@@ -57,6 +61,12 @@ type Mode = 'review' | 'practice';
 /** A card in this round: a word's English -> Japanese card is a card of its own. */
 const cardKey = (card: Flashcard) => `${card.kind}:${card.refId}${card.produce ? ':produce' : ''}`;
 
+/** The longest rating label (Instant) at the standard text size: where four no longer fit it, they go two by two. */
+const RATING_LABEL_WIDTH = 60;
+const SHORT_SCREEN = 700;
+
+/** The colour of each rating, as in Onigi Reader. */
+const RATING_TONES: Record<Rating, ButtonTone> = { again: 'miss', hard: 'guide', good: 'pass', easy: 'primary' };
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 function msSince(start: number): number {
@@ -87,6 +97,8 @@ export default function FlashcardSessionScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  const stack = RATING_LABEL_WIDTH * fontScale > (width - Spacing.md * 2 - Spacing.sm * 3) / 4 - 6;
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [mode, setMode] = useState<Mode>(params.mode === 'practice' ? 'practice' : 'review');
@@ -303,15 +315,12 @@ export default function FlashcardSessionScreen() {
 
   if (phase === 'loading' || phase === 'error') {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <View style={[styles.page, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
         {phase === 'error' ? (
-          <>
-            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
-            <FilledButton label="Close" onPress={close} />
-          </>
+          <EmptyView text={error ?? 'This session could not be loaded.'} action={{ label: 'Close', onPress: close }} />
         ) : (
-          <ActivityIndicator color={colors.indigo} />
+          <LoadingView />
         )}
       </View>
     );
@@ -319,9 +328,6 @@ export default function FlashcardSessionScreen() {
 
   if (phase === 'done' || !card) {
     const remembered = ratings.filter((r) => r !== 'again').length;
-    const stamp = sessionStamp(remembered, ratings.length);
-    // large text: the 44 pt percentage may keep the accent
-    const rememberedStyle = { color: colors.sage };
     const keepGoing: KeepGoingOption[] = [];
     if (extras && extras.myWords > 0) {
       keepGoing.push({
@@ -332,7 +338,7 @@ export default function FlashcardSessionScreen() {
     }
     if (extras?.practice) {
       keepGoing.push({
-        label: 'Practice more',
+        label: 'Practise more',
         detail: extras.listsFirst ? 'Lists first, then weakest' : 'Weakest first',
         onPress: () => setChoosingCount(true),
       });
@@ -344,72 +350,70 @@ export default function FlashcardSessionScreen() {
         onPress: () => nextRound('new'),
       });
     }
-    return (
-      <ScrollView
-        style={{ backgroundColor: colors.background }}
-        contentContainerStyle={[styles.summary, { paddingTop: insets.top + Spacing.xl }]}
-      >
-        <Stack.Screen options={{ headerShown: false }} />
-        <Text style={[styles.summaryTitle, { color: colors.text }]}>
-          {ratings.length === 0
-            ? isSlipping
-              ? 'Nothing keeps slipping'
-              : mode === 'practice'
-                ? 'Nothing to practise'
-                : deck === 'mine'
-                  ? 'No words due'
-                  : 'No kanji due'
-            : isSlipping
-              ? 'Slipping cards reviewed'
-              : mode === 'practice'
-                ? 'Practice complete'
-                : 'Session complete'}
+    const title =
+      ratings.length === 0
+        ? isSlipping
+          ? 'Nothing keeps slipping'
+          : mode === 'practice'
+            ? 'Nothing to practise'
+            : deck === 'mine'
+              ? 'No words due'
+              : 'No kanji due'
+        : isSlipping
+          ? 'Slipping cards reviewed'
+          : mode === 'practice'
+            ? 'Practice complete'
+            : 'Session complete';
+    const nothing = isSlipping
+      ? ''
+      : mode !== 'practice'
+        ? 'Nothing due, and today’s new cards are done.'
+        : isProduce
+          ? 'Every ready English → Japanese card is practised.'
+          : 'Every card that isn’t due is practised.';
+    const figure = (value: string, label: string, color: string) => (
+      <View style={styles.figure} accessible accessibilityLabel={`${value} ${label}`}>
+        <Text style={[styles.figureValue, { color }]} maxFontSizeMultiplier={MaxScale.display}>
+          {value}
         </Text>
-        {stamp ? <Stamp phrase={stamp} /> : null}
-        {ratings.length === 0 ? (
-          isSlipping ? null : (
-            <Text style={[styles.body, { color: colors.textSecondary }]}>
-              {mode === 'practice'
-                ? isProduce
-                  ? 'Every ready English → Japanese card is practised.'
-                  : 'Every card that isn’t due is practised.'
-                : 'Nothing due, and today’s new cards are done.'}
-            </Text>
-          )
-        ) : (
-          <View style={styles.summaryCounts}>
-            <View style={styles.summaryCount}>
-              <Text style={[styles.summaryValue, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-                {ratings.length}
-              </Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>reviewed</Text>
+        <Text style={[styles.figureLabel, { color: colors.textSecondary }]}>{label}</Text>
+      </View>
+    );
+    return (
+      <>
+        <DrillSummary
+          title={title}
+          correct={remembered}
+          total={ratings.length}
+          emptyText={nothing}
+          missed={[]}
+          score={
+            <View style={styles.figures}>
+              {figure(String(ratings.length), 'reviewed', colors.text)}
+              {figure(`${Math.round((remembered / ratings.length) * 100)}%`, 'remembered', colors.sageText)}
             </View>
-            <View style={styles.summaryCount}>
-              <Text style={[styles.summaryValue, rememberedStyle]} maxFontSizeMultiplier={MaxScale.display}>
-                {Math.round((remembered / ratings.length) * 100)}%
-              </Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>remembered</Text>
-            </View>
-          </View>
-        )}
-        {forecast.length > 0 ? (
-          <View style={[styles.forecast, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.forecastTitle, { color: colors.textSecondary }]}>Due in the next 7 days</Text>
-            <DistributionBars
-              labelWidth={64}
-              items={forecast.map((day) => ({ key: day.date, label: dayLabel(day.date), count: day.count }))}
-            />
-          </View>
-        ) : null}
-        <KeepGoing options={keepGoing} />
-        <FilledButton label="Done" onPress={close} />
+          }
+          paddingTop={insets.top}
+          paddingBottom={insets.bottom}
+          onClose={close}
+        >
+          {forecast.length > 0 ? (
+            <Section title="Due in the next 7 days">
+              <DistributionBars
+                labelWidth={64 * Math.min(fontScale, 2)}
+                items={forecast.map((day) => ({ key: day.date, label: dayLabel(day.date), count: day.count }))}
+              />
+            </Section>
+          ) : null}
+          <KeepGoing options={keepGoing} />
+        </DrillSummary>
         <PracticeCountSheet
           visible={choosingCount}
           noun="cards"
           onStart={(count) => nextRound('practice', count)}
           onClose={() => setChoosingCount(false)}
         />
-      </ScrollView>
+      </>
     );
   }
 
@@ -417,59 +421,67 @@ export default function FlashcardSessionScreen() {
     ...(card.produce ? productionScheduling : scheduling),
     seed: flashcardSeed(storedKind(card.kind, card.produce), card.refId),
   });
-  // Solid fills with their paired foreground (4.5:1 or more; Hard's amber takes dark ink).
-  const ratingFills: Record<Rating, { fill: string; foreground: string }> = {
-    again: accentFill(colors, 'vermilion'),
-    hard: accentFill(colors, 'amber'),
-    good: accentFill(colors, 'sage'),
-    easy: accentFill(colors, 'indigo'),
-  };
   const nextReview = (rating: Rating) => (intervals[rating] === 0 ? 'later today' : `in ${intervals[rating]} days`);
 
   // The header counts cards, as the Review tab does, not steps (an introduction and its test, an Again repeat).
   const progress = sessionProgress(cards.map(cardKey), index, rated);
+  // The queue's name (Today's Study runs Kanji, then Words).
+  const queue = isSlipping ? 'Keeps slipping' : isProduce ? 'English → Japanese' : deck === 'mine' ? 'My words' : 'Kanji';
+  const answered = showBack || card.intro === true;
+  const shownStyle = card.intro ? 'read' : style;
+  // Practice, or a card already rated today: only the day's first rating moves its memory, so all that is left
+  // to say is missed or not.
+  const twoRatings = mode === 'practice' || card.practice || ratedOnDay(card.memory);
+  const ratingButton = (rating: Rating) => (
+    <FilledButton
+      key={rating}
+      label={RATING_LABELS[rating]}
+      detail={twoRatings && rating === 'again' ? 'again soon' : formatInterval(intervals[rating])}
+      tone={RATING_TONES[rating]}
+      disabled={saving}
+      onPress={() => void rate(rating)}
+      accessibilityLabel={
+        !twoRatings
+          ? `${RATING_LABELS[rating]}, next review ${nextReview(rating)}`
+          : rating === 'again'
+            ? 'Forgot, again soon'
+            : `Fine, next review ${nextReview('good')}`
+      }
+      style={stack ? styles.ratingStacked : styles.grow}
+    />
+  );
 
   return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm },
-      ]}
-    >
+    <View style={[styles.page, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={styles.header}>
-        <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End session">
-          <X color={colors.textSecondary} size={IconSize.lg} />
-        </Pressable>
-        <View style={styles.headerMiddle}>
-          <Text
-            style={[styles.progress, { color: colors.textSecondary }]}
-            numberOfLines={1}
-            maxFontSizeMultiplier={MaxScale.label}
-          >
-            {[
-              // The queue's name (Today's Study runs Kanji, then Words).
-              isSlipping || isProduce ? null : deck === 'mine' ? 'My words' : 'Kanji',
-              card.intro ? 'New' : mode === 'practice' || card.practice ? 'Practice' : null,
-              progress.again ? 'Again' : `${progress.position} / ${progress.total}`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        </View>
-        <View style={styles.headerSpacer} />
+        <PracticeHeader
+          index={progress.position - 1}
+          total={progress.total}
+          count={progress.again ? 'Again' : undefined}
+          title={queue}
+          onClose={close}
+        />
       </View>
 
-      <ScrollView contentContainerStyle={styles.card} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <FlashcardFront key={at} card={card} style={card.intro ? 'read' : style} />
-        {showBack || card.intro ? (
+      <ScrollView key={at} contentContainerStyle={[styles.card, height < SHORT_SCREEN && styles.cardShort]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        {/* Top-aligned, so the headword stays put when the card turns. */}
+        <FlashcardFront
+          key={`front-${at}`}
+          card={card}
+          style={shownStyle}
+          answered={answered}
+          hideKind={!isSlipping}
+          note={!card.intro && (mode === 'practice' || card.practice) ? 'Practice' : null}
+        />
+        {answered ? (
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
         ) : (
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>{frontQuestion(card, style)}</Text>
+          <Text style={[styles.question, { color: colors.textSecondary }]}>{frontQuestion(card, style)}</Text>
         )}
         {!showBack && voiceTarget ? (
           <CardVoice
-            key={at}
+            key={`tools-${at}`}
             target={voiceTarget}
             engine={engine}
             onHeard={(line) => {
@@ -480,199 +492,101 @@ export default function FlashcardSessionScreen() {
           />
         ) : null}
         {showBack && heardHere ? <Text style={[styles.heard, { color: colors.textSecondary }]}>{heardHere}</Text> : null}
-        {showBack || card.intro ? <FlashcardBack key={at} card={card} style={card.intro ? 'read' : style} /> : null}
+        {answered ? (
+          <FlashcardBack
+            key={`back-${at}`}
+            card={card}
+            style={shownStyle}
+            headed={card.kind === 'word' && shownStyle === 'read'}
+          />
+        ) : null}
       </ScrollView>
 
-      <View style={styles.footer}>
-        {card.intro ? (
-          <>
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              Read it and listen.
-            </Text>
-            <View style={styles.ratings}>
-              {card.kind === 'kanji' ? (
-                <FilledButton
-                  label="Practice sheet"
-                  icon={Grid3x3}
-                  variant="outline"
-                  onPress={() => router.push({ pathname: '/sheet/[literal]', params: { literal: card.label } })}
-                  style={styles.introButton}
-                />
-              ) : null}
-              <FilledButton label="Got it" onPress={meet} chevron style={styles.introButton} />
-            </View>
-          </>
-        ) : showBack && (mode === 'practice' || card.practice || ratedOnDay(card.memory)) ? (
-          // Practice, or a card already rated today (only the day's first rating moves its memory, so all that
-          // is left to say is missed or not).
-          <View style={styles.ratings}>
-            {(['again', 'good'] as const).map((rating) => (
-              <Pressable
-                key={rating}
-                onPress={() => void rate(rating)}
-                disabled={saving}
-                accessibilityRole="button"
-                accessibilityLabel={rating === 'again' ? 'Forgot, again soon' : `Fine, next review ${nextReview('good')}`}
-                style={({ pressed }) => [
-                  styles.rating,
-                  { backgroundColor: ratingFills[rating].fill, opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
-                ]}
-              >
-                <Text style={[styles.ratingLabel, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{RATING_LABELS[rating]}</Text>
-                <Text style={[styles.ratingInterval, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{rating === 'again' ? 'again soon' : formatInterval(intervals.good)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : showBack ? (
-          <View style={styles.ratings}>
-            {RATINGS.map((rating) => (
-              <Pressable
-                key={rating}
-                onPress={() => void rate(rating)}
-                disabled={saving}
-                accessibilityRole="button"
-                accessibilityLabel={`${RATING_LABELS[rating]}, next review ${nextReview(rating)}`}
-                style={({ pressed }) => [
-                  styles.rating,
-                  { backgroundColor: ratingFills[rating].fill, opacity: saving ? 0.5 : pressed ? 0.8 : 1 },
-                ]}
-              >
-                <Text style={[styles.ratingLabel, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{RATING_LABELS[rating]}</Text>
-                <Text style={[styles.ratingInterval, { color: ratingFills[rating].foreground }]} maxFontSizeMultiplier={MaxScale.label}>{formatInterval(intervals[rating])}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : (
-          <FilledButton
-            label="Show answer"
-            onPress={() => {
-              void Haptics.selectionAsync();
-              setShowBack(true);
-            }}
-          />
-        )}
-      </View>
+      {card.intro ? (
+        <ActionBar
+          secondary={
+            card.kind === 'kanji' ? (
+              <FilledButton
+                label="Practice sheet"
+                icon={Grid3x3}
+                variant="outline"
+                onPress={() => router.push({ pathname: '/sheet/[literal]', params: { literal: card.label } })}
+              />
+            ) : undefined
+          }
+        >
+          <FilledButton label="Got it" onPress={meet} chevron />
+        </ActionBar>
+      ) : (
+        <ActionBar>
+          {showBack ? (
+            <View style={styles.ratings}>{(twoRatings ? (['again', 'good'] as const) : RATINGS).map(ratingButton)}</View>
+          ) : (
+            <FilledButton
+              label="Show answer"
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setShowBack(true);
+              }}
+            />
+          )}
+        </ActionBar>
+      )}
       <FeedbackBurst burst={burst} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  page: {
     flex: 1,
-    paddingHorizontal: Spacing.md,
-  },
-  introButton: {
-    flex: 1,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.md,
-    padding: Spacing.lg,
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Spacing.xs,
-  },
-  headerSpacer: {
-    width: IconSize.lg,
-  },
-  headerMiddle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    // The queue's name makes the line longer: at large text it shrinks (one line, cut at the end) between the X and its spacer.
-    flexShrink: 1,
-  },
-  progress: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
+    paddingHorizontal: Spacing.md,
   },
   card: {
-    flexGrow: 1,
-    justifyContent: 'center',
     gap: Spacing.lg,
-    paddingVertical: Spacing.lg,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.lg,
   },
-  hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    textAlign: 'center',
+  cardShort: {
+    gap: Spacing.ms,
+    paddingTop: Spacing.sm,
+  },
+  question: {
+    ...TextStyles.rowDetail,
   },
   divider: {
     height: StyleSheet.hairlineWidth,
   },
   heard: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-    lineHeight: 18,
-    textAlign: 'center',
-  },
-  footer: {
-    paddingTop: Spacing.sm,
+    ...TextStyles.meta,
   },
   ratings: {
     flexDirection: 'row',
-    gap: Spacing.xs + 2,
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
   },
-  rating: {
+  grow: {
     flex: 1,
-    alignItems: 'center',
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-    gap: 2,
   },
-  ratingLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+  ratingStacked: {
+    flexBasis: '45%',
+    flexGrow: 1,
   },
-  ratingInterval: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    opacity: 0.9,
-  },
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
-    textAlign: 'center',
-  },
-  summary: {
-    padding: Spacing.lg,
-    gap: Spacing.lg,
-  },
-  summaryTitle: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xl,
-    textAlign: 'center',
-  },
-  summaryCounts: {
+  figures: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: Spacing.xl,
   },
-  summaryCount: {
+  figure: {
     alignItems: 'center',
   },
-  summaryValue: {
-    fontFamily: Fonts.latin,
-    fontSize: 44,
-    fontWeight: '300',
-    fontVariant: ['tabular-nums'],
+  figureValue: {
+    ...TextStyles.numeral,
   },
-  forecast: {
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.md,
-    gap: Spacing.sm,
-  },
-  forecastTitle: {
-    ...SECTION_TITLE_STYLE,
+  figureLabel: {
+    ...TextStyles.meta,
   },
 });

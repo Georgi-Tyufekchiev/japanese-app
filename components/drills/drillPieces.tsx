@@ -102,7 +102,13 @@ export function ChoiceTile({ children, label, hint, selected, number, onPress }:
 }
 
 /** How the checked answer went, with the sentence read aloud at the right. */
-export function Verdict({ correct, text, speech }: { correct: boolean; text: string; speech: string }) {
+export function Verdict({ correct, text, speech, audio }: {
+  correct: boolean;
+  text: string;
+  speech: string;
+  /** Another speaker button, where the Japanese isn't read as one string (number listening). */
+  audio?: ReactNode;
+}) {
   const { colors } = useTheme();
   const color = correct ? colors.sageText : colors.vermilionText;
   const Icon = correct ? Check : X;
@@ -112,7 +118,7 @@ export function Verdict({ correct, text, speech }: { correct: boolean; text: str
         <Icon color={color} size={IconSize.md} />
         <Text style={[styles.verdictLabel, { color }]}>{text}</Text>
       </View>
-      <AudioButton text={speech} label="Read the Japanese aloud" size={IconSize.md} box={44} />
+      {audio ?? <AudioButton text={speech} label="Read the Japanese aloud" size={IconSize.md} box={44} />}
     </View>
   );
 }

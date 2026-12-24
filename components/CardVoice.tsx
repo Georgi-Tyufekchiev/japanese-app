@@ -90,13 +90,13 @@ export function CardVoice({
 
 const styles = StyleSheet.create({
   column: {
-    alignItems: 'center',
+    // The card reads from one left edge.
+    alignItems: 'flex-start',
     gap: Spacing.xs,
   },
   note: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     lineHeight: 18,
-    textAlign: 'center',
   },
 });

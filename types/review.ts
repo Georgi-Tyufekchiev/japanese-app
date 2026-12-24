@@ -316,8 +316,11 @@ export interface ClozeItem {
   word: Word;
   /** The hidden kanji, with stroke data for answering by hand. */
   target: Kanji;
-  /** Example sentence with the target masked inside the word; null when none is short enough. */
-  sentence: { masked: string; english: string } | null;
+  /**
+   * Example sentence with the target masked inside the word; null when none is short enough. `englishAi`: the English of
+   * a saved line was translated by the AI on the PC, so it is shown with a ✦.
+   */
+  sentence: { masked: string; english: string; englishAi?: boolean } | null;
   /** The target and lookalike distractors, shuffled. */
   choices: string[];
   /** From the hidden kanji's box: the clue, the lookalike choices and the sentence's length and kanji. */

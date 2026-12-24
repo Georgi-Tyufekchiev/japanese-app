@@ -1,13 +1,14 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Eraser, PencilLine, Undo2, X } from 'lucide-react-native';
+import { Eraser, PencilLine, Undo2 } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PracticeSheetCanvas } from '@/components/canvas/PracticeSheetCanvas';
 import { Tool } from '@/components/canvas/WritingBoard';
+import { WritingHeader } from '@/components/canvas/WritingHeader';
 import { StrokeOrderStrip } from '@/components/StrokeOrderStrip';
-import { Fonts, IconSize, MaxScale, Spacing, Type } from '@/constants/theme';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
 import { useCanvasStore } from '@/store/canvasStore';
@@ -86,25 +87,11 @@ export default function PracticeSheetScreen() {
       ]}
     >
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
-          <X color={colors.textSecondary} size={IconSize.lg} />
-        </Pressable>
-        <View style={styles.title}>
-          <Text style={[styles.literal, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-            {literal}
-          </Text>
-          {current ? (
-            <Text
-              style={[styles.meaning, { color: colors.textSecondary }]}
-              numberOfLines={1}
-              maxFontSizeMultiplier={MaxScale.label}
-            >
-              {current.meanings.slice(0, 3).join(', ')} · {current.strokeCount} strokes
-            </Text>
-          ) : null}
-        </View>
-      </View>
+      <WritingHeader
+        literal={literal}
+        meaning={current ? `${current.meanings.slice(0, 3).join(', ')} · ${current.strokeCount} strokes` : undefined}
+        onClose={() => router.back()}
+      />
 
       {current ? (
         <>
@@ -166,30 +153,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.xs,
-  },
-  title: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: Spacing.sm,
-  },
-  literal: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.xxl,
-  },
-  meaning: {
-    flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-  },
   error: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.body,
   },
   toolbar: {
     flexDirection: 'row',

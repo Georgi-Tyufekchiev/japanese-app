@@ -1,22 +1,22 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { X } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WritingBoard } from '@/components/canvas/WritingBoard';
-import { Fonts, IconSize, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
+import { WritingHeader } from '@/components/canvas/WritingHeader';
+import { FilledButton } from '@/components/FilledButton';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
 import type { KanjiDetails } from '@/types/kanji';
 
-/** Header and footnote height around the board: the estimate until they have been measured. */
-const SCREEN_CHROME = 110;
-const FIT_PARTS = ['header', 'board', 'footnote'] as const;
-/** The two gaps between header, board and footnote. */
-const FIT_SPACING = Spacing.sm * 2;
-const FOOTNOTE = 'Correct strokes in green';
+/** Header and footer height around the board: the estimate until they have been measured. */
+const SCREEN_CHROME = 130;
+const FIT_PARTS = ['header', 'board', 'footer'] as const;
+/** The two gaps between header, board and footer, and the padding under the footer. */
+const FIT_SPACING = Spacing.sm * 3;
 
 /**
  * Study mode: write a kanji with every aid available (ghost outline, stroke replay, self-check). Nothing
@@ -33,7 +33,7 @@ export default function PracticeScreen() {
   const [revealed, setRevealed] = useState(false);
   // Bumped by "Again" to remount the board with an empty canvas.
   const [attempt, setAttempt] = useState(0);
-  // The canvas takes what the measured header, board controls and footnote leave (Dynamic Type).
+  // The canvas takes what the measured header, board controls and footer leave (Dynamic Type).
   const {
     size: canvasSize,
     measure,
@@ -63,47 +63,16 @@ export default function PracticeScreen() {
     <View
       style={[
         styles.container,
-        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom },
+        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm },
       ]}
     >
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header} onLayout={measure('header')}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close">
-          <X color={colors.textSecondary} size={IconSize.lg} />
-        </Pressable>
-        <View style={styles.title}>
-          <Text style={[styles.literal, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-            {literal}
-          </Text>
-          {current ? (
-            <Text
-              style={[styles.meaning, { color: colors.textSecondary }]}
-              numberOfLines={1}
-              maxFontSizeMultiplier={MaxScale.label}
-            >
-              {current.meanings.slice(0, 3).join(', ')}
-            </Text>
-          ) : null}
-        </View>
-        <Pressable
-          onPress={() => {
-            if (revealed) {
-              setRevealed(false);
-              setAttempt((a) => a + 1);
-            } else {
-              setRevealed(true);
-            }
-          }}
-          disabled={!current}
-          hitSlop={10}
-          accessibilityRole="button"
-          style={[styles.headerButton, { borderColor: colors.indigo }]}
-        >
-          <Text style={[styles.headerButtonLabel, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
-            {revealed ? 'Again' : 'Check'}
-          </Text>
-        </Pressable>
-      </View>
+      <WritingHeader
+        literal={literal}
+        meaning={current?.meanings.slice(0, 3).join(', ')}
+        onClose={() => router.back()}
+        onLayout={measure('header')}
+      />
 
       {current ? (
         <WritingBoard
@@ -124,16 +93,22 @@ export default function PracticeScreen() {
         </View>
       )}
 
-      {/* Its room is held before Check (invisible), so the canvas keeps its size when it appears. */}
-      <Text
-        style={[styles.footnote, { color: colors.textSecondary }, !revealed && styles.hidden]}
-        onLayout={measure('footnote')}
-        maxFontSizeMultiplier={MaxScale.label}
-        accessibilityElementsHidden={!revealed}
-        importantForAccessibility={revealed ? 'auto' : 'no-hide-descendants'}
-      >
-        {FOOTNOTE}
-      </Text>
+      {/* Under the canvas, where the thumb is. */}
+      <View style={styles.footer} onLayout={measure('footer')}>
+        <FilledButton
+          label={revealed ? 'Again' : 'Check'}
+          variant={revealed ? 'outline' : 'filled'}
+          disabled={!current}
+          onPress={() => {
+            if (revealed) {
+              setRevealed(false);
+              setAttempt((a) => a + 1);
+            } else {
+              setRevealed(true);
+            }
+          }}
+        />
+      </View>
     </View>
   );
 }
@@ -149,50 +124,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.xs,
-  },
-  title: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: Spacing.sm,
-  },
-  literal: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.xxl,
-  },
-  meaning: {
-    flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-  },
   error: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.body,
   },
-  headerButton: {
-    minHeight: 36,
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-  },
-  headerButtonLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  footnote: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    textAlign: 'center',
-  },
-  hidden: {
-    opacity: 0,
+  footer: {
+    marginTop: 'auto',
   },
 });

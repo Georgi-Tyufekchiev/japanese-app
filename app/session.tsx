@@ -1,18 +1,20 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Grid3x3, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { WritingBoard } from '@/components/canvas/WritingBoard';
+import { StrokeCount, WritingBoard } from '@/components/canvas/WritingBoard';
 import { AudioButton } from '@/components/AudioButton';
-import { FeedbackBurst, nextBurst, Stamp, type Burst } from '@/components/Celebrate';
+import { FeedbackBurst, nextBurst, type Burst } from '@/components/Celebrate';
+import { PracticeHeader } from '@/components/drills/PracticeHeader';
+import { DrillSummary } from '@/components/DrillSummary';
 import { FilledButton } from '@/components/FilledButton';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, IconSize, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
+import { EmptyView, LoadingView } from '@/components/StateView';
+import { Fonts, MaxScale, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -38,7 +40,6 @@ import {
   type LeitnerStatus,
 } from '@/types/kanji';
 import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND, type FlashcardDeck, type WritingSource } from '@/types/review';
-import { sessionStamp } from '@/utils/encouragement';
 import { sessionProgress, withIntroductions, type Step } from '@/utils/introductions';
 import { listedReadings } from '@/utils/kanjiReadings';
 import { maskKanji, MASK, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
@@ -49,11 +50,9 @@ import { holdSync } from '@/services/sync';
 const SCREEN_CHROME = 250;
 /** Measured around the canvas; the board reports its own controls. */
 const FIT_PARTS = ['header', 'prompt', 'board', 'footer'] as const;
-/** The three gaps between header, prompt, board and footer, and the padding under the footer. */
-const FIT_SPACING = Spacing.sm * 4;
-/** A usual question after Reveal, holding its room before it (invisible, never read out). */
 const QUESTION = 'Every stroke there?';
-const QUESTION_PLACEHOLDER = `${QUESTION} You drew 3 of 5 strokes. You used a hint.`;
+/** Below this window height the screen is short: less room under the canvas and between the parts. */
+const SHORT_SCREEN = 700;
 
 interface Graded {
   from: LeitnerStatus;
@@ -105,6 +104,15 @@ export default function SessionScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
+  const short = windowHeight < SHORT_SCREEN;
+  // Short and narrow: a smaller meaning, so it and both readings show without scrolling.
+  const small = short && windowWidth < 360;
+  const gap = short ? Spacing.xs : Spacing.sm;
+  // The one place under the canvas (count, then feedback and question): a fixed height, so the canvas never moves.
+  const statusHeight = TextStyles.meta.lineHeight * (short ? 2 : 3) * Math.min(fontScale, MaxScale.label);
+  // The prompt's height before Reveal, held after it so what Reveal adds scrolls instead of pushing the canvas.
+  const [promptFrame, setPromptFrame] = useState<number | null>(null);
   const notifyProgressChanged = useBrowserStore((state) => state.notifyProgressChanged);
   // A grade changed writing progress: the Kanji tab hears it once, when the session ends, not after every kanji.
   const progressChanged = useRef(false);
@@ -151,15 +159,18 @@ export default function SessionScreen() {
     report,
   } = useCanvasFit({
     parts: FIT_PARTS,
-    spacing: FIT_SPACING,
+    // The three gaps between header, prompt, board and footer, and the padding under the footer.
+    spacing: gap * 3 + Spacing.sm,
     estimate: SCREEN_CHROME,
     step: `${seen.length}:${index}`,
   });
   const reportBoard = useCallback((height: number) => report('board', height), [report]);
   // The prompt may scroll on a short screen at large text sizes, so its content (not its frame) is measured.
   const reportPrompt = useCallback(
-    (_width: number, height: number) => report('prompt', height + StyleSheet.hairlineWidth * 2),
-    [report],
+    (_width: number, height: number) => {
+      if (!revealed) report('prompt', height);
+    },
+    [report, revealed],
   );
 
   const startRound = useCallback((next: KanjiSummary[], nextMode: Mode) => {
@@ -317,17 +328,14 @@ export default function SessionScreen() {
 
   if (phase === 'loading' || phase === 'error') {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <>
         <Stack.Screen options={{ headerShown: false }} />
         {phase === 'error' ? (
-          <>
-            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
-            <FilledButton label="Close" onPress={close} />
-          </>
+          <EmptyView text={error ?? ''} action={{ label: 'Close', onPress: close }} />
         ) : (
-          <ActivityIndicator color={colors.indigo} />
+          <LoadingView />
         )}
-      </View>
+      </>
     );
   }
 
@@ -335,7 +343,7 @@ export default function SessionScreen() {
     const keepGoing: KeepGoingOption[] = [];
     if (extras?.practice) {
       keepGoing.push({
-        label: 'Practice more',
+        label: 'Practise more',
         detail: PRACTICE_DETAIL,
         onPress: () => setChoosingCount(true),
       });
@@ -347,22 +355,42 @@ export default function SessionScreen() {
         onPress: () => nextRound('new'),
       });
     }
+    const toCards = params.then === 'flashcards' && nextDeck !== null;
+    const passed = results.filter((r) => r.passed).length;
+    const failed = results.filter((r) => !r.passed);
     return (
       <>
-        {params.then === 'flashcards' && nextDeck !== null ? (
-          <Summary
-            results={results}
-            mode={mode}
-            keepGoing={keepGoing}
-            paddingTop={insets.top}
-            onClose={() =>
-              router.replace(nextDeck === 'mine' ? { pathname: '/flashcards', params: { deck: 'mine' } } : '/flashcards')
-            }
-            closeLabel={nextDeck === 'mine' ? 'Continue to words' : 'Continue to flashcards'}
-          />
-        ) : (
-          <Summary results={results} mode={mode} keepGoing={keepGoing} paddingTop={insets.top} onClose={close} />
-        )}
+        <DrillSummary
+          title={
+            results.length === 0
+              ? mode === 'practice'
+                ? 'Nothing to practise'
+                : 'Nothing to review'
+              : mode === 'practice'
+                ? 'Practice complete'
+                : 'Session complete'
+          }
+          correct={passed}
+          total={results.length}
+          emptyText={mode === 'practice' ? 'Every kanji here is practised.' : 'Nothing due, and today’s new kanji are done.'}
+          missed={failed.map((r) => r.literal)}
+          paddingTop={insets.top}
+          paddingBottom={insets.bottom}
+          onClose={
+            toCards
+              ? () =>
+                  router.replace(
+                    nextDeck === 'mine' ? { pathname: '/flashcards', params: { deck: 'mine' } } : '/flashcards',
+                  )
+              : close
+          }
+          closeLabel={toCards ? (nextDeck === 'mine' ? 'Continue to words' : 'Continue to flashcards') : undefined}
+        >
+          {failed.length > 0 ? (
+            <Text style={[styles.tomorrow, { color: colors.textSecondary }]}>{failed.length} again tomorrow</Text>
+          ) : null}
+          <KeepGoing options={keepGoing} />
+        </DrillSummary>
         <PracticeCountSheet
           visible={choosingCount}
           noun="kanji"
@@ -386,26 +414,25 @@ export default function SessionScreen() {
     <View
       style={[
         styles.container,
-        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm },
+        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm, gap },
       ]}
     >
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header} onLayout={measure('header')}>
-        <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End session">
-          <X color={colors.textSecondary} size={IconSize.lg} />
-        </Pressable>
-        <View style={styles.headerMiddle}>
-          <Text style={[styles.progress, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
-            {mode === 'practice' ? 'Practice · ' : ''}
-            {progress.position} / {progress.total}
-          </Text>
-        </View>
-        <View style={styles.headerSpacer} />
+      <View onLayout={measure('header')}>
+        <PracticeHeader
+          index={progress.position - 1}
+          total={progress.total}
+          title={mode === 'practice' ? 'Practice' : 'Writing'}
+          onClose={close}
+        />
       </View>
 
       {/* Prompt: everything but the kanji itself (until revealed) */}
       <ScrollView
-        style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        style={[styles.prompt, revealed && promptFrame !== null && { height: promptFrame, flexShrink: 0 }]}
+        onLayout={(event) => {
+          if (!revealed) setPromptFrame(event.nativeEvent.layout.height);
+        }}
         contentContainerStyle={styles.promptContent}
         onContentSizeChange={reportPrompt}
         alwaysBounceVertical={false}
@@ -420,16 +447,9 @@ export default function SessionScreen() {
               ) : null}
               <View style={styles.promptText}>
                 <Text
-                  style={[styles.status, { color: item.leitnerBox === null ? colors.indigoText : colors.textSecondary }]}
-                  maxFontSizeMultiplier={MaxScale.label}
+                  style={[styles.meaning, small && styles.smallMeaning, { color: colors.text }]}
+                  lineBreakStrategyIOS="push-out"
                 >
-                  {intro
-                    ? 'New kanji · trace it'
-                    : item.leitnerBox === null
-                      ? 'New kanji · from memory'
-                      : leitnerName(item.leitnerBox)}
-                </Text>
-                <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2} lineBreakStrategyIOS="push-out">
                   {kanji.meanings.slice(0, 3).join(', ')}
                 </Text>
                 {(['on', 'kun'] as const).map((type) => {
@@ -442,39 +462,27 @@ export default function SessionScreen() {
                       >
                         {READING_TYPE_LABELS[type]}
                       </Text>
-                      <Text
-                        style={[styles.readings, styles.readingList, { color: colors.textSecondary }]}
-                        maxFontSizeMultiplier={MaxScale.label}
-                      >
+                      <Text style={[styles.readings, styles.readingList, { color: colors.text }]}>
                         {listed.join('、')}
                       </Text>
                     </View>
                   ) : null;
                 })}
-                {(revealed || intro) && kanji.note ? (
-                  <Text style={[styles.note, { color: colors.indigoText }]} numberOfLines={3}>
-                    {kanji.note}
-                  </Text>
-                ) : null}
               </View>
-              {spoken ? <AudioButton text={spoken} size={IconSize.lg} label="Say the readings again" /> : null}
+              {spoken ? <AudioButton text={spoken} box={44} label="Say the readings again" /> : null}
             </View>
             {example ? (
-              <View style={styles.example}>
+              <View>
                 <RubyText
                   segments={revealed || intro ? example.furigana : maskKanji(example.furigana, kanji.literal)}
                   fontSize={Type.lg}
-                  maxFontSizeMultiplier={MaxScale.label}
                   highlight={revealed || intro ? kanji.literal : MASK}
                 />
-                <Text
-                  style={[styles.exampleMeaning, { color: colors.textSecondary }]}
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={MaxScale.label}
-                >
-                  {example.meaning}
-                </Text>
+                <Text style={[styles.exampleMeaning, { color: colors.textSecondary }]}>{example.meaning}</Text>
               </View>
+            ) : null}
+            {(revealed || intro) && kanji.note ? (
+              <Text style={[styles.exampleMeaning, { color: colors.textSecondary }]}>{kanji.note}</Text>
             ) : null}
           </>
         ) : (
@@ -495,24 +503,57 @@ export default function SessionScreen() {
           }}
           onDrawnCountChange={setDrawn}
           onChromeHeight={reportBoard}
-          reserveFeedback
+          status={(feedback) => (
+            <ScrollView style={{ height: statusHeight }} contentContainerStyle={styles.status} alwaysBounceVertical={false}>
+              {revealed ? (
+                <>
+                  {feedback ? (
+                    <Text
+                      style={[styles.question, { color: feedback.ok ? colors.sageText : colors.vermilionText }]}
+                      maxFontSizeMultiplier={MaxScale.label}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {feedback.text}
+                    </Text>
+                  ) : null}
+                  {graded ? null : (
+                    <Text style={[styles.question, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
+                      {[
+                        QUESTION,
+                        drawn !== kanji.strokeCount ? `You drew ${drawn} of ${kanji.strokeCount} strokes.` : null,
+                        hintUsed ? 'You used a hint.' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    </Text>
+                  )}
+                </>
+              ) : (
+                <StrokeCount
+                  // The kanji's stage and the stroke count.
+                  lead={
+                    intro
+                      ? 'New kanji · trace it'
+                      : item.leitnerBox === null
+                        ? 'New kanji · from memory'
+                        : leitnerName(item.leitnerBox)
+                  }
+                  drawn={drawn}
+                  expected={kanji.strokePaths.length}
+                  revealed={false}
+                  style={styles.question}
+                />
+              )}
+            </ScrollView>
+          )}
         />
       ) : null}
 
       <View style={styles.footer} onLayout={measure('footer')}>
         {intro ? (
-          <>
-            <Text
-              style={[styles.question, { color: colors.textSecondary }]}
-              lineBreakStrategyIOS="push-out"
-              maxFontSizeMultiplier={MaxScale.label}
-            >
-              Trace it over the outline.
-            </Text>
             <View style={styles.gradeRow}>
               <FilledButton
                 label="Practice sheet"
-                icon={Grid3x3}
                 variant="outline"
                 disabled={!kanji}
                 onPress={() => kanji && router.push({ pathname: '/sheet/[literal]', params: { literal: kanji.literal } })}
@@ -520,7 +561,6 @@ export default function SessionScreen() {
               />
               <FilledButton label="Got it" disabled={!kanji} onPress={advance} chevron style={styles.grade} />
             </View>
-          </>
         ) : graded ? (
           <View style={styles.resultRow}>
             <Text
@@ -534,16 +574,6 @@ export default function SessionScreen() {
             <FilledButton label={index + 1 >= queue.length ? 'Finish' : 'Next'} onPress={advance} chevron />
           </View>
         ) : revealed ? (
-          <>
-            <Text style={[styles.question, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
-              {[
-                QUESTION,
-                kanji && drawn !== kanji.strokeCount ? `You drew ${drawn} of ${kanji.strokeCount} strokes.` : null,
-                hintUsed ? 'You used a hint.' : null,
-              ]
-                .filter(Boolean)
-                .join(' ')}
-            </Text>
             <View style={styles.gradeRow}>
               <FilledButton
                 label="Fail"
@@ -569,28 +599,16 @@ export default function SessionScreen() {
                 style={styles.grade}
               />
             </View>
-          </>
         ) : (
-          // At the bottom, where the thumb already is (and the free hand on a tablet). The question's room is held
-          // above it, so Reveal sits where Pass and Fail come and the canvas keeps its size after Reveal.
-          <>
-            <Text
-              style={[styles.question, styles.hidden]}
-              maxFontSizeMultiplier={MaxScale.label}
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            >
-              {QUESTION_PLACEHOLDER}
-            </Text>
-            <FilledButton
-              label="Reveal"
-              disabled={!kanji}
-              onPress={() => {
-                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                setRevealed(true);
-              }}
-            />
-          </>
+          // At the bottom, where the thumb already is (and the free hand on a tablet), where Pass and Fail come.
+          <FilledButton
+            label="Reveal"
+            disabled={!kanji}
+            onPress={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              setRevealed(true);
+            }}
+          />
         )}
       </View>
       <FeedbackBurst burst={burst} />
@@ -598,124 +616,24 @@ export default function SessionScreen() {
   );
 }
 
-function Summary({
-  results,
-  mode,
-  keepGoing,
-  paddingTop,
-  onClose,
-  closeLabel = 'Done',
-}: {
-  results: Graded[];
-  mode: Mode;
-  keepGoing: KeepGoingOption[];
-  paddingTop: number;
-  onClose: () => void;
-  closeLabel?: string;
-}) {
-  const { colors } = useTheme();
-  const passed = results.filter((r) => r.passed);
-  const failed = results.filter((r) => !r.passed);
-  const stamp = sessionStamp(passed.length, results.length);
-  // The counts are 44 pt, large enough to keep their accent colours.
-  const countStyle = (color: string) => [styles.summaryValue, { color }];
-  return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={[styles.summary, { paddingTop: paddingTop + Spacing.xl }]}
-    >
-      <Stack.Screen options={{ headerShown: false }} />
-      <Text style={[styles.summaryTitle, { color: colors.text }]}>
-        {results.length === 0
-          ? mode === 'practice'
-            ? 'Nothing to practise'
-            : 'Nothing to review'
-          : mode === 'practice'
-            ? 'Practice complete'
-            : 'Session complete'}
-      </Text>
-      {stamp ? <Stamp phrase={stamp} /> : null}
-      {results.length === 0 ? (
-        <Text style={[styles.body, { color: colors.textSecondary }]}>
-          {mode === 'practice' ? 'Every kanji here is practised.' : 'Nothing due, and today’s new kanji are done.'}
-        </Text>
-      ) : (
-        <>
-          <View style={styles.summaryCounts}>
-            <View style={styles.summaryCount}>
-              <Text style={countStyle(colors.sage)}>{passed.length}</Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>
-                {mode === 'practice' ? 'knew it' : 'passed'}
-              </Text>
-            </View>
-            <View style={styles.summaryCount}>
-              <Text style={countStyle(colors.vermilion)}>{failed.length}</Text>
-              <Text style={[styles.body, { color: colors.textSecondary }]}>
-                again tomorrow
-              </Text>
-            </View>
-          </View>
-          {failed.length > 0 ? (
-            <Text style={[styles.failedList, { color: colors.text }]}>{failed.map((r) => r.literal).join(' ')}</Text>
-          ) : null}
-        </>
-      )}
-      <KeepGoing options={keepGoing} />
-      <FilledButton label={closeLabel} onPress={onClose} />
-    </ScrollView>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     paddingHorizontal: Spacing.md,
-    gap: Spacing.sm,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.md,
-    padding: Spacing.lg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Spacing.xs,
-  },
-  headerMiddle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  progress: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  headerSpacer: {
-    width: IconSize.lg,
   },
   // A scroll view only so it can give way on a short screen at large text sizes: it never grows, and may shrink.
   prompt: {
     flexGrow: 0,
     flexShrink: 1,
     minHeight: 56,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   promptContent: {
-    padding: Spacing.sm + 4,
     gap: Spacing.xs,
-    minHeight: 96,
-    justifyContent: 'center',
   },
   promptTop: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
+    alignItems: 'flex-start',
+    gap: Spacing.ms,
   },
   promptText: {
     flex: 1,
@@ -725,21 +643,17 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.kanji,
     fontSize: Type.display,
   },
-  status: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-  },
   meaning: {
-    fontFamily: Fonts.latin,
+    ...TextStyles.title,
+  },
+  // With both readings and the gap this fills the short prompt, so no line of the example peeks in.
+  smallMeaning: {
     fontSize: Type.lg,
-    fontWeight: '500',
+    lineHeight: 28,
   },
   readings: {
+    ...TextStyles.meta,
     fontFamily: Fonts.ui,
-    fontSize: Type.sm,
   },
   // The On and Kun labels share one column, so their readings start on one line.
   readingRow: {
@@ -747,45 +661,33 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   readingLabel: {
-    minWidth: 52,
+    minWidth: 48,
   },
   readingList: {
     flex: 1,
   },
-  note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontStyle: 'italic',
-  },
-  example: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.sm,
-  },
   exampleMeaning: {
-    flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    paddingBottom: Spacing.xs,
+    ...TextStyles.rowDetail,
   },
   footer: {
     marginTop: 'auto',
-    gap: Spacing.sm,
   },
   question: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.meta,
     textAlign: 'center',
   },
-  hidden: {
-    opacity: 0,
+  status: {
+    flexGrow: 1,
+    justifyContent: 'center',
   },
   gradeRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
   },
+  // Three across on a narrow phone: the word keeps its room at a large text size.
   grade: {
     flex: 1,
+    paddingHorizontal: Spacing.xs,
   },
   resultRow: {
     flexDirection: 'row',
@@ -793,45 +695,12 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   resultText: {
+    ...TextStyles.rowDetail,
     flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
     fontWeight: '600',
   },
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
+  tomorrow: {
+    ...TextStyles.meta,
     textAlign: 'center',
-  },
-  summary: {
-    padding: Spacing.lg,
-    gap: Spacing.lg,
-    alignItems: 'stretch',
-  },
-  summaryTitle: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xl,
-    textAlign: 'center',
-  },
-  summaryCounts: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: Spacing.xl,
-  },
-  summaryCount: {
-    alignItems: 'center',
-  },
-  summaryValue: {
-    fontFamily: Fonts.latin,
-    fontSize: 44, // large text: the counts keep their accent colours
-    fontWeight: '300',
-    fontVariant: ['tabular-nums'],
-  },
-  failedList: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.xxl,
-    textAlign: 'center',
-    letterSpacing: 6,
   },
 });

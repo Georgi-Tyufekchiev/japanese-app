@@ -17,6 +17,7 @@ export function PracticeHeader({
   index,
   total,
   title,
+  count,
   onClose,
 }: {
   /** The item being asked, from 0. */
@@ -24,6 +25,8 @@ export function PracticeHeader({
   total: number;
   /** The format's name (Readings, Flashcards…). */
   title: string;
+  /** Said in place of "3 / 41" (a flashcard coming back says "Again"). */
+  count?: string;
   onClose: () => void;
 }) {
   const { colors } = useTheme();
@@ -64,9 +67,9 @@ export function PracticeHeader({
           <Text
             style={[styles.count, { color: colors.textSecondary }]}
             maxFontSizeMultiplier={MaxScale.label}
-            accessibilityLabel={`${index + 1} of ${total}`}
+            accessibilityLabel={count ?? `${index + 1} of ${total}`}
           >
-            {index + 1} / {total}
+            {count ?? `${index + 1} / ${total}`}
           </Text>
         </View>
       </View>
