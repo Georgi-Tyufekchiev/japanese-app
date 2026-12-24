@@ -1,0 +1,103 @@
+# Written before any rule was made for beginnerLines.txt, and kept apart: how well the rules carry over to lines nobody tuned
+# them on. When a line here is wrong, fix the kind of mistake, never the line. Same format as beginnerLines.txt.
+伊藤さんは銀行で働いています。 ; 伊藤(いとう)=^$ 銀行(ぎんこう)=bank 働いて~(はたらいて)=work
+渡辺さんに道を聞いてください。 ; 渡辺(わたなべ)=^$ 道(みち)=road|way|street 聞いて~(きいて)=\bask
+松本くんは何歳ですか。 ; 松本(まつもと)=^$ 何歳(なんさい)=how old|years|what
+加藤と申します。 ; 加藤(かとう)=^$
+斎藤先生はどんな人ですか。 ; 斎藤(さいとう)=^$ 先生(せんせい)=teacher どんな=what (kind|sort)|what
+橋本さんは橋の近くに住んでいます。 ; 橋本(はしもと)=^$ 近く(ちかく)=near|close 住んで~(すんで)=live|reside
+ビールをもう一本ください。 ; ビール=beer もう=another|more 一本(いっぽん)=one|bottle ください=give|please
+水を一杯飲みたいです。 ; 水(みず)=water 一杯(いっぱい)=cup|glass|drink 飲みたい(のみたい)=drink
+いいえ、もうたくさんです。 ; いいえ=no たくさん=enough|a lot|many
+もう遅いから寝ましょう。 ; もう=already|now 遅い(おそい)=late|slow 寝ましょう(ねましょう)=sleep|go to bed
+もうお酒は飲みません。 ; もう=any ?more|no longer|already お酒(おさけ)=alcohol|sake 飲みません(のみません)=drink
+駅員に聞きましょう。 ; 駅員(えきいん)=station (staff|attendant|employee|worker) 聞きましょう(ききましょう)=\bask
+わからないことは先生に聞きます。 ; わからない=understand|know こと=thing|matter 聞きます(ききます)=\bask
+毎日ニュースを聞きます。 ; 毎日(まいにち)=every ?day ニュース=news 聞きます(ききます)=hear|listen
+鳥の声を聞きました。 ; 鳥(とり)=bird 声(こえ)=voice|cry|sound 聞きました(ききました)=hear|listen
+子供が熱を出しました。 ; 熱(ねつ)=fever|temperature|heat 出しました(だしました)=run|get|have|develop|out
+お風呂を出てからビールを飲みます。 ; お風呂(おふろ)=bath 出て~(でて)=leave|get out|exit|go out ビール=beer
+朝シャワーを浴びました。 ; 朝(あさ)=morning シャワー=shower 浴びました(あびました)=shower|bath|take|bask
+エアコンをつけましょうか。 ; エアコン=air つけましょう~=turn on|switch on
+寝る前に電気を消してください。 ; 寝る(ねる)=sleep|go to bed 前(まえ)=before 電気(でんき)=light|electric 消して~(けして)=turn off|switch off
+次の駅で降りてください。 ; 次(つぎ)=next 駅(えき)=station 降りて~(おりて)=get off|get down|alight|go down
+バスを降りました。 ; バス=\bbus 降りました(おりました)=get off|get down|alight|go down
+雪がたくさん降りました。 ; 雪(ゆき)=snow 降りました(ふりました)=fall
+バイオリンを弾くことができます。 ; バイオリン=violin 弾く(ひく)=play
+私は辞書をひいて勉強します。 ; 辞書(じしょ)=dictionary ひいて=look up|consult 勉強します(べんきょうします)=study
+傘をさして歩いています。 ; 傘(かさ)=umbrella さして=umbrella|put up|raise|hold|open 歩いて~(あるいて)=walk
+このアパートは部屋が広いです。 ; アパート=apartment 部屋(へや)=room 広い(ひろい)=spacious|wide|large
+この机は重いです。 ; 机(つくえ)=desk 重い(おもい)=heavy
+値段が高いですから、買いません。 ; 値段(ねだん)=price 高い(たかい)=high|expensive 買いません(かいません)=buy
+妹は背が低いです。 ; 妹(いもうと)=sister 背(せ)=height|stature|back 低い(ひくい)=short|low
+お腹がぺこぺこです。 ; お腹(おなか)=stomach|belly ぺこぺこ=hungry|starv
+おなかがすいていませんか。 ; おなか=stomach|belly|hungry すいて~=hungry|empty
+私もお腹がすいています。 ; お腹(おなか)=stomach|belly すいて~=hungry|empty
+私たちはのどがかわきました。 ; のど=throat|thirst かわきました=thirst|dry
+具合が悪いですか。 ; 具合(ぐあい)=condition|health|state 悪い(わるい)=bad|poor|ill
+昨日から頭が痛くて、熱もあります。 ; 頭(あたま)=head 痛くて(いたくて)=hurt|painful|sore 熱(ねつ)=fever|temperature|heat
+これは誰の傘ですか。 ; 誰(だれ)=who 傘(かさ)=umbrella
+あなたの趣味は何ですか。 ; 趣味(しゅみ)=hobby|interest|pastime 何(なん)=what
+飲み物は何にしますか。 ; 飲み物(のみもの)=drink|beverage 何(なん|なに)=what
+何がいちばんおいしいですか。 ; 何(なに)=what いちばん=most|best|first|number one おいしい=good|delicious|tasty|nice
+その箱の中に何がありますか。 ; 箱(はこ)=box 中(なか)=in 何(なに)=what
+何曜日に会いましょうか。 ; 何曜日(なんようび)=what day|day of 会いましょう~(あいましょう)=meet
+今朝は六時半に起きました。 ; 今朝(けさ)=this morning 起きました(おきました)=get up|wake
+午後三時に駅で会いましょう。 ; 午後(ごご)=afternoon|p\.?m 三時(さんじ)=three|o'clock 駅(えき)=station 会いましょう(あいましょう)=meet
+授業は九時に始まります。 ; 授業(じゅぎょう)=lesson|class 九時(くじ)=nine|o'clock 始まります(はじまります)=begin|start
+四月に日本へ来ました。 ; 四月(しがつ)=April 来ました(きました)=come
+七日に映画を見ます。 ; 七日(なのか)=7th|seven 映画(えいが)=movie|film 見ます(みます)=see|watch|look
+ここから空港まで二時間かかります。 ; 空港(くうこう)=airport 二時間(にじかん)=two|hour かかります=take
+りんごを五個買いました。 ; りんご=apple 五個(ごこ)=five|counter|piece 買いました(かいました)=buy
+弟は大学生です。 ; 弟(おとうと)=brother 大学生(だいがくせい)=student
+家族は五人です。 ; 家族(かぞく)=family 五人(ごにん)=five
+両親は大阪にいます。 ; 両親(りょうしん)=parents 大阪(おおさか)=Osaka います=be|exist|there|stay
+姉は結婚しています。 ; 姉(あね)=sister 結婚して~(けっこんして)=marr
+あの赤い車は父のです。 ; 赤い(あかい)=red 車(くるま)=car 父(ちち)=father
+昨日の試験はどうでしたか。 ; 昨日(きのう)=yesterday 試験(しけん)=exam|test どうでした~=how
+日本の食べ物で何が好きですか。 ; 食べ物(たべもの)=food 何(なに)=what 好き(すき)=lik|fond|fav
+旅行は楽しかったですか。 ; 旅行(りょこう)=trip|travel 楽しかった(たのしかった)=fun|enjoy|pleasant
+このケーキは甘くておいしいです。 ; ケーキ=cake 甘くて(あまくて)=sweet おいしい=good|delicious|tasty|nice
+すみませんが、塩を取っていただけませんか。 ; すみません=excuse|sorry 塩(しお)=salt 取って~(とって)=take|pick|pass
+ここに名前と住所を書いてください。 ; 名前(なまえ)=name 住所(じゅうしょ)=address 書いて~(かいて)=write
+もう少しゆっくり話してください。 ; ゆっくり=slow 話して~(はなして)=talk|speak
+すみません、もう一度お願いします。 ; もう=another|more|again 一度(いちど)=once|one お願いします(おねがいします)=please
+お名前をお願いします。 ; 名前(なまえ)=name お願いします(おねがいします)=please
+お先にどうぞ。 ; お先に(おさきに)=ahead|before|first|leav どうぞ=please|go ahead
+お久しぶりです。 ; 久しぶり(ひさしぶり)~=long time|a while
+お茶はいかがですか。 ; お茶(おちゃ)=tea いかが=how about|would you like
+いいえ、いりません。 ; いいえ=no いりません=need|want
+お誕生日おめでとうございます。 ; 誕生日(たんじょうび)=birthday おめでとう~=congratulat|happy
+気分が悪いので、帰ってもいいですか。 ; 気分(きぶん)=feeling|mood|feel 悪い(わるい)=bad|poor|ill 帰って~(かえって)=return|go home|go back|leave
+パスポートをなくしてしまいました。 ; パスポート=passport なくして~=lose
+友達が日本へ遊びに来ました。 ; 友達(ともだち)=friend 遊びに(あそびに)~=play|visit|enjoy|have fun 来ました(きました)=come
+週末は家でゆっくりします。 ; 週末(しゅうまつ)=weekend 家(いえ|うち)=house|home ゆっくりします~=relax|rest|slow|take one's time
+仕事を休んで、病院へ行った。 ; 仕事(しごと)=work|job 休んで(やすんで)=absent|day off|rest|take 病院(びょういん)=hospital 行った(いった)=go
+私の部屋は二階にあります。 ; 部屋(へや)=room 二階(にかい)=second|two|floor|upstairs
+角を左に曲がると、病院があります。 ; 角(かど)=corner 左(ひだり)=left 曲がる(まがる)=turn 病院(びょういん)=hospital
+コンビニの前にバス停があります。 ; コンビニ=convenience 前(まえ)=front バス停(バスてい)=bus stop
+テーブルの上に置いてください。 ; テーブル=table 上(うえ)=on|top|above 置いて~(おいて)=put|place
+自転車で通っています。 ; 自転車(じてんしゃ)=bicycle|bike 通って~(かよって)=commute|go to|attend
+先生はもう帰りました。 ; 先生(せんせい)=teacher もう=already 帰りました(かえりました)=return|go home|go back|leave
+この映画は一度見たことがあります。 ; 映画(えいが)=movie|film 一度(いちど)=once|one 見た(みた)=see|watch|look
+宿題が多くて大変です。 ; 宿題(しゅくだい)=homework 多くて(おおくて)=many|a lot|numerous 大変(たいへん)=hard|tough|difficult|serious
+もっと大きいのはありませんか。 ; もっと=more 大きい(おおきい)=big|large
+雨がやんだら、出かけましょう。 ; 雨(あめ)=rain やんだら=stop|cease 出かけましょう(でかけましょう)=go out|leave
+春になると、桜が咲きます。 ; 春(はる)=spring 桜(さくら)=cherry 咲きます(さきます)=bloom|blossom|flower
+川で魚を釣りました。 ; 川(かわ)=river 魚(さかな)=fish 釣りました(つりました)=fish|catch
+その服、よく似合っていますね。 ; 服(ふく)=clothes よく=well|nice 似合って~(にあって)=suit|look good|become|match
+肩を寄せて星を数えた ; 肩(かた)=shoulder 星(ほし)=star 数えた(かぞえた)=count
+君の隣で目を覚ましたい ; 君(きみ)=you 隣(となり)=next|neighbo|beside 覚ましたい(さましたい)=wake
+もう二度と離さない ; もう=any ?more|no longer|again|already 離さない(はなさない)=let go|part|release|separate
+電話の声だけで泣きそう ; 電話(でんわ)=phone|telephone 声(こえ)=voice 泣き~(なき)=cry|weep
+夏の終わりの風が吹く ; 夏(なつ)=summer 終わり(おわり)=end 風(かぜ)=wind 吹く(ふく)=blow
+何もいらない 君がいれば ; いらない=need|want 君(きみ)=you
+ひとりぼっちの夜を越えて ; 夜(よる)=night|evening 越えて(こえて)=cross|get over|go beyond|pass
+あの日の約束を覚えてる ; 日(ひ)=day 約束(やくそく)=promise 覚えてる(おぼえてる)=remember|memor
+心に傘をさしてくれた ; 心(こころ)=heart|mind 傘(かさ)=umbrella さして~=umbrella|put up|raise|hold|open
+いっぱい笑っていっぱい泣いた ; いっぱい=a lot|lots|much|full|many 笑って(わらって)=laugh|smile 泣いた(ないた)=cry|weep
+あと少しで朝が来る ; 少し(すこし)=little|bit 朝(あさ)=morning 来る(くる)=come
+地図を見ながら歩く ; 地図(ちず)=map 見ながら(みながら)=see|watch|look 歩く(あるく)=walk
+早く君に追いつきたい ; 早く(はやく)=early|fast|quick|soon 追いつきたい(おいつきたい)=catch up
+胸の奥に火がついた ; 胸(むね)=chest|breast|heart 奥(おく)=depth|inner|deep|inside 火(ひ)=fire|flame ついた=light|lit|catch|burn|ignit
+手紙を書いたけど出せなかった ; 手紙(てがみ)=letter 書いた(かいた)=write 出せなかった(だせなかった)=send|post|mail
