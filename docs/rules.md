@@ -182,7 +182,9 @@ the next line) is only for Wait for me turned off while waiting. No points or co
 ids only (`utils/fancams.ts`), shown whole (`clipFrame`), picked by `utils/footage.ts`, the song's own first. A clip that goes on is loaded anew,
 never resumed (YouTube's marks).
 
-**Song lists** (`components/songs/SongSections.tsx`, `utils/songGroups.ts`): all three tabs show songs by album through this one list.
+**Song lists** (`components/songs/SongSections.tsx`, `utils/songGroups.ts`): all three tabs show songs by album through this one list. Which albums are open is
+shared through `useSyncExternalStore`: a value a component draws from is state, a prop or a store, never a module variable with a forced
+redraw, which the React Compiler skips on the phone (a tapped album stayed shut). `songSectionsCompiled.test.tsx` runs the list compiled.
 
 **Grammar in Reels** (`utils/reelsGrammar.ts`): titles and meanings come from `utils/grammarPatterns.ts` only; write none here.
 
