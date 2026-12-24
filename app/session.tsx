@@ -547,7 +547,7 @@ export default function SessionScreen() {
             <View style={styles.gradeRow}>
               <FilledButton
                 label="Fail"
-                color={colors.vermilion}
+                tone="miss"
                 disabled={saving}
                 onPress={() => void grade(false)}
                 style={styles.grade}
@@ -555,7 +555,7 @@ export default function SessionScreen() {
               <FilledButton
                 label="Slip"
                 accessibilityLabel="Pass with a slip"
-                color={colors.sage}
+                tone="pass"
                 variant="outline"
                 disabled={saving}
                 onPress={() => void grade(true, true)}
@@ -563,7 +563,7 @@ export default function SessionScreen() {
               />
               <FilledButton
                 label="Pass"
-                color={colors.sage}
+                tone="pass"
                 disabled={saving}
                 onPress={() => void grade(true)}
                 style={styles.grade}

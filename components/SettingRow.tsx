@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { InfoButton } from '@/components/InfoButton';
-import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface SettingRowProps {
@@ -17,10 +17,12 @@ interface SettingRowProps {
   onPress?: () => void;
   disabled?: boolean;
   accessibilityLabel?: string;
+  /** A hairline under the row, between the rows of a plain list. */
+  divider?: boolean;
 }
 
 /** A setting: its name (and a note) on the left, its control on the right. */
-export function SettingRow({ name, note, info, children, onPress, disabled, accessibilityLabel }: SettingRowProps) {
+export function SettingRow({ name, note, info, children, onPress, disabled, accessibilityLabel, divider = false }: SettingRowProps) {
   const { colors } = useTheme();
   const content = (
     <>
@@ -38,18 +40,19 @@ export function SettingRow({ name, note, info, children, onPress, disabled, acce
       {children}
     </>
   );
+  const line = divider ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border } : null;
   return onPress ? (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+      style={({ pressed }) => [styles.row, line, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       {content}
     </Pressable>
   ) : (
-    <View style={styles.row}>{content}</View>
+    <View style={[styles.row, line]}>{content}</View>
   );
 }
 
@@ -58,6 +61,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
+    minHeight: 52,
+    paddingVertical: Spacing.xs,
   },
   text: {
     flex: 1,
@@ -69,12 +74,9 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   name: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.rowTitle,
   },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 16,
+    ...TextStyles.rowDetail,
   },
 });

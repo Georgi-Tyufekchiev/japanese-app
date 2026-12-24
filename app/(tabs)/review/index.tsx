@@ -11,7 +11,8 @@ import { PracticeSheet } from '@/components/review/PracticeSheet';
 import { QueueRow } from '@/components/review/QueueRow';
 import { ReviewRow } from '@/components/review/ReviewRow';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
-import { Fonts, HEADER_BUTTON_INSET, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { HeaderAction } from '@/components/navigation/HeaderAction';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import { useDataRevision } from '@/store/dataRevision';
@@ -71,18 +72,10 @@ export default function ReviewScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <Pressable
-          onPress={() => setSettingsOpen(true)}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Review settings"
-          style={styles.gear}
-        >
-          <Settings2 color={colors.indigo} size={IconSize.lg} />
-        </Pressable>
+        <HeaderAction icon={Settings2} accessibilityLabel="Review settings" onPress={() => setSettingsOpen(true)} />
       ),
     });
-  }, [navigation, colors.indigo]);
+  }, [navigation]);
 
   useFocusEffect(
     useCallback(() => {
@@ -176,11 +169,11 @@ export default function ReviewScreen() {
       </FadeIn>
 
       {/* Today's queues: one row each; the writing review's source chip sits under its row, a button of its own. */}
-      <FadeIn delay={FADE_STEP} style={styles.queues}>
+      <FadeIn delay={FADE_STEP}>
         <QueueRow
           icon={Pencil}
           title="Writing"
-          accent="indigo"
+          last
           left={state ? writingLeft : null}
           detail={`${due} due · ${fresh} new`}
           action={writingLeft === 0 ? 'Practice more' : 'Start'}
@@ -228,7 +221,6 @@ export default function ReviewScreen() {
         <QueueRow
           icon={Layers}
           title="Kanji"
-          accent="sage"
           left={state ? cardsLeft : null}
           detail={noKanji ? 'After your first kanji' : `${cardsDue} due · ${cardsNew} new`}
           action={cardsLeft === 0 ? 'Practice more' : 'Study'}
@@ -240,7 +232,6 @@ export default function ReviewScreen() {
             <QueueRow
               icon={Star}
               title="My words"
-              accent="amber"
               left={myLeft}
               detail={`${myDue} due · ${myNew} new · ${state.myWordsCount} words`}
               action={myLeft === 0 ? 'Practice more' : 'Study'}
@@ -252,7 +243,6 @@ export default function ReviewScreen() {
             <QueueRow
               icon={Star}
               title="My words"
-              accent="amber"
               left={null}
               detail="No words yet"
               action="Add words"
@@ -262,8 +252,8 @@ export default function ReviewScreen() {
         ) : null}
       </FadeIn>
 
-      {/* One Practice row and one sheet; the amber rows are guidance, shown only when there is something. */}
-      <FadeIn delay={FADE_STEP * 2} style={styles.rows}>
+      {/* One Practice row and one sheet; the guidance rows are shown only when there is something. */}
+      <FadeIn delay={FADE_STEP * 2}>
         <ReviewRow
           icon={Shuffle}
           title="Practice"
@@ -275,7 +265,6 @@ export default function ReviewScreen() {
         {state && state.trouble.length > 0 ? (
           <ReviewRow
             icon={Target}
-            tone="amber"
             title="Tricky kanji"
             detail={`${state.trouble.length} to revisit: ${state.trouble
               .slice(0, 3)
@@ -288,7 +277,6 @@ export default function ReviewScreen() {
         {state && state.slipping > 0 ? (
           <ReviewRow
             icon={RotateCcw}
-            tone="amber"
             title={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
             detail="a note may help"
             accessibilityLabel={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
@@ -351,9 +339,6 @@ const styles = StyleSheet.create({
     gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
-  gear: {
-    paddingHorizontal: HEADER_BUTTON_INSET,
-  },
   headline: {
     gap: 2,
     paddingTop: Spacing.xs,
@@ -371,13 +356,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.md,
   },
-  queues: {
-    gap: Spacing.xs,
-  },
   // Lines under a queue row start where its title does (past the icon).
   underRow: {
     flexDirection: 'row',
-    paddingLeft: Spacing.xs + IconSize.md + Spacing.sm,
+    paddingLeft: IconSize.md + Spacing.ms,
   },
   chip: {
     flexDirection: 'row',
@@ -420,8 +402,5 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     fontWeight: '600',
-  },
-  rows: {
-    gap: Spacing.xs,
   },
 });

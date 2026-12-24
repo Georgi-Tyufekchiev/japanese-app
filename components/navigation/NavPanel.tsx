@@ -4,20 +4,20 @@ import { Fragment } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   BookOpen,
-  ChartColumn,
+  ChartNoAxesColumn,
   Footprints,
-  GraduationCap,
-  House,
-  Languages,
   ListChecks,
   Music,
-  RefreshCcw,
+  Notebook,
+  RotateCcw,
+  Search,
   Settings,
+  Sun,
   type LucideIcon,
 } from 'lucide-react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { Fonts, IconSize, MaxScale, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { IconSize, MaxScale, Radius, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { navCall, stackHolds, stackTab } from '@/utils/navTargets';
 
@@ -32,14 +32,14 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: 'Study',
     items: [
-      { key: 'index', label: 'Today', icon: House, tab: 'index' },
-      { key: 'lessons', label: 'Lessons', icon: GraduationCap, tab: 'lessons' },
-      { key: 'kanji', label: 'Kanji', icon: BookOpen, tab: 'kanji' },
-      { key: 'words', label: 'Words', icon: Languages, tab: 'words' },
+      { key: 'index', label: 'Today', icon: Sun, tab: 'index' },
+      { key: 'lessons', label: 'Lessons', icon: BookOpen, tab: 'lessons' },
+      { key: 'kanji', label: 'Kanji', icon: Notebook, tab: 'kanji' },
+      { key: 'words', label: 'Words', icon: Search, tab: 'words' },
       { key: 'lists', label: 'Lists', icon: ListChecks, href: '/words/lists' },
       { key: 'songs', label: 'Songs', icon: Music, tab: 'songs' },
-      { key: 'review', label: 'Review', icon: RefreshCcw, tab: 'review/index' },
-      { key: 'stats', label: 'Stats', icon: ChartColumn, tab: 'stats' },
+      { key: 'review', label: 'Review', icon: RotateCcw, tab: 'review/index' },
+      { key: 'stats', label: 'Stats', icon: ChartNoAxesColumn, tab: 'stats' },
     ],
   },
   {
@@ -107,8 +107,8 @@ interface NavPanelProps {
 }
 
 /**
- * The navigation panel: rounded groups of rows (an outline icon and a label, thin separators), the row showing now
- * softly tinted with its icon and label in indigo's text shade, like an iOS sidebar. Never a solid fill.
+ * The navigation panel: plain rows on the page colour under two small headings, a hairline between neighbours, the row
+ * showing now softly tinted with its icon and label in indigo's text shade, like an iOS sidebar. Never a solid fill.
  */
 export function NavPanel({ active, onSelect, topInset, bottomInset }: NavPanelProps) {
   const { colors } = useTheme();
@@ -118,7 +118,7 @@ export function NavPanel({ active, onSelect, topInset, bottomInset }: NavPanelPr
       showsVerticalScrollIndicator={false}
     >
       {NAV_GROUPS.map((group) => (
-        <View key={group.title} style={styles.groupBlock}>
+        <View key={group.title}>
           <Text
             accessibilityRole="header"
             maxFontSizeMultiplier={MaxScale.label}
@@ -126,44 +126,40 @@ export function NavPanel({ active, onSelect, topInset, bottomInset }: NavPanelPr
           >
             {group.title}
           </Text>
-          <View style={[styles.group, { backgroundColor: colors.surface }]}>
-            {group.items.map((item, index) => {
-              const selected = item.key === active;
-              // No line next to the tinted row: the tint is the edge.
-              const separated = index > 0 && !selected && group.items[index - 1]?.key !== active;
-              const Icon = item.icon;
-              const tint = selected ? colors.indigoText : colors.textSecondary;
-              return (
-                <Fragment key={item.key}>
-                  {separated ? (
-                    <View style={[styles.separator, { backgroundColor: colors.border }]} />
-                  ) : index > 0 ? (
-                    <View style={styles.separatorSpace} />
-                  ) : null}
-                  <SquishPressable
-                    accessibilityRole="button"
-                    accessibilityLabel={item.label}
-                    accessibilityState={{ selected }}
-                    onPress={() => onSelect(item)}
-                    style={[styles.row, selected && { backgroundColor: colors.indigoSoft }]}
+          {group.items.map((item, index) => {
+            const selected = item.key === active;
+            // No line next to the tinted row: the tint is the edge.
+            const separated = index > 0 && !selected && group.items[index - 1]?.key !== active;
+            const Icon = item.icon;
+            const tint = selected ? colors.indigoText : colors.textSecondary;
+            return (
+              <Fragment key={item.key}>
+                {index > 0 ? (
+                  <View style={[styles.separator, separated && { backgroundColor: colors.border }]} />
+                ) : null}
+                <SquishPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={item.label}
+                  accessibilityState={{ selected }}
+                  onPress={() => onSelect(item)}
+                  style={[styles.row, selected && { backgroundColor: colors.indigoSoft }]}
+                >
+                  <Icon color={tint} size={IconSize.md} strokeWidth={selected ? 2.25 : 1.5} />
+                  <Text
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={MaxScale.label}
+                    style={[
+                      styles.label,
+                      { color: selected ? colors.indigoText : colors.text },
+                      selected && styles.labelSelected,
+                    ]}
                   >
-                    <Icon color={tint} size={IconSize.md} strokeWidth={selected ? 2.25 : 1.75} />
-                    <Text
-                      numberOfLines={1}
-                      maxFontSizeMultiplier={MaxScale.label}
-                      style={[
-                        styles.label,
-                        { color: selected ? colors.indigoText : colors.text },
-                        selected && styles.labelSelected,
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                  </SquishPressable>
-                </Fragment>
-              );
-            })}
-          </View>
+                    {item.label}
+                  </Text>
+                </SquishPressable>
+              </Fragment>
+            );
+          })}
         </View>
       ))}
     </ScrollView>
@@ -172,32 +168,27 @@ export function NavPanel({ active, onSelect, topInset, bottomInset }: NavPanelPr
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.sm,
     gap: Spacing.lg,
   },
-  groupBlock: {
-    gap: Spacing.xs,
-  },
   groupTitle: {
-    ...SECTION_TITLE_STYLE,
-    marginLeft: Spacing.md,
-  },
-  group: {
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
+    ...TextStyles.meta,
+    fontWeight: '600',
+    marginLeft: Spacing.sm,
+    marginBottom: Spacing.xs,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    minHeight: 44,
-    paddingHorizontal: Spacing.md,
+    gap: Spacing.ms,
+    minHeight: 52,
+    paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.sm,
+    borderRadius: Radius.md,
   },
   label: {
+    ...TextStyles.rowTitle,
     flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
   },
   labelSelected: {
     fontWeight: '600',
@@ -205,9 +196,6 @@ const styles = StyleSheet.create({
   // Inset past the icon, as iOS lists draw them.
   separator: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: Spacing.md + IconSize.md + Spacing.md,
-  },
-  separatorSpace: {
-    height: StyleSheet.hairlineWidth,
+    marginLeft: Spacing.sm + IconSize.md + Spacing.ms,
   },
 });

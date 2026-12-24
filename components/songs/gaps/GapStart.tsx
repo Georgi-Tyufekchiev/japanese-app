@@ -45,7 +45,7 @@ function ChosenSong({ song, best, gaps }: { song: ReelSong; best: number | undef
               { offset: 1, color: c },
             ]}
           />
-          <EighthNote color={R.onSolid} size={IconSize.lg} />
+          <EighthNote color={R.text} size={IconSize.lg} />
         </View>
       )}
       <View style={styles.cardText}>

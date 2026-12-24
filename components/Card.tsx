@@ -12,17 +12,18 @@ interface CardProps {
   style?: StyleProp<ViewStyle>;
 }
 
+/** A surface for something you tap or a real material (a sheet of work); reading and lists use `Section` and `ListRow`. */
 export function Card({ title, action, children, style }: CardProps) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, style]}>
+    <View style={[styles.card, { backgroundColor: colors.surface }, style]}>
       {title && action ? (
         <View style={styles.header}>
-          <Text style={[styles.title, styles.headerTitle, { color: colors.textSecondary }]}>{title}</Text>
+          <Text style={[styles.title, styles.headerTitle, { color: colors.text }]}>{title}</Text>
           {action}
         </View>
       ) : title ? (
-        <Text style={[styles.title, { color: colors.textSecondary }]}>{title}</Text>
+        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       ) : null}
       {children}
     </View>
@@ -32,7 +33,6 @@ export function Card({ title, action, children, style }: CardProps) {
 const styles = StyleSheet.create({
   card: {
     borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
     padding: Spacing.md,
     gap: Spacing.sm,
   },

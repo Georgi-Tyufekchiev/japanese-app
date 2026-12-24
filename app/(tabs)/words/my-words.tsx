@@ -96,7 +96,6 @@ export default function MyWordsScreen() {
                 <FilledButton
                   label={left > 0 ? `Study · ${state.due} due · ${state.fresh} new` : 'Practise My words'}
                   icon={Layers}
-                  color={colors.amber}
                   onPress={() =>
                     router.push({
                       pathname: '/flashcards',
@@ -109,7 +108,6 @@ export default function MyWordsScreen() {
                 label="Import from Shirabe Jisho"
                 icon={FileUp}
                 variant="outline"
-                color={colors.amber}
                 onPress={() => router.push('/words/import')}
               />
               {/* Reading text from a picture needs the installed app (modules/kanji-input). */}
@@ -118,7 +116,6 @@ export default function MyWordsScreen() {
                   label="Words from a photo"
                   icon={ScanText}
                   variant="outline"
-                  color={colors.amber}
                   onPress={() => router.push({ pathname: '/words/photo-words', params: { mine: '1' } })}
                 />
               ) : null}

@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
   },
   sheetBody: {
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.md,
   },
   sheetRow: {

@@ -1,6 +1,8 @@
-import { Platform, type ViewStyle } from 'react-native';
+import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
-export * from './colors';
+export { accentFill, gardenColors, OVERLAY_COLORS, withAlpha, type FillAccent, type GardenColors, type ThemeColors } from './colors';
+// The phone's dark palette and the helpers that differ with it, under the shared names.
+export { PhoneColors as Colors, SCRIM, jlptColor, jlptTextColor, leitnerColor, leitnerTextColor } from './phoneColors';
 
 /** iOS system fonts; Android/web fall back to generic families. */
 export const Fonts = {
@@ -14,6 +16,7 @@ export const Fonts = {
 export const Spacing = {
   xs: 4,
   sm: 8,
+  ms: 12,
   md: 16,
   lg: 24,
   xl: 40,
@@ -21,29 +24,30 @@ export const Spacing = {
 
 /**
  * Font sizes by role. Mirrors Onigi Reader's reader/src/ui/tokens.css (--text-xs .. --text-2xl, --text-display) so the
- * two apps keep one scale. 12 is the floor: nothing smaller. Pick by role, not by stepping up the ladder: xs captions
- * and badges, sm section titles and secondary lines, md body text and rows, lg sheet titles and prominent lines, xl and
- * xxl headings and headwords, display a medium kanji or a big number, button the iOS button label. Large kanji (44, 56,
+ * two apps keep one scale; `note`, `body` and `title` are the phone's own. 12 is the floor: nothing smaller. Pick by
+ * role, not by stepping up the ladder (`TextStyles` names the roles): xs captions and badges, sm meta, note secondary
+ * lines, body row titles and reading text, md compact text, lg prominent lines, xl Japanese in a row, title a page's
+ * heading, xxl a root screen's name, display a medium kanji or a big number, button the iOS button label. Large kanji (44, 56,
  * 120, 156) stay outside the scale, written where they are drawn.
  */
 export const Type = {
   xs: 12,
   sm: 13,
+  note: 14,
   md: 15,
+  body: 16,
   lg: 18,
   xl: 22,
+  title: 24,
   xxl: 28,
   display: 40,
   button: 17,
 } as const;
 
-/** Icon sizes: sm inline with small text or in a chip, md in a row or a button, lg in a header or a toolbar. */
 /** Opacity of a pressed row, chip or link. */
 export const PRESSED_OPACITY = 0.7;
 
-/** The side inset of a button in a screen header (the Settings gear, Review's gear), so both sit alike. */
-export const HEADER_BUTTON_INSET = Spacing.md;
-
+/** Icon sizes: sm inline with small text or in a chip, md in a row or a button, lg in a header or a toolbar. */
 export const IconSize = {
   sm: 16,
   md: 20,
@@ -64,8 +68,8 @@ export const MaxScale = {
  * and sheets, pill for rounded chips and toggles. Circles use half their size instead.
  */
 export const Radius = {
-  sm: 8,
-  md: 12,
+  sm: 6,
+  md: 10,
   lg: 16,
   pill: 999,
 } as const;
@@ -78,15 +82,40 @@ export function imageOutline(isDark: boolean): Pick<ViewStyle, 'borderWidth' | '
   return { borderWidth: 1, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' };
 }
 
-/** The small label over a card, section or sheet: sentence case, semibold. */
-export const SECTION_TITLE_STYLE = {
-  fontFamily: Fonts.latin,
-  fontSize: Type.sm,
-  fontWeight: '600',
-} as const;
+/**
+ * Text by role: family, size, weight, line height and tracking, never colour. Two weights (regular and 600).
+ */
+export const TextStyles = {
+  /** A root screen's name beside the menu button. */
+  rootTitle: { fontFamily: Fonts.latin, fontSize: Type.xxl, fontWeight: '600', lineHeight: 34, letterSpacing: -0.6 },
+  /** A page's or a lesson's heading. */
+  title: { fontFamily: Fonts.latin, fontSize: Type.title, fontWeight: '600', lineHeight: 30, letterSpacing: -0.4 },
+  /** The heading over a group of rows, and a sheet's section. */
+  sectionTitle: { fontFamily: Fonts.latin, fontSize: Type.body, fontWeight: '600', lineHeight: 22 },
+  /** A row's English title. */
+  rowTitle: { fontFamily: Fonts.latin, fontSize: Type.body, lineHeight: 22 },
+  /** The line under a row's title. */
+  rowDetail: { fontFamily: Fonts.latin, fontSize: Type.note, lineHeight: 20 },
+  /** Counts and facts beside something. */
+  meta: { fontFamily: Fonts.latin, fontSize: Type.sm, lineHeight: 18 },
+  /** Reading text in English. */
+  body: { fontFamily: Fonts.latin, fontSize: Type.body, lineHeight: 24 },
+  /** A word or pattern in a row. */
+  jpRow: { fontFamily: Fonts.kanji, fontSize: Type.xl, lineHeight: 32 },
+  /** A Japanese sentence. */
+  jpSentence: { fontFamily: Fonts.kanji, fontSize: Type.xl, lineHeight: 36 },
+  /** The page's own Japanese (a pattern's title). */
+  jpLead: { fontFamily: Fonts.kanji, fontSize: 34, lineHeight: 48 },
+  /** A large count in serif numerals. */
+  numeral: { fontFamily: Fonts.kanji, fontSize: Type.display, lineHeight: 48, fontVariant: ['tabular-nums'] },
+} as const satisfies Record<string, TextStyle>;
 
-/** The title of a sheet (form, page or bottom sheet); Hiragino, as titles often hold kanji. */
+/** The heading over a card, section or sheet: sentence case, semibold. */
+export const SECTION_TITLE_STYLE = TextStyles.sectionTitle;
+
+/** The title of a sheet, the same as a detail page's header title. */
 export const SHEET_TITLE_STYLE = {
-  fontFamily: Fonts.uiBold,
-  fontSize: Type.lg,
+  fontFamily: Fonts.latin,
+  fontSize: Type.button,
+  fontWeight: '600',
 } as const;

@@ -182,7 +182,7 @@ export function StarterPanel({ list, addedLrclibIds, onChanged, onClose }: Start
 const styles = StyleSheet.create({
   body: {
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.md,
   },
   albums: {

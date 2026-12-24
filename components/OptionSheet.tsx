@@ -74,13 +74,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.ms,
+    minHeight: 52,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   optionLabel: {
     flexShrink: 1,
     fontFamily: Fonts.latin,
-    fontSize: Type.lg,
+    fontSize: Type.body,
   },
 });

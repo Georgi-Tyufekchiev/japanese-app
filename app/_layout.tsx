@@ -4,7 +4,8 @@ import { LucideProvider } from 'lucide-react-native';
 import { useCallback, useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { Colors, Fonts } from '@/constants/theme';
+import { detailHeaderOptions } from '@/components/navigation/headerOptions';
+import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
 import { saveDailySafetyCopy } from '@/services/safetyCopies';
@@ -31,7 +32,7 @@ export default function RootLayout() {
     colors: {
       ...base.colors,
       background: palette.background,
-      card: palette.surface,
+      card: palette.background,
       text: palette.text,
       border: palette.border,
       primary: palette.indigo,
@@ -40,15 +41,7 @@ export default function RootLayout() {
   };
 
   // Pages pushed over the tabs (Tama's journey) get a header like the tabs' stacks, with a plain back arrow.
-  const pageHeader = {
-    headerShown: true,
-    headerStyle: { backgroundColor: palette.background },
-    headerShadowVisible: false,
-    headerTintColor: palette.indigo,
-    headerTitleStyle: { fontFamily: Fonts.uiBold, color: palette.text },
-    headerBackButtonDisplayMode: 'minimal',
-    contentStyle: { backgroundColor: palette.background },
-  } as const;
+  const pageHeader = { headerShown: true, ...detailHeaderOptions(palette) } as const;
 
   const onDatabaseSettled = useCallback(() => {
     void SplashScreen.hideAsync();

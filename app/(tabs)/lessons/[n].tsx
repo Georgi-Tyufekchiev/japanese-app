@@ -222,7 +222,6 @@ export default function LessonPageScreen() {
           <FilledButton
             label="Practise grammar"
             icon={TextCursorInput}
-            color={colors.amber}
             onPress={() => router.push({ pathname: '/grammar-drill', params: { lesson: String(viewLesson) } })}
           />
         </View>
@@ -266,7 +265,6 @@ export default function LessonPageScreen() {
           <FilledButton
             label="Review these words"
             icon={BookOpenCheck}
-            color={colors.sage}
             onPress={() => reviewWords('meaning')}
           />
           {hasForms ? (
@@ -276,7 +274,6 @@ export default function LessonPageScreen() {
                 icon={Languages}
                 variant="outline"
                 size="small"
-                color={colors.sage}
                 onPress={() => reviewWords('produce')}
                 style={styles.action}
               />
@@ -285,7 +282,6 @@ export default function LessonPageScreen() {
                 icon={Shapes}
                 variant="outline"
                 size="small"
-                color={colors.sage}
                 onPress={() => reviewWords('forms')}
                 style={styles.action}
               />

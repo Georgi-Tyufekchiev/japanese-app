@@ -186,7 +186,6 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
                       key={option}
                       label={SOURCE_LABELS[option]}
                       selected={kind === option}
-                      accent={colors.amber}
                       onPress={() => chooseSource(option)}
                     />
                   ))}
@@ -200,7 +199,6 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
                       multi
                       selected={listIds.includes(list.id)}
                       accessibilityHint={listIds.length === 1 && listIds.includes(list.id) ? LAST_ON : undefined}
-                      accent={colors.amber}
                       onPress={() => toggleList(list.id)}
                     />
                   ))}
@@ -216,7 +214,6 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
                     key={n}
                     label={String(n)}
                     selected={count === n}
-                    accent={colors.amber}
                     onPress={() => setCount(n)}
                   />
                 ))}
@@ -238,7 +235,6 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
                       disabled={none}
                       accessibilityHint={formats.length === 1 && formats.includes(format) ? LAST_ON : undefined}
                       accessibilityLabel={none ? `${label}, none for this source` : label}
-                      accent={colors.amber}
                       onPress={() => toggleFormat(format)}
                     />
                   );
@@ -251,7 +247,6 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
           ) : null}
           <FilledButton
             label={ready === null ? 'Start' : `Start · ${total}`}
-            color={colors.amber}
             disabled={ready === null || total === 0}
             onPress={start}
             style={styles.start}
@@ -268,7 +263,7 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
 
 const styles = StyleSheet.create({
   sections: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.md,
     gap: Spacing.lg,
   },
@@ -284,11 +279,11 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
     textAlign: 'center',
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.sm,
   },
   start: {
-    marginHorizontal: Spacing.lg,
+    marginHorizontal: Spacing.md,
   },
   loading: {
     minHeight: 160,

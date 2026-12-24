@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Spacing } from '@/constants/theme';
+import { SCRIM, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { useNavStore } from '@/store/navStore';
 
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: SCRIM,
   },
   drawer: {
     position: 'absolute',

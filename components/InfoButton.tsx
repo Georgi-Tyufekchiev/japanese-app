@@ -53,7 +53,7 @@ export function InfoButton({ title, text, accessibilityLabel }: InfoButtonProps)
 const styles = StyleSheet.create({
   body: {
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.md,
   },
   paragraph: {

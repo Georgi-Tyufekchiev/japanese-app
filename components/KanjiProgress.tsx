@@ -54,7 +54,6 @@ export function KanjiProgress({ stats, onPressLevel, onPressBox, troubleCount = 
         <View style={styles.trouble}>
           <QuietRow
             icon={Target}
-            tone="amber"
             title="Tricky kanji"
             detail={`${troubleCount} to revisit`}
             accessibilityLabel={`Tricky kanji: ${troubleCount} to revisit`}

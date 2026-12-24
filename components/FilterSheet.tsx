@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   sections: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.md,
     gap: Spacing.lg,
   },
@@ -194,6 +194,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   done: {
-    marginHorizontal: Spacing.lg,
+    marginHorizontal: Spacing.md,
   },
 });

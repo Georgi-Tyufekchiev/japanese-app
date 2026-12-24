@@ -55,8 +55,8 @@ export function QuizChoices({ options, answerKey, chosenKey, onChoose, variant, 
             style={({ pressed }) => [
               styles.choice,
               {
-                borderColor: highlight ? color : colors.border,
-                borderWidth: highlight ? 2 : StyleSheet.hairlineWidth,
+                borderColor: highlight ? color : colors.textSecondary,
+                borderWidth: highlight ? 2 : 1,
                 backgroundColor: highlight
                   ? isAnswer
                     ? colors.sageSoft
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   choice: {
     width: '48.5%',
     minHeight: 96,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
     padding: Spacing.sm,

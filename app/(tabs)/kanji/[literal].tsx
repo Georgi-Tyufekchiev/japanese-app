@@ -477,7 +477,6 @@ export default function KanjiDetailScreen() {
                 icon={Check}
                 size="small"
                 variant="outline"
-                color={colors.sage}
                 onPress={() => void changeLeitner(5)}
                 style={styles.knownButton}
               />

@@ -226,7 +226,7 @@ export default function NumberListeningScreen() {
               </View>
             ) : null}
           </ScrollView>
-          <FilledButton label={`Start · ${COUNT}`} color={colors.indigo} onPress={begin} />
+          <FilledButton label={`Start · ${COUNT}`} onPress={begin} />
         </View>
       </View>
     );
@@ -247,7 +247,6 @@ export default function NumberListeningScreen() {
         missed={misses}
         paddingTop={insets.top}
         paddingBottom={insets.bottom}
-        accent={colors.indigo}
         onAgain={begin}
         onClose={close}
       />
@@ -422,14 +421,14 @@ export default function NumberListeningScreen() {
 
         <View style={styles.footer}>
           {check ? (
-            <FilledButton label={last ? 'Done' : 'Next'} color={colors.indigo} onPress={onNext} chevron={!last} />
+            <FilledButton label={last ? 'Done' : 'Next'} onPress={onNext} chevron={!last} />
           ) : (
             <>
               <NumberPad
                 onDigit={(d) => setPad((state) => typeDigit(digitFields, state, d))}
                 onDelete={() => setPad((state) => deleteDigit(digitFields, state))}
               />
-              <FilledButton label="Check" color={colors.indigo} disabled={!complete} onPress={onCheck} />
+              <FilledButton label="Check" disabled={!complete} onPress={onCheck} />
             </>
           )}
         </View>

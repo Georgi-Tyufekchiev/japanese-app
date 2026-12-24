@@ -69,13 +69,12 @@ export function CardQuestion({
       <View style={styles.footer}>
         {showBack ? (
           <View style={styles.row}>
-            <FilledButton label="Forgot" color={colors.vermilion} onPress={() => rate(false)} style={styles.grow} />
-            <FilledButton label="Fine" color={colors.sage} onPress={() => rate(true)} style={styles.grow} />
+            <FilledButton label="Forgot" tone="miss" onPress={() => rate(false)} style={styles.grow} />
+            <FilledButton label="Fine" tone="pass" onPress={() => rate(true)} style={styles.grow} />
           </View>
         ) : (
           <FilledButton
             label="Show answer"
-            color={colors.amber}
             onPress={() => {
               void Haptics.selectionAsync();
               show();

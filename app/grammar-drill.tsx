@@ -136,7 +136,7 @@ export default function GrammarDrillScreen() {
         {!valid || phase === 'error' ? (
           <>
             <Text style={[styles.body, { color: colors.vermilionText }]}>{valid ? error : 'This lesson could not be found.'}</Text>
-            <FilledButton label="Close" color={colors.amber} onPress={close} />
+            <FilledButton label="Close" onPress={close} />
           </>
         ) : (
           <ActivityIndicator color={colors.textSecondary} accessibilityLabel="Loading" />
@@ -158,7 +158,6 @@ export default function GrammarDrillScreen() {
         missed={chips}
         paddingTop={insets.top}
         paddingBottom={insets.bottom}
-        accent={colors.amber}
         onAgain={() => void start(mode, items.map((i) => i.key))}
         onRetry={missed.length ? retry : undefined}
         onMenu={() => setPhase('menu')}

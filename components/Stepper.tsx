@@ -2,14 +2,8 @@ import * as Haptics from 'expo-haptics';
 import { Minus, Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-
-/**
- * Each button is 40 x 36 pt (a 20 pt icon, 10 / 8 pt padding); this slop brings the touch target to 44 x 44 pt
- * without making the control any bigger.
- */
-const HIT_SLOP = { top: 4, bottom: 4, left: 2, right: 2 } as const;
 
 interface StepperProps {
   /** null while loading. */
@@ -40,7 +34,6 @@ export function Stepper({ value, min, max, step = 1, onChange, format = String, 
       <Pressable
         onPress={() => value !== null && change(value - step)}
         disabled={atMin}
-        hitSlop={HIT_SLOP}
         style={styles.button}
         accessibilityRole="button"
         accessibilityLabel={`Decrease ${label}`}
@@ -53,7 +46,6 @@ export function Stepper({ value, min, max, step = 1, onChange, format = String, 
       <Pressable
         onPress={() => value !== null && change(value + step)}
         disabled={atMax}
-        hitSlop={HIT_SLOP}
         style={styles.button}
         accessibilityRole="button"
         accessibilityLabel={`Increase ${label}`}
@@ -72,8 +64,10 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   button: {
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.sm,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   value: {
     minWidth: 36,

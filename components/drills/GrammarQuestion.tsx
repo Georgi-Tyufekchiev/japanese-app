@@ -126,7 +126,7 @@ export function GrammarQuestion({
 
       <View style={styles.footer}>
         {answered ? (
-          <FilledButton label={last ? 'Finish' : 'Next'} color={colors.amber} onPress={onNext} chevron />
+          <FilledButton label={last ? 'Finish' : 'Next'} onPress={onNext} chevron />
         ) : null}
       </View>
     </View>

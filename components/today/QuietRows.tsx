@@ -1,8 +1,8 @@
-import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from 'lucide-react-native';
 import { Children, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { ListRow } from '@/components/ListRow';
 import { useTheme } from '@/hooks/useTheme';
 
 /**
@@ -29,57 +29,17 @@ interface QuietRowProps {
   title: string;
   /** One line under the title. */
   detail: string;
-  /** Amber for guidance (Tricky kanji); plain grey otherwise. Never vermilion: a row here is not a miss. */
-  tone?: 'amber' | 'plain';
   accessibilityLabel: string;
   onPress: () => void;
 }
 
-/** One quiet row: a line icon, a title, one line and a chevron; the whole row is the button. */
-export function QuietRow({ icon: Icon, title, detail, tone = 'plain', accessibilityLabel, onPress }: QuietRowProps) {
-  const { colors } = useTheme();
-  const amber = tone === 'amber';
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-    >
-      <Icon color={amber ? colors.amber : colors.textSecondary} size={IconSize.md} />
-      <View style={styles.text}>
-        <Text style={[styles.title, { color: amber ? colors.amberText : colors.text }]}>{title}</Text>
-        <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={2}>
-          {detail}
-        </Text>
-      </View>
-      <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
-    </Pressable>
-  );
+/** One quiet row: a `ListRow`; the wrapper draws the hairlines between them. */
+export function QuietRow(props: QuietRowProps) {
+  return <ListRow {...props} last />;
 }
 
 const styles = StyleSheet.create({
   separator: {
     height: StyleSheet.hairlineWidth,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm + 2,
-    minHeight: 44,
-    paddingVertical: Spacing.sm,
-  },
-  text: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  detail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
   },
 });

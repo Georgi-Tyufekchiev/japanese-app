@@ -161,7 +161,7 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
         {phase === 'error' ? (
           <>
             <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
-            <FilledButton label="Close" color={colors.amber} onPress={close} />
+            <FilledButton label="Close" onPress={close} />
           </>
         ) : (
           <ActivityIndicator color={colors.textSecondary} accessibilityLabel="Loading" />
@@ -185,7 +185,6 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
         missed={missed}
         paddingTop={insets.top}
         paddingBottom={insets.bottom}
-        accent={colors.amber}
         onAgain={() => {
           setPhase('loading');
           start(items.flatMap(practiceSubjects));

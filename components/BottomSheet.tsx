@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Radius, SHEET_TITLE_STYLE, Spacing } from '@/constants/theme';
+import { Radius, SCRIM, SHEET_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface BottomSheetProps {
@@ -36,7 +36,7 @@ const DRAG_CLOSE_VELOCITY = 0.8;
 
 /**
  * A sheet that slides up over a dimmed screen (tap outside, drag the handle down, or the system back gesture to
- * close), with a bold title. Only the sheet moves: the dim layer fades.
+ * close), on the surface colour, with its title at the left. Only the sheet moves: the dim layer fades.
  */
 export function BottomSheet({ visible, title, onClose, onDismiss, headerAction, children, style }: BottomSheetProps) {
   const { colors } = useTheme();
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: SCRIM,
   },
   sheet: {
     maxHeight: '85%',
@@ -129,8 +129,8 @@ const styles = StyleSheet.create({
   grabber: {
     alignSelf: 'center',
     width: 36,
-    height: 5,
-    borderRadius: 2.5,
+    height: Spacing.xs,
+    borderRadius: Radius.pill,
     marginBottom: Spacing.sm,
   },
   header: {
@@ -138,11 +138,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.md,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.sm,
   },
   title: {
     ...SHEET_TITLE_STYLE,
+    fontSize: Type.lg,
     flexShrink: 1,
   },
 });

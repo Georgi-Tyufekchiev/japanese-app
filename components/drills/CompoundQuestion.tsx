@@ -165,16 +165,15 @@ export function CompoundQuestion({ item, header, last, onAnswer, onNext }: Quest
 
       <View style={styles.footer} onLayout={measure('footer')}>
         {wordDone ? (
-          <FilledButton label={last ? 'Finish' : 'Next'} color={colors.amber} onPress={onNext} chevron />
+          <FilledButton label={last ? 'Finish' : 'Next'} onPress={onNext} chevron />
         ) : revealed ? (
           <View style={styles.row}>
-            <FilledButton label={RATING_LABELS.again} color={colors.vermilion} onPress={() => grade(false)} style={styles.grow} />
-            <FilledButton label={RATING_LABELS.good} color={colors.sage} onPress={() => grade(true)} style={styles.grow} />
+            <FilledButton label={RATING_LABELS.again} tone="miss" onPress={() => grade(false)} style={styles.grow} />
+            <FilledButton label={RATING_LABELS.good} tone="pass" onPress={() => grade(true)} style={styles.grow} />
           </View>
         ) : (
           <FilledButton
             label="Reveal"
-            color={colors.amber}
             onPress={() => {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               setRevealed(true);

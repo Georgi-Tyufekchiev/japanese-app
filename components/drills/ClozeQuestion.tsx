@@ -144,18 +144,17 @@ export function ClozeQuestion({
 
       <View style={styles.footer} onLayout={measure('footer')}>
         {answered ? (
-          <FilledButton label={last ? 'Finish' : 'Next'} color={colors.amber} onPress={onNext} chevron />
+          <FilledButton label={last ? 'Finish' : 'Next'} onPress={onNext} chevron />
         ) : mode === 'write' && revealed ? (
           <View style={styles.row}>
-            <FilledButton label={RATING_LABELS.again} color={colors.vermilion} onPress={() => answer(false)} style={styles.grow} />
-            <FilledButton label={RATING_LABELS.good} color={colors.sage} onPress={() => answer(true)} style={styles.grow} />
+            <FilledButton label={RATING_LABELS.again} tone="miss" onPress={() => answer(false)} style={styles.grow} />
+            <FilledButton label={RATING_LABELS.good} tone="pass" onPress={() => answer(true)} style={styles.grow} />
           </View>
         ) : mode === 'write' ? (
           <View style={styles.row}>
             <FilledButton
               label="Choose"
               variant="outline"
-              color={colors.amber}
               onPress={() => {
                 void Haptics.selectionAsync();
                 onModeChange('choose');
@@ -164,7 +163,6 @@ export function ClozeQuestion({
             />
             <FilledButton
               label="Reveal"
-              color={colors.amber}
               onPress={() => {
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 setRevealed(true);
@@ -177,7 +175,6 @@ export function ClozeQuestion({
             label="Write it"
             variant="outline"
             size="small"
-            color={colors.amber}
             onPress={() => {
               void Haptics.selectionAsync();
               onModeChange('write');

@@ -54,7 +54,7 @@ export function WorkbookMenu({ lesson, classic, start, close }: {
             {current.length ? [...new Set(current.map((q) => skills[q.skill]))].join(' · ')
               : primary === 'classic' ? 'Particles and forms from your notes and the sentence collection.' : 'Review earlier workbook exercises.'}
           </Text>
-          <FilledButton label={primary === 'lesson' ? 'Practise this lesson' : 'Start review'} icon={ArrowRight} color={colors.amber} onPress={() => start(primary)} />
+          <FilledButton label={primary === 'lesson' ? 'Practise this lesson' : 'Start review'} icon={ArrowRight} onPress={() => start(primary)} />
         </View>
         {!single && primary !== 'mixed' && row('mixed', 'Mixed workbook', scope)}
         {classic && primary !== 'classic' && row('classic', 'Sentence drill', 'Particles & forms')}

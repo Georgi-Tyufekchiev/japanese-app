@@ -51,6 +51,7 @@ const styles = StyleSheet.create({
   title: {
     padding: Spacing.md,
     fontFamily: Fonts.uiBold,
-    color: R.onSolid,
+    // Over the artwork: stays light.
+    color: R.text,
   },
 });

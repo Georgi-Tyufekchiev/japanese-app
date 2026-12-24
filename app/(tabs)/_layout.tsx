@@ -1,19 +1,20 @@
 import { useRouter } from 'expo-router';
 import { BottomTabBar, Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
-import { Pressable, type ColorValue } from 'react-native';
-import { BookOpen, ChartColumn, GraduationCap, House, Languages, Music, RefreshCcw, Settings, type LucideIcon } from 'lucide-react-native';
+import { StyleSheet, Text, type ColorValue } from 'react-native';
+import { BookOpen, ChartNoAxesColumn, Music, Notebook, RotateCcw, Search, Settings, Sun, type LucideIcon } from 'lucide-react-native';
 
-import { MenuButton } from '@/components/navigation/MenuButton';
+import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { NavDrawer } from '@/components/navigation/NavDrawer';
 import { ON_IPAD } from '@/components/navigation/NavPanel';
+import { rootHeader } from '@/components/navigation/RootHeader';
 import { SideBar } from '@/components/navigation/SideBar';
-import { Fonts, HEADER_BUTTON_INSET, IconSize, PRESSED_OPACITY, Type } from '@/constants/theme';
+import { Fonts, MaxScale, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getSidebarOpen } from '@/services/db';
 import { useNavStore } from '@/store/navStore';
 
-/** A tab's icon: a heavier stroke on the active tab, so it is not told apart by colour alone. */
+/** A tab's icon: a heavier stroke on the active tab (with its semibold label), so it is not told apart by colour alone. */
 function tabIcon(Icon: LucideIcon) {
   return function TabIcon({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) {
     return <Icon color={color} size={size} strokeWidth={focused ? 2.25 : 1.5} />;
@@ -41,8 +42,23 @@ function renderTabBar(props: BottomTabBarProps) {
 const BAR_TABS = 6;
 const barLabel = (name: string, position: number) => `${name}, tab, ${position} of ${BAR_TABS}`;
 
-/** The menu button, on each tab's first page (pages further in have their back button there). */
-const menuButton = () => <MenuButton />;
+/** A tab's label, semibold when active. */
+function tabLabel(title: string) {
+  return function TabLabel({ color, focused }: { color: ColorValue; focused: boolean }) {
+    return (
+      <Text
+        style={[styles.label, { color }, focused && styles.labelActive]}
+        numberOfLines={1}
+        // On a 320 pt phone or at a large text size a long name shrinks a little rather than cut off.
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        maxFontSizeMultiplier={MaxScale.label}
+      >
+        {title}
+      </Text>
+    );
+  };
+}
 
 export default function TabLayout() {
   const { colors } = useTheme();
@@ -64,12 +80,12 @@ export default function TabLayout() {
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarPosition: ON_IPAD ? 'left' : 'bottom',
         tabBarVariant: 'uikit',
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontFamily: Fonts.latin, fontSize: Type.xs },
-        headerStyle: { backgroundColor: colors.background },
-        headerShadowVisible: false,
-        headerTintColor: colors.text,
-        headerTitleStyle: { fontFamily: Fonts.uiBold },
+        tabBarStyle: {
+          backgroundColor: colors.background,
+          borderTopColor: colors.border,
+          borderTopWidth: StyleSheet.hairlineWidth,
+        },
+        header: rootHeader,
       }}
     >
       <Tabs.Screen
@@ -77,25 +93,10 @@ export default function TabLayout() {
         options={{
           title: 'Today',
           tabBarAccessibilityLabel: barLabel('Today', 1),
-          tabBarIcon: tabIcon(House),
-          headerLeft: menuButton,
+          tabBarIcon: tabIcon(Sun),
+          tabBarLabel: tabLabel('Today'),
           headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-              hitSlop={8}
-              onPress={() => router.push('/settings')}
-              style={({ pressed }) => ({
-                minWidth: 44,
-                minHeight: 44,
-                paddingHorizontal: HEADER_BUTTON_INSET,
-                alignItems: 'center',
-                justifyContent: 'center',
-                opacity: pressed ? PRESSED_OPACITY : 1,
-              })}
-            >
-              <Settings color={colors.indigo} size={IconSize.lg} />
-            </Pressable>
+            <HeaderAction icon={Settings} accessibilityLabel="Settings" onPress={() => router.push('/settings')} />
           ),
         }}
       />
@@ -105,7 +106,8 @@ export default function TabLayout() {
           title: 'Lessons',
           tabBarAccessibilityLabel: barLabel('Lessons', 2),
           headerShown: false,
-          tabBarIcon: tabIcon(GraduationCap),
+          tabBarIcon: tabIcon(BookOpen),
+          tabBarLabel: tabLabel('Lessons'),
         }}
       />
       <Tabs.Screen
@@ -114,7 +116,8 @@ export default function TabLayout() {
           title: 'Kanji',
           tabBarAccessibilityLabel: barLabel('Kanji', 3),
           headerShown: false,
-          tabBarIcon: tabIcon(BookOpen),
+          tabBarIcon: tabIcon(Notebook),
+          tabBarLabel: tabLabel('Kanji'),
         }}
       />
       <Tabs.Screen
@@ -123,7 +126,8 @@ export default function TabLayout() {
           title: 'Words',
           tabBarAccessibilityLabel: barLabel('Words', 4),
           headerShown: false,
-          tabBarIcon: tabIcon(Languages),
+          tabBarIcon: tabIcon(Search),
+          tabBarLabel: tabLabel('Words'),
         }}
       />
       <Tabs.Screen
@@ -133,6 +137,7 @@ export default function TabLayout() {
           tabBarAccessibilityLabel: barLabel('Songs', 5),
           headerShown: false,
           tabBarIcon: tabIcon(Music),
+          tabBarLabel: tabLabel('Songs'),
         }}
       />
       <Tabs.Screen
@@ -140,8 +145,8 @@ export default function TabLayout() {
         options={{
           title: 'Review',
           tabBarAccessibilityLabel: barLabel('Review', 6),
-          tabBarIcon: tabIcon(RefreshCcw),
-          headerLeft: menuButton,
+          tabBarIcon: tabIcon(RotateCcw),
+          tabBarLabel: tabLabel('Review'),
         }}
       />
       {/*
@@ -153,11 +158,22 @@ export default function TabLayout() {
         name="stats"
         options={{
           title: 'Stats',
-          tabBarIcon: tabIcon(ChartColumn),
-          headerLeft: menuButton,
+          tabBarIcon: tabIcon(ChartNoAxesColumn),
+          tabBarLabel: tabLabel('Stats'),
           tabBarItemStyle: { display: 'none' },
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  label: {
+    fontFamily: Fonts.latin,
+    fontSize: Type.xs,
+    lineHeight: 16,
+  },
+  labelActive: {
+    fontWeight: '600',
+  },
+});

@@ -325,7 +325,6 @@ export default function TodayScreen() {
             {troubleCount > 0 ? (
               <QuietRow
                 icon={Target}
-                tone="amber"
                 title="Tricky kanji"
                 detail={`${troubleCount} to revisit`}
                 accessibilityLabel={`Tricky kanji: ${troubleCount} to revisit`}
@@ -342,7 +341,7 @@ export default function TodayScreen() {
                     {backupAgeText(lastBackupAt, new Date())}
                   </Text>
                 </View>
-                <FilledButton label="Back up" size="small" variant="outline" color={colors.amber} onPress={backUpNow} />
+                <FilledButton label="Back up" size="small" variant="outline" onPress={backUpNow} />
               </View>
             ) : null}
           </QuietRows>

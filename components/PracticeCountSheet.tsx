@@ -100,7 +100,7 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingTop: Spacing.xs,
     gap: Spacing.md,
   },

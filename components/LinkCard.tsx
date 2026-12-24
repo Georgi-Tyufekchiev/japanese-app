@@ -6,7 +6,7 @@ import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
 import { SettingRow } from '@/components/SettingRow';
-import { Fonts, Type } from '@/constants/theme';
+import { Fonts, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { canLink, linkSyncNow, setLinkEnabled, useLinkStore, type LinkStatus } from '@/services/link';
 import { getSyncSettings, useSyncStore } from '@/services/sync';
@@ -82,9 +82,7 @@ export function LinkCard() {
 
 const styles = StyleSheet.create({
   body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 20,
+    ...TextStyles.rowDetail,
   },
   value: {
     fontFamily: Fonts.ui,

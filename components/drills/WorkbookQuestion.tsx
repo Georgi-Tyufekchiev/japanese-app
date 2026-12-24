@@ -178,7 +178,7 @@ export function WorkbookQuestion({ item, header, last, onAnswer, onNext, onOpenP
         )}
       </ScrollView>
       <FilledButton label={result ? last ? 'Finish' : 'Next' : 'Check answer'}
-        disabled={!complete} color={colors.amber} onPress={result ? onNext : submit} chevron={!!result} />
+        disabled={!complete} onPress={result ? onNext : submit} chevron={!!result} />
     </View>
   );
 }

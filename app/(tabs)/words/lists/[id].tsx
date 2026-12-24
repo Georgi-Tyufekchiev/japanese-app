@@ -359,7 +359,6 @@ export default function ListDetailScreen() {
                   label="Add words to My words"
                   icon={Star}
                   variant="outline"
-                  color={colors.amber}
                   onPress={() => addAllToMyWords(current.words.length)}
                 />
                 {current.words.map((word) => (
