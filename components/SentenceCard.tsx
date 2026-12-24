@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { PRESSED_OPACITY, SECTION_TITLE_STYLE, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { Piece } from '@/utils/sentence';
 import type { Phrase, PhraseRole, SentenceCard as Card } from '@/utils/sentenceCard';
@@ -8,7 +8,7 @@ import type { Phrase, PhraseRole, SentenceCard as Card } from '@/utils/sentenceC
 interface SentenceCardProps {
   /** One card per sentence (sentenceCards in utils/sentenceCard.ts). */
   cards: readonly (Card & { text: string })[];
-  /** Tapping a phrase jumps to its word's card below. */
+  /** Tapping a phrase goes to its word (its row on the breakdown, its page from a saved line). */
   onPressPiece: (piece: Piece) => void;
 }
 
@@ -21,8 +21,8 @@ function roleColor(role: PhraseRole, colors: ReturnType<typeof useTheme>['colors
 }
 
 /**
- * The sentence card's code-made parts on the breakdown screen: what kind of sentence it is, how it is built
- * (phrases, roles, what describes what, forms in plain English) and notes from rules. The translation
+ * How a sentence is built, under that heading on the breakdown and saved line pages: what kind of sentence it is, its
+ * phrases (the Japanese, then its role and English, a hairline between) and notes from rules. The translation
  * comes from the PC (docs/breakdown.md 4).
  */
 export function SentenceCard({ cards, onPressPiece }: SentenceCardProps) {
@@ -42,9 +42,8 @@ export function SentenceCard({ cards, onPressPiece }: SentenceCardProps) {
             style={[styles.sentence, cardIndex > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
           >
             {cards.length > 1 ? <Text style={[styles.sentenceText, { color: colors.text }]}>{card.text}</Text> : null}
-            <Text style={[styles.type, { color: colors.amberText }]}>{card.type.label}</Text>
-            <Text style={[styles.heading, { color: colors.textSecondary }]}>How it is built</Text>
-            <View style={styles.phrases}>
+            <Text style={[styles.type, { color: colors.text }]}>{card.type.label}</Text>
+            <View>
               {card.phrases.map((phrase, index) => (
                 <PhraseRow
                   key={`${phrase.first}:${phrase.text}`}
@@ -57,7 +56,7 @@ export function SentenceCard({ cards, onPressPiece }: SentenceCardProps) {
             </View>
             {card.notes.length > 0 ? (
               <>
-                <Text style={[styles.heading, { color: colors.textSecondary }]}>Notes</Text>
+                <Text style={[styles.heading, { color: colors.text }]}>Notes</Text>
                 {card.notes.map((note) => (
                   <Text key={note} style={[styles.note, { color: colors.text }]}>
                     · {note}
@@ -89,36 +88,28 @@ function PhraseRow({ phrase, nested, color, onPress }: PhraseRowProps) {
       accessibilityLabel={`${phrase.text}: ${phrase.label}${phrase.english ? `, ${phrase.english}` : ''}`}
       style={({ pressed }) => [
         styles.row,
-        nested && { borderLeftColor: colors.amber, borderLeftWidth: 2, paddingLeft: Spacing.sm },
-        { opacity: pressed ? 0.5 : 1 },
+        { borderBottomColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
+        nested && [styles.nested, { borderLeftColor: colors.textSecondary }],
       ]}
     >
       <Text style={[styles.phrase, { color: colors.text }]}>{phrase.text}</Text>
-      <View style={styles.rowText}>
-        <Text style={[styles.label, { color }]}>{phrase.label}</Text>
-        {phrase.english ? <Text style={[styles.english, { color: colors.textSecondary }]}>{phrase.english}</Text> : null}
-      </View>
+      <Text style={[styles.label, { color }]}>{phrase.label}</Text>
+      {phrase.english ? <Text style={[styles.english, { color: colors.textSecondary }]}>{phrase.english}</Text> : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   cards: { gap: Spacing.md },
-  sentence: { gap: Spacing.sm, paddingTop: Spacing.xs },
-  sentenceText: { fontFamily: Fonts.kanji, fontSize: Type.lg, paddingTop: Spacing.sm },
-  type: { fontFamily: Fonts.latin, fontSize: Type.md, fontWeight: '600' },
-  heading: { ...SECTION_TITLE_STYLE, fontSize: Type.xs, marginTop: Spacing.xs },
-  phrases: { gap: Spacing.xs },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.sm,
-  },
-  phrase: { fontFamily: Fonts.kanji, fontSize: Type.lg, minWidth: 96, flexShrink: 0, maxWidth: '45%' },
-  rowText: { flex: 1, gap: 2 },
-  label: { fontFamily: Fonts.latin, fontSize: Type.sm, fontWeight: '600' },
-  english: { fontFamily: Fonts.latin, fontSize: Type.sm },
-  note: { fontFamily: Fonts.ui, fontSize: Type.md, lineHeight: 21 },
+  sentence: { gap: Spacing.xs, paddingTop: Spacing.xs },
+  sentenceText: { ...TextStyles.jpSentence, paddingTop: Spacing.sm },
+  type: { ...TextStyles.rowTitle },
+  heading: { ...SECTION_TITLE_STYLE, marginTop: Spacing.sm },
+  row: { minHeight: 44, gap: 2, paddingVertical: Spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  // A clause that describes a noun, drawn together.
+  nested: { borderLeftWidth: 2, paddingLeft: Spacing.ms },
+  phrase: { ...TextStyles.jpRow },
+  label: { ...TextStyles.meta },
+  english: { ...TextStyles.rowDetail },
+  note: { ...TextStyles.rowDetail },
 });

@@ -1,18 +1,23 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ExternalLink } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { BilingualRow } from '@/components/BilingualRow';
 import { GrammarSheet } from '@/components/GrammarSheet';
+import { ListRow } from '@/components/ListRow';
+import { RubyNote } from '@/components/RubyNote';
 import { Section } from '@/components/Section';
 import { SentenceCard } from '@/components/SentenceCard';
 import { SentencePieces } from '@/components/SentencePieces';
-import { Fonts, IconSize, jlptTextColor, Radius, Spacing, Type } from '@/constants/theme';
+import { ErrorView, LoadingView } from '@/components/StateView';
+import { IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { breakDownTexts, getSavedLine, getSavedLineWord, type SentenceBreakdown } from '@/services/db';
 import type { Word } from '@/types/kanji';
 import { patternsInLine } from '@/utils/grammarPatterns';
+import { stripRuby } from '@/utils/ruby';
 import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 import type { Piece } from '@/utils/sentence';
 import { sentenceCards } from '@/utils/sentenceCard';
@@ -25,15 +30,18 @@ interface Loaded {
 }
 
 /**
- * One saved line (from a video or song in Onigi Reader): the line with furigana and its English, where it is from,
- * its words (a tap opens the word), the grammar it uses (a tap opens the refresher) and how it is built.
+ * One saved line (from a video or song in Onigi Reader), laid out as the breakdown: the line with furigana and sound,
+ * its English, where it is from, its words (a tap opens the word), the grammar it uses (a tap opens the refresher)
+ * and how it is built.
  */
 export default function SavedLineScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const router = useRouter();
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [pattern, setPattern] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -42,23 +50,28 @@ export default function SavedLineScreen() {
       const [breakdown] = line ? await breakDownTexts([line.text]) : [null];
       const word = line?.wordId != null ? await getSavedLineWord(line.wordId) : null;
       if (active) setLoaded({ key, line, breakdown: breakdown ?? null, word });
-    })().catch(() => active && setLoaded({ key, line: null, breakdown: null, word: null }));
+    })().catch(() => active && setFailed(true));
     return () => {
       active = false;
     };
-  }, [key]);
+  }, [key, attempt]);
 
   const pieces = useMemo(() => loaded?.breakdown?.pieces ?? [], [loaded]);
   const patterns = useMemo(() => patternsInLine(pieces), [pieces]);
   const cards = useMemo(() => (pieces.length > 0 ? sentenceCards(pieces) : []), [pieces]);
 
-  if (!loaded || loaded.key !== key) {
+  if (failed) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.indigo} />
-      </View>
+      <ErrorView
+        text="This line could not be loaded."
+        onRetry={() => {
+          setFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
     );
   }
+  if (!loaded || loaded.key !== key) return <LoadingView />;
   const { line, word } = loaded;
   if (!line) {
     return (
@@ -71,6 +84,7 @@ export default function SavedLineScreen() {
   const url = savedLineUrl(line);
   const openWord = (id: number) => router.push({ pathname: '/words/[id]', params: { id: String(id) } });
   const openPiece = (piece: Piece) => piece.kind === 'word' && openWord(piece.match.word.id);
+  const words = pieces.filter((p) => p.kind === 'word');
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -83,9 +97,7 @@ export default function SavedLineScreen() {
               <Text style={[styles.japanese, { color: colors.text }]}>{line.text}</Text>
             )}
           </View>
-          <View style={styles.voice}>
-            <AudioButton text={line.text} size={IconSize.md} label="Read the line aloud" box={44} />
-          </View>
+          <AudioButton text={line.text} size={IconSize.lg} label="Read the line aloud" box={44} />
         </View>
         {line.translation ? (
           <Text
@@ -96,9 +108,13 @@ export default function SavedLineScreen() {
             {line.translation}
           </Text>
         ) : null}
-        <View style={styles.meta}>
+        <View>
           {url ? (
-            <Pressable onPress={() => void Linking.openURL(url)} style={styles.source} accessibilityRole="link">
+            <Pressable
+              onPress={() => void Linking.openURL(url)}
+              style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+              accessibilityRole="link"
+            >
               <ExternalLink color={colors.indigoText} size={IconSize.sm} />
               <Text style={[styles.sourceText, { color: colors.indigoText }]}>{savedLineSource(line)}</Text>
             </Pressable>
@@ -106,38 +122,60 @@ export default function SavedLineScreen() {
             <Text style={[styles.sourceText, { color: colors.textSecondary }]}>{savedLineSource(line)}</Text>
           )}
           {word ? (
-            <Pressable onPress={() => openWord(word.id)} style={[styles.chip, { borderColor: colors.amber }]} accessibilityRole="link">
-              <Text style={[styles.chipText, { color: colors.amberText }]}>Saved for {word.word}</Text>
+            <Pressable
+              onPress={() => openWord(word.id)}
+              style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+              accessibilityRole="link"
+            >
+              <Text style={[styles.sourceText, { color: colors.indigoText }]}>Saved for {word.word}</Text>
             </Pressable>
           ) : null}
         </View>
       </View>
 
+      {words.length > 0 ? (
+        <Section title="Words">
+          <View>
+            {words.map((piece, index) =>
+              piece.kind === 'word' ? (
+                <BilingualRow
+                  key={piece.start}
+                  japanese={piece.furigana}
+                  english={piece.match.word.meaning}
+                  onPress={() => openPiece(piece)}
+                  last={index === words.length - 1}
+                />
+              ) : null,
+            )}
+          </View>
+        </Section>
+      ) : null}
+
       <Section title="Grammar in this line">
         {patterns.length === 0 ? (
           <Text style={[styles.empty, { color: colors.textSecondary }]}>No grammar pattern from the list in this line.</Text>
         ) : (
-          <View style={styles.chips}>
-            {patterns.map((p) => (
-              <Pressable
+          <View>
+            {patterns.map((p, index) => (
+              <ListRow
                 key={p.id}
+                title={stripRuby(p.title)}
+                titleNode={<RubyNote text={p.title.split(' — ')[0]} style={[styles.patternTitle, { color: colors.text }]} />}
+                detail={`N${p.level}${p.mnn !== null ? ` · MNN ${p.mnn}` : ''}`}
                 onPress={() => setPattern(p.id)}
-                accessibilityRole="button"
-                accessibilityLabel={`${p.title}, N${p.level}${p.mnn !== null ? `, Minna no Nihongo lesson ${p.mnn}` : ''}`}
-                style={({ pressed }) => [styles.pattern, { borderColor: colors.border, backgroundColor: pressed ? colors.border : colors.surface }]}
-              >
-                <Text style={[styles.patternTitle, { color: colors.text }]}>{p.title.split(' — ')[0]}</Text>
-                <Text style={[styles.patternTag, { color: jlptTextColor(p.level, isDark) }]}>
-                  N{p.level}
-                  {p.mnn !== null ? <Text style={{ color: colors.textSecondary }}> · MNN {p.mnn}</Text> : null}
-                </Text>
-              </Pressable>
+                accessibilityLabel={`${stripRuby(p.title)}, N${p.level}${p.mnn !== null ? `, Minna no Nihongo lesson ${p.mnn}` : ''}`}
+                last={index === patterns.length - 1}
+              />
             ))}
           </View>
         )}
       </Section>
 
-      {cards.length > 0 ? <SentenceCard cards={cards} onPressPiece={openPiece} /> : null}
+      {cards.length > 0 ? (
+        <Section title="How it is built">
+          <SentenceCard cards={cards} onPressPiece={openPiece} />
+        </Section>
+      ) : null}
       <GrammarSheet patternId={pattern} onClose={() => setPattern(null)} />
     </ScrollView>
   );
@@ -152,83 +190,45 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.xl,
+    gap: Spacing.lg,
     paddingBottom: Spacing.xl,
   },
   // The line, its English and where it is from: closer together than the sections below.
   top: {
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   lineRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.sm,
-  },
-  voice: {
-    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.sm,
   },
   lineText: {
     flex: 1,
   },
   japanese: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xl,
-    lineHeight: 32,
+    ...TextStyles.jpSentence,
   },
   english: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
   },
-  meta: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  source: {
+  link: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
     gap: Spacing.xs,
+    minHeight: 44,
   },
   sourceText: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-  },
-  chip: {
-    borderWidth: 1,
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.xs + 2,
-    paddingVertical: 1,
-  },
-  chipText: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
+    flexShrink: 1,
   },
   empty: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  pattern: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs + 2,
-    gap: 2,
+    ...TextStyles.rowDetail,
   },
   patternTitle: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-  },
-  patternTag: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
+    ...TextStyles.jpRow,
+    fontSize: Type.lg,
+    lineHeight: 26,
   },
 });

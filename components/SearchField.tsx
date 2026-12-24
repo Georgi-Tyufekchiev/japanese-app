@@ -83,6 +83,8 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    // Lets the field shrink on a narrow phone, so the clear button stays inside the box.
+    minWidth: 0,
     paddingVertical: Spacing.ms,
     fontFamily: Fonts.ui,
     fontSize: Type.body,

@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { InfoButton } from '@/components/InfoButton';
-import { Fonts, leitnerColor, leitnerTextColor, MaxScale, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
+import { leitnerColor, leitnerTextColor, PRESSED_OPACITY, Radius, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LEITNER_BOXES, LEITNER_RULE, leitnerDescription, leitnerName, type LeitnerStatus } from '@/types/kanji';
 
@@ -15,20 +15,20 @@ interface LeitnerSelectorProps {
 }
 
 /**
- * New, then the five writing statuses (Starting to Mastered) as coloured pills (the same colours as the Kanji tab's
- * staircase), with what the selected one means underneath. A manual override of the writing status (not logged as
- * a review). Unselected pills and the description use the status's text shade; a selected pill is a solid fill.
+ * New, then the five writing statuses (Starting to Mastered) as answer choices, three to a row, each with its status
+ * colour as a dot (the Kanji tab's staircase colours), and what the selected one means underneath. A manual override of
+ * the writing status (not logged as a review).
  */
 export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSelectorProps) {
   const { colors, isDark } = useTheme();
-  const selectedText = leitnerTextColor(value, isDark);
+  // Large text: two to a row, so no name breaks inside itself.
+  const largeText = useWindowDimensions().fontScale > 1.3;
   return (
     <View style={styles.container}>
       <View style={styles.row} accessibilityRole="radiogroup">
         {OPTIONS.map((option) => {
           const selected = option === value;
           const color = leitnerColor(option, isDark);
-          const textColor = selected ? colors.onMidtone : leitnerTextColor(option, isDark);
           return (
             <Pressable
               key={option ?? 'new'}
@@ -42,32 +42,22 @@ export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSe
               accessibilityState={{ selected, disabled }}
               accessibilityLabel={option === null ? 'New' : leitnerDescription(option)}
               style={({ pressed }) => [
-                styles.pill,
-                {
-                  backgroundColor: selected ? color : withAlpha(color, 0.12),
-                  borderColor: selected ? color : withAlpha(color, 0.35),
-                  transform: [{ scale: pressed ? 0.94 : 1 }],
-                },
+                styles.choice,
+                largeText && styles.half,
+                selected
+                  ? { backgroundColor: colors.surface, borderColor: color, borderWidth: 2 }
+                  : { borderColor: colors.border },
+                pressed && styles.pressed,
               ]}
             >
-              <Text style={[styles.number, { color: textColor }]} maxFontSizeMultiplier={MaxScale.label}>
-                {option === null ? '–' : option}
-              </Text>
-              <Text
-                style={[styles.name, { color: textColor }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-                maxFontSizeMultiplier={MaxScale.label}
-              >
-                {leitnerName(option)}
-              </Text>
+              <View style={[styles.dot, { backgroundColor: color }]} />
+              <Text style={[styles.name, { color: colors.text }, selected && styles.selectedName]}>{leitnerName(option)}</Text>
             </Pressable>
           );
         })}
       </View>
       <View style={styles.descriptionRow}>
-        <Text style={[styles.description, { color: selectedText }]}>{leitnerDescription(value)}</Text>
+        <Text style={[styles.description, { color: leitnerTextColor(value, isDark) }]}>{leitnerDescription(value)}</Text>
         <InfoButton title="Writing boxes" text={LEITNER_RULE} />
       </View>
     </View>
@@ -76,42 +66,51 @@ export function LeitnerSelector({ value, onChange, disabled = false }: LeitnerSe
 
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.xs,
+    gap: Spacing.sm,
   },
   row: {
     flexDirection: 'row',
-    gap: Spacing.xs,
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
   },
-  pill: {
-    flex: 1,
+  choice: {
+    flexGrow: 1,
+    flexBasis: '30%',
+    minHeight: 44,
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 2,
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.xs,
     borderRadius: Radius.sm,
     borderWidth: 1,
   },
-  number: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
+  half: {
+    flexBasis: '45%',
+  },
+  pressed: {
+    opacity: PRESSED_OPACITY,
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   name: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
+    ...TextStyles.rowDetail,
+    flexShrink: 1,
   },
-  description: {
-    flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+  selectedName: {
     fontWeight: '600',
-    marginTop: 2,
   },
   descriptionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
+  },
+  description: {
+    flex: 1,
+    ...TextStyles.rowDetail,
   },
 });

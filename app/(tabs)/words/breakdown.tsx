@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowRight, ChevronRight, X } from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,31 +16,18 @@ import {
 } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Card } from '@/components/Card';
+import { GrammarRow } from '@/components/breakdown/GrammarRow';
+import { RecentSentences } from '@/components/breakdown/RecentSentences';
+import { UnknownRow } from '@/components/breakdown/UnknownRow';
+import { WordRow } from '@/components/breakdown/WordRow';
 import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { InfoButton } from '@/components/InfoButton';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
-import { RubyNote } from '@/components/RubyNote';
-import { RubyText } from '@/components/RubyText';
-import { withNa } from '@/components/RubyWord';
 import { Section } from '@/components/Section';
-import { KnownToggle } from '@/components/KnownToggle';
-import { WordBadges } from '@/components/WordBadges';
-import { WordHeadword } from '@/components/WordHeadword';
-import { PitchAccent } from '@/components/PitchAccent';
 import { SentenceCard } from '@/components/SentenceCard';
-import { pieceAccent, pieceFurigana, SentencePieces } from '@/components/SentencePieces';
-import {
-  Fonts,
-  IconSize,
-  leitnerColor,
-  PRESSED_OPACITY,
-  Radius,
-  Spacing,
-  Type,
-  type ThemeColors,
-} from '@/constants/theme';
+import { pieceAccent, SentencePieces } from '@/components/SentencePieces';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type, type ThemeColors } from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -49,17 +36,12 @@ import {
   deleteFromBreakdownHistory,
   getBreakdownHistory,
   getWordKnowledge,
-  type BreakdownKanji,
   type HistoryEntry,
   type SentenceBreakdown,
 } from '@/services/db';
-import { leitnerName, type WordKnowledge } from '@/types/kanji';
-import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
-import { displayForm, wordBadges } from '@/utils/grammarNotes';
+import type { WordKnowledge } from '@/types/kanji';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
-import { posLabels } from '@/utils/partOfSpeech';
 import { referenceLinksByPiece, type ReferenceLink } from '@/utils/referencePages';
-import { stripRuby } from '@/utils/ruby';
 import type { Piece, WordMatch } from '@/utils/sentence';
 import { sentenceCards } from '@/utils/sentenceCard';
 
@@ -87,17 +69,10 @@ function textShade(accent: string, colors: ThemeColors): string {
   return accent;
 }
 
-/** "noun", "u-verb", ... for the piece's dictionary word. */
-function kindLabel(match: WordMatch): string {
-  const group = wordGroup(match.word.conjugation);
-  if (group) return WORD_GROUP_LABELS[group];
-  return posLabels(match.word.senses[0]?.pos ?? []).slice(0, 2).join(' · ');
-}
-
 /**
- * Sentence breakdown: paste or scan (iOS Live Text) a sentence and get it back split into words with
- * furigana, each with its dictionary form, meaning, how it is conjugated and your progress on its kanji;
- * particles and other grammar are explained. Recent sentences are kept.
+ * Sentence breakdown: paste or scan (iOS Live Text) a sentence and get it back with furigana and sound, then its words
+ * (dictionary form, meaning, conjugation, your progress on its kanji), its particles and other grammar, and how it is
+ * built. Recent sentences are kept. The rows are in components/breakdown/.
  */
 export default function BreakdownScreen() {
   const router = useRouter();
@@ -116,8 +91,10 @@ export default function BreakdownScreen() {
   // Known-word tracking for the words of the sentence, by word id.
   const [knowledge, setKnowledge] = useState<Map<number, WordKnowledge>>(new Map());
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const cardY = useRef<Record<number, number>>({});
-  const listY = useRef(0);
+  // Where a piece's row is, to jump to it: the row within its section, and the section.
+  const rowY = useRef<Record<number, number>>({});
+  const sectionY = useRef({ words: 0, grammar: 0 });
+  const [focused, setFocused] = useState(false);
 
   const loadHistory = useCallback(() => {
     getBreakdownHistory()
@@ -134,7 +111,7 @@ export default function BreakdownScreen() {
         const breakdown = await breakDownText(clean);
         setResult(breakdown);
         setPicked({});
-        cardY.current = {};
+        rowY.current = {};
         await addToBreakdownHistory(clean);
         loadHistory();
       } catch (e) {
@@ -159,8 +136,9 @@ export default function BreakdownScreen() {
 
   const jumpTo = (piece: Piece) => {
     void Haptics.selectionAsync();
-    const y = cardY.current[piece.start];
-    if (y !== undefined) scrollRef.current?.scrollTo({ y: listY.current + y - Spacing.sm, animated: true });
+    const y = rowY.current[piece.start];
+    const section = sectionY.current[piece.kind === 'grammar' ? 'grammar' : 'words'];
+    if (y !== undefined) scrollRef.current?.scrollTo({ y: section + y, animated: true });
   };
 
   const removeFromHistory = (entry: HistoryEntry) => {
@@ -202,6 +180,57 @@ export default function BreakdownScreen() {
       )
     : [];
 
+  const words = pieces.filter((p) => p.kind !== 'grammar');
+  const grammar = pieces.filter((p) => p.kind === 'grammar');
+  // What each word does in the sentence, as the sentence card says it.
+  const roles = new Map(cards.flatMap((card) => card.phrases.flatMap((p) => (p.head ? [[p.head.start, p.label] as const] : []))));
+  const openKanji = (literal: string) => router.push({ pathname: '/kanji/[literal]', params: { literal } }, { withAnchor: true });
+  // Rows sit in their section below its title, so a row's place is its own plus the list's plus the section's.
+  const track = (start: number, y: number) => (rowY.current[start] = y);
+
+  const row = (piece: Piece) => {
+    const match = matchOf(piece);
+    const shared = { patterns: patterns.get(piece.start) ?? [], onOpenPattern: openPattern, reference: references.get(piece.start) };
+    if (piece.kind === 'word' && match) {
+      return (
+        <WordRow
+          piece={piece}
+          match={match}
+          key={`${match.word.id}:${knowledge.get(match.word.id) ?? ''}`}
+          role={roles.get(piece.start)}
+          known={knowledge.get(match.word.id) === 'known'}
+          onKnownChange={(next) => setKnowledge((m) => new Map(m).set(match.word.id, next))}
+          kanji={result!.kanji}
+          furigana={furigana}
+          onPick={(picking) => setPicked((p) => ({ ...p, [piece.start]: picking }))}
+          onOpenWord={(id) => router.push(routes.word(id))}
+          onOpenKanji={openKanji}
+          {...shared}
+        />
+      );
+    }
+    if (piece.kind === 'grammar') return <GrammarRow piece={piece} {...shared} />;
+    return piece.kind === 'unknown' ? <UnknownRow piece={piece} kanji={result!.kanji} onOpenKanji={openKanji} /> : null;
+  };
+
+  const section = (title: string, list: Piece[], key: 'words' | 'grammar') =>
+    list.length > 0 ? (
+      <View onLayout={(e) => (sectionY.current[key] = e.nativeEvent.layout.y)}>
+        <Section title={title}>
+          <View>
+            {list.map((piece) => (
+              <View key={piece.start} onLayout={(e) => track(piece.start, e.nativeEvent.layout.y)}>
+                {row(piece)}
+              </View>
+            ))}
+          </View>
+        </Section>
+      </View>
+    ) : null;
+
+  // The button is for a sentence not broken down yet.
+  const current = result !== null && input.trim() === result.text.trim();
+
   return (
     <ScrollView
       ref={scrollRef}
@@ -210,158 +239,110 @@ export default function BreakdownScreen() {
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
-      <View style={[styles.inputBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <TextInput
-          value={input}
-          onChangeText={setInput}
-          placeholder="Paste a sentence"
-          placeholderTextColor={colors.textSecondary}
-          multiline
-          style={[styles.input, { color: colors.text }]}
-          accessibilityLabel="Japanese sentence"
-        />
-        {input ? (
-          <Pressable
-            onPress={() => {
-              setInput('');
-              setResult(null);
-            }}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Clear"
-            style={styles.clear}
-          >
-            <X color={colors.textSecondary} size={IconSize.md} />
-          </Pressable>
-        ) : null}
-      </View>
-      <FilledButton
-        label={busy ? 'Breaking down…' : 'Break down'}
-        onPress={() => void run(input)}
-        disabled={busy || !input.trim()}
-      />
-      {/* Lines of a page belong together: Japanese doesn't put a space where a line wraps. */}
-      <PhotoTextButton onText={(lines) => setInput(lines.join(''))} />
-      <View style={styles.help}>
-        <InfoButton
-          title="Sentence breakdown"
-          text={[
-            'Each word gets furigana, its dictionary form, its meaning and how it was conjugated (食べられなかった = 食べる → can → not → past). Grammar is explained too.',
-            'From a page: tap the cursor again and choose Scan Text, or copy it with Live Text in the Camera app.',
+      <View style={styles.entry}>
+        <View style={styles.labelRow}>
+          <Text style={[styles.label, { color: colors.text }]}>Japanese</Text>
+          <InfoButton
+            title="Sentence breakdown"
+            text={[
+              'Each word gets furigana, its dictionary form, its meaning and how it was conjugated (食べられなかった = 食べる → can → not → past). Grammar is explained too.',
+              'From a page: tap the cursor again and choose Scan Text, or copy it with Live Text in the Camera app.',
+            ]}
+          />
+        </View>
+        <View
+          style={[
+            styles.inputBox,
+            { backgroundColor: colors.surface, borderColor: colors.textSecondary },
+            focused && [styles.inputFocused, { borderColor: colors.indigo }],
           ]}
-        />
+        >
+          <TextInput
+            value={input}
+            onChangeText={setInput}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            placeholder="Paste a sentence"
+            placeholderTextColor={colors.textSecondary}
+            multiline
+            style={[styles.input, { color: colors.text }]}
+            accessibilityLabel="Japanese sentence"
+          />
+          {input ? (
+            <Pressable
+              onPress={() => {
+                setInput('');
+                setResult(null);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Clear"
+              style={({ pressed }) => [styles.clear, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            >
+              <X color={colors.textSecondary} size={IconSize.md} />
+            </Pressable>
+          ) : null}
+        </View>
+        {current && !busy ? null : (
+          <FilledButton
+            label={busy ? 'Breaking down…' : 'Break down'}
+            onPress={() => void run(input)}
+            disabled={busy || !input.trim()}
+          />
+        )}
+        {/* Lines of a page belong together: Japanese doesn't put a space where a line wraps. */}
+        <PhotoTextButton onText={(lines) => setInput(lines.join(''))} />
       </View>
 
       {busy ? <ActivityIndicator color={colors.indigo} /> : null}
 
       {result && !busy ? (
         <>
-          <Card
-            title="Sentence"
-            action={
-              <View style={styles.furiganaToggle}>
-                <Text style={[styles.toggleLabel, { color: colors.textSecondary }]}>Furigana</Text>
-                <Switch value={furigana} onValueChange={setFurigana} accessibilityLabel="Show furigana" />
+          <View style={styles.sentence}>
+            <View style={styles.sentenceRow}>
+              <View style={styles.flex}>
+                <SentencePieces pieces={result.pieces} furigana={furigana} picked={picked} onPressPiece={jumpTo} />
               </View>
-            }
-          >
-            <SentencePieces pieces={result.pieces} furigana={furigana} picked={picked} onPressPiece={jumpTo} />
-            {wordIds.length > 0 ? (
-              <Text style={[styles.legend, { color: knownCount === wordIds.length ? colors.sageText : colors.textSecondary }]}>
-                {knownCount === wordIds.length
-                  ? `You know every word here (${knownCount})`
-                  : `${knownCount} of ${wordIds.length} words known · ${wordIds.length - knownCount} to learn`}
-              </Text>
-            ) : null}
-            <View style={styles.sentenceActions}>
-              <AudioButton text={result.text} size={IconSize.md} label="Read aloud" box={44} />
-              <Text style={[styles.legend, { color: colors.textSecondary }]}>
-                Underline:{' '}
-                <Text style={legendStyle(colors.indigo, colors.indigoText)}>verb</Text> ·{' '}
-                <Text style={legendStyle(colors.sage, colors.sageText)}>い-adj</Text> ·{' '}
-                <Text style={legendStyle(colors.amber, colors.amberText)}>な-adj</Text> ·{' '}
-                <Text style={legendStyle(grammarAccent, textShade(grammarAccent, colors))}>grammar</Text>
-              </Text>
+              <AudioButton text={result.text} size={IconSize.lg} label="Read aloud" box={44} />
             </View>
-          </Card>
+            <View style={styles.sentenceRow}>
+              <Text style={[styles.meta, styles.flex, { color: knownCount === wordIds.length && wordIds.length > 0 ? colors.sageText : colors.textSecondary }]}>
+                {wordIds.length === 0
+                  ? ''
+                  : knownCount === wordIds.length
+                    ? `You know every word here (${knownCount})`
+                    : `${knownCount} of ${wordIds.length} words known · ${wordIds.length - knownCount} to learn`}
+              </Text>
+              <Text style={[styles.meta, { color: colors.textSecondary }]}>Furigana</Text>
+              <Switch value={furigana} onValueChange={setFurigana} accessibilityLabel="Show furigana" />
+            </View>
+            <Text style={[styles.meta, { color: colors.textSecondary }]}>
+              Underline: <Text style={legendStyle(colors.indigo, colors.indigoText)}>verb</Text> ·{' '}
+              <Text style={legendStyle(colors.sage, colors.sageText)}>い-adj</Text> ·{' '}
+              <Text style={legendStyle(colors.amber, colors.amberText)}>な-adj</Text> ·{' '}
+              <Text style={legendStyle(grammarAccent, textShade(grammarAccent, colors))}>grammar</Text>
+            </Text>
+          </View>
+
+          {section('Words', words, 'words')}
+          {section('Grammar', grammar, 'grammar')}
 
           {cards.length > 0 ? (
-            <Section title="Sentence card">
+            <Section title="How it is built">
               <SentenceCard cards={cards} onPressPiece={jumpTo} />
             </Section>
           ) : null}
-
-          <View style={styles.list} onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
-            {pieces.map((piece) => (
-              <View key={piece.start} onLayout={(e) => (cardY.current[piece.start] = e.nativeEvent.layout.y)}>
-                {piece.kind === 'word' ? (
-                  <WordCard
-                    piece={piece}
-                    match={matchOf(piece)!}
-                    key={`${matchOf(piece)!.word.id}:${knowledge.get(matchOf(piece)!.word.id) ?? ''}`}
-                    known={knowledge.get(matchOf(piece)!.word.id) === 'known'}
-                    onKnownChange={(next) =>
-                      setKnowledge((m) => new Map(m).set(matchOf(piece)!.word.id, next))
-                    }
-                    kanji={result.kanji}
-                    furigana={furigana}
-                    onPick={(match) => setPicked((p) => ({ ...p, [piece.start]: match }))}
-                    onOpenWord={(id) => router.push(routes.word(id))}
-                    onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } }, { withAnchor: true })}
-                    patterns={patterns.get(piece.start) ?? []}
-                    onOpenPattern={openPattern}
-                    reference={references.get(piece.start)}
-                  />
-                ) : piece.kind === 'grammar' ? (
-                  <GrammarCard
-                    piece={piece}
-                    patterns={patterns.get(piece.start) ?? []}
-                    onOpenPattern={openPattern}
-                    reference={references.get(piece.start)}
-                  />
-                ) : piece.kind === 'unknown' ? (
-                  <UnknownCard
-                    piece={piece}
-                    kanji={result.kanji}
-                    onOpenKanji={(literal) => router.push({ pathname: '/kanji/[literal]', params: { literal } }, { withAnchor: true })}
-                  />
-                ) : null}
-              </View>
-            ))}
-          </View>
         </>
       ) : null}
 
-      {!result && !busy && history.length > 0 ? (
-        <Section title="Recent sentences">
-          {history.map((entry, index) => (
-            <View
-              key={entry.id}
-              style={[styles.historyRow, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
-            >
-              <Pressable
-                onPress={() => {
-                  setInput(entry.text);
-                  void run(entry.text);
-                }}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.historyText, { opacity: pressed ? 0.5 : 1 }]}
-              >
-                <Text style={[styles.historySentence, { color: colors.text }]} numberOfLines={2}>
-                  {entry.text}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => removeFromHistory(entry)}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${entry.text} from recent sentences`}
-              >
-                <X color={colors.textSecondary} size={IconSize.sm} />
-              </Pressable>
-            </View>
-          ))}
-        </Section>
+      {!result && !busy ? (
+        <RecentSentences
+          entries={history}
+          onOpen={(entry) => {
+            setInput(entry.text);
+            void run(entry.text);
+          }}
+          onRemove={removeFromHistory}
+        />
       ) : null}
 
       <GrammarSheet patternId={sheetPattern} onClose={() => setSheetPattern(null)} />
@@ -369,473 +350,63 @@ export default function BreakdownScreen() {
   );
 }
 
-interface WordCardProps {
-  piece: Extract<Piece, { kind: 'word' }>;
-  match: WordMatch;
-  /** Known-word tracking: a ✓ toggle on the card. */
-  known: boolean;
-  onKnownChange: (knowledge: WordKnowledge) => void;
-  kanji: Record<string, BreakdownKanji>;
-  furigana: boolean;
-  onPick: (match: WordMatch) => void;
-  onOpenWord: (id: number) => void;
-  onOpenKanji: (literal: string) => void;
-  patterns: GrammarPattern[];
-  onOpenPattern: (pattern: GrammarPattern) => void;
-  reference?: ReferenceLink;
-}
-
-interface PatternLinksProps {
-  patterns: GrammarPattern[];
-  onOpenPattern: (pattern: GrammarPattern) => void;
-}
-
-/** Links to the grammar patterns a piece is part of. */
-function PatternLinks({ patterns, onOpenPattern }: PatternLinksProps) {
-  const { colors } = useTheme();
-  if (patterns.length === 0) return null;
-  return (
-    <View style={styles.patterns}>
-      {patterns.map((pattern) => (
-        <Pressable
-          key={pattern.id}
-          onPress={() => onOpenPattern(pattern)}
-          accessibilityRole="button"
-          accessibilityLabel={`Grammar: ${stripRuby(pattern.title)}`}
-          style={({ pressed }) => [styles.patternChip, { backgroundColor: colors.amberSoft, opacity: pressed ? PRESSED_OPACITY : 1 }]}
-        >
-          <Text style={[styles.patternLabel, { color: colors.amberText }]}>文法 {stripRuby(pattern.title)}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-/** A question word or a sentence starter: a quiet link to the reference page that has it. */
-function ReferenceRow({ reference }: { reference?: ReferenceLink }) {
-  const router = useRouter();
-  const { colors } = useTheme();
-  if (!reference) return null;
-  const { page } = reference;
-  return (
-    <Pressable
-      // The reference pages are in the Lessons tab, on top of its hub (as GrammarSheet's "Also in" link).
-      onPress={() => router.push(page.route, { withAnchor: true })}
-      accessibilityRole="button"
-      accessibilityLabel={`${page.title}: ${reference.head}`}
-      hitSlop={8}
-      style={({ pressed }) => [styles.referenceRow, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-    >
-      <Text style={[styles.referenceLabel, { color: colors.indigoText }]}>{page.title}</Text>
-      <ChevronRight color={colors.indigoText} size={IconSize.sm} />
-    </Pressable>
-  );
-}
-
-function WordCard({
-  piece,
-  match,
-  known,
-  onKnownChange,
-  kanji,
-  furigana,
-  onPick,
-  onOpenWord,
-  onOpenKanji,
-  patterns,
-  onOpenPattern,
-  reference,
-}: WordCardProps) {
-  const { colors, isDark } = useTheme();
-  const { word, steps } = match;
-  const accent = pieceAccent(piece, match, colors);
-  const base = displayForm(word);
-  const literals = [...new Set(Array.from(piece.text))].filter((ch) => kanji[ch]);
-  const others = [piece.match, ...piece.alternatives].filter((m) => m.word.id !== word.id);
-
-  return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: accent }]}>
-      <View style={styles.cardHeader}>
-      <Pressable
-        onPress={() => onOpenWord(word.id)}
-        accessibilityRole="button"
-        accessibilityLabel={`${piece.text}: ${base}, ${word.reading}, ${word.meaning}. Open the word`}
-        style={({ pressed }) => [styles.cardHeaderMain, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-      >
-        <RubyText segments={pieceFurigana(piece, match)} fontSize={Type.xl} hideReadings={!furigana} />
-        {base !== piece.text ? (
-          <>
-            <Text style={[styles.arrow, { color: colors.textSecondary }]}>←</Text>
-            <View>
-              <WordHeadword word={word} fontSize={Type.lg} style={styles.base} />
-              {base !== word.reading ? (
-                <Text style={[styles.baseReading, { color: colors.textSecondary }]}>{word.reading}</Text>
-              ) : null}
-            </View>
-          </>
-        ) : null}
-      </Pressable>
-      <KnownToggle wordId={word.id} knowledge={known ? 'known' : 'learning'} labelled onChange={onKnownChange} />
-      <ArrowRight color={colors.indigo} size={IconSize.md} />
-      </View>
-
-      <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
-      <Text style={[styles.kind, { color: textShade(accent, colors) }]}>{kindLabel(match)}</Text>
-      <WordBadges badges={wordBadges(word)} />
-      <PitchAccent reading={word.reading} accents={word.pitch} fontSize={Type.sm} showName={false} />
-
-      {steps.length > 0 ? (
-        <View style={styles.steps} accessible accessibilityLabel={`Conjugation: ${base}, then ${steps.join(', then ')}`}>
-          <Text style={[styles.step, styles.stepBase, { color: colors.text, borderColor: colors.border }]}>{base}</Text>
-          {steps.map((step, index) => (
-            <View key={index} style={styles.stepRow}>
-              <Text style={[styles.stepArrow, { color: colors.textSecondary }]}>→</Text>
-              <Text style={[styles.step, { color: colors.indigoText, backgroundColor: colors.indigoSoft, borderColor: colors.indigoSoft }]}>
-                {step}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {literals.length > 0 ? (
-        <View style={styles.kanjiRow}>
-          {literals.map((literal) => {
-            const k = kanji[literal];
-            return (
-              <Pressable
-                key={literal}
-                onPress={() => onOpenKanji(literal)}
-                accessibilityRole="button"
-                accessibilityLabel={`${literal}, ${k.meaning}, ${k.box ? leitnerName(k.box) : 'not started'}`}
-                style={({ pressed }) => [styles.kanjiChip, { borderColor: colors.border, opacity: pressed ? 0.5 : 1 }]}
-              >
-                <View style={[styles.dot, { backgroundColor: leitnerColor(k.box, isDark) }]} />
-                <Text style={[styles.kanjiLiteral, { color: colors.text }]}>{literal}</Text>
-                <Text style={[styles.kanjiMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {k.meaning}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-
-      <PatternLinks patterns={patterns} onOpenPattern={onOpenPattern} />
-      <ReferenceRow reference={reference} />
-
-      {others.length > 0 ? (
-        <View style={styles.others}>
-          <Text style={[styles.othersLabel, { color: colors.textSecondary }]}>Could also be</Text>
-          {others.slice(0, 4).map((other) => (
-            <Pressable
-              key={other.word.id}
-              onPress={() => onPick(other)}
-              accessibilityRole="button"
-              accessibilityLabel={`Use ${other.word.word}, ${other.word.reading}, ${other.word.meaning}`}
-              style={({ pressed }) => [styles.otherChip, { borderColor: colors.border, opacity: pressed ? 0.5 : 1 }]}
-            >
-              <Text style={[styles.otherWord, { color: colors.text }]}>
-                {withNa(displayForm(other.word), other.word.conjugation)}{' '}
-                <Text style={{ color: colors.textSecondary }}>{other.word.reading}</Text>
-              </Text>
-              <Text style={[styles.otherMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
-                {other.word.meaning}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-interface GrammarCardProps {
-  piece: Extract<Piece, { kind: 'grammar' }>;
-  patterns: GrammarPattern[];
-  onOpenPattern: (pattern: GrammarPattern) => void;
-  reference?: ReferenceLink;
-}
-
-function GrammarCard({ piece, patterns, onOpenPattern, reference }: GrammarCardProps) {
-  const { colors } = useTheme();
-  const { grammar } = piece;
-  // The same colour SentencePieces underlines this piece with.
-  const accent = pieceAccent(piece, null, colors);
-  return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: accent }]}>
-      <View style={styles.cardHeader}>
-        <Text style={[styles.grammarText, { color: colors.text }]}>{grammar.text}</Text>
-        {grammar.reading ? (
-          <Text style={[styles.baseReading, { color: colors.textSecondary }]}>read {grammar.reading}</Text>
-        ) : null}
-        <View style={styles.spacer} />
-        <Text style={[styles.kind, { color: textShade(accent, colors) }]}>{grammar.kind}</Text>
-      </View>
-      <RubyNote text={grammar.meaning} style={[styles.meaning, { color: colors.text }]} />
-      <RubyNote text={grammar.note} style={[styles.note, { color: colors.textSecondary }]} />
-      <PatternLinks patterns={patterns} onOpenPattern={onOpenPattern} />
-      <ReferenceRow reference={reference} />
-    </View>
-  );
-}
-
-interface UnknownCardProps {
-  piece: Extract<Piece, { kind: 'unknown' }>;
-  kanji: Record<string, BreakdownKanji>;
-  onOpenKanji: (literal: string) => void;
-}
-
-function UnknownCard({ piece, kanji, onOpenKanji }: UnknownCardProps) {
-  const { colors } = useTheme();
-  const guessed = piece.furigana.filter((s) => s.reading);
-  return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: colors.textSecondary }]}>
-      <View style={styles.cardHeader}>
-        <Text style={[styles.grammarText, { color: colors.text }]}>{piece.text}</Text>
-        <View style={styles.spacer} />
-        <Text style={[styles.kind, { color: colors.textSecondary }]}>{piece.sound ? 'sound' : 'not in the dictionary'}</Text>
-      </View>
-      {guessed.length > 0 ? (
-        <Text style={[styles.note, { color: colors.textSecondary }]}>Furigana is a guess</Text>
-      ) : null}
-      {guessed.length > 0 ? (
-        <View style={styles.kanjiRow}>
-          {guessed.map((s, index) => (
-            <Pressable
-              key={`${s.text}${index}`}
-              onPress={() => onOpenKanji(s.text)}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.kanjiChip, { borderColor: colors.border, opacity: pressed ? 0.5 : 1 }]}
-            >
-              <Text style={[styles.kanjiLiteral, { color: colors.text }]}>{s.text}</Text>
-              <Text style={[styles.kanjiMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
-                {s.reading}? · {kanji[s.text]?.meaning ?? ''}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.lg,
     paddingBottom: Spacing.xl,
+  },
+  entry: {
+    gap: Spacing.sm,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  label: {
+    ...TextStyles.sectionTitle,
   },
   inputBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
+    borderWidth: 1,
+    paddingLeft: Spacing.ms,
+  },
+  // The extra point of outline comes out of the padding, so nothing moves on focus.
+  inputFocused: {
+    borderWidth: 2,
+    paddingLeft: Spacing.ms - 1,
   },
   input: {
     flex: 1,
+    minWidth: 0,
     minHeight: 72,
+    paddingVertical: Spacing.ms,
     fontFamily: Fonts.ui,
     fontSize: Type.lg,
     lineHeight: 26,
     textAlignVertical: 'top',
   },
   clear: {
-    paddingTop: Spacing.xs,
-    paddingLeft: Spacing.sm,
-  },
-  furiganaToggle: {
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
     alignItems: 'center',
-    gap: Spacing.xs,
+    justifyContent: 'center',
   },
-  toggleLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+  sentence: {
+    gap: Spacing.sm,
   },
-  sentenceActions: {
+  sentenceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
   },
-  legend: {
-    flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
-  list: {
-    gap: Spacing.sm,
-  },
-  card: {
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderLeftWidth: 4,
-    padding: Spacing.md,
-    gap: 6,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.sm,
-  },
-  cardHeaderMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.sm,
-  },
-  spacer: {
+  flex: {
     flex: 1,
   },
-  arrow: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.lg,
-    paddingBottom: Spacing.xs,
-  },
-  base: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.lg,
-  },
-  baseReading: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-  },
-  meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-  },
-  kind: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
-  },
-  steps: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  step: {
-    overflow: 'hidden',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-  },
-  stepBase: {
-    fontSize: Type.sm,
-  },
-  stepArrow: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
-  kanjiRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs + 2,
-  },
-  kanjiChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    maxWidth: 170,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
-    borderRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  kanjiLiteral: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.lg,
-  },
-  kanjiMeaning: {
-    flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
-  others: {
-    gap: Spacing.xs,
-  },
-  patterns: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs + 2,
-  },
-  patternChip: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
-    borderRadius: Radius.sm,
-  },
-  referenceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: Spacing.xs,
-  },
-  referenceLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '600',
-  },
-  patternLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-  },
-  othersLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
-  otherChip: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  otherWord: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-  },
-  otherMeaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
-  grammarText: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xl,
-  },
-  note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 20,
-  },
-  historyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
-  },
-  historyText: {
-    flex: 1,
-  },
-  historySentence: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-  },
-  help: {
-    alignItems: 'flex-end',
+  meta: {
+    ...TextStyles.meta,
   },
 });

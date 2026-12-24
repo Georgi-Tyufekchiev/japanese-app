@@ -6,7 +6,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getUiSettings, updateUiSettings } from '@/services/db';
 import { PRACTICE_ROUND, PRACTICE_ROUND_MAX } from '@/types/review';
@@ -78,10 +78,11 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
-                style={[
+                style={({ pressed }) => [
                   styles.chip,
-                  { borderColor: selected ? colors.indigo : colors.border },
-                  selected && { backgroundColor: colors.indigoSoft },
+                  { borderColor: colors.textSecondary },
+                  selected && [styles.selected, { borderColor: colors.indigo, backgroundColor: colors.indigoSoft }],
+                  pressed && styles.pressed,
                 ]}
               >
                 <Text style={[styles.chipLabel, { color: selected ? colors.indigoText : colors.text }]}>{n}</Text>
@@ -111,9 +112,16 @@ const styles = StyleSheet.create({
   chip: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: Spacing.sm,
+    justifyContent: 'center',
+    minHeight: 48,
     borderRadius: Radius.md,
     borderWidth: 1,
+  },
+  selected: {
+    borderWidth: 2,
+  },
+  pressed: {
+    opacity: PRESSED_OPACITY,
   },
   chipLabel: {
     fontFamily: Fonts.latin,

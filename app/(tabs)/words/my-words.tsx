@@ -1,16 +1,19 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { FileUp, Layers, ScanText } from 'lucide-react-native';
+import { FileUp, Layers, ScanText, SquareCheck } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
+import { ActionBar } from '@/components/ActionBar';
 import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
+import { ListRow } from '@/components/ListRow';
+import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { SearchField } from '@/components/SearchField';
-import { Section } from '@/components/Section';
+import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { encodeSiblings } from '@/components/WordSwiper';
-import { Fonts, Spacing, Type } from '@/constants/theme';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getFlashcardQueue, getFlashcardSettings, getMyWords } from '@/services/db';
 import { hasNativeInput } from '@/services/nativeInput';
@@ -25,14 +28,15 @@ interface MyWordsState {
 }
 
 /**
- * My words: the learner's own flashcards (any dictionary word), with a Study button, the Shirabe Jisho
- * import, and every word in the order added (newest first). Long-press a word to take it out.
+ * My words: the learner's own flashcards (any dictionary word). The two ways to add many, the search and every word
+ * in the order added (newest first); Study with its scope sits at the bottom. Select (or a long press) marks several.
  */
 export default function MyWordsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [state, setState] = useState<MyWordsState | null>(null);
   const [filter, setFilter] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     let active = true;
@@ -41,8 +45,14 @@ export default function MyWordsScreen() {
       const [words, queue] = await Promise.all([getMyWords(), getFlashcardQueue(settings, new Date(), 'mine')]);
       if (active) {
         setState({ words, due: queue.due.length, fresh: queue.fresh.length, newPerDay: settings.myWordsNewPerDay });
+        setError(null);
       }
-    })().catch((e: unknown) => Alert.alert('Could not load My words', e instanceof Error ? e.message : String(e)));
+    })().catch((e: unknown) => {
+      if (!active) return;
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      Alert.alert('Could not load My words', message);
+    });
     return () => {
       active = false;
     };
@@ -61,17 +71,24 @@ export default function MyWordsScreen() {
     [router, words],
   );
   // Select mode: mark many known, add them to a list, or take them out of My words (WordSelectionBar).
-  const { selection, toggle, start, clear } = useWordSelection();
+  const { selection, toggle, start, clear, begin } = useWordSelection();
 
   if (!state) {
-    return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.indigo} />
-      </View>
+    return error ? (
+      <ErrorView
+        text="My words could not be loaded."
+        onRetry={() => {
+          setError(null);
+          load();
+        }}
+      />
+    ) : (
+      <LoadingView />
     );
   }
 
   const left = state.due + state.fresh;
+  const total = state.words.length;
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <FlatList
@@ -79,8 +96,11 @@ export default function MyWordsScreen() {
         contentContainerStyle={[styles.content, selection && styles.contentSelecting]}
         data={words ?? state.words}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         extraData={selection}
         keyExtractor={(word) => String(word.id)}
+        initialNumToRender={12}
+        windowSize={9}
         renderItem={({ item }) => (
           <WordListRow
             word={item}
@@ -91,69 +111,66 @@ export default function MyWordsScreen() {
         )}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Section>
-              {state.words.length > 0 ? (
-                <FilledButton
-                  label={left > 0 ? `Study · ${state.due} due · ${state.fresh} new` : 'Practise My words'}
-                  icon={Layers}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/flashcards',
-                      params: left > 0 ? { deck: 'mine' } : { deck: 'mine', mode: 'practice' },
-                    })
-                  }
-                />
-              ) : null}
-              <FilledButton
-                label="Import from Shirabe Jisho"
-                icon={FileUp}
-                variant="outline"
-                onPress={() => router.push('/words/import')}
-              />
+            {total > 0 ? (
+              <SearchField value={filter} onChangeText={setFilter} placeholder="Japanese, reading or meaning" label="Search My words" />
+            ) : null}
+            <View>
+              <ListRow icon={FileUp} title="Import from Shirabe Jisho" onPress={() => router.push('/words/import')} />
               {/* Reading text from a picture needs the installed app (modules/kanji-input). */}
               {hasNativeInput ? (
-                <FilledButton
-                  label="Words from a photo"
+                <ListRow
                   icon={ScanText}
-                  variant="outline"
+                  title="Words from a photo"
                   onPress={() => router.push({ pathname: '/words/photo-words', params: { mine: '1' } })}
                 />
               ) : null}
-            </Section>
-            {state.words.length > 0 ? (
-              <SearchField
-                value={filter}
-                onChangeText={setFilter}
-                placeholder="Find a word: 食べる, taberu, eat"
-                label="Search My words"
-              />
-            ) : null}
-            <View style={styles.countRow}>
-              <Text style={[styles.count, { color: colors.textSecondary }]}>
-                {state.words.length === 0
-                  ? 'No words yet'
-                  : words && words.length < state.words.length
-                    ? `${words.length} of ${state.words.length} words`
-                    : `${state.words.length} ${state.words.length === 1 ? 'word' : 'words'} · newest first`}
-              </Text>
-              <InfoButton
-                title="My words"
-                text={[
-                  `Words you add become flashcards with a daily limit of their own (${state.newPerDay} new a day), so they never take your kanji cards’ places.`,
-                  'Add a word from its page or a list’s page, or import from Shirabe Jisho. Long-press a word to select several.',
-                ]}
-              />
             </View>
+            {total > 0 ? (
+              <View style={styles.countRow}>
+                <Text style={[styles.count, { color: colors.textSecondary }]}>
+                  {words && words.length < total ? `${words.length} of ${total} words` : `${total} ${total === 1 ? 'word' : 'words'} · newest first`}
+                </Text>
+                <InfoButton
+                  title="My words"
+                  text={[
+                    `Words you add become flashcards with a daily limit of their own (${state.newPerDay} new a day), so they never take your kanji cards’ places.`,
+                    'Add a word from its page or a list’s page, or import from Shirabe Jisho. Long-press a word to select several.',
+                  ]}
+                />
+                <View style={styles.spacer} />
+                <HeaderAction
+                  icon={SquareCheck}
+                  label={selection ? 'Done' : 'Select'}
+                  accessibilityLabel={selection ? 'Stop selecting' : 'Select words'}
+                  onPress={selection ? clear : begin}
+                />
+              </View>
+            ) : null}
           </View>
         }
         ListEmptyComponent={
-          state.words.length > 0 ? (
+          total > 0 ? (
             <Text style={[styles.empty, { color: colors.textSecondary }]}>No match in this list</Text>
-          ) : undefined
+          ) : (
+            <EmptyView text="No words yet." />
+          )
         }
       />
       {selection ? (
         <WordSelectionBar ids={[...selection]} context={{ kind: 'mine' }} onChanged={load} onClear={clear} />
+      ) : total > 0 ? (
+        <ActionBar safeArea={false}>
+          <FilledButton
+            label={left > 0 ? `Study · ${state.due} due · ${state.fresh} new` : 'Practise My words'}
+            icon={Layers}
+            onPress={() =>
+              router.push({
+                pathname: '/flashcards',
+                params: left > 0 ? { deck: 'mine' } : { deck: 'mine', mode: 'practice' },
+              })
+            }
+          />
+        </ActionBar>
       ) : null}
     </View>
   );
@@ -166,33 +183,31 @@ const styles = StyleSheet.create({
   contentSelecting: {
     paddingBottom: 160,
   },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
-    padding: Spacing.md,
-    gap: Spacing.sm,
-    paddingBottom: Spacing.xl,
+    flexGrow: 1,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
   },
   header: {
-    gap: Spacing.md,
-    marginBottom: Spacing.xs,
+    gap: Spacing.sm,
   },
   countRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.md,
+    gap: Spacing.sm,
+    minHeight: 44,
   },
   count: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.meta,
+    flexShrink: 1,
+    fontVariant: ['tabular-nums'],
+  },
+  spacer: {
+    flex: 1,
   },
   empty: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.body,
     textAlign: 'center',
     padding: Spacing.lg,
   },

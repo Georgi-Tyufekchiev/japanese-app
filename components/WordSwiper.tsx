@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useMemo, type ReactNode } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { IconSize, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /** How far (points) a mostly sideways swipe must travel to change word. */
@@ -59,12 +59,11 @@ export function WordSwiper({ id, siblings, onChange, children }: WordSwiperProps
     <Pressable
       onPress={() => target !== null && onChange(target)}
       disabled={target === null}
-      hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.arrow, { opacity: target === null ? 0.25 : pressed ? 0.5 : 1 }]}
     >
-      <Icon size={IconSize.lg} color={colors.indigo} />
+      <Icon size={IconSize.md} color={colors.indigo} />
     </Pressable>
   );
 
@@ -89,9 +88,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.md,
-    paddingTop: Spacing.md,
     paddingHorizontal: Spacing.md,
   },
-  arrow: { padding: Spacing.xs },
-  position: { fontFamily: Fonts.latin, fontSize: Type.sm, fontVariant: ['tabular-nums'], minWidth: 64, textAlign: 'center' },
+  arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  position: { ...TextStyles.meta, fontVariant: ['tabular-nums'], minWidth: 64, textAlign: 'center' },
 });

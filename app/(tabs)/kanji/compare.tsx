@@ -1,30 +1,59 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { FilledButton } from '@/components/FilledButton';
 import { KanjiGlyph } from '@/components/KanjiGlyph';
 import { SheetTitle } from '@/components/SheetTitle';
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { EmptyView, LoadingView } from '@/components/StateView';
+import { Fonts, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
-import type { ComponentNode, KanjiDetails } from '@/types/kanji';
+import type { KanjiDetails } from '@/types/kanji';
 
-function topLevelElements(nodes: ComponentNode[]): string[] {
-  return nodes.map((n) => n.element);
-}
+/** Below this width, or above this Dynamic Type scale, the two kanji go one under the other. */
+const NARROW = 340;
+const LARGE_TEXT = 1.3;
+const GLYPH = 132;
 
 interface LoadResult {
   key: string;
   pair: [KanjiDetails, KanjiDetails] | null;
 }
 
-/** Side-by-side comparison of two confusable kanji, with what sets each apart. */
+interface Row {
+  label: string;
+  values: [string, string];
+  japanese?: boolean;
+  emphasise?: boolean;
+}
+
+/** What is compared, one row each, so the two sides of a fact always sit level. */
+function facts(pair: [KanjiDetails, KanjiDetails]): Row[] {
+  const both = (value: (kanji: KanjiDetails) => string): [string, string] => [value(pair[0]), value(pair[1])];
+  const parts = pair.map((kanji) => kanji.components.map((node) => node.element));
+  const only = (index: 0 | 1) => parts[index].filter((part) => !parts[1 - index].includes(part)).join(' ') || '—';
+  const rows: Row[] = [
+    { label: 'Meaning', values: both((k) => k.meanings.slice(0, 2).join(', ')) },
+    { label: 'On (C)', values: both((k) => k.onyomi.slice(0, 2).join('、') || '—'), japanese: true },
+    { label: 'Kun (J)', values: both((k) => k.kunyomi.slice(0, 2).join('、') || '—'), japanese: true },
+    { label: 'Strokes', values: both((k) => String(k.strokeCount)) },
+    { label: 'Radical', values: both((k) => `${k.radical} ${k.radicalName}`) },
+    { label: 'JLPT', values: both((k) => (k.jlpt ? `N${k.jlpt}` : '—')) },
+  ];
+  const unique: [string, string] = [only(0), only(1)];
+  if (unique.some((value) => value !== '—')) rows.push({ label: 'Only here', values: unique, japanese: true, emphasise: true });
+  return rows;
+}
+
+/** Two confusable kanji at the same size on the same baseline, with what sets each apart. */
 export default function CompareScreen() {
   const { a, b } = useLocalSearchParams<{ a: string; b: string }>();
   const router = useRouter();
   const routes = useStackRoutes();
   const { colors } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
   const [result, setResult] = useState<LoadResult | null>(null);
   const key = `${a}|${b}`;
 
@@ -43,128 +72,127 @@ export default function CompareScreen() {
   }, [a, b]);
 
   const pair = result?.key === key ? result.pair : null;
-  if (!pair) {
-    return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        {result?.key === key ? (
-          <Text style={{ color: colors.vermilionText, fontFamily: Fonts.latin }}>Could not load these kanji.</Text>
-        ) : (
-          <ActivityIndicator color={colors.indigo} />
-        )}
-      </View>
-    );
-  }
+  if (!pair) return result?.key === key ? <EmptyView text="Could not load these kanji." /> : <LoadingView />;
 
-  const [left, right] = pair;
-  const leftParts = topLevelElements(left.components);
-  const rightParts = topLevelElements(right.components);
+  const stacked = width < NARROW || fontScale > LARGE_TEXT;
+  const size = stacked ? GLYPH : Math.min(GLYPH, (width - Spacing.md * 3) / 2 - Spacing.md);
+  const rows = facts(pair);
 
   const open = (literal: string) => {
     router.dismiss();
     if (literal !== a) router.push(routes.kanji.page(literal));
   };
 
+  const glyph = (kanji: KanjiDetails) => (
+    <View style={[styles.square, { backgroundColor: colors.background }]}>
+      <KanjiGlyph strokePaths={kanji.strokePaths} size={size} />
+    </View>
+  );
+  const value = (row: Row, side: 0 | 1) => (
+    <Text
+      style={[
+        styles.value,
+        row.japanese && styles.japanese,
+        { color: row.emphasise ? colors.amberText : colors.text },
+      ]}
+    >
+      {row.values[side]}
+    </Text>
+  );
+  const openButton = (kanji: KanjiDetails) => (
+    <FilledButton label={`Open ${kanji.literal}`} variant="outline" size="small" onPress={() => open(kanji.literal)} />
+  );
+
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <SheetTitle>{`${left.literal} vs ${right.literal}`}</SheetTitle>
-      <View style={styles.columns}>
-        {[left, right].map((kanji, index) => {
-          const own = index === 0 ? leftParts : rightParts;
-          const other = index === 0 ? rightParts : leftParts;
-          const unique = own.filter((p) => !other.includes(p));
-          return (
+    <ScrollView style={{ backgroundColor: colors.surface }} contentContainerStyle={styles.content}>
+      <SheetTitle>{`${pair[0].literal} vs ${pair[1].literal}`}</SheetTitle>
+      {stacked ? (
+        ([0, 1] as const).map((side) => (
+          <View key={pair[side].id} style={styles.stack}>
+            {glyph(pair[side])}
+            {rows.map((row) => (
+              <View key={row.label} style={[styles.fact, { borderTopColor: colors.border }]}>
+                <Text style={[styles.label, { color: colors.textSecondary }]}>{row.label}</Text>
+                {value(row, side)}
+              </View>
+            ))}
+            {openButton(pair[side])}
+          </View>
+        ))
+      ) : (
+        <View>
+          <View style={styles.pair}>
+            {pair.map((kanji) => (
+              <View key={kanji.id} style={styles.side}>
+                {glyph(kanji)}
+              </View>
+            ))}
+          </View>
+          {rows.map((row) => (
             <View
-              key={kanji.id}
-              style={[styles.column, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              key={row.label}
+              style={[styles.fact, { borderTopColor: colors.border }]}
+              accessible
+              accessibilityLabel={`${row.label}: ${pair[0].literal} ${row.values[0]}, ${pair[1].literal} ${row.values[1]}`}
             >
-              <KanjiGlyph strokePaths={kanji.strokePaths} size={140} />
-              <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2}>
-                {kanji.meanings.slice(0, 2).join(', ')}
-              </Text>
-              <Fact label="On (C)" value={kanji.onyomi.slice(0, 2).join('、') || '—'} />
-              <Fact label="Kun (J)" value={kanji.kunyomi.slice(0, 2).join('、') || '—'} />
-              <Fact label="Strokes" value={String(kanji.strokeCount)} />
-              <Fact label="Radical" value={`${kanji.radical} ${kanji.radicalName}`} />
-              <Fact label="JLPT" value={kanji.jlpt ? `N${kanji.jlpt}` : '—'} />
-              {unique.length > 0 ? <Fact label="Only here" value={unique.join(' ')} emphasise /> : null}
-              <Pressable
-                onPress={() => open(kanji.literal)}
-                style={({ pressed }) => [styles.open, { borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 }]}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.openLabel, { color: colors.indigoText }]}>Open {kanji.literal}</Text>
-              </Pressable>
+              <Text style={[styles.label, { color: colors.textSecondary }]}>{row.label}</Text>
+              <View style={styles.pair}>
+                <View style={styles.side}>{value(row, 0)}</View>
+                <View style={styles.side}>{value(row, 1)}</View>
+              </View>
             </View>
-          );
-        })}
-      </View>
+          ))}
+          <View style={[styles.pair, styles.buttons]}>
+            {pair.map((kanji) => (
+              <View key={kanji.id} style={styles.side}>
+                {openButton(kanji)}
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
     </ScrollView>
   );
 }
 
-function Fact({ label, value, emphasise = false }: { label: string; value: string; emphasise?: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.fact}>
-      <Text style={[styles.factLabel, { color: colors.textSecondary }]}>{label}</Text>
-      <Text style={[styles.factValue, { color: emphasise ? colors.amberText : colors.text }]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
     padding: Spacing.md,
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.xl,
-    gap: Spacing.md,
+    gap: Spacing.lg,
   },
-  columns: {
-    flexDirection: 'row',
+  stack: {
     gap: Spacing.sm,
   },
-  column: {
-    flex: 1,
-    alignItems: 'center',
-    gap: Spacing.xs,
-    padding: Spacing.sm,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+  pair: {
+    flexDirection: 'row',
+    gap: Spacing.md,
   },
-  meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '500',
-    textAlign: 'center',
-    minHeight: 40,
+  side: {
+    flex: 1,
+  },
+  square: {
+    alignSelf: 'center',
+    padding: Spacing.sm,
+    borderRadius: Radius.sm,
   },
   fact: {
-    alignSelf: 'stretch',
-  },
-  factLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
-  factValue: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-  },
-  open: {
-    marginTop: Spacing.sm,
-    alignSelf: 'stretch',
-    alignItems: 'center',
     paddingVertical: Spacing.sm,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: Spacing.xs,
   },
-  openLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+  label: {
+    ...TextStyles.meta,
+  },
+  value: {
+    ...TextStyles.rowTitle,
+  },
+  japanese: {
+    fontFamily: Fonts.ui,
+    fontSize: Type.lg,
+  },
+  buttons: {
+    marginTop: Spacing.sm,
   },
 });

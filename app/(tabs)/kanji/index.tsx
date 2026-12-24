@@ -1,27 +1,40 @@
 import * as Haptics from 'expo-haptics';
-import { useFocusEffect, useRouter } from 'expo-router';
-import { ListFilter, Search, SquareCheck, X } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { ListFilter, X } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
+import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
 import { FilterSheet } from '@/components/FilterSheet';
-import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
+import { InfoButton } from '@/components/InfoButton';
+import { KanjiGridCard, useKanjiGridColumns } from '@/components/KanjiGridCard';
 import { KanjiProgress } from '@/components/KanjiProgress';
+import { ListRow } from '@/components/ListRow';
+import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
+import { SearchField } from '@/components/SearchField';
 import { SectionTitle } from '@/components/SectionTitle';
+import { ErrorView } from '@/components/StateView';
 import {
-  Fonts,
   IconSize,
   jlptColor,
-  jlptTextColor,
   leitnerColor,
-  leitnerTextColor,
   MaxScale,
   PRESSED_OPACITY,
   Radius,
   Spacing,
-  Type,
+  TextStyles,
 } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
@@ -40,6 +53,7 @@ import {
   KANJI_GRADES,
   LEITNER_BOXES,
   LEITNER_RANGE_SHORT,
+  LEITNER_RULE,
   gradeLabel,
   leitnerName,
   type BoxFilter,
@@ -145,11 +159,14 @@ export default function KanjiBrowserScreen() {
   const [listRevision, setListRevision] = useState(0);
   // Ignores responses from superseded requests (fast typing, filter changes).
   const requestId = useRef(0);
-  // The progress overview above the grid (JLPT rings, box ladder); reloads when boxes change here.
+  // The counts for "Your kanji" and its Progress sheet (JLPT rings, box ladder); reloads when boxes change here.
   const { stats } = useDashboardStats(progressRevision);
   const [troubleCount, setTroubleCount] = useState(0);
   const gridRef = useRef<FlatList<KanjiSummary>>(null);
   const overviewHeight = useRef(0);
+  const [progressOpen, setProgressOpen] = useState(false);
+  const columns = useKanjiGridColumns();
+  const { fontScale } = useWindowDimensions();
 
   const isSearching = search.trim().length > 0;
 
@@ -285,10 +302,10 @@ export default function KanjiBrowserScreen() {
         onPress={selection ? toggleSelected : openKanji}
         onLongPress={selection ? undefined : startSelecting}
         selected={selection ? selection.has(item.id) : undefined}
-        showLevel={filters.jlpt === 'all'}
+        columns={columns}
       />
     ),
-    [selection, filters.jlpt, toggleSelected, openKanji, startSelecting],
+    [selection, columns, toggleSelected, openKanji, startSelecting],
   );
 
   const addSelectionTo = async (listId: number, name: string) => {
@@ -357,8 +374,9 @@ export default function KanjiBrowserScreen() {
     );
   };
 
-  // A ring or a step filters the grid and scrolls it up to just under the overview.
+  // A ring or a bar filters the grid, closes the sheet and scrolls the grid up to its heading.
   const showFiltered = (key: 'jlpt' | 'box', value: JlptLevel | LeitnerBox) => {
+    setProgressOpen(false);
     setFilter(key, value);
     gridRef.current?.scrollToOffset({ offset: overviewHeight.current, animated: true });
   };
@@ -372,138 +390,170 @@ export default function KanjiBrowserScreen() {
       : key === 'box' && (typeof value === 'number' || value === 'new')
         ? leitnerColor(value === 'new' ? null : (value as 1 | 2 | 3 | 4 | 5), isDark)
         : undefined;
-  // The same colours as text shades, for the labels (the accents are for borders and icons).
-  const textColorFor = (key: FilterKey, value: string | number) =>
-    key === 'jlpt' && typeof value === 'number'
-      ? jlptTextColor(value as 1 | 2 | 3 | 4 | 5, isDark)
-      : key === 'box' && (typeof value === 'number' || value === 'new')
-        ? leitnerTextColor(value === 'new' ? null : (value as 1 | 2 | 3 | 4 | 5), isDark)
-        : colors.indigoText;
+
+  const started = stats ? stats.totalKanji - stats.newCount : 0;
+  const progressText = stats ? `${started.toLocaleString()} of ${stats.totalKanji.toLocaleString()} started` : '';
+  // Large text: the count goes under "Progress" rather than squeezing it.
+  const largeText = fontScale > 1.3;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Search color={colors.textSecondary} size={IconSize.md} />
-        <TextInput
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <HeaderAction
+              label={selection ? 'Cancel' : 'Select'}
+              accessibilityLabel={selection ? 'Cancel selection' : 'Select kanji'}
+              onPress={() => setSelection(selection ? null : new Set())}
+            />
+          ),
+        }}
+      />
+      <View style={styles.searchRow}>
+        <SearchField
           value={search}
           onChangeText={setSearch}
-          placeholder="漢字, reading, romaji or meaning"
-          placeholderTextColor={colors.textSecondary}
-          style={[styles.searchInput, { color: colors.text }]}
-          autoCapitalize="none"
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-          returnKeyType="search"
-          accessibilityLabel="Search kanji"
+          placeholder="Japanese, reading or meaning"
+          label="Search kanji"
+          style={styles.search}
         />
-      </View>
-
-      <View style={styles.toolbar}>
-        <ToolbarButton
-          icon={<ListFilter color={activeFilters.length > 0 ? colors.onSolid : colors.indigo} size={IconSize.sm} />}
-          label={activeFilters.length > 0 ? `Filter · ${activeFilters.length}` : 'Filter'}
-          filled={activeFilters.length > 0}
+        <Pressable
           onPress={() => setFiltersOpen(true)}
-        />
-        <View style={styles.toolbarSpacer} />
-        <ToolbarButton
-          icon={selection ? null : <SquareCheck color={colors.indigo} size={IconSize.sm} />}
-          label={selection ? 'Cancel' : 'Select'}
-          filled={selection !== null}
-          onPress={() => setSelection(selection ? null : new Set())}
-        />
+          accessibilityRole="button"
+          accessibilityLabel={activeFilters.length > 0 ? `Filter, ${activeFilters.length} on` : 'Filter'}
+          style={({ pressed }) => [
+            styles.filter,
+            activeFilters.length > 0 && { backgroundColor: colors.indigoSoft },
+            pressed && styles.pressed,
+          ]}
+        >
+          <ListFilter color={colors.indigo} size={IconSize.lg} />
+          {activeFilters.length > 0 ? (
+            <Text style={[styles.filterCount, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
+              {activeFilters.length}
+            </Text>
+          ) : null}
+        </Pressable>
       </View>
 
       {activeFilters.length > 0 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.activeBar}
           contentContainerStyle={styles.activeFilters}
           keyboardShouldPersistTaps="handled"
         >
-          {activeFilters.map((key) => {
-            const accent = colorFor(key)(filters[key]) ?? colors.indigo;
-            return (
-              <Pressable
-                key={key}
-                onPress={() => setFilter(key, 'all')}
-                accessibilityRole="button"
-                accessibilityLabel={`Remove filter ${sheets[key].title}: ${sheets[key].short}`}
-                style={[styles.activeChip, { borderColor: accent }]}
-              >
-                <Text style={[styles.activeChipLabel, { color: textColorFor(key, filters[key]) }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
-                  {sheets[key].short}
-                </Text>
-                <X color={accent} size={IconSize.sm} />
-              </Pressable>
-            );
-          })}
-          <Pressable onPress={resetFilters} hitSlop={8} accessibilityRole="button" style={styles.clearAll}>
-            <Text style={[styles.clearAllLabel, { color: colors.textSecondary }]}>Clear all</Text>
+          {activeFilters.map((key) => (
+            <Pressable
+              key={key}
+              onPress={() => setFilter(key, 'all')}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove filter ${sheets[key].title}: ${sheets[key].short}`}
+              style={({ pressed }) => [styles.activeFilter, pressed && styles.pressed]}
+            >
+              <Text style={[styles.activeLabel, { color: colors.text }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
+                {sheets[key].short}
+              </Text>
+              <X color={colors.textSecondary} size={IconSize.sm} />
+            </Pressable>
+          ))}
+          <Pressable
+            onPress={resetFilters}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.activeFilter, pressed && styles.pressed]}
+          >
+            <Text style={[styles.activeLabel, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
+              Clear all
+            </Text>
           </Pressable>
         </ScrollView>
       ) : null}
 
-      {error ? <Text style={[styles.message, { color: colors.vermilionText }]}>{error}</Text> : null}
-
-      <FlatList
-        ref={gridRef}
-        data={items}
-        numColumns={KANJI_GRID_COLUMNS}
-        keyExtractor={(item) => String(item.id)}
-        renderItem={renderItem}
-        extraData={selection}
-        contentContainerStyle={[styles.grid, selection && styles.gridSelecting]}
-        onEndReached={loadMore}
-        onEndReachedThreshold={0.6}
-        initialNumToRender={24}
-        maxToRenderPerBatch={30}
-        windowSize={7}
-        removeClippedSubviews
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={
-          stats && !isSearching ? (
-            <>
-              <View
-                onLayout={(event) => {
-                  overviewHeight.current = event.nativeEvent.layout.height;
-                }}
-              >
-                <KanjiProgress
-                  stats={stats}
-                  onPressLevel={(level) => showFiltered('jlpt', level)}
-                  onPressBox={(box) => showFiltered('box', box)}
-                  troubleCount={troubleCount}
-                  onPressTrouble={() => router.push('/kanji/trouble')}
-                />
-              </View>
-              {/* Where the grid starts; a ring or a bar scrolls here. */}
-              <View style={styles.gridHeading}>
-                <SectionTitle>{activeFilters.length > 0 ? 'Matching kanji' : 'All kanji'}</SectionTitle>
-                {activeFilters.length === 0 ? (
-                  <Text style={[styles.gridCount, { color: colors.textSecondary }]}>
-                    {stats.totalKanji.toLocaleString()}
-                  </Text>
+      {error ? (
+        <ErrorView
+          text={error}
+          onRetry={() => {
+            setError(null);
+            setListRevision((r) => r + 1);
+          }}
+        />
+      ) : (
+        <FlatList
+          // A new column count needs a new list.
+          key={columns}
+          ref={gridRef}
+          data={items}
+          numColumns={columns}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={renderItem}
+          extraData={selection}
+          contentContainerStyle={styles.grid}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.6}
+          initialNumToRender={24}
+          maxToRenderPerBatch={30}
+          windowSize={7}
+          removeClippedSubviews
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            stats && !isSearching ? (
+              <>
+                <View
+                  style={styles.yours}
+                  onLayout={(event) => {
+                    overviewHeight.current = event.nativeEvent.layout.height;
+                  }}
+                >
+                  <SectionTitle>Your kanji</SectionTitle>
+                  <ListRow
+                    title="Progress"
+                    detail={largeText ? progressText : undefined}
+                    value={largeText ? undefined : progressText}
+                    onPress={() => setProgressOpen(true)}
+                    last={troubleCount === 0}
+                  />
+                  {troubleCount > 0 ? (
+                    <ListRow
+                      title="Tricky kanji"
+                      detail={largeText ? `${troubleCount} to revisit` : undefined}
+                      value={largeText ? undefined : `${troubleCount} to revisit`}
+                      onPress={() => router.push('/kanji/trouble')}
+                      last
+                    />
+                  ) : null}
+                </View>
+                {/* Where the grid starts; a ring or a bar scrolls here. */}
+                <View style={styles.gridHeading}>
+                  <SectionTitle>{activeFilters.length > 0 ? 'Matching kanji' : 'All kanji'}</SectionTitle>
+                  {activeFilters.length === 0 ? (
+                    <Text style={[styles.gridCount, { color: colors.textSecondary }]}>
+                      {stats.totalKanji.toLocaleString()}
+                    </Text>
+                  ) : null}
+                </View>
+              </>
+            ) : undefined
+          }
+          ListEmptyComponent={
+            loading ? undefined : (
+              <View style={styles.none}>
+                <Text style={[styles.message, { color: colors.textSecondary }]}>No kanji match.</Text>
+                {activeFilters.length > 0 ? (
+                  <FilledButton label="Clear filters" variant="outline" onPress={resetFilters} />
                 ) : null}
               </View>
-            </>
-          ) : undefined
-        }
-        ListEmptyComponent={
-          loading ? undefined : (
-            <Text style={[styles.message, { color: colors.textSecondary }]}>
-              {isSearching ? 'No kanji match this search and these filters.' : 'No kanji match these filters.'}
-            </Text>
-          )
-        }
-        ListFooterComponent={loading ? <ActivityIndicator style={styles.footer} color={colors.indigo} /> : undefined}
-      />
+            )
+          }
+          ListFooterComponent={loading ? <ActivityIndicator style={styles.footer} color={colors.indigo} /> : undefined}
+        />
+      )}
 
       {selection ? (
-        <View style={[styles.selectionBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-          <Text style={[styles.selectionCount, { color: colors.text }]}>
-            {selection.size === 0 ? 'Tap kanji to select them' : `${selection.size} selected`}
+        <View style={[styles.selectionBar, { borderTopColor: colors.border }]}>
+          <Text style={[styles.selectionCount, { color: colors.text }]} accessibilityLiveRegion="polite">
+            {selection.size === 0 ? 'None selected' : `${selection.size} selected`}
           </Text>
           <FilledButton
             label="Set box"
@@ -520,6 +570,23 @@ export default function KanjiBrowserScreen() {
           />
         </View>
       ) : null}
+
+      <BottomSheet
+        visible={progressOpen}
+        title="Progress"
+        onClose={() => setProgressOpen(false)}
+        headerAction={<InfoButton title="Writing boxes" text={LEITNER_RULE} />}
+      >
+        <ScrollView contentContainerStyle={styles.sheetBody}>
+          {stats ? (
+            <KanjiProgress
+              stats={stats}
+              onPressLevel={(level) => showFiltered('jlpt', level)}
+              onPressBox={(box) => showFiltered('box', box)}
+            />
+          ) : null}
+        </ScrollView>
+      </BottomSheet>
 
       <OptionSheet<string>
         visible={pickingBox}
@@ -560,154 +627,106 @@ export default function KanjiBrowserScreen() {
   );
 }
 
-/** A soft pill in the browser's toolbar (Filter, Select, Lists); filled when active. */
-function ToolbarButton({
-  icon,
-  label,
-  filled = false,
-  onPress,
-}: {
-  icon: ReactNode;
-  label: string;
-  filled?: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [
-        styles.toolbarButton,
-        {
-          backgroundColor: filled ? colors.indigo : colors.indigoSoft,
-          borderColor: colors.indigo,
-          opacity: pressed ? PRESSED_OPACITY : 1,
-        },
-      ]}
-    >
-      {icon}
-      <Text style={[styles.toolbarLabel, { color: filled ? colors.onSolid : colors.indigoText }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  searchBox: {
+  searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    marginHorizontal: Spacing.md,
-    marginTop: Spacing.sm,
     paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.ms,
+  },
+  search: {
+    flex: 1,
+  },
+  filter: {
+    minWidth: 48,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  searchInput: {
-    flex: 1,
-    paddingVertical: Spacing.sm + 2,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-  },
-  toolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm + 2,
-    paddingBottom: Spacing.xs,
-  },
-  toolbarSpacer: {
-    flex: 1,
-  },
-  toolbarButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: Spacing.md - 4,
-    paddingVertical: 7,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  toolbarLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+  filterCount: {
+    ...TextStyles.meta,
     fontWeight: '600',
+  },
+  pressed: {
+    opacity: PRESSED_OPACITY,
+  },
+  // A horizontal ScrollView would otherwise take the free height, or be squeezed by the grid.
+  activeBar: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   activeFilters: {
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.md,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs + 2,
   },
-  activeChip: {
+  activeFilter: {
+    minHeight: 44,
+    minWidth: 44,
+    maxWidth: 220,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
-    maxWidth: 180,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
   },
-  activeChipLabel: {
+  activeLabel: {
     flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '600',
+    ...TextStyles.rowDetail,
   },
-  clearAll: {
-    paddingHorizontal: Spacing.xs,
-  },
-  clearAllLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-  },
+  // The cells add 4, so the tiles sit on the page's 16 pt margin.
   grid: {
     paddingHorizontal: Spacing.md - Spacing.xs,
     paddingBottom: Spacing.xl,
+  },
+  yours: {
+    paddingHorizontal: Spacing.xs,
+    paddingBottom: Spacing.lg,
   },
   gridHeading: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.xs,
-    paddingBottom: Spacing.sm,
+    paddingBottom: Spacing.xs,
   },
   gridCount: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.meta,
     fontVariant: ['tabular-nums'],
   },
-  gridSelecting: {
-    paddingBottom: 96,
-  },
   selectionBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
+    paddingVertical: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   selectionCount: {
-    flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    flexGrow: 1,
+    ...TextStyles.rowTitle,
+  },
+  none: {
+    alignItems: 'center',
+    gap: Spacing.sm,
+    padding: Spacing.lg,
   },
   message: {
-    padding: Spacing.lg,
+    ...TextStyles.body,
     textAlign: 'center',
-    fontFamily: Fonts.latin,
   },
   footer: {
     paddingVertical: Spacing.lg,
+  },
+  sheetBody: {
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.md,
   },
 });

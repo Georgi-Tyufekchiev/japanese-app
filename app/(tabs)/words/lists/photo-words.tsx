@@ -2,17 +2,16 @@ import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronDown, ChevronRight, ChevronUp, Circle, CircleCheck } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
-import { InfoButton } from '@/components/InfoButton';
+import { CountHeading, FlowError, FlowList, FlowResult, FlowTitle } from '@/components/ImportFlow';
 import { OptionSheet } from '@/components/OptionSheet';
 import { PhotoTextButton } from '@/components/PhotoTextButton';
-import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
-import { SheetTitle } from '@/components/SheetTitle';
+import { TextField } from '@/components/TextField';
 import { WordHeadword } from '@/components/WordHeadword';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addPhotoWords,
@@ -37,7 +36,8 @@ const plural = (count: number, one: string, many = `${one}s`) => `${count} ${cou
  * Words from a photo: a screenshot of a lesson's word table is read on the device, its words are matched to the
  * dictionary, and the ones ticked go into My words or a list, each with its example line from the photo kept as a
  * saved line. Opened from Lists, a list's page (that list chosen) and My words (My words chosen); only in the
- * installed app, where the text can be read.
+ * installed app, where the text can be read. The preview is in counted parts (words of the table, of its sentences,
+ * those there already, lines with nothing found); the result is said once the words are written.
  */
 export default function PhotoWordsSheet() {
   // From a lesson page (`lesson`, `listName`): the lesson's list is the default destination (a new one when it
@@ -59,6 +59,8 @@ export default function PhotoWordsSheet() {
   const [showLineWords, setShowLineWords] = useState(false);
   // What is already in the destination, for the words found.
   const [already, setAlready] = useState<Set<number>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [written, setWritten] = useState<{ headline: string; facts: string[] } | null>(null);
   // The learner's own ticks; a word without one takes its default (see `defaultTicked`).
   const [ticks, setTicks] = useState<Map<number, boolean>>(new Map());
 
@@ -127,6 +129,7 @@ export default function PhotoWordsSheet() {
 
   const read = async (lines: string[]) => {
     setBusy(true);
+    setError(null);
     try {
       const result = await findPhotoWords(lines);
       setTicks(new Map());
@@ -134,7 +137,7 @@ export default function PhotoWordsSheet() {
       setShowLineWords(false);
       setFound(result);
     } catch (e) {
-      Alert.alert('Could not match the words', e instanceof Error ? e.message : String(e));
+      setError(`Couldn’t match the words: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setBusy(false);
     }
@@ -147,6 +150,7 @@ export default function PhotoWordsSheet() {
   const add = async () => {
     if (!ready) return;
     setBusy(true);
+    setError(null);
     try {
       const result = await addPhotoWords(
         destination,
@@ -163,17 +167,17 @@ export default function PhotoWordsSheet() {
           // The words are in; the link can be made again from the lesson page.
         }
       }
-      const details = [
-        result.already > 0 ? `${plural(result.already, 'was', 'were')} there already.` : null,
-        result.examples > 0 ? `${plural(result.examples, 'example line')} kept with ${result.examples === 1 ? 'its word' : 'their words'}.` : null,
-      ].filter(Boolean);
-      Alert.alert(
-        result.added > 0 ? `${plural(result.added, 'word')} added to ${destinationName}` : `Already in ${destinationName}`,
-        details.join('\n') || undefined,
-        [{ text: 'OK', onPress: () => router.back() }],
-      );
+      setWritten({
+        headline: result.added > 0 ? `${plural(result.added, 'word')} added to ${destinationName}` : `Already in ${destinationName}`,
+        facts: [
+          ...(result.already > 0 ? [`${plural(result.already, 'was', 'were')} there already`] : []),
+          ...(result.examples > 0
+            ? [`${plural(result.examples, 'example line')} kept with ${result.examples === 1 ? 'its word' : 'their words'}`]
+            : []),
+        ],
+      });
     } catch (e) {
-      Alert.alert('Could not add the words', e instanceof Error ? e.message : String(e));
+      setError(`Couldn’t add the words: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setBusy(false);
     }
@@ -185,12 +189,18 @@ export default function PhotoWordsSheet() {
     { value: 'new' as Choice, label: 'New list…' },
   ];
 
-  const cells = found?.words.filter((w) => w.from === 'cell') ?? [];
-  const inLines = found?.words.filter((w) => w.from === 'line') ?? [];
+  if (written) {
+    return <FlowResult headline={written.headline} facts={written.facts} primary={{ label: 'Done', onPress: () => router.back() }} />;
+  }
+
+  // The words the destination holds are a part of their own; they can still be ticked, to keep an example with them.
+  const there = found?.words.filter((w) => already.has(w.word.id)) ?? [];
+  const cells = found?.words.filter((w) => w.from === 'cell' && !already.has(w.word.id)) ?? [];
+  const inLines = found?.words.filter((w) => w.from === 'line' && !already.has(w.word.id)) ?? [];
 
   const renderWord = (w: PhotoWord) => {
     const checked = isTicked(w);
-    const there = already.has(w.word.id);
+    const held = already.has(w.word.id);
     const shown = displayForm(w.word);
     // Under the headword: the reading, or the kanji spelling when the word is usually written in kana.
     const sub = usuallyKana(w.word.senses) ? (w.word.word !== w.word.reading ? w.word.word : null) : w.word.reading;
@@ -200,107 +210,96 @@ export default function PhotoWordsSheet() {
         onPress={() => toggle(w)}
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
-        accessibilityLabel={`${shown}, ${w.word.reading}, ${w.word.meaning}${there ? ', already there' : ''}`}
+        accessibilityLabel={`${shown}, ${w.word.reading}, ${w.word.meaning}${held ? ', already there' : ''}`}
         style={({ pressed }) => [styles.row, { borderBottomColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
       >
+        <View style={styles.body}>
+          <WordHeadword word={w.word} style={styles.headword} />
+          {sub ? <Text style={[styles.sub, { color: colors.textSecondary }]}>{sub}</Text> : null}
+          <Text style={[styles.meaning, { color: colors.textSecondary }]}>{w.word.meaning}</Text>
+          {examples && w.example ? (
+            <Text style={[styles.example, { color: colors.textSecondary }]}>{w.example.text}</Text>
+          ) : null}
+        </View>
         {checked ? (
           <CircleCheck color={colors.indigo} fill={colors.indigoSoft} size={IconSize.lg} />
         ) : (
           <Circle color={colors.textSecondary} size={IconSize.lg} />
         )}
-        <View style={styles.headword}>
-          <WordHeadword word={w.word} fit />
-          {sub ? (
-            <Text style={[styles.sub, { color: colors.textSecondary }]} numberOfLines={1}>
-              {sub}
-            </Text>
-          ) : null}
-        </View>
-        <View style={styles.body}>
-          <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={2}>
-            {w.word.meaning}
-          </Text>
-          {there ? <Text style={[styles.note, { color: colors.sageText }]}>Already there</Text> : null}
-          {examples && w.example ? (
-            <Text style={[styles.example, { color: colors.textSecondary }]} numberOfLines={2}>
-              {w.example.text}
-            </Text>
-          ) : null}
-        </View>
       </Pressable>
     );
   };
 
-  return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.top}>
-        <View style={styles.titleRow}>
-          <SheetTitle>Words from a photo</SheetTitle>
-          <View style={styles.titleInfo}>
-            <InfoButton
-              title="Words from a photo"
-              text="Choose a screenshot or photo of a word table from your lessons. Its Japanese is read on this phone and each word matched to the dictionary; translations are skipped. A sentence that uses a word can be kept with it."
-            />
-          </View>
-        </View>
-        <PhotoTextButton
-          label={found ? 'Choose another photo' : 'Choose a photo'}
-          variant={found ? 'outline' : 'filled'}
-          onText={(lines) => void read(lines)}
-        />
-        {busy ? <ActivityIndicator color={colors.indigo} /> : null}
-        {found ? (
-          <Text style={[styles.summary, { color: colors.text }]}>
-            {found.words.length === 0 ? 'No dictionary words found' : `${plural(found.words.length, 'word')} found`}
-            {found.englishLines > 0 ? (
-              <Text style={[styles.summaryNote, { color: colors.textSecondary }]}>
-                {` · ${plural(found.englishLines, 'line')} not in Japanese skipped`}
-              </Text>
-            ) : null}
-          </Text>
-        ) : null}
-      </View>
+  const part = (key: string, title: string, rows: PhotoWord[]) =>
+    rows.length === 0 ? [] : [<CountHeading key={key} title={title} count={rows.length} />, ...rows.map(renderWord)];
 
-      {found ? (
-        <>
-          {found.words.length > 0 ? (
-            <Section>
+  return (
+    <>
+      <FlowList
+        blocks={[
+          <FlowTitle
+            key="title"
+            title="Words from a photo"
+            info={{
+              title: 'Words from a photo',
+              text: 'Choose a screenshot or photo of a word table from your lessons. Its Japanese is read on this phone and each word matched to the dictionary; translations are skipped. A sentence that uses a word can be kept with it.',
+            }}
+          />,
+          <PhotoTextButton
+            key="choose"
+            label={found ? 'Choose another photo' : 'Choose a photo'}
+            variant={found ? 'outline' : 'filled'}
+            onText={(lines) => void read(lines)}
+          />,
+          busy && !found ? <ActivityIndicator key="spinner" color={colors.indigo} style={styles.gap} /> : null,
+          error && !found ? <FlowError key="readError" text={error} /> : null,
+          found ? (
+            <View key="summary" style={styles.summary}>
+              <Text style={[styles.summaryText, { color: colors.text }]}>
+                {found.words.length === 0 ? 'No dictionary words found' : `${plural(found.words.length, 'word')} found`}
+              </Text>
+              {found.englishLines > 0 ? (
+                <Text style={[styles.meaning, { color: colors.textSecondary }]}>
+                  {`${plural(found.englishLines, 'line')} not in Japanese skipped`}
+                </Text>
+              ) : null}
+            </View>
+          ) : null,
+          found && found.words.length > 0 ? (
+            <View key="destination" style={styles.destination}>
               <SettingRow
                 name="Add to"
                 onPress={() => setPicking(true)}
                 accessibilityLabel={`Add to: ${choice === 'new' ? 'new list' : destinationName}`}
               >
                 <View style={styles.choice}>
-                  <Text style={[styles.choiceLabel, { color: colors.indigoText }]} numberOfLines={1}>
+                  <Text style={[styles.choiceLabel, { color: colors.indigoText }]}>
                     {choice === 'mine' ? 'My words' : choice === 'new' ? 'New list' : (listName ?? '')}
                   </Text>
-                  <ChevronRight color={colors.textSecondary} size={IconSize.md} />
+                  <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
                 </View>
               </SettingRow>
               {choice === 'new' ? (
-                <TextInput
+                <TextField
                   value={newName}
                   onChangeText={setNewName}
                   placeholder="New list name"
-                  placeholderTextColor={colors.textSecondary}
                   autoCorrect={false}
                   returnKeyType="done"
-                  style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-                  accessibilityLabel="New list name"
+                  label="New list name"
                 />
               ) : null}
               {withExample ? (
-                <SettingRow
-                  name="Keep the examples"
-                  note="Saved with the word as a line"
-                >
-                  <Switch value={examples} onValueChange={setExamples} trackColor={{ true: colors.indigo }} />
+                <SettingRow name="Keep the examples" note="Saved with the word as a line">
+                  <Switch
+                    value={examples}
+                    onValueChange={setExamples}
+                    trackColor={{ true: colors.indigo }}
+                    accessibilityLabel="Keep the examples"
+                  />
                 </SettingRow>
               ) : null}
+              {error ? <FlowError text={error} /> : null}
               <FilledButton
                 label={
                   busy
@@ -312,59 +311,45 @@ export default function PhotoWordsSheet() {
                 onPress={() => void add()}
                 disabled={busy || !ready}
               />
-            </Section>
-          ) : null}
-
-          {cells.length > 0 ? (
-            <Section title={hasCells && inLines.length > 0 ? `On the table · ${cells.length}` : undefined}>
-              <View>{cells.map(renderWord)}</View>
-            </Section>
-          ) : null}
-
-          {inLines.length > 0 && !hasCells ? (
-            <Section>
-              <View>{inLines.map(renderWord)}</View>
-            </Section>
-          ) : null}
-
-          {inLines.length > 0 && hasCells ? (
-            <Section>
-              <Pressable
-                onPress={() => setShowLineWords((shown) => !shown)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showLineWords }}
-                hitSlop={8}
-                style={({ pressed }) => [styles.toggle, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-              >
-                <Text style={[styles.toggleLabel, { color: colors.indigoText }]}>
-                  {`Also in the example sentences · ${inLines.length}`}
-                </Text>
-                {showLineWords ? (
-                  <ChevronUp color={colors.indigoText} size={IconSize.sm} />
-                ) : (
-                  <ChevronDown color={colors.indigoText} size={IconSize.sm} />
-                )}
-              </Pressable>
-              {showLineWords ? (
-                <>
-                  <View>{inLines.map(renderWord)}</View>
-                </>
-              ) : null}
-            </Section>
-          ) : null}
-
-          {found.missed.length > 0 ? (
-            <Section title={`Nothing found in · ${found.missed.length}`}>
-              {found.missed.map((line, i) => (
-                <Text key={`${i}:${line}`} style={[styles.missed, { color: colors.textSecondary }]}>
-                  {line}
-                </Text>
-              ))}
-            </Section>
-          ) : null}
-        </>
-      ) : null}
-
+            </View>
+          ) : null,
+          ...part('cells', hasCells ? 'On the table' : 'Words', cells),
+          ...(hasCells
+            ? inLines.length === 0
+              ? []
+              : [
+                  <Pressable
+                    key="toggle"
+                    onPress={() => setShowLineWords((shown) => !shown)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: showLineWords }}
+                    style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
+                  >
+                    <Text style={[styles.toggleLabel, { color: colors.text }]}>
+                      {`Also in the example sentences · ${inLines.length}`}
+                    </Text>
+                    {showLineWords ? (
+                      <ChevronUp color={colors.textSecondary} size={IconSize.sm} />
+                    ) : (
+                      <ChevronDown color={colors.textSecondary} size={IconSize.sm} />
+                    )}
+                  </Pressable>,
+                  ...(showLineWords ? inLines.map(renderWord) : []),
+                ]
+            : part('lines', 'Words', inLines)),
+          ...part('there', 'Already there', there),
+          ...(found && found.missed.length > 0
+            ? [
+                <CountHeading key="missed" title="Nothing found in" count={found.missed.length} />,
+                ...found.missed.map((line, i) => (
+                  <Text key={`missed:${i}:${line}`} style={[styles.missed, { color: colors.textSecondary }]}>
+                    {line}
+                  </Text>
+                )),
+              ]
+            : []),
+        ]}
+      />
       <OptionSheet<Choice>
         visible={picking}
         title="Add the words to"
@@ -373,39 +358,24 @@ export default function PhotoWordsSheet() {
         onSelect={setChoice}
         onClose={() => setPicking(false)}
       />
-    </ScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.md,
-    paddingTop: Spacing.lg,
-    gap: Spacing.xl,
-    paddingBottom: Spacing.xl,
-  },
-  top: {
-    gap: Spacing.md,
-  },
-  titleRow: {
-    justifyContent: 'center',
-  },
-  titleInfo: {
-    position: 'absolute',
-    right: 0,
-  },
-  hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 19,
+  gap: {
+    paddingTop: Spacing.md,
   },
   summary: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+    paddingTop: Spacing.md,
+    gap: 2,
   },
-  summaryNote: {
-    fontWeight: '400',
+  summaryText: {
+    ...TextStyles.sectionTitle,
+  },
+  destination: {
+    paddingTop: Spacing.sm,
+    gap: Spacing.ms,
   },
   choice: {
     flexDirection: 'row',
@@ -415,63 +385,55 @@ const styles = StyleSheet.create({
   },
   choiceLabel: {
     fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    fontSize: Type.body,
     flexShrink: 1,
-  },
-  input: {
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    textAlign: 'right',
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    minHeight: 44,
-    paddingVertical: Spacing.sm + 4,
-    paddingHorizontal: Spacing.xs,
+    minHeight: 72,
+    paddingVertical: Spacing.ms,
     borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headword: {
-    width: 104,
-  },
-  sub: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
   },
   body: {
     flex: 1,
     gap: 2,
   },
-  meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+  headword: {
+    ...TextStyles.jpRow,
   },
-  note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
-  },
-  example: {
+  sub: {
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
+  },
+  meaning: {
+    ...TextStyles.rowDetail,
+  },
+  example: {
+    fontFamily: Fonts.kanji,
+    fontSize: Type.md,
+    lineHeight: 24,
   },
   toggle: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
-    minHeight: 44,
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    minHeight: 52,
+    marginTop: Spacing.md,
   },
   toggleLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+    ...TextStyles.sectionTitle,
+    flex: 1,
+  },
+  pressed: {
+    opacity: PRESSED_OPACITY,
   },
   missed: {
     fontFamily: Fonts.ui,
-    fontSize: Type.sm,
+    fontSize: Type.md,
+    lineHeight: 24,
   },
 });

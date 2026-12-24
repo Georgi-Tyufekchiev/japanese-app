@@ -1,9 +1,15 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { withNa } from '@/components/RubyWord';
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { RubyWord } from '@/components/RubyWord';
+import { Fonts, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import type { RelatedWord, WordMeaning, WordRelationSummary } from '@/types/kanji';
+import type { FuriganaSegment, RelatedWord, WordMeaning, WordRelationSummary } from '@/types/kanji';
+
+/** A related word with its reading over it; kana words need none. */
+function ruby(word: RelatedWord): FuriganaSegment[] {
+  const annotated = word.reading !== word.word && /\p{Script=Han}/u.test(word.word);
+  return [annotated ? { text: word.word, reading: word.reading } : { text: word.word }];
+}
 
 interface WordRelationsProps {
   meanings: WordMeaning[];
@@ -20,7 +26,7 @@ export function WordRelations({ meanings, onOpenWord }: WordRelationsProps) {
           key={index}
           style={[styles.meaning, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
         >
-          <Text style={[styles.gloss, { color: colors.textSecondary }]} numberOfLines={3}>
+          <Text style={[styles.gloss, { color: colors.textSecondary }]}>
             {meaning.gloss}
           </Text>
           {meaning.synonyms.length > 0 ? (
@@ -54,13 +60,10 @@ export function KanjiWordRelations({ entries, onOpenWord }: KanjiWordRelationsPr
             onPress={() => onOpenWord(entry.word)}
             accessibilityRole="button"
             accessibilityLabel={`${entry.word.word}, ${entry.word.reading}, ${entry.word.meaning}`}
-            style={({ pressed }) => [styles.entryWord, { opacity: pressed ? 0.5 : 1 }]}
+            style={({ pressed }) => [styles.entry, pressed && styles.pressed]}
           >
-            <Text style={[styles.entryText, { color: colors.text }]}>{withNa(entry.word.word, entry.word.conjugation)}</Text>
-            <Text style={[styles.entryMeaning, { color: colors.textSecondary }]} numberOfLines={1}>
-              {entry.word.reading !== entry.word.word ? `${entry.word.reading} · ` : ''}
-              {entry.word.meaning}
-            </Text>
+            <RubyWord segments={ruby(entry.word)} conjugation={entry.word.conjugation} fontSize={Type.xl} />
+            <Text style={[styles.entryMeaning, { color: colors.textSecondary }]}>{entry.word.meaning}</Text>
           </Pressable>
           {entry.antonyms.length > 0 ? (
             <RelationRow symbol="↔" label="Opposite" words={entry.antonyms} onOpenWord={onOpenWord} opposite />
@@ -91,22 +94,16 @@ function RelationRow({ symbol, label, words, onOpenWord, opposite = false }: Rel
       <Text style={[styles.symbol, { color: accent }]} accessibilityElementsHidden>
         {symbol}
       </Text>
-      <View style={styles.chips}>
+      <View style={styles.links}>
         {words.map((word) => (
           <Pressable
             key={word.id}
             onPress={() => onOpenWord(word)}
             accessibilityRole="button"
             accessibilityLabel={`${label}: ${word.word}, ${word.reading}, ${word.meaning}`}
-            style={({ pressed }) => [
-              styles.chip,
-              { borderColor: colors.border, backgroundColor: pressed ? colors.border : colors.surface },
-            ]}
+            style={({ pressed }) => [styles.link, pressed && styles.pressed]}
           >
-            <Text style={[styles.chipWord, { color: colors.text }]}>{withNa(word.word, word.conjugation)}</Text>
-            {word.reading !== word.word ? (
-              <Text style={[styles.chipReading, { color: colors.textSecondary }]}>{word.reading}</Text>
-            ) : null}
+            <RubyWord segments={ruby(word)} conjugation={word.conjugation} fontSize={Type.lg} />
           </Pressable>
         ))}
       </View>
@@ -119,59 +116,44 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   meaning: {
-    gap: Spacing.sm,
-    paddingTop: Spacing.xs,
+    gap: Spacing.xs,
+    paddingTop: Spacing.sm,
   },
   gloss: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 19,
-    fontStyle: 'italic',
+    ...TextStyles.rowDetail,
   },
-  entryWord: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: Spacing.sm,
-  },
-  entryText: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xl,
+  entry: {
+    minHeight: 44,
+    justifyContent: 'center',
+    gap: 2,
   },
   entryMeaning: {
-    flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
   },
   row: {
     flexDirection: 'row',
     gap: Spacing.sm,
   },
+  // Level with the words, under their line of readings.
   symbol: {
     width: 18,
     fontFamily: Fonts.latin,
     fontSize: Type.lg,
     fontWeight: '600',
-    paddingTop: Spacing.xs,
+    paddingTop: Spacing.md,
   },
-  chips: {
+  links: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.xs + 2,
+    columnGap: Spacing.lg,
   },
-  chip: {
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
+  link: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: 'flex-end',
   },
-  chipWord: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.lg,
-  },
-  chipReading: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
+  pressed: {
+    opacity: PRESSED_OPACITY,
   },
 });

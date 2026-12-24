@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, MaxScale, Spacing, Type } from '@/constants/theme';
+import { Fonts, MaxScale, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { ComponentNode, KanjiSummary } from '@/types/kanji';
 
@@ -73,7 +73,7 @@ function TreeNode({ node, depth, byLiteral, radicalName, onOpenKanji }: TreeNode
       </Text>
       <View style={styles.info}>
         {meaning ? (
-          <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={1}>
+          <Text style={[styles.meaning, { color: colors.text }]}>
             {meaning}
           </Text>
         ) : null}
@@ -91,7 +91,7 @@ function TreeNode({ node, depth, byLiteral, radicalName, onOpenKanji }: TreeNode
           onPress={() => onOpenKanji(node.element)}
           accessibilityRole="button"
           accessibilityLabel={`${node.element}, ${meaning ?? ''}, ${tags.join(', ')}`}
-          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+          style={({ pressed }) => ({ opacity: pressed ? PRESSED_OPACITY : 1 })}
         >
           {row}
         </Pressable>
@@ -117,6 +117,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+    minHeight: 44,
     paddingVertical: Spacing.xs,
   },
   connector: {
@@ -134,15 +135,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.rowTitle,
   },
   tags: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
+    ...TextStyles.meta,
   },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
   },
 });

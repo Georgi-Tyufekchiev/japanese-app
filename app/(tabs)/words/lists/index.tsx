@@ -1,14 +1,19 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { BookMarked, ChevronRight, FileUp, GraduationCap, ScanText, Star } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { BookMarked, FileUp, GraduationCap, ListPlus, Plus, Star } from 'lucide-react-native';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { listCount } from '@/components/AddToListSheet';
 import { InfoButton } from '@/components/InfoButton';
+import { ListName } from '@/components/ListName';
+import { ListRow } from '@/components/ListRow';
 import { ListSearchResults } from '@/components/ListSearchResults';
-import { OptionSheet } from '@/components/OptionSheet';
+import { HeaderAction } from '@/components/navigation/HeaderAction';
+import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { SearchField } from '@/components/SearchField';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { SectionTitle } from '@/components/SectionTitle';
+import { ErrorView, LoadingView } from '@/components/StateView';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addCoreLists,
@@ -19,31 +24,52 @@ import {
   getCourseLessons,
   getCustomLists,
   getGrammarSettings,
+  getListKnownCounts,
   type ListSearchResults as FoundInLists,
 } from '@/services/db';
 import { hasNativeInput } from '@/services/nativeInput';
 import { COURSE_PRESETS } from '@/utils/coursePresets';
+import { isCourseList } from '@/utils/listSections';
 import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
 
+interface Loaded {
+  lists: CustomList[];
+  known: Map<number, number>;
+  myWords: number;
+  /** The lesson the learner is at (Lessons tab), for the lesson page row. */
+  myLesson: number | null;
+  /** The names of the lists lesson pages are linked to. */
+  linked: string[];
+  /** Per course, the lessons whose page has words (the preset's or the notes'), for "Add course lists". */
+  courseLessons: Record<string, number[]>;
+}
+
+type AddAction = 'new' | 'import' | 'photo';
+
+const ADD_OPTIONS: Option<AddAction | ''>[] = [
+  { value: 'new', label: 'New list' },
+  { value: 'import', label: 'Import words', detail: 'Shirabe Jisho, TSV or CSV' },
+  // Reading text from a picture needs the installed app (modules/kanji-input).
+  ...(hasNativeInput ? [{ value: 'photo' as const, label: 'Words from a photo', detail: 'A word table from your lessons' }] : []),
+];
+
 /**
- * All custom lists, with My words on top: create a list, open one to see, rename or delete it, or search for a
- * word or kanji to see which lists (and My words) hold it.
+ * All custom lists: the learner's own (with My words first), then the course's. The header's + creates a list or brings
+ * words in; a search finds a word or kanji and says which lists (and My words) hold it.
  */
 export default function ListsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const [lists, setLists] = useState<CustomList[] | null>(null);
-  const [myWordsCount, setMyWordsCount] = useState<number | null>(null);
-  // The lesson the learner is at (Lessons tab), for the lesson page row.
-  const [myLesson, setMyLesson] = useState<number | null>(null);
+  const [data, setData] = useState<Loaded | null>(null);
+  const [error, setError] = useState<string | null>(null);
   // The search field above the lists: with text, the matches replace the lists.
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<FoundInLists | null>(null);
-  const [newName, setNewName] = useState('');
+  const [adding, setAdding] = useState(false);
   const [pickingCourse, setPickingCourse] = useState(false);
-  // Per course, the lessons whose page has words (the preset's or the notes'), for "Add course lists".
-  const [courseLessons, setCourseLessons] = useState<Record<string, number[]>>({});
-  // Bumped after adding course lists so the focus effect's loader runs again.
+  // What a sheet's choice does once the sheet has closed (a prompt opened before then gets no keyboard on iOS).
+  const pending = useRef<AddAction | null>(null);
+  // Bumped after adding course lists or a retry so the focus effect's loader runs again.
   const [revision, setRevision] = useState(0);
 
   // Reload on focus: renames, deletions and kanji added elsewhere change names and counts.
@@ -52,18 +78,26 @@ export default function ListsScreen() {
       let active = true;
       Promise.all([
         getCustomLists(),
+        getListKnownCounts(),
         countMyWords(),
         getGrammarSettings(),
         Promise.all(COURSE_PRESETS.map((p) => getCourseLessons(p))),
       ])
-        .then(([rows, mine, grammar, lessons]) => {
+        .then(([lists, known, myWords, grammar, lessons]) => {
           if (!active) return;
-          setLists(rows);
-          setMyWordsCount(mine);
-          setMyLesson(grammar.lesson);
-          setCourseLessons(Object.fromEntries(COURSE_PRESETS.map((p, i) => [p.id, lessons[i]])));
+          setError(null);
+          setData({
+            lists,
+            known,
+            myWords,
+            myLesson: grammar.lesson,
+            linked: Object.values(grammar.lessonLists ?? {}),
+            courseLessons: Object.fromEntries(COURSE_PRESETS.map((p, i) => [p.id, lessons[i]])),
+          });
         })
-        .catch((e: unknown) => Alert.alert('Could not load lists', e instanceof Error ? e.message : String(e)));
+        .catch((e: unknown) => {
+          if (active) setError(e instanceof Error ? e.message : String(e));
+        });
       return () => {
         active = false;
       };
@@ -84,13 +118,13 @@ export default function ListsScreen() {
     return () => {
       active = false;
     };
-  }, [query, searching, lists]);
+  }, [query, searching, data]);
 
   // One option per "up to lesson N" of each course ("Minna no Nihongo I · lessons 1–8", lessons with words on their
   // page), then the core vocabulary in steps of 500.
   const courseOptions = [
     ...COURSE_PRESETS.flatMap((preset) =>
-      [...(courseLessons[preset.id] ?? [])].reverse().map((lesson) => ({
+      [...(data?.courseLessons[preset.id] ?? [])].reverse().map((lesson) => ({
         value: `${preset.id}:${lesson}`,
         label: `${preset.title} · lessons 1–${lesson}`,
       })),
@@ -141,10 +175,10 @@ export default function ListsScreen() {
   const openKanji = (kanji: KanjiSummary) =>
     router.push({ pathname: '/kanji/[literal]', params: { literal: kanji.literal } }, { withAnchor: true });
 
-  const create = async () => {
-    const name = newName.trim();
+  const create = async (typed: string) => {
+    const name = typed.trim();
     if (!name) return;
-    const existing = lists?.find((list) => list.name.toLowerCase() === name.toLowerCase());
+    const existing = data?.lists.find((list) => list.name.toLowerCase() === name.toLowerCase());
     if (existing) {
       Alert.alert('List already exists', `You already have “${existing.name}”.`, [
         { text: 'Cancel', style: 'cancel' },
@@ -153,183 +187,151 @@ export default function ListsScreen() {
       return;
     }
     try {
-      const id = await createCustomList(name);
-      setNewName('');
-      openList(id);
+      openList(await createCustomList(name));
     } catch (e) {
       Alert.alert('Could not create list', e instanceof Error ? e.message : String(e));
     }
   };
 
-  return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.createLine}>
-        <View style={[styles.newRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-          <TextInput
-            value={newName}
-            onChangeText={setNewName}
-            placeholder="New list name"
-            placeholderTextColor={colors.textSecondary}
-            onSubmitEditing={() => void create()}
-            returnKeyType="done"
-            style={[styles.newInput, { color: colors.text }]}
-            accessibilityLabel="New list name"
-          />
-          <Pressable
-            onPress={() => void create()}
-            disabled={!newName.trim()}
-            hitSlop={8}
-            accessibilityRole="button"
-            style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? PRESSED_OPACITY : 1 })}
-          >
-            <Text style={[styles.createLabel, { color: colors.indigoText }]}>Create</Text>
-          </Pressable>
-        </View>
+  const newList = () =>
+    Alert.prompt('New list', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Create', onPress: (name?: string) => void create(name ?? '') },
+    ]);
+
+  const run = (action: AddAction) => {
+    if (action === 'new') newList();
+    else if (action === 'import') router.push('/words/lists/import');
+    else router.push('/words/lists/photo-words');
+  };
+
+  const header = (
+    <Stack.Screen
+      options={{ headerRight: () => <HeaderAction icon={Plus} onPress={() => setAdding(true)} accessibilityLabel="Add a list or words" /> }}
+    />
+  );
+
+  if (!data) {
+    return (
+      <>
+        {header}
+        {error ? (
+          <ErrorView text={`Couldn’t load your lists: ${error}`} onRetry={() => setRevision((r) => r + 1)} />
+        ) : (
+          <LoadingView />
+        )}
+      </>
+    );
+  }
+
+  const course = data.lists.filter((l) => isCourseList(l.name, data.linked));
+  const own = data.lists.filter((l) => !isCourseList(l.name, data.linked));
+  const listRow = (list: CustomList) => {
+    const count = listCount(list, data.known.get(list.id));
+    return (
+      <ListRow
+        key={`list:${list.id}`}
+        title={list.name}
+        titleNode={<ListName name={list.name} />}
+        detail={count}
+        onPress={() => openList(list.id)}
+        accessibilityLabel={`${list.name}, ${count}`}
+      />
+    );
+  };
+
+  const rows: ReactElement[] = [
+    <View key="search" style={styles.search}>
+      <SearchField value={query} onChangeText={setQuery} placeholder="Japanese, reading or meaning" label="Search your lists" />
+    </View>,
+  ];
+  if (searching) {
+    rows.push(
+      found ? (
+        <ListSearchResults
+          key="found"
+          results={found}
+          onOpenWord={openWord}
+          onOpenKanji={openKanji}
+          onOpenList={openList}
+          onOpenMyWords={openMyWords}
+        />
+      ) : (
+        <LoadingView key="finding" />
+      ),
+    );
+  } else {
+    rows.push(
+      <View key="ownTitle" style={styles.heading}>
+        <SectionTitle>Your lists</SectionTitle>
         <InfoButton
           title="Lists"
           text="Group kanji and words you study together, such as a textbook lesson. Add them from a kanji’s or word’s page with “Add to list”."
         />
-      </View>
-
-      <Pressable
+      </View>,
+      <ListRow key="mine" title="My words" icon={Star} value={data.myWords} onPress={openMyWords} />,
+      ...own.map(listRow),
+    );
+    if (own.length === 0) {
+      rows.push(
+        <ListRow key="new" title="New list" icon={ListPlus} onPress={newList} chevron={false} />,
+        <ListRow key="import" title="Import words" icon={FileUp} onPress={() => router.push('/words/lists/import')} />,
+      );
+    }
+    rows.push(
+      <View key="courseTitle" style={[styles.heading, styles.section]}>
+        <SectionTitle>Course</SectionTitle>
+      </View>,
+      <ListRow
+        key="lesson"
+        title={`Lesson ${data.myLesson ?? 1} page`}
+        detail="Words, kanji, grammar, lines"
+        icon={GraduationCap}
+        onPress={() =>
+          router.push({ pathname: '/lessons/[n]', params: { n: String(data.myLesson ?? 1) } }, { withAnchor: true })
+        }
+      />,
+      ...course.map(listRow),
+      <ListRow
+        key="addCourse"
+        title="Add course lists"
+        detail="A list per lesson, with your notes’ words"
+        icon={BookMarked}
         onPress={() => setPickingCourse(true)}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.courseButton,
-          { borderColor: colors.indigo, backgroundColor: colors.indigoSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
-        ]}
-      >
-        <BookMarked color={colors.indigo} size={IconSize.md} />
-        <View style={styles.courseText}>
-          <Text style={[styles.courseLabel, { color: colors.indigoText }]}>Add course lists</Text>
-          <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
-            A list per lesson, with your notes’ words
-          </Text>
-        </View>
-      </Pressable>
+        chevron={false}
+      />,
+    );
+  }
 
-      <Pressable
-        onPress={() => router.push({ pathname: '/lessons/[n]', params: { n: String(myLesson ?? 1) } }, { withAnchor: true })}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.courseButton,
-          { borderColor: colors.sage, backgroundColor: colors.sageSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
-        ]}
-      >
-        <GraduationCap color={colors.sage} size={IconSize.md} />
-        <View style={styles.courseText}>
-          <Text style={[styles.courseLabel, { color: colors.sageText }]}>Lesson {myLesson ?? 1} page</Text>
-          <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
-            Words, kanji, grammar, lines
-          </Text>
-        </View>
-      </Pressable>
-
-      <Pressable
-        onPress={() => router.push('/words/lists/import')}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.courseButton,
-          { borderColor: colors.amber, backgroundColor: colors.amberSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
-        ]}
-      >
-        <FileUp color={colors.amber} size={IconSize.md} />
-        <View style={styles.courseText}>
-          <Text style={[styles.courseLabel, { color: colors.amberText }]}>Import words</Text>
-          <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
-            From Shirabe Jisho (TSV or CSV)
-          </Text>
-        </View>
-      </Pressable>
-
-      {/* Reading text from a picture needs the installed app (modules/kanji-input). */}
-      {hasNativeInput ? (
-        <Pressable
-          onPress={() => router.push('/words/lists/photo-words')}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.courseButton,
-            { borderColor: colors.indigo, backgroundColor: colors.indigoSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
-          ]}
-        >
-          <ScanText color={colors.indigo} size={IconSize.md} />
-          <View style={styles.courseText}>
-            <Text style={[styles.courseLabel, { color: colors.indigoText }]}>Words from a photo</Text>
-            <Text style={[styles.courseDetail, { color: colors.textSecondary }]}>
-              A word table from your lessons
-            </Text>
-          </View>
-        </Pressable>
-      ) : null}
-
-      <SearchField
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Find a word in your lists: 食べる, taberu, eat"
-        label="Search your lists"
+  return (
+    <>
+      {header}
+      <FlatList
+        style={{ backgroundColor: colors.background }}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        data={rows}
+        keyExtractor={(row) => String(row.key)}
+        renderItem={({ item }) => item}
+        ListFooterComponent={
+          error ? <Text style={[styles.error, { color: colors.textSecondary }]}>Couldn’t refresh: {error}</Text> : undefined
+        }
       />
-
-      {searching ? (
-        found ? (
-          <ListSearchResults
-            results={found}
-            onOpenWord={openWord}
-            onOpenKanji={openKanji}
-            onOpenList={openList}
-            onOpenMyWords={openMyWords}
-          />
-        ) : (
-          <ActivityIndicator color={colors.indigo} />
-        )
-      ) : null}
-
-      {searching ? null : lists === null ? <ActivityIndicator color={colors.indigo} /> : null}
-      {!searching && lists?.length === 0 ? (
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>No lists yet</Text>
-      ) : null}
-
-      {!searching && lists ? (
-        <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Pressable
-            onPress={openMyWords}
-            accessibilityRole="button"
-            accessibilityLabel={`My words${myWordsCount === null ? '' : `, ${wordCount(myWordsCount)}`}`}
-            style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.border }]}
-          >
-            <Star color={colors.amber} fill={colors.amber} size={IconSize.md} />
-            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-              My words
-            </Text>
-            {myWordsCount === null ? null : (
-              <Text style={[styles.count, { color: colors.textSecondary }]}>{wordCount(myWordsCount)}</Text>
-            )}
-            <ChevronRight color={colors.textSecondary} size={IconSize.md} />
-          </Pressable>
-          {lists.map((list) => (
-            <Pressable
-              key={list.id}
-              onPress={() => openList(list.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`${list.name}, ${listCount(list)}`}
-              style={({ pressed }) => [
-                styles.row,
-                { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                pressed && { backgroundColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-                {list.name}
-              </Text>
-              <Text style={[styles.count, { color: colors.textSecondary }]}>{listCount(list)}</Text>
-              <ChevronRight color={colors.textSecondary} size={IconSize.md} />
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+      <OptionSheet<AddAction | ''>
+        visible={adding}
+        title="Add"
+        options={ADD_OPTIONS}
+        selected=""
+        onSelect={(value) => {
+          pending.current = value || null;
+        }}
+        onClose={() => setAdding(false)}
+        onDismiss={() => {
+          const action = pending.current;
+          pending.current = null;
+          if (action) run(action);
+        }}
+      />
       <OptionSheet<string>
         visible={pickingCourse}
         title="Add lists for"
@@ -338,93 +340,29 @@ export default function ListsScreen() {
         onSelect={(value) => void addCourse(value)}
         onClose={() => setPickingCourse(false)}
       />
-    </ScrollView>
+    </>
   );
 }
 
-function wordCount(count: number): string {
-  return `${count} ${count === 1 ? 'word' : 'words'}`;
-}
-
 const styles = StyleSheet.create({
-  courseButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm + 2,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  courseText: {
-    flex: 1,
-    gap: 2,
-  },
-  courseLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  courseDetail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
     paddingBottom: Spacing.xl,
   },
-  createLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
+  search: {
+    paddingBottom: Spacing.md,
   },
-  newRow: {
-    flex: 1,
+  heading: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    minHeight: 32,
   },
-  newInput: {
-    flex: 1,
-    paddingVertical: Spacing.sm + 4,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+  section: {
+    marginTop: Spacing.lg,
   },
-  createLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  empty: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    textAlign: 'center',
-  },
-  group: {
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    minHeight: 44,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.md,
-  },
-  name: {
-    flex: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.lg,
-  },
-  count: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontVariant: ['tabular-nums'],
+  error: {
+    ...TextStyles.rowDetail,
+    paddingTop: Spacing.md,
   },
 });

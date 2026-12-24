@@ -127,7 +127,7 @@ export {
   type LessonSummary,
   type LessonWord,
 } from './lesson';
-export { countKnownWords, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
+export { countKnownWords, getListKnownCounts, getWordKnowledge, KNOWN_STABILITY, setWordKnown, setWordsKnown } from './wordStates';
 export { getCardExample, type CardExample } from './cardExample';
 export { getDailyResults, saveDailyResult, type NewDailyResult } from './daily';
 export {

@@ -117,13 +117,13 @@ const styles = StyleSheet.create({
   started: {
     fontFamily: Fonts.latin,
     fontSize: Type.md,
-    fontWeight: '700',
+    fontWeight: '600',
     fontVariant: ['tabular-nums'],
   },
   level: {
     fontFamily: Fonts.latin,
     fontSize: Type.sm,
-    fontWeight: '700',
+    fontWeight: '600',
     marginTop: Spacing.xs,
   },
   total: {

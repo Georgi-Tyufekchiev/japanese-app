@@ -59,6 +59,8 @@ export function RubyWord({
         highlightColor={highlightColor}
         hideReadings={hideReadings}
         maxFontSizeMultiplier={maxFontSizeMultiplier}
+        // A long word wraps before its な leaves the screen.
+        style={styles.word}
       />
       <Text
         maxFontSizeMultiplier={maxFontSizeMultiplier}
@@ -79,6 +81,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'flex-end',
+  },
+  word: {
+    flexShrink: 1,
   },
   na: {
     fontFamily: Fonts.ui,

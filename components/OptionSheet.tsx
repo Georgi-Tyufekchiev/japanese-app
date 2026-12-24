@@ -1,14 +1,18 @@
 import * as Haptics from 'expo-haptics';
 import { Check } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface Option<T> {
   value: T;
   label: string;
+  /** One line under the label. */
+  detail?: string;
+  /** A choice that deletes: its label in the miss colour (the caller still confirms it). */
+  destructive?: boolean;
 }
 
 interface OptionSheetProps<T> {
@@ -22,7 +26,10 @@ interface OptionSheetProps<T> {
   onDismiss?: () => void;
 }
 
-/** Bottom sheet with a single-choice list (study source, list, difficulty …). */
+/**
+ * Bottom sheet with a single-choice list (study source, list, difficulty …) or a menu of actions (`selected` then
+ * matches none of them).
+ */
 export function OptionSheet<T extends string | number>({
   visible,
   title,
@@ -53,9 +60,19 @@ export function OptionSheet<T extends string | number>({
                 { borderBottomColor: colors.border, backgroundColor: pressed ? colors.border : 'transparent' },
               ]}
             >
-              <Text style={[styles.optionLabel, { color: isSelected ? colors.indigoText : colors.text }]}>
-                {option.label}
-              </Text>
+              <View style={styles.optionText}>
+                <Text
+                  style={[
+                    styles.optionLabel,
+                    { color: option.destructive ? colors.vermilionText : isSelected ? colors.indigoText : colors.text },
+                  ]}
+                >
+                  {option.label}
+                </Text>
+                {option.detail ? (
+                  <Text style={[styles.optionDetail, { color: colors.textSecondary }]}>{option.detail}</Text>
+                ) : null}
+              </View>
               {isSelected ? <Check color={colors.indigo} size={IconSize.md} /> : null}
             </Pressable>
           );
@@ -79,9 +96,15 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  optionLabel: {
+  optionText: {
     flexShrink: 1,
+    gap: 2,
+  },
+  optionLabel: {
     fontFamily: Fonts.latin,
     fontSize: Type.body,
+  },
+  optionDetail: {
+    ...TextStyles.rowDetail,
   },
 });
