@@ -441,7 +441,7 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
 - **Where the words come from:** glosses are the dictionary's, forms `utils/formEnglish.ts`, grammar the pattern table. The
   line's translation only decides between them (に: "in", "at" or "to"). Without it nothing is claimed. It is rules, not a
   translation: a "not" is never dropped, the rest may sound stiff.
-- **Better pieces for songs** (at import. `LINES_FORMAT` 8 refreshes stored lines for このままいる, このままいれたら and あとは任せた and keeps manual timing):
+- **Better pieces for songs** (at import. `LINES_FORMAT` 8 refreshed stored lines for このままいる, このままいれたら and あとは任せた and keeps manual timing):
   words it cuts in two are whole again when the dictionary has them (踏み出そう, 振りむく, 必要ない; `withWholeWords`), a set phrase
   has its own meaning (手に入れる; `withSetPhrases`), a word is read as it is sung (風 かぜ, 日 ひ; `utils/songReadings.ts`), and a word
   with several meanings shows the one the translation has (携帯 "mobile phone"; `utils/fittingGloss.ts`, when the songs are loaded).
@@ -450,6 +450,10 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
   and gives a sound no dictionary has no meaning (リンリンリン); `utils/songSenses.ts` picks the meaning from the words around it (嘘をつく
   "to tell (a lie)", 涙を流す "to shed", 前 after a verb "before") and marks the piece `settled`, so the translation is not asked.
   A gloss is never cut inside a word (`shortGloss`). A new song may bring new mistakes: read its words once.
+- **Read through again (24 Dec 2026, `LINES_FORMAT` 9):** every word with its meaning, 1,325 of them, on the rebuilt dictionary. 73
+  were still wrong or misleading: どうして "how" → "why", 着信 "arrival" → "incoming call", 炭酸 "carbonic acid" → "carbonated drink", the で
+  of 見ないで "at / by / with" → "don't … / without …", その時まで じ → とき. A な-word before its noun has its describing meaning (自然な "natural",
+  憂鬱な "gloomy"). Each rule was then tried on ordinary dictionary sentences, where a dozen went too far (ビート the vegetable, 誰一人).
 - **The breakdown says** ように ("so that", "as if"), まま ("still", "just as"), だけ, よりも, and a state as a state (分かっている "understand").
 - **The card:** the line, its English, the song. The furigana stands on its own word and leaves no gap over the others, a word's
   tap area reaches down to the next line, English words are smaller. No chips, no credit (it is in the sheet).

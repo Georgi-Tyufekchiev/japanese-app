@@ -274,7 +274,8 @@ In order. Each line names its model and effort.
 - **Derived files** — Crosswords and the grammar drill pool are made from `33248dc` (24 December 2026). The pool lost 16 sentences the dictionary no longer has, gained 17 (each read), and kept the rest unchanged. Sentence order is still from the earlier build: remaking it needs the parser data on the owner's PC (`npm run daily:narabekae -- --analysis 2.1.2`). Four of its 4,879 sentences are no longer in the dictionary; they carry their own text and still play.
 
 - **D4b and D4c** — [Five links checked](n5-link-review.md), three valid and two unresolved. Use `scripts/diffN5Links.js` to compare audit reports after a rebuild.
-- **P1** — All three [reported cases](reels-next.md) have song regression tests. Format 8 refreshes old imports. The owner's next local build needs `npm run tatoeba:link` for link rules 3.
+- **P1** — All three [reported cases](reels-next.md) have song regression tests. Format 8 refreshed old imports.
+- **Word meanings in Reels, second reading** — Done. All 1,325 word meanings of the 74 songs read again on the new dictionary; 73 corrected, on 117 lines (docs/songs.md 11.10). Format 9 refreshes old imports. The owner's next build needs `npm run tatoeba:link` for link rules 4. Known and not fixed: 君の声開くと, a typo in the lyrics file for 聞く.
 - **D4b word review** — [27 flags across 26 IDs](n5-word-review.md) checked. D5 settled all of them.
 - **Q3** — Done. One test runs a song from its import to a graded answer, a saved word and a reopened app on a real database ([results](claude-reels.md)). It led to two fixes: Save all leaves out every word in doubt, and the Words sheet lists the word chosen on an open line with that line.
 - **Next** — [Roadmap](reels-roadmap.md). V1 baseline capture, U2 and P2 can start on separate phone profiles. Only the V1 upgrade check depends on the D4a candidate passing.

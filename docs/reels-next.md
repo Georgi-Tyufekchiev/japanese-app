@@ -52,7 +52,7 @@ node scripts/diffN5Links.js /tmp/before.json /tmp/after.json
 
 ## P1 · Stop teaching fragments as words
 
-All three cases have song import tests. Format 8 refreshes older songs on load. The timing tests cover formats 5–7. Q3 extends the original 20-seed comparison to the new cases.
+All three cases have song import tests. Format 8 refreshes older songs on load. The timing tests cover formats 5–8. Q3 extends the original 20-seed comparison to the new cases.
 
 | Imported line | Contrasts to test |
 |---|---|

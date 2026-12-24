@@ -39,7 +39,7 @@ export class SongImportError extends Error {
 }
 
 /** Bump when the way pieces are made from a breakdown changes: stored lines are then made again. */
-const LINES_FORMAT = 8;
+const LINES_FORMAT = 9;
 /** Until this format the lines followed the file's `[offset:…]` tag. */
 const OFFSET_FOLLOWED_UNTIL = 2;
 /** What identifies the built dictionary: its schema, its build time (`dict.meta`) and the format of the stored pieces. */
@@ -127,6 +127,7 @@ const MUSE = GRAMMAR_BY_TEXT.get('ね')?.meaning ?? null;
 /** The step な of a describing word is named so too (`utils/deinflect.ts`). */
 const BEFORE_NOUN = 'before a noun';
 const LATIN = /^[A-Za-z]/;
+const DO_NOT = "don't … / without …";
 /** な after these is the singer's "…, isn't it": 聞きたいな, 切ないな, しちゃうな. Else after a plain verb it is "don't". */
 const MUSED = /(?:Want to|Negative|Past|ちゃう)/;
 
@@ -145,6 +146,8 @@ function casual(made: SongPiece[], piece: SongPiece, i: number): void {
   };
   if (piece.surface === 'じゃ') as(BY, 'particle');
   if (piece.surface !== 'な') return;
+  // し過ぎな毎日: too much, before a noun; 行きな alone is a command
+  if (/過ぎ$|すぎ$/.test(before?.surface ?? '') && after?.kind === 'word') return as(BEFORE_NOUN, 'ending');
   if (before?.predicate && !(before.surface.endsWith('な') || /^(?:の|ん)/.test(after?.surface ?? ''))) {
     if (MUSED.test(before.form ?? '') || before.surface.endsWith('い')) as(MUSE, 'particle');
     return;
@@ -156,12 +159,19 @@ function casual(made: SongPiece[], piece: SongPiece, i: number): void {
 
 /**
  * なの, なのよ, 行くの at the end of a line is the casual んです (the n-desu refresher: casual 〜んだ / 〜の), not the
- * の that links two nouns; and the な of 好きなんだ or 好きなの is not the な "before a noun".
+ * の that links two nouns; and the な of 好きなんだ or 好きなの is not the な "before a noun". The で of 見ないで is no place.
  */
 function explaining(made: SongPiece[], piece: SongPiece, i: number): void {
   if (piece.kind !== 'grammar') return;
   const before = made[i - 1];
   if (!before) return;
+  // 見ないで: the で of a request or of "without", not the で of a place
+  if (piece.surface === 'で' && before.predicate && /(?:^| · )Negative$/.test(before.form ?? '') && before.surface.endsWith('ない')) {
+    piece.gloss = DO_NOT;
+    piece.grammarKind = 'ending';
+    if (piece.patterns) piece.patterns = piece.patterns.filter((id) => id !== 'de-place');
+    return;
+  }
   const last = made.slice(i + 1).every((p) => p.kind === 'punct' || p.surface === 'よ' || p.surface === 'ね');
   const guessed = /^(?:だろう|でしょ)/.test(made[i + 1]?.surface ?? '');
   const final = piece.surface === 'の' && (last || guessed) && (before.surface === 'な' || !!before.predicate) && !piece.patterns?.includes('no-question');
