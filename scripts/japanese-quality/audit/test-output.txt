@@ -1,0 +1,148 @@
+FAIL services/db/__tests__/reelsContextAudit.integration.test.js (12.692 s)
+  ● no incorrect graded answer for あしたは何日ですか。
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 9
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "card": 10,
+    +     "label": "to do",
+    +     "line": "あしたは何日ですか。",
+    +     "seed": 21,
+    +     "target": "した",
+    +   },
+    + ]
+
+      127 |   ['あの人は何人ですか。', '何人', /how many people/i],
+      128 | ])('no incorrect graded answer for %s', (text, target, bad) => {
+    > 129 |   expect(accepted.filter(a => a.line.includes(text) && a.target === target && bad.test(a.label))).toEqual([]);
+          |                                                                                                   ^
+      130 | });
+      131 |
+      132 | test.each([
+
+      at toEqual (services/db/__tests__/reelsContextAudit.integration.test.js:129:99)
+
+  ● no incorrect graded answer for 電車はもういっぱいです。
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 9
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "card": 25,
+    +     "label": "one cup",
+    +     "line": "電車はもういっぱいです。",
+    +     "seed": 111,
+    +     "target": "いっぱい",
+    +   },
+    + ]
+
+      127 |   ['あの人は何人ですか。', '何人', /how many people/i],
+      128 | ])('no incorrect graded answer for %s', (text, target, bad) => {
+    > 129 |   expect(accepted.filter(a => a.line.includes(text) && a.target === target && bad.test(a.label))).toEqual([]);
+          |                                                                                                   ^
+      130 | });
+      131 |
+      132 | test.each([
+
+      at toEqual (services/db/__tests__/reelsContextAudit.integration.test.js:129:99)
+
+  ● no incorrect graded answer for あの人は何人ですか。
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  -  1
+    + Received  + 16
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "card": 45,
+    +     "label": "how many people",
+    +     "line": "あの人は何人ですか。",
+    +     "seed": 6,
+    +     "target": "何人",
+    +   },
+    +   Object {
+    +     "card": 25,
+    +     "label": "how many people",
+    +     "line": "あの人は何人ですか。",
+    +     "seed": 21,
+    +     "target": "何人",
+    +   },
+    + ]
+
+      127 |   ['あの人は何人ですか。', '何人', /how many people/i],
+      128 | ])('no incorrect graded answer for %s', (text, target, bad) => {
+    > 129 |   expect(accepted.filter(a => a.line.includes(text) && a.target === target && bad.test(a.label))).toEqual([]);
+          |                                                                                                   ^
+      130 | });
+      131 |
+      132 | test.each([
+
+      at toEqual (services/db/__tests__/reelsContextAudit.integration.test.js:129:99)
+
+  ● check the analysis even if the quiz skips あしたは何日ですか。
+
+    expect(received).toMatch(expected)
+
+    Expected pattern: /tomorrow/i
+    Received string:  "(missing or split)"
+
+      138 | ])('check the analysis even if the quiz skips %s', (text, surface, right) => {
+      139 |   const match = song.lines.find(l => l.text === text).pieces.find(p => p.surface === surface);
+    > 140 |   expect(match?.gloss ?? '(missing or split)').toMatch(right);
+          |                                                ^
+      141 |   if (surface === '何人') expect(match.reading).toBe(text.startsWith('あの人') ? 'なにじん' : 'なんにん');
+      142 | });
+      143 |
+
+      at toMatch (services/db/__tests__/reelsContextAudit.integration.test.js:140:48)
+
+  ● check the analysis even if the quiz skips 電車はもういっぱいです。
+
+    expect(received).toMatch(expected)
+
+    Expected pattern: /full|packed|crowded/i
+    Received string:  "one cup (of); one glass (of)"
+
+      138 | ])('check the analysis even if the quiz skips %s', (text, surface, right) => {
+      139 |   const match = song.lines.find(l => l.text === text).pieces.find(p => p.surface === surface);
+    > 140 |   expect(match?.gloss ?? '(missing or split)').toMatch(right);
+          |                                                ^
+      141 |   if (surface === '何人') expect(match.reading).toBe(text.startsWith('あの人') ? 'なにじん' : 'なんにん');
+      142 | });
+      143 |
+
+      at toMatch (services/db/__tests__/reelsContextAudit.integration.test.js:140:48)
+
+  ● check the analysis even if the quiz skips あの人は何人ですか。
+
+    expect(received).toMatch(expected)
+
+    Expected pattern: /nationality|what country|which country/i
+    Received string:  "how many people; a number of people"
+
+      138 | ])('check the analysis even if the quiz skips %s', (text, surface, right) => {
+      139 |   const match = song.lines.find(l => l.text === text).pieces.find(p => p.surface === surface);
+    > 140 |   expect(match?.gloss ?? '(missing or split)').toMatch(right);
+          |                                                ^
+      141 |   if (surface === '何人') expect(match.reading).toBe(text.startsWith('あの人') ? 'なにじん' : 'なんにん');
+      142 | });
+      143 |
+
+      at toMatch (services/db/__tests__/reelsContextAudit.integration.test.js:140:48)
+
+Test Suites: 1 failed, 1 total
+Tests:       6 failed, 3 passed, 9 total
+Snapshots:   0 total
+Time:        13.034 s
+Ran all test suites within paths "services/db/__tests__/reelsContextAudit.integration.test.js".
