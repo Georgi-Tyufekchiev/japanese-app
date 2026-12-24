@@ -5,6 +5,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 
 import { AudioButton } from '@/components/AudioButton';
 import { BilingualRow } from '@/components/BilingualRow';
+import { confirmDeleteSavedLine } from '@/components/confirmDeleteSavedLine';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { Section } from '@/components/Section';
 import { SentenceCard } from '@/components/SentenceCard';
@@ -174,6 +175,13 @@ export default function SavedLineScreen() {
           <SentenceCard cards={cards} onPressPiece={openPiece} />
         </Section>
       ) : null}
+      <Pressable
+        onPress={() => confirmDeleteSavedLine(line, () => router.back())}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+      >
+        <Text style={[styles.delete, { color: colors.vermilionText }]}>Delete saved line</Text>
+      </Pressable>
       <GrammarSheet patternId={pattern} onClose={() => setPattern(null)} />
     </ScrollView>
   );
@@ -223,5 +231,8 @@ const styles = StyleSheet.create({
   },
   empty: {
     ...TextStyles.rowDetail,
+  },
+  delete: {
+    ...TextStyles.rowTitle,
   },
 });

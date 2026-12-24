@@ -33,6 +33,7 @@ import { getWordExamples, type WordExample } from '@/services/db/examples';
 import type { RelatedWord, WordDetails, WordKnowledge } from '@/types/kanji';
 import { conjugate, formsCode } from '@/utils/conjugation';
 import { displayForm, grammarNotes, partnerOf, usuallyKana } from '@/utils/grammarNotes';
+import { miscLabels } from '@/utils/miscLabels';
 import { posLabels } from '@/utils/partOfSpeech';
 import type { SavedLine } from '@/utils/savedLines';
 
@@ -213,7 +214,7 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
         <Section title="More meanings">
           {word.senses.slice(1).map((sense, index) => {
             // The first sense's part of speech is the type line above; repeat it only where it changes.
-            const tags = [...(sense.pos.join(' ') !== firstPos ? posLabels(sense.pos) : []), ...sense.misc];
+            const tags = [...(sense.pos.join(' ') !== firstPos ? posLabels(sense.pos) : []), ...miscLabels(sense.misc)];
             return (
               <View key={index} style={styles.sense}>
                 <Text style={[styles.senseNumber, { color: colors.textSecondary }]}>{index + 2}</Text>

@@ -2,13 +2,14 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, SectionList, StyleSheet, Text, View } from 'react-native';
 
+import { confirmDeleteSavedLine } from '@/components/confirmDeleteSavedLine';
 import { InfoButton } from '@/components/InfoButton';
 import { SavedLineRow } from '@/components/SavedLineRow';
 import { SectionTitle } from '@/components/SectionTitle';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { deleteSavedLine, getSavedLines, getSavedLineWords } from '@/services/db';
+import { getSavedLines, getSavedLineWords } from '@/services/db';
 import type { Word } from '@/types/kanji';
 import type { SavedLine } from '@/utils/savedLines';
 
@@ -60,20 +61,6 @@ export default function SavedLinesScreen() {
   }, []);
   useFocusEffect(load);
 
-  const remove = (line: SavedLine) =>
-    Alert.alert('Delete this saved line?', line.text, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          deleteSavedLine(line.key)
-            .then(load)
-            .catch((e: unknown) => Alert.alert('Could not delete', e instanceof Error ? e.message : String(e)));
-        },
-      },
-    ]);
-
   if (!loaded) {
     return failed ? (
       <ErrorView
@@ -117,7 +104,7 @@ export default function SavedLinesScreen() {
             word={word?.word ?? null}
             onOpenWord={word ? () => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } }) : undefined}
             onPress={() => router.push({ pathname: '/words/saved-line/[key]', params: { key: item.key } })}
-            onLongPress={() => remove(item)}
+            onLongPress={() => confirmDeleteSavedLine(item, load)}
           />
         );
       }}

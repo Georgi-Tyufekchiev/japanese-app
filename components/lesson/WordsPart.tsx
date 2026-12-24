@@ -27,7 +27,7 @@ export function WordsPart({ view }: { view: LessonPage }) {
   const router = useRouter();
   const { colors } = useTheme();
   const wordIds = useMemo(() => view.words.map((w) => w.word.id), [view]);
-  // The word rows show "✓ known" from the word's own `knowledge`.
+  // The word rows say Known from the word's own `knowledge`.
   const groups = useMemo(
     () =>
       lessonWordGroups(view.words).map((group) => ({
@@ -153,7 +153,6 @@ const styles = StyleSheet.create({
   example: {
     minHeight: 44,
     justifyContent: 'center',
-    paddingHorizontal: Spacing.xs,
     paddingBottom: Spacing.sm,
   },
   exampleText: {

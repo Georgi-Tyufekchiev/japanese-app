@@ -1,12 +1,16 @@
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { headSegments } from '@/components/reference/headRuby';
 import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { splitForm, type ConjugatedForm } from '@/utils/conjugation';
+
+/** Below this many points per unit of text size, and for forms longer than this, the form takes its own line. */
+const NARROW = 360;
+const LONG_FORM = 9;
 
 interface ConjugationTableProps {
   forms: ConjugatedForm[];
@@ -28,6 +32,9 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
   const basic = forms.filter((f) => f.basic);
   const more = forms.filter((f) => !f.basic);
   const shown = expanded ? forms : basic;
+  // Beside its label a form has half the line; on a narrow phone or at large text it goes under it, whole.
+  const { width, fontScale } = useWindowDimensions();
+  const stack = (form: ConjugatedForm) => width / fontScale < NARROW || form.written.length > LONG_FORM;
 
   return (
     <View>
@@ -36,20 +43,22 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
           key={form.key}
           style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
         >
-          <View style={styles.label}>
-            <Text style={[styles.name, { color: colors.text }]}>
-              {form.label}
-              {form.irregular ? <Text style={[styles.irregular, { color: colors.amberText }]}>  irregular</Text> : null}
-            </Text>
-            <Text style={[styles.meaning, { color: colors.textSecondary }]}>{form.meaning}</Text>
-          </View>
-          <View style={styles.form}>
-            <FormText
-              form={kana ? form.reading : form.written}
-              reading={kana ? undefined : form.reading}
-              base={kana ? base.reading : base.written}
-              accent={form.irregular ? colors.amberText : colors.indigoText}
-            />
+          <View style={stack(form) ? styles.stacked : styles.beside}>
+            <View style={stack(form) ? undefined : styles.label}>
+              <Text style={[styles.name, { color: colors.text }]}>
+                {form.label}
+                {form.irregular ? <Text style={[styles.irregular, { color: colors.amberText }]}>  irregular</Text> : null}
+              </Text>
+              <Text style={[styles.meaning, { color: colors.textSecondary }]}>{form.meaning}</Text>
+            </View>
+            <View style={stack(form) ? undefined : styles.form}>
+              <FormText
+                form={kana ? form.reading : form.written}
+                reading={kana ? undefined : form.reading}
+                base={kana ? base.reading : base.written}
+                accent={form.irregular ? colors.amberText : colors.indigoText}
+              />
+            </View>
           </View>
           <AudioButton text={form.reading} size={IconSize.md} label={`Pronounce ${form.label}: ${form.reading}`} />
         </View>
@@ -132,6 +141,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     paddingVertical: Spacing.sm,
+  },
+  beside: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  stacked: {
+    flex: 1,
+    alignItems: 'flex-start',
+    gap: Spacing.xs,
   },
   label: {
     flex: 1,

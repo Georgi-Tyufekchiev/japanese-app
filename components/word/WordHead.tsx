@@ -8,6 +8,7 @@ import { IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { WordDetails } from '@/types/kanji';
 import { displayForm, usuallyKana, wordBadges } from '@/utils/grammarNotes';
+import { miscLabels } from '@/utils/miscLabels';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
 
 /** What the page is about: the word with its furigana and sound, what kind of word, its pitch and its first meaning. */
@@ -16,7 +17,7 @@ export function WordHead({ word }: { word: WordDetails }) {
   const type = wordType(word.senses, word.conjugation);
   const first = word.senses[0];
   // The first sense's part of speech is the type line; only its usage tags are said under it.
-  const tags = first ? (type ? first.misc : [...posLabels(first.pos), ...first.misc]) : [];
+  const tags = first ? [...(type ? [] : posLabels(first.pos)), ...miscLabels(first.misc)] : [];
   const facts = [type, word.vocabJlpt ? `JLPT N${word.vocabJlpt}` : null].filter(Boolean).join(' · ');
   const also = [
     usuallyKana(word.senses) && word.word !== word.reading ? word.word : null,
