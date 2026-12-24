@@ -39,7 +39,7 @@ The vocabulary can't be filtered in SQL: `sentence_words` has about 1.2 links pe
 sentences down on the phone at session time is too slow (about 3 ms each on node; docs/db-performance.md D7).
 
 - `scripts/grammar-drill-pool.js` (a Jest runner like `scripts/daily-narabekae.js`; `npm run grammar:drill-pool`)
-  writes `assets/grammar-drill-pool.json`: **6,639 sentences, about 814 KB**. The file records the `dictVersion`. Pattern
+  writes `assets/grammar-drill-pool.json`: **6,762 sentences, about 832 KB** (24 December 2026). The file records the `dictVersion`. Pattern
   ids are indices into a table in the header. Each entry holds the sentence id, `maxMnn`, its words and pattern indices,
   and the evidence below.
 - A sentence enters the pool when it:
