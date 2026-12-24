@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { headSegments } from '@/components/reference/headRuby';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { splitForm, type ConjugatedForm } from '@/utils/conjugation';
 
@@ -17,7 +18,7 @@ interface ConjugationTableProps {
 
 /**
  * A verb's or adjective's forms: the basic ones a beginner needs first, the rest behind "More forms".
- * Each form shows its kanji spelling with the reading underneath and can be spoken. The part that stays
+ * Each form shows its kanji spelling with the reading over the kanji and can be spoken. The part that stays
  * like the dictionary word is plain and the ending is coloured (書 + かない, 静か + な); forms that break
  * their group's rule (行って, よくない) are amber and tagged.
  */
@@ -45,12 +46,10 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
           <View style={styles.form}>
             <FormText
               form={kana ? form.reading : form.written}
+              reading={kana ? undefined : form.reading}
               base={kana ? base.reading : base.written}
               accent={form.irregular ? colors.amberText : colors.indigoText}
             />
-            {!kana && form.reading !== form.written ? (
-              <Text style={[styles.reading, { color: colors.textSecondary }]}>{form.reading}</Text>
-            ) : null}
           </View>
           <AudioButton text={form.reading} size={IconSize.md} label={`Pronounce ${form.label}: ${form.reading}`} />
         </View>
@@ -76,15 +75,53 @@ export function ConjugationTable({ forms, base, kana }: ConjugationTableProps) {
   );
 }
 
-/** 書 + かない: the unchanged part plain, the ending in the accent colour. */
-export function FormText({ form, base, accent }: { form: string; base: string; accent: string }) {
+/**
+ * 書 + かない: the unchanged part plain, the ending in the accent colour; `reading` (when it differs) goes over the
+ * kanji alone. `lead` draws it large in Mincho, as a row's Japanese, its ending heavier so it is not told apart by
+ * colour alone.
+ */
+export function FormText({
+  form,
+  reading,
+  base,
+  accent,
+  lead = false,
+}: {
+  form: string;
+  reading?: string;
+  base: string;
+  accent: string;
+  lead?: boolean;
+}) {
   const { colors } = useTheme();
   const { stem, ending } = splitForm(base, form);
+  const text = [lead ? styles.lead : styles.written, { color: colors.text }];
+  const tail = [{ color: accent }, lead && styles.leadEnding];
+  if (!reading || reading === form) {
+    return (
+      <Text style={text} selectable>
+        {stem}
+        <Text style={tail}>{ending}</Text>
+      </Text>
+    );
+  }
+  let at = 0;
   return (
-    <Text style={[styles.written, { color: colors.text }]} selectable>
-      {stem}
-      <Text style={{ color: accent }}>{ending}</Text>
-    </Text>
+    <View style={styles.ruby} accessible accessibilityLabel={`${form}, ${reading}`}>
+      {headSegments(form, reading).map((segment, index) => {
+        const plain = segment.text.slice(0, Math.max(0, stem.length - at));
+        at += segment.text.length;
+        return (
+          <View key={index} style={styles.unit}>
+            <Text style={[styles.reading, { color: colors.textSecondary }]}>{segment.reading ?? ' '}</Text>
+            <Text style={text} selectable>
+              {plain}
+              <Text style={tail}>{segment.text.slice(plain.length)}</Text>
+            </Text>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -119,6 +156,20 @@ const styles = StyleSheet.create({
   written: {
     fontFamily: Fonts.ui,
     fontSize: Type.lg,
+  },
+  ruby: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-end',
+  },
+  unit: {
+    alignItems: 'center',
+  },
+  lead: {
+    ...TextStyles.jpRow,
+  },
+  leadEnding: {
+    fontFamily: Fonts.kanjiBold,
   },
   reading: {
     fontFamily: Fonts.ui,

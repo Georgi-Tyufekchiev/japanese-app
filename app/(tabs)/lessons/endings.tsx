@@ -1,14 +1,12 @@
 import { useRouter } from 'expo-router';
-import { Fragment, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 
 import { ComparisonItem } from '@/components/ComparisonItem';
 import { GrammarDiagram } from '@/components/GrammarDiagram';
 import { forPattern, forProbe } from '@/components/referenceLoaders';
+import { ReferencePage } from '@/components/reference/ReferencePage';
 import { ReferenceItem } from '@/components/ReferenceItem';
-import { Section } from '@/components/Section';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/useTheme';
 import { CERTAINTY_DIAGRAMS, CERTAINTY_ENDINGS_GROUP } from '@/utils/diagrams/certainty';
 import { ENDING_GROUPS, type SentenceEnding } from '@/utils/sentenceEndings';
 
@@ -23,59 +21,47 @@ const loaderFor = (ending: SentenceEnding) =>
  */
 export default function EndingsScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((current) => (current === key ? null : key));
   const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
   const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
 
-  return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      {ENDING_GROUPS.map((group) => (
-        <Fragment key={group.title}>
-          <Section title={group.title}>
-            {group.endings.map((ending, index) => (
-              <ReferenceItem
-                key={ending.head}
-                first={index === 0}
-                head={ending.head}
-                meaning={ending.meaning}
-                note={ending.note}
-                example={ending.example}
-                patternId={ending.patternId}
-                onPattern={openPattern}
-                load={loaderFor(ending)}
-                open={open === ending.head}
-                onToggle={() => toggle(ending.head)}
-                onSentence={openSentence}
-              />
-            ))}
-            {group.compare?.map((comparison) => (
-              <ComparisonItem
-                key={comparison.title}
-                comparison={comparison}
-                open={open === `compare:${comparison.title}`}
-                onToggle={() => toggle(`compare:${comparison.title}`)}
-              />
-            ))}
-          </Section>
-          {group.title === CERTAINTY_ENDINGS_GROUP
-            ? CERTAINTY_DIAGRAMS.map((diagram) => (
-                <Section key={diagram.id} title={diagram.title}>
-                  <GrammarDiagram diagram={diagram} />
-                </Section>
-              ))
-            : null}
-        </Fragment>
-      ))}
-    </ScrollView>
-  );
-}
+  const parts = ENDING_GROUPS.flatMap((group) => [
+    {
+      title: group.title,
+      content: (
+        <View>
+          {group.endings.map((ending, index) => (
+            <ReferenceItem
+              key={ending.head}
+              first={index === 0}
+              head={ending.head}
+              meaning={ending.meaning}
+              note={ending.note}
+              example={ending.example}
+              patternId={ending.patternId}
+              onPattern={openPattern}
+              load={loaderFor(ending)}
+              open={open === ending.head}
+              onToggle={() => toggle(ending.head)}
+              onSentence={openSentence}
+            />
+          ))}
+          {group.compare?.map((comparison) => (
+            <ComparisonItem
+              key={comparison.title}
+              comparison={comparison}
+              open={open === `compare:${comparison.title}`}
+              onToggle={() => toggle(`compare:${comparison.title}`)}
+            />
+          ))}
+        </View>
+      ),
+    },
+    ...(group.title === CERTAINTY_ENDINGS_GROUP
+      ? CERTAINTY_DIAGRAMS.map((diagram) => ({ title: diagram.title, content: <GrammarDiagram diagram={diagram} /> }))
+      : []),
+  ]);
 
-const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.md,
-    gap: Spacing.xl,
-    paddingBottom: Spacing.xl,
-  },
-});
+  return <ReferencePage parts={parts} />;
+}

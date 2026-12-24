@@ -1,4 +1,4 @@
-import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type AccessibilityRole, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -11,6 +11,8 @@ interface ListRowProps {
   titleNode?: ReactNode;
   /** One line under the title. */
   detail?: string;
+  /** Drawn at the end of the detail line (an amber ✦). */
+  detailSuffix?: ReactNode;
   /** A line icon before the title, in grey; rows carry no accent of their own. */
   icon?: LucideIcon;
   /** Anything else before the title (a cover, a numeral). */
@@ -23,11 +25,20 @@ interface ListRowProps {
   accessory?: ReactNode;
   onPress?: () => void;
   onLongPress?: () => void;
+  /** A group's header that opens and closes: the chevron points down while open. */
+  expanded?: boolean;
+  /** A radio's state (`accessibilityRole="radio"`). */
+  checked?: boolean;
+  /** False where the row's press is not "open this" (a radio, a row with its own menu). */
+  chevron?: boolean;
   /** No hairline under the last row of a group. */
   last?: boolean;
   disabled?: boolean;
+  /** The chosen row of a chooser, said as selected (the caller draws it with `style`). */
+  selected?: boolean;
   accessibilityLabel?: string;
   accessibilityRole?: AccessibilityRole;
+  accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -39,6 +50,7 @@ export function ListRow({
   title,
   titleNode,
   detail,
+  detailSuffix,
   icon: Icon,
   leading,
   value,
@@ -46,24 +58,33 @@ export function ListRow({
   accessory,
   onPress,
   onLongPress,
+  expanded,
+  checked,
+  chevron: showChevron = true,
   last = false,
   disabled = false,
+  selected,
   accessibilityLabel,
   accessibilityRole = 'button',
+  accessibilityHint,
   style,
 }: ListRowProps) {
   const { colors } = useTheme();
   const pressable = onPress !== undefined || onLongPress !== undefined;
-  const chevron = pressable ? (
-    <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
-  ) : null;
+  const Chevron = expanded ? ChevronDown : ChevronRight;
+  const chevron = pressable && showChevron ? <Chevron color={colors.textSecondary} size={IconSize.sm} /> : null;
   const main = (
     <>
       {Icon ? <Icon color={colors.textSecondary} size={IconSize.md} /> : null}
       {leading}
       <View style={styles.text}>
         {titleNode ?? <Text style={[styles.title, { color: colors.text }]}>{title}</Text>}
-        {detail ? <Text style={[styles.detail, { color: colors.textSecondary }]}>{detail}</Text> : null}
+        {detail ? (
+          <Text style={[styles.detail, { color: colors.textSecondary }]}>
+            {detail}
+            {detailSuffix}
+          </Text>
+        ) : null}
       </View>
       {value !== undefined ? <Text style={[styles.value, { color: colors.textSecondary }]}>{value}</Text> : null}
       {trailing}
@@ -86,7 +107,8 @@ export function ListRow({
           disabled={disabled}
           accessibilityRole={accessibilityRole}
           accessibilityLabel={label}
-          accessibilityState={{ disabled }}
+          accessibilityHint={accessibilityHint}
+          accessibilityState={{ disabled, expanded, checked, selected }}
           style={({ pressed }) => [styles.main, pressed && styles.pressed]}
         >
           {main}

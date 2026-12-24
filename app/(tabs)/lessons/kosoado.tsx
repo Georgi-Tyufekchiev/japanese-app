@@ -1,14 +1,17 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { BilingualRow } from '@/components/BilingualRow';
 import { KosoadoDiagram } from '@/components/diagrams/KosoadoDiagram';
+import { TextLink } from '@/components/drills/drillPieces';
+import { headSegments } from '@/components/reference/headRuby';
+import { ReferencePage } from '@/components/reference/ReferencePage';
 import { RubyNote } from '@/components/RubyNote';
 import { Section } from '@/components/Section';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { findWordsFor } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -58,20 +61,14 @@ export default function KosoadoScreen() {
 
   const current = selected ? { row: KOSOADO[selected.row], form: KOSOADO[selected.row].forms[selected.column] } : null;
 
-  return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      {MAP ? (
-        <Section title={MAP.title}>
-          <KosoadoDiagram id={MAP.id} row={current?.row.label} />
-        </Section>
-      ) : null}
-
+  const sets = (
+    <View style={styles.sets}>
+      {MAP ? <KosoadoDiagram id={MAP.id} row={current?.row.label} /> : null}
       <Text style={[styles.intro, { color: colors.textSecondary }]}>
         Four sets of the same words: こ is near me, そ near you, あ far from both of us, ど asks which. Learn
         one row and the others follow.
       </Text>
-
-      <Section>
+      <View>
         <View style={styles.headerRow}>
           <View style={styles.labelCell} />
           {KOSOADO_COLUMNS.map((column) => (
@@ -91,92 +88,73 @@ export default function KosoadoScreen() {
                   key={form.text}
                   onPress={() => choose(r, c, form)}
                   accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
                   accessibilityLabel={`${form.text}: ${stripRuby(form.meaning)}`}
                   style={({ pressed }) => [
                     styles.cell,
                     styles.formCell,
-                    {
-                      backgroundColor: active
-                        ? withAlpha(colors.indigo, 0.15)
-                        : pressed
-                          ? colors.border
-                          : 'transparent',
-                    },
+                    { backgroundColor: active ? colors.indigoSoft : 'transparent', opacity: pressed ? PRESSED_OPACITY : 1 },
                   ]}
                 >
-                  <Text style={[styles.form, { color: colors.text }]}>{form.text}</Text>
+                  <Text style={[styles.form, { color: colors.text }, active && styles.formActive]}>{form.text}</Text>
                 </Pressable>
               );
             })}
           </View>
         ))}
-      </Section>
-
+      </View>
       {current ? (
         <Section title={current.row.label}>
           <View style={styles.selected}>
             <Text style={[styles.selectedForm, { color: colors.text }]}>{current.form.text}</Text>
-            <AudioButton text={current.form.text} size={IconSize.lg} />
-            <RubyNote text={current.form.meaning} style={[styles.selectedMeaning, { color: colors.text }]} />
+            <AudioButton text={current.form.text} size={IconSize.lg} box={44} />
           </View>
+          <RubyNote text={current.form.meaning} style={[styles.selectedMeaning, { color: colors.text }]} />
           <RubyNote text={current.row.note} style={[styles.note, { color: colors.textSecondary }]} />
           {words.get(current.form.text) ? (
-            <Pressable onPress={() => openWord(words.get(current.form.text))} accessibilityRole="button" hitSlop={8} style={styles.linkRow}>
-              <Text style={[styles.link, { color: colors.indigoText }]}>Open in the dictionary</Text>
-              <ChevronRight color={colors.indigoText} size={IconSize.sm} />
-            </Pressable>
+            <TextLink label="Open in the dictionary" onPress={() => openWord(words.get(current.form.text))} />
           ) : null}
         </Section>
       ) : null}
+    </View>
+  );
 
-      <Section title="Pronouns">
-        {PRONOUNS.map((pronoun, index) => {
-          const word = words.get(`${pronoun.text}|${pronoun.reading}`);
-          return (
-            <View
-              key={`${pronoun.text}${pronoun.reading}`}
-              style={[
-                styles.pronoun,
-                index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
-              ]}
-            >
-            <Pressable
-              onPress={() => openWord(word)}
-              disabled={!word}
-              accessibilityRole={word ? 'button' : 'text'}
-              accessibilityLabel={`${pronoun.text}, ${pronoun.reading}: ${stripRuby(pronoun.meaning)}. ${stripRuby(pronoun.note)}`}
-              style={({ pressed }) => [styles.pronounMain, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-            >
-              <View style={styles.pronounWord}>
-                <Text style={[styles.pronounText, { color: colors.text }]}>{pronoun.text}</Text>
-                {pronoun.reading !== pronoun.text ? (
-                  <Text style={[styles.pronounReading, { color: colors.textSecondary }]}>{pronoun.reading}</Text>
-                ) : null}
-              </View>
-              <View style={styles.pronounBody}>
-                <RubyNote text={pronoun.meaning} style={[styles.pronounMeaning, { color: colors.text }]} />
-                <RubyNote text={pronoun.note} style={[styles.note, { color: colors.textSecondary }]} />
-              </View>
-            </Pressable>
-            <AudioButton text={pronoun.reading} size={IconSize.md} />
-            </View>
-          );
-        })}
-      </Section>
-    </ScrollView>
+  const pronouns = (
+    <View>
+      {PRONOUNS.map((pronoun, index) => {
+        const word = words.get(`${pronoun.text}|${pronoun.reading}`);
+        return (
+          <BilingualRow
+            key={`${pronoun.text}${pronoun.reading}`}
+            japanese={headSegments(pronoun.text, pronoun.reading)}
+            english={pronoun.meaning}
+            note={pronoun.note}
+            onPress={word ? () => openWord(word) : undefined}
+            accessory={<AudioButton text={pronoun.reading} size={IconSize.md} box={44} />}
+            last={index === PRONOUNS.length - 1}
+            accessibilityLabel={`${pronoun.text}, ${pronoun.reading}: ${stripRuby(pronoun.meaning)}. ${stripRuby(pronoun.note)}`}
+          />
+        );
+      })}
+    </View>
+  );
+
+  return (
+    <ReferencePage
+      parts={[
+        { title: MAP?.title ?? 'こそあど', content: sets },
+        { title: 'Pronouns', content: pronouns },
+      ]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.md,
-    gap: Spacing.xl,
-    paddingBottom: Spacing.xl,
+  sets: {
+    gap: Spacing.lg,
   },
   intro: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 20,
+    ...TextStyles.body,
   },
   headerRow: {
     flexDirection: 'row',
@@ -188,24 +166,24 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   labelCell: {
-    width: 66,
+    width: 62,
   },
   label: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
+    ...TextStyles.meta,
   },
   cell: {
     flex: 1,
     alignItems: 'center',
   },
   formCell: {
-    paddingVertical: Spacing.sm + 2,
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: Radius.sm,
   },
   head: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
+    fontFamily: Fonts.kanji,
+    fontSize: Type.xl,
+    lineHeight: 32,
   },
   headMeaning: {
     fontFamily: Fonts.latin,
@@ -213,8 +191,12 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
   },
   form: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    fontFamily: Fonts.kanji,
+    fontSize: Type.body,
+    lineHeight: 24,
+  },
+  formActive: {
+    fontFamily: Fonts.kanjiBold,
   },
   selected: {
     flexDirection: 'row',
@@ -222,59 +204,12 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   selectedForm: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xxl,
+    ...TextStyles.jpLead,
   },
   selectedMeaning: {
-    flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.body,
   },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
-  },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  link: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '600',
-  },
-  pronoun: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.sm,
-  },
-  pronounMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  pronounWord: {
-    width: 72,
-  },
-  pronounText: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.lg,
-  },
-  pronounReading: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-  },
-  pronounBody: {
-    flex: 1,
-    gap: 2,
-  },
-  pronounMeaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+    ...TextStyles.rowDetail,
   },
 });

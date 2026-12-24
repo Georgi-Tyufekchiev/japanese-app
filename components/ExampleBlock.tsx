@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { SentencePieces } from '@/components/SentencePieces';
-import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { PatternExample } from '@/services/db';
 
@@ -32,11 +32,10 @@ export function ExampleBlock({ example, onOpen }: { example: PatternExample; onO
 const styles = StyleSheet.create({
   example: {
     gap: Spacing.xs,
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.ms,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   english: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
   },
 });

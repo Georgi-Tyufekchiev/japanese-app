@@ -1,14 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 
 import { ComparisonItem } from '@/components/ComparisonItem';
 import { GrammarDiagram } from '@/components/GrammarDiagram';
 import { forPattern } from '@/components/referenceLoaders';
+import { ReferencePage } from '@/components/reference/ReferencePage';
 import { ReferenceItem } from '@/components/ReferenceItem';
-import { Section } from '@/components/Section';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/useTheme';
 import { diagramById } from '@/utils/grammarDiagrams';
 import { PARTICLE_GROUPS } from '@/utils/particles';
 
@@ -23,52 +21,44 @@ const PLACES_GROUP = PLACES && PARTICLE_GROUPS.find((group) => group.particles.s
  */
 export default function ParticlesScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((current) => (current === key ? null : key));
   const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
   const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
 
-  return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      {PARTICLE_GROUPS.map((group) => (
-        <Section key={group.title} title={group.title}>
-          {PLACES && group.title === PLACES_GROUP ? <GrammarDiagram diagram={PLACES} /> : null}
-          {group.particles.map((particle, index) => (
-            <ReferenceItem
-              key={particle.head}
-              first={index === 0 && group.title !== PLACES_GROUP}
-              head={particle.head}
-              reading={particle.reading}
-              meaning={particle.meaning}
-              note={particle.note}
-              example={particle.example}
-              patternId={particle.patternId}
-              onPattern={openPattern}
-              load={forPattern(particle.patternId)}
-              open={open === `particle:${particle.head}`}
-              onToggle={() => toggle(`particle:${particle.head}`)}
-              onSentence={openSentence}
-            />
-          ))}
-          {group.compare?.map((comparison) => (
-            <ComparisonItem
-              key={comparison.title}
-              comparison={comparison}
-              open={open === `compare:${comparison.title}`}
-              onToggle={() => toggle(`compare:${comparison.title}`)}
-            />
-          ))}
-        </Section>
-      ))}
-    </ScrollView>
-  );
-}
+  const parts = PARTICLE_GROUPS.map((group) => ({
+    title: group.title,
+    content: (
+      <View>
+        {PLACES && group.title === PLACES_GROUP ? <GrammarDiagram diagram={PLACES} /> : null}
+        {group.particles.map((particle, index) => (
+          <ReferenceItem
+            key={particle.head}
+            first={index === 0 && group.title !== PLACES_GROUP}
+            head={particle.head}
+            reading={particle.reading}
+            meaning={particle.meaning}
+            note={particle.note}
+            example={particle.example}
+            patternId={particle.patternId}
+            onPattern={openPattern}
+            load={forPattern(particle.patternId)}
+            open={open === `particle:${particle.head}`}
+            onToggle={() => toggle(`particle:${particle.head}`)}
+            onSentence={openSentence}
+          />
+        ))}
+        {group.compare?.map((comparison) => (
+          <ComparisonItem
+            key={comparison.title}
+            comparison={comparison}
+            open={open === `compare:${comparison.title}`}
+            onToggle={() => toggle(`compare:${comparison.title}`)}
+          />
+        ))}
+      </View>
+    ),
+  }));
 
-const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.md,
-    gap: Spacing.xl,
-    paddingBottom: Spacing.xl,
-  },
-});
+  return <ReferencePage parts={parts} />;
+}

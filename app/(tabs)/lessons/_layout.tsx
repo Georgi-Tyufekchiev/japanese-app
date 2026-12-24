@@ -21,6 +21,7 @@ export default function LessonsStackLayout() {
     >
       <Stack.Screen name="index" options={{ title: 'Lessons', header: rootHeader }} />
       <Stack.Screen name="[n]" options={{ title: 'Lesson' }} />
+      <Stack.Screen name="reference" options={{ title: 'Reference' }} />
       <Stack.Screen name="grammar/[id]" options={{ title: '' }} />
       <Stack.Screen name="grammar/level/[level]" options={{ title: 'Grammar' }} />
       <Stack.Screen name="particles" options={{ title: 'Particles' }} />

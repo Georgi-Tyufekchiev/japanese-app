@@ -8,9 +8,11 @@ import {
   grammarHintFurigana,
   grammarHintLabel,
   grammarMissChip,
+  resolveDrillStart,
 } from '@/utils/grammarDrillView';
 import { rubyPlainText } from '@/utils/ruby';
 import type { Piece } from '@/utils/sentence';
+import { workbook } from '@/utils/workbook';
 
 const word = (written: string, furigana: FuriganaSegment[], conjugation: string | null) =>
   ({ word: written, reading: furigana.map((s) => s.reading ?? s.text).join(''), furigana, conjugation }) as unknown as Word;
@@ -156,8 +158,38 @@ describe('grammarDrillTitle and grammarMissChip', () => {
   });
 
   it('puts a pattern’s Japanese over its gloss, an English title’s name over the rest', () => {
-    expect(grammarMissChip('ni-target')).toEqual({ label: 'に', detail: 'time, destination, existence', furigana: undefined });
+    expect(grammarMissChip('ni-target')).toEqual({ label: 'に', detail: 'Time, destination, existence', furigana: undefined });
     expect(grammarMissChip('volitional')).toEqual({ label: 'Volitional', detail: 'let’s, I’ll' });
     expect(grammarMissChip('no-such-pattern')).toBeNull();
   });
 });
+
+describe('resolveDrillStart', () => {
+  const at = (lesson: number, mode?: string, ready = true, pattern?: string) =>
+    resolveDrillStart({ mode, pattern }, lesson, ready, workbook);
+
+  it('starts the lesson’s own exercises, else the sentence drill, else a review', () => {
+    expect(at(11, 'start')).toBe('lesson');
+    expect(at(20, 'start')).toBe('classic');
+    expect(at(20, 'start', false)).toBe('mixed');
+  });
+
+  it('takes a named round only when it has something to ask', () => {
+    expect(at(5, 'lesson')).toBe('lesson');
+    expect(at(13, 'lesson')).toBeNull();
+    expect(at(13, 'mixed')).toBe('mixed');
+    expect(at(5, 'classic')).toBe('classic');
+    expect(at(5, 'classic', false)).toBeNull();
+    expect(at(11, 'scene')).toBe('scene');
+    expect(at(1, 'scene')).toBeNull();
+    expect(at(11, 'pattern', true, 'gurai-goro')).toBeNull();
+    expect(at(11, 'pattern', true, 'duration')).toBe('pattern:duration');
+    expect(at(4, 'pattern', true, 'duration')).toBeNull();
+  });
+
+  it('leaves the options page for no mode, an unknown one or no pattern', () => {
+    for (const mode of [undefined, '', 'nonsense', 'toString', 'pattern']) expect(at(11, mode)).toBeNull();
+    expect(resolveDrillStart({ mode: ['lesson'] }, 11, true, workbook)).toBeNull();
+  });
+});
+

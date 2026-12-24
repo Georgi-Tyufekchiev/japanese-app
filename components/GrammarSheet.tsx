@@ -1,24 +1,28 @@
 import { useRouter } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { BottomSheet } from '@/components/BottomSheet';
+import { TextLink } from '@/components/drills/drillPieces';
+import { FilledButton } from '@/components/FilledButton';
 import { GrammarDiagram } from '@/components/GrammarDiagram';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, IconSize, jlptTextColor, Spacing, Type } from '@/constants/theme';
+import { IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { diagramFor } from '@/utils/grammarDiagrams';
 import { getPattern, patternPlace } from '@/utils/grammarPatterns';
+import { patternHeading } from '@/utils/patternHeadings';
 import { referencePageFor, type ReferencePage } from '@/utils/referencePages';
 import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
+import { workbook } from '@/utils/workbook';
 
 /**
- * A grammar point as a refresher (the learner has had it in class): the meaning, how it is built, the points to keep
- * in mind and one example; "Full page" opens the pattern's page once the sheet has gone (docs/rules.md 8).
+ * A grammar point as a refresher (the learner has had it in class): its heading, one example, how it is built and the
+ * points to keep in mind. "All notes and examples" opens the pattern's page once the sheet has gone (docs/rules.md 8);
+ * "Practise this pattern" starts its workbook exercises when there are any up to its lesson.
  */
 export function GrammarSheet({
   patternId,
@@ -29,9 +33,9 @@ export function GrammarSheet({
 }: {
   patternId: string | null;
   onClose: () => void;
-  /** Where "Full page" opens the pattern when the sheet is not inside the Words or Lessons stack (Today). */
+  /** Where "All notes and examples" opens the pattern when the sheet is not inside the Words or Lessons stack (Today). */
   stack?: 'lessons';
-  /** false leaves out "Full page" and the reference page: in a review session, which they would leave. */
+  /** false leaves out the links to the pattern's and the reference page, and the practice button: in a review session. */
   links?: boolean;
   /**
    * Opens the pattern's page in place of the sheet's own push, once the sheet has gone: a full-screen session closes
@@ -41,7 +45,7 @@ export function GrammarSheet({
 }) {
   const router = useRouter();
   const routes = useStackRoutes(stack);
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const current = patternId ? getPattern(patternId) : undefined;
   // The last pattern stays while the sheet slides away.
   const [shown, setShown] = useState(current);
@@ -50,81 +54,99 @@ export function GrammarSheet({
   const openPage = useRef<string | null>(null);
   // The reference page (Making questions) that covers the pattern opens the same way, once the sheet has gone.
   const openReference = useRef<string | null>(null);
+  const openPractice = useRef<{ lesson: number; pattern: string } | null>(null);
   const reference = pattern ? referencePageFor(pattern.id) : undefined;
   const diagram = pattern ? diagramFor(pattern.id) : undefined;
   const example = pattern ? rubyPlainText(parseRubyText(pattern.example.ja)) : '';
+  const heading = pattern ? patternHeading(pattern) : null;
+  const meaning = pattern && heading && stripRuby(pattern.meaning).toLowerCase() !== heading.english.toLowerCase() ? pattern.meaning : null;
+  // Not from a session (`onFullPage`, `links`): it would open a drill over one.
+  const practise = links && !onFullPage && pattern?.mnn != null
+    && workbook.some((e) => e.patternId === pattern.id && e.lesson <= pattern.mnn!) ? pattern.mnn : null;
 
   return (
     <BottomSheet
       visible={current !== undefined}
-      title={stripRuby(pattern?.title ?? '')}
+      title={pattern ? patternPlace(pattern) : ''}
       onClose={onClose}
       onDismiss={() => {
         const id = openPage.current;
         openPage.current = null;
         const route = openReference.current;
         openReference.current = null;
+        const drill = openPractice.current;
+        openPractice.current = null;
         // The pattern opens in the stack the sheet is in; a reference page is in the Lessons tab, on top of its hub.
         if (id && onFullPage) onFullPage(id);
         else if (id) router.push(routes.pattern(id), { withAnchor: true });
         else if (route) router.push(route as ReferencePage['route'], { withAnchor: true });
+        else if (drill) router.push({ pathname: '/grammar-drill', params: { mode: 'pattern', ...drill } });
       }}
     >
-      {pattern ? (
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={[styles.place, { color: jlptTextColor(pattern.level, isDark) }]}>{patternPlace(pattern)}</Text>
-          {/* Reading first, as on the full page: the example, then what the pattern means and how it is built. */}
-          <View style={styles.example}>
-            <View style={styles.exampleRow}>
-              <RubyText text={pattern.example.ja} fontSize={Type.xl} style={styles.exampleText} />
-              <AudioButton text={example} size={IconSize.md} label="Read the example aloud" />
+      {pattern && heading ? (
+        <>
+          <ScrollView contentContainerStyle={styles.content}>
+            <View style={styles.heading} accessible accessibilityRole="header" accessibilityLabel={stripRuby(pattern.title)}>
+              {heading.japanese ? (
+                <RubyText text={heading.japanese} fontSize={TextStyles.jpLead.fontSize} />
+              ) : (
+                <Text style={[styles.title, { color: colors.text }]}>{heading.english}</Text>
+              )}
+              {heading.japanese ? <RubyNote text={heading.english} style={[styles.english, { color: colors.text }]} /> : null}
+              {meaning ? <RubyNote text={meaning} style={[styles.meaning, { color: colors.textSecondary }]} /> : null}
             </View>
-            <Text style={[styles.english, { color: colors.textSecondary }]}>{pattern.example.en}</Text>
-          </View>
-          <View style={[styles.rule, { backgroundColor: colors.border }]} />
-          <RubyNote text={pattern.meaning} style={[styles.meaning, { color: colors.text }]} />
-          <RubyNote text={pattern.formation} style={[styles.formation, { color: colors.text }]} />
-          {diagram ? (
-            <View style={styles.diagram}>
-              <GrammarDiagram diagram={diagram} highlight={pattern.id} compact />
+            <View style={[styles.rule, { backgroundColor: colors.border }]} />
+            <View style={styles.example}>
+              <View style={styles.exampleRow}>
+                <RubyText text={pattern.example.ja} fontSize={Type.xl} style={styles.exampleText} />
+                <AudioButton text={example} size={IconSize.md} label="Read the example aloud" box={44} />
+              </View>
+              <Text style={[styles.meaning, { color: colors.textSecondary }]}>{pattern.example.en}</Text>
+            </View>
+            <View style={[styles.rule, { backgroundColor: colors.border }]} />
+            <Text style={[styles.section, { color: colors.text }]} accessibilityRole="header">How it works</Text>
+            <RubyNote text={pattern.formation} style={[styles.formation, { color: colors.text }]} />
+            {pattern.points.length > 0 ? (
+              <View style={[styles.points, { borderLeftColor: colors.indigo }]}>
+                {pattern.points.map((point) => (
+                  <RubyNote key={point} text={point} style={[styles.meaning, { color: colors.textSecondary }]} />
+                ))}
+              </View>
+            ) : null}
+            {diagram ? <GrammarDiagram diagram={diagram} highlight={pattern.id} compact /> : null}
+            <View>
+              {links ? (
+                <TextLink
+                  label="All notes and examples"
+                  onPress={() => {
+                    openPage.current = pattern.id;
+                    onClose();
+                  }}
+                />
+              ) : null}
+              {links && reference && !onFullPage ? (
+                <TextLink
+                  label={`Also in ${reference.title}`}
+                  onPress={() => {
+                    openReference.current = reference.route;
+                    onClose();
+                  }}
+                />
+              ) : null}
+            </View>
+          </ScrollView>
+          {practise !== null ? (
+            <View style={styles.footer}>
+              <FilledButton
+                label="Practise this pattern"
+                onPress={() => {
+                  openPractice.current = { lesson: practise, pattern: pattern.id };
+                  onClose();
+                }}
+              />
             </View>
           ) : null}
-          {pattern.points.length > 0 ? (
-            <View style={styles.points}>
-              {pattern.points.map((point) => (
-                <RubyNote key={point} text={`• ${point}`} style={[styles.point, { color: colors.textSecondary }]} />
-              ))}
-            </View>
-          ) : null}
-          {links ? (
-          <Pressable
-            onPress={() => {
-              openPage.current = pattern.id;
-              onClose();
-            }}
-            accessibilityRole="button"
-            hitSlop={8}
-            style={styles.linkRow}
-          >
-            <Text style={[styles.link, { color: colors.indigoText }]}>Full page, with real sentences</Text>
-            <ChevronRight color={colors.indigoText} size={IconSize.sm} />
-          </Pressable>
-          ) : null}
-          {links && reference && !onFullPage ? (
-            <Pressable
-              onPress={() => {
-                openReference.current = reference.route;
-                onClose();
-              }}
-              accessibilityRole="button"
-              hitSlop={8}
-              style={styles.linkRow}
-            >
-              <Text style={[styles.link, { color: colors.indigoText }]}>Also in {reference.title}</Text>
-              <ChevronRight color={colors.indigoText} size={IconSize.sm} />
-            </Pressable>
-          ) : null}
-        </ScrollView>
+        </>
       ) : null}
     </BottomSheet>
   );
@@ -134,40 +156,26 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.md,
-    gap: Spacing.sm,
+    gap: Spacing.ms,
   },
-  place: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '600',
+  heading: {
+    gap: Spacing.xs,
+    alignItems: 'flex-start',
+  },
+  title: {
+    ...TextStyles.title,
+  },
+  english: {
+    ...TextStyles.sectionTitle,
   },
   meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.lg,
-  },
-  formation: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 22,
-  },
-  points: {
-    gap: Spacing.xs,
-  },
-  diagram: {
-    paddingVertical: Spacing.xs,
-  },
-  point: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 20,
-  },
-  example: {
-    gap: Spacing.xs,
-    paddingTop: Spacing.xs,
+    ...TextStyles.body,
   },
   rule: {
     height: StyleSheet.hairlineWidth,
-    marginVertical: Spacing.xs,
+  },
+  example: {
+    gap: Spacing.xs,
   },
   exampleRow: {
     flexDirection: 'row',
@@ -177,19 +185,19 @@ const styles = StyleSheet.create({
   exampleText: {
     flex: 1,
   },
-  english: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+  section: {
+    ...TextStyles.sectionTitle,
   },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    paddingTop: Spacing.xs,
+  formation: {
+    ...TextStyles.body,
   },
-  link: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '600',
+  points: {
+    gap: Spacing.sm,
+    borderLeftWidth: 2,
+    paddingLeft: Spacing.md,
+  },
+  footer: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.ms,
   },
 });

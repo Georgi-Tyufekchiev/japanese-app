@@ -19,18 +19,21 @@ interface EmptyViewProps {
   /** One sentence. */
   text: string;
   action?: { label: string; onPress: () => void };
+  /** A second way, drawn soft under the first. */
+  secondary?: { label: string; onPress: () => void };
   /** Art above the sentence, for the few places with their own. */
   art?: ReactNode;
 }
 
 /** Nothing here yet. */
-export function EmptyView({ text, action, art }: EmptyViewProps) {
+export function EmptyView({ text, action, secondary, art }: EmptyViewProps) {
   const { colors } = useTheme();
   return (
     <View style={[styles.center, { backgroundColor: colors.background }]}>
       {art}
       <Text style={[styles.text, { color: colors.textSecondary }]}>{text}</Text>
       {action ? <FilledButton label={action.label} onPress={action.onPress} /> : null}
+      {secondary ? <FilledButton label={secondary.label} variant="outline" onPress={secondary.onPress} /> : null}
     </View>
   );
 }

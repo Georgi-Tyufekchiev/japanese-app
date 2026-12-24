@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polyline } from 'react-native-svg';
 
 import { RubyText } from '@/components/RubyText';
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { KEIGO_TIERS, keigoPartFor, POLITE_GIFTS, POLITE_SIDES } from '@/utils/diagrams/keigo';
 import { parseRubyText, rubySpokenText, stripRuby } from '@/utils/ruby';
@@ -39,7 +39,7 @@ function Tiers({ highlight, compact }: Omit<DiagramProps, 'id'>) {
   const marked = keigoPartFor(highlight);
   return (
     <View style={styles.diagram}>
-      {KEIGO_TIERS.map((tier) => {
+      {KEIGO_TIERS.map((tier, index) => {
         const on = marked === tier.side;
         return (
           <View
@@ -47,7 +47,8 @@ function Tiers({ highlight, compact }: Omit<DiagramProps, 'id'>) {
             style={[
               styles.tier,
               compact && styles.tierCompact,
-              on ? { backgroundColor: colors.indigoSoft } : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
+              index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+              on && { backgroundColor: colors.indigoSoft },
             ]}
           >
             <View style={styles.tierHead} accessible accessibilityLabel={`${tier.who}: ${tier.kind.toLowerCase()}, ${tier.form}`}>
@@ -84,7 +85,7 @@ function Gifts({ highlight, compact }: Omit<DiagramProps, 'id'>) {
   const endSize = compact ? Type.sm : Type.md;
   return (
     <View style={styles.diagram}>
-      <View style={[styles.tier, compact && styles.tierCompact, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth }]}>
+      <View style={[styles.tier, compact && styles.tierCompact, { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
         <Text style={[styles.side, { color: colors.textSecondary }]}>{POLITE_SIDES.superior}</Text>
         <View style={styles.columns} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
           {POLITE_GIFTS.map((gift) => (
@@ -136,7 +137,6 @@ const styles = StyleSheet.create({
   },
   tier: {
     gap: Spacing.xs,
-    borderRadius: Radius.sm,
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.sm,
   },

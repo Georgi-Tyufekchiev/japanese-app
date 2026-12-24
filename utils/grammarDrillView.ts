@@ -1,7 +1,9 @@
 import type { FuriganaSegment } from '@/types/kanji';
 import type { GrammarDrillItem } from '@/utils/grammarDrillSession';
-import { getPattern, patternTitleParts } from '@/utils/grammarPatterns';
-import { parseRubyText, rubyFromReading, rubyPlainText, stripRuby } from '@/utils/ruby';
+import { getPattern } from '@/utils/grammarPatterns';
+import { skills, type Exercise, type Focus, type Skill } from '@/utils/grammarWorkbook';
+import { patternHeading } from '@/utils/patternHeadings';
+import { parseRubyText, rubyFromReading, rubyPlainText } from '@/utils/ruby';
 import { lineFurigana, surfaceFurigana, type Piece } from '@/utils/sentence';
 
 /**
@@ -122,22 +124,48 @@ export function grammarHintLabel(item: GrammarDrillItem): string | null {
 export const grammarDrillTitle = (item: Pick<GrammarDrillItem, 'kind'>): string =>
   item.kind === 'particle' ? 'Particles' : 'Forms';
 
+/** A round of the workbook, or `classic`, the sentence drill. */
+export type DrillMode = Focus | 'classic';
+
 /**
- * A missed pattern on the summary: the Japanese it is about (with its furigana, when its title has any) over its
- * English gloss; an English title's name over the rest of it.
+ * The round a link into the drill asks for (`?mode=`, with `&pattern=` for one pattern), or null for the options page:
+ * no mode, an unknown one, or one with nothing to ask at this lesson. `start` is the lesson's best round: its own
+ * exercises, else the sentence drill when it has sentences (`ready`), else a review of the exercises so far.
+ */
+export function resolveDrillStart(
+  { mode, pattern }: { mode?: string | string[]; pattern?: string | string[] },
+  lesson: number,
+  ready: boolean,
+  bank: readonly Exercise[],
+): DrillMode | null {
+  const sofar = bank.filter((e) => e.lesson <= lesson);
+  const current = sofar.some((e) => e.lesson === lesson);
+  if (mode === 'start') return current ? 'lesson' : ready ? 'classic' : sofar.length ? 'mixed' : null;
+  if (mode === 'lesson') return current ? mode : null;
+  if (mode === 'mixed') return sofar.length ? mode : null;
+  if (mode === 'classic') return ready ? mode : null;
+  if (mode === 'pattern') {
+    return typeof pattern === 'string' && sofar.some((e) => e.patternId === pattern) ? `pattern:${pattern}` : null;
+  }
+  return typeof mode === 'string' && Object.hasOwn(skills, mode) && sofar.some((e) => e.skill === mode) ? (mode as Skill) : null;
+}
+
+/**
+ * A missed pattern on the summary, headed as its page is (`patternHeading`): the Japanese with its furigana over its
+ * English meaning; an English title's name over the rest of it.
  */
 export function grammarMissChip(patternId: string): { label: string; detail?: string; furigana?: FuriganaSegment[] } | null {
   const pattern = getPattern(patternId);
   if (!pattern) return null;
-  const { pattern: japanese, gloss } = patternTitleParts(pattern.title);
+  const { japanese, english } = patternHeading(pattern);
   if (!japanese) {
-    const [head, ...rest] = stripRuby(pattern.title).split(' — ');
+    const [head, ...rest] = english.split(' — ');
     return rest.length > 0 ? { label: head, detail: rest.join(' — ') } : { label: head };
   }
   const segments = parseRubyText(japanese);
   return {
     label: rubyPlainText(segments),
-    detail: gloss ? stripRuby(gloss) : undefined,
+    detail: english,
     furigana: segments.some((s) => s.reading !== undefined) ? segments : undefined,
   };
 }

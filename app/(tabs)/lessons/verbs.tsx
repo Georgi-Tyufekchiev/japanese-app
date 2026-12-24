@@ -1,15 +1,16 @@
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { BilingualRow } from '@/components/BilingualRow';
 import { FormText } from '@/components/ConjugationTable';
 import { OptionSheet } from '@/components/OptionSheet';
+import { ReferencePage } from '@/components/reference/ReferencePage';
 import { RubyText } from '@/components/RubyText';
-import { Section } from '@/components/Section';
 import { SegmentedControl } from '@/components/SegmentedControl';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getLearnerVerbs } from '@/services/db/words';
 import type { Word } from '@/types/kanji';
@@ -50,60 +51,70 @@ export default function VerbFormsScreen() {
   const modelVerb = MODEL_VERBS.find((v) => v.written === model) ?? MODEL_VERBS[0];
   const myVerb = verbs.find((w) => w.id === mine);
 
-  return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Section title="Groups">
-        {VERB_GROUPS.map((group, index) => (
-          <View key={group.title} style={[styles.groupRow, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-            <Text style={[styles.groupName, { color: colors.text }]}>{group.title}</Text>
-            <View style={styles.groupVerbs}>
-              {group.verbs.map((verb) => (
-                <RubyText key={verb.written} text={MODEL_RUBY[verb.written] ?? verb.written} fontSize={Type.lg} accessibilityLabel={`${verb.written}, ${verb.meaning}`} />
-              ))}
-            </View>
-          </View>
-        ))}
-      </Section>
-
-      <Section title="Forms">
-        <SegmentedControl
-          segments={MODEL_VERBS.map((v) => ({ key: v.written, label: v.written }))}
-          selected={model}
-          onSelect={setModel}
-          accessibilityLabel="Model verb"
+  const groups = (
+    <View>
+      {VERB_GROUPS.map((group, index) => (
+        <BilingualRow
+          key={group.title}
+          japanese={group.verbs.map((verb) => MODEL_RUBY[verb.written] ?? verb.written).join('・')}
+          english={group.title}
+          last={index === VERB_GROUPS.length - 1}
+          accessibilityLabel={`${group.title}: ${group.verbs.map((verb) => `${verb.written}, ${verb.meaning}`).join('; ')}`}
         />
-        <FormsTable key={modelVerb.written} verb={modelVerb} kana={false} onPattern={openPattern} />
-      </Section>
+      ))}
+    </View>
+  );
 
-      {myVerb ? (
-        <Section
-          title="Your verb"
-          action={
-            verbs.length > 1 ? (
-              <Pressable
-                onPress={() => setPicking(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Choose your verb"
-                hitSlop={12}
-                style={({ pressed }) => ({ opacity: pressed ? PRESSED_OPACITY : 1 })}
-              >
-                <Text style={[styles.change, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
-                  Change
-                </Text>
-              </Pressable>
-            ) : undefined
-          }
-        >
-          <View style={styles.mine}>
-            <RubyText segments={myVerb.furigana} fontSize={Type.xl} />
-            <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={1}>
-              {myVerb.meaning}
-            </Text>
-          </View>
-          <FormsTable key={myVerb.id} verb={tableVerb(myVerb)} kana={usuallyKana(myVerb.senses)} onPattern={openPattern} />
-        </Section>
-      ) : null}
+  const forms = (
+    <View style={styles.forms}>
+      <SegmentedControl
+        segments={MODEL_VERBS.map((v) => ({ key: v.written, label: v.written }))}
+        selected={model}
+        onSelect={setModel}
+        accessibilityLabel="Model verb"
+      />
+      <FormsTable key={modelVerb.written} verb={modelVerb} kana={false} onPattern={openPattern} />
+    </View>
+  );
 
+  const parts = [
+    { title: 'Groups', content: groups },
+    { title: 'Forms', content: forms },
+    ...(myVerb
+      ? [
+          {
+            title: 'Your verb',
+            action:
+              verbs.length > 1 ? (
+                <Pressable
+                  onPress={() => setPicking(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose your verb"
+                  hitSlop={12}
+                  style={({ pressed }) => ({ opacity: pressed ? PRESSED_OPACITY : 1 })}
+                >
+                  <Text style={[styles.change, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
+                    Change
+                  </Text>
+                </Pressable>
+              ) : undefined,
+            content: (
+              <View style={styles.forms}>
+                <View style={styles.mine}>
+                  <RubyText segments={myVerb.furigana} fontSize={Type.xxl} />
+                  <Text style={[styles.meaning, { color: colors.textSecondary }]}>{myVerb.meaning}</Text>
+                </View>
+                <FormsTable key={myVerb.id} verb={tableVerb(myVerb)} kana={usuallyKana(myVerb.senses)} onPattern={openPattern} />
+              </View>
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <>
+      <ReferencePage parts={parts} />
       <OptionSheet
         visible={picking}
         title="Your verb"
@@ -112,15 +123,16 @@ export default function VerbFormsScreen() {
         onSelect={setMine}
         onClose={() => setPicking(false)}
       />
-    </ScrollView>
+    </>
   );
 }
 
 const tableVerb = (word: Word): TableVerb => ({ written: word.word, reading: word.reading, code: word.conjugation ?? '' });
 
 /**
- * A verb's forms, one row per form: its name (opening its grammar point), the form with the changed ending coloured
- * and the reading under it, and a button to hear it. Forms that break the group's rule are amber, as on the word page.
+ * A verb's forms, one row per form: the form in Mincho with its changed ending coloured and heavier and its reading over
+ * it, its name under it (the row opens its grammar point), and a button to hear it. A form that breaks the group's rule
+ * is amber and says "irregular", as on the word page.
  */
 function FormsTable({ verb, kana, onPattern }: { verb: TableVerb; kana: boolean; onPattern: (id: string) => void }) {
   const { colors } = useTheme();
@@ -131,34 +143,43 @@ function FormsTable({ verb, kana, onPattern }: { verb: TableVerb; kana: boolean;
     <View>
       {VERB_FORM_ROWS.map((row, index) => {
         const form = cells[index];
-        const name = (
+        const { patternId } = row;
+        const body = (
           <>
-            <Text style={[styles.name, { color: row.patternId ? colors.indigoText : colors.text }]}>{row.name}</Text>
-            <Text style={[styles.use, { color: colors.textSecondary }]}>{form.meaning}</Text>
+            <View style={styles.formText}>
+              <FormText
+                form={kana ? form.reading : form.written}
+                reading={kana ? undefined : form.reading}
+                base={base}
+                accent={form.irregular ? colors.amberText : colors.indigoText}
+                lead
+              />
+              <Text style={[styles.use, { color: colors.textSecondary }]}>
+                <Text style={[styles.name, { color: colors.text }]}>{row.name}</Text>
+                {` · ${form.meaning}`}
+                {form.irregular ? <Text style={[styles.name, { color: colors.amberText }]}> · irregular</Text> : null}
+              </Text>
+            </View>
           </>
         );
         return (
-          <View key={row.key} style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-            {row.patternId ? (
+          <View key={row.key} style={[styles.row, index < VERB_FORM_ROWS.length - 1 && [styles.line, { borderBottomColor: colors.border }]]}>
+            {patternId ? (
               <Pressable
-                onPress={() => onPattern(row.patternId!)}
+                onPress={() => onPattern(patternId)}
                 accessibilityRole="button"
-                accessibilityLabel={`${row.name}, ${form.meaning}, grammar point`}
-                style={({ pressed }) => [styles.head, styles.linkHead, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                accessibilityLabel={`${row.name}: ${form.written}, ${form.meaning}${form.irregular ? ', irregular' : ''}, grammar point`}
+                style={({ pressed }) => [styles.main, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
               >
-                <View style={styles.headText}>{name}</View>
-                <ChevronRight color={colors.indigoText} size={IconSize.sm} />
+                {body}
+                <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
               </Pressable>
             ) : (
-              <View style={styles.head}>{name}</View>
+              <View style={[styles.main, styles.noLink]} accessible accessibilityLabel={`${row.name}: ${form.written}, ${form.meaning}`}>
+                {body}
+              </View>
             )}
-            <View style={styles.form}>
-              <FormText form={kana ? form.reading : form.written} base={base} accent={form.irregular ? colors.amberText : colors.indigoText} />
-              {!kana && form.reading !== form.written ? (
-                <Text style={[styles.reading, { color: colors.textSecondary }]}>{form.reading}</Text>
-              ) : null}
-            </View>
-            <AudioButton text={form.reading} size={IconSize.md} label={`Pronounce ${row.name}: ${form.reading}`} />
+            <AudioButton text={form.reading} size={IconSize.md} label={`Pronounce ${row.name}: ${form.reading}`} box={44} />
           </View>
         );
       })}
@@ -167,72 +188,50 @@ function FormsTable({ verb, kana, onPattern }: { verb: TableVerb; kana: boolean;
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.md,
-    gap: Spacing.xl,
-    paddingBottom: Spacing.xl,
-  },
-  groupRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  forms: {
     gap: Spacing.sm,
-    minHeight: 44,
-    paddingVertical: Spacing.sm,
-  },
-  groupName: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  groupVerbs: {
-    flexDirection: 'row',
-    gap: Spacing.md,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
   },
-  head: {
+  line: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  main: {
     flex: 1,
-  },
-  linkHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.xs,
-    minHeight: 44,
+    gap: Spacing.sm,
+    minHeight: 72,
+    paddingVertical: Spacing.ms,
   },
-  headText: {
-    flexShrink: 1,
+  // Where a chevron would be, so every form's button stands in one column.
+  noLink: {
+    paddingRight: IconSize.sm + Spacing.sm,
+  },
+  formText: {
+    flex: 1,
+    gap: 2,
   },
   name: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
+    fontWeight: '600',
   },
   use: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
-  form: {
-    alignItems: 'flex-end',
-    maxWidth: '55%',
-  },
-  reading: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
+    ...TextStyles.rowDetail,
   },
   mine: {
     gap: 2,
+    alignItems: 'flex-start',
   },
   meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
+    fontSize: Type.md,
   },
   change: {
     fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    fontSize: Type.md,
     fontWeight: '600',
   },
 });

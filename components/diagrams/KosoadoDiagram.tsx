@@ -113,10 +113,8 @@ export function KosoadoDiagram({ highlight, compact, row }: DiagramProps & { row
           styles.zone,
           compact && styles.zoneCompact,
           options.grow && styles.grow,
-          mine
-            ? { backgroundColor: colors.indigoSoft, borderColor: colors.indigoSoft }
-            : { backgroundColor: far ? 'transparent' : colors.surface, borderColor: colors.border },
-          far && styles.far,
+          { backgroundColor: mine ? colors.indigoSoft : far ? 'transparent' : colors.surface },
+          far && [styles.far, { borderColor: colors.border }],
           { opacity: pressed ? PRESSED_OPACITY : 1 },
         ]}
       >
@@ -172,7 +170,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   zoneCompact: {
     paddingHorizontal: Spacing.sm,
@@ -182,6 +179,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   far: {
+    borderWidth: 1,
     borderStyle: 'dashed',
   },
   words: {
@@ -194,7 +192,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   form: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.kanji,
     fontSize: Type.xl,
     lineHeight: 30,
   },

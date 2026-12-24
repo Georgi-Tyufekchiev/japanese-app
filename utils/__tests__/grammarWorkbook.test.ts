@@ -88,4 +88,13 @@ describe('lesson workbook', () => {
     const b = workbookRound(workbook, 12, 'mixed', 4, [], keys);
     expect(b.some((q) => keys.includes(q.key))).toBe(false);
   });
+
+  it('narrows a round to one pattern’s exercises up to the lesson', () => {
+    const round = workbookRound(workbook, 11, 'pattern:duration', 1);
+    expect(round.map((i) => i.key).sort()).toEqual(
+      workbook.filter((e) => e.patternId === 'duration' && e.lesson <= 11).map((e) => e.key).sort().slice(0, 10),
+    );
+    expect(round.length).toBeGreaterThan(1);
+    expect(workbookRound(workbook, 4, 'pattern:duration', 1)).toEqual([]);
+  });
 });
