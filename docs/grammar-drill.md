@@ -27,6 +27,9 @@ The exercise bank is static. No scan, remote service, generated corpus or dictio
 | `descriptions.ts` | L8–10 substitutions, reasons and adverbs, the dance school reading, family picture | Noun modifiers, contrast, negatives, location, living things vs objects |
 | `review.ts` | L11–12, Review C, classroom picture and conversation roundup | Counters in context, duration, frequency, past descriptions and comparison |
 
+The exercises added in the review of 24 December 2026 are not from the pages. Each is a small substitution in one of the course's
+model sentences or in a pattern's own example, so no new construction is claimed. They still deserve a look by a teacher.
+
 **Interaction.** The Japanese sits straight on the page, gaps in the line; a reply is indented behind a rule. Show
 example is optional. Tap a choice to fill the active numbered gap. Another gap can be selected to edit it. A sentence
 bank uses each tile once and tapping an already placed tile swaps positions. Reset clears the whole response. Check
@@ -39,7 +42,8 @@ a point. The summary offers a retry of the exact missed items with shuffled choi
 model, an unambiguous goal, a prompt and a reason. Keep a single grading target even in a dialogue.
 Use the actual reply, time cue or speaker's intent to rule out other answers. If several choices fit,
 accept them all or leave the distractor out. Use ruby brackets on every kanji, including in choices,
-cues and feedback. Do not feed workbook material to the dictionary or the automatic blank generator.
+cues and feedback. Credit the pattern the gap tests, not one that only appears in the line: a miss opens that
+pattern. Every pattern taught in lessons 1–12 needs an exercise (a test holds it). Do not feed workbook material to the dictionary or the automatic blank generator.
 
 - In `utils/grammarWorkbook.ts`, `{へ=に/で/と}` accepts both へ and に. The text before the first
   slash lists accepted choices. Every shown choice is shuffled. Corrections preserve valid alternatives.

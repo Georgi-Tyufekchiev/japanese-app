@@ -143,11 +143,11 @@ beforeEach(() => {
 });
 
 describe('Songs library', () => {
-  it('empty: one line, no Play reels or Gap game buttons (their own tabs), Add a song opens the search', async () => {
+  it('empty: one line, no mix or Gap game buttons (their own tabs), Add a song opens the search', async () => {
     songs.listSongs.mockResolvedValue([]);
     const root = await mount();
     expect(texts(root)).toContain('No songs yet');
-    expect(() => button(root, 'Play reels')).toThrow();
+    expect(() => button(root, 'Mix all songs')).toThrow();
     expect(() => button(root, 'Gap game')).toThrow();
     await press(root, 'Add a song');
     expect(mockPush).toHaveBeenCalledWith('/songs/add');

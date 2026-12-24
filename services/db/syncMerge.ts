@@ -264,7 +264,9 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     .map((w) => ({ ...w, addedAt: myWordAddedAt.get(String(w.wordId)) ?? w.addedAt }))
     .sort((x, y) => (x.addedAt < y.addedAt ? -1 : x.addedAt > y.addedAt ? 1 : x.wordId - y.wordId));
 
-  const wordStates = mergeBy(local.wordStates, remote.wordStates, (s) => String(s.wordId), (s) => s.updatedAt);
+  const wordStates = mergeBy(local.wordStates, remote.wordStates, (s) => String(s.wordId), (s) => s.updatedAt).filter((s) =>
+    alive('wordState', String(s.wordId), s.updatedAt),
+  );
 
   const minedSentences = mergeBy(local.minedSentences, remote.minedSentences, (l) => l.key, (l) => l.updatedAt)
     .filter((l) => alive('savedLine', l.key, l.updatedAt))

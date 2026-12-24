@@ -8,10 +8,10 @@ import { useReducedMotion } from '@/components/Motion';
 import { Fonts, IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { TodayPlan } from '@/services/db';
-import { reviewTotals } from '@/utils/today';
+import { reviewTotals, studyWords } from '@/utils/today';
 
 /**
- * Today's answer to "what do I do now?": how many to review and roughly how long, the day's progress, the one Start
+ * Today's answer to "what do I do now?": how many to study or review and roughly how long, the day's progress, the one Start
  * button, then what else counted today. Once nothing is left it says so instead. The queues themselves are on the
  * Review tab. Flat on the page: no box, no rules.
  */
@@ -19,7 +19,9 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
   const router = useRouter();
   const { colors } = useTheme();
   const reduced = useReducedMotion();
-  const { left } = reviewTotals(plan.writing, plan.flashcards, plan.myWords);
+  const totals = reviewTotals(plan.writing, plan.flashcards, plan.myWords);
+  const { left } = totals;
+  const { verb, split } = studyWords(totals);
   const doneTotal = plan.done.writing + plan.done.flashcards;
   const dayTotal = doneTotal + left;
 
@@ -50,9 +52,10 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
       {left > 0 ? (
         <View style={styles.title}>
           <Text style={[styles.count, { color: colors.text }]} accessibilityRole="header">
-            {left} to review
+            {left} {verb}
           </Text>
           <Text style={[styles.time, { color: colors.textSecondary }]}>About {plan.minutes} min</Text>
+          {split ? <Text style={[styles.split, { color: colors.textSecondary }]}>{split}</Text> : null}
         </View>
       ) : doneTotal > 0 ? (
         <View style={styles.doneRow}>
@@ -109,6 +112,12 @@ const styles = StyleSheet.create({
     ...TextStyles.sectionTitle,
     fontSize: Type.lg,
     lineHeight: 24,
+    fontVariant: ['tabular-nums'],
+  },
+  // Its own line under the count and the time.
+  split: {
+    ...TextStyles.meta,
+    width: '100%',
     fontVariant: ['tabular-nums'],
   },
   time: {

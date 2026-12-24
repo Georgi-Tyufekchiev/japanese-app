@@ -13,7 +13,7 @@ import { runInTransactionAsync } from './transaction';
  * `device_state` (not a migration): device-local, never in a backup or a sync, because the lyrics can be fetched again.
  * What the learner saves from a song is theirs and lives in the app's own tables (My words, a list, saved lines).
  */
-async function ensureTables(): Promise<void> {
+export async function ensureSongTables(): Promise<void> {
   await getDatabase().execAsync(
     `CREATE TABLE IF NOT EXISTS songs (
        id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -129,7 +129,7 @@ export const songListName = (song: Pick<Song, 'artist' | 'title'>): string =>
 
 /** Adds a song and returns its id; a song LRCLIB already gave once is the same song (its id is returned, nothing changes). */
 export async function addSong(song: NewSong, now: Date = new Date()): Promise<number> {
-  await ensureTables();
+  await ensureSongTables();
   const db = getDatabase();
   const existing = await db.getFirstAsync<{ id: number }>('SELECT id FROM songs WHERE lrclib_id = ?', song.lrclibId);
   if (existing) return existing.id;
@@ -149,7 +149,7 @@ export async function addSong(song: NewSong, now: Date = new Date()): Promise<nu
 
 /** Gives a song the artist and title the starter list uses (LRCLIB's artist may read "Twice (25)"). */
 export async function setSongNames(id: number, artist: string, title: string): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   await getDatabase().runAsync('UPDATE songs SET artist = ?, title = ? WHERE id = ?', cleanArtistName(artist), title.trim(), id);
 }
 
@@ -158,7 +158,7 @@ export async function setSongNames(id: number, artist: string, title: string): P
  * off the artist of the others. Returns how many songs changed (one cheap read, an update per change).
  */
 export async function correctSongNames(names: ReadonlyMap<number, { artist: string; title: string }>): Promise<number> {
-  await ensureTables();
+  await ensureSongTables();
   const db = getDatabase();
   const rows = await db.getAllAsync<{ id: number; lrclib_id: number; artist: string; title: string }>('SELECT id, lrclib_id, artist, title FROM songs');
   let changed = 0;
@@ -173,26 +173,26 @@ export async function correctSongNames(names: ReadonlyMap<number, { artist: stri
 
 /** The songs, newest first. */
 export async function listSongs(): Promise<Song[]> {
-  await ensureTables();
+  await ensureSongTables();
   const rows = await getDatabase().getAllAsync<SongRow>(`SELECT ${COLUMNS} FROM songs ORDER BY added_at DESC, id DESC`);
   return rows.map(toSong);
 }
 
 export async function getSong(id: number): Promise<Song | null> {
-  await ensureTables();
+  await ensureSongTables();
   const row = await getDatabase().getFirstAsync<SongRow>(`SELECT ${COLUMNS} FROM songs WHERE id = ?`, id);
   return row ? toSong(row) : null;
 }
 
 /** The video behind the song, or null for no video. Another video has its own cuts, so the marks of the old one go. */
 export async function setSongVideo(id: number, videoId: string | null): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   await getDatabase().runAsync('UPDATE songs SET offset_marks = CASE WHEN video_id IS ? THEN offset_marks END, video_id = ? WHERE id = ?', videoId, videoId, id);
 }
 
 /** Songs with the video `from` (null: the song `lrclibId` without one) get `to`; the timing set for the old one goes. */
 export async function replaceSongVideos(changes: readonly { lrclibId: number | null; from: string | null; to: string }[]): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   const db = getDatabase();
   for (const { lrclibId, from, to } of changes) {
     if (from) await db.runAsync('UPDATE songs SET video_id = ?, offset_ms = NULL, offset_marks = NULL WHERE video_id = ?', to, from);
@@ -202,25 +202,25 @@ export async function replaceSongVideos(changes: readonly { lrclibId: number | n
 
 /** How far the lyrics are shifted against the video (the Timing button), in milliseconds; null puts it back to unset. */
 export async function setSongOffset(id: number, offsetMs: number | null): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   await getDatabase().runAsync('UPDATE songs SET offset_ms = ? WHERE id = ?', offsetMs === null ? null : Math.round(offsetMs), id);
 }
 
 /** From which lines on the lyrics are shifted otherwise ("From this line" in Timing). */
 export async function setSongOffsetMarks(id: number, marks: readonly OffsetMark[]): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   await getDatabase().runAsync('UPDATE songs SET offset_marks = ? WHERE id = ?', marks.length > 0 ? JSON.stringify(marks) : null, id);
 }
 
 /** Lyrics that were not timed get their times; the lines are made again from them. */
 export async function setSongTimed(id: number, lrc: string): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   await getDatabase().runAsync('UPDATE songs SET lrc = ?, synced = 1, lines_json = NULL WHERE id = ?', lrc, id);
 }
 
 /** The broken-down lines, with the dictionary version they were made with (redone when `dict.db` changes). */
 export async function setSongLines(id: number, linesJson: string, dictVersion: string): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   await getDatabase().runAsync('UPDATE songs SET lines_json = ?, dict_version = ? WHERE id = ?', linesJson, dictVersion, id);
 }
 
@@ -230,7 +230,7 @@ export async function setSongLines(id: number, linesJson: string, dictVersion: s
  * (`reel_word_quiz`) are per word, not per song, so they stay too.
  */
 export async function deleteSong(id: number): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   const db = getDatabase();
   await db.runAsync('DELETE FROM songs WHERE id = ?', id);
   await db.runAsync('DELETE FROM song_best WHERE song_id = ?', id);
@@ -243,7 +243,7 @@ export async function deleteSong(id: number): Promise<void> {
 
 /** Marks line groups as shown at `now` (ms): `<song id>:<first line index>` keys. */
 export async function markGroupsSeen(keys: readonly string[], now: number): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   const unique = [...new Set(keys)];
   if (unique.length === 0) return;
   await runInTransactionAsync(getDatabase(), async (txn) => {
@@ -259,14 +259,14 @@ export async function markGroupsSeen(keys: readonly string[], now: number): Prom
 
 /** When each group was last shown (ms); a group never shown is absent. */
 export async function getGroupSeen(): Promise<Map<string, number>> {
-  await ensureTables();
+  await ensureSongTables();
   const rows = await getDatabase().getAllAsync<{ group_key: string; shown_at: number }>('SELECT group_key, shown_at FROM reel_group_seen');
   return new Map(rows.map((r) => [r.group_key, r.shown_at]));
 }
 
 /** The result of the latest quiz (or Remember test) on a word, at `now` (ms). */
 export async function recordWordQuiz(wordId: number, right: boolean, now: number): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   await getDatabase().runAsync(
     'INSERT INTO reel_word_quiz (word_id, result, at) VALUES (?, ?, ?) ON CONFLICT (word_id) DO UPDATE SET result = excluded.result, at = excluded.at',
     wordId,
@@ -277,14 +277,14 @@ export async function recordWordQuiz(wordId: number, right: boolean, now: number
 
 /** The last quiz result per word; a word never asked is absent. */
 export async function getWordQuiz(): Promise<Map<number, { result: 'right' | 'wrong'; at: number }>> {
-  await ensureTables();
+  await ensureSongTables();
   const rows = await getDatabase().getAllAsync<{ word_id: number; result: string; at: number }>('SELECT word_id, result, at FROM reel_word_quiz');
   return new Map(rows.map((r) => [r.word_id, { result: r.result === 'right' ? ('right' as const) : ('wrong' as const), at: r.at }]));
 }
 
 /** The last group keys shown in the session that ended (oldest first), for the next session's start. */
 export async function setRecentKeys(keys: readonly string[]): Promise<void> {
-  await ensureTables();
+  await ensureSongTables();
   await getDatabase().runAsync(
     'INSERT INTO reel_recent (id, keys_json) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET keys_json = excluded.keys_json',
     JSON.stringify(keys.slice(-20)),
@@ -293,7 +293,7 @@ export async function setRecentKeys(keys: readonly string[]): Promise<void> {
 
 /** The keys `setRecentKeys` saved; none when nothing was saved or the value is not a list of text. */
 export async function getRecentKeys(): Promise<string[]> {
-  await ensureTables();
+  await ensureSongTables();
   const row = await getDatabase().getFirstAsync<{ keys_json: string }>('SELECT keys_json FROM reel_recent WHERE id = 1');
   if (!row) return [];
   try {
@@ -314,7 +314,7 @@ const BEST_MODE = 'percent';
 
 /** The best share right per song over both levels, for the given songs or all; no best, no entry. */
 export async function getBests(songIds?: readonly number[]): Promise<Map<number, number>> {
-  await ensureTables();
+  await ensureSongTables();
   const bests = new Map<number, number>();
   const rows = songIds
     ? songIds.length === 0
@@ -334,7 +334,7 @@ export async function getBests(songIds?: readonly number[]): Promise<Map<number,
 
 /** Keeps the percentage when it beats the saved one (or there is none). Returns true for a new best; an equal or lower one changes nothing. */
 export async function recordBest(songId: number, level: GapLevel, percent: number, now: Date = new Date()): Promise<boolean> {
-  await ensureTables();
+  await ensureSongTables();
   if (!(percent > 0)) return false;
   const db = getDatabase();
   const { changes } = await db.runAsync(
@@ -355,7 +355,7 @@ export const MAX_MEETS = 3;
 
 /** How often each word has been met in reels (1-3); a word never met is absent. */
 export async function getMeets(wordIds: readonly number[]): Promise<Map<number, number>> {
-  await ensureTables();
+  await ensureSongTables();
   const meets = new Map<number, number>();
   if (wordIds.length === 0) return meets;
   const rows = await getDatabase().getAllAsync<{ word_id: number; n: number }>(
@@ -368,7 +368,7 @@ export async function getMeets(wordIds: readonly number[]): Promise<Map<number, 
 
 /** One more meeting with the word, to at most `MAX_MEETS`. Returns the new count. */
 export async function bumpMeet(wordId: number): Promise<number> {
-  await ensureTables();
+  await ensureSongTables();
   const db = getDatabase();
   await db.runAsync(
     `INSERT INTO song_meets (word_id, n) VALUES (?, 1)
@@ -413,7 +413,7 @@ export interface SongWordReceipt {
  * video when the song has one.
  */
 export async function saveSongWord(save: SongWordSave, now: Date = new Date()): Promise<SongWordReceipt> {
-  await ensureTables();
+  await ensureSongTables();
   const db = getDatabase();
   const song = await getSong(save.songId);
   if (!song) throw new Error(`Unknown song ${save.songId}`);

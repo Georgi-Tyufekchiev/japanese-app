@@ -8263,7 +8263,8 @@
    "kanjiStarted": 3,
    "patterns": 5
   },
-  "wordsToLearn": 2
+  "wordsToLearn": 2,
+  "startersOnly": true
  },
  "quietRows": {
   "tricky": 309

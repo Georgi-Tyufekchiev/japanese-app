@@ -21,6 +21,7 @@ import { MaxScale, ReadingColumn, Spacing, TextStyles } from '@/constants/theme'
 import { useArrivalGuard } from '@/hooks/useArrivalGuard';
 import { useTheme } from '@/hooks/useTheme';
 import {
+  countFlashcardPractice,
   flashcardDay,
   getExtraNewFlashcards,
   getFlashcardForecast,
@@ -43,6 +44,7 @@ import {
   cardStyle,
   EXTRA_NEW_CARDS,
   PRACTICE_ROUND,
+  PRACTICE_ROUND_MAX,
   type CardStyle,
   type Flashcard,
   type FlashcardDeck,
@@ -107,7 +109,8 @@ export default function FlashcardSessionScreen() {
   const [seen, setSeen] = useState<string[]>([]);
   // On the summary: what else there is (practice, new cards past the limit, My words waiting after the main deck).
   // `listsFirst`: practice takes the lists picked in Review settings first.
-  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean; myWords: number; listsFirst: boolean } | null>(
+  // `practice`: how many cards another practice round could hold.
+  const [extras, setExtras] = useState<{ practice: number; fresh: boolean; myWords: number; listsFirst: boolean } | null>(
     null,
   );
   const [error, setError] = useState<string | null>(null);
@@ -213,8 +216,8 @@ export default function FlashcardSessionScreen() {
     let active = true;
     (async () => {
       if (isProduce) {
-        const practice = await practiceQueue(seen, 1);
-        if (active) setExtras({ practice: practice.length > 0, fresh: false, myWords: 0, listsFirst: false });
+        const practice = await practiceQueue(seen, PRACTICE_ROUND_MAX);
+        if (active) setExtras({ practice: practice.length, fresh: false, myWords: 0, listsFirst: false });
         return;
       }
       const settings = await getFlashcardSettings();
@@ -222,14 +225,14 @@ export default function FlashcardSessionScreen() {
       const now = new Date();
       const day = flashcardDay(settings, now);
       const [practice, fresh, mine, listsFirst] = await Promise.all([
-        getFlashcardPracticeQueue(seen, 1, now, deck, { listsFirst: settings.priorityLists }),
+        countFlashcardPractice(deck, seen, now),
         getExtraNewFlashcards(settings, 1, now, deck, day),
         deck === 'main' ? getFlashcardQueue(settings, now, 'mine', day) : null,
         hasPriorityLists(settings.priorityLists),
       ]);
       if (active) {
         setExtras({
-          practice: practice.length > 0,
+          practice,
           fresh: fresh.length > 0,
           myWords: mine ? mine.due.length + mine.fresh.length : 0,
           listsFirst,
@@ -338,7 +341,7 @@ export default function FlashcardSessionScreen() {
         onPress: () => router.replace({ pathname: '/flashcards', params: { deck: 'mine' } }),
       });
     }
-    if (extras?.practice) {
+    if (extras && extras.practice > 0) {
       keepGoing.push({
         label: 'Practise more',
         detail: extras.listsFirst ? 'Lists first, then weakest' : 'Weakest first',
@@ -412,6 +415,7 @@ export default function FlashcardSessionScreen() {
         <PracticeCountSheet
           visible={choosingCount}
           noun="cards"
+          max={extras?.practice}
           onStart={(count) => nextRound('practice', count)}
           onClose={() => setChoosingCount(false)}
         />

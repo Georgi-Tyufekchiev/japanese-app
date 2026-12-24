@@ -21,10 +21,12 @@ import {
   countMyWords,
   getCustomLists,
   getDrillSettings,
+  getReviewPractice,
   getReviewQueues,
   getReviewWritingQueues,
   getTroubleKanji,
   updateWritingSettings,
+  type ReviewPractice,
   type ReviewQueues,
 } from '@/services/db';
 import { JLPT_LEVELS, type CustomList, type TroubleKanji } from '@/types/kanji';
@@ -32,10 +34,12 @@ import { decodeWritingSource, encodeWritingSource, type DrillSettings, type Writ
 import { reviewHeadline } from '@/utils/encouragement';
 import { writingSourceSettingFor } from '@/utils/listRefs';
 import { practiceChoiceDetail } from '@/utils/practiceChoice';
-import { reviewTotals } from '@/utils/today';
+import { reviewTotals, studyWords } from '@/utils/today';
 
 /** The queues (`getReviewQueues`: the writing source, Writing, Kanji, Words, cards that keep slipping) and the rest. */
 interface ReviewState extends ReviewQueues {
+  /** What each queue did today and could practise (`getReviewPractice`). */
+  rounds: ReviewPractice;
   lists: CustomList[];
   /** How many words are in My words (the tile shows once there are any). */
   myWordsCount: number;
@@ -89,9 +93,10 @@ export default function ReviewScreen() {
         ]);
         // The saved list by name; one that is gone falls back to all kanji (as Today counts it).
         const queues = await getReviewQueues(lists);
+        const rounds = await getReviewPractice(queues.source);
         if (active) {
           listsRef.current = lists;
-          setState({ ...queues, lists, myWordsCount, trouble, practice });
+          setState({ ...queues, rounds, lists, myWordsCount, trouble, practice });
         }
       })().catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
       return () => {
@@ -106,8 +111,9 @@ export default function ReviewScreen() {
     if (queuesRevision === 0) return undefined;
     let active = true;
     getReviewQueues(listsRef.current)
-      .then((queues) => {
-        if (active) setState((current) => (current ? { ...current, ...queues } : current));
+      .then(async (queues) => {
+        const rounds = await getReviewPractice(queues.source);
+        if (active) setState((current) => (current ? { ...current, ...queues, rounds } : current));
       })
       .catch((e: unknown) => Alert.alert('Could not load reviews', e instanceof Error ? e.message : String(e)));
     return () => {
@@ -120,7 +126,10 @@ export default function ReviewScreen() {
   const changeSource = (source: WritingSettings['source']) => {
     updateWritingSettings({ source })
       .then((settings) => getReviewWritingQueues(settings, listsRef.current))
-      .then((writing) => setState((current) => (current ? { ...current, ...writing } : current)))
+      .then(async (writing) => {
+        const rounds = await getReviewPractice(writing.source);
+        setState((current) => (current ? { ...current, ...writing, rounds } : current));
+      })
       .catch(failed);
   };
 
@@ -143,6 +152,11 @@ export default function ReviewScreen() {
   // Due reviews past the daily limit (Review settings): they wait for the next day.
   const waiting = state ? state.queue.waiting + state.cards.waiting + state.myWords.waiting : 0;
   const started = stats ? stats.totalKanji - stats.newCount : 0;
+  const { verb, split } = studyWords(totals);
+  const rounds = state?.rounds;
+  const doneToday = rounds ? rounds.done.writing + rounds.done.cards + rounds.done.myWords : 0;
+  // "All done" is for a day with reviews in it; a day that had none due says just that.
+  const nothingDue = totals.left === 0 && started > 0 && doneToday === 0;
   const headline = reviewHeadline(totals.left, started);
   const tail = waiting > 0 ? ` · ${waiting} wait for tomorrow` : '';
 
@@ -157,21 +171,32 @@ export default function ReviewScreen() {
       {/* Nothing is said until the queues are read, so no headline flashes past. */}
       <View style={styles.head}>
         {!state ? null : totals.left > 0 ? (
-          <View accessible accessibilityRole="header" accessibilityLabel={`${totals.left} to review`} style={styles.total}>
+          <View
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={[`${totals.left} ${verb}`, split?.replace(' · ', ', ')].filter(Boolean).join(', ')}
+            style={styles.total}
+          >
             <Text style={[styles.numeral, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
               {totals.left}
             </Text>
-            <Text style={[styles.totalLabel, { color: colors.text }]}>to review</Text>
+            <Text style={[styles.totalLabel, { color: colors.text }]}>{verb}</Text>
           </View>
+        ) : nothingDue ? (
+          <Text style={[styles.totalLabel, { color: colors.text }]} accessibilityRole="header">
+            Nothing due
+          </Text>
         ) : (
           <Text style={[styles.headlineJa, { color: colors.text }]} accessibilityRole="header">
             {headline.ja}
           </Text>
         )}
-        {state ? (
+        {state && split ? <Text style={[styles.headlineEn, { color: colors.textSecondary }]}>{split}</Text> : null}
+        {state && (!nothingDue || waiting > 0) ? (
           <Text style={[styles.headlineEn, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
-            {totals.left > 0 ? `About ${totals.minutes} minutes` : headline.en}
-            {tail}
+            {nothingDue
+              ? `${waiting} wait for tomorrow`
+              : `${totals.left > 0 ? `About ${totals.minutes} ${totals.minutes === 1 ? 'minute' : 'minutes'}` : headline.en}${tail}`}
           </Text>
         ) : null}
       </View>
@@ -182,6 +207,8 @@ export default function ReviewScreen() {
             title="Writing"
             last
             queue={state ? writing : null}
+            done={rounds?.done.writing}
+            available={rounds?.available.writing}
             disabled={!state}
             onPress={() =>
               totals.writing === 0 ? setCountFor('writing') : router.push({ pathname: '/session', params: { source: sourceKey } })
@@ -219,6 +246,8 @@ export default function ReviewScreen() {
             title="Kanji"
             // Nothing to count before the first kanji: neither done nor left.
             queue={state && !(noKanji && totals.flashcards === 0) ? cards : null}
+            done={rounds?.done.cards}
+            available={rounds?.available.cards}
             detail={noKanji ? 'After your first kanji' : undefined}
             disabled={!state || (totals.flashcards === 0 && noKanji)}
             onPress={() => (totals.flashcards === 0 ? setCountFor('flashcards') : router.push('/flashcards'))}
@@ -227,6 +256,8 @@ export default function ReviewScreen() {
             <QueueRow
               title="My words"
               queue={mine}
+              done={rounds?.done.myWords}
+              available={rounds?.available.myWords}
               onPress={() =>
                 totals.myWords === 0 ? setCountFor('myWords') : router.push({ pathname: '/flashcards', params: { deck: 'mine' } })
               }
@@ -307,6 +338,7 @@ export default function ReviewScreen() {
       <PracticeCountSheet
         visible={countFor !== null}
         noun={countFor === 'writing' ? 'kanji' : countFor === 'myWords' ? 'words' : 'cards'}
+        max={countFor ? rounds?.available[countFor === 'flashcards' ? 'cards' : countFor] : undefined}
         onStart={(count) =>
           router.push(
             countFor === 'flashcards'

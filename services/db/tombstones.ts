@@ -15,6 +15,8 @@ export type TombstoneEntity =
   | 'sentence'
   | 'history'
   | 'myWord'
+  /** The learner's own Known / Not known mark on a word, taken back (services/db/wordStates.ts), keyed by the word id. */
+  | 'wordState'
   | 'card'
   | 'writing'
   | 'savedLine'

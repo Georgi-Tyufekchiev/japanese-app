@@ -44,7 +44,7 @@ jest.mock('@/services/db/songs', () => ({
 }));
 jest.mock('@/services/db/practiceLog', () => ({ recordSongAnswer: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn(), removalForgetsCard: jest.fn() }));
-jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), setWordKnown: jest.fn() }));
+jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), markWordKnown: jest.fn(), restoreWordMark: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn(), getReelsTranslation: jest.fn(), setReelsTranslation: jest.fn(), getReelsCues: jest.fn(), setReelsCues: jest.fn(), getSongSaveTo: jest.fn(async () => 'song'), setSongSaveTo: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/queries', () => ({ getCustomList: jest.fn(async () => null), getCustomLists: jest.fn(async () => []), createCustomList: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
@@ -53,7 +53,7 @@ const Haptics = jest.requireMock('expo-haptics') as { impactAsync: jest.Mock; no
 const myWords = jest.requireMock('@/services/db/myWords') as Record<'myWordIdsAmong' | 'removeMyWord' | 'addMyWords' | 'removalForgetsCard', jest.Mock>;
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
 const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'setSongOffsetMarks' | 'getRecentKeys' | 'getGroupSeen' | 'getWordQuiz' | 'markGroupsSeen' | 'recordWordQuiz' | 'setRecentKeys', jest.Mock>;
-const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'setWordKnown', jest.Mock>;
+const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'markWordKnown' | 'restoreWordMark', jest.Mock>;
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana' | 'getReelsTranslation' | 'setReelsTranslation' | 'getReelsCues' | 'setReelsCues', jest.Mock>;
 const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
 const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock; speakAutomatically: jest.Mock; stopSpeaking: jest.Mock; isSpeaking: jest.Mock };
@@ -219,9 +219,12 @@ beforeEach(() => {
     for (const id of ids) knowledge.set(id, 'learning');
     return ids.length;
   });
-  wordStates.setWordKnown.mockImplementation(async (id: number, known: boolean) => {
-    knowledge.set(id, known ? 'known' : 'new');
-    return known ? 'known' : 'new';
+  wordStates.markWordKnown.mockImplementation(async (id: number) => {
+    knowledge.set(id, 'known');
+    return null;
+  });
+  wordStates.restoreWordMark.mockImplementation(async (id: number) => {
+    knowledge.set(id, 'new');
   });
   songs.saveSongWord.mockImplementation(async (s: { wordId: number }) => {
     knowledge.set(s.wordId, 'learning');
@@ -358,8 +361,33 @@ describe('Reels screen', () => {
     await wait(OPEN_MS);
     await press(root, 'I know this');
     await flush();
-    expect(wordStates.setWordKnown).toHaveBeenCalledWith(1, true);
+    expect(wordStates.markWordKnown).toHaveBeenCalledWith(1);
     expect(texts(root)).toContain('Marked known');
+  });
+
+  it.each([null, 'unknown'])('Undo of "I know this" puts back the mark the word had (%s)', async (before) => {
+    wordStates.markWordKnown.mockResolvedValue(before);
+    const root = await mount({ songId: 1 });
+    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
+    await wait(OPEN_MS);
+    await press(root, 'I know this');
+    await flush();
+    await press(root, 'Undo');
+    await flush();
+    expect(wordStates.restoreWordMark).toHaveBeenCalledTimes(1);
+    expect(wordStates.restoreWordMark).toHaveBeenCalledWith(1, before);
+  });
+
+  it('says so when the Undo of "I know this" could not be saved', async () => {
+    wordStates.restoreWordMark.mockRejectedValue(new Error('locked'));
+    const root = await mount({ songId: 1 });
+    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
+    await wait(OPEN_MS);
+    await press(root, 'I know this');
+    await flush();
+    await press(root, 'Undo');
+    await flush();
+    expect(texts(root)).toContain('Could not save');
   });
 
   it('a saved word shows Saved in the bubble; there is no second Save', async () => {
@@ -1884,7 +1912,7 @@ describe('a word the line leaves open', () => {
     await press(root, 'I know this');
     await flush();
     expect(songs.saveSongWord).not.toHaveBeenCalled();
-    expect(wordStates.setWordKnown).not.toHaveBeenCalled();
+    expect(wordStates.markWordKnown).not.toHaveBeenCalled();
   });
 
   it('saves the word chosen, shows it saved, and keeps the choice when the word is opened again', async () => {
@@ -1911,7 +1939,7 @@ describe('a word the line leaves open', () => {
     await choose(root, 'hook');
     await press(root, 'I know this');
     await flush();
-    expect(wordStates.setWordKnown).toHaveBeenCalledWith(6, true);
+    expect(wordStates.markWordKnown).toHaveBeenCalledWith(6);
   });
 
   it('Hear it says the word chosen', async () => {

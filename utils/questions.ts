@@ -187,7 +187,7 @@ export const WAYS_TO_ASK: readonly WayToAsk[] = [
   {
     head: 'どうやって',
     meaning: 'how: the way to do it',
-    note: 'Asks the method or the route. The answer is often a chain of て-forms.',
+    note: 'Asks the means or the steps. Answer with で (バスで行[い]きます) or with て-forms for steps in order.',
     example: { ja: 'どうやって大学[だいがく]へ行[い]きますか。', en: 'How do you get to the university?' },
     patternId: 'dou-yatte',
   },

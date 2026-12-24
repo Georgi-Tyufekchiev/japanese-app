@@ -1,5 +1,5 @@
 import { createRandom } from '@/utils/daily/seed';
-import { getPattern } from '@/utils/grammarPatterns';
+import { getPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import { chooseSlot, gradeExercise, prepareExercise, skills, workbookRound, type Skill } from '@/utils/grammarWorkbook';
 import { parseRubyText, stripRuby } from '@/utils/ruby';
 import { workbook } from '@/utils/workbook';
@@ -44,6 +44,18 @@ describe('lesson workbook', () => {
         if (seg.reading) expect(seg.reading).toMatch(/^[ぁ-んー]+$/u);
         else expect(seg.text).not.toMatch(/[一-鿿々]/u);
       }
+    }
+  });
+
+  it('has exercises for every pattern of the lessons it covers', () => {
+    const taught = GRAMMAR_PATTERNS.filter((p) => p.mnn !== null && p.mnn <= 12).map((p) => p.id);
+    const asked = new Set(workbook.map((e) => e.patternId));
+    expect(taught.filter((id) => !asked.has(id))).toEqual([]);
+    // The ones added last each have a few, not one question to learn by heart, and of more than one kind (そうですか
+    // and ね / よ are asked in conversation only: they answer what someone says).
+    for (const id of ['mo-also', 'sou-desu-ka', 'ka-alternative', 'ne-yo', 'dake', 'gurai-goro', 'adj-no']) {
+      const own = workbook.filter((e) => e.patternId === id);
+      expect([id, own.length >= 3, ['sou-desu-ka', 'ne-yo'].includes(id) || new Set(own.map((e) => e.skill)).size >= 2]).toEqual([id, true, true]);
     }
   });
 

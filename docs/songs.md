@@ -240,7 +240,7 @@ where this section and the prototype disagree, this section wins. C comes after 
 ### 11.1 What the learner gets
 
 - **Songs** (since 21 Dec 2026 the **Songs tab**, section 15; first built as `app/(tabs)/words/songs/index.tsx`, a row on the Words tab): the songs added, each with the video's
-  thumbnail, title, artist and "N new words". One filled button, **Play reels** (all songs mixed); a song's row plays
+  thumbnail, title, artist and "N new words". One filled button, **Mix all songs** (section 15); a song's row plays
   that song only. **Add a song**: search "artist title" on LRCLIB → results (synced first, with length) → pick →
   **Video**: a field plus a **Paste** button (YouTube app → Share → Copy link), or **No video**. Saved on the device.
 - **Reels** (`app/reels.tsx`; the look has changed since, 11.6): full-screen, swipe up for the next line. Exactly the prototype: the line over its
@@ -526,7 +526,7 @@ songs, breakdown, player, offset, furigana setting, saved pool and `saveSongWord
 
 ### 12.1 What the learner gets
 
-- **Gap game** (`app/gaps.tsx`, full-screen, dark like Reels): from **Songs** (a second button next to Play reels,
+- **Gap game** (`app/gaps.tsx`, full-screen, dark like Reels): from **Songs** (first a second button beside the mix button,
   and **Gap game** in a song's menu, which opens with that song picked).
 - **Start:** the songs as cards (thumbnail, title, best as a percentage), **Read / Meaning / Listen / Mix**, **One / All**, one
   **Play** button, a gear for the settings sheet (Wait for me, Furigana, Sound effects, Video volume, Timing).
@@ -839,8 +839,9 @@ Review; a music icon; a row in the iPad column and the iPhone drawer after Lists
 only the tab shown is mounted, and the last one shown is kept while the app runs (`components/songs/songsTabState.ts`).
 
 - **Reels** (`components/songs/ReelsHome.tsx`): one song up front (cover, title, artist, under **Easiest now** once the known share can be
-  worked out, else **Newest**; a tap plays it), **Play reels** (all songs mixed) with "N songs · N saved words" (My words that
-  occur in the songs) under it, then the songs by album with **Add albums** beside the heading and **Find translations** while a
+  worked out, else **Newest**; it says **Play this song**, and a tap plays that song alone), **Mix all songs** (the one filled
+  button, every song's reels mixed) with "N songs · N saved words" (My words that occur in the songs) under it. With one song there
+  is nothing to mix: the song up front is not a button and the filled button is **Play this song**. Then the songs by album with **Add albums** beside the heading and **Find translations** while a
   song has none; a row plays that song (`/reels?songId=`). No songs: Tama, "No songs yet", **Add albums** and **Add a song** (13.10).
 - **Gap game** (`GapGameScreen` with `embedded`): the start screen inline (**Chosen song** with its cover, artist and gaps, the settings
   gear beside the heading, then the songs by album with bests; Play stays in reach). **Play** pushes the full-screen `/gaps` with

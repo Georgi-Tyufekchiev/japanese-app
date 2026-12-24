@@ -68,7 +68,6 @@ const CLEAR: Readonly<Record<string, Clear>> = {
   'yori-comparison': (f) => noun(f.before),
   superlative: joined,
   'qword-ka': yes,
-  'doko-ka': yes,
   tai: yes,
   hoshii: (f) => text(f.before) === 'が',
   'te-form': (f) => /[てで]$/.test(all(f)) && verb(f.at[0]),

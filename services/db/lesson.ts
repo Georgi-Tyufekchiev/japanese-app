@@ -56,6 +56,8 @@ export interface LessonPage {
   /** "9 of 14 words known · 3 kanji started · 4 patterns". */
   summary: string;
   counts: LessonCounts;
+  /** The words are only the course's starter words, part of the lesson's vocabulary (`hasStartersOnly`). */
+  startersOnly: boolean;
   /** The lesson's patterns, each with its refresher `points`. */
   patterns: GrammarPattern[];
   /** Preset words, then expressions, then the notes' other words, then the linked list's other words. */
@@ -122,6 +124,7 @@ export async function getLessonPage(
     lesson,
     summary: lessonSummary(counts),
     counts,
+    startersOnly: hasStartersOnly(entries, notes.words.length),
     patterns: content.patterns,
     words,
     missing,
@@ -138,6 +141,8 @@ export interface LessonSummary {
   /** The line of the page: "9 of 14 words known · 3 kanji started · 4 patterns". */
   summary: string;
   counts: LessonCounts;
+  /** As `LessonPage.startersOnly`. */
+  startersOnly: boolean;
   /** The lesson's patterns, each with its refresher `points`. */
   patterns: GrammarPattern[];
   /** Words of the lesson the learner doesn't know yet (new, or learning), for "left to do". */
@@ -173,7 +178,14 @@ export async function getLessonSummary(lesson: number, preset: CoursePreset = CO
     kanjiStarted: kanji?.started ?? 0,
     patterns: content.patterns.length,
   };
-  return { lesson, summary: lessonSummary(counts), counts, patterns: content.patterns, wordsToLearn: counts.wordsTotal - wordsKnown };
+  return {
+    lesson,
+    summary: lessonSummary(counts),
+    counts,
+    startersOnly: hasStartersOnly(entries, notes.words.length),
+    patterns: content.patterns,
+    wordsToLearn: counts.wordsTotal - wordsKnown,
+  };
 }
 
 /** A lesson's words for its list: the page's words in the page's order, and the name of the list the page links. */
@@ -279,6 +291,14 @@ async function loadLessonContent<L extends ListWord>(
 }
 
 type ListWord = Pick<Word, 'id' | 'word'>;
+
+/**
+ * Every word is from the preset: the notes add none and the linked list none of its own. A list that "Add course lists"
+ * filled holds the preset's words only, so it doesn't count.
+ */
+function hasStartersOnly(entries: readonly { source: LessonWordSource }[], notesWords: number): boolean {
+  return entries.length > 0 && notesWords === 0 && entries.every((e) => e.source === 'word' || e.source === 'expression');
+}
 
 /**
  * The words of a lesson, each once, in the page's order: the preset's words, then its expressions, the notes' other

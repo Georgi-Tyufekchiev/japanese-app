@@ -17,6 +17,8 @@ interface PracticeCountSheetProps {
   visible: boolean;
   /** What is being practised, e.g. "kanji" or "cards". */
   noun: string;
+  /** The most a round can hold now: quick picks and the number asked stay within it. */
+  max?: number;
   onStart: (count: number) => void;
   onClose: () => void;
 }
@@ -26,9 +28,11 @@ interface PracticeCountSheetProps {
  * Starts on the learner's last pick (`practiceCount` in the ui settings) and saves the new one. The round starts
  * once the sheet has finished closing (`onDismiss`), never while it is open, so a caller may navigate from `onStart`.
  */
-export function PracticeCountSheet({ visible, noun, onStart, onClose }: PracticeCountSheetProps) {
+export function PracticeCountSheet({ visible, noun, max = PRACTICE_ROUND_MAX, onStart, onClose }: PracticeCountSheetProps) {
   const { colors } = useTheme();
   const [count, setCount] = useState(PRACTICE_ROUND);
+  // Only a number picked here is remembered: the cap never overwrites the last pick.
+  const picked = useRef(false);
   // The start asked for, made with the caller's `onStart` of that moment (its choice may be cleared as the sheet closes).
   const pending = useRef<(() => void) | null>(null);
   // The title keeps its noun while the sheet slides away.
@@ -38,9 +42,10 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
   useEffect(() => {
     if (!visible) return;
     let active = true;
+    picked.current = false;
     getUiSettings()
       .then((settings) => {
-        if (active) setCount(settings.practiceCount);
+        if (active && !picked.current) setCount(settings.practiceCount);
       })
       .catch(() => undefined);
     return () => {
@@ -48,9 +53,16 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
     };
   }, [visible]);
 
+  const limit = Math.max(1, Math.min(max, PRACTICE_ROUND_MAX));
+  const shown = Math.min(count, limit);
+  const pick = (n: number) => {
+    picked.current = true;
+    setCount(n);
+  };
+
   const start = () => {
-    void updateUiSettings({ practiceCount: count }).catch(() => undefined);
-    pending.current = () => onStart(count);
+    if (picked.current) void updateUiSettings({ practiceCount: count }).catch(() => undefined);
+    pending.current = () => onStart(shown);
     onClose();
   };
 
@@ -67,14 +79,14 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
     >
       <View style={styles.content}>
         <View style={styles.chips}>
-          {QUICK_COUNTS.map((n) => {
-            const selected = n === count;
+          {QUICK_COUNTS.filter((n) => n <= limit).map((n) => {
+            const selected = n === shown;
             return (
               <Pressable
                 key={n}
                 onPress={() => {
                   void Haptics.selectionAsync();
-                  setCount(n);
+                  pick(n);
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
@@ -91,9 +103,12 @@ export function PracticeCountSheet({ visible, noun, onStart, onClose }: Practice
           })}
         </View>
         <SettingRow name="Or exactly">
-          <Stepper value={count} min={1} max={PRACTICE_ROUND_MAX} onChange={setCount} label={`${shownNoun} to practise`} />
+          <Stepper value={shown} min={1} max={limit} onChange={pick} label={`${shownNoun} to practise`} />
         </SettingRow>
-        <FilledButton label={`Practise ${count} ${shownNoun}`} onPress={start} />
+        <FilledButton
+          label={`Practise ${shown} ${shown === 1 ? shownNoun.replace(/s$/, '') : shownNoun}`}
+          onPress={start}
+        />
       </View>
     </BottomSheet>
   );

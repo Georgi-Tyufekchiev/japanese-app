@@ -21,6 +21,7 @@ import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getLyricOfTheDay, getSentenceOfTheDay } from '@/services/dailyLines';
 import { useDataRevision } from '@/store/dataRevision';
+import { useLessonPreview } from '@/store/lessonPreview';
 import {
   countTroubleKanji,
   exportUserDataToJson,
@@ -240,7 +241,11 @@ export default function TodayScreen() {
             <ListRow
               title={lesson.lesson === null ? 'Choose your lesson' : (heading ?? `Lesson ${lesson.lesson}`)}
               detail={lesson.lesson === null ? undefined : lessonDetail}
-              onPress={() => router.navigate('/lessons')}
+              onPress={() => {
+                // The lesson this row names, not one left open as a preview.
+                useLessonPreview.getState().setPreview(null);
+                router.navigate('/lessons');
+              }}
             />
           </Section>
         ) : null}

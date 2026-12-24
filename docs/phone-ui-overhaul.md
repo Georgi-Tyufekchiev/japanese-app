@@ -301,7 +301,7 @@ The 320 × 568 Chromium run exercised all 120 questions with a correct submissio
 
 ## 7. What was checked · 24 December 2026
 
-**Where it is.** The whole redesign is on `claude/modest-thompson-px9dg4`, one commit or more per batch. Nothing is on `main`.
+**Where it is.** The whole redesign is on `main` (pull request 29).
 
 **Unchanged.** The database schema, FSRS and memory rules, dictionary, song data, backup format, widget, `constants/colors.ts` and `reader/`.
 
@@ -321,3 +321,25 @@ The 320 × 568 Chromium run exercised all 120 questions with a correct submissio
 - **Not changed:** Reveal and Show answer stay two labels, because writing and flashcards are different acts. The Kanji grid’s dots wait for the learner’s decision.
 
 **Only an iPhone or iPad can confirm:** native headers and swipe back; sheets, alerts over sheets and the keyboard; audio and haptics; Pencil and the palm guard; VoiceOver order; the largest text sizes and tab labels at 320 pt; line breaks in Hiragino; text over real video; sync and the reader link while on; picking real files and photos; the iPad layout.
+
+## 8. The review after the redesign · 24 December 2026
+
+Codex reviewed the finished redesign; each point was checked against the code before anything changed. The look is unchanged.
+
+| # | Point | Found | Done |
+|---|---|---|---|
+| 1 | Undo of “I know this” in Reels | True: it stored “unknown”, which hid the word’s own progress for good. | Undo puts back exactly what was there, no mark included, and the taken-back mark is synced (`restoreWordMark`, `sync.md`). |
+| 2 | Lesson 13’s 〜か patterns | True: two patterns for one thing, and “が and を are left out” stated as a rule. | One pattern (`qword-ka`); links, misses and history of `doko-ka` count for it (`MERGED_PATTERNS`). が and を are “often” left out. |
+| 3 | Today opened a previewed lesson | True. | Today opens your lesson; a tab press alone keeps the preview (`store/lessonPreview.ts`). |
+| 4 | Seven patterns without exercises | True. | All seven have some; every pattern of lessons 1–12 is now held to at least one by a test. |
+| 5 | The 120 exercises | Six credited the wrong pattern, and a few allowed a second answer or explained loosely. | Corrected; about 30 new exercises where one pattern had too few. |
+| 6 | The other N5 grammar text | 18 patterns said “always” or “never” where Japanese doesn’t, or left a use out. どうやって named only steps. | Rules softened or completed; どうやって covers a means (で) and steps (て-forms). The register of sources is not in a cloud session, so the new wording still has to be compared with it. |
+| 7 | Kanji of the day for a new learner | True: every kanji. | N5 when nothing is chosen. A saved choice stays. |
+| 8 | New and due looked alike | True. | “12 due · 5 new” on Today and Review; a queue with nothing to practise offers none. |
+| 9 | The song up front in Reels | Unclear. | It says Play this song; the button says Mix all songs. |
+| 10 | Lesson Lines went stale, and a failure showed as “none” | True. | Read again when songs, notes or saved lines changed; a failure says so with Try again. |
+| 11 | Part of a lesson’s words looked like all of them | True. | “starter words” and one line on completing it. |
+| 12 | “Lessons” cut at 320 pt | Not on the phone at normal text size: iOS shrinks the label to about 92%, which the browser ignores. By arithmetic the largest text size may still cut it. | Left alone; a check on an SE-width phone is in the testing checklist. |
+
+Two test suites failed only on a busy machine because they waited in real time against the game’s own timers. They now run on
+Jest’s clock, with the same assertions.

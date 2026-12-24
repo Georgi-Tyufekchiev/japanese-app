@@ -323,6 +323,34 @@ describeIfBuilt('lesson page', () => {
     expect(empty.patterns).toEqual(lessonPatterns(49));
   });
 
+  it('calls the words starter words until the notes or a list of the learner’s add some', async () => {
+    const startersOnly = async () => {
+      const [page, summary] = [await lesson.getLessonPage(12, undefined, { lines: false }), await lesson.getLessonSummary(12)];
+      expect(summary.startersOnly).toBe(page.startersOnly);
+      return page.startersOnly;
+    };
+    expect(await startersOnly()).toBe(true);
+    // The list "Add course lists" fills holds the preset's words only.
+    const { wordIds, listName } = await lesson.getLessonWordsForList(12);
+    const list = await queries.createCustomList(listName);
+    const id = typeof list === 'number' ? list : list.id;
+    await queries.addWordsToList(id, wordIds);
+    expect(await startersOnly()).toBe(true);
+    const own = await mockDb.getFirstAsync('SELECT w.id FROM words w WHERE w.id NOT IN (SELECT value FROM json_each(?)) LIMIT 1', JSON.stringify(wordIds));
+    await queries.addWordsToList(id, [own.id]);
+    expect(await startersOnly()).toBe(false);
+  });
+
+  it('has the whole lesson once the notes give words', async () => {
+    const word = await mockDb.getFirstAsync('SELECT id FROM words LIMIT 1');
+    await mockDb.runAsync(
+      "INSERT INTO lesson_notes (preset, lesson, key, kind, position, word_id, text, updated_at) VALUES ('mnn1', 12, 'k', 'word', 0, ?, 'x', 'x')",
+      word.id,
+    );
+    expect((await lesson.getLessonSummary(12)).startersOnly).toBe(false);
+    expect((await lesson.getLessonPage(12, undefined, { lines: false })).startersOnly).toBe(false);
+  });
+
   it('validates the linked lists in the grammar settings and keeps them through a backup and a restore', async () => {
     expect((await grammar.getGrammarSettings()).lessonLists).toEqual({});
     await grammar.updateGrammarSettings({ lesson: 12, lessonLists: { 12: 'MNN 12 · words', 99: 'bad', 3: '' } });

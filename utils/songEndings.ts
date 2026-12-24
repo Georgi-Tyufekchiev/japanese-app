@@ -29,7 +29,8 @@ export interface WordEnding {
 }
 
 const patternsOf = (piece: SongPiece): GrammarPattern[] =>
-  (piece.patterns ?? []).map(getPattern).filter((p): p is GrammarPattern => p !== undefined);
+  // A line read before two patterns were merged names both: once is enough.
+  [...new Set((piece.patterns ?? []).map(getPattern))].filter((p): p is GrammarPattern => p !== undefined);
 
 /** What follows the dictionary form's own letters: 笑う and 笑って give って. */
 function tailOf(surface: string, base: string): string {

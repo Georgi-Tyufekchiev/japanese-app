@@ -250,6 +250,14 @@ What has never been checked at all is listed in work-plan.md section 4.
       start and runs into the next one without a stop or a chop. Answer before the pause: it is heard to its end, then again.
 - [ ] Gap game: the last asked line is heard again before the end screen; Replay on a solved line plays on from its start.
 - [ ] Gap game: the top bar says "n right", the end "n of m right" and the start screen "Best n%" after a round.
+- [ ] Reels: I know this, then Undo: the word is as before, and after answering its flashcard well it can become known by itself.
+- [ ] Preview another lesson, go back to Today and tap your lesson: yours opens. Tapping the Lessons tab instead keeps the preview.
+- [ ] Lessons → Lines after saving a line or adding a song: the new line is there without restarting the app.
+- [ ] The six tab names on an SE-width or zoomed iPhone, at normal and at the largest text size: none is cut.
+- [ ] Songs → Reels: the song up front says Play this song and plays only it; Mix all songs plays them all. At 320 wide and a large text size nothing is cut, and the button does not jump while the words are read.
+- [ ] Today and Review with something new: "to study" and "12 due · 5 new" read well at 320 wide and a large text size.
+- [ ] Review with a queue empty: "Nothing due" (or Done after reviews) is clear, a row with nothing to practise is off, and Practise offers no more than there is.
+- [ ] A fresh install: the kanji of the day and its widget come from JLPT N5; a source you had picked stays.
 - [ ] Songs → Reels: Easier first lists the songs you know most words of first. Do the top ones feel easier? Close and reopen the app: the choice is kept.
       The control and its `?` in light and dark, and at the largest text size.
 - [ ] Reels → Settings → Questions off, on a question: it turns into its line and the clip goes on. Scroll about 40 cards: no question. On again: they come back.

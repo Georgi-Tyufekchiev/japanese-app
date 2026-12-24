@@ -1,6 +1,6 @@
 import { STEP_LABELS_IN_USE } from '@/utils/deinflect';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
-import { courseOrder, findPattern, getPattern, GRAMMAR_PATTERNS, patternsInLine } from '@/utils/grammarPatterns';
+import { courseOrder, findPattern, getPattern, GRAMMAR_PATTERNS, lessonPatterns, patternNeighbours, patternsInLine } from '@/utils/grammarPatterns';
 import { REFRESHERS } from '@/utils/grammarRefreshers';
 import type { Piece } from '@/utils/sentence';
 import { parseRubyText } from '@/utils/ruby';
@@ -228,6 +228,17 @@ describe('findPattern', () => {
     expect(findPattern(suru, [word('何', null), grammar('を'), word('しています', 'vs-i', ['て-form'], 'する')])).toEqual([0, 1, 2]);
     expect(findPattern(suru, [word('髪', null), grammar('を'), word('している', 'vs-i', ['て-form'], 'する')])).toEqual([]);
     expect(findPattern(suru, [word('本', null), grammar('を'), word('読む', 'v5m')])).toEqual([]);
+  });
+
+  it('has one pattern for 何か, 誰か, どこか, and an id merged into it still opens it', () => {
+    expect(GRAMMAR_PATTERNS.filter((p) => p.search.includes('どこか')).map((p) => p.id)).toEqual(['qword-ka']);
+    expect(lessonPatterns(13).map((p) => p.id)).toEqual(expect.not.arrayContaining(['doko-ka']));
+    expect(getPattern('doko-ka')).toBe(getPattern('qword-ka'));
+    expect(patternNeighbours('doko-ka')).toEqual(patternNeighbours('qword-ka'));
+    // The particles may go, not must.
+    const text = JSON.stringify(getPattern('qword-ka'));
+    expect(text).toContain('can be left out');
+    expect(text).not.toMatch(/\bdrop\b/i);
   });
 
   it('finds a question word with か or も, whole or split', () => {

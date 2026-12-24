@@ -16,7 +16,7 @@ export const ALIGN_VERSION = 4;
 const TRUSTED_FROM = 2;
 const CURRENT = `(source = 'machine' OR aligned >= ${TRUSTED_FROM})`;
 
-async function ensureTable(): Promise<void> {
+export async function ensureSongTranslationTable(): Promise<void> {
   await getDatabase().execAsync(
     `CREATE TABLE IF NOT EXISTS song_translations (
        song_id    INTEGER PRIMARY KEY,
@@ -97,7 +97,7 @@ function parseLines(json: string): Record<number, string> {
 
 /** Stores the song's translation, replacing an earlier one. */
 export async function setSongTranslation(translation: NewSongTranslation, now: Date = new Date()): Promise<void> {
-  await ensureTable();
+  await ensureSongTranslationTable();
   const entries = translation.lines instanceof Map ? [...translation.lines.entries()] : Object.entries(translation.lines).map(([k, v]) => [Number(k), v] as const);
   const lines: Record<number, string> = {};
   for (const [i, text] of entries) lines[i] = text;
@@ -120,7 +120,7 @@ export async function setSongTranslation(translation: NewSongTranslation, now: D
 
 /** The song's translation; null for none, and for one that may be misaligned unless `includeStale` asks to know. */
 export async function getSongTranslation(songId: number, { includeStale = false }: { includeStale?: boolean } = {}): Promise<SongTranslation | null> {
-  await ensureTable();
+  await ensureSongTranslationTable();
   const row = await getDatabase().getFirstAsync<Row>(
     `SELECT song_id, source, url, title, lines_json, matched, total, fetched_at, ${CURRENT} AS current FROM song_translations WHERE song_id = ?`,
     songId,
@@ -142,20 +142,20 @@ export async function getSongTranslation(songId: number, { includeStale = false 
 }
 
 export async function deleteSongTranslation(songId: number): Promise<void> {
-  await ensureTable();
+  await ensureSongTranslationTable();
   await getDatabase().runAsync('DELETE FROM song_translations WHERE song_id = ?', songId);
 }
 
 /** The ids of the songs that have a translation. */
 export async function songsWithTranslation(): Promise<Set<number>> {
-  await ensureTable();
+  await ensureSongTranslationTable();
   const rows = await getDatabase().getAllAsync<{ song_id: number }>(`SELECT song_id FROM song_translations WHERE ${CURRENT}`);
   return new Set(rows.map((r) => r.song_id));
 }
 
 /** The songs whose fetched translation misses lines that a newer aligner may fit (a paste cannot be fetched again). */
 export async function songsWithGaps(): Promise<Set<number>> {
-  await ensureTable();
+  await ensureSongTranslationTable();
   const rows = await getDatabase().getAllAsync<{ song_id: number }>(
     `SELECT song_id FROM song_translations WHERE source IN ('lyricstranslate', 'ccl') AND aligned < ${ALIGN_VERSION} AND matched < total`,
   );
@@ -164,7 +164,7 @@ export async function songsWithGaps(): Promise<Set<number>> {
 
 /** The ids of the songs whose translation is a machine one (a human one found later replaces it). */
 export async function songsWithMachineTranslation(): Promise<Set<number>> {
-  await ensureTable();
+  await ensureSongTranslationTable();
   const rows = await getDatabase().getAllAsync<{ song_id: number }>("SELECT song_id FROM song_translations WHERE source = 'machine'");
   return new Set(rows.map((r) => r.song_id));
 }

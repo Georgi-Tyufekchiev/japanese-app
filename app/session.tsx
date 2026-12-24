@@ -24,6 +24,7 @@ import {
   getFlashcardSettings,
   getKanjiDetails,
   getNewKanji,
+  countWritingPractice,
   getWritingPracticeQueue,
   getWritingQueue,
   getUiSettings,
@@ -130,7 +131,8 @@ export default function SessionScreen() {
   const [source, setSource] = useState<WritingSource>(routeSource);
   const [phase, setPhase] = useState<Phase>('loading');
   const [mode, setMode] = useState<Mode>(params.mode === 'practice' ? 'practice' : 'review');
-  const [extras, setExtras] = useState<{ practice: boolean; fresh: boolean } | null>(null);
+  // `practice`: how many kanji another practice round could hold.
+  const [extras, setExtras] = useState<{ practice: number; fresh: boolean } | null>(null);
   // Today's Study flow (`then=flashcards`): the flashcard queue with cards left, Kanji before Words (null: none, just
   // Done; undefined: not known yet, the Kanji queue).
   const [nextDeck, setNextDeck] = useState<FlashcardDeck | null | undefined>(undefined);
@@ -228,9 +230,9 @@ export default function SessionScreen() {
   useEffect(() => {
     if (phase !== 'done') return;
     let active = true;
-    Promise.all([getWritingPracticeQueue(source, seen, 1), getNewKanji(source, 1)])
+    Promise.all([countWritingPractice(source, seen), getNewKanji(source, 1)])
       .then(([practice, fresh]) => {
-        if (active) setExtras({ practice: practice.length > 0, fresh: fresh.length > 0 });
+        if (active) setExtras({ practice, fresh: fresh.length > 0 });
       })
       .catch(() => undefined);
     return () => {
@@ -346,7 +348,7 @@ export default function SessionScreen() {
 
   if (phase === 'done') {
     const keepGoing: KeepGoingOption[] = [];
-    if (extras?.practice) {
+    if (extras && extras.practice > 0) {
       keepGoing.push({
         label: 'Practise more',
         detail: PRACTICE_DETAIL,
@@ -399,6 +401,7 @@ export default function SessionScreen() {
         <PracticeCountSheet
           visible={choosingCount}
           noun="kanji"
+          max={extras?.practice}
           onStart={(count) => nextRound('practice', count)}
           onClose={() => setChoosingCount(false)}
         />

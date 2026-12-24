@@ -3,6 +3,7 @@ import { createRoot, type TestInstance } from 'test-renderer';
 
 import LessonsHomeScreen from '@/app/(tabs)/lessons';
 import { getGrammarSettings, getLessonPage, updateGrammarSettings } from '@/services/db';
+import { useLessonPreview } from '@/store/lessonPreview';
 import { lessonPatterns } from '@/utils/grammarPatterns';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_, name) => (name === '__esModule' ? true : String(name)) }));
@@ -75,7 +76,10 @@ async function open(lesson: number | null) {
   return { root, shown, find, press };
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  useLessonPreview.getState().setPreview(null);
+});
 
 it('previews lesson 1 with no lesson chosen, and writes it only when asked', async () => {
   const { shown, find, press } = await open(null);
@@ -100,6 +104,22 @@ it('opens on the learner’s lesson, browses to 12 and back without writing', as
   expect(find('Set lesson 11 as my lesson')).toBeUndefined();
   expect(updateGrammarSettings).not.toHaveBeenCalled();
   await act(async () => root.unmount());
+});
+
+it('keeps a preview over a tab switch, and Today’s link brings the learner’s own lesson back', async () => {
+  const { shown, find, press } = await open(11);
+  await press('Lesson 11, choose a lesson');
+  await press('Next lesson');
+  expect(shown()).toContain('Comparisons');
+  // Another tab and back: the screen stays mounted, or a second copy opens over it. Both show the preview.
+  const again = await open(11);
+  expect(again.shown()).toContain('Comparisons');
+  // What Today's "Your lesson" does before it opens the tab.
+  await act(async () => useLessonPreview.getState().setPreview(null));
+  expect(shown()).toContain('Counting & time');
+  expect(find('Set lesson 11 as my lesson')).toBeUndefined();
+  expect(again.shown()).toContain('Counting & time');
+  expect(updateGrammarSettings).not.toHaveBeenCalled();
 });
 
 it('starts the lesson’s practice at once, with the choices beside it', async () => {

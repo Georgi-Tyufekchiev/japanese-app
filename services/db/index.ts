@@ -86,7 +86,14 @@ export {
   type UiSettings,
 } from './settings';
 export { getKanjiOfTheDay, getTodayPlan, getTodayPlanWithStudyDays, type TodayPlan } from './today';
-export { getReviewQueues, getReviewWritingQueues, type ReviewQueues, type ReviewWritingQueues } from './reviewQueues';
+export {
+  getReviewPractice,
+  getReviewQueues,
+  getReviewWritingQueues,
+  type ReviewPractice,
+  type ReviewQueues,
+  type ReviewWritingQueues,
+} from './reviewQueues';
 export { getJourney, getJourneyFacts, markPostcardSeen, type JourneyData } from './journey';
 export {
   addListToMyWords,
@@ -155,6 +162,7 @@ export {
   flashcardDay,
   getExtraNewFlashcards,
   getFlashcardDueCount,
+  countFlashcardPractice,
   countSlippingCards,
   getFlashcardForecast,
   getFlashcardPracticeQueue,
@@ -178,6 +186,7 @@ export {
   getNewKanji,
   getUsableWritingSource,
   getWritingBox,
+  countWritingPractice,
   getWritingPracticeQueue,
   getWritingQueue,
   getWritingSettings,

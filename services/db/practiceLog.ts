@@ -1,6 +1,7 @@
 import { inLocalDay, localDateString } from '@/services/srs/dates';
 import { literalFromKanjiId } from '@/types/kanji';
 import { PRACTICE_LOG_FORMATS, type PracticeLogEntry, type PracticeLogFormat, type PracticeLogKind } from '@/types/practice';
+import { canonicalPatternId } from '@/utils/grammarPatterns';
 
 import { getDatabase } from './connection';
 
@@ -104,7 +105,7 @@ export async function getGrammarMisses(now: Date = new Date(), days = PRACTICE_M
      SELECT pattern_id FROM latest WHERE rn = 1 AND correct = 0 ORDER BY answered_at DESC, pattern_id`,
     since,
   );
-  return rows.map((r) => r.pattern_id);
+  return [...new Set(rows.map((r) => canonicalPatternId(r.pattern_id)))];
 }
 
 /**
@@ -115,7 +116,12 @@ export async function getGrammarLastPractised(): Promise<Map<string, string>> {
   const rows = await getDatabase().getAllAsync<{ pattern_id: string; at: string }>(
     `SELECT pattern_id, MAX(answered_at) AS at FROM practice_log WHERE format = 'grammar' GROUP BY pattern_id`,
   );
-  return new Map(rows.map((r) => [r.pattern_id, r.at]));
+  const last = new Map<string, string>();
+  for (const { pattern_id, at } of rows) {
+    const id = canonicalPatternId(pattern_id);
+    if (at > (last.get(id) ?? '')) last.set(id, at);
+  }
+  return last;
 }
 
 /** The statement counting the practice answers of local day `today` (YYYY-MM-DD), for Today's own count (today.ts). */

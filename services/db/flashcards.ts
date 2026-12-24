@@ -794,6 +794,21 @@ function inPracticeScope(scope: PracticeSource): string {
   }
 }
 
+/** What a reading-card practice round takes from: the joins and condition (on `c`, `k`, `w`) and their parameters. */
+function flashcardPracticeFrom(exclude: string[], today: string, deck: FlashcardDeck, scope?: PracticeSource) {
+  return {
+    sql: `FROM srs_cards c
+       LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
+       LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
+      WHERE c.due_date > ? AND COALESCE(k.literal, w.word) IS NOT NULL
+        AND c.kind || ':' || c.ref_id NOT IN (SELECT value FROM json_each(?))
+        AND ${notReviewedToday('c', today)}
+        AND ${notHeldBySibling(today)}
+        AND ${scope ? inPracticeScope(scope) : inDeck(deck)}`,
+    params: [today, JSON.stringify(exclude)],
+  };
+}
+
 /**
  * Extra practice once today's cards are done: cards not due yet, not rated today and not held back by a sibling
  * (`notHeldBySibling`: a kanji written today, a word asked English -> Japanese today). For a deck (the review's Practice
@@ -816,24 +831,28 @@ export async function getFlashcardPracticeQueue(
       ? []
       : await getPriorityListIds();
   const listOrder = lists !== 'all' && lists.length === 0 ? '' : `${cardInListSql(lists)} DESC, `;
+  const from = flashcardPracticeFrom(exclude, today, deck, options.scope);
   const rows = await getDatabase().getAllAsync<CardRow>(
     `SELECT c.kind, c.ref_id, COALESCE(k.literal, w.word) AS label, w.reading, w.conjugation, w.furigana, w.senses, ${MEMORY_COLUMNS},
               ${CARD_SAVED_LINE}
-       FROM srs_cards c
-       LEFT JOIN kanji k ON c.kind = 'kanji' AND k.id = c.ref_id
-       LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
-      WHERE c.due_date > ? AND COALESCE(k.literal, w.word) IS NOT NULL
-        AND c.kind || ':' || c.ref_id NOT IN (SELECT value FROM json_each(?))
-        AND ${notReviewedToday('c', today)}
-        AND ${notHeldBySibling(today)}
-        AND ${options.scope ? inPracticeScope(options.scope) : inDeck(deck)}
+       ${from.sql}
       ORDER BY ${listOrder}${weakest ? 'COALESCE(c.stability, 0), ' : ''}c.due_date, c.id
       LIMIT ?`,
-    today,
-    JSON.stringify(exclude),
+    ...from.params,
     limit,
   );
   return rows.map((row) => toFlashcard(row, false));
+}
+
+/** How many cards a deck's Practise more (`getFlashcardPracticeQueue`) has to give, `exclude` left out. */
+export async function countFlashcardPractice(
+  deck: FlashcardDeck = 'main',
+  exclude: string[] = [],
+  now: Date = new Date(),
+): Promise<number> {
+  const from = flashcardPracticeFrom(exclude, localDateString(now), deck);
+  const row = await getDatabase().getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n ${from.sql}`, ...from.params);
+  return row?.n ?? 0;
 }
 
 /**

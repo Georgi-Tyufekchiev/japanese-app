@@ -3,6 +3,8 @@ import { Fragment, useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { ExampleBlock } from '@/components/ExampleBlock';
+import { FilledButton } from '@/components/FilledButton';
+import type { LineKinds } from '@/components/lesson/useLessonData';
 import { ShowAllToggle } from '@/components/lesson/ShowAllToggle';
 import { SongLineRow } from '@/components/lesson/SongLineRow';
 import { FadeIn } from '@/components/Motion';
@@ -23,6 +25,11 @@ interface LinesPartProps {
   loaded: boolean;
   lines: readonly LessonLine[];
   songLines: readonly SongPatternLine[];
+  /** Which kind of line the last read failed for; what was read before stays. */
+  failed: LineKinds;
+  /** A kind with nothing to show is being read again. */
+  retrying: boolean;
+  onRetry: () => void;
   /** Whether a group's "Show all" is open, and opening or closing it. */
   isOpen: (group: string) => boolean;
   toggle: (group: string) => void;
@@ -54,15 +61,27 @@ const revealed = (index: number, key: string, row: React.ReactNode) =>
  * A lesson's lines: the learner's notes, then their songs, then saved lines and corpus sentences under each pattern,
  * the first few of each group shown. A line is shown once, though two patterns may both use it (`lessonLineGroups`).
  */
-export function LinesPart({ view, loaded, lines, songLines, isOpen, toggle }: LinesPartProps) {
+export function LinesPart({ view, loaded, lines, songLines, failed, retrying, onRetry, isOpen, toggle }: LinesPartProps) {
   const router = useRouter();
   const routes = useStackRoutes();
   const { colors } = useTheme();
   const groups = useMemo(() => lessonLineGroups(lines, view.patterns.map((p) => p.id)), [lines, view]);
 
-  if (!loaded) return <ActivityIndicator color={colors.indigo} style={styles.loading} accessibilityLabel="Loading" />;
+  const spinner = <ActivityIndicator color={colors.indigo} style={styles.loading} accessibilityLabel="Loading" />;
+  if (!loaded) return spinner;
+  const failure =
+    failed.lines || failed.songs ? (
+      <View style={styles.failure}>
+        <Text style={[styles.note, { color: colors.text }]} accessibilityLiveRegion="polite">
+          {!failed.lines ? 'The lines from your songs didn’t load.' : failed.songs ? 'The lines didn’t load.' : 'Lines outside your songs didn’t load.'}
+        </Text>
+        <FilledButton label="Try again" variant="outline" size="small" onPress={onRetry} />
+      </View>
+    ) : retrying ? (
+      spinner
+    ) : null;
   if (groups.length === 0 && songLines.length === 0) {
-    return <Text style={[styles.note, { color: colors.textSecondary }]}>No lines for this lesson yet.</Text>;
+    return failure ?? <Text style={[styles.note, { color: colors.textSecondary }]}>No lines for this lesson yet.</Text>;
   }
 
   const openSentence = (text: string) => router.push(routes.breakdown(text));
@@ -89,6 +108,7 @@ export function LinesPart({ view, loaded, lines, songLines, isOpen, toggle }: Li
 
   return (
     <View style={styles.part}>
+      {failure}
       {hasNotes ? null : songs}
       {groups.map((group) => {
         const block = (
@@ -123,6 +143,10 @@ export function LinesPart({ view, loaded, lines, songLines, isOpen, toggle }: Li
 const styles = StyleSheet.create({
   part: {
     gap: Spacing.lg,
+  },
+  failure: {
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
   },
   loading: {
     alignSelf: 'flex-start',
