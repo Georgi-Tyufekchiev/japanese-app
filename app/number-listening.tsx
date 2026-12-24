@@ -1,17 +1,22 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, Volume2, X } from 'lucide-react-native';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActionBar } from '@/components/ActionBar';
 import { DrillSummary, type SummaryMiss } from '@/components/DrillSummary';
+import { ModalHeader, Verdict } from '@/components/drills/drillPieces';
 import { PracticeHeader } from '@/components/drills/PracticeHeader';
+import { Instruction, useShortScreen } from '@/components/drills/practicePieces';
+import { Replay } from '@/components/drills/Replay';
 import { FilledButton } from '@/components/FilledButton';
 import { FilterChip } from '@/components/FilterSheet';
-import { SquishPressable } from '@/components/Motion';
 import { NumberPad } from '@/components/NumberPad';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { QuizChoices } from '@/components/QuizChoices';
+import { SectionTitle } from '@/components/SectionTitle';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   answerFields,
@@ -93,6 +98,8 @@ export default function NumberListeningScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  // On a short screen the keypad takes most of the room: no instruction, a smaller replay button and three rows of keys.
+  const short = useShortScreen();
   /** Three kinds a row when the column is wide (iPad), else two. */
   const wide = Math.min(width - Spacing.md * 2, MAX_WIDTH) >= 460;
 
@@ -105,6 +112,9 @@ export default function NumberListeningScreen() {
   const [picked, setPicked] = useState<NumberAnswer>({});
   const [check, setCheck] = useState<NumberCheck | null>(null);
   const [missed, setMissed] = useState<NumberItem[]>([]);
+  // The item checked and the item left, so a second tap before the redraw does nothing.
+  const checkedAt = useRef(-1);
+  const leftAt = useRef(-1);
 
   const item = items[index] as NumberItem | undefined;
   const fields = useMemo(() => (item ? answerFields(item) : []), [item]);
@@ -115,6 +125,8 @@ export default function NumberListeningScreen() {
     const round = buildNumberRound({ kind, size, seed: newSeed(), count: COUNT });
     setItems(round);
     setMissed([]);
+    checkedAt.current = -1;
+    leftAt.current = -1;
     show(round[0], 0);
     setPhase('asking');
   };
@@ -142,7 +154,8 @@ export default function NumberListeningScreen() {
   );
 
   const onCheck = () => {
-    if (!item || check || !complete) return;
+    if (!item || check || !complete || checkedAt.current === index) return;
+    checkedAt.current = index;
     const result = checkNumberAnswer(item, answer);
     setCheck(result);
     void Haptics.notificationAsync(
@@ -152,31 +165,21 @@ export default function NumberListeningScreen() {
   };
 
   const onNext = () => {
+    if (leftAt.current === index) return;
+    leftAt.current = index;
     if (index + 1 >= items.length) setPhase('done');
     else show(items[index + 1], index + 1);
   };
 
-  const column = [styles.column, { paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm }];
+  const column = [styles.column, { paddingTop: insets.top }];
 
   if (phase === 'pick') {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
         <View style={column}>
-          <View style={styles.pickHeader}>
-            <Pressable
-              onPress={close}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              style={({ pressed }) => [styles.close, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-            >
-              <X color={colors.textSecondary} size={IconSize.lg} />
-            </Pressable>
-            <Text style={[styles.pickTitle, { color: colors.text }]} accessibilityRole="header" maxFontSizeMultiplier={MaxScale.display}>
-              Listen
-            </Text>
-          </View>
-          <ScrollView contentContainerStyle={styles.pick}>
+          <ModalHeader title="Listen" onClose={close} />
+          <ScrollView contentContainerStyle={styles.pick} alwaysBounceVertical={false}>
             <View style={styles.kinds} accessibilityRole="radiogroup" accessibilityLabel="Kind">
               {NUMBER_LISTENING_KINDS.map((k) => {
                 const selected = kind === k.key;
@@ -195,7 +198,7 @@ export default function NumberListeningScreen() {
                       { flexBasis: wide ? '30%' : '45%' },
                       {
                         backgroundColor: selected ? colors.indigoSoft : colors.surface,
-                        borderColor: selected ? colors.indigo : colors.border,
+                        borderColor: selected ? colors.indigo : colors.textSecondary,
                         opacity: pressed ? PRESSED_OPACITY : 1,
                       },
                     ]}
@@ -214,10 +217,8 @@ export default function NumberListeningScreen() {
               })}
             </View>
             {kind === 'numbers' ? (
-              <View style={styles.group}>
-                <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]} accessibilityRole="header">
-                  Size
-                </Text>
+              <View>
+                <SectionTitle>Size</SectionTitle>
                 <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Size">
                   {NUMBER_SIZES.map((s) => (
                     <FilterChip key={s.key} label={s.label} selected={size === s.key} onPress={() => setSize(s.key)} />
@@ -226,7 +227,9 @@ export default function NumberListeningScreen() {
               </View>
             ) : null}
           </ScrollView>
-          <FilledButton label={`Start · ${COUNT}`} color={colors.indigo} onPress={begin} />
+          <ActionBar>
+            <FilledButton label={`Start · ${COUNT}`} onPress={begin} />
+          </ActionBar>
         </View>
       </View>
     );
@@ -247,7 +250,6 @@ export default function NumberListeningScreen() {
         missed={misses}
         paddingTop={insets.top}
         paddingBottom={insets.bottom}
-        accent={colors.indigo}
         onAgain={begin}
         onClose={close}
       />
@@ -264,6 +266,7 @@ export default function NumberListeningScreen() {
     const focused = !check && pad.focus === field.key;
     const ok = check ? check.parts[field.key] : null;
     const wrong = ok === false;
+    const Mark = wrong ? X : Check;
     return (
       <View key={field.key} style={styles.fieldBlock}>
         <View style={styles.digitRow}>
@@ -276,10 +279,16 @@ export default function NumberListeningScreen() {
             accessibilityState={{ selected: focused }}
             style={({ pressed }) => [
               styles.box,
-              { minWidth: Math.min(160, Spacing.lg + Spacing.md * field.maxDigits) },
+              // Narrower on a short screen, so a date's three fields keep to one line.
+              {
+                minWidth: short
+                  ? Math.max(44, Spacing.sm + Spacing.md * field.maxDigits)
+                  : Math.min(160, Spacing.lg + Spacing.md * field.maxDigits),
+              },
               {
                 backgroundColor: ok === null ? (focused ? colors.indigoSoft : colors.surface) : wrong ? colors.vermilionSoft : colors.sageSoft,
-                borderColor: ok === null ? (focused ? colors.indigo : colors.border) : wrong ? colors.vermilion : colors.sage,
+                borderColor: ok === null ? (focused ? colors.indigo : colors.textSecondary) : wrong ? colors.vermilion : colors.sage,
+                borderWidth: focused || ok !== null ? 2 : 1,
                 opacity: pressed ? PRESSED_OPACITY : 1,
               },
             ]}
@@ -299,6 +308,7 @@ export default function NumberListeningScreen() {
               {field.suffix}
             </Text>
           ) : null}
+          {ok === null ? null : <Mark color={wrong ? colors.vermilionText : colors.sageText} size={IconSize.sm} />}
         </View>
         {wrong ? (
           <Text style={[styles.rightValue, { color: colors.sageText }]} maxFontSizeMultiplier={MaxScale.label}>
@@ -312,46 +322,15 @@ export default function NumberListeningScreen() {
   const choiceGroup = (group: ChoiceGroup) => {
     const given = picked[group.key] ?? '';
     return (
-      <View key={group.key} style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={FIELD_NAMES[group.key] ?? group.key}>
-        {group.options.map((option) => {
-          const chosen = given === option.key;
-          if (!check) {
-            return (
-              <FilterChip
-                key={option.key}
-                label={option.label}
-                selected={chosen}
-                onPress={() => setPicked((p) => ({ ...p, [group.key]: option.key }))}
-              />
-            );
-          }
-          const isRight = right[group.key] === option.key;
-          const wrongPick = chosen && !isRight;
-          const tone = wrongPick ? 'vermilion' : isRight ? 'sage' : null;
-          return (
-            <View
-              key={option.key}
-              accessible
-              accessibilityRole="text"
-              accessibilityLabel={`${option.label}${wrongPick ? ', your answer, wrong' : isRight ? (chosen ? ', right' : ', the answer') : ''}`}
-              style={[
-                styles.resultChip,
-                {
-                  backgroundColor: tone ? colors[`${tone}Soft`] : colors.surface,
-                  borderColor: tone ? colors[tone] : colors.border,
-                },
-              ]}
-            >
-              {isRight ? <Check color={colors.sageText} size={IconSize.sm} /> : null}
-              <Text
-                style={[styles.resultChipLabel, { color: tone ? colors[`${tone}Text`] : colors.textSecondary }]}
-                maxFontSizeMultiplier={MaxScale.label}
-              >
-                {option.label}
-              </Text>
-            </View>
-          );
-        })}
+      <View key={group.key} accessibilityRole="radiogroup" accessibilityLabel={FIELD_NAMES[group.key] ?? group.key}>
+        <QuizChoices
+          options={group.options}
+          answerKey={right[group.key] ?? ''}
+          chosenKey={check ? given : null}
+          selectedKey={given}
+          onChoose={(key) => setPicked((p) => ({ ...p, [group.key]: key }))}
+          size="small"
+        />
       </View>
     );
   };
@@ -360,57 +339,17 @@ export default function NumberListeningScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={column}>
-        <PracticeHeader index={index} total={items.length} title={kindLabel} onClose={close} />
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            {check ? (
-              <Pressable
-                onPress={() => say(item.spoken)}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.written}, ${item.spoken}. Play`}
-                accessibilityLiveRegion="polite"
-                style={({ pressed }) => [styles.result, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-              >
-                <Text style={[styles.written, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-                  {item.written}
-                </Text>
-                <Text style={[styles.reading, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
-                  {item.spoken}
-                </Text>
-                {!check.correct ? (
-                  <Text style={[styles.missedTag, { color: colors.vermilionText }]} maxFontSizeMultiplier={MaxScale.label}>
-                    Missed
-                  </Text>
-                ) : null}
-              </Pressable>
-            ) : (
-              <>
-                <SquishPressable
-                  onPress={() => say(item.spoken)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Play again"
-                  style={[styles.play, { backgroundColor: colors.indigoSoft }]}
-                >
-                  <Volume2 color={colors.indigo} size={IconSize.lg} />
-                </SquishPressable>
-                <Pressable
-                  onPress={() => say(item.spoken, true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Play slower"
-                  style={({ pressed }) => [styles.slow, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-                >
-                  <Text style={[styles.slowLabel, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
-                    Slower
-                  </Text>
-                </Pressable>
-              </>
-            )}
-          </View>
+        <View style={styles.gutter}>
+          <PracticeHeader index={index} total={items.length} title={kindLabel} onClose={close} />
+        </View>
+        <ScrollView contentContainerStyle={[styles.body, short && styles.bodyShort]} keyboardShouldPersistTaps="handled">
+          {short ? null : <Instruction text="Type what you hear" />}
+          <Replay onPlay={() => say(item.spoken)} onSlower={() => say(item.spoken, true)} small={short} />
 
           <View style={styles.answer}>
             {layout(fields).map((run, i) =>
               Array.isArray(run) ? (
-                <View key={`digits${i}`} style={styles.digits}>
+                <View key={`digits${i}`} style={[styles.digits, short && styles.digitsShort]}>
                   {run.map(digitBox)}
                 </View>
               ) : (
@@ -418,21 +357,50 @@ export default function NumberListeningScreen() {
               ),
             )}
           </View>
+          {/* Under the fields, so they stay where they were typed into. */}
+          {check ? (
+            <View style={styles.result}>
+              <Verdict
+                correct={check.correct}
+                text={check.correct ? 'Correct' : 'Check the answer'}
+                speech={item.spoken}
+                audio={
+                  <Pressable
+                    onPress={() => say(item.spoken)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.written}, ${item.spoken}. Play`}
+                    style={({ pressed }) => [styles.play, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                  >
+                    <Volume2 color={colors.indigo} size={IconSize.md} />
+                  </Pressable>
+                }
+              />
+              <Text style={[styles.written, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+                {item.written}
+              </Text>
+              <Text style={[styles.reading, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
+                {item.spoken}
+              </Text>
+            </View>
+          ) : null}
         </ScrollView>
 
-        <View style={styles.footer}>
+        {check ? null : (
+          <View style={styles.gutter}>
+            <NumberPad
+              onDigit={(d) => setPad((state) => typeDigit(digitFields, state, d))}
+              onDelete={() => setPad((state) => deleteDigit(digitFields, state))}
+              short={short}
+            />
+          </View>
+        )}
+        <ActionBar>
           {check ? (
-            <FilledButton label={last ? 'Done' : 'Next'} color={colors.indigo} onPress={onNext} chevron={!last} />
+            <FilledButton label={last ? 'Finish' : 'Next'} onPress={onNext} />
           ) : (
-            <>
-              <NumberPad
-                onDigit={(d) => setPad((state) => typeDigit(digitFields, state, d))}
-                onDelete={() => setPad((state) => deleteDigit(digitFields, state))}
-              />
-              <FilledButton label="Check" color={colors.indigo} disabled={!complete} onPress={onCheck} />
-            </>
+            <FilledButton label="Check answer" disabled={!complete} onPress={onCheck} />
           )}
-        </View>
+        </ActionBar>
       </View>
     </View>
   );
@@ -441,7 +409,6 @@ export default function NumberListeningScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: Spacing.md,
   },
   column: {
     flex: 1,
@@ -449,25 +416,12 @@ const styles = StyleSheet.create({
     maxWidth: MAX_WIDTH,
     alignSelf: 'center',
   },
-  pickHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  close: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  pickTitle: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.lg,
-    fontWeight: '600',
+  gutter: {
+    paddingHorizontal: Spacing.md,
   },
   pick: {
     flexGrow: 1,
-    justifyContent: 'center',
-    paddingVertical: Spacing.md,
+    padding: Spacing.md,
     gap: Spacing.lg,
   },
   kinds: {
@@ -477,29 +431,22 @@ const styles = StyleSheet.create({
   },
   kind: {
     flexGrow: 1,
-    minHeight: 88,
-    padding: Spacing.md,
-    gap: Spacing.xs,
+    minHeight: 76,
+    padding: Spacing.sm,
+    gap: 2,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
   kindSample: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.xl,
-    lineHeight: 30,
+    ...TextStyles.jpRow,
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
   },
   kindLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.meta,
     fontWeight: '600',
-  },
-  group: {
-    gap: Spacing.sm,
   },
   chips: {
     flexDirection: 'row',
@@ -507,62 +454,32 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   body: {
-    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.ms,
+    paddingBottom: Spacing.md,
     gap: Spacing.md,
   },
-  prompt: {
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.lg,
-    gap: Spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 160,
-  },
-  play: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  slow: {
-    minHeight: 44,
-    minWidth: 44,
-    paddingHorizontal: Spacing.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  slowLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+  bodyShort: {
+    paddingTop: Spacing.xs,
+    paddingBottom: 0,
+    gap: Spacing.sm,
   },
   result: {
-    alignItems: 'center',
     gap: Spacing.xs,
-    minHeight: 44,
+  },
+  play: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   written: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.xxl,
-    lineHeight: 36,
-    textAlign: 'center',
+    ...TextStyles.jpLead,
     fontVariant: ['tabular-nums'],
   },
   reading: {
+    ...TextStyles.jpRow,
     fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
-    textAlign: 'center',
-  },
-  missedTag: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 16,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   answer: {
     gap: Spacing.md,
@@ -571,6 +488,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.md,
+  },
+  digitsShort: {
+    gap: Spacing.sm,
   },
   fieldBlock: {
     gap: Spacing.xs,
@@ -586,7 +506,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   boxText: {
     fontFamily: Fonts.latin,
@@ -595,33 +514,12 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   suffix: {
+    ...TextStyles.jpRow,
     fontFamily: Fonts.ui,
-    fontSize: Type.lg,
-    lineHeight: 25,
   },
   rightValue: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.rowDetail,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
-  },
-  resultChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    minHeight: 36,
-    paddingHorizontal: Spacing.sm + Spacing.xs,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  resultChipLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  footer: {
-    gap: Spacing.sm,
-    paddingTop: Spacing.sm,
   },
 });

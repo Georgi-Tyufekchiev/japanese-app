@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  Alert,
   Animated,
   AppState,
   FlatList,
@@ -19,7 +20,7 @@ import { GrammarSheet } from '@/components/GrammarSheet';
 import { useReducedMotion } from '@/components/Motion';
 import { YouTubePlayer, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { setReelsFurigana, setReelsTranslation, setSongSaveTo } from '@/services/db/deviceState';
-import { addMyWords, removeMyWord } from '@/services/db/myWords';
+import { addMyWords, removalForgetsCard, removeMyWord } from '@/services/db/myWords';
 import type { SongWordReceipt } from '@/services/db/songs';
 import { setWordKnown } from '@/services/db/wordStates';
 import { loadStarter } from '@/services/songStarter';
@@ -289,7 +290,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
     const receipts = await saveOnCard(wordIds);
     if (receipts.length === 0) return;
-    void AccessibilityInfo.announceForAccessibility(receipts.length === 1 ? 'Word saved' : `${receipts.length} words saved`);
     showToast(label, () => void words.takeBack(receipts).then(() => showToast('Taken back')));
     return receipts;
   };
@@ -498,21 +498,42 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards]);
 
-  /** Takes the word out of My words; Undo puts it back. */
+  /**
+   * Takes the word out of My words; Undo puts it back. A word whose flashcard would be forgotten is asked about first
+   * (as on the word page) and has no Undo, which could not bring the card back.
+   */
   const removeRow = async (row: WordRow) => {
+    const remove = async (undoable: boolean) => {
+      try {
+        await removeMyWord(row.wordId);
+      } catch {
+        showToast('Could not remove');
+        return;
+      }
+      await words.refreshKnowledge();
+      const undo = () => {
+        void addMyWords([row.wordId])
+          .then(() => words.refreshKnowledge())
+          .then(() => showToast('Taken back'))
+          .catch(() => showToast('Could not save'));
+      };
+      showToast('Removed', undoable ? undo : undefined);
+    };
+    let forgets: boolean;
     try {
-      await removeMyWord(row.wordId);
+      forgets = await removalForgetsCard(row.wordId);
     } catch {
       showToast('Could not remove');
       return;
     }
-    await words.refreshKnowledge();
-    showToast('Removed', () => {
-      void addMyWords([row.wordId])
-        .then(() => words.refreshKnowledge())
-        .then(() => showToast('Taken back'))
-        .catch(() => showToast('Could not save'));
-    });
+    if (!forgets) {
+      await remove(true);
+      return;
+    }
+    Alert.alert('Remove from My words?', 'Its flashcard and the progress on it are forgotten.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => void remove(false) },
+    ]);
   };
 
   const markKnown = (wordId: number) => {
@@ -684,6 +705,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   if (layerClip && layerClip !== lastClip) setLastClip(layerClip);
   const keptClip = layerClip ?? lastClip;
 
+  const toastBar = <Toast toast={toast} topInset={insets.top} reduceMotion={reduced} />;
+
   return (
     <View style={styles.root} onLayout={onLayout}>
       <StatusBar style="light" />
@@ -846,6 +869,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       ) : null}
       {sheet === 'words' ? (
         <WordsSheet
+          overlay={toastBar}
           rows={rows}
           onPlay={playRow}
           onRemove={(row) => void removeRow(row)}
@@ -903,8 +927,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       ) : null}
       <GrammarSheet patternId={grammarId} onClose={() => setGrammarId(null)} onFullPage={onOpenPattern} />
 
-      {/* Last, so its Undo can be pressed over a sheet's scrim (taking a word out of My words has one). */}
-      <Toast toast={toast} topInset={insets.top} reduceMotion={reduced} />
+      {/* Last, so it lies over a sheet's scrim. The Words sheet is modal to VoiceOver, so it holds the toast itself: its Undo stays reachable. */}
+      {sheet === 'words' ? null : toastBar}
     </View>
   );
 }

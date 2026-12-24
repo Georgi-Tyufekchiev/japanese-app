@@ -3,11 +3,13 @@ import { ClipboardPaste, Pause, Play, Volume2, VolumeX } from 'lucide-react-nati
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { FilterChip } from '@/components/FilterSheet';
+import { ListRow } from '@/components/ListRow';
+import { SectionTitle } from '@/components/SectionTitle';
 import { DEFAULT_EMBED_STRATEGY, YouTubePlayer, type EmbedStrategy, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { EmptyView } from '@/components/StateView';
+import { Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getVideoStrategy, setVideoStrategy } from '@/services/db/deviceState';
 import { formatTrial, judgeTrial, TRIAL_MS, TRIAL_SEEK_SEC, type TrialResult } from '@/utils/videoTrial';
@@ -21,6 +23,7 @@ export default function VideoTestScreen() {
   const { colors } = useTheme();
   const player = useRef<YouTubePlayerHandle>(null);
   const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
   const [strategy, setStrategy] = useState<EmbedStrategy>(DEFAULT_EMBED_STRATEGY);
   const [muted, setMuted] = useState(false);
   const [state, setState] = useState('none');
@@ -126,14 +129,21 @@ export default function VideoTestScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Card title="Link">
+      <View style={styles.group}>
+        <SectionTitle>Link</SectionTitle>
         <View style={styles.linkRow}>
           <TextInput
             value={text}
             onChangeText={changeText}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             placeholder="YouTube link"
             placeholderTextColor={colors.textSecondary}
-            style={[styles.input, { color: colors.text, backgroundColor: colors.background, borderColor: colors.border }]}
+            style={[
+              styles.input,
+              { color: colors.text, backgroundColor: colors.surface, borderColor: colors.textSecondary },
+              focused && [styles.focused, { borderColor: colors.indigo }],
+            ]}
             autoCapitalize="none"
             autoCorrect={false}
             clearButtonMode="while-editing"
@@ -141,10 +151,8 @@ export default function VideoTestScreen() {
           />
           <FilledButton label="Paste" icon={ClipboardPaste} variant="outline" size="small" onPress={() => void paste()} />
         </View>
-        <Text style={[styles.note, { color: colors.textSecondary }]}>
-          {text.trim() === '' ? 'No video' : videoId ? videoId : 'Not a YouTube link'}
-        </Text>
-      </Card>
+        {videoId ? <Text style={[styles.note, { color: colors.textSecondary }]}>{videoId}</Text> : null}
+      </View>
 
       <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Embed strategy">
         {all.map((key) => (
@@ -162,7 +170,7 @@ export default function VideoTestScreen() {
         ))}
       </View>
 
-      <View style={[styles.stage, { borderColor: colors.border }]}>
+      <View style={styles.stage}>
         {videoId ? (
           <YouTubePlayer
             key={`${shown}-${run}`}
@@ -187,7 +195,9 @@ export default function VideoTestScreen() {
             onDuration={setDuration}
             onPage={setPage}
           />
-        ) : null}
+        ) : (
+          <EmptyView text={text.trim() === '' ? 'No video' : 'Not a YouTube link'} />
+        )}
       </View>
 
       <View style={styles.buttons}>
@@ -231,7 +241,7 @@ export default function VideoTestScreen() {
       </View>
 
       <View style={styles.buttons}>
-        <FilledButton label="Try all" disabled={!videoId || trying !== null} onPress={tryAll} style={styles.button} />
+        <FilledButton label="Try all" variant="outline" disabled={!videoId || trying !== null} onPress={tryAll} style={styles.button} />
         <FilledButton
           label="Use this one"
           variant="outline"
@@ -245,26 +255,27 @@ export default function VideoTestScreen() {
       </Text>
 
       {trying !== null || results.length > 0 ? (
-        <Card title="Results">
+        <View>
+          <SectionTitle>Results</SectionTitle>
           {results.map((r) => (
-            <Text key={r.strategy} style={[styles.infoValue, styles.result, { color: r.ok ? colors.sageText : colors.text }]}>
-              {formatTrial(r)}
-            </Text>
+            <ListRow
+              key={r.strategy}
+              title={formatTrial(r)}
+              titleNode={<Text style={[styles.result, { color: r.ok ? colors.sageText : colors.text }]}>{formatTrial(r)}</Text>}
+            />
           ))}
           {trying !== null ? (
-            <Text style={[styles.note, { color: colors.textSecondary }]}>{`${all[trying]}: trying…`}</Text>
+            <Text style={[styles.note, styles.trying, { color: colors.textSecondary }]}>{`${all[trying]}: trying…`}</Text>
           ) : null}
-        </Card>
+        </View>
       ) : null}
 
-      <Card title="Readout">
-        {readout.map(([label, value]) => (
-          <View key={label} style={styles.infoRow}>
-            <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>{label}</Text>
-            <Text style={[styles.infoValue, { color: colors.text }]}>{value}</Text>
-          </View>
+      <View>
+        <SectionTitle>Readout</SectionTitle>
+        {readout.map(([label, value], n) => (
+          <ListRow key={label} title={label} detail={value} last={n === readout.length - 1} />
         ))}
-      </Card>
+      </View>
     </ScrollView>
   );
 }
@@ -275,6 +286,9 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingBottom: Spacing.xl,
   },
+  group: {
+    gap: Spacing.sm,
+  },
   linkRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -282,12 +296,16 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     minHeight: 44,
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    borderWidth: 1,
+    ...TextStyles.body,
+    fontSize: Type.body,
+  },
+  focused: {
+    borderWidth: 2,
   },
   chips: {
     flexDirection: 'row',
@@ -295,16 +313,18 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   result: {
-    textAlign: 'left',
+    ...TextStyles.rowTitle,
+    fontVariant: ['tabular-nums'],
   },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
+  },
+  trying: {
+    paddingTop: Spacing.sm,
   },
   stage: {
     aspectRatio: 16 / 9,
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
   },
   player: {
@@ -317,21 +337,5 @@ const styles = StyleSheet.create({
   button: {
     flex: 1,
     paddingHorizontal: Spacing.sm,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: Spacing.md,
-  },
-  infoLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-  },
-  infoValue: {
-    flexShrink: 1,
-    textAlign: 'right',
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontVariant: ['tabular-nums'],
   },
 });

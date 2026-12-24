@@ -1,11 +1,12 @@
 import { Play, X } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { glossLabel } from '@/utils/reelsView';
 import { rowLabel, type WordRow } from '@/utils/reelsWords';
 
-import { R, Scrim } from './palette';
+import { R } from './palette';
 import { Sheet } from './Sheet';
 
 interface WordsSheetProps {
@@ -17,6 +18,8 @@ interface WordsSheetProps {
   onClose: () => void;
   bottomInset: number;
   reduceMotion: boolean;
+  /** The screen's toast, drawn with the sheet so VoiceOver reaches its Undo. */
+  overlay?: ReactNode;
 }
 
 /** One word with furigana over its letters. */
@@ -43,11 +46,11 @@ function WordText({ row }: { row: WordRow }) {
 
 /**
  * My words that are in your songs: the word with furigana, its meaning, the song; play jumps to a card
- * with its line, the cross takes it out of My words (with Undo).
+ * with its line, the cross takes it out of My words (with Undo, or after asking when a flashcard would be forgotten).
  */
-export function WordsSheet({ rows, onPlay, onRemove, onClose, bottomInset, reduceMotion }: WordsSheetProps) {
+export function WordsSheet({ rows, onPlay, onRemove, onClose, bottomInset, reduceMotion, overlay }: WordsSheetProps) {
   return (
-    <Sheet title={`My words (${rows.length})`} onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion}>
+    <Sheet title={`My words (${rows.length})`} onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion} overlay={overlay}>
       {rows.length === 0 ? (
         <Text style={styles.empty}>Nothing saved yet. Tap a word in a line.</Text>
       ) : (
@@ -71,7 +74,7 @@ export function WordsSheet({ rows, onPlay, onRemove, onClose, bottomInset, reduc
                 accessibilityLabel={`Play the line of ${row.surface}`}
                 style={({ pressed }) => [styles.button, pressed && styles.pressed]}
               >
-                <Play size={IconSize.lg} color={R.text} fill={R.text} />
+                <Play size={IconSize.lg} color={R.indigoText} />
               </Pressable>
               <Pressable
                 onPress={() => onRemove(row)}
@@ -79,7 +82,7 @@ export function WordsSheet({ rows, onPlay, onRemove, onClose, bottomInset, reduc
                 accessibilityLabel={`Remove ${row.surface} from My words`}
                 style={({ pressed }) => [styles.button, pressed && styles.pressed]}
               >
-                <X size={IconSize.lg} color={R.text} strokeWidth={2} />
+                <X size={IconSize.md} color={R.textSecondary} />
               </Pressable>
             </View>
           ))}
@@ -91,8 +94,7 @@ export function WordsSheet({ rows, onPlay, onRemove, onClose, bottomInset, reduc
 
 const styles = StyleSheet.create({
   empty: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    ...TextStyles.body,
     color: R.textSecondary,
     paddingVertical: Spacing.md,
   },
@@ -106,7 +108,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingVertical: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Scrim.hairline,
+    borderTopColor: R.border,
   },
   main: {
     flex: 1,
@@ -124,19 +126,17 @@ const styles = StyleSheet.create({
     color: R.textSecondary,
   },
   base: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanji,
     fontSize: Type.xl,
     color: R.text,
   },
   gloss: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-    color: R.amberText,
+    ...TextStyles.rowDetail,
+    color: R.text,
   },
   song: {
     marginTop: 2,
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
+    ...TextStyles.meta,
     color: R.textSecondary,
   },
   button: {

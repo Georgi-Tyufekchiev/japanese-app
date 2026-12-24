@@ -2,19 +2,22 @@ import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { forPattern, forProbe } from '@/components/referenceLoaders';
+import { ReferencePage } from '@/components/reference/ReferencePage';
 import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
-import { Section } from '@/components/Section';
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { ANSWERING, QUESTION_WORDS, QWORD_PARTICLES, QWORD_TABLE, QWORD_TABLE_NOTE, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '@/utils/questions';
 import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
 import { speakJapanese } from '@/utils/speech';
+
+/** The least room a column of the か・も・でも table needs at the usual text size. */
+const FORM_WIDTH = 92;
 
 /** Read a ruby-syntax sentence as kana, for speech. */
 const spoken = (ja: string) => rubyPlainText(parseRubyText(ja));
@@ -27,153 +30,179 @@ const spoken = (ja: string) => rubyPlainText(parseRubyText(ja));
 export default function QuestionsScreen() {
   const router = useRouter();
   const { colors } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((current) => (current === key ? null : key));
   const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
   const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
 
-  return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Section title="Question words">
-        {QUESTION_WORDS.map((word, index) => (
-          <ReferenceItem
-            key={word.text}
-            first={index === 0}
-            head={word.text}
-            reading={word.reading}
-            meaning={word.meaning}
-            note={word.note}
-            example={word.example}
-            patternId={word.patternId}
-            onPattern={openPattern}
-            load={forProbe(word.probe)}
-            open={open === `word:${word.text}`}
-            onToggle={() => toggle(`word:${word.text}`)}
-            onSentence={openSentence}
-          />
-        ))}
-      </Section>
+  // Three forms side by side, or one under another where a column would be cramped (large text).
+  const stacked = (width - Spacing.md * 2) / QWORD_PARTICLES.length < FORM_WIDTH * fontScale;
 
-      <Section title="Ways to ask">
-        {WAYS_TO_ASK.map((way, index) => (
-          <ReferenceItem
-            key={way.head}
-            first={index === 0}
-            head={way.head}
-            reading={way.reading}
-            meaning={way.meaning}
-            note={way.note}
-            example={way.example}
-            patternId={way.patternId}
-            onPattern={openPattern}
-            load={forPattern(way.patternId)}
-            open={open === `way:${way.head}`}
-            onToggle={() => toggle(`way:${way.head}`)}
-            onSentence={openSentence}
-          />
-        ))}
-      </Section>
-
-      <Section title="Question word + か・も・でも">
-        <View style={styles.tableRow}>
+  const table = (
+    <View>
+      <View style={styles.tableRow}>
+        {QWORD_PARTICLES.map((column) => {
+          const { patternId } = column;
+          const head = (
+            <>
+              <View style={styles.headLine}>
+                <Text style={[styles.columnHead, { color: patternId ? colors.indigoText : colors.text }]}>{column.head}</Text>
+                {patternId ? <ChevronRight color={colors.indigoText} size={IconSize.sm} /> : null}
+              </View>
+              <Text style={[styles.cellEn, { color: colors.textSecondary }]}>{column.meaning}</Text>
+            </>
+          );
+          return patternId ? (
+            <Pressable
+              key={column.key}
+              onPress={() => openPattern(patternId)}
+              accessibilityRole="button"
+              accessibilityLabel={`${column.head}: ${column.meaning}, the grammar point`}
+              hitSlop={8}
+              style={({ pressed }) => [styles.tableCell, styles.headCell, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            >
+              {head}
+            </Pressable>
+          ) : (
+            <View key={column.key} style={[styles.tableCell, styles.headCell]}>
+              {head}
+            </View>
+          );
+        })}
+      </View>
+      {QWORD_TABLE.map((row) => (
+        <View key={row.word} style={[stacked ? styles.tableStack : styles.tableRow, styles.line, { borderTopColor: colors.border }]}>
           {QWORD_PARTICLES.map((column) => {
-            const { patternId } = column;
-            const head = (
-              <>
-                <View style={styles.headLine}>
-                  <Text style={[styles.columnHead, { color: colors.indigoText }]}>{column.head}</Text>
-                  {patternId ? <ChevronRight color={colors.indigoText} size={IconSize.sm} /> : null}
-                </View>
-                <Text style={[styles.cellEn, { color: colors.textSecondary }]}>{column.meaning}</Text>
-              </>
-            );
-            return patternId ? (
+            const form = row.forms[column.key];
+            return (
               <Pressable
                 key={column.key}
-                onPress={() => openPattern(patternId)}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  void speakJapanese(spoken(form.ja));
+                }}
                 accessibilityRole="button"
-                accessibilityLabel={`${column.head}: ${column.meaning}, the grammar point`}
-                hitSlop={8}
-                style={({ pressed }) => [styles.tableCell, styles.headCell, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                accessibilityLabel={`${stripRuby(form.ja)}: ${form.en}`}
+                style={({ pressed }) => [!stacked && styles.tableCell, styles.formCell, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
               >
-                {head}
+                <RubyText text={form.ja} fontSize={Type.xl} />
+                <Text style={[styles.cellEn, { color: colors.textSecondary }]}>{form.en}</Text>
               </Pressable>
-            ) : (
-              <View key={column.key} style={[styles.tableCell, styles.headCell]}>
-                {head}
-              </View>
             );
           })}
         </View>
-        {QWORD_TABLE.map((row) => (
-          <View key={row.word} style={[styles.tableRow, { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-            {QWORD_PARTICLES.map((column) => {
-              const form = row.forms[column.key];
-              return (
-                <Pressable
-                  key={column.key}
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    void speakJapanese(spoken(form.ja));
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${stripRuby(form.ja)}: ${form.en}`}
-                  style={({ pressed }) => [styles.tableCell, styles.formCell, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-                >
-                  <RubyText text={form.ja} fontSize={Type.md} />
-                  <Text style={[styles.cellEn, { color: colors.textSecondary }]}>{form.en}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-        <RubyNote text={QWORD_TABLE_NOTE} style={[styles.how, { color: colors.textSecondary }]} />
-      </Section>
+      ))}
+      <RubyNote text={QWORD_TABLE_NOTE} style={[styles.how, styles.note, { color: colors.textSecondary }]} />
+    </View>
+  );
 
-      <Section title="A statement into a question">
-        {STATEMENT_TO_QUESTION.map((pair, index) => (
-          <View key={pair.question} style={[styles.pair, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-            <RubyText text={pair.statement} fontSize={Type.lg} />
-            <View style={styles.questionRow}>
+  const statements = (
+    <View>
+      {STATEMENT_TO_QUESTION.map((pair, index) => (
+        <View key={pair.question} style={[styles.pair, index > 0 && [styles.line, { borderTopColor: colors.border }]]}>
+          <RubyText text={pair.statement} fontSize={Type.lg} color={colors.textSecondary} />
+          <View style={styles.questionRow}>
+            <Text style={[styles.arrow, { color: colors.indigoText }]}>→</Text>
+            <RubyText text={pair.question} fontSize={Type.lg} style={styles.question} />
+            <AudioButton text={spoken(pair.question)} size={IconSize.md} label="Read the question aloud" box={44} />
+          </View>
+          <RubyNote text={pair.how} style={[styles.how, { color: colors.textSecondary }]} />
+        </View>
+      ))}
+    </View>
+  );
+
+  const answering = (
+    <View>
+      {ANSWERING.map((item, index) => (
+        <View key={item.question} style={[styles.pair, index > 0 && [styles.line, { borderTopColor: colors.border }]]}>
+          <View style={styles.questionRow}>
+            <RubyText text={item.question} fontSize={Type.lg} style={styles.question} />
+            <AudioButton text={spoken(item.question)} size={IconSize.md} label="Read the question aloud" box={44} />
+          </View>
+          {item.answers.map((answer) => (
+            <View key={answer} style={styles.questionRow}>
               <Text style={[styles.arrow, { color: colors.indigoText }]}>→</Text>
-              <RubyText text={pair.question} fontSize={Type.xl} style={styles.question} />
-              <AudioButton text={spoken(pair.question)} size={IconSize.md} label="Read the question aloud" />
+              <RubyText text={answer} fontSize={Type.lg} style={styles.question} />
+              <AudioButton text={spoken(answer)} size={IconSize.md} label="Read the answer aloud" box={44} />
             </View>
-            <RubyNote text={pair.how} style={[styles.how, { color: colors.textSecondary }]} />
-          </View>
-        ))}
-      </Section>
+          ))}
+          <RubyNote text={item.how} style={[styles.how, { color: colors.textSecondary }]} />
+        </View>
+      ))}
+    </View>
+  );
 
-      <Section title="Answering">
-        {ANSWERING.map((item, index) => (
-          <View key={item.question} style={[styles.pair, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-            <View style={styles.questionRow}>
-              <RubyText text={item.question} fontSize={Type.lg} style={styles.question} />
-              <AudioButton text={spoken(item.question)} size={IconSize.md} label="Read the question aloud" />
+  return (
+    <ReferencePage
+      parts={[
+        {
+          title: 'Question words',
+          content: (
+            <View>
+              {QUESTION_WORDS.map((word, index) => (
+                <ReferenceItem
+                  key={word.text}
+                  first={index === 0}
+                  head={word.text}
+                  reading={word.reading}
+                  meaning={word.meaning}
+                  note={word.note}
+                  example={word.example}
+                  patternId={word.patternId}
+                  onPattern={openPattern}
+                  load={forProbe(word.probe)}
+                  open={open === `word:${word.text}`}
+                  onToggle={() => toggle(`word:${word.text}`)}
+                  onSentence={openSentence}
+                />
+              ))}
             </View>
-            {item.answers.map((answer) => (
-              <View key={answer} style={styles.questionRow}>
-                <Text style={[styles.arrow, { color: colors.indigoText }]}>→</Text>
-                <RubyText text={answer} fontSize={Type.lg} style={styles.question} />
-                <AudioButton text={spoken(answer)} size={IconSize.md} label="Read the answer aloud" />
-              </View>
-            ))}
-            <RubyNote text={item.how} style={[styles.how, { color: colors.textSecondary }]} />
-          </View>
-        ))}
-      </Section>
-    </ScrollView>
+          ),
+        },
+        {
+          title: 'Ways to ask',
+          content: (
+            <View>
+              {WAYS_TO_ASK.map((way, index) => (
+                <ReferenceItem
+                  key={way.head}
+                  first={index === 0}
+                  head={way.head}
+                  reading={way.reading}
+                  meaning={way.meaning}
+                  note={way.note}
+                  example={way.example}
+                  patternId={way.patternId}
+                  onPattern={openPattern}
+                  load={forPattern(way.patternId)}
+                  open={open === `way:${way.head}`}
+                  onToggle={() => toggle(`way:${way.head}`)}
+                  onSentence={openSentence}
+                />
+              ))}
+            </View>
+          ),
+        },
+        { title: 'Question word + か・も・でも', short: 'か・も・でも', content: table },
+        { title: 'A statement into a question', short: 'Into a question', content: statements },
+        { title: 'Answering', content: answering },
+      ]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.md,
-    gap: Spacing.xl,
-    paddingBottom: Spacing.xl,
-  },
   tableRow: {
     flexDirection: 'row',
+  },
+  tableStack: {
+    alignItems: 'flex-start',
+    paddingVertical: Spacing.xs,
+  },
+  line: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   tableCell: {
     flex: 1,
@@ -187,21 +216,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   columnHead: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanji,
     fontSize: Type.lg,
+    lineHeight: 27,
   },
   formCell: {
+    alignItems: 'center',
+    minHeight: 44,
     gap: 2,
-    paddingVertical: Spacing.sm + Spacing.xs,
+    paddingVertical: Spacing.ms,
   },
   cellEn: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 16,
+    ...TextStyles.meta,
+    textAlign: 'center',
+  },
+  note: {
+    paddingTop: Spacing.sm,
   },
   pair: {
     gap: Spacing.xs,
-    paddingVertical: Spacing.sm + 2,
+    paddingVertical: Spacing.ms,
   },
   questionRow: {
     flexDirection: 'row',
@@ -209,15 +243,14 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   arrow: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.ui,
     fontSize: Type.lg,
+    lineHeight: 24,
   },
   question: {
     flex: 1,
   },
   how: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.rowDetail,
   },
 });

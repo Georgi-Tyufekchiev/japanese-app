@@ -29,6 +29,7 @@ import {
 } from '@/utils/drills';
 import { EXAMPLE_BAND, notAiSql } from '@/utils/exampleRanking';
 import { practiceSourceSettingFor } from '@/utils/listRefs';
+import { isAiTranslation } from '@/utils/savedLines';
 
 import { getDatabase } from './connection';
 import { rankSentences } from './examples';
@@ -392,7 +393,7 @@ async function chooseClozeSentence(
   literal: string,
   maxLength: number,
   allowedKanji: ReadonlySet<string> | null,
-): Promise<{ japanese: string; english: string; surface: string } | null> {
+): Promise<{ japanese: string; english: string; surface: string; englishAi?: boolean } | null> {
   const allowed = (text: string) => !allowedKanji || extractKanji(text).every((k) => allowedKanji.has(k));
   const saved = (await getSavedLines({ wordId: word.id })).find(
     (line) =>
@@ -402,7 +403,9 @@ async function chooseClozeSentence(
       !/[[\]]/.test(line.text) &&
       allowed(line.text),
   );
-  if (saved) return { japanese: saved.text, english: saved.translation, surface: word.word };
+  if (saved) {
+    return { japanese: saved.text, english: saved.translation, surface: word.word, englishAi: isAiTranslation(saved.translationBy) };
+  }
 
   const rows = await getDatabase().getAllAsync<ExampleSentence>(
     `SELECT s.id, s.japanese, s.english, s.quality, sw.surface
@@ -557,7 +560,7 @@ async function clozeItems(picked: readonly ClozePair[]): Promise<ClozeItem[]> {
     items.push({
       word,
       target,
-      sentence: masked && sentence ? { masked, english: sentence.english } : null,
+      sentence: masked && sentence ? { masked, english: sentence.english, englishAi: sentence.englishAi === true } : null,
       choices: buildChoices(target.literal, lookalikes, fillers.map((f) => f.literal)),
       level,
     });

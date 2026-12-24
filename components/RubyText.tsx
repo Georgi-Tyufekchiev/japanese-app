@@ -36,6 +36,10 @@ interface Unit {
   at: number;
 }
 
+// Japanese line breaking: these never start a line (closing marks, small kana, ー), and the opening ones never end one.
+const NEVER_FIRST = /^[)\]}）］｝」』】〉》、。，．,.!?！？…ー々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ]/u;
+const NEVER_LAST = /[([{（［｛「『【〈《]$/u;
+
 /**
  * Renders Japanese with furigana centred above each annotated base. Accepts dictionary furigana
  * segments or ruby bracket text (私[わたし]は…). Unannotated text is split per character so long
@@ -56,12 +60,16 @@ export function RubyText({
 }: RubyTextProps) {
   const { colors } = useTheme();
   const parsed = segments ?? parseRubyText(text ?? '');
-  const units: Unit[] = [];
+  // Units that wrap together: usually one, or a character with the marks that may not leave it.
+  const groups: Unit[][] = [];
   let at = 0;
   for (const segment of parsed) {
     // An annotated base is one unit; plain text a unit per character, so long sentences wrap.
     for (const base of segment.reading !== undefined ? [segment.text] : Array.from(segment.text)) {
-      units.push({ base, reading: segment.reading ?? '', at });
+      const unit = { base, reading: segment.reading ?? '', at };
+      const last = groups.at(-1);
+      if (last && (NEVER_FIRST.test(base) || NEVER_LAST.test(last[last.length - 1].base))) last.push(unit);
+      else groups.push([unit]);
       at += base.length;
     }
   }
@@ -69,36 +77,46 @@ export function RubyText({
   const readingSize = Math.max(9, Math.round(fontSize * 0.5));
   const spoken = parsed.map((s) => (s.reading ? `${s.text} (${s.reading})` : s.text)).join('');
 
+  const draw = (unit: Unit) => {
+    const emphasised =
+      (highlight !== undefined && Array.from(unit.base).some((ch) => highlight.includes(ch))) ||
+      spans.some((s) => unit.at < s.end && unit.at + unit.base.length > s.start);
+    return (
+      <View key={unit.at} style={styles.unit}>
+        <Text
+          maxFontSizeMultiplier={maxFontSizeMultiplier}
+          style={[
+            styles.reading,
+            { fontSize: readingSize, lineHeight: readingSize * 1.25, color: colors.textSecondary },
+            hideReadings && styles.hidden,
+          ]}
+        >
+          {unit.reading || ' '}
+        </Text>
+        <Text
+          maxFontSizeMultiplier={maxFontSizeMultiplier}
+          style={[
+            styles.base,
+            { fontSize, lineHeight: fontSize * 1.3, color: emphasised ? (highlightColor ?? colors.indigoText) : (color ?? colors.text) },
+          ]}
+        >
+          {unit.base}
+        </Text>
+      </View>
+    );
+  };
+
   return (
     <View style={[styles.row, style]} accessible accessibilityLabel={accessibilityLabel ?? (spoken || rubyPlainText(parsed))}>
-      {units.map((unit, index) => {
-        const emphasised =
-          (highlight !== undefined && Array.from(unit.base).some((ch) => highlight.includes(ch))) ||
-          spans.some((s) => unit.at < s.end && unit.at + unit.base.length > s.start);
-        return (
-          <View key={index} style={styles.unit}>
-            <Text
-              maxFontSizeMultiplier={maxFontSizeMultiplier}
-              style={[
-                styles.reading,
-                { fontSize: readingSize, lineHeight: readingSize * 1.25, color: colors.textSecondary },
-                hideReadings && styles.hidden,
-              ]}
-            >
-              {unit.reading || ' '}
-            </Text>
-            <Text
-              maxFontSizeMultiplier={maxFontSizeMultiplier}
-              style={[
-                styles.base,
-                { fontSize, lineHeight: fontSize * 1.3, color: emphasised ? (highlightColor ?? colors.indigoText) : (color ?? colors.text) },
-              ]}
-            >
-              {unit.base}
-            </Text>
+      {groups.map((group) =>
+        group.length === 1 ? (
+          draw(group[0])
+        ) : (
+          <View key={`group ${group[0].at}`} style={styles.group}>
+            {group.map(draw)}
           </View>
-        );
-      })}
+        ),
+      )}
     </View>
   );
 }
@@ -107,6 +125,10 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    alignItems: 'flex-end',
+  },
+  group: {
+    flexDirection: 'row',
     alignItems: 'flex-end',
   },
   unit: {

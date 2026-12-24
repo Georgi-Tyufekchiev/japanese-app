@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     ...TEXT_SHADOW,
   },
   base: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanjiBold,
   },
   bar: {
     height: 3,
@@ -187,8 +187,8 @@ const styles = StyleSheet.create({
     backgroundColor: Tint.amberSlot,
     borderBottomWidth: 5,
     borderBottomColor: R.amberText,
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
+    borderTopLeftRadius: Radius.sm,
+    borderTopRightRadius: Radius.sm,
   },
   tappable: {
     alignItems: 'center',
@@ -199,6 +199,6 @@ const styles = StyleSheet.create({
   },
   highlight: {
     paddingHorizontal: Spacing.xs,
-    borderRadius: 8,
+    borderRadius: Radius.sm,
   },
 });

@@ -6,8 +6,10 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, View } from '
 
 import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
+import { ListRow } from '@/components/ListRow';
+import { SectionTitle } from '@/components/SectionTitle';
 import { reportLines } from '@/components/songs/StarterPanel';
-import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { Fonts, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { listSongs } from '@/services/db/songs';
 import { LrclibError, searchSongs, type SongSearchResult } from '@/services/lrclib';
@@ -140,9 +142,7 @@ export function ListImport({ onBack, onAdded }: ListImportProps) {
   return (
     <View style={styles.container}>
       <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>
-          Songs
-        </Text>
+        <SectionTitle>Songs</SectionTitle>
         <InfoButton title="Paste a list" text={['One song a line: “TWICE - Fanfare” or just “Fanfare”.', 'A YouTube link after a title sets its video.']} />
       </View>
       <TextInput
@@ -155,14 +155,21 @@ export function ListImport({ onBack, onAdded }: ListImportProps) {
         multiline
         placeholder="TWICE - Fanfare"
         placeholderTextColor={colors.textSecondary}
-        style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
+        style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.textSecondary }]}
         autoCapitalize="none"
         autoCorrect={false}
         editable={!progress}
         accessibilityLabel="Song list"
       />
       <View style={styles.buttons}>
-        <FilledButton label="Paste" icon={ClipboardPaste} variant="outline" onPress={() => void paste()} style={styles.button} />
+        <FilledButton
+          label="Paste"
+          icon={ClipboardPaste}
+          variant="outline"
+          disabled={checking !== null || progress !== null}
+          onPress={() => void paste()}
+          style={styles.button}
+        />
         <FilledButton
           label="Check"
           variant={checked ? 'outline' : 'filled'}
@@ -189,18 +196,14 @@ export function ListImport({ onBack, onAdded }: ListImportProps) {
           style={styles.list}
           renderItem={({ item }) => {
             const state = item.match === null ? 'Not found' : item.added ? 'Added' : 'Found';
+            const artist = [item.match ? item.match.artist : item.entry.artist, item.match && !item.match.hasSynced ? 'Not synced' : null].filter(Boolean).join(' · ');
             return (
-              <View style={[styles.row, { borderBottomColor: colors.border }]}>
-                <View style={styles.rowText}>
-                  <Text style={[styles.title, { color: state === 'Found' ? colors.text : colors.textSecondary }]} numberOfLines={2}>
-                    {item.entry.title}
-                  </Text>
-                  <Text style={[styles.note, { color: colors.textSecondary }]} numberOfLines={1}>
-                    {[item.match ? item.match.artist : item.entry.artist, item.match && !item.match.hasSynced ? 'Not synced' : null].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-                <Text style={[styles.note, { color: state === 'Found' ? colors.sageText : colors.textSecondary }]}>{state}</Text>
-              </View>
+              <ListRow
+                title={item.entry.title}
+                detail={artist}
+                accessibilityLabel={[item.entry.title, artist, state].filter(Boolean).join(', ')}
+                trailing={<Text style={[styles.note, { color: state === 'Found' ? colors.sageText : colors.textSecondary }]}>{state}</Text>}
+              />
             );
           }}
         />
@@ -252,12 +255,12 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 120,
     maxHeight: 200,
-    padding: Spacing.md,
+    padding: Spacing.ms,
     textAlignVertical: 'top',
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    fontSize: Type.body,
   },
   buttons: {
     flexDirection: 'row',
@@ -267,9 +270,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.rowDetail,
     fontVariant: ['tabular-nums'],
   },
   progress: {
@@ -286,22 +287,8 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     maxHeight: 280,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    minHeight: 48,
-    paddingVertical: Spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
-  },
   title: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
   },
   result: {
     gap: 2,

@@ -1,6 +1,8 @@
 import { Check, Plus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Alert, ScrollView } from 'react-native';
+
+import { ListRow } from '@/components/ListRow';
 
 import { IconSize } from '@/constants/theme';
 import { createCustomList, getCustomLists } from '@/services/db/queries';
@@ -8,7 +10,6 @@ import type { SaveDestination } from '@/services/db/songs';
 import type { CustomList } from '@/types/kanji';
 
 import { R } from './palette';
-import { SHARED } from './shared';
 import { Sheet } from './Sheet';
 
 interface SaveToSheetProps {
@@ -48,12 +49,14 @@ export function SaveToSheet({ selected, songListId, onPick, onClose, bottomInset
     });
 
   const row = (key: string, label: string, to: SaveDestination, name: string | null) => (
-    <Pressable key={key} onPress={() => onPick(to, name)} accessibilityRole="button" accessibilityState={{ selected: selected === to }} style={({ pressed }) => [SHARED.row, styles.row, pressed && SHARED.pressed]}>
-      <Text style={SHARED.rowLabel} numberOfLines={1}>
-        {label}
-      </Text>
-      {selected === to ? <Check size={IconSize.md} color={R.indigoText} strokeWidth={2} /> : null}
-    </Pressable>
+    <ListRow
+      key={key}
+      title={label}
+      onPress={() => onPick(to, name)}
+      selected={selected === to}
+      chevron={false}
+      trailing={selected === to ? <Check size={IconSize.md} color={R.indigoText} strokeWidth={2} /> : undefined}
+    />
   );
 
   return (
@@ -62,18 +65,8 @@ export function SaveToSheet({ selected, songListId, onPick, onClose, bottomInset
         {row('song', 'My words + the song’s list', 'song', null)}
         {row('mine', 'My words only', 'mine', 'My words')}
         {lists.filter((l) => l.id !== songListId).map((l) => row(`list-${l.id}`, l.name, l.id, l.name))}
-        <Pressable onPress={newList} accessibilityRole="button" style={({ pressed }) => [SHARED.row, styles.row, pressed && SHARED.pressed]}>
-          <Text style={SHARED.rowLabel}>New list</Text>
-          <Plus size={IconSize.md} color={R.textSecondary} strokeWidth={2} />
-        </Pressable>
+        <ListRow title="New list" onPress={newList} chevron={false} trailing={<Plus size={IconSize.md} color={R.textSecondary} />} last />
       </ScrollView>
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: R.border,
-  },
-});

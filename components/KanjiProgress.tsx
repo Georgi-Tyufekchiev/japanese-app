@@ -1,38 +1,28 @@
-import { Target } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AnimatedCount } from '@/components/AnimatedCount';
 import { BoxLadder } from '@/components/BoxLadder';
-import { InfoButton } from '@/components/InfoButton';
 import { JlptRings } from '@/components/JlptRings';
-import { Section } from '@/components/Section';
-import { QuietRow } from '@/components/today/QuietRows';
-import { Fonts, Spacing, Type } from '@/constants/theme';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { LEITNER_RULE, type DashboardStats, type JlptLevel, type LeitnerBox } from '@/types/kanji';
+import type { DashboardStats, JlptLevel, LeitnerBox } from '@/types/kanji';
 
 interface KanjiProgressProps {
   stats: DashboardStats;
   onPressLevel: (level: JlptLevel) => void;
   onPressBox: (box: LeitnerBox) => void;
-  /** Kanji missed often and still in the first boxes; the row shows only when there are any. */
-  troubleCount?: number;
-  onPressTrouble?: () => void;
 }
 
 /**
- * The top of the Kanji tab: how many kanji are started, the JLPT rings (started per level) and the writing boxes
- * as bars. Tapping a ring or a bar filters the grid below.
+ * The whole distribution of writing progress (the Kanji tab's "Progress" sheet): how many kanji are started, the JLPT
+ * rings (started per level) and the writing boxes as bars with how long each is remembered. Tapping a ring or a bar
+ * filters the grid.
  */
-export function KanjiProgress({ stats, onPressLevel, onPressBox, troubleCount = 0, onPressTrouble }: KanjiProgressProps) {
+export function KanjiProgress({ stats, onPressLevel, onPressBox }: KanjiProgressProps) {
   const { colors } = useTheme();
   const started = stats.totalKanji - stats.newCount;
   return (
-    <Section
-      title="Your progress"
-      style={styles.section}
-      action={<InfoButton title="Writing boxes" text={LEITNER_RULE} />}
-    >
+    <View style={styles.progress}>
       <View
         style={styles.started}
         accessible
@@ -47,30 +37,14 @@ export function KanjiProgress({ stats, onPressLevel, onPressBox, troubleCount = 
         levels={stats.byJlpt.flatMap(({ level, count, started: n }) => (level ? [{ level, count, started: n }] : []))}
         onPress={onPressLevel}
       />
-      <View style={styles.ladder}>
-        <BoxLadder byBox={stats.byLeitnerBox} onPressBox={onPressBox} />
-      </View>
-      {troubleCount > 0 && onPressTrouble ? (
-        <View style={styles.trouble}>
-          <QuietRow
-            icon={Target}
-            tone="amber"
-            title="Tricky kanji"
-            detail={`${troubleCount} to revisit`}
-            accessibilityLabel={`Tricky kanji: ${troubleCount} to revisit`}
-            onPress={onPressTrouble}
-          />
-        </View>
-      ) : null}
-    </Section>
+      <BoxLadder byBox={stats.byLeitnerBox} onPressBox={onPressBox} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {
-    paddingHorizontal: Spacing.xs,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.lg,
+  progress: {
+    gap: Spacing.lg,
   },
   started: {
     flexDirection: 'row',
@@ -79,20 +53,10 @@ const styles = StyleSheet.create({
     columnGap: Spacing.sm,
   },
   startedValue: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xxl,
-    fontWeight: '300',
-    fontVariant: ['tabular-nums'],
+    ...TextStyles.numeral,
   },
   startedLabel: {
     flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-  },
-  ladder: {
-    marginTop: Spacing.lg,
-  },
-  trouble: {
-    marginTop: Spacing.sm,
+    ...TextStyles.rowDetail,
   },
 });

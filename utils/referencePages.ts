@@ -9,7 +9,7 @@ import { ENDING_PATTERN_IDS } from '@/utils/sentenceEndings';
 import { VERB_FORM_PATTERN_IDS } from '@/utils/verbForms';
 
 /**
- * The reference pages of the Lessons tab (its Reference block): where each lives, what it is for, and the patterns it
+ * The reference pages of the Lessons tab (the Topics of its Reference page): where each lives, what it is for, and the patterns it
  * covers, so a pattern's sheet can point to the page.
  */
 export interface ReferencePage {

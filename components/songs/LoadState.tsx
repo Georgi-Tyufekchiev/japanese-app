@@ -1,9 +1,13 @@
-import { useEffect } from 'react';
+import { useContext, useEffect } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { SquishPressable } from '@/components/Motion';
+import { FilledButton } from '@/components/FilledButton';
+import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
+import { TamaBasket } from '@/components/journey/Tama';
+import { InSongsTab } from '@/components/songs/songsTabState';
 import { R } from '@/components/songs/reels/palette';
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
+import { AlwaysDark } from '@/hooks/useTheme';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 
 // What Reels and the gap game show before there is something to play.
@@ -30,23 +34,31 @@ interface LoadStateProps {
 }
 
 export function LoadState({ message, failed = false, action, onBack }: LoadStateProps) {
+  const inTab = useContext(InSongsTab);
   // iOS has no live regions: VoiceOver is told.
   useEffect(() => {
     if (message) AccessibilityInfo.announceForAccessibility(message);
   }, [message]);
+  // In the Songs tab it is a page like any other; over the players it stays dark.
+  if (inTab) {
+    if (message === null) return <LoadingView />;
+    if (failed && action) return <ErrorView text={message} onRetry={action.onPress} />;
+    return <EmptyView art={<TamaBasket pose="waiting" width={128} />} text={message} action={action} />;
+  }
   return (
     <View style={styles.center}>
       {message === null ? (
         <ActivityIndicator color={R.textSecondary} accessibilityLabel="Loading" />
       ) : (
         <>
+          {failed ? null : <TamaBasket pose="waiting" width={128} />}
           <Text accessibilityLiveRegion="polite" style={[styles.text, failed && styles.failed]}>
             {message}
           </Text>
           {action ? (
-            <SquishPressable onPress={action.onPress} accessibilityRole="button" style={styles.button}>
-              <Text style={styles.buttonLabel}>{action.label}</Text>
-            </SquishPressable>
+            <AlwaysDark value>
+              <FilledButton label={action.label} onPress={action.onPress} />
+            </AlwaysDark>
           ) : null}
           {onBack ? (
             <Pressable onPress={onBack} accessibilityRole="button" style={({ pressed }) => [styles.back, pressed && styles.pressed]}>
@@ -69,26 +81,12 @@ const styles = StyleSheet.create({
     backgroundColor: R.background,
   },
   text: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    ...TextStyles.body,
     color: R.text,
     textAlign: 'center',
   },
   failed: {
     color: R.amberText,
-  },
-  button: {
-    minHeight: 48,
-    paddingHorizontal: Spacing.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    backgroundColor: R.sageFill,
-  },
-  buttonLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.onSolid,
   },
   back: {
     minHeight: 48,
@@ -97,8 +95,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    ...TextStyles.body,
     color: R.textSecondary,
   },
   pressed: {

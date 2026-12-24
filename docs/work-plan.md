@@ -44,7 +44,8 @@ Consolidated on 18 November 2026; versions and next steps brought up to date on 
 
 ## 2. Built
 
-**KanjiApp** (2.30.0 next, 2.29.0 build 70 before it; 3.0 when the learner is satisfied with everything; 2.28.1 is the last recorded as installed, section 5):
+**KanjiApp** (3.0.0 next, 2.29.0 build 70 before it; 2.28.1 is the last recorded as installed, section 5):
+- **One look** (3.0, `phone-ui-overhaul.md`, `ui-standard-phone.md`): the dark indigo standard on every screen, sheet and session.
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
   the practice sheet (docs/rules.md 5).
 - **Flashcards**: FSRS-6, queues Writing / Kanji / Words, card styles, English → Japanese cards for My words with their own memory,
@@ -132,7 +133,7 @@ In order. Each line names its model and effort.
 
 1. **Check what came before Songs** (the learner, on the same 2.29.0 install): go through the new lines of
    `testing-checklist.md` and the lesson grammar drill's checks (`grammar-drill.md` Verification). If the lesson notes are
-   not on a device yet, merge `kanjiapp-lesson-notes.json` (Settings → Backup → Merge a backup file; the other device
+   not on a device yet, merge `kanjiapp-lesson-notes.json` (Settings → Sync & backups → Merge a backup file; the other device
    gets it by sync). Rebuild Onigi Reader 0.16.2 (`npm run reader:build`, ↻ in `chrome://extensions`). Corrections from
    use become one step each (Sonnet · medium); the status badge keeps its digits 1–5.
 2. **Speaking**: only cards answered aloud stay (`speaking.md`). The speaking test, Say it, Repeat after me, the Speak
@@ -340,6 +341,7 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 | KanjiApp 2.29.0 | Sentence of the day and Lyric of the day: two new widgets (Home Screen small/medium, Lock Screen) and an "Of the day" card on Today (furigana, tap a word, Hear); the lyric opens Reels on its line | built, to install |
 | KanjiApp 2.29.0, build 69 | Songs, from the learner's screenshots of 22 Dec: Reels looks like a reel (album covers as pictures, no dimmed video, looping clips, a word panel, Settings; docs/songs.md 11.6); songs without a video are read aloud; the starter list's own translation pages are read first; timing from a line on, set by tapping the line heard; cards are whole phrases, not cut-off or English lines (11.7); songs whose music video was another cut play the album recording, and a clip that may be out of sync is never played; the video as a sharp full-width band, breakdown and grammar under a line, clips that stop before the next line (11.8); the gap game with Build the line and Line meaning, going on from before the next line (12.5); Today's sentence and lyric drawn alike with furigana and English; MISAMO's three albums; songs by album with a search in all three tabs (15); fancams behind the TWICE and MISAMO songs that have only a cover (11.9); a breakdown that shows how a line fits together, a calmer card and quiz, bigger tap areas (11.10); one gap game, Mix; Find translations on the Reels tab | to version and install; then Songs → Library → Add albums, and Find translations |
 | KanjiApp 2.30.0 | Songs taught better: Reels in small loops, words usually in kana asked in kana, Play the line on a card (also in 2.29.0 build 70), In your songs on the lesson page, songs count for the streak (`practice_log` v25, backup v18), English a moment later, no Meaning gaps (songs.md 13.5-13.9) | to build |
+| KanjiApp 3.0.0 | The whole phone app in one visual standard (dark): shared headers, rows, buttons, tabs and sheets; Lessons and Reference rebuilt; one question layout in every drill, writing and flashcards; readable pages on the iPad; VoiceOver names, still layouts and safer removals from three design reviews; no change to scheduling, data or the reader (`phone-ui-overhaul.md` 7) | to build |
 | Onigi Reader 0.8.0 | everything up to V10, the Numbers quiz gone, the PC file, one branch | 9 November 2026 |
 | Onigi Reader 0.9.0 | Narabekae | 13 November 2026 |
 | Onigi Reader 0.10.0 | the redesign, Q9–Q12, the AI only on a click | 19 November 2026 |

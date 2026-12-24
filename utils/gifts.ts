@@ -49,7 +49,7 @@ export const GIFTS: GiftInfo[] = [
     english: 'Daruma',
     story: 'From the Kawasaki Daishi daruma market. One eye is painted for a wish; the other waits for Kyoto.',
     place: 'dashboard',
-    where: 'beside your streak on Today',
+    where: 'by your greeting on Today',
   },
   {
     gift: 'yuki',

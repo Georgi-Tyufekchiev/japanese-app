@@ -24,7 +24,7 @@ interface RubyProps {
   style?: TextStyle;
 }
 
-/** A word with its furigana over it, part by part. */
+/** A word with its furigana over it, part by part: Mincho, the reading in the sans. */
 export function Ruby({ parts, size, readings, reserve = readings, color = R.text, bold = true, style }: RubyProps) {
   const readingSize = Math.max(Type.xs, Math.round(size * 0.42));
   return (
@@ -67,9 +67,9 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.ui,
   },
   baseBold: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanjiBold,
   },
   base: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.kanji,
   },
 });

@@ -1,7 +1,6 @@
 import { Animated, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/hooks/useTheme';
-import { withAlpha } from '@/constants/theme';
 
 /** The bar's height; a tick is taller so it shows over the fill too. */
 export const TRACK_HEIGHT = 8;
@@ -18,8 +17,8 @@ interface RateTrackProps {
 }
 
 /**
- * A horizontal share on a recessive track: a neutral ink fill, never a colour (Stats says what is, it doesn't praise),
- * growing by `scaleX`. The optional tick sits at its own share.
+ * A horizontal share remembered on a recessive track: the fill in mint, the app's colour for what is known, growing by
+ * `scaleX`. The optional tick sits at its own share. The number beside it is the text of it.
  */
 export function RateTrack({ value, mark, grow }: RateTrackProps) {
   const { colors } = useTheme();
@@ -28,7 +27,7 @@ export function RateTrack({ value, mark, grow }: RateTrackProps) {
     <View style={styles.box}>
       <View style={[styles.track, { backgroundColor: colors.border }]}>
         <Animated.View
-          style={[styles.fill, { backgroundColor: withAlpha(colors.text, 0.7), width: clamp(value), transform: [{ scaleX: grow }] }]}
+          style={[styles.fill, { backgroundColor: colors.sageFill, width: clamp(value), transform: [{ scaleX: grow }] }]}
         />
       </View>
       {mark !== undefined && (

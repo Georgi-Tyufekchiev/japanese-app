@@ -1,14 +1,19 @@
 import * as Haptics from 'expo-haptics';
-import { Check } from 'lucide-react-native';
+import { Circle, CircleCheck } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { FilledButton } from '@/components/FilledButton';
+import { ListName } from '@/components/ListName';
+import { ListRow } from '@/components/ListRow';
 import { SheetTitle } from '@/components/SheetTitle';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { TextField } from '@/components/TextField';
+import { IconSize, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   createCustomList,
   getCustomLists,
+  getListKnownCounts,
   getListsForKanji,
   getListsForWord,
   setKanjiInList,
@@ -18,6 +23,7 @@ import type { CustomList } from '@/types/kanji';
 
 interface ListState {
   lists: CustomList[];
+  known: Map<number, number>;
   memberOf: Set<number>;
 }
 
@@ -42,9 +48,9 @@ export function AddToListSheet({ subject }: { subject: ListSubject }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getCustomLists(), kind === 'kanji' ? getListsForKanji(id) : getListsForWord(id)])
-      .then(([lists, memberships]) => {
-        if (active) setState({ lists, memberOf: new Set(memberships.map((l) => l.id)) });
+    Promise.all([getCustomLists(), kind === 'kanji' ? getListsForKanji(id) : getListsForWord(id), getListKnownCounts()])
+      .then(([lists, memberships, known]) => {
+        if (active) setState({ lists, known, memberOf: new Set(memberships.map((l) => l.id)) });
       })
       .catch((e: unknown) => Alert.alert('Could not load lists', e instanceof Error ? e.message : String(e)));
     return () => {
@@ -86,113 +92,84 @@ export function AddToListSheet({ subject }: { subject: ListSubject }) {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <SheetTitle>{`Add ${subject.label} to a list`}</SheetTitle>
-      <View style={[styles.newRow, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-        <TextInput
+      <SheetTitle close="Done">{`Add ${subject.label} to a list`}</SheetTitle>
+      <View style={styles.newRow}>
+        <TextField
           value={newName}
           onChangeText={setNewName}
           placeholder="New list name"
-          placeholderTextColor={colors.textSecondary}
           onSubmitEditing={() => void create()}
           returnKeyType="done"
-          style={[styles.newInput, { color: colors.text }]}
-          accessibilityLabel="New list name"
+          label="New list name"
+          style={styles.newInput}
         />
-        <Pressable
-          onPress={() => void create()}
-          disabled={!newName.trim()}
-          hitSlop={8}
-          accessibilityRole="button"
-          style={({ pressed }) => ({ opacity: !newName.trim() ? 0.4 : pressed ? PRESSED_OPACITY : 1 })}
-        >
-          <Text style={[styles.createLabel, { color: colors.indigoText }]}>Create</Text>
-        </Pressable>
+        <FilledButton label="Create" variant="outline" disabled={!newName.trim()} onPress={() => void create()} />
       </View>
 
-      {state && state.lists.length === 0 ? (
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>
-          No lists yet. Type a name above and tap Create; {subject.label} is added to the new list.
-        </Text>
-      ) : null}
-
-      {state?.lists.map((list) => {
-        const checked = state.memberOf.has(list.id);
-        return (
-          <Pressable
-            key={list.id}
-            onPress={() => void toggle(list)}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked }}
-            style={({ pressed }) => [
-              styles.row,
-              { borderBottomColor: colors.border, backgroundColor: pressed ? colors.border : 'transparent' },
-            ]}
-          >
-            <View style={styles.rowText}>
-              <Text style={[styles.name, { color: colors.text }]}>{list.name}</Text>
-              <Text style={[styles.count, { color: colors.textSecondary }]}>{listCount(list)}</Text>
-            </View>
-            {checked ? <Check color={colors.indigo} size={IconSize.md} /> : null}
-          </Pressable>
-        );
-      })}
+      <View>
+        {state && state.lists.length === 0 ? (
+          <Text style={[styles.empty, { color: colors.textSecondary }]}>No lists yet</Text>
+        ) : null}
+        {state?.lists.map((list, i) => {
+          const checked = state.memberOf.has(list.id);
+          const count = listCount(list, state.known.get(list.id));
+          return (
+            <ListRow
+              key={list.id}
+              title={list.name}
+              titleNode={<ListName name={list.name} />}
+              detail={count}
+              trailing={
+                checked ? (
+                  <CircleCheck color={colors.indigo} fill={colors.indigoSoft} size={IconSize.lg} />
+                ) : (
+                  <Circle color={colors.textSecondary} size={IconSize.lg} />
+                )
+              }
+              onPress={() => void toggle(list)}
+              chevron={false}
+              accessibilityRole="checkbox"
+              checked={checked}
+              last={i === state.lists.length - 1}
+            />
+          );
+        })}
+      </View>
     </ScrollView>
   );
 }
 
-/** "12 kanji · 5 words" */
-export function listCount(list: CustomList): string {
-  const parts = [`${list.kanjiCount} kanji`];
-  if (list.wordCount > 0) parts.push(`${list.wordCount} ${list.wordCount === 1 ? 'word' : 'words'}`);
-  return parts.join(' · ');
+/** "12 kanji · 5 words · 3 known" */
+export function listCount(list: CustomList, known = 0): string {
+  const parts = [
+    ...(list.kanjiCount > 0 ? [`${list.kanjiCount} kanji`] : []),
+    ...(list.wordCount > 0 ? [`${list.wordCount} ${list.wordCount === 1 ? 'word' : 'words'}`] : []),
+    ...(known > 0 ? [`${known} known`] : []),
+  ];
+  return parts.join(' · ') || 'Empty';
 }
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     paddingTop: Spacing.lg,
-    gap: Spacing.sm,
+    paddingBottom: Spacing.xl,
+    gap: Spacing.md,
   },
   newRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
   },
+  // May shrink below its own width, so Create stays on a narrow screen.
   newInput: {
     flex: 1,
-    paddingVertical: Spacing.sm + 2,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-  },
-  createLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+    minWidth: 0,
+    minHeight: 52,
   },
   empty: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    padding: Spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rowText: {
-    flex: 1,
-  },
-  name: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-  },
-  count: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
+    ...TextStyles.body,
+    textAlign: 'center',
   },
 });

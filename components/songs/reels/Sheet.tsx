@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Radius, SHEET_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { AlwaysDark } from '@/hooks/useTheme';
 
 import { R, Scrim } from './palette';
 
@@ -12,14 +13,18 @@ interface SheetProps {
   reduceMotion: boolean;
   /** The content scrolls to the edge of the screen and keeps the bottom inset itself. */
   scrolls?: boolean;
+  /** Drawn over the sheet and its scrim, inside what VoiceOver keeps to (a toast with Undo). */
+  overlay?: ReactNode;
   children: ReactNode;
 }
 
 /**
- * A dark sheet over the bottom of the screen (Words, Timing); the scrim behind it closes it. It slides in over
+ * A dark sheet over the bottom of the screen (Words, Timing), looking as `BottomSheet` does but drawn in the screen
+ * (not a Modal), so the toast's Undo stays over it; the scrim behind it closes it. It is modal to VoiceOver (the escape
+ * gesture closes it). It slides in over
  * 280 ms and out over 200 (shorter), the scrim fading with it; Reduce Motion: no slide.
  */
-export function Sheet({ title, onClose, bottomInset, reduceMotion, scrolls = false, children }: SheetProps) {
+export function Sheet({ title, onClose, bottomInset, reduceMotion, scrolls = false, overlay, children }: SheetProps) {
   const { height } = useWindowDimensions();
   const [slide] = useState(() => new Animated.Value(reduceMotion ? 0 : 1));
   const closing = useRef(false);
@@ -36,26 +41,32 @@ export function Sheet({ title, onClose, bottomInset, reduceMotion, scrolls = fal
     }
     Animated.timing(slide, { toValue: 1, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => onClose());
   };
-  const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.6] });
+  // As tall as the sheet can be, so it slides out of sight whatever it holds.
+  const maxHeight = height * 0.72;
+  const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [0, maxHeight] });
   const scrimOpacity = slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  // Dark whatever the phone's appearance, shared rows and buttons included (the gap game's sheets are these too).
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <AlwaysDark value>
+    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal onAccessibilityEscape={close} collapsable={false}>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: scrimOpacity }]} pointerEvents="none">
         <View style={styles.scrim} />
       </Animated.View>
       <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
-      <Animated.View style={[styles.sheet, { paddingBottom: scrolls ? 0 : Spacing.md + bottomInset, maxHeight: height * 0.72, transform: [{ translateY }] }]}>
+      <Animated.View style={[styles.sheet, { paddingBottom: scrolls ? 0 : Spacing.md + bottomInset, maxHeight, transform: [{ translateY }] }]}>
         <View style={styles.head}>
-          <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+          <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>
             {title}
           </Text>
-          <Pressable onPress={close} accessibilityRole="button" style={styles.close} hitSlop={8}>
+          <Pressable onPress={close} accessibilityRole="button" style={({ pressed }) => [styles.close, pressed && styles.pressed]} hitSlop={8}>
             <Text style={styles.closeLabel}>Close</Text>
           </Pressable>
         </View>
         {children}
       </Animated.View>
+      {overlay}
     </View>
+    </AlwaysDark>
   );
 }
 
@@ -72,10 +83,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
     backgroundColor: R.surface,
-    borderTopWidth: 1,
-    borderTopColor: Scrim.hairline,
-    borderTopLeftRadius: Radius.lg + 6,
-    borderTopRightRadius: Radius.lg + 6,
+    borderTopLeftRadius: Radius.lg,
+    borderTopRightRadius: Radius.lg,
   },
   head: {
     flexDirection: 'row',
@@ -85,7 +94,7 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontFamily: Fonts.uiBold,
+    ...SHEET_TITLE_STYLE,
     fontSize: Type.lg,
     color: R.text,
     fontVariant: ['tabular-nums'],
@@ -96,9 +105,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pressed: {
+    opacity: PRESSED_OPACITY,
+  },
   closeLabel: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.latin,
     fontSize: Type.md,
-    color: R.textSecondary,
+    fontWeight: '600',
+    color: R.indigoText,
   },
 });

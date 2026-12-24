@@ -1,13 +1,12 @@
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FeedbackBurst } from '@/components/Celebrate';
 import { DrillSummary, type SummaryMiss } from '@/components/DrillSummary';
-import { FilledButton } from '@/components/FilledButton';
 import { withNa } from '@/components/RubyWord';
-import { Fonts, Spacing, Type } from '@/constants/theme';
+import { EmptyView, LoadingView } from '@/components/StateView';
 import { usePracticeAnswers } from '@/hooks/usePracticeAnswers';
 import { useTheme } from '@/hooks/useTheme';
 import { getFlashcardSettings, getSpeechSettings, practiceSubjects } from '@/services/db';
@@ -93,6 +92,8 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
   // Whether the item asked has had a miss (Compounds answer kanji by kanji), and when it appeared.
   const itemMissed = useRef(false);
   const shownAt = useRef(0);
+  // The last item left, so a second tap on Next counts nothing twice.
+  const leftAt = useRef(-1);
 
   const start = useCallback(
     (exclude: readonly string[]) => {
@@ -113,6 +114,7 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
           setRight(0);
           setMisses([]);
           itemMissed.current = false;
+          leftAt.current = -1;
           shownAt.current = Date.now();
           setPhase(next.length > 0 ? 'asking' : 'done');
         })
@@ -148,6 +150,8 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
   };
 
   const onNext = () => {
+    if (leftAt.current === index) return;
+    leftAt.current = index;
     if (!itemMissed.current) setRight((n) => n + 1);
     itemMissed.current = false;
     shownAt.current = Date.now();
@@ -157,14 +161,11 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
 
   if (phase === 'loading' || phase === 'error') {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         {phase === 'error' ? (
-          <>
-            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
-            <FilledButton label="Close" color={colors.amber} onPress={close} />
-          </>
+          <EmptyView text={error ?? 'This session could not be loaded.'} action={{ label: 'Close', onPress: close }} />
         ) : (
-          <ActivityIndicator color={colors.textSecondary} accessibilityLabel="Loading" />
+          <LoadingView />
         )}
       </View>
     );
@@ -185,7 +186,6 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
         missed={missed}
         paddingTop={insets.top}
         paddingBottom={insets.bottom}
-        accent={colors.amber}
         onAgain={() => {
           setPhase('loading');
           start(items.flatMap(practiceSubjects));
@@ -203,12 +203,7 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
   const key = `${index}`;
 
   return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm },
-      ]}
-    >
+    <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       {item.format === 'flashcards' || item.format === 'produce' ? (
         <CardQuestion key={key} item={item.card} style={style ?? 'read'} aloud={aloud} engine={engine} {...common} />
       ) : item.format === 'reading' ? (
@@ -228,19 +223,5 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    paddingHorizontal: Spacing.md,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.md,
-    padding: Spacing.lg,
-  },
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
-    textAlign: 'center',
   },
 });

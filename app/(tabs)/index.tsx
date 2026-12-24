@@ -1,30 +1,21 @@
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { ChevronDown, ChevronRight, CloudUpload, ListFilter, Target } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useNavigation, useRouter, type Href } from 'expo-router';
+import { Flame } from 'lucide-react-native';
+import { useCallback, useLayoutEffect, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
-import { GiftIcon } from '@/components/journey/Gifts';
-import { FadeIn, Sway } from '@/components/Motion';
+import { ListRow } from '@/components/ListRow';
+import { FadeIn } from '@/components/Motion';
+import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { Section } from '@/components/Section';
+import { ErrorView, LoadingView } from '@/components/StateView';
 import { TodayCard } from '@/components/TodayCard';
+import { GreetingRow } from '@/components/today/GreetingRow';
+import { KanjiOfTheDay } from '@/components/today/KanjiOfTheDay';
 import { OfTheDay } from '@/components/today/OfTheDay';
-import { QuietRow, QuietRows } from '@/components/today/QuietRows';
-import {
-  Fonts,
-  IconSize,
-  jlptColor,
-  jlptTextColor,
-  leitnerColor,
-  leitnerTextColor,
-  MaxScale,
-  PRESSED_OPACITY,
-  Radius,
-  Spacing,
-  Type,
-  withAlpha,
-} from '@/constants/theme';
+import { PrintBand } from '@/components/today/PrintBand';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import { getLyricOfTheDay, getSentenceOfTheDay } from '@/services/dailyLines';
@@ -33,41 +24,44 @@ import {
   countTroubleKanji,
   exportUserDataToJson,
   getCustomLists,
+  getGrammarSettings,
   getJourney,
   getKanjiOfTheDay,
   getLastBackupAt,
+  getLessonSummary,
   getUiSettings,
   updateUiSettings,
   type JourneyData,
   type TodayPlan,
 } from '@/services/db';
-import { JLPT_LEVELS, leitnerName, type CustomList, type KanjiSummary } from '@/types/kanji';
+import { JLPT_LEVELS, type CustomList, type KanjiSummary } from '@/types/kanji';
 import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/types/review';
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import type { DailyLyric, DailySentence } from '@/utils/dailyLines';
 import { greeting } from '@/utils/encouragement';
 import { usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
-import { giftsFor } from '@/utils/gifts';
-import { legsWalked } from '@/utils/journey';
+import { lessonHeading } from '@/utils/lessonHeadings';
+import { reviewTotals } from '@/utils/today';
 
-/** Each block of the page fades in this much after the one above it. */
-const FADE_STEP = 40;
+/** The learner's lesson on Today: none chosen (`lesson` null), or its number and, once counted, its known words. */
+interface LessonState {
+  lesson: number | null;
+  words?: { known: number; total: number };
+}
 
 /**
- * The Today tab answers "what do I do now?": the greeting, then today's plan with its one Study button, the kanji of
- * the day, and the quiet rows (Tricky kanji, a backup reminder when one is due). Kanji and words are the app's main
- * idea, so lessons and grammar live in the Lessons tab and the breakdown in the Words tab.
- * Sections on the page, no boxes. One rhythm: the greeting and today's status (streak, progress, done line, Tama) are
- * one lead group (`Spacing.lg` inside), then `Spacing.xl` between Sections, each with its SectionTitle; every row you
- * can tap ends in the same small grey chevron, and the only rules on the page are the hairlines between the quiet
- * rows. How far along the kanji are (the JLPT rings, the box ladder) is at the top of the Kanji tab.
+ * The Today tab answers "what do I do now?": the print of where Tama has got to, the greeting with Tama, what is left
+ * with its one Start button, the learner's lesson, the kanji, sentence and lyric of the day, then Tricky kanji and a
+ * backup reminder when there is something. The streak is the header's action; the queues are on the Review tab.
+ * Flat: no boxes, `Spacing.lg` between groups, a hairline under each row.
  */
 export default function TodayScreen() {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   // A sync, a restore or coming back to the front (perhaps on a new day): load again while the tab is open.
   const dataRevision = useDataRevision((s) => s.revision);
   const { stats, error: statsError, reload: reloadStats } = useDashboardStats(dataRevision);
   const router = useRouter();
+  const navigation = useNavigation();
   const [plan, setPlan] = useState<TodayPlan | null>(null);
   const [journey, setJourney] = useState<JourneyData | null>(null);
   const [kanjiOfTheDay, setKanjiOfTheDay] = useState<KanjiSummary | null>(null);
@@ -82,6 +76,28 @@ export default function TodayScreen() {
   // Sentence and Lyric of the day: read after the plan is on screen, and a failure only leaves them out.
   const [sentenceOfTheDay, setSentenceOfTheDay] = useState<DailySentence | null>(null);
   const [lyricOfTheDay, setLyricOfTheDay] = useState<DailyLyric | null>(null);
+  // Also after the plan, and only left out on failure.
+  const [lesson, setLesson] = useState<LessonState | null>(null);
+  const planReady = plan !== null;
+
+  const streak = plan?.streak;
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: streak
+        ? () => (
+            <HeaderAction
+              icon={Flame}
+              label={`${streak.days} ${streak.days === 1 ? 'day' : 'days'}`}
+              accessibilityLabel={`Study streak: ${streak.days} ${streak.days === 1 ? 'day' : 'days'}`}
+              tone={streak.days > 0 ? 'amber' : 'muted'}
+              // Filled once today counts.
+              filled={streak.activeToday}
+              onPress={() => router.push('/journey')}
+            />
+          )
+        : undefined,
+    });
+  }, [navigation, router, streak]);
 
   // Refresh after every session: counts, streak and the day may all have changed.
   useFocusEffect(
@@ -138,6 +154,28 @@ export default function TodayScreen() {
     }, [dataRevision]),
   );
 
+  // Again on focus: words marked known change the count.
+  useFocusEffect(
+    useCallback(() => {
+      if (!planReady) return undefined;
+      let active = true;
+      getGrammarSettings()
+        .then(async ({ lesson: mine }) => {
+          if (!active) return;
+          // The number first, so the row is there while the words are counted.
+          setLesson((now) => (now && now.lesson === mine ? now : { lesson: mine }));
+          if (mine === null) return;
+          const { counts } = await getLessonSummary(mine);
+          if (active) setLesson({ lesson: mine, words: { known: counts.wordsKnown, total: counts.wordsTotal } });
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the revision only triggers a reload
+    }, [planReady, dataRevision]),
+  );
+
   const sourceOptions: Option<string>[] = [
     { value: 'all', label: 'All kanji' },
     ...JLPT_LEVELS.map((level) => ({ value: `jlpt:${level}`, label: `JLPT N${level}` })),
@@ -163,33 +201,20 @@ export default function TodayScreen() {
   };
 
   const error = statsError ?? loadError;
-  if (error) {
-    return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <Text style={[styles.errorText, { color: colors.vermilionText }]}>{error}</Text>
-        <FilledButton label="Retry" variant="outline" onPress={retry} />
-      </View>
-    );
-  }
-
-  if (!stats) {
-    return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.indigo} />
-      </View>
-    );
-  }
+  if (error) return <ErrorView text={error} onRetry={retry} />;
+  if (!stats) return <LoadingView />;
 
   const practised = stats.totalKanji - stats.newCount;
   const hello = greeting(new Date().getHours());
-  const left = plan
-    ? plan.writing.due + plan.writing.fresh + plan.flashcards.due + plan.flashcards.fresh + plan.myWords.due + plan.myWords.fresh
-    : 0;
-  const gifts = journey ? giftsFor(legsWalked(journey.journey.studyDaysBefore)) : [];
-  // Today's counts are the plan's alone (just below); the greeting only cheers a finished day.
+  const left = plan ? reviewTotals(plan.writing, plan.flashcards, plan.myWords).left : 0;
+  // Today's counts are the plan's alone (below); the greeting only cheers a finished day.
   const subtitle =
     plan && left === 0 && plan.done.writing + plan.done.flashcards > 0 ? `${hello.en} · all done for today, nice work` : hello.en;
   const showBackup = lastBackupAt !== undefined && needsBackup(lastBackupAt, practised > 0, new Date());
+  const heading = lesson?.lesson ? lessonHeading(lesson.lesson) : null;
+  const known = lesson?.words ? `${lesson.words.known} of ${lesson.words.total} words known` : null;
+  // With a heading the row's second line says the number; without one the number is the title.
+  const lessonDetail = heading ? [`Lesson ${lesson?.lesson}`, known].filter(Boolean).join(' · ') : (known ?? undefined);
 
   return (
     <ScrollView
@@ -199,155 +224,64 @@ export default function TodayScreen() {
       // the bar below the page, as now, this adds nothing and paddingBottom alone clears it.
       contentInsetAdjustmentBehavior="automatic"
     >
-      {/* The lead: the greeting and today's status read as one group, closer together than the Sections below. */}
-      <View style={styles.lead}>
-        <FadeIn>
-          <View style={styles.heroRow}>
-            <View style={styles.heroText}>
-              <Text style={[styles.hero, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-                {hello.ja}
-              </Text>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{subtitle}</Text>
-            </View>
-            {/* Gifts Tama brought home for the Today tab (docs/journey.md). */}
-            {gifts.includes('sensu') ? <GiftIcon gift="sensu" height={30} /> : null}
-            {gifts.includes('furin') ? (
-              <Sway>
-                <GiftIcon gift="furin" height={58} />
-              </Sway>
-            ) : null}
-          </View>
+      <PrintBand journey={journey} />
+
+      <View style={styles.page}>
+        {/* The page's one entrance: the greeting and what to do now. */}
+        <FadeIn style={styles.lead}>
+          <GreetingRow greeting={hello.ja} subtitle={subtitle} journey={journey} />
+          {plan ? <TodayCard plan={plan} /> : null}
         </FadeIn>
 
-        {plan ? (
-          <FadeIn delay={FADE_STEP}>
-            <TodayCard plan={plan} journey={journey} />
-          </FadeIn>
-        ) : null}
-      </View>
-
-      {kanjiOfTheDay ? (
-        <FadeIn delay={FADE_STEP * 2}>
-          {/* The source chip sits in the title row, outside the glyph's own button, so VoiceOver reaches both. */}
-          <Section
-            title="Kanji of the day"
-            action={
-              <Pressable
-                onPress={() => setPickingSource(true)}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  styles.sourceChip,
-                  { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 },
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Kanji of the day from ${sourceLabel}. Change`}
-              >
-                <ListFilter color={colors.indigo} size={IconSize.sm} />
-                <Text
-                  style={[styles.sourceChipLabel, { color: colors.indigoText }]}
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={MaxScale.label}
-                >
-                  {sourceLabel.replace(/^JLPT /, '').replace(/^List: /, '')}
-                </Text>
-                <ChevronDown color={colors.indigo} size={IconSize.sm} />
-              </Pressable>
-            }
-          >
-            <Pressable
-              onPress={() =>
-                router.push({ pathname: '/kanji/[literal]', params: { literal: kanjiOfTheDay.literal } }, { withAnchor: true })
-              }
-              accessibilityRole="button"
-              accessibilityLabel={`Kanji of the day: ${kanjiOfTheDay.literal}, ${kanjiOfTheDay.meanings[0] ?? ''}`}
-              accessibilityHint="Opens the kanji page"
-              style={({ pressed }) => [styles.daily, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-            >
-              <Text style={[styles.dailyLiteral, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-                {kanjiOfTheDay.literal}
-              </Text>
-              <View style={styles.dailyText}>
-                <Text style={[styles.dailyMeaning, { color: colors.text }]} numberOfLines={2} lineBreakStrategyIOS="push-out">
-                  {kanjiOfTheDay.meanings.slice(0, 3).join(', ')}
-                </Text>
-                <Text style={[styles.dailyReadings, { color: colors.textSecondary }]} numberOfLines={1}>
-                  {[...kanjiOfTheDay.onyomi.slice(0, 2), ...kanjiOfTheDay.kunyomi.slice(0, 2)].join('、')}
-                </Text>
-                <View style={styles.dailyChips}>
-                  {kanjiOfTheDay.jlpt ? (
-                    <Text
-                      style={[
-                        styles.dailyChip,
-                        {
-                          color: jlptTextColor(kanjiOfTheDay.jlpt, isDark),
-                          backgroundColor: withAlpha(jlptColor(kanjiOfTheDay.jlpt, isDark), 0.16),
-                        },
-                      ]}
-                      maxFontSizeMultiplier={MaxScale.label}
-                    >
-                      N{kanjiOfTheDay.jlpt}
-                    </Text>
-                  ) : null}
-                  <Text
-                    style={[
-                      styles.dailyChip,
-                      {
-                        color: leitnerTextColor(kanjiOfTheDay.leitnerBox, isDark),
-                        backgroundColor: withAlpha(leitnerColor(kanjiOfTheDay.leitnerBox, isDark), 0.16),
-                      },
-                    ]}
-                    maxFontSizeMultiplier={MaxScale.label}
-                  >
-                    {leitnerName(kanjiOfTheDay.leitnerBox)}
-                  </Text>
-                </View>
-              </View>
-              <ChevronRight color={colors.textSecondary} size={IconSize.sm} />
-            </Pressable>
+        {lesson ? (
+          <Section title="Your lesson">
+            <ListRow
+              title={lesson.lesson === null ? 'Choose your lesson' : (heading ?? `Lesson ${lesson.lesson}`)}
+              detail={lesson.lesson === null ? undefined : lessonDetail}
+              onPress={() => router.navigate('/lessons')}
+            />
           </Section>
-        </FadeIn>
-      ) : null}
+        ) : null}
 
-      {sentenceOfTheDay || lyricOfTheDay ? (
-        <FadeIn delay={FADE_STEP * 3}>
-          <OfTheDay
-            sentence={sentenceOfTheDay}
-            lyric={lyricOfTheDay}
-            onOpenWord={(id) => router.push({ pathname: '/words/[id]', params: { id: String(id) } }, { withAnchor: true })}
-            onOpenLyric={(link) => router.push(link as Href)}
+        {kanjiOfTheDay ? (
+          <KanjiOfTheDay
+            kanji={kanjiOfTheDay}
+            sourceLabel={sourceLabel}
+            onPickSource={() => setPickingSource(true)}
+            onOpen={() =>
+              router.push({ pathname: '/kanji/[literal]', params: { literal: kanjiOfTheDay.literal } }, { withAnchor: true })
+            }
           />
-        </FadeIn>
-      ) : null}
+        ) : null}
 
-      {troubleCount > 0 || showBackup ? (
-        <FadeIn delay={FADE_STEP * 4}>
-          <QuietRows>
+        <OfTheDay
+          sentence={sentenceOfTheDay}
+          lyric={lyricOfTheDay}
+          onOpenWord={(id) => router.push({ pathname: '/words/[id]', params: { id: String(id) } }, { withAnchor: true })}
+          onOpenLyric={(link) => router.push(link as Href)}
+        />
+
+        {troubleCount > 0 || showBackup ? (
+          <View>
             {troubleCount > 0 ? (
-              <QuietRow
-                icon={Target}
-                tone="amber"
+              <ListRow
                 title="Tricky kanji"
-                detail={`${troubleCount} to revisit`}
+                value={`${troubleCount} to revisit`}
                 accessibilityLabel={`Tricky kanji: ${troubleCount} to revisit`}
                 onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
               />
             ) : null}
             {showBackup ? (
-              // Amber icon and title carry it; the button is the row's action.
-              <View style={styles.backup}>
-                <CloudUpload color={colors.amber} size={IconSize.md} />
-                <View style={styles.backupText}>
-                  <Text style={[styles.backupTitle, { color: colors.amberText }]}>Backup</Text>
-                  <Text style={[styles.backupDetail, { color: colors.textSecondary }]}>
-                    {backupAgeText(lastBackupAt, new Date())}
-                  </Text>
-                </View>
-                <FilledButton label="Back up" size="small" variant="outline" color={colors.amber} onPress={backUpNow} />
-              </View>
+              <ListRow
+                title="Backup"
+                titleNode={<Text style={[styles.backupTitle, { color: colors.amberText }]}>Backup</Text>}
+                detail={backupAgeText(lastBackupAt, new Date())}
+                accessory={<FilledButton label="Back up" size="small" variant="outline" onPress={backUpNow} />}
+              />
             ) : null}
-          </QuietRows>
-        </FadeIn>
-      ) : null}
+          </View>
+        ) : null}
+      </View>
 
       <OptionSheet
         visible={pickingSource}
@@ -365,112 +299,18 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  sourceChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    maxWidth: 170,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: 5,
-  },
-  sourceChipLabel: {
-    flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '600',
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.md,
-    padding: Spacing.md,
-  },
-  errorText: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    textAlign: 'center',
-  },
   content: {
-    padding: Spacing.md,
-    gap: Spacing.xl,
     paddingBottom: Spacing.xl,
   },
-  lead: {
+  page: {
+    ...ReadingColumn,
+    padding: Spacing.md,
     gap: Spacing.lg,
   },
-  heroRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.sm,
-  },
-  heroText: {
-    flex: 1,
-  },
-  hero: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.display,
-  },
-  backup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm + 2,
-    paddingVertical: Spacing.sm,
-  },
-  backupText: {
-    flex: 1,
-    gap: 2,
-  },
-  backupTitle: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  backupDetail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
-  dailyChips: {
-    flexDirection: 'row',
-    gap: Spacing.xs,
-  },
-  dailyChip: {
-    overflow: 'hidden',
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '700',
-  },
-  subtitle: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    marginTop: Spacing.xs,
-  },
-  daily: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  lead: {
     gap: Spacing.md,
   },
-  dailyLiteral: {
-    fontFamily: Fonts.kanji,
-    fontSize: 80,
-    lineHeight: 96,
-  },
-  dailyText: {
-    flex: 1,
-    gap: Spacing.xs,
-  },
-  dailyMeaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.lg,
-    fontWeight: '500',
-  },
-  dailyReadings: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
+  backupTitle: {
+    ...TextStyles.rowTitle,
   },
 });

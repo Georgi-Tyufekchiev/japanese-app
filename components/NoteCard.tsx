@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { InfoButton } from '@/components/InfoButton';
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Section } from '@/components/Section';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { saveKanjiNote, saveWordNote } from '@/services/db';
 
@@ -15,13 +15,15 @@ interface NoteCardProps {
 }
 
 /**
- * The learner's own note, edited in place: a mnemonic for a kanji (shown again after Reveal in reviews),
- * or anything worth remembering about a word.
+ * The learner's own note, edited in place: a mnemonic for a kanji (shown again after Reveal in reviews), or anything
+ * worth remembering about a word. On the page under a hairline, no box: the note, then a text action; the field keeps
+ * its outline while editing.
  */
 export function NoteCard({ subject, note, onSaved }: NoteCardProps) {
   const { colors } = useTheme();
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [focused, setFocused] = useState(false);
 
   const save = async () => {
     if (draft === null) return;
@@ -42,82 +44,106 @@ export function NoteCard({ subject, note, onSaved }: NoteCardProps) {
     subject.kind === 'kanji' ? (
       <InfoButton title="My note" text="Your mnemonic shows again after Reveal in reviews." />
     ) : undefined;
-
-  if (draft !== null) {
-    return (
-      <Card title="My note" action={info}>
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          placeholder={
-            subject.kind === 'kanji'
-              ? `A mnemonic for ${subject.literal}`
-              : `A note about ${subject.text}`
-          }
-          placeholderTextColor={colors.textSecondary}
-          multiline
-          autoFocus
-          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
-          accessibilityLabel={`Note for ${subject.kind === 'kanji' ? subject.literal : subject.text}`}
-        />
-        <View style={styles.actions}>
-          <Pressable onPress={() => setDraft(null)} hitSlop={8} accessibilityRole="button">
-            <Text style={[styles.action, { color: colors.textSecondary }]}>Cancel</Text>
-          </Pressable>
-          <Pressable onPress={() => void save()} disabled={saving} hitSlop={8} accessibilityRole="button">
-            <Text style={[styles.action, styles.primary, { color: colors.indigoText }]}>{saving ? 'Saving…' : 'Save'}</Text>
-          </Pressable>
-        </View>
-      </Card>
-    );
-  }
+  const add = subject.kind === 'kanji' ? 'Add a mnemonic' : 'Add a note';
 
   return (
-    <Pressable onPress={() => setDraft(note ?? '')} accessibilityRole="button" accessibilityHint="Edit">
-      {({ pressed }) => (
-        <Card title="My note" action={info} style={{ opacity: pressed ? PRESSED_OPACITY : 1 }}>
-          <Text style={[note ? styles.note : styles.placeholder, { color: note ? colors.text : colors.textSecondary }]}>
-            {note ??
-              (subject.kind === 'kanji'
-                ? 'Add a mnemonic'
-                : 'Add a note')}
-          </Text>
-        </Card>
+    <Section title="My note" action={info} style={[styles.section, { borderTopColor: colors.border }]}>
+      {draft !== null ? (
+        <>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            placeholder={subject.kind === 'kanji' ? `A mnemonic for ${subject.literal}` : `A note about ${subject.text}`}
+            placeholderTextColor={colors.textSecondary}
+            multiline
+            autoFocus
+            style={[
+              styles.input,
+              { color: colors.text, borderColor: colors.textSecondary, backgroundColor: colors.surface },
+              focused && [styles.focused, { borderColor: colors.indigo }],
+            ]}
+            accessibilityLabel={`Note for ${subject.kind === 'kanji' ? subject.literal : subject.text}`}
+          />
+          <View style={styles.actions}>
+            <Pressable
+              onPress={() => setDraft(null)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+            >
+              <Text style={[styles.actionLabel, { color: colors.textSecondary }]}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void save()}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: saving }}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+            >
+              <Text style={[styles.actionLabel, styles.primary, { color: colors.indigoText }]}>
+                {saving ? 'Saving…' : 'Save'}
+              </Text>
+            </Pressable>
+          </View>
+        </>
+      ) : (
+        <Pressable
+          onPress={() => setDraft(note ?? '')}
+          accessibilityRole="button"
+          accessibilityLabel={note ? `${note}. Edit` : add}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          {note ? <Text style={[styles.note, { color: colors.text }]}>{note}</Text> : null}
+          <View style={styles.action}>
+            <Text style={[styles.actionLabel, { color: colors.indigoText }]}>{note ? 'Edit' : add}</Text>
+          </View>
+        </Pressable>
       )}
-    </Pressable>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
+  section: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.md,
+  },
   input: {
     minHeight: 72,
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.sm + 2,
+    borderWidth: 1,
+    padding: Spacing.ms,
     fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    fontSize: Type.body,
     textAlignVertical: 'top',
+  },
+  // The extra point of outline comes out of the padding, so nothing moves on focus.
+  focused: {
+    borderWidth: 2,
+    padding: Spacing.ms - 1,
   },
   actions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   action: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.button,
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+  },
+  actionLabel: {
+    ...TextStyles.rowTitle,
   },
   primary: {
     fontWeight: '600',
   },
-  note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 22,
+  pressed: {
+    opacity: PRESSED_OPACITY,
   },
-  placeholder: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 20,
+  note: {
+    ...TextStyles.body,
   },
 });

@@ -8,20 +8,21 @@ import type { CalendarGrid } from '@/utils/statsPage';
 /** The squares' gap, and the biggest a square gets (a wide iPad column doesn't blow it up). */
 const GAP = 2;
 const MAX_CELL = 20;
-/** Fill of each level: the page's own ink, from light to full, so a light day still shows against the empty track. */
-const LEVEL_ALPHA = [0, 0.3, 0.5, 0.75, 1] as const;
+/** Fill of each level: indigo (a quantity), from light to full, so a light day still shows against the empty square. */
+const LEVEL_ALPHA = [0, 0.4, 0.6, 0.8, 1] as const;
 /** Room for a month name at the largest text size the label may reach. */
 const MONTH_ROW = Math.ceil(Type.xs * MaxScale.label);
 
 /**
- * The study calendar: weeks across (oldest first, this week last), Monday to Sunday down, a square per day in the
- * page's ink (no accent: a calendar never reads as praise). Months over the weeks that hold their 1st.
+ * The study calendar: weeks across (oldest first, this week last), Monday to Sunday down, a square per day shaded in
+ * indigo, the app's ink for a quantity (never mint: a calendar doesn't praise). Months over the weeks that hold their
+ * 1st. It fills the width up to `MAX_CELL` a square.
  */
 export function StudyCalendar({ grid }: { grid: CalendarGrid }) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const weeks = grid.columns.length;
-  const cell = width > 0 ? Math.min(MAX_CELL, Math.floor((width - GAP * (weeks - 1)) / weeks)) : 0;
+  const cell = width > 0 ? Math.min(MAX_CELL, (width - GAP * (weeks - 1)) / weeks) : 0;
   const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
   const label = `Study calendar, last ${weeks} weeks: ${grid.studiedDays} ${grid.studiedDays === 1 ? 'day' : 'days'} studied`;
 
@@ -55,7 +56,7 @@ export function StudyCalendar({ grid }: { grid: CalendarGrid }) {
                         ? 'transparent'
                         : day.level === 0
                           ? colors.border
-                          : withAlpha(colors.text, LEVEL_ALPHA[day.level]),
+                          : withAlpha(colors.indigo, LEVEL_ALPHA[day.level]),
                     }}
                   />
                 ))}

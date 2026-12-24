@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
 import { LoadState } from '@/components/songs/LoadState';
+import { AlwaysDark } from '@/hooks/useTheme';
 
 import { loadBoot, type Loaded } from './reelsBoot';
 import { ReelsPlayer } from './ReelsPlayer';
@@ -26,7 +27,16 @@ export interface ReelsScreenProps {
 }
 
 /** Lyric reels (docs/songs.md 11): swipe up for the next line of your songs over their video; tap a word, save it. */
-export function ReelsScreen({ songId, at, line, focused, onBack, onOpenPattern, onAddSongs, onPlayAll }: ReelsScreenProps) {
+export function ReelsScreen(props: ReelsScreenProps) {
+  // Always dark (docs/songs.md 11.2): the shared pieces over it and its sheets follow.
+  return (
+    <AlwaysDark value>
+      <Reels {...props} />
+    </AlwaysDark>
+  );
+}
+
+function Reels({ songId, at, line, focused, onBack, onOpenPattern, onAddSongs, onPlayAll }: ReelsScreenProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {

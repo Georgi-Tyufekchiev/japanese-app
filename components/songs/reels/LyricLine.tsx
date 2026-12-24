@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
     ...TEXT_SHADOW,
   },
   base: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanjiBold,
     color: R.text,
     ...LYRIC_SHADOW,
   },

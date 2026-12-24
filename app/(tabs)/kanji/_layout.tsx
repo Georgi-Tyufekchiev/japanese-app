@@ -1,8 +1,9 @@
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
-import { Fonts } from '@/constants/theme';
-import { IPAD_MENU_OPTIONS, MenuButton } from '@/components/navigation/MenuButton';
+import { detailHeaderOptions } from '@/components/navigation/headerOptions';
+import { IPAD_MENU_OPTIONS } from '@/components/navigation/MenuButton';
+import { rootHeader } from '@/components/navigation/RootHeader';
 import { useTheme } from '@/hooks/useTheme';
 
 /**
@@ -18,23 +19,16 @@ const sheet ={ presentation: 'formSheet', headerShown: false, sheetGrabberVisibl
 const wordOptions =
   Platform.OS === 'ios' && Platform.isPad ? { title: '' } : { ...sheet, sheetAllowedDetents: [0.6, 1] };
 
-/** The menu button (the side panel on iPad, the drawer on iPhone) on the tab's first page (on iPad every page has it, `IPAD_MENU_OPTIONS`). */
-const menuButton = () => <MenuButton />;
-
 export default function KanjiStackLayout() {
   const { colors } = useTheme();
   return (
     <Stack
       screenOptions={{
-        headerStyle: { backgroundColor: colors.background },
-        headerShadowVisible: false,
-        headerTintColor: colors.indigo,
-        headerTitleStyle: { fontFamily: Fonts.uiBold, color: colors.text },
-        contentStyle: { backgroundColor: colors.background },
+        ...detailHeaderOptions(colors),
         ...IPAD_MENU_OPTIONS,
       }}
     >
-      <Stack.Screen name="index" options={{ title: 'Kanji', headerLeft: menuButton }} />
+      <Stack.Screen name="index" options={{ title: 'Kanji', header: rootHeader }} />
       <Stack.Screen name="[literal]" options={{ title: '' }} />
       {/* Sheets render their own titles: a native header on a formSheet overlaps the scroll content. */}
       <Stack.Screen name="word/[id]" options={wordOptions} />

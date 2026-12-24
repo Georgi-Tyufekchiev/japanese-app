@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { NoteCard } from '@/components/NoteCard';
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getWordsSharingReading } from '@/services/db';
 import type { KanjiDetails, Word, WordDetails } from '@/types/kanji';
@@ -47,7 +47,7 @@ export function SlippingStrip({ lapses, subject, onNoteSaved }: SlippingStripPro
         : [];
 
   return (
-    <View style={[styles.strip, { backgroundColor: colors.amberSoft }]}>
+    <View style={[styles.strip, { borderTopColor: colors.border }]}>
       <View style={styles.head}>
         <RotateCcw size={IconSize.sm} color={colors.amber} />
         <Text style={[styles.title, { color: colors.amberText }]}>Keeps slipping · forgotten {lapses} times</Text>
@@ -69,7 +69,7 @@ export function SlippingStrip({ lapses, subject, onNoteSaved }: SlippingStripPro
           {mixedUp.map((item) => (
             <View key={item.key} style={styles.row}>
               <Text style={[styles.text, { color: colors.text }]}>{item.text}</Text>
-              <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={1}>
+              <Text style={[styles.meaning, { color: colors.textSecondary }]}>
                 {item.meaning}
               </Text>
             </View>
@@ -81,9 +81,10 @@ export function SlippingStrip({ lapses, subject, onNoteSaved }: SlippingStripPro
 }
 
 const styles = StyleSheet.create({
+  // No box: a hairline sets it off from the card's facts above, and amber marks it as guidance.
   strip: {
-    borderRadius: Radius.md,
-    padding: Spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.md,
     gap: Spacing.sm,
   },
   head: {

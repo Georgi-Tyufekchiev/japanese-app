@@ -1,10 +1,13 @@
 import { Stack } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Stamp } from '@/components/Celebrate';
 import { FilledButton } from '@/components/FilledButton';
+import { ListRow } from '@/components/ListRow';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, PRESSED_OPACITY, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { SectionTitle } from '@/components/SectionTitle';
+import { ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { FuriganaSegment } from '@/types/kanji';
 import { sessionStamp } from '@/utils/encouragement';
@@ -24,6 +27,12 @@ export type SummaryMiss =
     };
 
 interface DrillSummaryProps {
+  /** A heading over the stamp ("Session complete"). */
+  title?: string;
+  /** Drawn in place of "7 of 10" (a flashcard session's two figures). */
+  score?: ReactNode;
+  /** More under the misses (the week ahead, Keep going). */
+  children?: ReactNode;
   correct: number;
   total: number;
   /** Shown when there were no questions at all. */
@@ -32,155 +41,144 @@ interface DrillSummaryProps {
   missed: readonly SummaryMiss[];
   paddingTop: number;
   paddingBottom?: number;
-  /** The colour of Done (and Again): the screen's kind. Indigo by default. */
-  accent?: string;
-  /** Another round (outline, above Done). */
+  /** Another round. */
   onAgain?: () => void;
   onRetry?: () => void;
   onMenu?: () => void;
   onClose: () => void;
+  /** The closing button's words, when it goes somewhere ("Continue to flashcards"). */
+  closeLabel?: string;
 }
 
-/** The end of a drill or practice session: the score, the teacher's stamp, the misses to look at again, Again and Done. */
+/**
+ * The end of a drill or practice session: the teacher's stamp, the score, the misses as rows, and the actions at the
+ * foot. With misses to retry, Retry is the primary and Done the lighter one; otherwise Done leads. Another round and
+ * another drill are links.
+ */
 export function DrillSummary({
+  title,
+  score,
+  children,
   correct,
   total,
   emptyText,
   missed,
   paddingTop,
   paddingBottom = 0,
-  accent,
   onAgain,
   onRetry,
   onMenu,
   onClose,
+  closeLabel = 'Done',
 }: DrillSummaryProps) {
   const { colors } = useTheme();
-  const color = accent ?? colors.indigo;
   const stamp = sessionStamp(correct, total);
   const words = missed.filter((m): m is string => typeof m === 'string');
   const links = missed.filter((m): m is Exclude<SummaryMiss, string> => typeof m !== 'string');
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={[
-        styles.summary,
-        { paddingTop: paddingTop + Spacing.xl, paddingBottom: paddingBottom + Spacing.xl },
-      ]}
-    >
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ headerShown: false }} />
-      {total === 0 ? (
-        <Text style={[styles.body, { color: colors.textSecondary }]}>{emptyText}</Text>
-      ) : (
-        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
-          {correct} of {total}
-        </Text>
-      )}
-      {stamp ? <Stamp phrase={stamp} /> : null}
-      {missed.length > 0 ? (
-        <View style={styles.missedBlock}>
-          <Text style={[SECTION_TITLE_STYLE, styles.centred, { color: colors.textSecondary }]} accessibilityRole="header">
-            Worth another look
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: paddingTop + Spacing.xl }]}>
+        {title ? (
+          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+            {title}
           </Text>
-          {words.length > 0 ? <Text style={[styles.missed, { color: colors.text }]}>{words.join('  ')}</Text> : null}
-          {links.length > 0 ? (
-            <View style={styles.chips}>
-              {links.map((miss) => (
-                <Pressable
-                  key={miss.key}
-                  onPress={miss.onPress}
-                  accessibilityRole="link"
-                  accessibilityLabel={miss.detail ? `${miss.label}, ${miss.detail}` : miss.label}
-                  style={({ pressed }) => [
-                    styles.chip,
-                    {
-                      backgroundColor: colors.surface,
-                      borderColor: colors.border,
-                      opacity: pressed ? PRESSED_OPACITY : 1,
-                    },
-                  ]}
-                >
-                  {miss.furigana ? (
+        ) : null}
+        {stamp ? <Stamp phrase={stamp} /> : null}
+        {total === 0 ? (
+          emptyText ? <Text style={[styles.empty, { color: colors.textSecondary }]}>{emptyText}</Text> : null
+        ) : (score ?? (
+          <Text
+            style={[styles.score, { color: colors.text }]}
+            accessibilityRole="header"
+            accessibilityLabel={`${correct} of ${total}`}
+          >
+            {correct}
+            <Text style={[styles.of, { color: colors.textSecondary }]}> of {total}</Text>
+          </Text>
+        ))}
+        {missed.length > 0 ? (
+          <View>
+            <SectionTitle>Worth another look</SectionTitle>
+            {words.length > 0 ? <Text style={[styles.words, { color: colors.text }]}>{words.join('  ')}</Text> : null}
+            {links.map((miss, i) => (
+              <ListRow
+                key={miss.key}
+                title={miss.label}
+                titleNode={
+                  miss.furigana ? (
                     <RubyText segments={miss.furigana} fontSize={Type.xl} />
                   ) : (
-                    <Text style={[styles.chipLabel, { color: colors.text }]}>{miss.label}</Text>
-                  )}
-                  {miss.detail ? (
-                    <Text style={[styles.chipDetail, { color: colors.textSecondary }]}>{miss.detail}</Text>
-                  ) : null}
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      <View style={styles.actions}>
-        {onRetry && <FilledButton label="Retry missed questions" variant="outline" color={color} onPress={onRetry} />}
-        {onMenu && <FilledButton label="Choose another drill" variant="outline" color={color} onPress={onMenu} />}
-        {onAgain && total > 0 ? <FilledButton label="Again" variant="outline" color={color} onPress={onAgain} /> : null}
-        <FilledButton label="Done" color={color} onPress={onClose} />
+                    <Text style={[styles.label, { color: colors.text }]}>{miss.label}</Text>
+                  )
+                }
+                detail={miss.detail}
+                onPress={miss.onPress}
+                accessibilityRole="link"
+                accessibilityLabel={miss.detail ? `${miss.label}, ${miss.detail}` : miss.label}
+                last={i === links.length - 1}
+              />
+            ))}
+          </View>
+        ) : null}
+        {children}
+      </ScrollView>
+      <View style={[styles.actions, { paddingBottom: Math.max(paddingBottom, Spacing.xl) }]}>
+        {onRetry ? <FilledButton label="Retry missed questions" onPress={onRetry} /> : null}
+        <FilledButton label={closeLabel} variant={onRetry ? 'outline' : 'filled'} onPress={onClose} />
+        {(onAgain && total > 0) || onMenu ? (
+          <View style={styles.links}>
+            {onAgain && total > 0 ? <FilledButton label="Another round" variant="plain" size="small" onPress={onAgain} /> : null}
+            {onMenu ? <FilledButton label="Other ways to practise" variant="plain" size="small" onPress={onMenu} /> : null}
+          </View>
+        ) : null}
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: {
-    paddingHorizontal: Spacing.lg,
+  page: {
+    flex: 1,
+  },
+  content: {
+    ...ReadingColumn,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.lg,
     gap: Spacing.lg,
   },
   title: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xl,
-    lineHeight: 30,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.title,
     textAlign: 'center',
   },
-  missedBlock: {
+  score: {
+    ...TextStyles.numeral,
+    textAlign: 'center',
+  },
+  of: {
+    ...TextStyles.body,
+    fontFamily: TextStyles.numeral.fontFamily,
+    fontSize: Type.lg,
+  },
+  empty: {
+    ...TextStyles.body,
+    textAlign: 'center',
+  },
+  words: {
+    ...TextStyles.jpSentence,
+  },
+  label: {
+    ...TextStyles.jpRow,
+  },
+  actions: {
+    paddingTop: Spacing.ms,
+    paddingHorizontal: Spacing.md,
     gap: Spacing.sm,
   },
-  centred: {
-    textAlign: 'center',
-  },
-  missed: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.xl,
-    textAlign: 'center',
-    lineHeight: 36,
-  },
-  chips: {
+  links: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: Spacing.sm,
-  },
-  chip: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  chipLabel: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.xl,
-    lineHeight: 30,
-  },
-  chipDetail: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-    lineHeight: 16,
-  },
-  actions: {
-    gap: Spacing.sm,
+    columnGap: Spacing.md,
   },
 });

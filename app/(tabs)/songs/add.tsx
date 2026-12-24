@@ -1,16 +1,18 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ClipboardList } from 'lucide-react-native';
+import { ActivityIndicator, FlatList, Keyboard, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { ListRow } from '@/components/ListRow';
 import { SearchField } from '@/components/SearchField';
 import { ListImport } from '@/components/songs/ListImport';
 import { VideoLinkForm } from '@/components/songs/VideoLinkForm';
-import { Fonts, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { importSong, SongImportError } from '@/services/db/songImport';
-import { getSong, setSongVideo, type Song } from '@/services/db/songs';
+import { getSong, listSongs, setSongVideo, type Song } from '@/services/db/songs';
 import { LrclibError, searchSongs, type SongSearchResult } from '@/services/lrclib';
 import { fetchTranslationSpaced } from '@/services/songBatch';
 
@@ -58,6 +60,8 @@ export default function AddSongScreen() {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SongSearchResult[] | null>(null);
   const [searching, setSearching] = useState(false);
+  // the LRCLIB ids of the songs already added, to say so on their results
+  const [have, setHave] = useState<ReadonlySet<number>>(new Set());
   const [busyId, setBusyId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,10 +92,16 @@ export default function AddSongScreen() {
     const id = ++request.current;
     setSearching(true);
     setError(null);
-    searchSongs(q)
-      .then((found) => {
+    const added = Promise.resolve()
+      .then(listSongs)
+      .then((rows) => new Set(rows.map((r) => r.lrclibId)))
+      .catch(() => new Set<number>());
+    Promise.all([searchSongs(q), added])
+      .then(([found, mine]) => {
+        if (id !== request.current) return;
+        setHave(mine);
         // A song with no lyrics at all can't play; the rest is as LRCLIB gave it, synced first.
-        if (id === request.current) setResults(found.filter((r) => !r.instrumental));
+        setResults(found.filter((r) => !r.instrumental));
       })
       .catch((e: unknown) => {
         if (id !== request.current) return;
@@ -144,14 +154,10 @@ export default function AddSongScreen() {
       <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.videoStep} keyboardShouldPersistTaps="handled">
         {song ? (
           <View style={styles.songHead}>
-            <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
+            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
               {song.title}
             </Text>
-            {song.artist ? (
-              <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>
-                {song.artist}
-              </Text>
-            ) : null}
+            {song.artist ? <Text style={[styles.detail, { color: colors.textSecondary }]}>{song.artist}</Text> : null}
           </View>
         ) : error ? null : (
           <ActivityIndicator color={colors.indigo} accessibilityLabel="Loading" />
@@ -185,87 +191,82 @@ export default function AddSongScreen() {
           onSubmit={search}
           style={styles.field}
         />
-        <FilledButton label="Search" size="small" disabled={searching || query.trim() === ''} onPress={search} />
+        <FilledButton label="Search" size="small" disabled={searching || query.trim() === ''} onPress={search} style={styles.searchButton} />
       </View>
-      <Pressable
-        onPress={() => setStep('list')}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.listLink, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-      >
-        <Text style={[styles.listLinkLabel, { color: colors.indigoText }]}>Paste a list</Text>
-      </Pressable>
-      {error ? (
-        <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.amberText }]}>
-          {error}
-        </Text>
-      ) : null}
-      {searching ? <ActivityIndicator color={colors.indigo} accessibilityLabel="Searching" /> : null}
-      {!searching && results !== null && results.length === 0 ? (
-        <Text style={[styles.note, { color: colors.textSecondary }]}>Nothing found</Text>
-      ) : null}
       <FlatList
         data={searching ? [] : (results ?? [])}
         keyExtractor={(result) => String(result.id)}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          <View>
+            <ListRow title="Paste a list" icon={ClipboardList} onPress={() => setStep('list')} />
+            {error ? (
+              <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.amberText }]}>
+                {error}
+              </Text>
+            ) : null}
+            {searching ? (
+              <View style={styles.state}>
+                <ActivityIndicator color={colors.indigo} accessibilityLabel="Searching" />
+                <Text style={[styles.detail, { color: colors.textSecondary }]}>Searching…</Text>
+              </View>
+            ) : results !== null ? (
+              <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.textSecondary }]}>
+                {results.length === 0 ? 'Nothing found' : `${results.length} ${results.length === 1 ? 'result' : 'results'}`}
+              </Text>
+            ) : null}
+          </View>
+        }
         renderItem={({ item }) => (
-          <ResultRow result={item} busy={busyId === item.id} disabled={busyId !== null} onPress={() => pick(item)} />
+          <ResultRow result={item} added={have.has(item.id)} busy={busyId === item.id} disabled={busyId !== null} onPress={() => pick(item)} />
         )}
       />
     </View>
   );
 }
 
+/** A found song with what tells versions apart: artist, album, length, whether it is timed and whether it is added. */
 function ResultRow({
   result,
+  added,
   busy,
   disabled,
   onPress,
 }: {
   result: SongSearchResult;
+  added: boolean;
   busy: boolean;
   disabled: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
-  const length = formatLength(result.durationSec);
-  const detail = [result.artist, length].filter(Boolean).join(' · ');
+  const detail = [result.artist, result.album, formatLength(result.durationSec)].filter(Boolean).join(' · ');
+  const timing = result.hasSynced ? 'Synced' : 'Not synced';
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled, busy }}
-      accessibilityLabel={[result.title, detail, result.hasSynced ? 'Synced' : null].filter(Boolean).join(', ')}
-      style={({ pressed }) => [
-        styles.result,
-        { borderBottomColor: colors.border, opacity: pressed || (disabled && !busy) ? PRESSED_OPACITY : 1 },
-      ]}
-    >
-      <View style={styles.resultText}>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
-          {result.title}
-        </Text>
-        {detail ? (
-          <Text style={[styles.detail, styles.numbers, { color: colors.textSecondary }]} numberOfLines={2}>
-            {detail}
-          </Text>
-        ) : null}
-      </View>
-      {busy ? (
-        <View style={styles.busy}>
-          <ActivityIndicator color={colors.indigo} />
-          <Text style={[styles.detail, { color: colors.textSecondary }]}>Adding…</Text>
-        </View>
-      ) : result.hasSynced ? (
-        <View style={[styles.tag, { borderColor: colors.border }]}>
-          <Text style={[styles.tagText, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
-            Synced
-          </Text>
-        </View>
-      ) : null}
-    </Pressable>
+    <ListRow
+      title={result.title}
+      detail={detail}
+      // the row being added shows it and cannot be pressed again
+      onPress={busy ? undefined : onPress}
+      disabled={disabled && !busy}
+      chevron={false}
+      accessibilityLabel={[result.title, detail, busy ? 'Adding' : timing, added ? 'Added' : null].filter(Boolean).join(', ')}
+      trailing={
+        busy ? (
+          <View style={styles.busy}>
+            <ActivityIndicator color={colors.indigo} />
+            <Text style={[styles.detail, { color: colors.textSecondary }]}>Adding…</Text>
+          </View>
+        ) : (
+          <View style={styles.facts}>
+            <Text style={[styles.fact, { color: colors.textSecondary }]}>{timing}</Text>
+            {added ? <Text style={[styles.fact, { color: colors.sageText }]}>Added</Text> : null}
+          </View>
+        )
+      }
+    />
   );
 }
 
@@ -273,11 +274,11 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   videoStep: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.lg,
   },
   searchRow: {
     flexDirection: 'row',
@@ -287,67 +288,42 @@ const styles = StyleSheet.create({
   field: {
     flex: 1,
   },
+  searchButton: {
+    minHeight: 48,
+  },
   list: {
     paddingBottom: Spacing.xl,
   },
+  state: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+  },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
-  },
-  listLink: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  listLinkLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+    ...TextStyles.rowDetail,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.xs,
+    fontVariant: ['tabular-nums'],
   },
   songHead: {
     gap: 2,
   },
   title: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.title,
   },
   detail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
-  },
-  numbers: {
-    fontVariant: ['tabular-nums'],
-  },
-  result: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    minHeight: 56,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  resultText: {
-    flex: 1,
-    gap: 2,
+    ...TextStyles.rowDetail,
   },
   busy: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
   },
-  tag: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+  facts: {
+    alignItems: 'flex-end',
   },
-  tagText: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+  fact: {
+    ...TextStyles.meta,
   },
 });

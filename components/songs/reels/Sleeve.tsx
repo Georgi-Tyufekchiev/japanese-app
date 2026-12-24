@@ -50,7 +50,8 @@ const styles = StyleSheet.create({
   },
   title: {
     padding: Spacing.md,
-    fontFamily: Fonts.uiBold,
-    color: R.onSolid,
+    fontFamily: Fonts.kanjiBold,
+    // Over the artwork: stays light.
+    color: R.text,
   },
 });

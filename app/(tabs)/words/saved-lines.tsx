@@ -1,13 +1,15 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, SectionList, StyleSheet, Text, View } from 'react-native';
+import { Alert, SectionList, StyleSheet, Text, View } from 'react-native';
 
+import { confirmDeleteSavedLine } from '@/components/confirmDeleteSavedLine';
 import { InfoButton } from '@/components/InfoButton';
 import { SavedLineRow } from '@/components/SavedLineRow';
-import { Section } from '@/components/Section';
-import { Fonts, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { SectionTitle } from '@/components/SectionTitle';
+import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { deleteSavedLine, getSavedLines, getSavedLineWords } from '@/services/db';
+import { getSavedLines, getSavedLineWords } from '@/services/db';
 import type { Word } from '@/types/kanji';
 import type { SavedLine } from '@/utils/savedLines';
 
@@ -38,40 +40,53 @@ export default function SavedLinesScreen() {
   const { colors } = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
+  const [failed, setFailed] = useState(false);
+
   const load = useCallback(() => {
     let active = true;
     Promise.all([getSavedLines(), getSavedLineWords()])
       .then(([lines, words]) => {
-        if (active) setLoaded({ lines, words });
+        if (!active) return;
+        setLoaded({ lines, words });
+        setFailed(false);
       })
-      .catch((e: unknown) => Alert.alert('Could not load saved lines', e instanceof Error ? e.message : String(e)));
+      .catch((e: unknown) => {
+        if (!active) return;
+        setFailed(true);
+        Alert.alert('Could not load saved lines', e instanceof Error ? e.message : String(e));
+      });
     return () => {
       active = false;
     };
   }, []);
   useFocusEffect(load);
 
-  const remove = (line: SavedLine) =>
-    Alert.alert('Delete this saved line?', line.text, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          deleteSavedLine(line.key)
-            .then(load)
-            .catch((e: unknown) => Alert.alert('Could not delete', e instanceof Error ? e.message : String(e)));
-        },
-      },
-    ]);
-
   if (!loaded) {
-    return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.indigo} />
-      </View>
+    return failed ? (
+      <ErrorView
+        text="Saved lines could not be loaded."
+        onRetry={() => {
+          setFailed(false);
+          load();
+        }}
+      />
+    ) : (
+      <LoadingView />
     );
   }
+
+  const count = loaded.lines.length;
+  const about = (
+    <InfoButton
+      title="Saved lines"
+      text={[
+        'Save lines in Onigi Reader on your PC, then merge a backup or link the PC to bring them here.',
+        'A saved word’s flashcard shows its line on the back. Long-press a line to delete it.',
+      ]}
+    />
+  );
+
+  if (count === 0) return <EmptyView text="No saved lines yet." art={about} />;
 
   return (
     <SectionList
@@ -80,9 +95,7 @@ export default function SavedLinesScreen() {
       sections={bySource(loaded.lines)}
       keyExtractor={(line) => line.key}
       stickySectionHeadersEnabled={false}
-      renderSectionHeader={({ section }) => (
-        <Text style={[SECTION_TITLE_STYLE, styles.sectionTitle, { color: colors.textSecondary }]}>{section.title}</Text>
-      )}
+      renderSectionHeader={({ section }) => <SectionTitle style={styles.sectionTitle}>{section.title}</SectionTitle>}
       renderItem={({ item }) => {
         const word = item.wordId === null ? undefined : loaded.words.get(item.wordId);
         return (
@@ -91,45 +104,31 @@ export default function SavedLinesScreen() {
             word={word?.word ?? null}
             onOpenWord={word ? () => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } }) : undefined}
             onPress={() => router.push({ pathname: '/words/saved-line/[key]', params: { key: item.key } })}
-            onLongPress={() => remove(item)}
+            onLongPress={() => confirmDeleteSavedLine(item, load)}
           />
         );
       }}
       ListHeaderComponent={
-        <Section>
-          <View style={styles.headerRow}>
-            <Text style={[styles.body, { color: colors.text }]}>
-              {loaded.lines.length === 0
-                ? 'No saved lines yet'
-                : `${loaded.lines.length} ${loaded.lines.length === 1 ? 'line' : 'lines'}, newest first`}
-            </Text>
-            <InfoButton
-              title="Saved lines"
-              text={[
-                'Save lines in Onigi Reader on your PC, then merge a backup or link the PC to bring them here.',
-                'A saved word’s flashcard shows its line on the back. Long-press a line to delete it.',
-              ]}
-            />
-          </View>
-        </Section>
+        <View style={styles.headerRow}>
+          <Text style={[styles.count, { color: colors.textSecondary }]}>
+            {count} {count === 1 ? 'line' : 'lines'}, newest first
+          </Text>
+          {about}
+        </View>
       }
     />
   );
 }
 
 const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: {
-    padding: Spacing.md,
-    gap: Spacing.xs,
+    ...ReadingColumn,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.ms,
     paddingBottom: Spacing.xl,
   },
   sectionTitle: {
-    marginTop: Spacing.md,
+    marginTop: Spacing.lg,
   },
   headerRow: {
     flexDirection: 'row',
@@ -137,9 +136,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: Spacing.md,
   },
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
+  count: {
+    ...TextStyles.meta,
   },
 });

@@ -6,7 +6,8 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
-import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { SectionTitle } from '@/components/SectionTitle';
+import { Fonts, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { parseYouTubeId } from '@/utils/youtubeId';
 
@@ -36,9 +37,7 @@ export function VideoLinkForm({ initialVideoId = null, onSave, busy = false }: V
   return (
     <View style={styles.form}>
       <View style={styles.titleRow}>
-        <Text accessibilityRole="header" style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>
-          Video
-        </Text>
+        <SectionTitle>Video</SectionTitle>
         <InfoButton title="Video link" text="YouTube app → Share → Copy link" />
       </View>
       <View style={styles.linkRow}>
@@ -47,7 +46,7 @@ export function VideoLinkForm({ initialVideoId = null, onSave, busy = false }: V
           onChangeText={setText}
           placeholder="YouTube link"
           placeholderTextColor={colors.textSecondary}
-          style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
+          style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.textSecondary }]}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
@@ -90,16 +89,15 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    minHeight: 44,
-    paddingHorizontal: Spacing.md,
+    minWidth: 0,
+    minHeight: 48,
+    paddingHorizontal: Spacing.ms,
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    fontSize: Type.body,
   },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.rowDetail,
   },
 });

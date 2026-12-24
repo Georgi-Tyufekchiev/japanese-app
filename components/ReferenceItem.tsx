@@ -1,13 +1,15 @@
 import * as Haptics from 'expo-haptics';
-import { ChevronRight } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
+import { BilingualRow } from '@/components/BilingualRow';
+import { TextLink } from '@/components/drills/drillPieces';
 import { ExampleBlock } from '@/components/ExampleBlock';
+import { headSegments } from '@/components/reference/headRuby';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useMyLesson } from '@/hooks/useMyLesson';
 import { useTheme } from '@/hooks/useTheme';
 import type { PatternExample } from '@/services/db';
@@ -44,8 +46,9 @@ interface ReferenceItemProps {
 }
 
 /**
- * One row of a reference page (Making questions, Connectors): the word and its meaning; a tap speaks it and opens the
- * note, an example, and real sentences (the corpus, then the lines the learner saved) fetched on the first opening.
+ * One row of a reference page (Making questions, Connectors): the word, its meaning under it, and its lesson; a tap
+ * speaks it and opens the note, an example, and real sentences (the corpus, then the lines the learner saved) fetched on
+ * the first opening.
  */
 export function ReferenceItem({ head, reading, meaning, note, example, patternId, load, open, onToggle, onPattern, onSentence, first }: ReferenceItemProps) {
   const { colors } = useTheme();
@@ -77,40 +80,29 @@ export function ReferenceItem({ head, reading, meaning, note, example, patternId
 
   return (
     <View style={!first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }}>
-      <Pressable
+      <BilingualRow
+        japanese={headSegments(head, reading)}
+        english={meaning}
+        value={lesson !== null ? `L${lesson}` : undefined}
+        dimmed={later}
         onPress={toggle}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        expanded={open}
+        last
         accessibilityLabel={`${head}${reading ? `, ${reading}` : ''}: ${stripRuby(meaning)}${lesson !== null ? `, lesson ${lesson}` : ''}${later ? ', a later lesson' : ''}`}
-        style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-      >
-        <View style={[styles.rowText, later && styles.later]}>
-          <View style={styles.headCell}>
-            <Text style={[styles.head, { color: colors.text }]}>{head}</Text>
-            {reading && reading !== head ? <Text style={[styles.reading, { color: colors.textSecondary }]}>{reading}</Text> : null}
-          </View>
-          <RubyNote text={meaning} style={[styles.meaning, { color: colors.text }]} />
-        </View>
-        {lesson !== null ? <Text style={[styles.tag, { color: colors.textSecondary }]}>L{lesson}</Text> : null}
-      </Pressable>
+      />
       {open ? (
         <View style={styles.body}>
-          {note ? <RubyNote text={note} style={[styles.note, { color: colors.textSecondary }]} /> : null}
+          {note ? <RubyNote text={note} style={[styles.note, { color: colors.text }]} /> : null}
           {example ? (
             <View style={styles.exampleRow}>
               <View style={styles.exampleText}>
-                <RubyText text={example.ja} fontSize={Type.lg} />
-                <Text style={[styles.note, { color: colors.textSecondary }]}>{example.en}</Text>
+                <RubyText text={example.ja} fontSize={Type.xl} />
+                <Text style={[styles.english, { color: colors.textSecondary }]}>{example.en}</Text>
               </View>
-              <AudioButton text={rubyPlainText(parseRubyText(example.ja))} size={IconSize.md} label="Read the example aloud" />
+              <AudioButton text={rubyPlainText(parseRubyText(example.ja))} size={IconSize.md} label="Read the example aloud" box={44} />
             </View>
           ) : null}
-          {patternId && onPattern ? (
-            <Pressable onPress={() => onPattern(patternId)} accessibilityRole="button" hitSlop={8} style={styles.linkRow}>
-              <Text style={[styles.link, { color: colors.indigoText }]}>The grammar point</Text>
-              <ChevronRight color={colors.indigoText} size={IconSize.sm} />
-            </Pressable>
-          ) : null}
+          {patternId && onPattern ? <TextLink label="The grammar point" onPress={() => onPattern(patternId)} /> : null}
           {load && !examples ? <ActivityIndicator color={colors.indigo} /> : null}
           {examples && examples.saved.length > 0 ? (
             <View>
@@ -136,51 +128,16 @@ export function ReferenceItem({ head, reading, meaning, note, example, patternId
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.sm + 2,
-  },
-  rowText: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  later: {
-    opacity: 0.45,
-  },
-  tag: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
-  },
-  headCell: {
-    minWidth: 76,
-    maxWidth: 120,
-  },
-  head: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.lg,
-  },
-  reading: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-  },
-  meaning: {
-    flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-  },
   body: {
-    gap: Spacing.sm,
+    gap: Spacing.ms,
     paddingBottom: Spacing.md,
   },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 20,
+    ...TextStyles.body,
+  },
+  english: {
+    ...TextStyles.rowDetail,
+    fontSize: Type.md,
   },
   exampleRow: {
     flexDirection: 'row',
@@ -191,25 +148,13 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-  },
-  link: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '600',
-  },
   label: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
+    ...TextStyles.meta,
     fontWeight: '600',
-    marginTop: Spacing.xs,
   },
   attribution: {
     fontFamily: Fonts.latin,
     fontSize: Type.xs,
-    paddingTop: Spacing.xs,
+    paddingTop: Spacing.sm,
   },
 });

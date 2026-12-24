@@ -1,20 +1,23 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { X } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AudioButton } from '@/components/AudioButton';
 import { FeedbackBurst, nextBurst, type Burst } from '@/components/Celebrate';
 import { FormText } from '@/components/ConjugationTable';
 import { DrillSummary } from '@/components/DrillSummary';
+import { PracticeHeader } from '@/components/drills/PracticeHeader';
+import { Instruction, QuestionPage, useWordSize } from '@/components/drills/practicePieces';
 import { FilledButton } from '@/components/FilledButton';
 import { PitchAccent } from '@/components/PitchAccent';
-import { RubyText } from '@/components/RubyText';
+import { RubyWord } from '@/components/RubyWord';
+import { EmptyView, LoadingView } from '@/components/StateView';
 import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { IconSize, MaxScale, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useArrivalGuard } from '@/hooks/useArrivalGuard';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomList, getLessonPage, getWordsInList, updateUiSettings } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
@@ -92,16 +95,23 @@ export default function WordListReviewScreen() {
 
   const close = () => router.back();
   const card = queue[0];
+  // The card just graded, so a second tap before the next one is drawn grades nothing.
+  const gradedAt = useRef(-1);
+  const justArrived = useArrivalGuard(card ? `${card.word.id}:${answered}` : null);
+  const written = card ? fullForm(card.word) : '';
+  // Room for the speaker that joins the word once it is revealed, so its size doesn't change.
+  const size = useWordSize(written, 56, 44 + Spacing.ms);
 
   const reveal = () => {
-    if (!card) return;
+    if (!card || justArrived()) return;
     setRevealed(true);
     const polite = !card.form && politeVerbs ? politeVerb(card.word) : null;
     void speakJapanese(card.form ? card.form.reading : (polite ?? card.word).reading);
   };
 
   const grade = (gotIt: boolean) => {
-    if (!card) return;
+    if (!card || gradedAt.current === answered) return;
+    gradedAt.current = answered;
     void Haptics.notificationAsync(
       gotIt ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
     );
@@ -122,15 +132,12 @@ export default function WordListReviewScreen() {
 
   if (phase === 'loading' || phase === 'error') {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <View style={[styles.page, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
         {phase === 'error' ? (
-          <>
-            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
-            <FilledButton label="Close" onPress={close} />
-          </>
+          <EmptyView text={error ?? 'This list could not be loaded.'} action={{ label: 'Close', onPress: close }} />
         ) : (
-          <ActivityIndicator color={colors.indigo} />
+          <LoadingView />
         )}
       </View>
     );
@@ -148,6 +155,7 @@ export default function WordListReviewScreen() {
         }
         missed={missed}
         paddingTop={insets.top}
+        paddingBottom={insets.bottom}
         onClose={close}
       />
     );
@@ -161,276 +169,129 @@ export default function WordListReviewScreen() {
   const kind = group ? WORD_GROUP_LABELS[group] : posLabels(word.senses[0]?.pos ?? []).slice(0, 1).join('');
   // Words finished: the ones no longer waiting in the queue.
   const done = total - new Set(queue.map((c) => c.word.id)).size;
+  // The English is asked first, so the Japanese only appears with the answer.
+  const english = !form && mode === 'produce';
+  const ruby = revealed || !!form || (furigana && !kana);
+
+  /** The word, standing in one place: its readings appear over it. */
+  const headword =
+    polite && !kana ? (
+      <RubyWord
+        segments={ruby ? polite.furigana : [{ text: polite.written }]}
+        conjugation={null}
+        fontSize={size}
+        maxFontSizeMultiplier={MaxScale.display}
+      />
+    ) : polite ? (
+      <RubyWord segments={[{ text: polite.reading }]} conjugation={null} fontSize={size} maxFontSizeMultiplier={MaxScale.display} />
+    ) : (
+      <WordHeadword word={ruby ? word : { ...word, furigana: [] }} fontSize={size} ruby />
+    );
+
+  const footer = revealed ? (
+    <View style={styles.grades}>
+      <FilledButton label="Again" tone="miss" onPress={() => grade(false)} style={styles.grow} />
+      <FilledButton label="Got it" tone="pass" onPress={() => grade(true)} style={styles.grow} />
+    </View>
+  ) : (
+    <FilledButton label="Show answer" onPress={reveal} />
+  );
 
   return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm },
-      ]}
-    >
+    <View style={[styles.page, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.header}>
-        <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel="End review">
-          <X color={colors.textSecondary} size={IconSize.lg} />
-        </Pressable>
-        <View style={styles.headerMiddle}>
-          <Text style={[styles.progress, { color: colors.textSecondary }]}>
-            {done} / {total}
-          </Text>
-        </View>
-        {mode === 'meaning' ? (
-          <Pressable
-            onPress={toggleFurigana}
-            hitSlop={8}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: furigana }}
-            accessibilityLabel="Furigana"
-            style={[styles.furiganaToggle, { backgroundColor: furigana ? colors.indigoSoft : 'transparent', borderColor: colors.indigo }]}
-          >
-            <Text style={[styles.furiganaLabel, { color: colors.indigoText }]}>ふりがな</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.headerSpacer} />
-        )}
-      </View>
-      <Text style={[styles.listName, { color: colors.textSecondary }]} numberOfLines={1}>
-        {title} · {mode === 'forms' ? 'forms' : mode === 'produce' ? 'English to Japanese' : 'meanings'}
-      </Text>
-
-      <View style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        {form ? (
-          <>
-            <WordHeadword word={word} fontSize={Type.display} />
-            <Text style={[styles.reading, { color: colors.textSecondary }]}>{kana ? '' : word.reading}</Text>
-            <Text style={[styles.ask, { color: colors.indigoText }]}>→ {form.label}</Text>
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>{form.meaning}</Text>
-            {revealed ? (
-              <View style={styles.answer}>
-                <View style={styles.answerRow}>
-                  <FormText
-                    form={kana ? form.reading : form.written}
-                    base={kana ? word.reading : word.word}
-                    accent={form.irregular ? colors.amberText : colors.indigoText}
-                  />
-                  <AudioButton text={form.reading} size={IconSize.lg} />
-                </View>
-                {!kana && form.reading !== form.written ? (
-                  <Text style={[styles.reading, { color: colors.textSecondary }]}>{form.reading}</Text>
-                ) : null}
-                {form.irregular ? (
-                  <Text style={[styles.irregular, { color: colors.amberText }]}>irregular form</Text>
-                ) : null}
-              </View>
-            ) : null}
-          </>
-        ) : revealed ? (
-          <>
-            <View style={styles.answerRow}>
-              {kana ? (
-                <Text style={[styles.kanaWord, { color: colors.text }]}>{(polite ?? word).reading}</Text>
-              ) : (
-                <RubyText segments={(polite ?? word).furigana} fontSize={Type.display} />
-              )}
-              <AudioButton text={(polite ?? word).reading} size={IconSize.lg} />
-            </View>
-            {polite ? null : (
-              <PitchAccent reading={word.reading} accents={word.pitch} fontSize={Type.md} showName={false} />
-            )}
-            <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
-            {kind ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{kind}</Text> : null}
-            <WordBadges badges={wordBadges(word)} />
-          </>
-        ) : mode === 'produce' ? (
-          <>
-            <Text style={[styles.meaning, { color: colors.text }]}>{word.meaning}</Text>
-            {kind ? <Text style={[styles.hint, { color: colors.textSecondary }]}>{kind}</Text> : null}
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>How do you say it in Japanese?</Text>
-          </>
-        ) : (
-          <>
-            {furigana && !kana ? (
-              <View style={styles.answerRow}>
-                <RubyText segments={(polite ?? word).furigana} fontSize={Type.display} />
-                {!polite && word.conjugation === 'adj-na' ? (
-                  <Text style={[styles.naSuffix, { color: colors.amberText }]}>な</Text>
-                ) : null}
-                {!polite && word.conjugation === 'adj-no' ? (
-                  <Text style={[styles.naSuffix, { color: colors.textSecondary }]}>の</Text>
-                ) : null}
-              </View>
-            ) : polite ? (
-              <Text style={[styles.politeWord, { color: colors.text }]}>{kana ? polite.reading : polite.written}</Text>
-            ) : (
-              <WordHeadword word={word} fontSize={44} />
-            )}
-            <Text style={[styles.hint, { color: colors.textSecondary }]}>
-              {furigana && !kana ? 'What does it mean?' : 'What does it mean, and how is it read?'}
-            </Text>
-          </>
-        )}
-      </View>
-
-      <View style={styles.footer}>
-        {revealed ? (
-          <View style={styles.grades}>
-            <Pressable
-              onPress={() => grade(false)}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.grade,
-                { borderColor: colors.vermilion, backgroundColor: colors.vermilionSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
-              ]}
-            >
-              <Text style={[styles.gradeLabel, { color: colors.vermilionText }]}>Again</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => grade(true)}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.grade,
-                { borderColor: colors.sage, backgroundColor: colors.sageSoft, opacity: pressed ? PRESSED_OPACITY : 1 },
-              ]}
-            >
-              <Text style={[styles.gradeLabel, { color: colors.sageText }]}>Got it</Text>
-            </Pressable>
+      <QuestionPage
+        header={
+          <PracticeHeader index={done} total={total} count={`${done} / ${total}`} title={title} onClose={close} />
+        }
+        footer={footer}
+      >
+        <Instruction
+          text={form ? 'Say the form' : mode === 'produce' ? 'Say it in Japanese' : 'Recall the meaning'}
+          action={
+            mode === 'meaning'
+              ? { label: 'ふりがな', accessibilityLabel: 'Furigana', selected: furigana, onPress: toggleFurigana }
+              : undefined
+          }
+        />
+        {english ? <Text style={[styles.english, { color: colors.text }]}>{word.meaning}</Text> : null}
+        {english && kind && !revealed ? <Text style={[styles.detail, { color: colors.textSecondary }]}>{kind}</Text> : null}
+        {!english || revealed ? (
+          <View style={styles.headRow}>
+            <View style={styles.grow}>{headword}</View>
+            {revealed && !form ? <AudioButton text={(polite ?? word).reading} size={IconSize.lg} box={44} /> : null}
           </View>
-        ) : (
-          <FilledButton label="Show" onPress={reveal} />
-        )}
-      </View>
+        ) : null}
+        {form ? (
+          <View>
+            <Text style={[styles.ask, { color: colors.indigoText }]}>→ {form.label}</Text>
+            <Text style={[styles.detail, { color: colors.textSecondary }]}>{form.meaning}</Text>
+          </View>
+        ) : null}
+        {revealed ? (
+          <View style={[styles.answer, { borderTopColor: colors.border }]}>
+            {form ? (
+              <>
+                <View style={styles.headRow}>
+                  <View style={styles.grow}>
+                    <FormText
+                      form={kana ? form.reading : form.written}
+                      reading={kana ? undefined : form.reading}
+                      base={kana ? word.reading : word.word}
+                      accent={form.irregular ? colors.amberText : colors.indigoText}
+                      lead
+                    />
+                  </View>
+                  <AudioButton text={form.reading} size={IconSize.lg} box={44} />
+                </View>
+                {form.irregular ? <Text style={[styles.detail, { color: colors.amberText }]}>Irregular form</Text> : null}
+              </>
+            ) : (
+              <>
+                {polite ? null : (
+                  <PitchAccent reading={word.reading} accents={word.pitch} fontSize={Type.md} showName={false} />
+                )}
+                {english ? null : <Text style={[styles.english, { color: colors.text }]}>{word.meaning}</Text>}
+                {kind ? <Text style={[styles.detail, { color: colors.textSecondary }]}>{kind}</Text> : null}
+                <WordBadges badges={wordBadges(word)} />
+              </>
+            )}
+          </View>
+        ) : null}
+      </QuestionPage>
       <FeedbackBurst burst={burst} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  page: {
     flex: 1,
-    paddingHorizontal: Spacing.md,
-    gap: Spacing.md,
   },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.md,
-    padding: Spacing.lg,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Spacing.xs,
-  },
-  headerMiddle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  headerSpacer: {
-    width: 26,
-  },
-  progress: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  listName: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    textAlign: 'center',
-    marginTop: -Spacing.sm,
-  },
-  prompt: {
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-    alignItems: 'center',
-    minHeight: 240,
-    justifyContent: 'center',
-  },
-  answer: {
-    alignItems: 'center',
-    gap: 2,
-    marginTop: Spacing.sm,
-  },
-  answerRow: {
+  headRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: Spacing.sm,
+    gap: Spacing.ms,
   },
-  kanaWord: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.display,
-  },
-  furiganaToggle: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-  },
-  furiganaLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-  },
-  naSuffix: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xxl,
-  },
-  politeWord: {
-    fontFamily: Fonts.ui,
-    fontSize: 44,
-  },
-  reading: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+  english: {
+    ...TextStyles.title,
   },
   ask: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.lg,
-    fontWeight: '600',
+    ...TextStyles.sectionTitle,
   },
-  hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    textAlign: 'center',
+  detail: {
+    ...TextStyles.rowDetail,
   },
-  meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.lg,
-    textAlign: 'center',
-  },
-  irregular: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
-  },
-  footer: {
-    marginTop: 'auto',
+  answer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: Spacing.md,
+    gap: Spacing.sm,
   },
   grades: {
     flexDirection: 'row',
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
-  grade: {
+  grow: {
     flex: 1,
-    alignItems: 'center',
-    paddingVertical: 14,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-  },
-  gradeLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.button,
-    fontWeight: '600',
-  },
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
-    textAlign: 'center',
   },
 });

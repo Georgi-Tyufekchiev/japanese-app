@@ -1,4 +1,4 @@
-import { computeStreak, dailyRotation, dayIndex, estimateMinutes } from '../today';
+import { computeStreak, dailyRotation, dayIndex, estimateMinutes, reviewTotals } from '../today';
 
 describe('computeStreak', () => {
   it('counts consecutive days ending today', () => {
@@ -92,5 +92,24 @@ describe('estimateMinutes', () => {
     expect(estimateMinutes(0, 0)).toBe(0);
     expect(estimateMinutes(0, 2)).toBe(1);
     expect(estimateMinutes(12, 30)).toBe(13);
+  });
+});
+
+describe('reviewTotals', () => {
+  const none = { due: 0, fresh: 0 };
+
+  it('adds each queue and all of them', () => {
+    const totals = reviewTotals({ due: 40, fresh: 1 }, { due: 6, fresh: 1 }, { due: 51, fresh: 2 });
+    expect(totals).toMatchObject({ writing: 41, flashcards: 7, myWords: 53, left: 101 });
+    // Kanji cards and My words take the same time each.
+    expect(totals.minutes).toBe(estimateMinutes(41, 60));
+  });
+
+  it('is zero, with no time, when nothing is left', () => {
+    expect(reviewTotals(none, none, none)).toEqual({ writing: 0, flashcards: 0, myWords: 0, left: 0, minutes: 0 });
+  });
+
+  it('says at least a minute for a single card', () => {
+    expect(reviewTotals(none, none, { due: 1, fresh: 0 })).toMatchObject({ left: 1, minutes: 1 });
   });
 });

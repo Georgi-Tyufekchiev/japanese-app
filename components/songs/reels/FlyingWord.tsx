@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     marginLeft: -24,
     marginTop: -18,
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanjiBold,
     fontSize: Type.xxl,
     color: R.sageText,
     ...TEXT_SHADOW,

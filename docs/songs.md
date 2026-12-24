@@ -506,6 +506,18 @@ Many everyday words are written alike in kana, and a quiz once marked お金が�
 - **EN** is lit only when the line on screen shows English. On a line without it the button stays in its place, dimmed ("No English
   for this line"), and the learner's choice is kept for the next line. An unanswered question has no EN button at all.
 
+### 11.13 The phone's one look (24 Dec 2026)
+
+The player keeps its layout and every gesture; `docs/ui-standard-phone.md` sets its colours and type.
+
+- **Always dark:** the phone's dark palette (`components/songs/reels/palette.ts`). `AlwaysDark` (`hooks/useTheme.ts`) makes the shared
+  rows, tabs and buttons on Reels and its sheets dark too, also in light mode and under the gap game's sheets.
+- **The fade** under the words is the page's indigo, laid to where the words are measured (`Words` in `CardBackdrop.tsx`): at least
+  `SHADE_AT_WORDS` dense at the line, the rail or the choices, so light text reads over a white frame. Back and the gear stand on a disc.
+- **Japanese is Mincho**; indigo is the one chosen or active state (EN on, the picked word, the progress line); mint and persimmon
+  only for saved, right and wrong.
+
+
 ## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
 
 The prototype (`prototypes/songs/c-game.*`, `c-gaps.js`, after the phone-polish round) was the spec for the look, the
@@ -823,24 +835,25 @@ Lyrics; the rest get Apple's ✦.
 
 The new features were hard to find under Words, so Songs is the sixth bottom tab (Today, Lessons, Kanji, Words, **Songs**,
 Review; a music icon; a row in the iPad column and the iPhone drawer after Lists). Its screen
-(`app/(tabs)/songs/index.tsx`, a stack with `add.tsx` for Add a song) has three top tabs in the app's `SegmentedControl`;
+(`app/(tabs)/songs/index.tsx`, a stack with `add.tsx` for Add a song) has three text tabs (`SegmentedControl`);
 only the tab shown is mounted, and the last one shown is kept while the app runs (`components/songs/songsTabState.ts`).
 
-- **Reels** (`components/songs/ReelsHome.tsx`): a dark accent card **Play reels** (all songs mixed) with "N songs · N saved
-  words" (My words that occur in the songs), **Find translations** while a song has none, then the
-  songs by album; a row plays that song (`/reels?songId=`).
-  No songs: "No songs yet" with **Add albums** and **Add a song** (13.10).
-- **Gap game** (`GapGameScreen` with `embedded`): the start screen inline (the chosen song, then the songs by album with bests; the gear for settings; Play stays in reach). **Play** pushes the full-screen `/gaps` with `songId`, `level` and
-  `play=1`, which starts the round at once; leaving the round goes back to the tab. `/reels` and `/gaps` stay stack
-  routes over the tabs.
-- **Library** (`components/songs/SongsLibrary.tsx`, the former Songs screen): Add a song (`/songs/add`), Add albums,
-  Find translations, rows with the menu (Gap game, Video link, Translation, Remove). Its Play reels and Gap game buttons
-  are gone (the other two tabs).
+- **Reels** (`components/songs/ReelsHome.tsx`): one song up front (cover, title, artist, under **Easiest now** once the known share can be
+  worked out, else **Newest**; a tap plays it), **Play reels** (all songs mixed) with "N songs · N saved words" (My words that
+  occur in the songs) under it, then the songs by album with **Add albums** beside the heading and **Find translations** while a
+  song has none; a row plays that song (`/reels?songId=`). No songs: Tama, "No songs yet", **Add albums** and **Add a song** (13.10).
+- **Gap game** (`GapGameScreen` with `embedded`): the start screen inline (**Chosen song** with its cover, artist and gaps, the settings
+  gear beside the heading, then the songs by album with bests; Play stays in reach). **Play** pushes the full-screen `/gaps` with
+  `songId`, `level` and `play=1`, which starts the round at once; leaving the round goes back to the tab. `/reels` and `/gaps` stay
+  stack routes over the tabs.
+- **Library** (`components/songs/SongsLibrary.tsx`, the former Songs screen): Add a song (`/songs/add`, also the header's **+** on
+  every part), Add albums, Find translations, rows with the menu (Gap game, Video link, Translation, Remove). Its Play reels and
+  Gap game buttons are gone (the other two tabs).
 - **Songs by album** (22 Dec 2026, `SongSections.tsx` in all three tabs, `utils/songGroups.ts`): a search box (title, artist,
   album), then the starter list's albums, artists by name and the newest album first, a song of no known album under its artist.
   With more than 12 songs the albums stand closed; what was opened stays open in all three tabs while the app runs, and the open
   album's title stays on top while scrolling.
-- **Easier first** (23 Dec 2026, Reels only, `utils/songReach.ts`): "By album | Easier first" under the Play reels card, kept on the
+- **Easier first** (23 Dec 2026, Reels only, `utils/songReach.ts`): "By album | Easier first" under the albums heading, kept on the
   phone (`reelsSongOrder` in `device_state`). One list without albums, the largest share of known words first, and each row says "52% known".
   - Each distinct Japanese line counts once, so a repeated chorus changes nothing. K = words known (still learning is not known), R = words that
     are one dictionary word, U = open words and Japanese the breakdown could not identify. Shown: K/R. Ranked by K/(R + U).

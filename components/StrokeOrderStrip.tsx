@@ -47,7 +47,7 @@ export function StrokeOrderStrip({ strokePaths, strokeStarts, box }: StrokeOrder
                     fill="none"
                   />
                 ))}
-                {start ? <Circle cx={start[0]} cy={start[1]} r={7} fill={colors.vermilion} /> : null}
+                {start ? <Circle cx={start[0]} cy={start[1]} r={7} fill={colors.amber} /> : null}
               </Svg>
             </View>
             <Text style={[styles.number, { color: colors.textSecondary }]}>{step + 1}</Text>
@@ -78,6 +78,5 @@ const styles = StyleSheet.create({
   number: {
     fontFamily: Fonts.latin,
     fontSize: Type.xs,
-    fontWeight: '500',
   },
 });

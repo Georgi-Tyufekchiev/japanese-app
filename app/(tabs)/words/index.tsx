@@ -1,42 +1,48 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import {
-  ChevronRight,
-  Clapperboard,
-  ListFilter,
-  ScanText,
-  Search,
-  ListChecks,
-  SquareCheck,
-  Star,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Bookmark, List, ListFilter, ScanText, SquareCheck, Star, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FilterSheet } from '@/components/FilterSheet';
+import { FilledButton } from '@/components/FilledButton';
+import { ListRow } from '@/components/ListRow';
+import { HeaderAction } from '@/components/navigation/HeaderAction';
 import type { Option } from '@/components/OptionSheet';
+import { SearchField } from '@/components/SearchField';
+import { SectionTitle } from '@/components/SectionTitle';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
-import {
-  accentFill,
-  Fonts,
-  IconSize,
-  jlptColor,
-  PRESSED_OPACITY,
-  Radius,
-  SECTION_TITLE_STYLE,
-  Spacing,
-  Type,
-} from '@/constants/theme';
+import { encodeSiblings } from '@/components/WordSwiper';
+import { IconSize, jlptColor, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { countSavedLines, getCustomLists, searchWordsInGroup } from '@/services/db';
+import {
+  countMyWords,
+  countSavedLines,
+  getCustomLists,
+  getGrammarSettings,
+  getLessonPage,
+  searchWordsInGroup,
+} from '@/services/db';
 import { useWordBrowserStore } from '@/store/wordBrowserStore';
 import { JLPT_LEVELS, type CustomList, type JlptFilter, type Word } from '@/types/kanji';
 import { wordKindOf, type WordFilters, type WordKanjiFilter, type WordKind, type WordKnownFilter } from '@/types/words';
 
 const SEARCH_LIMIT = 120;
 const SEARCH_DEBOUNCE_MS = 120;
+/** Words of the learner's lesson previewed under the library. */
+const LESSON_PREVIEW = 4;
+
+/** The first few words of the learner's lesson they don't know yet; null with no lesson chosen or none left. */
+async function lessonPreview(): Promise<{ lesson: number; words: Word[] } | null> {
+  const { lesson } = await getGrammarSettings();
+  if (lesson === null) return null;
+  const page = await getLessonPage(lesson, undefined, { lines: false });
+  const words = page.words
+    .filter((w) => w.knowledge !== 'known')
+    .slice(0, LESSON_PREVIEW)
+    .map((w) => ({ ...w.word, knowledge: w.knowledge }));
+  return words.length > 0 ? { lesson, words } : null;
+}
 
 const KIND_OPTIONS: readonly Option<WordKind>[] = [
   { value: 'all', label: 'Any' },
@@ -89,8 +95,30 @@ export default function WordsBrowserScreen() {
     (filters.list === 'all' ? 0 : 1) +
     (filters.known === 'all' ? 0 : 1);
   const [lists, setLists] = useState<CustomList[]>([]);
-  // Lines saved from videos in Onigi Reader (merged in from the PC); the button shows once there are some.
+  // Lines saved from videos in Onigi Reader (merged in from the PC); the row shows once there are some.
   const [savedLines, setSavedLines] = useState(0);
+  const [myWords, setMyWords] = useState<number | null>(null);
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof lessonPreview>>>(null);
+
+  // Loaded after the page is up, and again on focus (words get marked known elsewhere); it never holds anything back.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      countMyWords()
+        .then((count) => {
+          if (active) setMyWords(count);
+        })
+        .catch(() => undefined);
+      lessonPreview()
+        .then((found) => {
+          if (active) setPreview(found);
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   // Lists can be created or deleted elsewhere (word pages, the Kanji tab).
   useFocusEffect(
@@ -143,7 +171,6 @@ export default function WordsBrowserScreen() {
   const renderItem = useCallback(
     ({ item }: { item: Word }) => (
       <WordListRow
-        flat
         word={item}
         onPress={selection ? toggle : openWord}
         onLongPress={selection ? undefined : start}
@@ -154,124 +181,86 @@ export default function WordsBrowserScreen() {
   );
   const listName = typeof filters.list === 'number' ? lists.find((l) => l.id === filters.list)?.name : undefined;
 
-  // Active chips and the breakdown button take the indigo fill and its paired ink.
-  const indigo = accentFill(colors, 'indigo');
-  const header = (
-    <View style={styles.header}>
-      {!isSearching ? (
-        <View style={styles.yours}>
-          <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>Yours</Text>
-          <NavRow
-            icon={Star}
-            label="My words"
-            detail="Your flashcards"
-            onPress={() => router.push('/words/my-words')}
-          />
-          <NavRow
-            icon={ListChecks}
-            label="Lists"
-            detail="Course and your own"
-            onPress={() => router.push('/words/lists')}
-            divider
-          />
-          {savedLines > 0 ? (
-            <NavRow
-              icon={Clapperboard}
-              label="Saved lines"
-              detail={`${savedLines} ${savedLines === 1 ? 'line' : 'lines'}`}
-              onPress={() => router.push('/words/saved-lines')}
-              divider
-            />
-          ) : null}
-        </View>
-      ) : null}
+  const openPreview = (word: Word) =>
+    router.push({
+      pathname: '/words/[id]',
+      params: { id: String(word.id), siblings: encodeSiblings((preview?.words ?? []).map((w) => w.id)) },
+    });
 
-      {isSearching ? (
-        <View style={styles.dictionaryHead}>
-          <Text style={[SECTION_TITLE_STYLE, { color: colors.textSecondary }]}>Results</Text>
-          <View style={styles.headButtons}>
-            <Pressable
-              onPress={() => setFiltersOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={activeCount > 0 ? `Filter, ${activeCount} active` : 'Filter'}
-              hitSlop={6}
-              style={({ pressed }) => [
-                styles.headButton,
-                activeCount > 0 && { backgroundColor: indigo.fill },
-                { opacity: pressed ? PRESSED_OPACITY : 1 },
-              ]}
-            >
-              <ListFilter color={activeCount > 0 ? indigo.foreground : colors.indigoText} size={IconSize.sm} />
-              <Text style={[styles.headButtonLabel, { color: activeCount > 0 ? indigo.foreground : colors.indigoText }]}>
-                {activeCount > 0 ? `Filter · ${activeCount}` : 'Filter'}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={selection ? clear : begin}
-              accessibilityRole="button"
-              accessibilityLabel={selection ? 'Stop selecting' : 'Select words'}
-              hitSlop={6}
-              style={({ pressed }) => [
-                styles.headButton,
-                selection && { backgroundColor: indigo.fill },
-                { opacity: pressed ? PRESSED_OPACITY : 1 },
-              ]}
-            >
-              <SquareCheck color={selection ? indigo.foreground : colors.indigoText} size={IconSize.sm} />
-              <Text style={[styles.headButtonLabel, { color: selection ? indigo.foreground : colors.indigoText }]}>
-                {selection ? 'Done' : 'Select'}
-              </Text>
-            </Pressable>
-          </View>
+  const header = (
+    <View>
+      {!isSearching ? (
+        <>
+          <SectionTitle style={styles.title}>Library</SectionTitle>
+          <ListRow icon={Star} title="My words" value={myWords ?? undefined} onPress={() => router.push('/words/my-words')} />
+          <ListRow icon={List} title="Lists" onPress={() => router.push('/words/lists')} />
+          {savedLines > 0 ? (
+            <ListRow icon={Bookmark} title="Saved lines" value={savedLines} onPress={() => router.push('/words/saved-lines')} />
+          ) : null}
+          {preview ? (
+            <>
+              <SectionTitle style={styles.title}>{`From lesson ${preview.lesson}`}</SectionTitle>
+              {preview.words.map((word) => (
+                <WordListRow key={word.id} word={word} onPress={openPreview} />
+              ))}
+            </>
+          ) : null}
+        </>
+      ) : (
+        <View style={styles.resultsHead}>
+          <SectionTitle style={styles.resultsTitle}>Results</SectionTitle>
+          <HeaderAction
+            icon={ListFilter}
+            label={activeCount > 0 ? `Filter · ${activeCount}` : 'Filter'}
+            accessibilityLabel={activeCount > 0 ? `Filter, ${activeCount} active` : 'Filter'}
+            onPress={() => setFiltersOpen(true)}
+          />
+          <HeaderAction
+            icon={SquareCheck}
+            label={selection ? 'Done' : 'Select'}
+            accessibilityLabel={selection ? 'Stop selecting' : 'Select words'}
+            onPress={selection ? clear : begin}
+          />
         </View>
-      ) : null}
+      )}
 
       {listName ? (
         <Pressable
           onPress={() => setFilter('list', 'all')}
           accessibilityRole="button"
           accessibilityLabel={`Clear list filter, ${listName}`}
-          style={[styles.listFilter, { borderColor: colors.indigo }]}
+          style={({ pressed }) => [styles.listFilter, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
         >
-          <Text style={[styles.listFilterLabel, { color: colors.indigoText }]} numberOfLines={1}>
-            List: {listName}
-          </Text>
+          <Text style={[styles.listFilterLabel, { color: colors.indigoText }]}>List: {listName}</Text>
           <X color={colors.indigoText} size={IconSize.sm} />
         </Pressable>
       ) : null}
 
-      {isSearching && error ? <Text style={[styles.message, { color: colors.vermilionText }]}>{error}</Text> : null}
+      {isSearching && error ? (
+        <View style={styles.message}>
+          <Text style={[styles.messageText, { color: colors.vermilionText }]}>{error}</Text>
+          <FilledButton label="Retry" variant="plain" onPress={() => setRevision((r) => r + 1)} />
+        </View>
+      ) : null}
     </View>
   );
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.top}>
-        <View style={styles.searchRow}>
-          <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Search color={colors.textSecondary} size={IconSize.md} />
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Search: 食べる, taberu, eat"
-              placeholderTextColor={colors.textSecondary}
-              style={[styles.searchInput, { color: colors.text }]}
-              autoCapitalize="none"
-              autoCorrect={false}
-              clearButtonMode="while-editing"
-              returnKeyType="search"
-              accessibilityLabel="Search words"
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <HeaderAction
+              icon={ScanText}
+              label="Breakdown"
+              accessibilityLabel="Sentence breakdown"
+              onPress={() => router.push('/words/breakdown')}
             />
-          </View>
-          <Pressable
-            onPress={() => router.push('/words/breakdown')}
-            accessibilityRole="button"
-            accessibilityLabel="Break down a sentence"
-            style={({ pressed }) => [styles.breakdownButton, { backgroundColor: indigo.fill, opacity: pressed ? PRESSED_OPACITY : 1 }]}
-          >
-            <ScanText color={indigo.foreground} size={IconSize.md} />
-          </Pressable>
-        </View>
+          ),
+        }}
+      />
+      <View style={styles.top}>
+        <SearchField value={search} onChangeText={setSearch} placeholder="Japanese, reading or meaning" label="Search words" />
       </View>
 
       <FlatList
@@ -288,7 +277,10 @@ export default function WordsBrowserScreen() {
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
           isSearching && !loading && !error ? (
-            <Text style={[styles.message, { color: colors.textSecondary }]}>No matches</Text>
+            <View style={styles.message}>
+              <Text style={[styles.messageText, { color: colors.textSecondary }]}>No matches</Text>
+              {activeCount > 0 ? <FilledButton label="Clear filters" variant="plain" onPress={resetFilters} /> : null}
+            </View>
           ) : undefined
         }
         ListFooterComponent={isSearching && loading ? <ActivityIndicator style={styles.footer} color={colors.indigo} /> : undefined}
@@ -332,161 +324,57 @@ export default function WordsBrowserScreen() {
   );
 }
 
-/** A row leading to another part of the Words tab: a line icon, the name and a line on what is there. */
-function NavRow({
-  icon: Icon,
-  label,
-  detail,
-  onPress,
-  divider,
-}: {
-  icon: LucideIcon;
-  label: string;
-  detail: string;
-  onPress: () => void;
-  divider?: boolean;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${detail}`}
-      style={({ pressed }) => [
-        styles.navRow,
-        divider && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-        { opacity: pressed ? PRESSED_OPACITY : 1 },
-      ]}
-    >
-      <View style={styles.navIcon}>
-        <Icon color={colors.textSecondary} size={IconSize.md} />
-      </View>
-      <View style={styles.navText}>
-        <Text style={[styles.navLabel, { color: colors.text }]}>{label}</Text>
-        <Text style={[styles.navDetail, { color: colors.textSecondary }]} numberOfLines={1}>
-          {detail}
-        </Text>
-      </View>
-      <ChevronRight color={colors.textSecondary} size={IconSize.md} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
   top: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.xs,
-    gap: Spacing.xs + 2,
-  },
-  searchRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  searchBox: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md - 2,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: Spacing.sm + 4,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-  },
-  breakdownButton: {
-    width: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.md,
-  },
-  header: {
-    gap: Spacing.sm,
-    paddingBottom: Spacing.xs,
-  },
-  yours: {
-    marginTop: Spacing.md,
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md - 2,
-    paddingVertical: Spacing.sm + 4,
-  },
-  navIcon: {
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navText: {
-    flex: 1,
-    gap: 1,
-  },
-  navLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-  },
-  navDetail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-  },
-  dictionaryHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: Spacing.md,
-  },
-  headButtons: {
-    flexDirection: 'row',
-    gap: Spacing.xs,
-  },
-  headButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    minHeight: 36,
-    paddingHorizontal: Spacing.sm + 2,
-    borderRadius: Radius.pill,
-  },
-  headButtonLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '600',
-  },
-  listSelecting: {
-    paddingBottom: 140,
   },
   list: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.xs,
     paddingBottom: Spacing.xl,
+  },
+  listSelecting: {
+    paddingBottom: 160,
+  },
+  title: {
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.xs,
+  },
+  resultsHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: Spacing.md,
+    marginTop: Spacing.sm,
+  },
+  resultsTitle: {
+    flex: 1,
   },
   listFilter: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: Spacing.xs,
-    paddingHorizontal: Spacing.sm + 2,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
+    minHeight: 44,
   },
   listFilterLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '600',
+    ...TextStyles.rowDetail,
+    flexShrink: 1,
   },
   message: {
+    alignItems: 'center',
+    gap: Spacing.sm,
     padding: Spacing.lg,
+  },
+  messageText: {
+    ...TextStyles.body,
     textAlign: 'center',
-    fontFamily: Fonts.latin,
   },
   footer: {
     paddingVertical: Spacing.lg,

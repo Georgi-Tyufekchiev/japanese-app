@@ -1,13 +1,15 @@
-import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useFocusEffect, useIsFocused, useNavigation, useRouter } from 'expo-router';
+import { Plus } from 'lucide-react-native';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { SegmentedControl, type Segment } from '@/components/SegmentedControl';
 import { ReelsHome } from '@/components/songs/ReelsHome';
 import { SongsLibrary } from '@/components/songs/SongsLibrary';
 import { GapGameScreen } from '@/components/songs/gaps/GapGameScreen';
-import { getSongsPart, setSongsPart, type SongsPart } from '@/components/songs/songsTabState';
-import { Spacing } from '@/constants/theme';
+import { getSongsPart, InSongsTab, setSongsPart, type SongsPart } from '@/components/songs/songsTabState';
+import { ReadingColumn, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 const PARTS: readonly Segment<SongsPart>[] = [
@@ -20,17 +22,26 @@ const PARTS: readonly Segment<SongsPart>[] = [
 export default function SongsTab() {
   const { colors } = useTheme();
   const router = useRouter();
+  const navigation = useNavigation();
   const focused = useIsFocused();
   const [part, setPart] = useState<SongsPart>(getSongsPart);
   // Reels or the gap game may have asked for another part (Add songs) while they were over the tab.
   useFocusEffect(useCallback(() => setPart(getSongsPart()), []));
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => <HeaderAction icon={Plus} accessibilityLabel="Add a song" onPress={() => router.push('/songs/add')} />,
+    });
+  }, [navigation, router]);
   const choose = (next: SongsPart) => {
     setSongsPart(next);
     setPart(next);
   };
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <SegmentedControl segments={PARTS} selected={part} onSelect={choose} accessibilityLabel="Songs" style={styles.segments} />
+    <InSongsTab.Provider value>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={ReadingColumn}>
+        <SegmentedControl segments={PARTS} selected={part} onSelect={choose} accessibilityLabel="Songs" style={styles.segments} />
+      </View>
       {part === 'reels' ? <ReelsHome /> : null}
       {part === 'gaps' ? (
         <GapGameScreen
@@ -44,7 +55,8 @@ export default function SongsTab() {
         />
       ) : null}
       {part === 'library' ? <SongsLibrary /> : null}
-    </View>
+      </View>
+    </InSongsTab.Provider>
   );
 }
 
@@ -53,8 +65,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   segments: {
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.xs,
-    paddingBottom: Spacing.sm,
+    marginHorizontal: Spacing.md,
   },
 });

@@ -2,13 +2,13 @@ import { ChevronDown, ChevronUp, FileDown } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Card } from '@/components/Card';
 import { FilledButton } from '@/components/FilledButton';
 import { FilterChip } from '@/components/FilterSheet';
 import { InfoButton } from '@/components/InfoButton';
+import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, SWITCH_ON, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   FSRS_KINDS,
@@ -57,7 +57,7 @@ interface ReviewSettingsSheetProps {
  * Daily pace and options for writing reviews and flashcards. Loads and saves its own settings, so the
  * Review tab (gear) and Settings (the gear on Today) open the same sheet.
  *
- * Everyday controls sit in three cards, one per review queue (Writing, Kanji, My words). The rest (retention,
+ * Everyday controls sit in three flat groups, one per review queue (Writing, Kanji, My words). The rest (retention,
  * backlog, English to Japanese pacing, FSRS parameters) is behind one "Advanced" row.
  */
 const RETENTION_KINDS: readonly RetentionKind[] = ['writing', 'kanji', 'word', 'production'];
@@ -201,12 +201,12 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
   return (
     <ReviewSheet visible={visible} title="Review settings" onClose={onClose}>
       {cards && listNames.length > 0 ? (
-        <Card
+        <Section
           title="Lists first"
           action={
             <InfoButton
               title="Lists first"
-              text="Kanji and words of these lists come first in writing, Kanji and My words: due ones, then new ones, then Practice more. When they are done, the rest as usual."
+              text="Kanji and words of these lists come first in writing, Kanji and My words: due ones, then new ones, then Practise more. When they are done, the rest as usual."
             />
           }
         >
@@ -227,11 +227,11 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
               />
             ))}
           </View>
-        </Card>
+        </Section>
       ) : null}
 
-      <Card title="Writing">
-        <SettingRow name="New kanji per day">
+      <Section title="Writing">
+        <SettingRow divider name="New kanji per day">
           <Stepper
             value={writing?.dailyNewLimit ?? null}
             min={0}
@@ -240,7 +240,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             label="new kanji per day"
           />
         </SettingRow>
-        <SettingRow
+        <SettingRow divider
           name="Most reviews a day"
           info="Due kanji past this wait for the next day, the weakest first. No limit is the default."
         >
@@ -254,26 +254,26 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             label="most writing reviews a day"
           />
         </SettingRow>
-        <SettingRow name="Stroke feedback" note="Marks backwards or out-of-order strokes after Reveal">
+        <SettingRow divider name="Stroke feedback" note="Marks backwards or out-of-order strokes after Reveal">
           <Switch
             value={writing?.strokeFeedback ?? true}
             onValueChange={(strokeFeedback) => changeWriting({ strokeFeedback })}
             disabled={!writing}
-            trackColor={{ true: colors.indigo }}
+            trackColor={{ true: SWITCH_ON }}
           />
         </SettingRow>
-        <SettingRow name="Auto-advance" note="Straight to the next kanji after grading">
+        <SettingRow divider name="Auto-advance" note="Straight to the next kanji after grading">
           <Switch
             value={writing?.autoAdvance ?? false}
             onValueChange={(autoAdvance) => changeWriting({ autoAdvance })}
             disabled={!writing}
-            trackColor={{ true: colors.indigo }}
+            trackColor={{ true: SWITCH_ON }}
           />
         </SettingRow>
-      </Card>
+      </Section>
 
-      <Card title="Kanji">
-        <SettingRow name="New cards per day">
+      <Section title="Kanji">
+        <SettingRow divider name="New cards per day">
           <Stepper
             value={cards?.newPerDay ?? null}
             min={0}
@@ -283,7 +283,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
           />
         </SettingRow>
         {/* One cap covers both card queues, so it sits once, here under the first of the two. */}
-        <SettingRow
+        <SettingRow divider
           name="Most reviews a day"
           note="Kanji and My words together"
           info="Due cards past this wait for the next day, the weakest first. No limit is the default."
@@ -298,10 +298,10 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             label="most card reviews a day"
           />
         </SettingRow>
-      </Card>
+      </Section>
 
-      <Card title="My words">
-        <SettingRow
+      <Section title="My words">
+        <SettingRow divider
           name="New words per day"
           info="Words in My words: starred, put in a list or imported. They never take places from kanji cards."
         >
@@ -313,18 +313,18 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             label="new words per day"
           />
         </SettingRow>
-        <SettingRow name="Listening cards" note="Sometimes ask by ear">
+        <SettingRow divider name="Listening cards" note="Sometimes ask by ear">
           <Switch
             value={cards?.listeningCards ?? false}
             onValueChange={(listeningCards) => changeCards({ listeningCards })}
             disabled={!cards}
-            trackColor={{ true: colors.indigo }}
+            trackColor={{ true: SWITCH_ON }}
           />
         </SettingRow>
-        <SettingRow name="Reading on card fronts" note="Show readings from the start">
-          <Switch value={cardFrontReading} onValueChange={changeCardFrontReading} trackColor={{ true: colors.indigo }} />
+        <SettingRow divider name="Reading on card fronts" note="Show readings from the start">
+          <Switch value={cardFrontReading} onValueChange={changeCardFrontReading} trackColor={{ true: SWITCH_ON }} />
         </SettingRow>
-        <SettingRow
+        <SettingRow divider
           name="English to Japanese"
           note="Also asks the other way: meaning to Japanese"
           info="A word you read well (a week of memory) also gets a card asking the other way. It has its own memory, so a word you can read but not say comes back sooner."
@@ -333,16 +333,16 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             value={cards?.productionCards ?? true}
             onValueChange={(productionCards) => changeCards({ productionCards })}
             disabled={!cards}
-            trackColor={{ true: colors.indigo }}
+            trackColor={{ true: SWITCH_ON }}
           />
         </SettingRow>
-        <SettingRow name="Verbs in the ます form" note="In reviews and flashcards">
-          <Switch value={politeVerbs} onValueChange={changePoliteVerbs} trackColor={{ true: colors.indigo }} />
+        <SettingRow divider name="Verbs in the ます form" note="In reviews and flashcards">
+          <Switch value={politeVerbs} onValueChange={changePoliteVerbs} trackColor={{ true: SWITCH_ON }} />
         </SettingRow>
-        <SettingRow name="Furigana in list reviews" note="In a list's Meanings review">
-          <Switch value={listFurigana} onValueChange={changeListFurigana} trackColor={{ true: colors.indigo }} />
+        <SettingRow divider name="Furigana in list reviews" note="In a list's Meanings review">
+          <Switch value={listFurigana} onValueChange={changeListFurigana} trackColor={{ true: SWITCH_ON }} />
         </SettingRow>
-      </Card>
+      </Section>
 
       <Pressable
         onPress={() => setAdvancedOpen(!advancedOpen)}
@@ -361,8 +361,8 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
 
       {advancedOpen ? (
         <>
-          <Card title="Desired retention">
-            <SettingRow
+          <Section title="Desired retention">
+            <SettingRow divider
               name="Writing"
               note={
                 measuredText(measured.writing)
@@ -380,7 +380,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
                 label="desired retention for writing"
               />
             </SettingRow>
-            <SettingRow
+            <SettingRow divider
               name="Kanji and My words"
               note={
                 measuredText(measured.kanji) || measuredText(measured.word)
@@ -401,7 +401,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
               />
             </SettingRow>
             {cards?.productionCards ? (
-              <SettingRow
+              <SettingRow divider
                 name="English to Japanese"
                 note={
                   measuredText(measured.production)
@@ -420,10 +420,10 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
                 />
               </SettingRow>
             ) : null}
-          </Card>
+          </Section>
 
-          <Card title="Fewer new under a backlog">
-            <SettingRow
+          <Section title="Fewer new under a backlog">
+            <SettingRow divider
               name="Writing"
               info="While many reviews are due, new kanji are halved, then stop, until the pile is down. Learn more new still works."
             >
@@ -431,11 +431,11 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
                 value={writing?.newWhenBacklog ?? true}
                 onValueChange={(newWhenBacklog) => changeWriting({ newWhenBacklog })}
                 disabled={!writing}
-                trackColor={{ true: colors.indigo }}
+                trackColor={{ true: SWITCH_ON }}
                 accessibilityLabel="Fewer new writing kanji under a backlog"
               />
             </SettingRow>
-            <SettingRow
+            <SettingRow divider
               name="Kanji and My words"
               info="While many cards are due, new cards are halved, then stop, until the pile is down. Learn more new still works."
             >
@@ -443,15 +443,15 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
                 value={cards?.newWhenBacklog ?? true}
                 onValueChange={(newWhenBacklog) => changeCards({ newWhenBacklog })}
                 disabled={!cards}
-                trackColor={{ true: colors.indigo }}
+                trackColor={{ true: SWITCH_ON }}
                 accessibilityLabel="Fewer new cards under a backlog"
               />
             </SettingRow>
-          </Card>
+          </Section>
 
           {cards?.productionCards ? (
-            <Card title="English to Japanese">
-              <SettingRow
+            <Section title="English to Japanese">
+              <SettingRow divider
                 name="A day"
                 note="Share of reading reviews per day"
                 info="At most this share of the day's reading reviews, never fewer than 5. The rest wait for another day."
@@ -466,7 +466,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
                   label="share of English to Japanese reviews a day"
                 />
               </SettingRow>
-              <SettingRow
+              <SettingRow divider
                 name="Known needs English to Japanese"
                 note="Counts as known once you can say it too"
                 info="A word counts as known only when you can say it too (a few weeks of memory). Words you mark known stay known."
@@ -474,13 +474,13 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
                 <Switch
                   value={cards.knownNeedsProduction}
                   onValueChange={(knownNeedsProduction) => changeCards({ knownNeedsProduction })}
-                  trackColor={{ true: colors.indigo }}
+                  trackColor={{ true: SWITCH_ON }}
                 />
               </SettingRow>
-            </Card>
+            </Section>
           ) : null}
 
-          <Card
+          <Section
             title="FSRS parameters"
             action={
               <InfoButton
@@ -490,7 +490,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             }
           >
             {fsrs.map(({ kind, optimized, since }) => (
-              <SettingRow
+              <SettingRow divider
                 key={kind}
                 name={FSRS_KIND_LABELS[kind]}
                 note={
@@ -510,7 +510,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
               disabled={loadingParameters}
               onPress={loadParameters}
             />
-          </Card>
+          </Section>
         </>
       ) : null}
     </ReviewSheet>

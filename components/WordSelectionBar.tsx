@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { OptionSheet } from '@/components/OptionSheet';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { IconSize, MaxScale, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addMyWords,
@@ -15,6 +15,7 @@ import {
   setWordInList,
   setWordsKnown,
 } from '@/services/db';
+import { showToast } from '@/store/toastStore';
 import type { CustomList, Word } from '@/types/kanji';
 
 /** Select mode for word lists: the selected word ids, or null when not selecting. */
@@ -67,7 +68,7 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
     work()
       .then((done) => {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Alert.alert(done);
+        showToast(done);
         onChanged();
         onClear();
       })
@@ -144,20 +145,20 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
     ]);
   };
 
+  // Controls are indigo; only Known has a colour of its own (mint: known).
   const actions = [
-    { key: 'known', label: 'Known', icon: Check, accent: colors.sage, text: colors.sageText, onPress: () => known(true) },
-    { key: 'unknown', label: 'Not known', icon: X, accent: colors.textSecondary, text: colors.textSecondary, onPress: () => known(false) },
+    { key: 'known', label: 'Known', icon: Check, color: colors.sageText, onPress: () => known(true) },
+    { key: 'unknown', label: 'Not known', icon: X, color: colors.indigoText, onPress: () => known(false) },
     context.kind === 'mine'
-      ? { key: 'remove', label: 'Remove', icon: Trash2, accent: colors.textSecondary, text: colors.textSecondary, onPress: remove }
-      : { key: 'mine', label: 'My words', icon: Star, accent: colors.amber, text: colors.amberText, onPress: toMyWords },
+      ? { key: 'remove', label: 'Remove', icon: Trash2, color: colors.indigoText, onPress: remove }
+      : { key: 'mine', label: 'My words', icon: Star, color: colors.indigoText, onPress: toMyWords },
     context.kind === 'list'
-      ? { key: 'remove', label: 'Remove', icon: Trash2, accent: colors.textSecondary, text: colors.textSecondary, onPress: remove }
+      ? { key: 'remove', label: 'Remove', icon: Trash2, color: colors.indigoText, onPress: remove }
       : {
           key: 'list',
           label: 'Add to list',
           icon: ListPlus,
-          accent: colors.indigo,
-          text: colors.indigoText,
+          color: colors.indigoText,
           onPress: () => {
             getCustomLists()
               .then(setLists)
@@ -170,27 +171,29 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
     <View style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
       <View style={styles.head}>
         <Text style={[styles.count, { color: colors.text }]}>
-          {count === 0 ? 'Tap words to select them' : `${count} selected`}
+          {count === 0 ? 'Select words' : `${count} selected`}
         </Text>
-        <Pressable onPress={onClear} hitSlop={10} accessibilityRole="button">
+        <Pressable
+          onPress={onClear}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.cancelTarget, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+        >
           <Text style={[styles.cancel, { color: colors.indigoText }]}>Cancel</Text>
         </Pressable>
       </View>
       <View style={styles.actions}>
-        {actions.map(({ key, label, icon: Icon, accent, text, onPress }) => (
+        {actions.map(({ key, label, icon: Icon, color, onPress }) => (
           <Pressable
             key={key}
             onPress={onPress}
             disabled={count === 0}
             accessibilityRole="button"
             accessibilityLabel={`${label}: ${count} ${noun}`}
-            style={({ pressed }) => [
-              styles.action,
-              { borderColor: accent, opacity: count === 0 ? 0.4 : pressed ? PRESSED_OPACITY : 1 },
-            ]}
+            accessibilityState={{ disabled: count === 0 }}
+            style={({ pressed }) => [styles.action, { opacity: count === 0 ? 0.4 : pressed ? PRESSED_OPACITY : 1 }]}
           >
-            <Icon color={accent} size={IconSize.sm} />
-            <Text style={[styles.actionLabel, { color: text }]} numberOfLines={1}>
+            <Icon color={color} size={IconSize.md} />
+            <Text style={[styles.actionLabel, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.label}>
               {label}
             </Text>
           </Pressable>
@@ -218,10 +221,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   head: {
@@ -230,14 +231,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   count: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+    ...TextStyles.sectionTitle,
+    fontVariant: ['tabular-nums'],
+  },
+  cancelTarget: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
   cancel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
+    ...TextStyles.rowTitle,
   },
   actions: {
     flexDirection: 'row',
@@ -245,15 +249,13 @@ const styles = StyleSheet.create({
   },
   action: {
     flex: 1,
+    minHeight: 52,
     alignItems: 'center',
-    gap: 2,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.md,
-    borderWidth: 1,
+    justifyContent: 'center',
+    gap: Spacing.xs,
   },
   actionLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
+    ...TextStyles.meta,
+    textAlign: 'center',
   },
 });

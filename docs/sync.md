@@ -20,7 +20,7 @@ with SideStore).
   background, so the app searches again and syncs as soon as the other device answers.
 - When a review session ends: the reviews just made go out.
 - While nothing is found, the app searches again every 30 seconds.
-- **Sync now** in Settings → Sync.
+- **Sync now** in Settings → Sync & backups.
 
 iOS pauses apps in the background, so both need to be open at the same moment; a few seconds is enough.
 Nothing needs tapping after Sync is on.
@@ -57,7 +57,7 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
 ## Safety nets
 
 - **Safety copies.** Before applying a sync (and before any restore) the app saves a copy of all your data
-  inside itself, plus one copy a day. Settings → Backup → **Restore a safety copy** brings back any of them
+  inside itself, plus one copy a day. Settings → Sync & backups → **Restore a safety copy** brings back any of them
   (the 10 latest sync / restore copies and 7 daily ones are kept). Restoring one saves a copy first, so it
   can be undone as well. If a copy can't be saved (storage full), the sync doesn't happen. A sync that brings
   nothing new (most replies, and coming back to the app with nothing changed) changes nothing and saves no copy.
@@ -86,7 +86,7 @@ to update. There is no pairing secret (the learner's choice): it is plain, on th
 
 - Restoring a backup on one device replaces its data; the next sync then merges it with the other device
   (nothing is wiped there). To start both from the same backup, restore it on both.
-- **Merge a backup file** (Settings → Backup) does a sync with a file instead of a device: the file's data is
+- **Merge a backup file** (Settings → Sync & backups) does a sync with a file instead of a device: the file's data is
   combined with yours by the same rules, and nothing is replaced. It also works across app
   versions (an older file merges; a file from a newer version is refused). A safety copy is saved first.
 - Both devices should run the same app version.

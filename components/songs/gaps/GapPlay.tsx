@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AppState, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { PlayerState, YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
@@ -10,8 +10,10 @@ import { Toast } from '@/components/songs/reels/Toast';
 import { useAlive } from '@/components/songs/reels/useAlive';
 import { useLyricSweep } from '@/components/songs/reels/useLyricSweep';
 import { useToast } from '@/components/songs/reels/useToast';
-import { BlurredPicture, type CardSong } from '@/components/songs/reels/CardBackdrop';
-import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { FilledButton } from '@/components/FilledButton';
+import { EmptyView } from '@/components/StateView';
+import { Spacing, TextStyles } from '@/constants/theme';
+import { AlwaysDark } from '@/hooks/useTheme';
 import { recordSongAnswer } from '@/services/db/practiceLog';
 import type { ReelSong } from '@/services/db/songImport';
 import { lineEnd, type GapLevel } from '@/utils/gapGame';
@@ -49,7 +51,7 @@ import { GapStage } from './GapStage';
 import { GapTopBar } from './GapTopBar';
 import { GapVideo } from './GapVideo';
 import { playsWithVideo } from './modes';
-import { Game, R, Scrim } from './palette';
+import { R, Scrim } from './palette';
 import { useCountdown } from './useCountdown';
 import { useGapFx } from './useGapFx';
 import { useLater } from './useLater';
@@ -339,13 +341,12 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const noGaps = round.total === 0;
   const asked = Object.values(round.lines);
   const answered = asked.reduce((n, l) => n + l.gaps.filter((g) => g.status !== null).length + (l.task && l.task.status !== null ? 1 : 0), 0);
-  const behind: CardSong = { slug: song.slug, artist: song.artist, title: song.title, videoId: song.videoId, coverId: song.videoId, still: true };
 
+  // Dark whatever the phone's appearance, its shared buttons, rows and stamp included.
   return (
+    <AlwaysDark value>
     <View style={styles.root}>
       <StatusBar style="light" />
-      <BlurredPicture song={behind} pictureId={song.videoId} width={window.width} height={window.height} />
-      <View style={styles.dark} pointerEvents="none" />
       <GapTopBar
         title={songTitleOnly(song.artist, song.title)}
         right={round.run.right}
@@ -392,9 +393,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
           </View>
         ) : null}
         {noGaps ? (
-          <View style={styles.center}>
-            <Text style={styles.plainText}>No gaps in this song</Text>
-          </View>
+          <EmptyView text="No gaps in this song" />
         ) : running ? (
           <GapStage
             round={round}
@@ -437,10 +436,10 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
         )}
         {away && sheet === null ? (
           <View style={styles.paused}>
-            <Pressable onPress={() => setAway(false)} accessibilityRole="button" accessibilityLabel="Resume" style={({ pressed }) => [styles.pausedButton, pressed && styles.pressed]}>
-              <Text style={styles.pausedLabel}>Paused</Text>
-              <Text style={styles.pausedHint}>Tap to go on</Text>
-            </Pressable>
+            <Text style={styles.pausedLabel} accessibilityRole="header">
+              Paused
+            </Text>
+            <FilledButton label="Resume" onPress={() => setAway(false)} style={styles.resume} />
           </View>
         ) : null}
         <Text style={styles.sr} accessibilityLiveRegion="polite">
@@ -489,6 +488,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       ) : null}
       <Toast toast={toast} topInset={insets.top} reduceMotion={reduceMotion} />
     </View>
+    </AlwaysDark>
   );
 }
 
@@ -504,26 +504,11 @@ const styles = StyleSheet.create({
   },
   track: {
     height: 3,
-    backgroundColor: Game.soft,
+    backgroundColor: R.border,
   },
   done: {
     height: 3,
-    backgroundColor: R.text,
-  },
-  /** Darker than behind a Reels cover: small grey text stands straight on it. */
-  dark: {
-    ...(StyleSheet.absoluteFill as object),
-    backgroundColor: Game.veil,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  plainText: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    color: R.textSecondary,
+    backgroundColor: R.indigo,
   },
   popBand: {
     height: 44,
@@ -533,32 +518,20 @@ const styles = StyleSheet.create({
     ...(StyleSheet.absoluteFill as object),
     alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.md,
     backgroundColor: Scrim.glass,
   },
-  pausedButton: {
-    minWidth: 160,
-    minHeight: 88,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.xs,
-  },
   pausedLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xxl,
+    ...TextStyles.title,
     color: R.text,
   },
-  pausedHint: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-    color: R.textSecondary,
+  resume: {
+    minWidth: 160,
   },
   sr: {
     position: 'absolute',
     width: 1,
     height: 1,
     opacity: 0,
-  },
-  pressed: {
-    opacity: PRESSED_OPACITY,
   },
 });

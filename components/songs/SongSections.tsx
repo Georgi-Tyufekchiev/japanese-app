@@ -1,12 +1,13 @@
 import * as Haptics from 'expo-haptics';
-import { ChevronDown, ChevronRight } from 'lucide-react-native';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 
+import { ListRow } from '@/components/ListRow';
 import { SearchField } from '@/components/SearchField';
+import { SectionTitle } from '@/components/SectionTitle';
 import { AlbumCover } from '@/components/songs/AlbumCover';
 import { LEAD_WIDTH } from '@/components/songs/SongLead';
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type, type ThemeColors } from '@/constants/theme';
+import { PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { loadStarter } from '@/services/songStarter';
 import { groupSongs, type GroupableSong, type GroupedSong, type SongGroup } from '@/utils/songGroups';
@@ -33,10 +34,12 @@ interface SongSectionsProps<T extends GroupableSong> {
   renderSong: (song: T, place: RowPlace) => ReactElement;
   /** Above the search box. */
   header?: ReactElement;
-  /** In place of the list when there are no songs at all. */
-  empty?: ReactElement;
-  /** An always-dark screen gives its own. */
-  colors?: ThemeColors;
+  /** At the right of the list's heading ("Add albums"). */
+  action?: { label: string; accessibilityLabel?: string; onPress: () => void };
+  /** Under the list's heading: how it is ordered, what can be done to all of it. */
+  tools?: ReactElement | null;
+  /** The search box stands at the top, however short the list (the Library). */
+  searchFirst?: boolean;
   /** This song's album opens by itself (the song picked for the gap game). */
   openAt?: number;
   /** One list in the order the songs come in, with no albums (the search still finds by album). */
@@ -45,10 +48,12 @@ interface SongSectionsProps<T extends GroupableSong> {
 
 const plural = (n: number): string => `${n} ${n === 1 ? 'song' : 'songs'}`;
 
-/** The learner's songs by album (docs/songs.md 15): a search box, and albums that open and close; the open one's title stays on top. */
-export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong, header, empty, colors: own, openAt, flat }: SongSectionsProps<T>) {
-  const theme = useTheme();
-  const colors = own ?? theme.colors;
+/**
+ * The learner's songs by album (docs/songs.md 15), under a heading: a search box for a long list, and album rows (cover,
+ * name, artist · year · songs) that open and close; the open one's row stays on top.
+ */
+export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong, header, action, tools, searchFirst = false, openAt, flat }: SongSectionsProps<T>) {
+  const { colors } = useTheme();
   const [query, setQuery] = useState('');
   const [, redraw] = useState(0);
   const starter = useMemo(() => {
@@ -79,6 +84,11 @@ export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong,
     redraw((n) => n + 1);
   };
 
+  const search =
+    songs.length > 0 && (searchFirst || !short) ? (
+      <SearchField value={query} onChangeText={setQuery} placeholder="Song, artist or album" label="Search songs" />
+    ) : null;
+
   return (
     <SectionList<GroupedSong<T>, (typeof sections)[number]>
       sections={sections}
@@ -90,35 +100,42 @@ export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong,
       initialNumToRender={16}
       ListHeaderComponent={
         <View style={styles.top}>
+          {searchFirst ? search : null}
           {header}
-          {short ? null : <SearchField value={query} onChangeText={setQuery} placeholder="Song, artist or album" label="Search songs" colors={own} />}
+          {searchFirst ? null : search}
+          {songs.length > 0 ? (
+            <View style={styles.heading}>
+              <SectionTitle style={styles.headingTitle}>{single || flat ? 'Songs' : 'Albums'}</SectionTitle>
+              {action ? (
+                <Pressable
+                  onPress={action.onPress}
+                  accessibilityRole="button"
+                  accessibilityLabel={action.accessibilityLabel ?? action.label}
+                  style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+                >
+                  <Text style={[styles.actionLabel, { color: colors.indigoText }]}>{action.label}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+          {tools}
         </View>
       }
-      ListEmptyComponent={songs.length === 0 ? empty : <Text style={[styles.none, { color: colors.textSecondary }]}>No songs found</Text>}
+      ListEmptyComponent={songs.length === 0 ? undefined : <Text style={[styles.none, { color: colors.textSecondary }]}>No songs found</Text>}
       renderSectionHeader={({ section: { group, open } }) => {
         if (single || flat) return null;
         const facts = [group.artist, group.year, plural(group.songs.length)].filter((fact) => fact !== null).join(' · ');
-        const Chevron = open ? ChevronDown : ChevronRight;
         return (
-          <Pressable
-            onPress={() => toggle(group, open)}
-            disabled={searching}
-            accessibilityRole="button"
+          <ListRow
+            title={group.title}
+            detail={facts}
+            leading={<AlbumCover videoId={group.coverId} side={LEAD_WIDTH} colors={colors} />}
+            expanded={open}
+            // a search holds them all open
+            onPress={searching ? undefined : () => toggle(group, open)}
             accessibilityLabel={`${group.title}, ${facts.replaceAll(' · ', ', ')}`}
-            accessibilityState={{ expanded: open }}
-            style={({ pressed }) => [styles.album, { backgroundColor: colors.background, borderBottomColor: colors.border }, pressed && styles.pressed]}
-          >
-            <AlbumCover videoId={group.coverId} side={LEAD_WIDTH} colors={colors} />
-            <View style={styles.albumText}>
-              <Text style={[styles.albumTitle, { color: colors.text }]} numberOfLines={1}>
-                {group.title}
-              </Text>
-              <Text style={[styles.albumFacts, { color: colors.textSecondary }]} numberOfLines={1}>
-                {facts}
-              </Text>
-            </View>
-            {searching ? null : <Chevron color={colors.textSecondary} size={IconSize.md} />}
-          </Pressable>
+            style={{ backgroundColor: colors.background }}
+          />
         );
       }}
       renderItem={({ item }) => renderSong(item.song, { n: item.n, underHeader: !single && !flat })}
@@ -128,44 +145,40 @@ export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong,
 
 const styles = StyleSheet.create({
   list: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.xl,
   },
   top: {
     gap: Spacing.md,
-    paddingBottom: Spacing.sm,
+    paddingTop: Spacing.md,
   },
-  none: {
-    paddingVertical: Spacing.lg,
-    textAlign: 'center',
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
-  },
-  album: {
+  heading: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    minHeight: 64,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    minHeight: 44,
+    // its rows follow closely
+    marginBottom: -Spacing.ms,
+  },
+  headingTitle: {
+    flex: 1,
+  },
+  action: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
+  },
+  actionLabel: {
+    ...TextStyles.rowDetail,
+  },
+  none: {
+    ...TextStyles.body,
+    paddingVertical: Spacing.lg,
+    textAlign: 'center',
   },
   pressed: {
     opacity: PRESSED_OPACITY,
-  },
-  albumText: {
-    flex: 1,
-    gap: 2,
-  },
-  albumTitle: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    lineHeight: 25,
-  },
-  albumFacts: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
-    fontVariant: ['tabular-nums'],
   },
 });

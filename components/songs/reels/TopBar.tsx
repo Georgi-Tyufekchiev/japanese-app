@@ -1,9 +1,9 @@
 import { ChevronLeft, Settings, type LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { IconSize, Spacing } from '@/constants/theme';
+import { IconSize, Radius, Spacing } from '@/constants/theme';
 
-import { R } from './palette';
+import { R, Scrim } from './palette';
 import { SHARED } from './shared';
 
 interface TopBarProps {
@@ -12,16 +12,18 @@ interface TopBarProps {
   onSettings: () => void;
 }
 
-/** Back in the left corner, the settings in the right one: plain white icons over the picture. */
+/** Back in the left corner, the settings in the right one, each on a small disc of the page's indigo so it shows over any picture. */
 export function TopBar({ topInset, onBack, onSettings }: TopBarProps) {
   const button = (Icon: LucideIcon, label: string, side: object, onPress: () => void) => (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.button, SHARED.iconShadow, side, { top: topInset + Spacing.sm }, pressed && SHARED.pressed]}
+      style={({ pressed }) => [styles.button, side, { top: topInset + Spacing.sm }, pressed && SHARED.pressed]}
     >
-      <Icon size={IconSize.lg} color={R.text} strokeWidth={2} />
+      <View style={styles.disc}>
+        <Icon size={IconSize.lg} color={R.text} />
+      </View>
     </Pressable>
   );
   return (
@@ -39,5 +41,13 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  disc: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Scrim.disc,
   },
 });

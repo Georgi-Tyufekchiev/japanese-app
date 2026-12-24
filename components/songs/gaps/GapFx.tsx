@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, type TextStyle } from 'react-native';
 
-import { Fonts, Type } from '@/constants/theme';
+import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 
-import { R } from './palette';
+import { R, Scrim } from './palette';
 
 export interface PopData {
   id: number;
@@ -90,12 +90,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   popText: {
+    // its own backing: a bright clip may be under it
+    overflow: 'hidden',
+    paddingHorizontal: Spacing.ms,
+    borderRadius: Radius.md,
+    backgroundColor: Scrim.glass,
     fontFamily: Fonts.uiBold,
     fontSize: Type.xxl + 8,
     color: R.vermilionText,
-    textShadowColor: 'rgba(0,0,0,0.8)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 8,
   },
   count: {
     fontFamily: Fonts.uiBold,

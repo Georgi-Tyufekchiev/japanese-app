@@ -13,7 +13,8 @@ export const skills = {
 };
 
 export type Skill = keyof typeof skills;
-export type Focus = Skill | 'mixed' | 'lesson';
+/** A round's material: one skill, the lesson's own set, everything so far, or one pattern's exercises so far. */
+export type Focus = Skill | 'mixed' | 'lesson' | `pattern:${string}`;
 export interface Exercise {
   key: string;
   lesson: number;
@@ -100,7 +101,7 @@ export function workbookRound(
   misses: readonly string[] = [], exclude: readonly string[] = [],
 ): WorkbookItem[] {
   const random = createRandom(seed);
-  const pool = random.shuffle(bank.filter((e) => e.lesson <= lesson && (focus === 'lesson' ? e.lesson === lesson : focus === 'mixed' || focus === e.skill)));
+  const pool = random.shuffle(bank.filter((e) => e.lesson <= lesson && (focus === 'lesson' ? e.lesson === lesson : focus === 'mixed' || focus === e.skill || focus === `pattern:${e.patternId}`)));
   const picked: Exercise[] = [];
   const target = Math.min(lesson, 12);
   const score = (e: Exercise) => {

@@ -1,6 +1,6 @@
 # KanjiApp · One visual standard for the entire phone app
 
-**Execution brief for Claude** · Proposed design, no production changes yet. Based on the learner’s nine iPhone screenshots and `main` at `7ed95de`. The app uses Expo Router and React Native. Cover the iPhone app and keep the shared iPad layouts usable. Onigi Reader is outside this redesign.
+**Execution brief for Claude** · Built on 24 December 2026 for version 3.0; section 7 says what was checked and what only an iPhone can confirm. Based on the learner’s nine iPhone screenshots and `main` at `7ed95de`. The app uses Expo Router and React Native. Cover the iPhone app and keep the shared iPad layouts usable. Onigi Reader is outside this redesign.
 
 > Start with the shared standard and build one complete study path. Then carry the same decisions through every surface in the route register. Keep the existing learning engine, Japanese content, navigation destinations and saved data intact. The finished app should feel like a well-made, colourful Japanese workbook that you look forward to opening each morning.
 
@@ -12,13 +12,13 @@
 
 Each line is a separate deliverable. When starting from a fresh Claude session, pick the first unfinished line and read its section together with sections 2 and 5 and the matching rows in section 6. Check off work only when its exit check has evidence.
 
-- [ ] 0 · Shared visual standard, navigation and five proof screens
-- [ ] 1 · Lessons, reference, all grammar drills and retries
-- [ ] 2 · Today, Review, Stats and journey
-- [ ] 3 · Words, Kanji, lists, search and sentence tools
-- [ ] 4 · Songs, Reels, Gap game and all media controls
-- [ ] 5 · Writing, flashcards, listening and practice sessions
-- [ ] 6 · Settings, shared overlays, redirects, accessibility and final comparison
+- [x] 0 · Shared visual standard, navigation and five proof screens
+- [x] 1 · Lessons, reference, all grammar drills and retries
+- [x] 2 · Today, Review, Stats and journey
+- [x] 3 · Words, Kanji, lists, search and sentence tools
+- [x] 4 · Songs, Reels, Gap game and all media controls
+- [x] 5 · Writing, flashcards, listening and practice sessions
+- [x] 6 · Settings, shared overlays, redirects, accessibility and final comparison
 
 ## 1. What needs to change
 
@@ -268,7 +268,55 @@ bash scripts/check.sh
 | 1 | Results and a retried round share a screen, so replacing the question array can make Back show a previous score with new questions. | Replace a completed round on retry. Drill → feedback → pattern → back must preserve all choices. Going from results to another mode and closing must never resurface stale feedback. |
 | 0, 1 | In the duration detail, the English notes inherited the Japanese display face and a short verb ending wrapped alone beside the audio control. | Keep mixed explanations in body type, including inline ruby. Reserve the audio target before measuring Japanese. Check しました and other endings with real device fonts. Permit wrapping rather than reducing text size. |
 | 0, 3 | Search fields need a distinct edge even when their fill is close to the page colour. | Add a visible boundary and clear focus state for inputs and answer choices in dark mode. Compare idle, focused and selected side by side. |
+| 0 | Source: the phone and the PC reader share `constants/colors.ts`, so changing the dark palette there would have restyled the PC. | The phone’s dark palette is `constants/phoneColors.ts`, exported by `constants/theme.ts` under the old names. `git diff -- constants/colors.ts reader/` stays empty in every batch. |
+| 0 | Source: dark fills are now light, so `onSolid` is ink. Text over video or artwork that used it would turn dark. | `Sleeve` and `GapStart` use the light text colour instead. In batch 4, check Reels and Gap game over a bright clip. |
+| 0, 6 | At 320 pt the tab label “Lessons” is cut to “Less…” in the web render, which ignores `adjustsFontSizeToFit`. | On an SE-width or zoomed iPhone the six labels are readable in full. Native check open. |
+| 1 | Source: 19 pattern titles hold kanji with no reading (二時間 / 三日 / 一か月), and several hold two or three forms joined by slashes. | `utils/patternHeadings.ts` gives each a heading with furigana from `npm run grammar:furigana`, checked against the dictionary. The shared titles are unchanged, since the PC shows them. |
+| 1 | Data defect, not fixed here (shared with the PC): `か月[かげつ]` has no leading `\|` in `utils/grammarPatterns.ts` (two notes) and `utils/grammarRefreshers.ts` (two notes), so かげつ sits over 月 alone. | Write `\|か月[かげつ]` in a data change of its own, and check both apps. |
+| 2 | The study’s Today banner shows Hara, a postcard the learner may not have earned. | Show the print of the station Tama last reached (日本橋 before the first). A test covers that no later station’s print can appear. |
+| 5 | Source: on `/flashcards` the front, the voice row and the back are siblings with the same React key once the answer shows. It predates the redesign. | Give each its own key. No duplicate-key error when a card turns. |
+| All | `npm ci` fails on the container’s npm 10 (“Missing: typescript@5.9.3”). npm 11 installs from the same lockfile. | Use `npx npm@11 ci` in a fresh cloud session. No lockfile change. |
+| 0 | At 320 pt “Lessons” in the tab bar and any layout that depends on text size never show their real form in the web render (it ignores `adjustsFontSizeToFit` and scales text after layout). | Check the largest text size and an SE-width iPhone. |
+| 1 | Readings over whole heads: 何人・何時 and verb forms are split per part (`components/reference/headRuby.ts`); は(わ), へ(え) and 週に2回 keep one reading over the whole, as their data has it. | The PC still shows “10つ” (`utils/numbers.ts`, shared): fix in a change of its own. |
+| 2 | The Hiroshige prints have titles without readings. The lifted dark tones in the souvenir art also feed the widget’s PNGs. | At the next `npm run widget:art` run, look at the diff before committing. Add print readings only from a checked source. |
+| 2 | On a wide iPad the print band shows about a fifth of the print. | Judge on the iPad; a taller band is one constant in `components/today/PrintBand.tsx`. |
+| 3 | The plan asks for export where lists are managed; the app has never had a list export. | A new feature, so the learner’s decision. |
+| 3 | `PhotoTextButton` doesn’t catch a photo pick that fails. | Show the usual error alert; check with a denied permission on the phone. |
+| 4 | “Play reels” mixes every song, so “Up next” over one song would be untrue. | The caption says “Easiest now” or “Newest”. |
+| 4 | At 320 × 568 with a 16:9 video and four choices, the lyric has little room, especially at large text. | Check with display zoom; if the line is cut, cap the video’s height on short screens. |
+| 5 | Fill the gap showed the AI translation of a saved line without its ✦ (it predates the redesign). | Fixed on the phone and in the shared data (`ClozeItem.sentence.englishAi`), with a test. The reader’s drill (`reader/src/study/drills/Drills.tsx`) still has to show it. |
+| 5 | The sentences in Fill the gap have no furigana data, so only the asked word has a reading. | Decide whether to add sentence pieces to the item. |
+| 5 | A single stroke drawn backwards on an unfinished kanji can report “Stroke directions look right” (`utils/strokeFeedback`, unchanged). | Reproduce on a phone; decide whether a lone reversed stroke is flagged. |
+| 5 | A quick double tap on Next also pressed Reveal on the next card, in the same place. | A press in the first moment of a card is ignored; test covers it. |
+| 6 | Kanji grid: the progress dot differs by colour only (VoiceOver names it). | The learner’s decision: a fill or shape per stage. |
+| 6 | `RubyText` wraps by character, so 。 can start a line at 320 pt. | Fixed: closing marks, small kana and ー stay with the character before, an opening bracket with the one after; test covers it. |
+| 6 | Taking a word out of My words in Reels forgot its flashcard without asking. It predates the redesign. | Fixed: it asks as the word page does, and only when there is a card to lose. Test covers it. |
+| 6 | The sentence editor could be swiped away with typing in it. | Fixed: Cancel in the header, and “Discard this sentence?”. The swipe itself needs a phone. |
+| 6 | Switches in Review settings had no name for VoiceOver, and results appeared without being said. | Fixed: a row names its switch, and `useAnnounce` says results. Order and timing need a phone. |
 
 ### Browser baseline for the handoff
 
 The 320 × 568 Chromium run exercised all 120 questions with a correct submission, a deliberate mistake and a successful retry. It opened 42 pattern details and found no horizontal overflow in the tested controls and containers. At 390 × 844, a separate walkthrough completed the five duration questions, opened the explanation from feedback, retried the single miss, checked lesson-scoped writing, changed the current lesson and navigated an album. These checks cover interaction and layout against the existing answer keys. Independent Japanese review, native rendering, VoiceOver, audio, persistence and device performance remain separate checks.
+
+## 7. What was checked · 24 December 2026
+
+**Where it is.** The whole redesign is on `claude/modest-thompson-px9dg4`, one commit or more per batch. Nothing is on `main`.
+
+**Unchanged.** The database schema, FSRS and memory rules, dictionary, song data, backup format, widget, `constants/colors.ts` and `reader/`.
+
+| Check | Result |
+|---|---|
+| Every route family at 390, 320 and 820 pt, dark, with a learner’s data | One look; no page errors and no sideways scrolling. Light mode still works. |
+| Twelve routes and fourteen more on an empty database | Each has a sensible empty state. |
+| 28 old and shared routes | Each redirect lands on its page. |
+| Today and Review totals before and after two writing answers and two flashcards, with double taps | The same on both pages, and nothing counted twice. |
+| Search 国, open an entry, go back (Words and Kanji) | The search text is kept, and in Words the scroll position too. |
+| Settings: Review settings and My words | They open. Backup, merge and restore were not run in the browser: they need native file access, and their tests pass. |
+| Automated checks | KanjiApp 4,426 tests passed, 83 skipped (they need data that is not in the repository); type-check and lint clean. Onigi Reader tests, type-check, lint and build pass. |
+
+**Three design reviews** were run over the finished screens, as the learner asked: UI/UX Pro Max, Make Interfaces Feel Better, and Apple Design. They praised the look and asked for work on behaviour.
+
+- **Fixed:** the data-loss, VoiceOver and double-tap rows in section 6; writing and number questions that moved when the answer showed; faint outlines and switch tracks; missing pressed states; targets under 44 pt; form sheets without Done or Cancel; success alerts that stopped the learner (now a short message); reading width on the iPad.
+- **Not changed:** Reveal and Show answer stay two labels, because writing and flashcards are different acts. The Kanji grid’s dots wait for the learner’s decision.
+
+**Only an iPhone or iPad can confirm:** native headers and swipe back; sheets, alerts over sheets and the keyboard; audio and haptics; Pencil and the palm guard; VoiceOver order; the largest text sizes and tab labels at 320 pt; line breaks in Hiragino; text over real video; sync and the reader link while on; picking real files and photos; the iPad layout.

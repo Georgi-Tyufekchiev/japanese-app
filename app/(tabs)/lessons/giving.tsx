@@ -1,16 +1,16 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Polyline } from 'react-native-svg';
 
 import { AudioButton } from '@/components/AudioButton';
 import { forPattern } from '@/components/referenceLoaders';
+import { ReferencePage } from '@/components/reference/ReferencePage';
 import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
-import { Section } from '@/components/Section';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DIRECTION_NOTE, DIRECTION_SIDES, DIRECTIONS, FAVOUR_VERBS, GIVER_VIEWS, GIVING_VERBS, POLITE_VERBS, type GivingVerb } from '@/utils/giving';
 import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
@@ -19,8 +19,8 @@ import { speakJapanese } from '@/utils/speech';
 /** Read a ruby-syntax sentence as kana, for speech. */
 const spoken = (ja: string) => rubyPlainText(parseRubyText(ja));
 
-/** The width of the verb column of the diagram, as ReferenceItem's head column. */
-const VERB_WIDTH = 76;
+/** The width of the verb column of the diagram. */
+const VERB_WIDTH = 84;
 const ARROW_WIDTH = 40;
 
 /** A plain arrow between the two sides: which way the thing goes. */
@@ -66,111 +66,118 @@ export default function GivingScreen() {
       />
     ));
 
-  return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Section title="Who gives to whom">
-        <View style={styles.diagramRow}>
-          <View style={styles.verbCell} />
-          <Text style={[styles.side, { color: colors.indigoText }]}>{DIRECTION_SIDES.mine}</Text>
-          <View style={styles.arrowCell} />
-          <Text style={[styles.side, { color: colors.textSecondary }]}>{DIRECTION_SIDES.other}</Text>
-        </View>
-        {DIRECTIONS.map((row) => (
-          <Pressable
-            key={row.verb}
-            onPress={() => {
-              void Haptics.selectionAsync();
-              void speakJapanese(row.verb);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`${row.verb}, ${row.meaning}: ${row.toMe ? `${stripRuby(row.other)} to ${stripRuby(row.mine)}` : `${stripRuby(row.mine)} to ${stripRuby(row.other)}`}`}
-            style={({ pressed }) => [styles.diagramRow, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-          >
-            <View style={styles.verbCell}>
-              <Text style={[styles.verb, { color: colors.text }]}>{row.verb}</Text>
-              <Text style={[styles.verbEn, { color: colors.textSecondary }]}>{row.meaning}</Text>
-            </View>
-            <View style={[styles.chip, { backgroundColor: colors.indigoSoft }]}>
-              <RubyText text={row.mine} fontSize={Type.md} />
-            </View>
-            <View style={styles.arrowCell}>
-              <Arrow toMe={row.toMe} color={colors.indigo} />
-            </View>
-            <View style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth }]}>
-              <RubyText text={row.other} fontSize={Type.md} />
-            </View>
-          </Pressable>
-        ))}
-        <RubyNote text={DIRECTION_NOTE} style={[styles.how, { color: colors.textSecondary }]} />
-      </Section>
-
-      <Section title="あげる・くれる・もらう">{verbs(GIVING_VERBS)}</Section>
-      <Section title="Politely">{verbs(POLITE_VERBS)}</Section>
-      <Section title="Doing a favour">{verbs(FAVOUR_VERBS)}</Section>
-
-      <Section title="Who’s the giver?">
-        {GIVER_VIEWS.map((view, index) => (
-          <View key={view.ja} style={[styles.pair, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-            <RubyText text={view.flow} fontSize={Type.sm} color={colors.indigoText} />
-            <View style={styles.sentenceRow}>
-              <RubyText text={view.ja} fontSize={Type.lg} style={styles.sentence} />
-              <AudioButton text={spoken(view.ja)} size={IconSize.md} label="Read the sentence aloud" />
-            </View>
-            <Text style={[styles.how, { color: colors.textSecondary }]}>{view.en}</Text>
-            <RubyNote text={view.how} style={[styles.how, { color: colors.textSecondary }]} />
+  const who = (
+    <View>
+      <View style={[styles.diagramRow, styles.sides]}>
+        <View style={styles.verbCell} />
+        <Text style={[styles.side, { color: colors.indigoText }]}>{DIRECTION_SIDES.mine}</Text>
+        <View style={styles.arrowCell} />
+        <Text style={[styles.side, { color: colors.textSecondary }]}>{DIRECTION_SIDES.other}</Text>
+      </View>
+      {DIRECTIONS.map((row) => (
+        <Pressable
+          key={row.verb}
+          onPress={() => {
+            void Haptics.selectionAsync();
+            void speakJapanese(row.verb);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`${row.verb}, ${row.meaning}: ${row.toMe ? `${stripRuby(row.other)} to ${stripRuby(row.mine)}` : `${stripRuby(row.mine)} to ${stripRuby(row.other)}`}`}
+          style={({ pressed }) => [styles.diagramRow, styles.line, { borderTopColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
+        >
+          <View style={styles.verbCell}>
+            <Text style={[styles.verb, { color: colors.text }]}>{row.verb}</Text>
+            <Text style={[styles.verbEn, { color: colors.textSecondary }]}>{row.meaning}</Text>
           </View>
-        ))}
-      </Section>
-    </ScrollView>
+          <View style={styles.person}>
+            <RubyText text={row.mine} fontSize={Type.lg} color={colors.indigoText} />
+          </View>
+          <View style={styles.arrowCell}>
+            <Arrow toMe={row.toMe} color={colors.indigo} />
+          </View>
+          <View style={styles.person}>
+            <RubyText text={row.other} fontSize={Type.lg} />
+          </View>
+        </Pressable>
+      ))}
+      <RubyNote text={DIRECTION_NOTE} style={[styles.how, styles.note, { color: colors.textSecondary }]} />
+    </View>
+  );
+
+  const views = (
+    <View>
+      {GIVER_VIEWS.map((view, index) => (
+        <View key={view.ja} style={[styles.pair, index > 0 && [styles.line, { borderTopColor: colors.border }]]}>
+          <RubyText text={view.flow} fontSize={Type.md} color={colors.indigoText} />
+          <View style={styles.sentenceRow}>
+            <RubyText text={view.ja} fontSize={Type.lg} style={styles.sentence} />
+            <AudioButton text={spoken(view.ja)} size={IconSize.md} label="Read the sentence aloud" box={44} />
+          </View>
+          <Text style={[styles.english, { color: colors.text }]}>{view.en}</Text>
+          <RubyNote text={view.how} style={[styles.how, { color: colors.textSecondary }]} />
+        </View>
+      ))}
+    </View>
+  );
+
+  return (
+    <ReferencePage
+      parts={[
+        { title: 'Who gives to whom', content: who },
+        { title: 'あげる・くれる・もらう', content: <View>{verbs(GIVING_VERBS)}</View> },
+        { title: 'Politely', content: <View>{verbs(POLITE_VERBS)}</View> },
+        { title: 'Doing a favour', content: <View>{verbs(FAVOUR_VERBS)}</View> },
+        { title: 'Who’s the giver?', content: views },
+      ]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.md,
-    gap: Spacing.xl,
-    paddingBottom: Spacing.xl,
-  },
   diagramRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
-    minHeight: 44,
+    minHeight: 56,
+    paddingVertical: Spacing.xs,
+  },
+  sides: {
+    minHeight: 0,
+  },
+  line: {
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   verbCell: {
     width: VERB_WIDTH,
   },
   verb: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.kanji,
     fontSize: Type.lg,
+    lineHeight: 27,
   },
   verbEn: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 16,
+    ...TextStyles.meta,
   },
   side: {
+    ...TextStyles.meta,
     flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 16,
     fontWeight: '600',
     textAlign: 'center',
   },
-  chip: {
+  person: {
     flex: 1,
     alignItems: 'center',
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.xs,
-    paddingVertical: Spacing.xs,
   },
   arrowCell: {
     width: ARROW_WIDTH,
     alignItems: 'center',
   },
+  note: {
+    paddingTop: Spacing.sm,
+  },
   pair: {
     gap: Spacing.xs,
-    paddingVertical: Spacing.sm + 2,
+    paddingVertical: Spacing.ms,
   },
   sentenceRow: {
     flexDirection: 'row',
@@ -180,9 +187,10 @@ const styles = StyleSheet.create({
   sentence: {
     flex: 1,
   },
+  english: {
+    ...TextStyles.body,
+  },
   how: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.rowDetail,
   },
 });

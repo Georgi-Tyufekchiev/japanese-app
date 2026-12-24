@@ -1,4 +1,7 @@
-import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+
+import { RubyText } from '@/components/RubyText';
+import { RubyWord } from '@/components/RubyWord';
 
 import { Fonts, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -7,11 +10,13 @@ import { adjectiveLinker } from '@/utils/conjugation';
 import { displayForm } from '@/utils/grammarNotes';
 
 interface WordHeadwordProps {
-  word: Pick<Word, 'word' | 'reading' | 'senses' | 'conjugation'>;
+  word: Pick<Word, 'word' | 'reading' | 'senses' | 'conjugation'> & Partial<Pick<Word, 'furigana'>>;
   fontSize?: number;
   style?: StyleProp<TextStyle>;
   /** Shrinks a long headword to fit its line instead of cutting it off (上がったりな). */
   fit?: boolean;
+  /** With its furigana, in Mincho, wrapping rather than shrinking (rows and the word page). */
+  ruby?: boolean;
 }
 
 /**
@@ -20,9 +25,31 @@ interface WordHeadwordProps {
  * い-adjectives with the い that conjugates in sage (高い). A の-adjective gets its の in the quiet
  * secondary colour (普通の): no accent, since it is a plain particle, not a trap.
  */
-export function WordHeadword({ word, fontSize = Type.xl, style, fit }: WordHeadwordProps) {
+export function WordHeadword({ word, fontSize = Type.xl, style, fit, ruby }: WordHeadwordProps) {
   const { colors } = useTheme();
   const text = displayForm(word);
+  if (ruby) {
+    // A word usually written in kana has no readings to put over it.
+    const segments = text === word.word && word.furigana?.length ? word.furigana : [{ text }];
+    const linker = adjectiveLinker(word.conjugation);
+    if ((word.conjugation === 'adj-i' || word.conjugation === 'adj-ix') && text.endsWith('い')) {
+      return (
+        <RubyText
+          segments={segments}
+          fontSize={fontSize}
+          highlightRange={{ start: text.length - 1, end: text.length }}
+          highlightColor={colors.sageText}
+        />
+      );
+    }
+    const drawn = <RubyWord segments={segments} conjugation={word.conjugation} fontSize={fontSize} />;
+    if (!linker) return drawn;
+    return (
+      <View accessible accessibilityLabel={`${text}, takes ${linker} before a noun`}>
+        {drawn}
+      </View>
+    );
+  }
   const base = [styles.text, { color: colors.text, fontSize }, style];
   const line = { numberOfLines: 1, adjustsFontSizeToFit: fit, minimumFontScale: fit ? 0.6 : undefined } as const;
   if (word.conjugation === 'adj-na') {

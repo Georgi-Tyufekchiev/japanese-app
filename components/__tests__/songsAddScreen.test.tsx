@@ -152,6 +152,13 @@ describe('Add a song: search', () => {
     expect(texts(root).filter((t) => t === 'Synced')).toHaveLength(1);
   });
 
+  it('tells versions apart by album and timing, and says which song is added already', async () => {
+    songs.listSongs.mockResolvedValue([song({ lrclibId: 10 })]);
+    const root = await searched([result({ album: '#TWICE' }), result({ id: 11, hasSynced: false })]);
+    expect(texts(root)).toEqual(expect.arrayContaining(['TWICE · #TWICE · 3:25', 'TWICE · 3:25', 'Not synced', 'Added', '2 results']));
+    expect(button(root, 'Candy Pop, TWICE · #TWICE · 3:25, Synced, Added')).toBeDefined();
+  });
+
   it('says so when nothing is found', async () => {
     const root = await searched([]);
     expect(texts(root)).toContain('Nothing found');

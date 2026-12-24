@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, Spacing, Type } from '@/constants/theme';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { StatsPageData } from '@/services/db/statsPage';
 import { STATS_MIN } from '@/services/db/statsPage';
@@ -23,21 +23,21 @@ export function StickingSection({ data }: { data: StatsPageData }) {
   const pending = stickingPending(data.sticking, STATS_MIN);
   return (
     <StatsSection title="Is it sticking?" info={INFO}>
-      {ready.map((row) => (
-        <Row key={row.kind} row={row} grow={grow} />
+      {ready.map((row, index) => (
+        <Row key={row.kind} row={row} grow={grow} last={index === ready.length - 1 && !pending} />
       ))}
       {pending && <Text style={[styles.pending, { color: colors.textSecondary }]}>{pending}</Text>}
     </StatsSection>
   );
 }
 
-function Row({ row, grow }: { row: StickingRow; grow: ReturnType<typeof useGrow> }) {
+function Row({ row, grow, last }: { row: StickingRow; grow: ReturnType<typeof useGrow>; last: boolean }) {
   const { colors } = useTheme();
   if (row.verdict === null) return null;
   const value = stickingValue(row);
   return (
     <View
-      style={styles.row}
+      style={[styles.row, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}
       accessible
       accessibilityLabel={`${row.name}: ${value.replace(' · ', ', ')}, ${VERDICT_WORDS[row.verdict].toLowerCase()}`}
     >
@@ -54,30 +54,29 @@ function Row({ row, grow }: { row: StickingRow; grow: ReturnType<typeof useGrow>
 const styles = StyleSheet.create({
   row: {
     gap: Spacing.xs,
-    paddingVertical: Spacing.xs,
+    paddingVertical: Spacing.ms,
   },
   head: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: Spacing.sm,
   },
   name: {
+    ...TextStyles.rowTitle,
     flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
   },
   value: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.rowDetail,
+    marginLeft: 'auto',
     fontVariant: ['tabular-nums'],
   },
   verdict: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.meta,
   },
   pending: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
+    paddingTop: Spacing.xs,
   },
 });

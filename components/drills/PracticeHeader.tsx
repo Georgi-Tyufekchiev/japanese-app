@@ -3,20 +3,21 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useReducedMotion } from '@/components/Motion';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /** How long the bar takes to grow after an item (docs/ui-standard-phone.md 9: bars 600–900). */
 const BAR_MS = 600;
 
 /**
- * The top of a practice session (docs/practice.md 4): ✕ (closes at once), a thin bar grown by `scaleX`, the count,
- * and under them the format's name, since the next item may be another kind. The bar jumps under Reduce Motion.
+ * The top of a practice session (docs/practice.md 4): ✕ (closes at once), the format's name centred (the next item
+ * may be another kind), the count, and under them a thin bar grown by `scaleX`. The bar jumps under Reduce Motion.
  */
 export function PracticeHeader({
   index,
   total,
   title,
+  count,
   onClose,
 }: {
   /** The item being asked, from 0. */
@@ -24,6 +25,8 @@ export function PracticeHeader({
   total: number;
   /** The format's name (Readings, Flashcards…). */
   title: string;
+  /** Said in place of "3 / 41" (a flashcard coming back says "Again"). */
+  count?: string;
   onClose: () => void;
 }) {
   const { colors } = useTheme();
@@ -47,73 +50,74 @@ export function PracticeHeader({
   }, [done, progress, reduced]);
 
   return (
-    <View style={styles.header}>
+    <View>
       <View style={styles.row}>
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Close"
-          style={({ pressed }) => [styles.close, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+          style={({ pressed }) => [styles.side, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
         >
-          <X color={colors.textSecondary} size={IconSize.lg} />
+          <X color={colors.text} size={IconSize.lg} />
         </Pressable>
-        <View
-          style={[styles.track, { backgroundColor: colors.border }]}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <Animated.View
-            style={[styles.fill, { backgroundColor: colors.amber, transform: [{ scaleX: progress }] }]}
-          />
-        </View>
-        <Text
-          style={[styles.count, { color: colors.textSecondary }]}
-          maxFontSizeMultiplier={MaxScale.label}
-          accessibilityLabel={`${index + 1} of ${total}`}
-        >
-          {index + 1} / {total}
+        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" maxFontSizeMultiplier={MaxScale.label}>
+          {title}
         </Text>
+        <View style={[styles.side, styles.end]}>
+          <Text
+            style={[styles.count, { color: colors.textSecondary }]}
+            maxFontSizeMultiplier={MaxScale.label}
+            accessibilityLabel={count ?? `${index + 1} of ${total}`}
+          >
+            {count ?? `${index + 1} / ${total}`}
+          </Text>
+        </View>
       </View>
-      <Text style={[styles.title, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
-        {title}
-      </Text>
+      <View
+        style={[styles.track, { backgroundColor: colors.border }]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Animated.View style={[styles.fill, { backgroundColor: colors.indigo, transform: [{ scaleX: progress }] }]} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    gap: 2,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
   },
-  close: {
-    minWidth: 44,
+  // Equal sides, so the name sits in the middle.
+  side: {
+    minWidth: 64,
     minHeight: 44,
     justifyContent: 'center',
   },
-  track: {
+  title: {
     flex: 1,
-    height: 2,
+    textAlign: 'center',
+    fontFamily: Fonts.latin,
+    fontSize: Type.button,
+    lineHeight: 22,
+    fontWeight: '600',
+  },
+  end: {
+    alignItems: 'flex-end',
+  },
+  count: {
+    ...TextStyles.rowDetail,
+    fontVariant: ['tabular-nums'],
+  },
+  track: {
+    height: 3,
     borderRadius: Radius.pill,
     overflow: 'hidden',
   },
   fill: {
     ...StyleSheet.absoluteFill,
     transformOrigin: 'left',
-  },
-  count: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
-  title: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
   },
 });

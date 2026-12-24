@@ -2,13 +2,13 @@ import { Copy } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import type { Tag } from '@/utils/breakdownTags';
 import { lineBreakdown, type Bit, type BlockPart, type LineBlock } from '@/utils/lineBreakdown';
 import { chainOf, MAX_LANES, type ChainCell } from '@/utils/lineChain';
 import type { SongPiece } from '@/utils/reelsFeed';
 
-import { R, Scrim } from './palette';
+import { R } from './palette';
 import { SHARED } from './shared';
 import { Sheet } from './Sheet';
 
@@ -185,16 +185,19 @@ export function BreakdownSheet({ pieces, text, translation, machine, credit, onG
           ))}
         </View>
         {translation && credit ? (
-          <Pressable
-            onPress={() => {
-              if (url) void Linking.openURL(url).catch(() => undefined);
-            }}
-            disabled={!url}
-            accessibilityRole={url ? 'link' : 'text'}
-            style={({ pressed }) => [styles.credit, pressed && SHARED.pressed]}
-          >
-            <Text style={styles.creditText}>{credit.label}</Text>
-          </Pressable>
+          url ? (
+            <Pressable
+              onPress={() => void Linking.openURL(url).catch(() => undefined)}
+              accessibilityRole="link"
+              style={({ pressed }) => [styles.credit, pressed && SHARED.pressed]}
+            >
+              <Text style={styles.creditText}>{credit.label}</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.credit}>
+              <Text style={styles.creditText}>{credit.label}</Text>
+            </View>
+          )
         ) : null}
       </ScrollView>
     </Sheet>
@@ -215,16 +218,14 @@ const styles = StyleSheet.create({
   },
   line: {
     flex: 1,
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    lineHeight: 26,
+    fontFamily: Fonts.kanji,
+    fontSize: Type.xl,
+    lineHeight: 32,
     color: R.text,
   },
   translation: {
     flex: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
     color: R.textSecondary,
   },
   blocks: {
@@ -255,10 +256,10 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingVertical: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Scrim.hairline,
+    borderTopColor: R.border,
   },
   left: {
-    width: '42%',
+    width: '46%',
   },
   right: {
     flex: 1,
@@ -278,7 +279,7 @@ const styles = StyleSheet.create({
     color: R.textSecondary,
   },
   phrase: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanji,
     fontSize: Type.lg,
     lineHeight: PHRASE_LINE,
     color: R.text,
@@ -290,9 +291,10 @@ const styles = StyleSheet.create({
     color: R.amberText,
   },
   english: {
-    fontFamily: Fonts.uiBold,
+    ...TextStyles.rowDetail,
     fontSize: Type.md,
     lineHeight: PHRASE_LINE,
+    fontWeight: '600',
     color: R.text,
   },
   tags: {
@@ -307,16 +309,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.sm,
-    backgroundColor: Scrim.hairline,
+    backgroundColor: R.indigoSoft,
   },
   tag: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.meta,
     color: R.textSecondary,
   },
   name: {
-    fontFamily: Fonts.uiBold,
+    fontWeight: '600',
     color: R.indigoText,
   },
   credit: {
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   creditText: {
-    fontFamily: Fonts.ui,
+    ...TextStyles.meta,
     fontSize: Type.xs,
     color: R.textSecondary,
   },

@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { AlbumCover } from '@/components/songs/AlbumCover';
+import { LEAD_WIDTH } from '@/components/songs/SongLead';
+import { IconSize, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { addSongs, BUSY_MESSAGE, type AddProgress, type AddReport } from '@/services/songBatch';
 import { itemsFromAlbums, trackState, type StarterList } from '@/utils/songStarter';
@@ -37,7 +39,10 @@ export function reportLines(report: AddReport): { done: string; problems: string
   return { done, problems };
 }
 
-/** The "Add albums" sheet (docs/songs.md 14): albums to tick, one button, then the songs go in one after another. */
+/**
+ * The "Add albums" sheet (docs/songs.md 14): albums to tick, each with its cover, artist, year and tracks, one button, then
+ * the songs go in one after another.
+ */
 export function StarterPanel({ list, addedLrclibIds, onChanged, onClose }: StarterPanelProps) {
   const { colors } = useTheme();
   const { height } = useWindowDimensions();
@@ -117,8 +122,10 @@ export function StarterPanel({ list, addedLrclibIds, onChanged, onClose }: Start
                   <Square color={checked ? colors.indigo : colors.textSecondary} size={IconSize.md} />
                   {checked ? <Check color={colors.indigo} size={IconSize.sm} strokeWidth={2} style={styles.tick} /> : null}
                 </View>
+                {/* the album's own art (an audio upload's picture); none known: the plain cover, never a drawn one */}
+                <AlbumCover videoId={album.tracks.find((t) => t.videoKind === 'audio' && t.videoId)?.videoId ?? null} side={LEAD_WIDTH} colors={colors} />
                 <View style={styles.albumText}>
-                  <Text style={[styles.albumTitle, { color: colors.text }]} numberOfLines={2}>
+                  <Text style={[styles.albumTitle, { color: colors.text }]}>
                     {album.title}
                   </Text>
                   <Text style={[styles.detail, { color: colors.textSecondary }]}>
@@ -130,7 +137,7 @@ export function StarterPanel({ list, addedLrclibIds, onChanged, onClose }: Start
                 const state = trackState(track, addedLrclibIds);
                 return (
                   <View key={`${album.title}:${track.n}:${track.title}`} style={styles.track}>
-                    <Text style={[styles.trackTitle, { color: state === 'new' ? colors.text : colors.textSecondary }]} numberOfLines={2}>
+                    <Text style={[styles.trackTitle, { color: state === 'new' ? colors.text : colors.textSecondary }]}>
                       {track.title}
                     </Text>
                     {state !== 'new' ? (
@@ -182,8 +189,8 @@ export function StarterPanel({ list, addedLrclibIds, onChanged, onClose }: Start
 const styles = StyleSheet.create({
   body: {
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.sm,
   },
   albums: {
     gap: Spacing.md,
@@ -194,8 +201,8 @@ const styles = StyleSheet.create({
   albumRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    minHeight: 44,
+    gap: Spacing.ms,
+    minHeight: 52,
   },
   box: {
     width: IconSize.md,
@@ -208,16 +215,13 @@ const styles = StyleSheet.create({
   },
   albumText: {
     flex: 1,
+    gap: 2,
   },
   albumTitle: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.rowTitle,
   },
   detail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.rowDetail,
     fontVariant: ['tabular-nums'],
   },
   track: {
@@ -225,16 +229,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.sm,
-    paddingLeft: IconSize.md + Spacing.md,
+    // under the album's name
+    paddingLeft: IconSize.md + Spacing.ms + LEAD_WIDTH + Spacing.ms,
     minHeight: 28,
   },
   off: {
     opacity: 0.4,
   },
   trackTitle: {
+    ...TextStyles.rowDetail,
     flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
   },
   progress: {
     flexDirection: 'row',
@@ -248,8 +252,6 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   resultText: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
   },
 });

@@ -79,7 +79,7 @@ them like the iPhone and iPad are (section 5).
 **What KanjiApp itself gains** (small, and useful without the reader too):
 
 - the **sentence card** on the breakdown screen (its code parts: deconstruction, forms in English, notes; breakdown.md 4)
-- **Merge a file** (Settings → Backup), next to Restore
+- **Merge a file** (Settings → Sync & backups), next to Restore
 - **saved lines** on word pages and flashcard backs, plus a Saved lines screen, each with its full sentence card
   (AI parts made on the PC)
 - a **home Wi-Fi listener** for the reader, in the existing sync module
@@ -651,7 +651,7 @@ CREATE INDEX idx_mined_sentences_word ON mined_sentences (word_id);
 
 ### 5.3 Stage A: files (built first)
 
-- **Merge a file** on both sides (Settings → Backup), next to Restore, which *replaces*. It saves a safety copy,
+- **Merge a file** on both sides (Settings → Sync & backups), next to Restore, which *replaces*. It saves a safety copy,
   then runs `mergeSnapshots(local, file)` and `mergeAndApply`, exactly as a sync does.
 - Onigi Reader: **Export for KanjiApp** downloads the snapshot. KanjiApp: the existing backup export, then Merge
   in the reader.
@@ -660,7 +660,7 @@ CREATE INDEX idx_mined_sentences_word ON mined_sentences (word_id);
 
 ### 5.4 Stage B: home Wi-Fi (built 2 November 2026)
 
-- **KanjiApp listens.** While the app is in front and Settings → Onigi Reader → Link is on, the installed app
+- **KanjiApp listens.** While the app is in front and Settings → Sync & backups → Link with Onigi Reader is on, the installed app
   listens for a WebSocket on port 8765 (`LinkListener.swift` in `modules/kanji-sync`, Network.framework, never over
   cellular). The Swift code only moves bytes, each message through a temporary file as Multipeer does; everything
   else is `services/link.ts`. The card shows the address to type ("192.168.1.23:8765").
@@ -1363,7 +1363,7 @@ messages from the phone, imported backup files, and the AI's answers.
 
 ### 10.4 The home Wi-Fi link
 
-- **The listener is off unless the link is turned on** (Settings → Onigi Reader on the phone), and it listens only
+- **The listener is off unless the link is turned on** (Settings → Sync & backups on the phone), and it listens only
   while KanjiApp is in front. The phone closes a connection from anything but a private address (`isPrivateAddress`),
   and the reader connects only to private IPv4 addresses and `.local` names (`isPrivateHost`).
 - **No pairing or encryption, by the learner's choice**: any device on the home network can read or change the

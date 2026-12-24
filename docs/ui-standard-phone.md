@@ -1,132 +1,90 @@
 # KanjiApp's interface standard (phone and iPad)
 
-These are the rules every session follows when it builds or changes a screen in `app/` or `components/`.
-CLAUDE.md's "UI standards" is the short form and wins where the two differ. This doc adds the detail,
-the reasons, and the list of places where the code doesn't follow it yet (section 13). The PC has its own standard:
-[ui-standard-pc.md](ui-standard-pc.md).
+The rules for every screen in `app/` and `components/`. CLAUDE.md's "UI" section is the short form and wins where the two
+differ. The plan that applies this standard screen by screen is [phone-ui-overhaul.md](phone-ui-overhaul.md); the
+approved look is `prototypes/phone/`. The PC has its own standard: [ui-standard-pc.md](ui-standard-pc.md).
 
-It draws on three review skills, `make-interfaces-feel-better`, `ui-ux-pro-max` and `unslop`, applied to this app.
-When one of them disagrees with this doc, this doc wins. Section 2 lists the parts of those skills that don't apply here.
+It draws on `make-interfaces-feel-better`, `ui-ux-pro-max` and `unslop`; where they disagree with this doc, this doc wins.
 
 ## 1. Direction
 
-- **Product**: a study desk for one learner of Japanese, taking lessons, who practises kanji, words and grammar every day on an iPhone and an iPad.
-- **Character**: calm, exact, a little warm. A teacher who doesn't raise their voice.
-- **World**: washi paper and sumi ink. Mincho kanji on a dashed practice grid, a seal pressed in red, the Tōkaidō prints of Tama's journey.
-- **Moments**: where the richness goes (section 11). The kanji being drawn, the seal at the end of a session, the journey's painted prints. Everything else stays quiet.
-- **Signature**: the seal. Vermilion is a miss, and also a pressed seal: the session `Stamp`, the `Hanko`, the journey's road bar. It is never praise, progress or decoration.
-
-The chrome is flat paper: background, surface and soft tints, with hairlines and no shadows. Colour carries meaning (CLAUDE.md lists what each accent means). On any screen you can say what the one accent is for.
+- **Product**: a study desk for one learner of Japanese who practises kanji, words and grammar every day.
+- **Character**: a well-made Japanese workbook: calm, exact, a little warm and lively. Not a generic app.
+- **Look**: a deep indigo page, periwinkle controls, warm off-white ink, Mincho Japanese. Flat: hierarchy comes from type,
+  space and one hairline between rows. No boxes round sections, no card in a card, no pills for plain facts, no tinted
+  rows, no coloured buttons by kind of study. No shadows, gradients, glows, blur or emoji.
+- **The Japanese** is the largest thing in its row, on its own line, with its English under it on the same left edge.
+- **Signature**: the seal. Vermilion is a miss, and also a pressed seal (`Stamp`, `Hanko`, the journey's road bar).
+  Never praise, progress or decoration.
+- **Dark mode is the design.** Light mode keeps working with the shared palette and the same components.
+- **Check**: if it could belong to any app, it isn't done; if it looks decorated, it isn't done either.
 
 ## 2. How to use this doc
 
-- **Before** a UI change, read the sections for what you touch. Before you write a new piece, look for a shared one (section 8).
-- **After**, go through the checklist (section 14) and run the checks in CLAUDE.md's "Verification".
-- **Gaps** (section 13): fix one when you are already changing that file. Don't sweep the codebase in an unrelated change. When you fix one, remove it from the list.
-- **Reviews**: when asked to review or polish a screen, use the three skills' review formats with this doc as the direction. Report against these rules, not against the skills' defaults.
-- **Parts of the skills that don't apply here**:
-  - `ui-ux-pro-max`: its icon library default (Phosphor). This app uses `lucide-react-native` only. Its design-system generator doesn't apply either: the direction is set. Material, Android and web-only rules (cursor, viewport, `srcset`) don't apply. Its 16 px body minimum doesn't apply: the learner picked `Type.md` 15 as body.
-  - `unslop`: landing-page heroes, generated scenes and the story video don't apply. Its token values don't apply: use `constants/theme.ts`.
-  - `make-interfaces-feel-better`: "shadows for elevation" doesn't apply, because the phone is flat. CSS-only rules map to React Native as follows:
-    - `tabular-nums` → `fontVariant: ['tabular-nums']`
-    - transitions → `Animated` with `useNativeDriver`
-    - `text-wrap` → no equivalent, so keep titles short instead
+Before a UI change read the sections you touch and look for a shared piece (section 8). After, go through the
+checklist (section 14) and CLAUDE.md's "Verification". Fix a known gap (section 13) when you are in that file, then
+delete its line. `lucide-react-native` is the only icon set.
 
 ## 3. Spacing and layout
 
-- **Scale**: `Spacing` xs 4, sm 8, md 16, lg 24, xl 40. Every padding, margin and gap comes from it.
-  - 12 is written `Spacing.sm + Spacing.xs` until a token exists (section 13).
-  - 2 is allowed as the micro-gap inside a title/detail stack (`gap: 2`).
-  - `StyleSheet.hairlineWidth` is the line.
-  - Other odd values (1, 3, 5, 6, 7, 10, 14) are not allowed. The exception is an optical nudge, which carries a comment saying what it centres.
-- **Screens**:
-  - `ScrollView` with `contentContainerStyle: { padding: Spacing.md, gap: Spacing.md, paddingBottom: Spacing.xl }` and `backgroundColor: colors.background`.
-  - Reading pages (Today, the kanji page, `WordPage`, the lesson page, a pattern page) put `gap: Spacing.xl` between their `Section`s.
-  - Tool pages (Settings, lists, breakdown, journey) use `Spacing.md`.
-  - A `Section`'s own gap is `Spacing.sm`.
-- **Grouping**: space inside a group is smaller than space between groups. A section title sits closer to its own rows than to the section above it.
-- **Same thing, same size**: all rows in one list share one height and one gap. Row heights:
-  - `ReviewRow` and settings rows: at least 44
-  - `QueueRow`: 56
-- **Alignment**: icons sit in one column (a fixed icon box), labels start on one line, and numbers align right.
-- **Floating bars**: a screen with a floating bar (selection bar, grid actions) pads its bottom by the bar's height plus `Spacing.xl`, computed from the bar, not a literal like 96 or 160.
-- **Safe areas**: tab and stack pages rely on the native header and tab bar. Full-screen modals (session, flashcards, drills, practice, sheet) use `useSafeAreaInsets`. Don't add `SafeAreaView`.
-- **Writing screens**: Reveal and Pass / Fail sit below the canvas, where the thumb is. The canvas is sized from the measured parts (`useCanvasFit`) so they stay on screen at large text.
-- **iPad**:
-  - The left column is `SideBar`, and the iPhone gets `NavDrawer` (docs/navigation-redesign.md 5).
-  - New reading pages keep running text to about 70 characters a line (a `maxWidth` on the text column).
-  - Tables and grids may use the full width.
-- **Lists**: more than about 50 items → `FlatList` / `SectionList`, never a long `ScrollView` of mapped rows.
+- **Scale**: `Spacing` xs 4, sm 8, ms 12, md 16, lg 24, xl 40. 2 inside a title/detail stack; `hairlineWidth` for lines.
+  Any other value is an optical nudge with a comment.
+- **Margins**: 16 (`md`) on both sides of every page and sheet. Root title, rows, tabs, fields and buttons share that edge.
+- **Grouping**: space inside a group is smaller than between groups. Sections are `xl` apart on reading pages, `lg` on
+  tool pages. Rows touch; their padding and hairline separate them.
+- **Heights**: rows at least 52 (`ListRow`, `SettingRow`), 72 where Japanese leads (`BilingualRow`); they grow with text.
+- **Headers**: root pages (Today, Lessons, Kanji, Words, Songs, Review, Stats) use `RootHeader` (`header: rootHeader`):
+  56 pt, bare menu button, title 28 left beside it, one `HeaderAction` at the right. Every deeper page keeps the native
+  header with `detailHeaderOptions` (17 semibold, indigo back, swipe back).
+- **Bottom actions**: a page's one action sits in `ActionBar` under the scroll view, not at the end of the content.
+- **Floating bars**: pad the content by the bar's computed height plus `xl`.
+- **Safe areas**: tab and stack pages rely on the headers and tab bar; full-screen pages use `useSafeAreaInsets`.
+  No `SafeAreaView`.
+- **Writing screens**: Reveal and Pass / Fail sit below the canvas; size it with `useCanvasFit`.
+- **iPad**: `SideBar` instead of the drawer. A page's scroll content spreads `ReadingColumn` (680 wide, centred), so running
+  text keeps to a comfortable line; grids, prints and the writing canvas may be wider.
+- **Lists** over about 50 items: `FlatList` / `SectionList`.
 
 ## 4. Colour and surfaces
 
-- **Source**: every colour comes from `useTheme().colors` or a helper in `constants/colors.ts` (`jlptColor`, `leitnerColor`, `withAlpha`, `accentFill`). No hex, `'white'` or `'black'` in `app/` or `components/`. The code has none today, so keep it that way.
-- **Layers**: background → surface → `*Soft` tint, with a hairline `colors.border`. No shadows, no `elevation`, no gradients, no glows, no blur as decoration. A dimmed backdrop behind a sheet is the only scrim.
-- **Text and fills**:
-  - **Text roles**: `text`, `textSecondary` and the `*Text` shades. Small coloured text always uses a `*Text` shade.
-  - **Solid fills**: always a `*Fill` token with its foreground (`accentFill`, `onSolid`, `onAccent`).
-  - **Exception**: raw accents on text are allowed only at 24 pt and up (`// large text`).
-- **One accent leads**: a screen's action takes the colour of its kind: writing indigo, flashcards sage, mixed review and guidance amber. Other controls on that screen are neutral or outline.
-- **Semantic colour is never the only signal**:
-  - A pass or a miss also has a word and a haptic.
-  - A JLPT colour has its N label, and a box colour has its `leitnerName`.
-- **Borders**:
-  - Hairline for structure.
-  - 1.5 only on outline buttons.
-  - 2 and up only on the seal (`Stamp`, `Hanko`) and `FeedbackBurst`.
-- **Images**: images and prints get `imageOutline(isDark)` (1 pt, black or white at 10%).
+- **Source**: `useTheme().colors` and the helpers from `@/constants/theme`. No hex, `'white'` or `'black'` in `app/` or
+  `components/`. The phone's dark palette is `constants/phoneColors.ts`; `constants/colors.ts` belongs to the PC reader
+  too.
+- **Surfaces**: page, `surface` (sheets, fields, tiles, real material such as a sheet of work), and `*Soft` tints for a
+  selected state or a second-level button. A dimmed `SCRIM` behind sheets and the drawer.
+- **Text**: `text`, `textSecondary`, and the `*Text` shades for any small coloured text (raw accents only at 24 pt and up,
+  `// large text`).
+- **Fills**: always a `*Fill` with its foreground (`accentFill`). In dark mode the fills are light and carry dark ink.
+  Text over a video or artwork stays light (`R.text`), whatever the theme.
+- **Meaning**: indigo for controls, audio and writing; sage pass; vermilion miss; amber guidance, backups and streak.
+  A kind of study doesn't recolour its buttons, rows or icons. Colour is never the only signal.
+- **Edges**: a hairline `border` for structure; a 1 pt `textSecondary` outline on inputs and answer choices (3:1), 2 pt
+  indigo when focused; 2 and up only on the seal and `FeedbackBurst`. Images get `imageOutline(isDark)`.
 
 ## 5. Type
 
-- **Families**:
-  - `Fonts.kanji` (Hiragino Mincho) for kanji and Japanese headwords.
-  - `Fonts.ui` (Hiragino Sans) for Japanese UI text.
-  - `Fonts.latin` (SF Pro) for English.
-  - Bold Japanese uses the W6 families (`Fonts.uiBold`, `Fonts.kanjiBold`), not `fontWeight`.
-- **Sizes**: `Type` only. xs 12 is the floor. Glyphs drawn at their own size carry `// kanji size` (`typeScaleGuard.test.ts`).
-- **Weights**: two weights, regular and 600, and hierarchy comes from size and colour first.
-  - `'300'` only for large numerals (`Type.xl` and up, as `QueueRow`'s counts).
-  - No `'700'` or `'800'`.
-- **Line height**: there is no token yet (section 13). Use about 1.4× for UI text and 1.5× for notes and paragraphs:
-
-  | Size | Line height |
-  |---|---|
-  | `Type.xs` | 16 |
-  | `Type.sm` | 18 |
-  | `Type.md` | 21 |
-  | `Type.lg` | 25 |
-  | `Type.xl` | 30 |
-  | `Type.xxl` | 36 |
-
-  Furigana goes through `RubyText`, which sets its own (1.3× the base, readings at half size).
-- **Case**: sentence case everywhere, titles included (`SECTION_TITLE_STYLE`). Uppercase only on tags and status labels, at `Type.xs`, 600, letter spacing 0.5–0.6.
-- **Tracking**: `letterSpacing` only on those tags and on spread-out big kanji. Never negative on small text.
-- **Numbers**: counts, timers, stats and anything that changes use `fontVariant: ['tabular-nums']`. A number tweens only through `AnimatedCount`.
-- **Dynamic Type**: body text is never capped. Labels in tight rows, chips and tabs cap at `MaxScale.label`, and large headings at `MaxScale.display`. Check a new screen at the largest size: nothing is cut off and nothing overlaps.
-- **Italic**: none.
+- **Roles**: use `TextStyles` (theme.ts): `rootTitle` 28, `title` 24, `sectionTitle` 16 semibold, `rowTitle` 16,
+  `rowDetail` 14, `meta` 13, `body` 16/24, `jpRow` 22 Mincho, `jpSentence` 22/36, `jpLead` 34, `numeral` 40 serif.
+  Colour is added where used.
+- **Sizes**: `Type` only (xs 12 is the floor). Glyphs at their own size carry `// kanji size`.
+- **Weights**: regular and 600.
+- **Families**: `Fonts.kanji` (Mincho) for Japanese content, `Fonts.latin` for English and controls, `Fonts.ui` for
+  Japanese interface text. English glosses and notes are never set in Mincho.
+- **Numbers**: tabular on counts; a number tweens only through `AnimatedCount`.
+- **Case**: sentence case. Uppercase only on status tags at 12.
+- **Dynamic Type**: body text is never capped; tight labels cap at `MaxScale.label`, big headings at
+  `MaxScale.display`. Never truncate Japanese, a reading, an answer or a primary meaning.
+- **Furigana**: `RubyText` for a line, `RubyNote` for mixed text.
 
 ## 6. Icons and glyphs
 
-- **Library**: `lucide-react-native` only.
-- **Stroke**:
-  - 1.5 everywhere, from `LucideProvider` in `app/_layout.tsx`.
-  - 2 inside `FilledButton`, beside its 600 label.
-  - The tab bar uses 1.5, and 2.25 when active.
-  - No other stroke values.
-- **Sizes**: `IconSize` only.
-  - `sm` 16 beside xs/sm text.
-  - `md` 20 in rows.
-  - `lg` 24 in headers and on its own.
-- **Colour**: an icon takes its text role (`textSecondary` in rows), its kind's accent, or indigo for header actions (gear, back). An icon never gets a colour of its own.
-- **Accessibility**: an icon beside a text label is decorative and hidden from VoiceOver. An icon-only button has an `accessibilityLabel`.
-- **Text glyphs allowed in UI strings**:
-  - `✦` as the amber tag marker and the AI-translation mark
-  - `·` as the separator, with spaces
-  - `→` in a label naming a direction ("English → Japanese")
-  - `…` for busy states
-
-  Not allowed: `✓`, `★`, `＋` in text. Use the `Check`, `Star` and `Plus` icons.
-- **No pictographic emoji** anywhere. Kaomoji only in Tama's phrases (`utils/encouragement.ts`).
+- **Stroke** 1.5 (from `LucideProvider`), 2 inside `FilledButton`, 2.25 on the active tab.
+- **Sizes**: `IconSize` sm 16, md 20 (rows), lg 24 (headers, tab-like controls).
+- **Colour**: the text role beside it (`textSecondary` in rows), indigo for header actions.
+- **Tabs** (and the same in the panel): Today `Sun`, Lessons `BookOpen`, Kanji `Notebook`, Words `Search`, Songs `Music`,
+  Review `RotateCcw`, Stats `ChartNoAxesColumn`.
+- An icon beside a label is hidden from VoiceOver; an icon-only button has a label.
+- **Text glyphs allowed**: `✦` (AI mark), `·`, `→` for a direction, `…` for busy. No `✓`, `★`, `＋`; no emoji.
 
 ## 7. Copy
 
@@ -164,26 +122,18 @@ The chrome is flat paper: background, surface and soft tints, with hairlines and
 
 ## 8. Controls, touch and feedback
 
-- **Use the shared pieces**:
-  - `FilledButton` (filled or outline, regular or small)
-  - `SettingRow` (its `info` prop adds the `?`)
-  - `InfoButton` (the `?` behind which how-it-works text goes)
-  - `Section` (reading sections, no box)
-  - `Card` (only for something you tap)
-  - `SectionTitle`
-  - `SheetTitle`
-  - `BottomSheet` and its wrappers (`OptionSheet`, `FilterSheet`, `PracticeCountSheet`)
-  - `ReviewSheet` (`components/review/`)
-  - `QueueRow` / `ReviewRow` (`components/review/`)
-  - `Stepper`, `SearchField`, `AudioButton`
-
-  A new kind of control needs a reason it can't be one of these.
-- **One filled primary per screen**: everything else is outline, small or a row. The grading set under the canvas (Reveal, Pass, Slip, Fail) counts as one control.
-- **Sheets**:
-  - `OptionSheet` / `BottomSheet` for choosing.
-  - `ReviewSheet` for reading or a short form.
-  - The native formSheet for the word page.
-  - Anything that starts something navigates from the sheet's `onDismiss`, never while it is open.
+- **Shared pieces** (extend one narrowly rather than restyle it):
+  - `FilledButton`: the one primary (indigo, 52 high). `variant="outline"` is the soft second-level button, `"plain"` a
+    text link, `size="small"` 44. `tone` `pass` / `miss` / `guide` only for grading.
+  - `SegmentedControl` (text tabs with an underline), `SearchField`, `Stepper`, `FilterChip`.
+  - `ListRow`, `BilingualRow`, `SettingRow` (`info`, `divider`), `Section` + `SectionTitle`, `Card` (only for a tappable
+    or real surface).
+  - `ActionBar`, `StateView` (`LoadingView`, `EmptyView`, `ErrorView`).
+  - `BottomSheet` and its wrappers, `SheetTitle`, `ReviewSheet`, `InfoButton`, `AudioButton`.
+  - `PracticeHeader` (close, name, count, progress) and `DrillSummary` for every practice.
+- **One filled primary per screen**; the grading set under the canvas counts as one.
+- **Sheets**: `OptionSheet` / `BottomSheet` to choose, `ReviewSheet` to read or fill a short form, the native formSheet
+  for the word page. Anything that starts something navigates from the sheet's `onDismiss`.
 - **Touch targets**:
   - At least 44 × 44, by `minHeight` / `minWidth` or by `hitSlop`.
   - At least 8 between neighbouring targets.
@@ -193,7 +143,7 @@ The chrome is flat paper: background, surface and soft tints, with hairlines and
   - `PRESSED_OPACITY` (0.7) for rows and icon buttons.
   - No other opacity literals.
 - **Disabled**: a disabled control has `accessibilityState={{ disabled: true }}`, no action, and reduced opacity. `FilledButton` already does this.
-- **Destructive actions** confirm through `Alert` with the `'destructive'` style. Vermilion is never a button colour.
+- **Destructive actions** confirm through `Alert` with the `'destructive'` style. A vermilion button only ever grades (`tone="miss"`), never deletes.
 - **Haptics** (`void Haptics.x()`):
   - `selectionAsync` for a choice (sheet option, stepper, chip, toggle).
   - `notificationAsync` for a graded result (Success for a pass, Warning / Error for a miss) and for a save.
@@ -211,6 +161,7 @@ The chrome is flat paper: background, surface and soft tints, with hairlines and
   | Press | spring, bounciness 0; snap-back 150 |
   | Sheet | open 280, close 200, out-cubic (the exit is shorter) |
   | Drawer and sidebar | 260 |
+  | A selection change (tab, choice) | 150–220, or none |
   | Entrance (`FadeIn`) | 420, rising 14 |
   | Rings, bars and counts | 600–900 |
   | `FeedbackBurst` | 650 |
@@ -245,58 +196,33 @@ The chrome is flat paper: background, surface and soft tints, with hairlines and
 
 ## 12. What the tests guard
 
-- **Guarded today**:
-  - `utils/__tests__/typeScaleGuard.test.ts`: a `fontSize` literal under 44 that isn't a `Type` value fails (escape: `// kanji size`).
-  - `utils/__tests__/textColorGuard.test.ts`: `color: colors.indigo|sage|vermilion|amber` or `jlptColor(` / `leitnerColor(` as text colour fails (escape: `// large text`, 24 pt and up). Icon `color={…}` props are not checked.
-  - `utils/__tests__/colorContrast.test.ts`: every `*Text` shade, fill pair and JLPT / Leitner shade at 4.5:1 in both themes.
-  - `utils/__tests__/routes.test.ts`: no links to moved routes.
-  - `eslint.config.js`: no React, React Native or Expo in shared code.
-- **Not guarded**: spacing, radius, weight, line height, icon size, uppercase, exclamation marks, accessibility labels. Those are on you and the checklist.
+- `typeScaleGuard.test.ts`: no stray `fontSize` under 44.
+- `textColorGuard.test.ts`: no raw accent or JLPT / status colour as small text.
+- `colorContrast.test.ts` (shared palette) and `phoneColors.test.ts` (the phone's dark): text, fills, JLPT and status
+  shades at 4.5:1, outlines at 3:1. A new colour pair gets a line there.
+- `components/__tests__/designSystem.test.tsx`: root header, button tones, tabs.
+- `routes.test.ts`: no links to moved routes. `eslint.config.js`: no React in shared code.
+- Not guarded: spacing, radius, weight, line height, icon size, copy, accessibility labels.
 
 ## 13. Known gaps
 
-Fix these when you are already in the file (section 2), then delete the line.
-
-- **Missing tokens** in `constants/theme.ts`:
-  - a 12 spacing step (the PC has `--space-ms`; the phone writes `Spacing.sm + 2`, `+ 4`, `md - 2` about 80 times)
-  - line heights
-  - weights
-  - motion durations and easing
-  - a scrim colour (`rgba(0,0,0,0.4)` in `components/BottomSheet.tsx` and `components/navigation/NavDrawer.tsx`)
-- **`FilledButton`**: `paddingVertical: 14` is off the scale.
-- **Weights and radii**:
-  - `fontWeight` `'700'` (13 uses) and `'800'` (2).
-  - Raw radii 2, 3, 4, 6, 9, 20 and 44 (for example `components/KanjiGridCard.tsx`, `components/LeitnerBadge.tsx`, `components/WordBadges.tsx`, `components/Celebrate.tsx`). The `Stamp` and `Hanko` circles are fine.
-- **Odd spacing**: padding, margin and gap values of 1, 3, 5, 6, 7, 10 and 14. The worst files are:
-  - `app/(tabs)/kanji/[literal].tsx`
-  - `components/WordPage.tsx`
-  - `app/(tabs)/words/breakdown.tsx`
-- **Section gaps** off the rule in section 3: My words (`sm`), Saved lines (`xs`), a pattern page (`lg`, `Spacing.md + 4`).
-- **Targets under 44** with no `hitSlop`:
-  - `minHeight` 36–40 in `compare.tsx`, `words/index.tsx`, `journey/index.tsx`, `practice/[literal].tsx`, `StrokePlayer.tsx`
-  - `ListSearchResults.tsx` 32
-  - the 26–28 wide row badges in the drills
-- **Press opacity**: a literal 0.5 in `app/(tabs)/kanji/[literal].tsx` and `app/(tabs)/words/breakdown.tsx`.
-- **Glyphs in text**: `✓` (`WordListRow.tsx`), `＋` ("＋ New list…").
-- **`components/KanjiGridCard.tsx`**: icon size 12 and stroke 3.
-- **Empty states**: no shared empty-state piece. Each screen has its own `styles.empty`, and a shared one would hold the rule in section 7.
-- **Too much text** (section 7, "Say less"): the pass of November 2026 covered every screen. Left as they are: the journey's story text (`app/journey/index.tsx`, the postcards) and the grammar content of the Lessons pages. New text follows section 7.
-- **iPad**: reading pages have no text measure.
+- **Radii**: some raw values remain.
+- **Odd spacing** values remain (`kanji/[literal].tsx`, `WordPage.tsx`, `words/breakdown.tsx`).
+- **Colour alone**: the Kanji grid's progress dot (VoiceOver names the stage).
+- **Motion** has no duration tokens.
+- **iPad**: the Kanji grid, a list's own page and the gap game run the full width by design; judge them on a real iPad.
 
 ## 14. Checklist
 
-- [ ] Every padding, margin and gap is a `Spacing` value (or 2, or a commented nudge). Equal things have equal sizes.
-- [ ] Icons, labels and numbers each sit in one aligned column.
-- [ ] Colours only from `colors` and the helpers. Small coloured text is a `*Text` shade, fills are `*Fill` + foreground.
-- [ ] One accent leads, and it means the screen's kind. Vermilion is only a miss or the seal.
-- [ ] No shadows, gradients, glows or emoji.
-- [ ] `Type` sizes and two weights. Line height about 1.4× (1.5× for paragraphs), tabular numbers on counts.
-- [ ] Sentence case. No `!` and no trailing periods on short strings. The learner's words.
-- [ ] Say less: labels 1–3 words, notes one line, empty states one sentence, no intros. How it works sits behind a `?`.
-- [ ] One filled primary. The shared pieces are reused, not restyled.
-- [ ] Targets at least 44 and at least 8 apart. Press feedback is the squish or `PRESSED_OPACITY`. Haptics follow section 8.
-- [ ] Motion only through `Motion.tsx`, transform and opacity, and the screen works with Reduce Motion on.
-- [ ] Roles, labels and states on every control. VoiceOver order matches the screen.
-- [ ] Checked in light and dark, at the largest text size, on an iPhone width and on iPad.
-- [ ] At most one moment, and the chrome around it stays quiet.
+- [ ] Spacing, sizes and radii are tokens; one 16 pt edge; equal things look equal.
+- [ ] The right header for the page; tabs, rows and buttons are the shared ones.
+- [ ] No boxes round sections, no tinted rows, no colour without a meaning; vermilion is only a miss or the seal.
+- [ ] Japanese largest, on its own line, never truncated; furigana where there is a reading.
+- [ ] Colours from the theme; small coloured text is `*Text`, fills carry their foreground.
+- [ ] `TextStyles` / `Type`, two weights, tabular counts.
+- [ ] Sentence case, the learner's words, labels 1–3 words, no intros.
+- [ ] One filled primary. Targets at least 44, 8 apart. Haptics as in section 8.
+- [ ] Motion only through `Motion.tsx`; works with Reduce Motion.
+- [ ] Roles, labels and states on every control; VoiceOver order matches the screen.
+- [ ] Looked at 390 and 320 wide, at a large text size, and iPad where the layout is shared; light still works.
 - [ ] `npm test`, `npm run typecheck`, `npx expo lint --max-warnings 0`.

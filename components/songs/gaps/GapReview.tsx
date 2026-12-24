@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { SquishPressable } from '@/components/Motion';
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { FilledButton } from '@/components/FilledButton';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { playHit, playMiss } from '@/services/sfx';
 import { shortGlossMax } from '@/utils/gapGame';
 import { asSung } from '@/utils/lineBreakdown';
@@ -19,7 +19,7 @@ import {
 } from '@/utils/gapRound';
 
 import { Choices, type Reveal } from './GapChoices';
-import { Game, R } from './palette';
+import { R } from './palette';
 
 interface ReviewProps {
   round: RoundState;
@@ -83,20 +83,15 @@ export function GapReview({ round, onStep, translation = null }: ReviewProps) {
         {clue}
       </Text>
       {lineText ? (
-        <Text style={styles.line} maxFontSizeMultiplier={1.3}>
+        <Text style={styles.line}>
           {lineText}
         </Text>
       ) : null}
       <Choices choices={review.choices} reveal={reveal} onPick={pick} />
       <View style={styles.actions}>
-        {picked !== null ? (
-          <SquishPressable onPress={() => onStep(reviewNext(round))} accessibilityRole="button" style={styles.next}>
-            <Text style={styles.nextLabel}>Next</Text>
-          </SquishPressable>
-        ) : null}
-        <Pressable onPress={() => onStep(skipReview(round))} accessibilityRole="button" style={({ pressed }) => [styles.skip, pressed && styles.pressed]}>
-          <Text style={styles.skipLabel}>Skip review</Text>
-        </Pressable>
+        {/* Next's room is kept, so the choices do not move when it appears */}
+        <View style={styles.nextSlot}>{picked !== null ? <FilledButton label="Next" onPress={() => onStep(reviewNext(round))} /> : null}</View>
+        <FilledButton label="Skip review" variant="plain" size="small" onPress={() => onStep(skipReview(round))} />
       </View>
     </ScrollView>
   );
@@ -114,66 +109,31 @@ const styles = StyleSheet.create({
   head: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    justifyContent: 'center',
-    gap: Spacing.sm,
+    justifyContent: 'space-between',
   },
   title: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.textSecondary,
+    ...TextStyles.sectionTitle,
+    color: R.text,
   },
   count: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    ...TextStyles.rowDetail,
     color: R.textSecondary,
     fontVariant: ['tabular-nums'],
   },
   clue: {
+    ...TextStyles.title,
     textAlign: 'center',
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xxl,
-    lineHeight: Math.round(Type.xxl * 1.3),
-    color: R.amberText,
+    color: R.text,
   },
   line: {
+    ...TextStyles.body,
     textAlign: 'center',
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
     color: R.textSecondary,
   },
   actions: {
-    minHeight: 96,
-    alignItems: 'center',
     gap: Spacing.sm,
   },
-  next: {
-    alignSelf: 'stretch',
+  nextSlot: {
     minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Game.choiceBorder,
-    backgroundColor: Game.choice,
-  },
-  nextLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    color: R.text,
-  },
-  skip: {
-    minHeight: 44,
-    paddingHorizontal: Spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  skipLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.textSecondary,
-  },
-  pressed: {
-    opacity: PRESSED_OPACITY,
   },
 });

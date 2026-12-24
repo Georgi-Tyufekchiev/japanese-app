@@ -284,24 +284,23 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
         topInset={embedded ? 0 : insets.top}
         bottomInset={embedded ? 0 : insets.bottom}
       />
-      {sheet ? (
-        <GapSettingsSheet
-          wait={settings.wait}
-          furigana={settings.furigana}
-          sound={settings.sound}
-          volume={settings.volume}
-          onWait={settings.setWait}
-          onFurigana={settings.setFurigana}
-          onSound={settings.setSound}
-          onVolume={settings.setVolume}
-          onTiming={null}
-          moreGaps={level === 'all'}
-          onMoreGaps={(on) => pickLevel(on ? 'all' : 'one')}
-          onClose={() => setSheet(false)}
-          bottomInset={insets.bottom}
-          reduceMotion={reduceMotion}
-        />
-      ) : null}
+      <GapSettingsSheet
+        themed={{ visible: sheet }}
+        wait={settings.wait}
+        furigana={settings.furigana}
+        sound={settings.sound}
+        volume={settings.volume}
+        onWait={settings.setWait}
+        onFurigana={settings.setFurigana}
+        onSound={settings.setSound}
+        onVolume={settings.setVolume}
+        onTiming={null}
+        moreGaps={level === 'all'}
+        onMoreGaps={(on) => pickLevel(on ? 'all' : 'one')}
+        onClose={() => setSheet(false)}
+        bottomInset={insets.bottom}
+        reduceMotion={reduceMotion}
+      />
     </View>
   );
 }

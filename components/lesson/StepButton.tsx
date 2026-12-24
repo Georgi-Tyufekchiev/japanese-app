@@ -4,7 +4,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { IconSize, PRESSED_OPACITY, Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
-/** The ‹ › beside a lesson's title (the Lessons hub and the lesson page): step to the previous or next lesson. */
+/** The ‹ › of the lesson chooser: step to the previous or next lesson. */
 export function StepButton({
   direction,
   disabled,

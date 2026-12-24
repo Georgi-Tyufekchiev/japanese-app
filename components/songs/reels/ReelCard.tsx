@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 
-import { Fonts, Spacing, Type } from '@/constants/theme';
+import { Fonts, Spacing, TextStyles, Type } from '@/constants/theme';
 import { clipFrame, type FootageClip } from '@/utils/footage';
 import { knowledgeOf, type FeedCard, type Knowledge, type LineCard, type SongPiece } from '@/utils/reelsFeed';
 import type { Cue } from '@/utils/reelsCues';
@@ -139,6 +139,9 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
   const lift = useLift(panelHeight > 0, reduceMotion);
   // The words stop just over the panel, and never go up under the top row.
   const up = Math.max(0, Math.min(panelHeight - captionHeight - bottomInset, bodyTop - topInset - HEADER_HEIGHT));
+  // The shade begins with the first of the words: the line's top, or the rail beside it where that stands higher.
+  const railTop = height - bottomInset - Spacing.md - RAIL_HEIGHT;
+  const foot = Math.min(bodyTop > 0 ? bodyTop : height, railTop) / height;
   const rise = lift.interpolate({ inputRange: [0, 1], outputRange: [0, -up] });
   const shrink = lift.interpolate({ inputRange: [0, 1], outputRange: [1, Math.max(0.3, (side - up) / Math.max(1, side))] });
   const onAction = (event: AccessibilityActionEvent) => {
@@ -157,7 +160,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
   // neighbouring cards (the next card's letterbox covered the bottom third of this one). QuizCards does the same.
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
-      <Backdrop song={song} clip={clip} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} shade="foot" shadeLift={rise} onPress={props.onBackgroundPress} />
+      <Backdrop song={song} clip={clip} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} words={{ foot }} shadeLift={rise} onPress={props.onBackgroundPress} />
       {mark && !cover ? <PlayMark at={band} /> : null}
       <View style={[styles.column, { paddingTop: topInset + HEADER_HEIGHT, paddingBottom: bottomInset + Spacing.md }]} pointerEvents="box-none">
         <View style={styles.slot} onLayout={onSlot} pointerEvents="box-none">
@@ -190,7 +193,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
           {answer ? (
             <View style={styles.answer}>
               <Text style={styles.answerText} maxFontSizeMultiplier={1.3}>
-                {answer.surface}  {glossLabel(answer.gloss)}
+                <Text style={styles.answerWord}>{answer.surface}</Text>  {glossLabel(answer.gloss)}
               </Text>
             </View>
           ) : null}
@@ -287,7 +290,7 @@ const styles = StyleSheet.create({
   played: {
     flex: 1,
     transformOrigin: 'left',
-    backgroundColor: R.text,
+    backgroundColor: R.indigo,
   },
   toneVoice: {
     color: R.textSecondary,
@@ -300,9 +303,7 @@ const styles = StyleSheet.create({
   },
   translation: {
     marginTop: Spacing.sm,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
     color: TRANSLATION_TEXT,
     ...TEXT_SHADOW,
   },
@@ -318,10 +319,12 @@ const styles = StyleSheet.create({
   },
   answerText: {
     flexShrink: 1,
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
     color: R.text,
     ...TEXT_SHADOW,
+  },
+  answerWord: {
+    fontFamily: Fonts.kanjiBold,
+    fontSize: Type.lg,
   },
 });

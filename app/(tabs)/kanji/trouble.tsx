@@ -1,97 +1,143 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import { Pencil } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ActionBar } from '@/components/ActionBar';
+import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
-import { KANJI_GRID_COLUMNS, KanjiGridCard } from '@/components/KanjiGridCard';
-import { Fonts, Spacing, Type } from '@/constants/theme';
+import { ListRow } from '@/components/ListRow';
+import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getTroubleKanji } from '@/services/db';
-import { leitnerName, TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type KanjiSummary, type TroubleKanji } from '@/types/kanji';
+import { leitnerName, TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type TroubleKanji } from '@/types/kanji';
 
-/** Kanji missed often and still in an early box ("leeches"), most missed first. */
+/** Kanji missed often and still in an early box ("leeches"), most missed first, each with why it is here. */
 export default function TroubleKanjiScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [kanji, setKanji] = useState<TroubleKanji[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // Bumped by Retry, which reads again.
+  const [attempt, setAttempt] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
+      void attempt;
       let active = true;
       getTroubleKanji()
         .then((rows) => {
-          if (active) setKanji(rows);
+          if (!active) return;
+          setKanji(rows);
+          setError(null);
         })
-        .catch((e: unknown) => Alert.alert('Could not load', e instanceof Error ? e.message : String(e)));
+        .catch((e: unknown) => {
+          if (active) setError(e instanceof Error ? e.message : String(e));
+        });
       return () => {
         active = false;
       };
-    }, []),
+    }, [attempt]),
   );
 
-  const openKanji = useCallback(
-    (k: KanjiSummary) => router.push({ pathname: '/kanji/[literal]', params: { literal: k.literal } }),
-    [router],
-  );
+  const practise = (literal: string) => router.push({ pathname: '/practice/[literal]', params: { literal } });
 
-  if (!kanji) {
+  if (error) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.indigo} />
-      </View>
+      <ErrorView
+        text={error}
+        onRetry={() => {
+          setError(null);
+          setAttempt((n) => n + 1);
+        }}
+      />
     );
   }
+  if (!kanji) return <LoadingView />;
+  if (kanji.length === 0) return <EmptyView text="No tricky kanji right now." />;
 
   return (
-    <FlatList
-      style={{ backgroundColor: colors.background }}
-      data={kanji}
-      keyExtractor={(item) => String(item.id)}
-      numColumns={KANJI_GRID_COLUMNS}
-      renderItem={({ item }) => <KanjiGridCard kanji={item} onPress={openKanji} />}
-      contentContainerStyle={styles.grid}
-      ListHeaderComponent={
-        <View style={styles.hintRow}>
-          <Text style={[styles.hint, { color: colors.textSecondary }]}>Kanji you keep missing</Text>
-          <InfoButton
-            title="Tricky kanji"
-            text={`Missed ${TROUBLE_MIN_MISSES} or more times while still in ${leitnerName(1)} or ${leitnerName(TROUBLE_MAX_BOX)}. Open one to compare it with its lookalikes or add a mnemonic.`}
-          />
-        </View>
-      }
-      ListEmptyComponent={
-        <Text style={[styles.empty, { color: colors.textSecondary }]}>No tricky kanji right now</Text>
-      }
-    />
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <FlatList
+        data={kanji}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={styles.content}
+        ListHeaderComponent={
+          <View style={styles.hintRow}>
+            <Text style={[styles.hint, { color: colors.textSecondary }]}>Kanji you keep missing</Text>
+            <InfoButton
+              title="Tricky kanji"
+              text={`Missed ${TROUBLE_MIN_MISSES} or more times while still in ${leitnerName(1)} or ${leitnerName(TROUBLE_MAX_BOX)}. Open one to compare it with its lookalikes or add a mnemonic.`}
+            />
+          </View>
+        }
+        renderItem={({ item, index }) => {
+          const meaning = item.meanings[0] ?? '';
+          const why = `Missed ${item.misses} times · ${leitnerName(item.leitnerBox)}`;
+          return (
+            <ListRow
+              title={meaning}
+              detail={why}
+              accessibilityLabel={`${item.literal}, ${meaning}, ${why}`}
+              leading={
+                <Text style={[styles.literal, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+                  {item.literal}
+                </Text>
+              }
+              accessory={
+                <Pressable
+                  onPress={() => practise(item.literal)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Practise ${item.literal}`}
+                  style={({ pressed }) => [styles.practise, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                >
+                  <Pencil color={colors.indigo} size={IconSize.md} />
+                </Pressable>
+              }
+              onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: item.literal } })}
+              last={index === kanji.length - 1}
+            />
+          );
+        }}
+      />
+      {/* The most missed first. */}
+      <ActionBar safeArea={false}>
+        <FilledButton label={`Practise ${kanji[0].literal}`} icon={Pencil} onPress={() => practise(kanji[0].literal)} />
+      </ActionBar>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: {
+  page: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  grid: {
-    padding: Spacing.md - Spacing.xs,
-    paddingBottom: Spacing.xl,
+  content: {
+    ...ReadingColumn,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.lg,
   },
   hintRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.xs,
-    paddingBottom: Spacing.sm,
+    gap: Spacing.sm,
+    minHeight: 44,
   },
   hint: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.rowDetail,
   },
-  empty: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+  literal: {
+    fontFamily: Fonts.kanji,
+    fontSize: Type.display,
+    lineHeight: 52,
+    minWidth: 44,
     textAlign: 'center',
-    padding: Spacing.lg,
+  },
+  practise: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

@@ -11,8 +11,8 @@ import { speakJapanese } from '@/utils/speech';
 
 import type { DiagramProps } from './types';
 
-/** The width of the particle column, as Giving & receiving's verb column. */
-const PARTICLE_WIDTH = 84;
+/** The width of the particle column. */
+const PARTICLE_WIDTH = 100;
 const PARTICLE_WIDTH_COMPACT = 72;
 const MARK_WIDTH = 56;
 const MARK_WIDTH_COMPACT = 44;
@@ -63,7 +63,7 @@ export function PlacesDiagram({ id, highlight, compact }: DiagramProps) {
   const markWidth = compact ? MARK_WIDTH_COMPACT : MARK_WIDTH;
   return (
     <View style={compact ? styles.listCompact : styles.list}>
-      {rows.map((row) => {
+      {rows.map((row, index) => {
         const marked = highlight !== undefined && row.patternId === highlight;
         const quiet = highlight !== undefined && !marked;
         return (
@@ -75,22 +75,19 @@ export function PlacesDiagram({ id, highlight, compact }: DiagramProps) {
             }}
             accessibilityRole="button"
             accessibilityLabel={`${row.particle}, ${row.label}: ${stripRuby(row.phrase)}`}
-            style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            style={({ pressed }) => [
+              styles.row,
+              index < rows.length - 1 && [styles.line, { borderBottomColor: colors.border }],
+              { opacity: pressed ? PRESSED_OPACITY : 1 },
+            ]}
           >
             <View style={{ width: compact ? PARTICLE_WIDTH_COMPACT : PARTICLE_WIDTH }}>
               <Text style={[compact ? styles.particleCompact : styles.particle, { color: marked ? colors.indigoText : colors.text }]}>{row.particle}</Text>
               <Text style={[styles.label, { color: colors.textSecondary }]}>{row.label}</Text>
             </View>
             <Mark mark={row.mark} color={quiet ? colors.textSecondary : colors.indigo} soft={quiet ? colors.surface : colors.indigoSoft} width={markWidth} />
-            <View
-              style={[
-                styles.chip,
-                marked
-                  ? { backgroundColor: colors.indigoSoft }
-                  : { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth },
-              ]}
-            >
-              <RubyText text={row.phrase} fontSize={compact ? Type.sm : Type.md} />
+            <View style={[styles.chip, marked && { backgroundColor: colors.indigoSoft }]}>
+              <RubyText text={row.phrase} fontSize={compact ? Type.md : Type.lg} />
             </View>
           </Pressable>
         );
@@ -110,14 +107,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    minHeight: 44,
+    minHeight: 52,
+    paddingVertical: Spacing.xs,
+  },
+  line: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   particle: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.kanji,
     fontSize: Type.lg,
   },
   particleCompact: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.kanji,
     fontSize: Type.md,
   },
   label: {

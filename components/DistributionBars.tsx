@@ -14,8 +14,8 @@ export interface DistributionItem {
 }
 
 /**
- * Horizontal bars that grow in when shown: labels and values in text colors, a recessive track so
- * empty categories still read as zero.
+ * Horizontal bars that grow in when shown: flat indigo (a quantity) unless an item has its own colour, labels and
+ * values in text colours, a recessive track so empty categories still read as zero.
  */
 export function DistributionBars({ items, labelWidth = 56 }: { items: DistributionItem[]; labelWidth?: number }) {
   const { colors } = useTheme();
@@ -78,12 +78,10 @@ const styles = StyleSheet.create({
   track: {
     flex: 1,
     height: 8,
-    borderRadius: 4,
     overflow: 'hidden',
   },
   bar: {
     height: '100%',
-    borderRadius: 4,
     transformOrigin: 'left',
   },
   value: {

@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { accentFill, Fonts, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type, withAlpha } from '@/constants/theme';
+import { Fonts, MaxScale, PRESSED_OPACITY, Spacing, Type, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface Segment<K extends string> {
@@ -16,12 +16,13 @@ interface SegmentedControlProps<K extends string> {
   /** Names the group for VoiceOver ("Lesson parts"). */
   accessibilityLabel: string;
   style?: StyleProp<ViewStyle>;
+  /** The colours of a screen that is always dark; the phone's theme when omitted. */
+  colors?: ThemeColors;
 }
 
 /**
- * One of a few parts of a page, side by side in `FilterChip`'s look (tinted when off, the indigo fill when on), each
- * an equal share of the row. A new control because a page with four parts (the lesson page) is not a filter or a
- * sheet choice: docs/ui-standard-phone.md 8 ("a new kind of control needs a reason"). A tap gives the selection haptic.
+ * The parts of a page as text tabs on one hairline, spread across the width, with a 2 pt indigo underline under the
+ * one showing (its label semibold too, so it is not told apart by colour alone). A tap gives the selection haptic.
  */
 export function SegmentedControl<K extends string>({
   segments,
@@ -29,11 +30,16 @@ export function SegmentedControl<K extends string>({
   onSelect,
   accessibilityLabel,
   style,
+  colors: own,
 }: SegmentedControlProps<K>) {
-  const { colors } = useTheme();
-  const on = accentFill(colors, 'indigo');
+  const theme = useTheme();
+  const colors = own ?? theme.colors;
   return (
-    <View style={[styles.row, style]} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+    <View
+      style={[styles.row, { borderBottomColor: colors.border }, style]}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}
+    >
       {segments.map(({ key, label }) => {
         const checked = key === selected;
         return (
@@ -47,25 +53,31 @@ export function SegmentedControl<K extends string>({
             accessibilityRole="radio"
             accessibilityLabel={label}
             accessibilityState={{ checked }}
-            style={({ pressed }) => [
-              styles.segment,
-              {
-                backgroundColor: checked ? on.fill : withAlpha(colors.indigo, 0.1),
-                borderColor: checked ? on.fill : withAlpha(colors.indigo, 0.3),
-                opacity: pressed && !checked ? PRESSED_OPACITY : 1,
-              },
-            ]}
+            style={({ pressed }) => [styles.segment, { opacity: pressed && !checked ? PRESSED_OPACITY : 1 }]}
           >
-            <Text
-              style={[styles.label, { color: checked ? on.foreground : colors.text }]}
-              numberOfLines={1}
-              // Four to a phone's width: at the largest text sizes a label shrinks a little rather than cut off.
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              maxFontSizeMultiplier={MaxScale.label}
-            >
-              {label}
-            </Text>
+            <View>
+              {/* The semibold width, held by every label, so choosing one doesn't nudge the others. */}
+              <Text
+                style={[styles.label, styles.checked, styles.widthHolder]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={MaxScale.label}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                {label}
+              </Text>
+              <Text
+                style={[styles.label, styles.shown, { color: checked ? colors.indigoText : colors.textSecondary }, checked && styles.checked]}
+                numberOfLines={1}
+                // Four to a phone's width: at the largest text sizes a label shrinks a little rather than cut off.
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                maxFontSizeMultiplier={MaxScale.label}
+              >
+                {label}
+              </Text>
+            </View>
+            {checked ? <View style={[styles.underline, { backgroundColor: colors.indigo }]} /> : null}
           </Pressable>
         );
       })}
@@ -76,20 +88,40 @@ export function SegmentedControl<K extends string>({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     gap: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   segment: {
-    flex: 1,
-    minHeight: 44,
+    flexShrink: 1,
+    minWidth: 44,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.xs,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
+    paddingHorizontal: 2,
   },
   label: {
     fontFamily: Fonts.latin,
     fontSize: Type.md,
+  },
+  checked: {
     fontWeight: '600',
+  },
+  widthHolder: {
+    opacity: 0,
+  },
+  // Over the holder, centred in its width.
+  shown: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+  },
+  underline: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 2,
   },
 });

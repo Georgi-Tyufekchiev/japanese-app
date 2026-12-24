@@ -46,6 +46,18 @@ describeIfBuilt('list words join My words', () => {
     expect(await myWords.isMyWord(taberu.id)).toBe(true);
   });
 
+  it('says a removal forgets a card only for one made while the word was in My words', async () => {
+    const taberu = await find('食べる');
+    expect(await myWords.removalForgetsCard(taberu.id)).toBe(false);
+    await myWords.addMyWords([taberu.id], at(1));
+    expect(await myWords.removalForgetsCard(taberu.id)).toBe(false);
+    await flashcards.recordFlashcardReview('word', taberu.id, 'good', { now: at(2) });
+    expect(await myWords.removalForgetsCard(taberu.id)).toBe(true);
+    // A card from before it joined My words is kept by a removal.
+    await mockDb.runAsync('UPDATE my_words SET added_at = ? WHERE word_id = ?', at(3).toISOString(), taberu.id);
+    expect(await myWords.removalForgetsCard(taberu.id)).toBe(false);
+  });
+
   it('adds words put in a list together (the selection bar, Onigi Reader) to My words, in their order', async () => {
     const ids = [];
     for (const word of ['学校', '先生', '学生']) ids.push((await find(word)).id);

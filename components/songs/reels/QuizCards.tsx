@@ -2,7 +2,7 @@ import { Check, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { clipFrame } from '@/utils/footage';
 import type { SongPiece } from '@/utils/reelsFeed';
 import { choiceState, quizTitle, showsAnswer, spokenQuizLine, type ChoiceState, type QuestionCard } from '@/utils/reelsQuiz';
@@ -61,7 +61,7 @@ interface ChoiceProps {
 /** One solid dark pill, at least 56 tall. A wrong pick: vermilion and dimmed, and it cannot be picked again (the only vermilion of the feature). */
 function Choice({ piece, gloss, state, onPress }: ChoiceProps) {
   const wrong = state === 'wrong';
-  const color = wrong || state === 'right' ? R.onSolid : R.text;
+  const color = wrong || state === 'right' ? R.onAccent : R.text;
   const label = gloss ? glossLabel(piece.gloss) : `${piece.surface}${piece.reading && piece.reading !== piece.surface ? `, ${piece.reading}` : ''}`;
   return (
     <Pressable
@@ -128,7 +128,7 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
   const measure = (set: (h: number) => void) => (event: LayoutChangeEvent) => set(Math.round(event.nativeEvent.layout.height));
   return (
     <View style={{ width, height, overflow: 'hidden' }}>
-      <Backdrop song={song} clip={clip} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} shade="both" onPress={props.onBackgroundPress} />
+      <Backdrop song={song} clip={clip} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} words={{ head: question > 0 ? question / height : 0.28, foot: under > 0 ? (height - under) / height : 0.66 }} onPress={props.onBackgroundPress} />
       {cover ? (
         <View style={[styles.cover, { top: question + Spacing.md + Math.round((room - side) / 2) }]} pointerEvents="none">
           <Sleeve song={song} side={side} />
@@ -178,16 +178,15 @@ const styles = StyleSheet.create({
   title: {
     marginBottom: Spacing.sm,
     textAlign: 'center',
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    lineHeight: 26,
+    ...TextStyles.sectionTitle,
     color: R.text,
     ...TEXT_SHADOW,
   },
   answerGloss: {
     marginTop: Spacing.sm,
     textAlign: 'center',
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.latin,
+    fontWeight: '600',
     fontSize: Type.xl,
     color: R.amberText,
     ...TEXT_SHADOW,
@@ -217,7 +216,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Tint.pillBorder,
     backgroundColor: Tint.pill,
@@ -254,12 +253,12 @@ const styles = StyleSheet.create({
     fontSize: Type.xs,
   },
   choiceWord: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanji,
     fontSize: Type.xl,
   },
   choiceGloss: {
     textAlign: 'center',
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.latin,
     fontSize: Type.lg,
   },
   /** Beside it stands Replay. */

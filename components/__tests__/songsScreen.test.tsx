@@ -183,12 +183,15 @@ describe('Songs library', () => {
     expect(texts(root)).toEqual(expect.arrayContaining(['Gap game', 'Video link', 'Remove song']));
     expect(songs.deleteSong).not.toHaveBeenCalled();
 
+    const alert = jest.spyOn((jest.requireActual('react-native') as typeof import('react-native')).Alert, 'alert').mockImplementation(() => undefined);
     await press(root, 'Remove song');
-    expect(texts(root)).toContain('Its list and saved lines stay.');
+    expect(alert).toHaveBeenCalledWith('Remove “Candy Pop”?', 'Its list and saved lines stay.', expect.anything());
+    const buttons = alert.mock.calls[0][2]!;
+    expect(buttons.map((b) => [b.text, b.style])).toEqual([['Cancel', 'cancel'], ['Remove', 'destructive']]);
     expect(songs.deleteSong).not.toHaveBeenCalled();
 
     await act(async () => {
-      button(root, 'Remove').props.onClick(CLICK);
+      buttons[1].onPress!();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(songs.deleteSong).toHaveBeenCalledWith(1);
@@ -292,7 +295,7 @@ describe('Songs: the Translation sheet', () => {
 
   it('shows None, Find fetches it and shows source, lines and the credit; Remove takes it away', async () => {
     const root = await openSheet();
-    expect(texts(root)).toEqual(expect.arrayContaining(['Translation', 'None', 'Find', 'Other versions', 'Paste a translation']));
+    expect(texts(root)).toEqual(expect.arrayContaining(['Translation', 'No translation', 'Find', 'Other versions', 'Paste a translation']));
     expect(texts(root)).not.toContain('Remove');
     translation.fetchTranslationForSong.mockImplementation(async () => {
       stored.getSongTranslation.mockResolvedValue(row(46, 56, { title: 'Invented Translator' }));
@@ -302,7 +305,7 @@ describe('Songs: the Translation sheet', () => {
     await pressAsync(root, 'Find');
     expect(translation.fetchTranslationForSong).toHaveBeenCalledWith(1);
     expect(texts(root)).toEqual(expect.arrayContaining(['LyricsTranslate · 46 / 56 lines', 'by Invented Translator', 'Remove']));
-    expect(texts(root)).not.toContain('None');
+    expect(texts(root)).not.toContain('No translation');
     await act(async () => undefined);
     expect(texts(root)).toContain('0 new words · EN'); // the row behind the sheet follows
 
@@ -310,9 +313,19 @@ describe('Songs: the Translation sheet', () => {
       stored.getSongTranslation.mockResolvedValue(null);
       stored.songsWithTranslation.mockResolvedValue(new Set());
     });
+    const alert = jest.spyOn((jest.requireActual('react-native') as typeof import('react-native')).Alert, 'alert').mockImplementation(() => undefined);
+    alert.mockClear();
     await pressAsync(root, 'Remove');
+    expect(alert).toHaveBeenCalledWith('Remove translation?', undefined, expect.anything());
+    const buttons = alert.mock.calls[0][2]!;
+    expect(buttons.map((b) => [b.text, b.style])).toEqual([['Cancel', 'cancel'], ['Remove', 'destructive']]);
+    expect(stored.deleteSongTranslation).not.toHaveBeenCalled();
+    await act(async () => {
+      buttons[1].onPress!();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(stored.deleteSongTranslation).toHaveBeenCalledWith(1);
-    expect(texts(root)).toContain('None');
+    expect(texts(root)).toContain('No translation');
   });
 
   it.each([
@@ -518,7 +531,7 @@ describe('Songs: Add albums', () => {
     expect(strings).toContain('TWICE · 2022 · 2 tracks · 1 new');
     expect(checkbox(root, 'Invented Album One, 3 tracks').props.accessibilityState.checked).toBe(true);
     // the greyed titles are Epsilon (Added) and Gamma (No lyrics): the secondary text colour, not a faded row
-    const colourOf = (title: string) => JSON.stringify(all(root, (n) => n.props.numberOfLines === 2 && texts(n).join('') === title).map((n) => n.props.style));
+    const colourOf = (title: string) => JSON.stringify(all(root, (n) => n.type === 'Text' && texts(n).join('') === title).map((n) => n.props.style));
     const grey = ['Alpha', 'Delta', 'Epsilon', 'Gamma'].filter((t) => /#(6F685E|A39A8D)/i.test(colourOf(t)));
     expect(grey).toEqual(['Epsilon', 'Gamma']);
     // and each row says why, so the colour is not the only cue

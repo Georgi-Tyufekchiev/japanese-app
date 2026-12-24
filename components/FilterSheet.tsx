@@ -124,7 +124,11 @@ export function FilterSheet<K extends string>({
       onClose={onClose}
       headerAction={
         anyActive ? (
-          <Pressable onPress={onClearAll} hitSlop={8} accessibilityRole="button">
+          <Pressable
+            onPress={onClearAll}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.clearButton, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+          >
             <Text style={[styles.clear, { color: colors.textSecondary }]}>Clear all</Text>
           </Pressable>
         ) : null
@@ -156,13 +160,19 @@ export function FilterSheet<K extends string>({
 }
 
 const styles = StyleSheet.create({
+  clearButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   clear: {
     fontFamily: Fonts.latin,
     fontSize: Type.md,
     fontWeight: '600',
   },
   sections: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.md,
     gap: Spacing.lg,
   },
@@ -194,6 +204,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   done: {
-    marginHorizontal: Spacing.lg,
+    marginHorizontal: Spacing.md,
   },
 });

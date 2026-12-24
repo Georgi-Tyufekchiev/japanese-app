@@ -1,48 +1,64 @@
-import { ChevronRight } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { AudioButton } from '@/components/AudioButton';
+import { ActionBar } from '@/components/ActionBar';
 import { FilledButton } from '@/components/FilledButton';
-import { QuizChoices } from '@/components/QuizChoices';
-import { RubyNote } from '@/components/RubyNote';
+import { ListRow } from '@/components/ListRow';
 import { RubyText } from '@/components/RubyText';
 import { RubyWord } from '@/components/RubyWord';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Radius, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import type { FuriganaSegment } from '@/types/kanji';
 import { AI_EXAMPLE_LABEL } from '@/utils/exampleRanking';
 import { grammarChoiceFurigana, grammarDrillLine, grammarHintFurigana, grammarHintLabel } from '@/utils/grammarDrillView';
 import type { GrammarDrillItem } from '@/utils/grammarDrillSession';
-import { getPattern, patternTitleParts } from '@/utils/grammarPatterns';
+import { getPattern } from '@/utils/grammarPatterns';
+import { patternHeading } from '@/utils/patternHeadings';
 import { stripRuby } from '@/utils/ruby';
 
+import { ChoiceTile, Correction, JapaneseLine, Verdict } from './drillPieces';
 import type { QuestionProps } from './question';
 
+/** The sentence's segments before the blank (or its answer), the ones in it, and those after. */
+function cut(segments: readonly FuriganaSegment[], { start, end }: { start: number; end: number }) {
+  const parts: FuriganaSegment[][] = [[], [], []];
+  let at = 0;
+  for (const segment of segments) {
+    parts[at < start ? 0 : at < end ? 1 : 2].push(segment);
+    at += segment.text.length;
+  }
+  return parts;
+}
+
 /**
- * One item of the lesson grammar drill (docs/grammar-drill.md, UI): the sentence with furigana and its blank, an indigo underlined slot as wide as the answer,
- * the dictionary form as the hint of a form item, the English, and three or four choices with furigana. Once answered:
- * the sentence filled in, read aloud on request, and the pattern's row, which opens its refresher (`onOpenPattern`).
+ * One item of the lesson's sentence drill (docs/grammar-drill.md, UI), laid out as a workbook question: the sentence
+ * with furigana and its gap, the dictionary form as a form item's hint, the English, and three or four choices with
+ * furigana. One tap answers: the gap is filled, then the verdict, the correction and the pattern's row, which opens
+ * its refresher (`onOpenPattern`).
  */
 export function GrammarQuestion({
   item,
   header,
+  meta,
   last,
   onAnswer,
   onNext,
   onOpenPattern,
-}: QuestionProps<GrammarDrillItem> & { onOpenPattern: (patternId: string) => void }) {
+}: QuestionProps<GrammarDrillItem> & { meta: string; onOpenPattern: (patternId: string) => void }) {
   const { colors } = useTheme();
   const [chosen, setChosen] = useState<string | null>(null);
   const answered = chosen !== null;
+  const correct = chosen === item.answer;
   const line = useMemo(() => grammarDrillLine(item, answered), [item, answered]);
+  const [before, blank, after] = cut(line.segments, line.highlight);
   const hint = useMemo(() => grammarHintFurigana(item), [item]);
   const hintLabel = grammarHintLabel(item);
   const options = useMemo(
-    () => item.choices.map((choice) => ({ key: choice, label: choice, furigana: grammarChoiceFurigana(item, choice) })),
+    () => item.choices.map((choice) => ({ choice, furigana: grammarChoiceFurigana(item, choice) })),
     [item],
   );
   const pattern = getPattern(item.patternId);
-  const title = pattern ? patternTitleParts(pattern.title) : null;
+  const heading = pattern ? patternHeading(pattern) : null;
 
   const choose = (choice: string) => {
     if (answered) return;
@@ -50,34 +66,43 @@ export function GrammarQuestion({
     onAnswer({ correct: choice === item.answer });
   };
 
+  /** A choice as written: with its readings, else as plain text, which centres in its tile. */
+  const written = (choice: string, color: string) => {
+    const furigana = options.find((o) => o.choice === choice)?.furigana;
+    return furigana?.some((s) => s.reading)
+      ? <RubyText segments={furigana} fontSize={Type.xl} color={color} />
+      : <Text style={[styles.japanese, { color }]}>{choice}</Text>;
+  };
+
   return (
     <View style={styles.column}>
-      {header}
-
-      <ScrollView
-        style={[styles.prompt, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        contentContainerStyle={styles.promptContent}
-        alwaysBounceVertical={false}
-      >
-        <View style={styles.sentenceRow}>
-          <RubyText
-            segments={line.segments}
-            fontSize={Type.xl}
-            highlightRange={line.highlight}
-            accessibilityLabel={line.spoken}
-            style={styles.sentence}
-          />
-          {answered ? (
-            <AudioButton text={item.text} size={IconSize.md} label="Read the sentence aloud" />
-          ) : (
-            // The speaker's place, kept empty, so the sentence doesn't re-wrap when the answer shows it.
-            <View style={styles.audioSlot} />
-          )}
-        </View>
+      <View style={styles.header}>{header}</View>
+      <ScrollView alwaysBounceVertical={false} contentContainerStyle={styles.content}>
+        <Text style={[styles.meta, { color: colors.textSecondary }]}>{meta}</Text>
+        <Text style={[styles.instruction, { color: colors.text }]}>
+          {item.kind === 'particle' ? 'Fill the particle' : 'Choose the form'}
+        </Text>
+        <JapaneseLine
+          label={line.spoken}
+          parts={[
+            { text: before },
+            answered
+              ? { text: blank, color: correct ? colors.sageText : colors.indigoText }
+              : {
+                node: (
+                  <View style={[styles.slot, { backgroundColor: colors.indigoSoft, borderBottomColor: colors.indigo }]}>
+                    {/* The blank's marks keep the gap as wide as the answer; the line under it is what shows. */}
+                    <Text style={[styles.marks, { color: colors.indigoSoft }]}>{blank.map((s) => s.text).join('')}</Text>
+                  </View>
+                ),
+              },
+            { text: after },
+          ]}
+        />
         {hint ? (
           <View style={styles.hint}>
-            {hintLabel ? <Text style={[styles.hintLabel, { color: colors.textSecondary }]}>{hintLabel}</Text> : null}
-            <RubyWord segments={hint.segments} conjugation={hint.conjugation} fontSize={Type.lg} />
+            {hintLabel ? <Text style={[styles.meta, { color: colors.textSecondary }]}>{hintLabel}</Text> : null}
+            <RubyWord segments={hint.segments} conjugation={hint.conjugation} fontSize={Type.xl} />
           </View>
         ) : null}
         {item.english ? (
@@ -89,120 +114,58 @@ export function GrammarQuestion({
             {item.english}
           </Text>
         ) : null}
-      </ScrollView>
 
-      <QuizChoices
-        options={options}
-        answerKey={item.answer}
-        chosenKey={chosen}
-        onChoose={choose}
-        variant="kana"
-      />
-
-      {answered && pattern && title ? (
-        <Pressable
-          onPress={() => onOpenPattern(pattern.id)}
-          accessibilityRole="button"
-          accessibilityLabel={`${stripRuby(pattern.title)}: ${stripRuby(pattern.meaning)}`}
-          accessibilityHint="Opens the grammar point"
-          style={({ pressed }) => [
-            styles.patternRow,
-            { borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
-          ]}
-        >
-          <View style={styles.patternText}>
-            <RubyNote
-              text={title.pattern ?? pattern.title}
-              style={[title.pattern ? styles.patternJapanese : styles.patternLatin, { color: colors.text }]}
-            />
-            <RubyNote
-              text={title.pattern && title.gloss ? `${title.gloss} · ${pattern.meaning}` : pattern.meaning}
-              style={[styles.patternMeaning, { color: colors.textSecondary }]}
-            />
-          </View>
-          <ChevronRight color={colors.textSecondary} size={IconSize.md} />
-        </Pressable>
-      ) : null}
-
-      <View style={styles.footer}>
         {answered ? (
-          <FilledButton label={last ? 'Finish' : 'Next'} color={colors.amber} onPress={onNext} chevron />
-        ) : null}
-      </View>
+          <View style={styles.feedback}>
+            <Verdict correct={correct} text={correct ? 'Correct' : 'Check the answer'} speech={item.text} />
+            {correct ? null : (
+              <Correction label={`${chosen}, answer ${item.answer}`}
+                from={written(chosen, colors.vermilionText)} to={written(item.answer, colors.sageText)} />
+            )}
+            {pattern && heading ? (
+              <ListRow
+                title={heading.english}
+                titleNode={heading.japanese ? <RubyText text={heading.japanese} fontSize={Type.xl} /> : undefined}
+                detail={heading.japanese ? heading.english : undefined}
+                accessibilityLabel={`${stripRuby(pattern.title)}: ${stripRuby(pattern.meaning)}`}
+                onPress={() => onOpenPattern(pattern.id)}
+                last
+              />
+            ) : null}
+          </View>
+        ) : (
+          <View style={styles.bank}>
+            {options.map(({ choice }) => (
+              <ChoiceTile key={choice} label={choice} onPress={() => choose(choice)}>
+                {written(choice, colors.text)}
+              </ChoiceTile>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+      {answered ? (
+        <ActionBar>
+          <FilledButton label={last ? 'Finish' : 'Next'} onPress={onNext} />
+        </ActionBar>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  column: {
-    flex: 1,
-    gap: Spacing.md,
+  column: { flex: 1 },
+  header: { paddingHorizontal: Spacing.md },
+  content: { ...ReadingColumn, paddingHorizontal: Spacing.md, paddingTop: Spacing.ms, paddingBottom: Spacing.lg, gap: Spacing.md },
+  meta: { ...TextStyles.meta },
+  instruction: { ...TextStyles.title },
+  slot: {
+    minWidth: 68, minHeight: 44, paddingHorizontal: Spacing.sm, marginHorizontal: Spacing.xs, alignItems: 'center',
+    justifyContent: 'flex-end', borderBottomWidth: 2, borderTopLeftRadius: Radius.sm, borderTopRightRadius: Radius.sm,
   },
-  prompt: {
-    flexGrow: 0,
-    flexShrink: 1,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  promptContent: {
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  sentenceRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: Spacing.sm,
-  },
-  sentence: {
-    flex: 1,
-  },
-  audioSlot: {
-    width: IconSize.md + Spacing.xs * 2,
-  },
-  hint: {
-    gap: 2,
-  },
-  hintLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 16,
-  },
-  english: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
-  },
-  patternRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    minHeight: 44,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  patternText: {
-    flex: 1,
-    gap: 2,
-  },
-  patternJapanese: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.lg,
-    lineHeight: 25,
-  },
-  patternLatin: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-    lineHeight: 21,
-  },
-  patternMeaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
-  },
-  footer: {
-    marginTop: 'auto',
-  },
+  marks: { ...TextStyles.jpRow },
+  japanese: { ...TextStyles.jpRow },
+  hint: { gap: 2, alignItems: 'flex-start' },
+  english: { ...TextStyles.body },
+  feedback: { gap: Spacing.ms, paddingTop: Spacing.sm },
+  bank: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, paddingTop: Spacing.sm },
 });

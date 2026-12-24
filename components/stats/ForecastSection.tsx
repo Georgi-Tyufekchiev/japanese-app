@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { accentFill, Fonts, MaxScale, Spacing, Type, withAlpha } from '@/constants/theme';
+import { accentFill, Fonts, MaxScale, PRESSED_OPACITY, Spacing, TextStyles, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { StatsPageData } from '@/services/db/statsPage';
 import { aheadLine, forecastDayLine, weekdayInitial, type ForecastBar } from '@/utils/statsPage';
@@ -19,10 +19,13 @@ const INFO = [
 const BAR_AREA = 96;
 const BAR_GAP = 2;
 const MIN_SEGMENT = 2;
+/** Flashcards beside writing: the same indigo, lighter, still 3:1 on the page. */
+const CARDS_ALPHA = 0.5;
 
 /**
- * The next 14 days: a bar per day, writing (indigo) under flashcards (sage). The headline is the range a day; tapping a
- * bar swaps it for that day, tapping it again puts the range back. Bars grow in by `scaleY`.
+ * The next 14 days: a bar per day, writing (indigo) under flashcards (a lighter indigo): both are quantities. The
+ * headline is the range a day; tapping a bar swaps it for that day, tapping it again puts the range back. Each bar's
+ * VoiceOver label has the day's split. Bars grow in by `scaleY`.
  */
 export function ForecastSection({ data }: { data: StatsPageData }) {
   const { colors } = useTheme();
@@ -30,7 +33,7 @@ export function ForecastSection({ data }: { data: StatsPageData }) {
   const [selected, setSelected] = useState<string | null>(null);
   const grow = useGrow(bars.length);
   const writing = accentFill(colors, 'indigo').fill;
-  const cards = accentFill(colors, 'sage').fill;
+  const cards = withAlpha(writing, CARDS_ALPHA);
   const max = Math.max(1, ...bars.map((b) => b.cards + b.writing));
   const ahead = aheadLine(data.keeping.ahead);
   const picked = bars.find((b) => b.date === selected);
@@ -62,9 +65,13 @@ export function ForecastSection({ data }: { data: StatsPageData }) {
               key={bar.date}
               onPress={() => choose(bar)}
               accessibilityRole="button"
-              accessibilityLabel={forecastDayLine(bar)}
+              accessibilityLabel={`${forecastDayLine(bar)}. Flashcards ${bar.cards}, writing ${bar.writing}`}
               accessibilityState={{ selected: on }}
-              style={[styles.column, on && { backgroundColor: withAlpha(colors.text, 0.08) }]}
+              style={({ pressed }) => [
+                styles.column,
+                on && { backgroundColor: withAlpha(colors.text, 0.08) },
+                { opacity: pressed ? PRESSED_OPACITY : 1 },
+              ]}
             >
               <View style={[styles.barArea, { borderBottomColor: colors.border }]}>
                 <Animated.View style={[styles.stack, { transform: [{ scaleY: grow }] }]}>
@@ -104,13 +111,10 @@ function LegendItem({ color, label }: { color: string; label: string }) {
 
 const styles = StyleSheet.create({
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.body,
   },
   headline: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.lg,
-    lineHeight: 25,
+    ...TextStyles.body,
     fontVariant: ['tabular-nums'],
     marginBottom: Spacing.xs,
   },
@@ -131,8 +135,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: BAR_GAP,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  // A hairline of page between the two kinds, so they don't read as one bar.
   stack: {
     transformOrigin: 'bottom',
+    gap: 1,
   },
   initial: {
     fontFamily: Fonts.latin,

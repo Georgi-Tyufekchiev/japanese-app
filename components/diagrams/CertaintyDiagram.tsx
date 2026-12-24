@@ -60,8 +60,6 @@ function Segment({ color, visible }: { color: string; visible: boolean }) {
 function ScaleDiagram({ highlight, compact }: PartProps) {
   const { colors } = useTheme();
   const dot = compact ? 12 : 14;
-  const chipColors = (marked: boolean) =>
-    marked ? { backgroundColor: colors.indigoSoft, borderColor: colors.indigoSoft } : { backgroundColor: colors.surface, borderColor: colors.border };
   return (
     <View style={compact ? styles.blockCompact : styles.block}>
       <View style={styles.scale}>
@@ -74,7 +72,7 @@ function ScaleDiagram({ highlight, compact }: PartProps) {
                 accessibilityRole="button"
                 accessibilityLabel={`${stripRuby(stop.ending)}: ${stop.label}, ${index + 1} of ${CERTAINTY_SCALE.length} from sure to not sure`}
                 accessibilityState={{ selected: marked }}
-                style={({ pressed }) => [styles.chip, chipColors(marked), { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                style={({ pressed }) => [styles.chip, marked && { backgroundColor: colors.indigoSoft }, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
               >
                 <RubyNote
                   text={stop.ending}
@@ -121,9 +119,7 @@ function EvidenceDiagram({ highlight, compact }: PartProps) {
         accessibilityState={{ selected: marked }}
         style={({ pressed }) => [
           styles.evidenceChip,
-          marked
-            ? { backgroundColor: colors.indigoSoft, borderColor: colors.indigoSoft }
-            : { backgroundColor: colors.surface, borderColor: colors.border },
+          marked && { backgroundColor: colors.indigoSoft },
           { opacity: pressed ? PRESSED_OPACITY : 1 },
         ]}
       >
@@ -183,22 +179,20 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     alignItems: 'center',
-    marginHorizontal: Spacing.xs,
-    paddingHorizontal: Spacing.xs,
+    paddingHorizontal: 2,
     paddingVertical: Spacing.xs,
     borderRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   ending: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.kanji,
     fontSize: Type.md,
-    lineHeight: 21,
+    lineHeight: 22,
     textAlign: 'center',
   },
   endingCompact: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.kanji,
     fontSize: Type.sm,
-    lineHeight: 18,
+    lineHeight: 19,
     textAlign: 'center',
   },
   dotRow: {
@@ -247,7 +241,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: Spacing.xs,
     borderRadius: Radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   chipLabel: {
     marginTop: 2,

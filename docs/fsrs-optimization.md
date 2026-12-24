@@ -63,7 +63,7 @@ reviews, as the app does.
 
 These choices keep the review history clean, so the optimizer learns the right thing:
 
-- **Practice counts as reviews.** Practice rounds (Practice more, a list with nothing due) are real FSRS
+- **Practice counts as reviews.** Practice rounds (Practise more, a list with nothing due) are real FSRS
   reviews, logged as practice: an early pass is credited only a little (FSRS knows reviewing early
   teaches less), a miss is a real lapse. They count for the streak but not as "done today" or as new kanji.
   A card already rated today is not offered for practice.

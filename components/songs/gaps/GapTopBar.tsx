@@ -1,7 +1,7 @@
 import { Settings, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, TextStyles } from '@/constants/theme';
 import { R } from './palette';
 
 interface TopBarProps {
@@ -16,7 +16,7 @@ interface TopBarProps {
 /** Close, the song, how many were right, the settings. */
 export function GapTopBar({ title, right, topInset, onLeave, onSettings }: TopBarProps) {
   return (
-    <View style={[styles.topbar, { paddingTop: topInset }]}>
+    <View style={{ paddingTop: topInset }}>
       <View style={styles.topRow}>
         <Pressable onPress={onLeave} accessibilityRole="button" accessibilityLabel="Back to songs" style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
           <X size={IconSize.lg} color={R.text} />
@@ -24,11 +24,11 @@ export function GapTopBar({ title, right, topInset, onLeave, onSettings }: TopBa
         <Text style={styles.songTitle} numberOfLines={1}>
           {title}
         </Text>
-        <Text maxFontSizeMultiplier={1.2} style={styles.right}>
+        <Text maxFontSizeMultiplier={MaxScale.label} style={styles.right}>
           {`${right} right`}
         </Text>
         <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel="Settings" style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-          <Settings size={IconSize.lg} color={R.text} />
+          <Settings size={IconSize.lg} color={R.indigo} />
         </Pressable>
       </View>
     </View>
@@ -36,7 +36,6 @@ export function GapTopBar({ title, right, topInset, onLeave, onSettings }: TopBa
 }
 
 const styles = StyleSheet.create({
-  topbar: {},
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -52,17 +51,15 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   songTitle: {
+    ...TextStyles.sectionTitle,
     flex: 1,
     marginHorizontal: Spacing.xs,
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
     color: R.text,
   },
   right: {
+    ...TextStyles.rowDetail,
     minWidth: 64, // two digits do not push the song title
     textAlign: 'right',
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
     color: R.sageText,
     fontVariant: ['tabular-nums'],
   },

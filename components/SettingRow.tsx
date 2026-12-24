@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { cloneElement, isValidElement, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Switch, Text, View, type SwitchProps } from 'react-native';
 
 import { InfoButton } from '@/components/InfoButton';
-import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface SettingRowProps {
@@ -17,17 +17,24 @@ interface SettingRowProps {
   onPress?: () => void;
   disabled?: boolean;
   accessibilityLabel?: string;
+  /** A hairline under the row, between the rows of a plain list. */
+  divider?: boolean;
 }
 
 /** A setting: its name (and a note) on the left, its control on the right. */
-export function SettingRow({ name, note, info, children, onPress, disabled, accessibilityLabel }: SettingRowProps) {
+export function SettingRow({ name, note, info, children, onPress, disabled, accessibilityLabel, divider = false }: SettingRowProps) {
   const { colors } = useTheme();
+  // A Switch is read on its own, so it takes the row's name unless it has one.
+  const control =
+    isValidElement<SwitchProps>(children) && children.type === Switch && !children.props.accessibilityLabel
+      ? cloneElement(children, { accessibilityLabel: name })
+      : children;
   const content = (
     <>
       <View style={styles.text}>
         {info ? (
           <View style={styles.nameLine}>
-            <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
+            <Text style={[styles.name, styles.shrink, { color: colors.text }]}>{name}</Text>
             <InfoButton title={name} text={info} />
           </View>
         ) : (
@@ -35,21 +42,22 @@ export function SettingRow({ name, note, info, children, onPress, disabled, acce
         )}
         {note ? <Text style={[styles.note, { color: colors.textSecondary }]}>{note}</Text> : null}
       </View>
-      {children}
+      {control}
     </>
   );
+  const line = divider ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border } : null;
   return onPress ? (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+      style={({ pressed }) => [styles.row, line, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       {content}
     </Pressable>
   ) : (
-    <View style={styles.row}>{content}</View>
+    <View style={[styles.row, line]}>{content}</View>
   );
 }
 
@@ -58,6 +66,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
+    minHeight: 52,
+    paddingVertical: Spacing.xs,
   },
   text: {
     flex: 1,
@@ -69,12 +79,13 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   name: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.rowTitle,
+  },
+  // A long name wraps beside its "?" rather than pushing it off a narrow screen.
+  shrink: {
+    flexShrink: 1,
   },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 16,
+    ...TextStyles.rowDetail,
   },
 });

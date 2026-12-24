@@ -6,11 +6,15 @@ grammar answer for its main pattern. Neither mode creates due cards.
 
 ## Phone workbook
 
-The lesson button opens a menu. The main action for lessons 1–12 draws from that lesson's workbook.
-A mixed round revisits material through the selected lesson. A skill row narrows that same range to
-particles, question words, conversation, changing forms, sentence building, connecting ideas, picture
-clues or reading. From lesson 13 the sentence drill takes the lead when available. Workbook review
-is labelled with its actual range through lesson 12.
+**Entry.** `/grammar-drill?lesson=N` opens **Practice options**. With `mode` it starts a round at once, and Close or Done
+returns to the caller: `start` (the lesson's own exercises, else the sentence drill when it has sentences, else a mixed
+review), `lesson`, `mixed`, `classic` (the sentence drill), a skill key, or `pattern` with `pattern=<id>` (that
+pattern's exercises up to the lesson). An unknown mode, or one with nothing to ask, opens the options
+(`resolveDrillStart`, `utils/grammarDrillView.ts`).
+
+**Options.** Plain rows with their question counts: Workbook (the lesson, Mixed review), the sentence drill (first from
+lesson 13), then By skill: particles, question words, conversation, changing forms, sentence building, connecting ideas,
+picture clues and reading. Past lesson 12 the workbook rows, and a round's own header line, say they review lessons 1–12.
 
 **Source register.** The learner supplied exercise pages in the grammar overhaul request. The entries
 use the pages' models, short exchanges, substitution cues and readings. The order follows the course.
@@ -23,13 +27,13 @@ The exercise bank is static. No scan, remote service, generated corpus or dictio
 | `descriptions.ts` | L8–10 substitutions, reasons and adverbs, the dance school reading, family picture | Noun modifiers, contrast, negatives, location, living things vs objects |
 | `review.ts` | L11–12, Review C, classroom picture and conversation roundup | Counters in context, duration, frequency, past descriptions and comparison |
 
-**Interaction.** Show example is optional. Tap a choice to fill the active numbered gap. Another gap
-can be selected to edit it. A sentence bank uses each tile once and tapping an already placed tile
-swaps positions. Reset clears the whole response. Check answer becomes available when all gaps are
-filled. A partly correct response shows the correct gaps count, corrections, complete text with
-furigana, audio, a short reason and the linked pattern. Only a fully correct response earns a point.
-The summary offers a fresh round, a retry of the exact missed items with shuffled choices, another
-mode or Done. A retry is a new round and leaves the original attempt in the practice log.
+**Interaction.** The Japanese sits straight on the page, gaps in the line; a reply is indented behind a rule. Show
+example is optional. Tap a choice to fill the active numbered gap. Another gap can be selected to edit it. A sentence
+bank uses each tile once and tapping an already placed tile swaps positions. Reset clears the whole response. Check
+answer stays at the foot and becomes available when all gaps are filled. Checked, the sentence is filled in (the
+learner's right picks green, corrected gaps indigo) over the verdict, audio, corrections, other accepted answers, a short
+reason and **Review the pattern** (the grammar sheet; the question keeps its state). Only a fully correct response earns
+a point. The summary offers a retry of the exact missed items with shuffled choices, Done, **Another round** or **Other ways to practise**. A retry is a new round and leaves the original attempt in the practice log.
 
 **Adding exercises.** Each entry needs a stable key, its earliest lesson, a taught pattern, a worked
 model, an unambiguous goal, a prompt and a reason. Keep a single grading target even in a dialogue.
@@ -231,21 +235,24 @@ The budgets are statement counts in `dbBudget.integration.test.js`.
 
 ### UI
 
-- **Lesson page** (`app/(tabs)/lessons/[n].tsx`, Grammar part): an amber **Practise grammar** `FilledButton` at the top
-  (mixed practice is amber), only when the lesson has patterns. The menu checks sentence availability separately from the workbook. Review these words on the Words part is sage (flashcards).
-- **Route** `app/grammar-drill.tsx?lesson=N`: `fullScreenModal`, `gestureEnabled: false`, registered in
-  `app/_layout.tsx`. It is not a Practice format, so nothing leaks into the Practice sheet.
-- **Item** (`components/drills/GrammarQuestion.tsx`, text from `utils/grammarDrillView.ts`):
+- **Lesson page** (`components/lesson/GrammarPart.tsx`): under the patterns, the primary button (**Practise grammar** for
+  a lesson with its own exercises) starts a round at once (`mode=start`), and the sliders button beside it opens
+  **Practice options**. Only when the lesson has patterns.
+- **Route** `app/grammar-drill.tsx` (`lesson`, `mode`, `pattern`, above): `fullScreenModal`, `gestureEnabled: false`,
+  registered in `app/_layout.tsx`. It is not a Practice format, so nothing leaks into the Practice sheet.
+- **Item** (`components/drills/GrammarQuestion.tsx`, text from `utils/grammarDrillView.ts`), laid out as a workbook
+  question (`components/drills/drillPieces.tsx`):
   - `PracticeHeader`, titled "Particles" or "Forms";
-  - the sentence in `RubyText` (`highlightRange`, `color`, `accessibilityLabel`), the blank an indigo (`indigoText`)
-    underlined slot (＿ marks, one per character of the answer); VoiceOver reads "blank"; once answered the filled text
-    sits where the slot was;
+  - the sentence with furigana and the blank as a gap as wide as the answer; VoiceOver reads "blank";
   - a form item's hint in `RubyWord` under a quiet label, "Dictionary form" (or "Noun" before a blanked copula);
-  - `QuizChoices` (`QuizOption.furigana`: form choices carry furigana), `FeedbackBurst` and `DrillSummary`.
-- **After an answer:** the filled sentence, an `AudioButton`, and one row with the pattern's title and meaning, a
-  trailing chevron and the hint "Opens the grammar point", opening `GrammarSheet`. `GrammarSheet` has an `onFullPage`
-  prop that closes the session first and hides "Also in…".
-- **Summary:** missed pattern chips open their pages. The shared summary also offers retry and the drill menu.
+  - the English, then choice tiles (form choices carry furigana); one tap answers.
+- **After an answer:** the filled sentence, the verdict with its audio, a correction, and the pattern's row, which opens
+  `GrammarSheet`. In a session the sheet's `onFullPage` closes the session first, hides "Also in…" and offers no
+  further practice.
+- **Summary:** missed patterns are rows headed by `patternHeading`, opening their pages.
+- **`GrammarSheet`:** the pattern's heading and meaning, one example, How it works, the points, the diagram, "All notes
+  and examples", and **Practise this pattern** (also on the pattern's page) when the workbook has an exercise for it up to the later of
+  its lesson and the learner's (`patternPracticeLesson`).
 - **Answers hook:** `useSessionAnswers(save)` is generic; `usePracticeAnswers` is a wrapper.
 - Follows `docs/ui-standard-phone.md`.
 

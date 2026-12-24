@@ -4,15 +4,16 @@ import { ChevronRight, Headphones } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { ActionBar } from '@/components/ActionBar';
+import { FilledButton } from '@/components/FilledButton';
 import { FilterChip } from '@/components/FilterSheet';
 import { InfoButton } from '@/components/InfoButton';
-import { SquishPressable } from '@/components/Motion';
 import { forPattern } from '@/components/referenceLoaders';
 import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { findWordsFor } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -65,13 +66,17 @@ const textWidth = (text: string, size: number) =>
 /** The row after the main grid: a counter's 20 and 100, then the question word. */
 const tail = (block: NumberTable): NumberCell[] => [...(block.extra ?? []), ...(block.howMany ? [block.howMany] : [])];
 
+/** つ's ten is とお, with no つ to write (the counter's own rule): its cell is the number alone. */
+const cellLabel = (key: string, { label, reading }: NumberCell) =>
+  key.startsWith('つ') && label.endsWith('つ') && !reading.endsWith('つ') ? label.slice(0, -1) : label;
+
 /** The widest cell a block needs at this text size. */
 function cellNeed(block: NumberTable, scale: number): number {
   const cells = [...block.cells, ...tail(block)];
   const widest = Math.max(
     ...cells.map((cell) =>
       Math.max(
-        textWidth(cell.label, Type.lg),
+        textWidth(cell.label, Type.xl),
         textWidth(cell.reading, Type.sm),
         cell.also ? textWidth(ALSO_PREFIX + cell.also, Type.xs) : 0,
       ),
@@ -121,7 +126,7 @@ const topicKey = (t: NumberTopic) => `t:${t.key}`;
 /**
  * Counters, numbers, times and dates, one at a time: chips choose a counter, a length of time (時間 … 年) or Numbers,
  * Prices, Time, Dates, and its readings sit in a grid of equal cells; "In a sentence" lists the grammar points that
- * use numbers (where the counter goes, how long, how often), each opening like a Making questions row. Amber (and bold) marks a reading that breaks the plain pattern; a tap says it.
+ * use numbers (where the counter goes, how long, how often), each opening like a Making questions row. A reading that breaks the plain pattern is bold, underlined and amber; a tap says it. Number listening starts from the bar at the bottom, on the kind shown.
  */
 export default function NumbersScreen() {
   const { colors } = useTheme();
@@ -173,6 +178,7 @@ export default function NumbersScreen() {
 
   /** `reserveAlso`: some cell in this grid has a second reading, so every cell keeps that line and all are one height. */
   const cellView = (key: string, cell: NumberCell, reserveAlso: boolean) => {
+    const label = cellLabel(key, cell);
     const id = `${key}:${cell.label}`;
     const active = playing === id;
     return (
@@ -180,26 +186,23 @@ export default function NumbersScreen() {
         key={id}
         onPress={() => say(id, cell.reading)}
         accessibilityRole="button"
-        accessibilityLabel={[cell.label, cell.reading, cell.also ? `or ${cell.also}` : null, cell.special ? 'sound changes' : null]
+        accessibilityLabel={[label, cell.reading, cell.also ? `or ${cell.also}` : null, cell.special ? 'sound changes' : null]
           .filter(Boolean)
           .join(', ')}
+        accessibilityState={{ selected: active }}
         style={({ pressed }) => [
           styles.cell,
-          {
-            backgroundColor: colors.surface,
-            borderColor: active ? colors.indigo : colors.border,
-            opacity: pressed ? PRESSED_OPACITY : 1,
-          },
+          { backgroundColor: active ? colors.indigoSoft : 'transparent', opacity: pressed ? PRESSED_OPACITY : 1 },
         ]}
       >
         <Text style={[styles.cellLabel, { color: colors.text }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
-          {cell.label}
+          {label}
         </Text>
         <Text
           style={[
             styles.cellReading,
             cell.special
-              ? { color: colors.amberText, fontFamily: Fonts.uiBold }
+              ? [styles.special, { color: colors.amberText }]
               : { color: colors.textSecondary, fontFamily: Fonts.ui },
           ]}
           numberOfLines={1}
@@ -218,11 +221,11 @@ export default function NumbersScreen() {
     );
   };
 
-  /** Rows of equal cells; a short last row is padded so its cells keep the same width. */
+  /** Rows of equal cells, a hairline between rows; a short last row is padded so its cells keep the same width. */
   const grid = (key: string, cells: NumberCell[], columns: number, reserveAlso = cells.some((cell) => cell.also)) => (
     <View style={styles.grid}>
       {chunk(cells, columns).map((row, r) => (
-        <View key={r} style={styles.row}>
+        <View key={r} style={[styles.row, r > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
           {row.map((cell) => cellView(key, cell, reserveAlso))}
           {range(1, columns - row.length).map((n) => (
             <View key={`pad${n}`} style={styles.pad} />
@@ -237,6 +240,11 @@ export default function NumbersScreen() {
     return (
       <>
         <RubyNote text={b.note} style={[styles.note, { color: colors.text }]} />
+        {[...b.cells, ...tail(b)].some((cell) => cell.special) ? (
+          <Text style={[styles.key, { color: colors.textSecondary }]}>
+            <Text style={[styles.special, { color: colors.amberText }]}>Bold, underlined</Text>: the sound changes
+          </Text>
+        ) : null}
         {grid(key, b.cells, columns)}
         {tail(b).length > 0 ? grid(`${key}:tail`, tail(b), columns) : null}
       </>
@@ -257,164 +265,126 @@ export default function NumbersScreen() {
   const info = <InfoButton title="Counters & numbers" text={ABOUT} />;
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <SquishPressable
-        onPress={() => router.push({ pathname: '/number-listening', params: { kind: listenKind } })}
-        accessibilityRole="button"
-        accessibilityLabel={`Listen, ${listenLabel}`}
-        style={[styles.listen, { backgroundColor: colors.indigoSoft, borderColor: colors.border }]}
-      >
-        <View style={[styles.listenIcon, { backgroundColor: colors.indigoFill }]}>
-          <Headphones color={colors.onSolid} size={IconSize.lg} />
-        </View>
-        <View style={styles.listenText}>
-          <Text style={[styles.listenTitle, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-            Listen
-          </Text>
-          <Text style={[styles.listenDetail, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
-            {listenLabel}
-          </Text>
-        </View>
-        <ChevronRight color={colors.textSecondary} size={IconSize.md} />
-      </SquishPressable>
-      <View style={styles.picker}>
-        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Counters">
-          {COUNTERS.map((c) => (
-            <FilterChip
-              key={c.symbol}
-              label={c.symbol}
-              selected={chosen === counterKey(c)}
-              onPress={() => setChosen(counterKey(c))}
-              accessibilityLabel={`${c.symbol}, ${c.counts}`}
-            />
-          ))}
-        </View>
-        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="How long">
-          {DURATIONS.map((c) => (
-            <FilterChip
-              key={c.symbol}
-              label={c.symbol}
-              selected={chosen === durationKey(c)}
-              onPress={() => setChosen(durationKey(c))}
-              accessibilityLabel={`${c.symbol}, ${c.counts}`}
-            />
-          ))}
-        </View>
-        <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Numbers and dates">
-          {NUMBER_TOPICS.map((t) => (
-            <FilterChip key={t.key} label={t.label} selected={chosen === topicKey(t)} onPress={() => setChosen(topicKey(t))} />
-          ))}
-          <FilterChip label="In a sentence" selected={chosen === USAGE_KEY} onPress={() => setChosen(USAGE_KEY)} />
-        </View>
-      </View>
-
-      <View style={styles.panel} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        {choice.kind === 'counter' ? (
-          <View style={styles.section}>
-            <View style={styles.counterHead}>
-              <Text
-                style={[styles.counterSymbol, { color: colors.text }]}
-                accessibilityRole="header"
-                maxFontSizeMultiplier={MaxScale.display}
-              >
-                {choice.counter.symbol}
-              </Text>
-              <Text style={[styles.counterCounts, { color: colors.text }]}>{choice.counter.counts}</Text>
-              {info}
-            </View>
-            {choice.counter.examples ? (
-              <View style={styles.things}>
-                {choice.counter.examples.map((thing) => {
-                  const known = words.has(lookupKey(thing));
-                  return (
-                    <Pressable
-                      key={thing.ja}
-                      onPress={() => openThing(thing)}
-                      accessibilityRole={known ? 'link' : 'button'}
-                      accessibilityLabel={`${stripRuby(thing.ja)}, ${thing.en}`}
-                      style={({ pressed }) => [
-                        styles.thing,
-                        { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
-                      ]}
-                    >
-                      <View style={styles.thingText}>
-                        <RubyText text={thing.ja} fontSize={Type.md} maxFontSizeMultiplier={MaxScale.label} />
-                        <Text style={[styles.thingMeaning, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
-                          {thing.en}
-                        </Text>
-                      </View>
-                      {known ? <ChevronRight color={colors.textSecondary} size={IconSize.sm} /> : null}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-            {block(choice.counter.symbol, counterTable(choice.counter), COUNTER_COLUMNS)}
-          </View>
-        ) : choice.kind === 'usage' ? (
-          <Section title="In a sentence">
-            {NUMBER_USES.map((use, index) => (
-              <ReferenceItem
-                key={use.patternId}
-                first={index === 0}
-                head={use.head}
-                reading={use.reading}
-                meaning={use.meaning}
-                note={use.note}
-                example={use.example}
-                patternId={use.patternId}
-                onPattern={openPattern}
-                load={forPattern(use.patternId)}
-                open={openUse === use.patternId}
-                onToggle={() => setOpenUse((current) => (current === use.patternId ? null : use.patternId))}
-                onSentence={openSentence}
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.picker}>
+          <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Counters">
+            {COUNTERS.map((c) => (
+              <FilterChip
+                key={c.symbol}
+                label={c.symbol}
+                selected={chosen === counterKey(c)}
+                onPress={() => setChosen(counterKey(c))}
+                accessibilityLabel={`${c.symbol}, ${c.counts}`}
               />
             ))}
-          </Section>
-        ) : (
-          choice.topic.tables.map((b, i) => (
-            <Section key={b.key} title={b.title} action={i === 0 ? info : undefined}>
-              {block(b.key, b, COLUMNS[b.key] ?? COUNTER_COLUMNS)}
+          </View>
+          <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="How long">
+            {DURATIONS.map((c) => (
+              <FilterChip
+                key={c.symbol}
+                label={c.symbol}
+                selected={chosen === durationKey(c)}
+                onPress={() => setChosen(durationKey(c))}
+                accessibilityLabel={`${c.symbol}, ${c.counts}`}
+              />
+            ))}
+          </View>
+          <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Numbers and dates">
+            {NUMBER_TOPICS.map((t) => (
+              <FilterChip key={t.key} label={t.label} selected={chosen === topicKey(t)} onPress={() => setChosen(topicKey(t))} />
+            ))}
+            <FilterChip label="In a sentence" selected={chosen === USAGE_KEY} onPress={() => setChosen(USAGE_KEY)} />
+          </View>
+        </View>
+
+        <View style={[styles.panel, { borderTopColor: colors.border }]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          {choice.kind === 'counter' ? (
+            <View style={styles.section}>
+              <View style={styles.counterHead}>
+                <Text
+                  style={[styles.counterSymbol, { color: colors.text }]}
+                  accessibilityRole="header"
+                  maxFontSizeMultiplier={MaxScale.display}
+                >
+                  {choice.counter.symbol}
+                </Text>
+                <Text style={[styles.counterCounts, { color: colors.text }]}>{choice.counter.counts}</Text>
+                {info}
+              </View>
+              {choice.counter.examples ? (
+                <View style={styles.things}>
+                  {choice.counter.examples.map((thing) => {
+                    const known = words.has(lookupKey(thing));
+                    return (
+                      <Pressable
+                        key={thing.ja}
+                        onPress={() => openThing(thing)}
+                        accessibilityRole={known ? 'link' : 'button'}
+                        accessibilityLabel={`${stripRuby(thing.ja)}, ${thing.en}`}
+                        style={({ pressed }) => [styles.thing, { borderBottomColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
+                      >
+                        <View style={styles.thingText}>
+                          <RubyText text={thing.ja} fontSize={Type.xl} />
+                          <Text style={[styles.thingMeaning, { color: colors.textSecondary }]}>{thing.en}</Text>
+                        </View>
+                        {known ? <ChevronRight color={colors.textSecondary} size={IconSize.sm} /> : null}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              {block(choice.counter.symbol, counterTable(choice.counter), COUNTER_COLUMNS)}
+            </View>
+          ) : choice.kind === 'usage' ? (
+            <Section title="In a sentence">
+              <View>
+                {NUMBER_USES.map((use, index) => (
+                  <ReferenceItem
+                    key={use.patternId}
+                    first={index === 0}
+                    head={use.head}
+                    reading={use.reading}
+                    meaning={use.meaning}
+                    note={use.note}
+                    example={use.example}
+                    patternId={use.patternId}
+                    onPattern={openPattern}
+                    load={forPattern(use.patternId)}
+                    open={openUse === use.patternId}
+                    onToggle={() => setOpenUse((current) => (current === use.patternId ? null : use.patternId))}
+                    onSentence={openSentence}
+                  />
+                ))}
+              </View>
             </Section>
-          ))
-        )}
-      </View>
-    </ScrollView>
+          ) : (
+            choice.topic.tables.map((b, i) => (
+              <Section key={b.key} title={b.title} action={i === 0 ? info : undefined}>
+                {block(b.key, b, COLUMNS[b.key] ?? COUNTER_COLUMNS)}
+              </Section>
+            ))
+          )}
+        </View>
+      </ScrollView>
+      <ActionBar safeArea={false}>
+        <FilledButton
+          label={`Listen · ${listenLabel}`}
+          accessibilityLabel={`Listen, ${listenLabel}`}
+          icon={Headphones}
+          onPress={() => router.push({ pathname: '/number-listening', params: { kind: listenKind } })}
+        />
+      </ActionBar>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  listen: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  listenIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  listenText: {
+  page: {
     flex: 1,
-    gap: 2,
-  },
-  listenTitle: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.lg,
-    lineHeight: 25,
-    fontWeight: '600',
-  },
-  listenDetail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
   },
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.lg,
     paddingBottom: Spacing.xl,
@@ -430,6 +400,8 @@ const styles = StyleSheet.create({
   },
   panel: {
     gap: Spacing.xl,
+    paddingTop: Spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   section: {
     gap: Spacing.sm,
@@ -440,52 +412,49 @@ const styles = StyleSheet.create({
     gap: Spacing.sm + Spacing.xs,
   },
   counterSymbol: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.xxl,
-    lineHeight: 36,
+    ...TextStyles.jpLead,
   },
   counterCounts: {
+    ...TextStyles.body,
     flex: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
   },
+  // Two to a line, on the hairline of a row.
   things: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.sm,
+    columnGap: Spacing.md,
   },
   thing: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
-    minHeight: 44,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingVertical: Spacing.xs,
-    paddingLeft: Spacing.sm + Spacing.xs,
-    paddingRight: Spacing.sm,
+    flexGrow: 1,
+    flexBasis: '40%',
+    minHeight: 52,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   thingText: {
+    flex: 1,
     alignItems: 'flex-start',
   },
   thingMeaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 16,
+    ...TextStyles.meta,
   },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 20,
+    ...TextStyles.rowDetail,
     maxWidth: 560,
   },
+  key: {
+    ...TextStyles.meta,
+  },
   grid: {
-    gap: GAP,
+    gap: Spacing.xs,
   },
   row: {
     flexDirection: 'row',
     gap: GAP,
+    paddingTop: Spacing.xs,
   },
   pad: {
     flex: 1,
@@ -494,8 +463,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     justifyContent: 'center',
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radius.sm,
     paddingVertical: Spacing.sm,
     paddingHorizontal: CELL_PAD,
     alignItems: 'center',
@@ -503,14 +471,19 @@ const styles = StyleSheet.create({
   },
   cellLabel: {
     fontFamily: Fonts.kanji,
-    fontSize: Type.lg,
-    lineHeight: 25,
+    fontSize: Type.xl,
+    lineHeight: 30,
     fontVariant: ['tabular-nums'],
   },
   cellReading: {
     fontSize: Type.sm,
     lineHeight: 18,
     textAlign: 'center',
+  },
+  // A sound change: weight and a line under it, not the colour alone.
+  special: {
+    fontFamily: Fonts.uiBold,
+    textDecorationLine: 'underline',
   },
   cellAlso: {
     fontFamily: Fonts.ui,

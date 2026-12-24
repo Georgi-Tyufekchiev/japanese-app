@@ -1,27 +1,14 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { SectionList, StyleSheet, Text, View } from 'react-native';
 
+import { BilingualRow } from '@/components/BilingualRow';
 import { GrammarSheet } from '@/components/GrammarSheet';
-import {
-  Fonts,
-  jlptColor,
-  jlptTextColor,
-  PRESSED_OPACITY,
-  SECTION_TITLE_STYLE,
-  Spacing,
-  Type,
-} from '@/constants/theme';
+import { SectionTitle } from '@/components/SectionTitle';
+import { jlptColor, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getGrammarSettings } from '@/services/db';
-import {
-  GRAMMAR_PATTERNS,
-  patternsNotInBook,
-  patternTitleParts,
-  type GrammarPattern,
-  type PatternLevel,
-} from '@/utils/grammarPatterns';
-import { stripRuby } from '@/utils/ruby';
+import { GRAMMAR_PATTERNS, patternsNotInBook, type GrammarPattern, type PatternLevel } from '@/utils/grammarPatterns';
+import { patternHeading } from '@/utils/patternHeadings';
 
 const LEVEL_TITLES: Record<PatternLevel, string> = {
   5: 'First steps',
@@ -37,24 +24,13 @@ function topicSections(patterns: GrammarPattern[]): { title: string; data: Gramm
 }
 
 /**
- * One JLPT level's patterns (or those the book doesn't teach) as an index: topic headings and plain rows, the Japanese
- * in Mincho, the lesson that teaches it at the right, later lessons than the learner's marked "not yet".
+ * One JLPT level's patterns (or those the book doesn't teach) as an index: topic headings and bilingual rows, the
+ * lesson that teaches each at the right (the level, for one the book doesn't). A tap opens the refresher.
  */
 export default function GrammarLevelScreen() {
   const { level: param } = useLocalSearchParams<{ level: string }>();
   const { colors, isDark } = useTheme();
-  const [lesson, setLesson] = useState<number | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void getGrammarSettings().then((s) => active && setLesson(s.lesson));
-      return () => {
-        active = false;
-      };
-    }, []),
-  );
 
   const level = param === '5' || param === '4' || param === '3' ? (Number(param) as PatternLevel) : null;
   const patterns = useMemo(
@@ -62,7 +38,6 @@ export default function GrammarLevelScreen() {
     [level],
   );
   const sections = useMemo(() => topicSections(patterns), [patterns]);
-  const notYet = (p: GrammarPattern) => lesson !== null && p.mnn !== null && p.mnn > lesson;
 
   return (
     <>
@@ -73,9 +48,9 @@ export default function GrammarLevelScreen() {
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={
-          <View style={styles.header}>
-            {/* // large text: 28 pt, so the level colour may stay */}
-            <Text style={[styles.mark, { color: level ? jlptColor(level, isDark) : colors.text }]}>
+          <View>
+            {/* // large text: 24 pt, so the level colour may stay */}
+            <Text style={[styles.mark, { color: level ? jlptColor(level, isDark) : colors.text }]} accessibilityRole="header">
               {level ? `N${level}` : 'Not in the book'}
             </Text>
             <Text style={[styles.sub, { color: colors.textSecondary }]}>
@@ -83,34 +58,17 @@ export default function GrammarLevelScreen() {
             </Text>
           </View>
         }
-        renderSectionHeader={({ section }) => (
-          <Text style={[styles.topic, { color: colors.textSecondary }]}>{section.title}</Text>
-        )}
-        renderItem={({ item }) => {
-          const { pattern, gloss } = patternTitleParts(stripRuby(item.title));
-          const later = notYet(item);
+        renderSectionHeader={({ section }) => <SectionTitle style={styles.topic}>{section.title}</SectionTitle>}
+        renderItem={({ item, index, section }) => {
+          const { japanese, english } = patternHeading(item);
           return (
-            <Pressable
+            <BilingualRow
+              japanese={japanese}
+              english={english}
+              value={level === null ? `N${item.level}` : item.mnn === null ? undefined : `Lesson ${item.mnn}`}
               onPress={() => setOpen(item.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`${stripRuby(item.title)}: ${stripRuby(item.meaning)}${later ? ', a later lesson' : ''}`}
-              style={({ pressed }) => [styles.row, { borderTopColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
-            >
-              <View style={[styles.rowText, later && styles.later]}>
-                <Text style={[pattern ? styles.japanese : styles.latin, { color: colors.text }]}>{pattern ?? gloss}</Text>
-                <Text style={[styles.meaning, { color: colors.textSecondary }]} numberOfLines={2}>
-                  {stripRuby(pattern && gloss ? `${gloss} · ${item.meaning}` : item.meaning)}
-                </Text>
-              </View>
-              <View style={styles.tags}>
-                {level === null ? (
-                  <Text style={[styles.tag, { color: jlptTextColor(item.level, isDark) }]}>N{item.level}</Text>
-                ) : item.mnn !== null ? (
-                  <Text style={[styles.tag, { color: colors.textSecondary }]}>L{item.mnn}</Text>
-                ) : null}
-                {later ? <Text style={[styles.tag, { color: colors.textSecondary }]}>not yet</Text> : null}
-              </View>
-            </Pressable>
+              last={index === section.data.length - 1}
+            />
           );
         }}
       />
@@ -121,63 +79,20 @@ export default function GrammarLevelScreen() {
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: Spacing.md + 4,
-    paddingTop: Spacing.md,
+    ...ReadingColumn,
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
     paddingBottom: Spacing.xl,
   },
-  header: {
-    gap: 2,
-    marginBottom: Spacing.sm,
-  },
   mark: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xxl,
-    fontWeight: '700',
+    ...TextStyles.title,
   },
   sub: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.meta,
+    fontVariant: ['tabular-nums'],
   },
   topic: {
-    ...SECTION_TITLE_STYLE,
     marginTop: Spacing.lg,
-    marginBottom: Spacing.xs + 2,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    paddingVertical: Spacing.sm + 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  rowText: {
-    flex: 1,
-    gap: 3,
-  },
-  later: {
-    opacity: 0.45,
-  },
-  japanese: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.lg,
-    lineHeight: 27,
-  },
-  latin: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
-  },
-  meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-  },
-  tags: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  tag: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
+    marginBottom: Spacing.xs,
   },
 });

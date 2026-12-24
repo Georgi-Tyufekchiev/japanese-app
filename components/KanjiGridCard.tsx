@@ -1,17 +1,30 @@
 import { Check } from 'lucide-react-native';
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { SquishPressable } from '@/components/Motion';
-import { Fonts, jlptColor, MaxScale, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, MaxScale, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { KanjiSummary } from '@/types/kanji';
 import { shownReadings, spokenReading } from '@/utils/kanjiReadings';
 
 import { LeitnerBadge, leitnerLabel } from './LeitnerBadge';
 
-export const KANJI_CARD_HEIGHT = 132;
+/** The least a tile is high; it grows with a long meaning or large text. */
+export const KANJI_CARD_HEIGHT = 112;
 export const KANJI_GRID_COLUMNS = 3;
+
+/** Above this Dynamic Type scale three tiles are too narrow for their words. */
+const LARGE_TEXT = 1.3;
+/** The least width of a tile on a wide screen (iPad). */
+const WIDE_TILE = 140;
+
+/** How many columns the kanji grid has here: 3, 2 at large text, more on a wide screen. */
+export function useKanjiGridColumns(): number {
+  const { width, fontScale } = useWindowDimensions();
+  if (fontScale > LARGE_TEXT) return 2;
+  return width >= 700 ? Math.min(6, Math.floor(width / WIDE_TILE)) : KANJI_GRID_COLUMNS;
+}
 
 interface KanjiGridCardProps {
   kanji: KanjiSummary;
@@ -19,42 +32,38 @@ interface KanjiGridCardProps {
   onLongPress?: (kanji: KanjiSummary) => void;
   /** In multi-select mode: whether this card is selected (undefined outside select mode). */
   selected?: boolean;
-  /** Whether to draw the JLPT strip: off where every card has the same level (the grid filtered by level). */
-  showLevel?: boolean;
+  /** The grid's column count (`useKanjiGridColumns`), to size the cell. */
+  columns?: number;
 }
 
 /**
- * Fixed-height grid cell: literal, primary meaning, primary on'yomi / kun'yomi (as said, okurigana joined) and writing
- * status, with a strip in its JLPT level's colour. Squishes a little when pressed.
+ * A grid tile: the glyph, its first meaning and one reading (on, else kun, as said), with a dot in the writing status's
+ * colour once it is started. No frame. Squishes a little when pressed.
  */
 export const KanjiGridCard = memo(function KanjiGridCard({
   kanji,
   onPress,
   onLongPress,
   selected,
-  showLevel = true,
+  columns = KANJI_GRID_COLUMNS,
 }: KanjiGridCardProps) {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const meaning = kanji.meanings[0] ?? '';
   const { on, kun } = shownReadings(kanji);
-  const reading = [on, kun].flatMap((r) => (r ? [spokenReading(r)] : [])).join(' · ');
+  const spoken = [on, kun].flatMap((r) => (r ? [spokenReading(r)] : []));
 
   return (
-    <View style={styles.cell}>
+    <View style={[styles.cell, { width: `${100 / columns}%` }]}>
       <SquishPressable
         onPress={() => onPress(kanji)}
         onLongPress={onLongPress ? () => onLongPress(kanji) : undefined}
         accessibilityRole={selected === undefined ? 'button' : 'checkbox'}
         accessibilityState={selected === undefined ? undefined : { checked: selected }}
-        accessibilityLabel={`${kanji.literal}, ${meaning}, ${reading}, ${leitnerLabel(kanji.leitnerBox)}`}
-        style={[
-          styles.card,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
+        accessibilityLabel={`${kanji.literal}, ${meaning}, ${spoken.join(' · ')}, ${leitnerLabel(kanji.leitnerBox)}`}
+        style={[styles.card, { backgroundColor: selected ? colors.indigoSoft : colors.surface }]}
       >
-        {/* A ring drawn over the card, so selecting it does not thicken its border and nudge the glyph. */}
+        {/* A ring drawn over the card, so selecting it does not nudge the glyph. */}
         {selected ? <View pointerEvents="none" style={[styles.selectedRing, { borderColor: colors.indigo }]} /> : null}
-        {kanji.jlpt && showLevel ? <View style={[styles.strip, { backgroundColor: jlptColor(kanji.jlpt, isDark) }]} /> : null}
         {selected !== undefined ? (
           <View
             style={[
@@ -72,15 +81,11 @@ export const KanjiGridCard = memo(function KanjiGridCard({
         <Text style={[styles.literal, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
           {kanji.literal}
         </Text>
-        <Text style={[styles.meaning, { color: colors.text }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
+        <Text style={[styles.meaning, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.label}>
           {meaning}
         </Text>
-        <Text
-          style={[styles.reading, { color: colors.textSecondary }]}
-          numberOfLines={1}
-          maxFontSizeMultiplier={MaxScale.label}
-        >
-          {reading}
+        <Text style={[styles.reading, { color: colors.textSecondary }]} maxFontSizeMultiplier={MaxScale.label}>
+          {spoken[0] ?? ''}
         </Text>
       </SquishPressable>
     </View>
@@ -88,31 +93,23 @@ export const KanjiGridCard = memo(function KanjiGridCard({
 });
 
 const styles = StyleSheet.create({
-  // Fixed fraction so an incomplete last row keeps the same card width.
+  // A fixed fraction, so an incomplete last row keeps the same tile width.
   cell: {
-    width: `${100 / KANJI_GRID_COLUMNS}%`,
     padding: Spacing.xs,
   },
+  // Fills its cell, so the tiles of a row stay level when one has a longer meaning.
   card: {
-    height: KANJI_CARD_HEIGHT,
-    borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    flexGrow: 1,
+    minHeight: KANJI_CARD_HEIGHT,
+    borderRadius: Radius.sm,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.sm,
-    overflow: 'hidden',
-  },
-  strip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 3,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
   },
   selectedRing: {
     ...StyleSheet.absoluteFill,
     borderWidth: 2,
-    borderRadius: Radius.md,
+    borderRadius: Radius.sm,
   },
   check: {
     position: 'absolute',
@@ -127,22 +124,22 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: 'absolute',
-    top: 6,
-    right: 6,
+    top: Spacing.sm,
+    right: Spacing.sm,
   },
   literal: {
     fontFamily: Fonts.kanji,
-    fontSize: 44,
+    fontSize: Type.display,
     lineHeight: 56,
   },
   meaning: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '500',
+    ...TextStyles.meta,
+    textAlign: 'center',
   },
   reading: {
     fontFamily: Fonts.ui,
     fontSize: Type.xs,
+    textAlign: 'center',
     marginTop: 2,
   },
 });

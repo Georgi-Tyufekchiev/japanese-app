@@ -13,7 +13,7 @@ export function AlbumCover({ videoId, side, colors }: { videoId: string | null; 
       {videoId ? (
         <Image source={{ uri: `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg` }} accessible={false} style={{ width, height: side }} />
       ) : (
-        <EighthNote color={colors.textSecondary} size={IconSize.md} />
+        <EighthNote color={colors.textSecondary} size={side > 64 ? IconSize.lg : IconSize.md} />
       )}
     </View>
   );

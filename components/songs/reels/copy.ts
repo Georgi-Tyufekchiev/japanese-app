@@ -1,6 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { AccessibilityInfo } from 'react-native';
 
 import type { ShowToast } from './useToast';
 
@@ -13,6 +12,5 @@ export async function copyText(text: string, showToast: ShowToast): Promise<void
     return;
   }
   void Haptics.selectionAsync().catch(() => undefined);
-  void AccessibilityInfo.announceForAccessibility('Copied');
   showToast('Copied');
 }

@@ -1,13 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 
 import { ComparisonItem } from '@/components/ComparisonItem';
 import { forPattern, forProbe } from '@/components/referenceLoaders';
+import { ReferencePage } from '@/components/reference/ReferencePage';
 import { ReferenceItem } from '@/components/ReferenceItem';
-import { Section } from '@/components/Section';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/useTheme';
 import { CONNECTOR_GROUPS, STARTER_GROUPS, type Comparison } from '@/utils/connectors';
 
 /**
@@ -17,7 +15,6 @@ import { CONNECTOR_GROUPS, STARTER_GROUPS, type Comparison } from '@/utils/conne
  */
 export default function ConnectorsScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((current) => (current === key ? null : key));
   const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
@@ -26,10 +23,12 @@ export default function ConnectorsScreen() {
     <ComparisonItem comparison={comparison} open={open === `compare:${comparison.title}`} onToggle={() => toggle(`compare:${comparison.title}`)} />
   );
 
-  return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      {STARTER_GROUPS.map((group) => (
-        <Section key={group.title} title={`Opening a sentence · ${group.title}`}>
+  const parts = [
+    ...STARTER_GROUPS.map((group) => ({
+      title: `Opening a sentence · ${group.title}`,
+      short: group.title,
+      content: (
+        <View>
           {group.starters.map((starter, index) => (
             <ReferenceItem
               key={starter.text}
@@ -45,11 +44,14 @@ export default function ConnectorsScreen() {
               onSentence={openSentence}
             />
           ))}
-        </Section>
-      ))}
-
-      {CONNECTOR_GROUPS.map((group) => (
-        <Section key={group.title} title={`Joining clauses · ${group.title}`}>
+        </View>
+      ),
+    })),
+    ...CONNECTOR_GROUPS.map((group) => ({
+      title: `Joining clauses · ${group.title}`,
+      short: group.title,
+      content: (
+        <View>
           {group.connectors.map((connector, index) => (
             <ReferenceItem
               key={connector.head}
@@ -68,16 +70,10 @@ export default function ConnectorsScreen() {
             />
           ))}
           {group.compare ? compareItem(group.compare) : null}
-        </Section>
-      ))}
-    </ScrollView>
-  );
-}
+        </View>
+      ),
+    })),
+  ];
 
-const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.md,
-    gap: Spacing.xl,
-    paddingBottom: Spacing.xl,
-  },
-});
+  return <ReferencePage parts={parts} />;
+}

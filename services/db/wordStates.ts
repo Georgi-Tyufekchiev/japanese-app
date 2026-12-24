@@ -57,6 +57,15 @@ export async function getWordKnowledge(wordIds: readonly number[]): Promise<Map<
   return new Map(rows.map((row) => [row.id, row.knowledge]));
 }
 
+/** How many words of each list are known, by list id (a list with none is left out). */
+export async function getListKnownCounts(): Promise<Map<number, number>> {
+  const rows = await getDatabase().getAllAsync<{ list_id: number; known: number }>(
+    `SELECT i.list_id, COUNT(*) AS known FROM word_list_items i
+      WHERE ${knowledgeSql('i.word_id')} = 'known' GROUP BY i.list_id`,
+  );
+  return new Map(rows.map((row) => [row.list_id, row.known]));
+}
+
 /**
  * Marks a word known (true) or not known (false), overriding what its flashcard says. Returns its
  * knowledge afterwards.
