@@ -6,8 +6,6 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { AudioButton } from '@/components/AudioButton';
 import { BilingualRow } from '@/components/BilingualRow';
 import { GrammarSheet } from '@/components/GrammarSheet';
-import { ListRow } from '@/components/ListRow';
-import { RubyNote } from '@/components/RubyNote';
 import { Section } from '@/components/Section';
 import { SentenceCard } from '@/components/SentenceCard';
 import { SentencePieces } from '@/components/SentencePieces';
@@ -17,6 +15,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { breakDownTexts, getSavedLine, getSavedLineWord, type SentenceBreakdown } from '@/services/db';
 import type { Word } from '@/types/kanji';
 import { patternsInLine } from '@/utils/grammarPatterns';
+import { patternHeading } from '@/utils/patternHeadings';
 import { stripRuby } from '@/utils/ruby';
 import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 import type { Piece } from '@/utils/sentence';
@@ -157,11 +156,10 @@ export default function SavedLineScreen() {
         ) : (
           <View>
             {patterns.map((p, index) => (
-              <ListRow
+              <BilingualRow
                 key={p.id}
-                title={stripRuby(p.title)}
-                titleNode={<RubyNote text={p.title.split(' — ')[0]} style={[styles.patternTitle, { color: colors.text }]} />}
-                detail={`N${p.level}${p.mnn !== null ? ` · MNN ${p.mnn}` : ''}`}
+                {...patternHeading(p)}
+                note={`N${p.level}${p.mnn !== null ? ` · MNN ${p.mnn}` : ''}`}
                 onPress={() => setPattern(p.id)}
                 accessibilityLabel={`${stripRuby(p.title)}, N${p.level}${p.mnn !== null ? `, Minna no Nihongo lesson ${p.mnn}` : ''}`}
                 last={index === patterns.length - 1}
@@ -225,10 +223,5 @@ const styles = StyleSheet.create({
   },
   empty: {
     ...TextStyles.rowDetail,
-  },
-  patternTitle: {
-    ...TextStyles.jpRow,
-    fontSize: Type.lg,
-    lineHeight: 26,
   },
 });

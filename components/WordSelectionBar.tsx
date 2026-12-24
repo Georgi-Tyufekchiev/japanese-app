@@ -146,18 +146,18 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
 
   // Controls are indigo; only Known has a colour of its own (mint: known).
   const actions = [
-    { key: 'known', label: 'Known', icon: Check, color: colors.sage, onPress: () => known(true) },
-    { key: 'unknown', label: 'Not known', icon: X, color: colors.indigo, onPress: () => known(false) },
+    { key: 'known', label: 'Known', icon: Check, color: colors.sageText, onPress: () => known(true) },
+    { key: 'unknown', label: 'Not known', icon: X, color: colors.indigoText, onPress: () => known(false) },
     context.kind === 'mine'
-      ? { key: 'remove', label: 'Remove', icon: Trash2, color: colors.indigo, onPress: remove }
-      : { key: 'mine', label: 'My words', icon: Star, color: colors.indigo, onPress: toMyWords },
+      ? { key: 'remove', label: 'Remove', icon: Trash2, color: colors.indigoText, onPress: remove }
+      : { key: 'mine', label: 'My words', icon: Star, color: colors.indigoText, onPress: toMyWords },
     context.kind === 'list'
-      ? { key: 'remove', label: 'Remove', icon: Trash2, color: colors.indigo, onPress: remove }
+      ? { key: 'remove', label: 'Remove', icon: Trash2, color: colors.indigoText, onPress: remove }
       : {
           key: 'list',
           label: 'Add to list',
           icon: ListPlus,
-          color: colors.indigo,
+          color: colors.indigoText,
           onPress: () => {
             getCustomLists()
               .then(setLists)

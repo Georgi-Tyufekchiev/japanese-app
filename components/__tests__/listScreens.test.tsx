@@ -6,6 +6,7 @@ import ListDetailScreen from '@/app/(tabs)/words/lists/[id]';
 import { deleteCustomList, importWords, matchImportRows } from '@/services/db';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_, name) => (name === '__esModule' ? true : String(name)) }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('expo-haptics', () => ({
   selectionAsync: jest.fn(),
   notificationAsync: jest.fn(),
@@ -80,8 +81,13 @@ function texts(n: TestInstance): string[] {
   return n.children.flatMap((c) => (typeof c === 'string' ? [c] : texts(c)));
 }
 
+// Unmounted after each test, so a list's late cell updates don't land once the test is over.
+const mounted: ReturnType<typeof createRoot>[] = [];
+afterEach(() => act(() => mounted.splice(0).forEach((root) => root.unmount())));
+
 async function open(screen: React.ReactElement) {
   const root = createRoot();
+  mounted.push(root);
   await act(async () => root.render(screen));
   const shown = () => texts(root.container).join(' ');
   const find = (from: ReturnType<typeof createRoot>, label: string) =>

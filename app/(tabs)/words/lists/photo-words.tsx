@@ -252,7 +252,7 @@ export default function PhotoWordsSheet() {
             onText={(lines) => void read(lines)}
           />,
           busy && !found ? <ActivityIndicator key="spinner" color={colors.indigo} style={styles.gap} /> : null,
-          error && !found ? <FlowError key="readError" text={error} /> : null,
+          error && !(found && found.words.length > 0) ? <FlowError key="readError" text={error} /> : null,
           found ? (
             <View key="summary" style={styles.summary}>
               <Text style={[styles.summaryText, { color: colors.text }]}>

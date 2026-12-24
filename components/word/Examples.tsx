@@ -64,7 +64,7 @@ function ExampleRow({ example }: { example: WordExample }) {
         </Text>
         {isProverb(sentence.flags) ? <Text style={[styles.proverb, { color: colors.amberText }]}>✦ proverb</Text> : null}
       </View>
-      <AudioButton text={sentence.japanese} size={IconSize.md} label="Read sentence aloud" box={44} />
+      <AudioButton text={sentence.japanese} size={IconSize.md} label="Read sentence aloud" />
     </View>
   );
 }
