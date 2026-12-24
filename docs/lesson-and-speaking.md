@@ -69,8 +69,7 @@ Chrome runs.
   route's `?part=` (`lessonPagePart`: `grammar` by default and for anything unknown), so ‹ › keeps it and a link can
   open one. Choosing a part while scrolled past the control brings the control to the top, the part from its start.
   Each part has at most one filled button.
-  - **Grammar**: **Practise grammar** (filled, amber: the lesson grammar drill, grammar-drill.md; disabled with "Nothing to
-    practise here yet." when nothing is ready), then each pattern with its refresher points, always shown; a tap opens
+  - **Grammar**: **Practise grammar** (filled, amber: the workbook and sentence drill in grammar-drill.md), then each pattern with its refresher points, always shown; a tap opens
     `GrammarSheet`. A lesson with no patterns has no button.
   - **Words**: **Review these words** (filled, sage: flashcards), English to Japanese and Forms (small, sage outline, when a
     word conjugates; nouns, pronouns and の-adjectives count since 2.21.0); then the
@@ -88,7 +87,7 @@ Chrome runs.
 
   Each part with nothing in it says so in one sentence. A line group's "Show all" is kept per lesson while the screen is
   open, never stored.
-- **Practise grammar** opens `app/grammar-drill.tsx?lesson=N` (a full-screen modal, not a Practice format).
+- **Practise grammar** opens `app/grammar-drill.tsx?lesson=N`. Pick the current workbook lesson, a cumulative or skill round, or the sentence drill when available. Workbook exercises cover lessons 1–12.
 - **Review these words** opens `app/drills/words.tsx?lesson=N` (Meanings / English to Japanese / Forms over the whole
   lesson, no count sheet).
 - **Practise writing** opens `/session?source=lesson:N`: `WritingSource` kind `'lesson'` (`types/review.ts`),

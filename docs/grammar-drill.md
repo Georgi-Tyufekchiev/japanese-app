@@ -1,10 +1,57 @@
 # Lesson grammar drill
 
-Built in KanjiApp 2.21.0 (30 November 2026), from the learner's decisions of that day. This doc is the feature as built.
-It reverses the earlier "no grammar drills" choice: grammar is now drilled, but only from a lesson page (CLAUDE.md,
-docs/rules.md 6 and 12, docs/work-plan.md).
+Open **Lessons → a lesson → Grammar → Practise grammar**. Practice stays on the lesson page.
+A workbook round or a sentence drill gives up to ten questions. Each checked question records one
+grammar answer for its main pattern. Neither mode creates due cards.
 
-## Context
+## Phone workbook
+
+The lesson button opens a menu. The main action for lessons 1–12 draws from that lesson's workbook.
+A mixed round revisits material through the selected lesson. A skill row narrows that same range to
+particles, question words, conversation, changing forms, sentence building, connecting ideas, picture
+clues or reading. From lesson 13 the sentence drill takes the lead when available. Workbook review
+is labelled with its actual range through lesson 12.
+
+**Source register.** The learner supplied exercise pages in the grammar overhaul request. The entries
+use the pages' models, short exchanges, substitution cues and readings. The order follows the course.
+The accompanying English directions and feedback identify the clue or explain the targeted contrast.
+The exercise bank is static. No scan, remote service, generated corpus or dictionary rebuild is needed.
+
+| File under `utils/workbook/` | Material | Examples of the checks |
+| --- | --- | --- |
+| `foundations.ts` | Introductions, shopping, Review B, L6–7 model sentences, the Saturday and Sunday diary | Topic, possession, hours, destinations, invitations, receiving and completion |
+| `descriptions.ts` | L8–10 substitutions, reasons and adverbs, the dance school reading, family picture | Noun modifiers, contrast, negatives, location, living things vs objects |
+| `review.ts` | L11–12, Review C, classroom picture and conversation roundup | Counters in context, duration, frequency, past descriptions and comparison |
+
+**Interaction.** Show example is optional. Tap a choice to fill the active numbered gap. Another gap
+can be selected to edit it. A sentence bank uses each tile once and tapping an already placed tile
+swaps positions. Reset clears the whole response. Check answer becomes available when all gaps are
+filled. A partly correct response shows the correct gaps count, corrections, complete text with
+furigana, audio, a short reason and the linked pattern. Only a fully correct response earns a point.
+The summary offers a fresh round, a retry of the exact missed items with shuffled choices, another
+mode or Done. A retry is a new round and leaves the original attempt in the practice log.
+
+**Adding exercises.** Each entry needs a stable key, its earliest lesson, a taught pattern, a worked
+model, an unambiguous goal, a prompt and a reason. Keep a single grading target even in a dialogue.
+Use the actual reply, time cue or speaker's intent to rule out other answers. If several choices fit,
+accept them all or leave the distractor out. Use ruby brackets on every kanji, including in choices,
+cues and feedback. Do not feed workbook material to the dictionary or the automatic blank generator.
+
+- In `utils/grammarWorkbook.ts`, `{へ=に/で/と}` accepts both へ and に. The text before the first
+  slash lists accepted choices. Every shown choice is shuffled. Corrections preserve valid alternatives.
+- `{×/を/が}` uses × for no particle. In a reading, × means false and stays visible.
+- In a build exercise, `{静[しず]か+な+町[まち]+です}` makes one tile bank. Use distinct tiles
+  with fixed order. If a time or object could move, anchor it outside the bank or specify the order.
+- A seeded round favours missed patterns and the current lesson, rotates skills and spaces repeated
+  passages. Again uses unseen questions first and can reuse material once the bank runs out.
+- Run `npx jest --runInBand grammarWorkbook` to check the bank and the screen. The automated checks
+  establish structure and grading. Recheck readings, naturalness and every choice against the source
+  separately. Check large type, VoiceOver and the picture prompts on the installed phone.
+
+## Sentence drill
+
+The original 2.21.0 sentence drill remains available from the menu when the pool has eligible sentences.
+The rules below concern this mode. Its source ranking and ambiguity checks continue to apply.
 
 The grammar pass of 30 November 2026 (ca65162) prepared it: notes source-checked, detection precision, furigana on all
 grammar text. The learner's decisions:
@@ -31,7 +78,7 @@ grammar text. The learner's decisions:
 - **Lesson words** come from the course preset and the learner's lesson notes. The notes stop at L12; later lessons use
   the L12 words plus the JLPT augmentation.
 
-## Design
+## Sentence drill design
 
 ### Sentence pool, made offline
 
@@ -185,8 +232,7 @@ The budgets are statement counts in `dbBudget.integration.test.js`.
 ### UI
 
 - **Lesson page** (`app/(tabs)/lessons/[n].tsx`, Grammar part): an amber **Practise grammar** `FilledButton` at the top
-  (mixed practice is amber), only when the lesson has patterns. When nothing is ready it is disabled, with "Nothing to
-  practise here yet." above it. Review these words on the Words part is sage (flashcards).
+  (mixed practice is amber), only when the lesson has patterns. The menu checks sentence availability separately from the workbook. Review these words on the Words part is sage (flashcards).
 - **Route** `app/grammar-drill.tsx?lesson=N`: `fullScreenModal`, `gestureEnabled: false`, registered in
   `app/_layout.tsx`. It is not a Practice format, so nothing leaks into the Practice sheet.
 - **Item** (`components/drills/GrammarQuestion.tsx`, text from `utils/grammarDrillView.ts`):
@@ -199,7 +245,7 @@ The budgets are statement counts in `dbBudget.integration.test.js`.
 - **After an answer:** the filled sentence, an `AudioButton`, and one row with the pattern's title and meaning, a
   trailing chevron and the hint "Opens the grammar point", opening `GrammarSheet`. `GrammarSheet` has an `onFullPage`
   prop that closes the session first and hides "Also in…".
-- **Summary:** the missed patterns as chips with furigana that open their pattern pages, then Again and Done.
+- **Summary:** missed pattern chips open their pages. The shared summary also offers retry and the drill menu.
 - **Answers hook:** `useSessionAnswers(save)` is generic; `usePracticeAnswers` is a wrapper.
 - Follows `docs/ui-standard-phone.md`.
 
@@ -232,7 +278,7 @@ The budgets are statement counts in `dbBudget.integration.test.js`.
 - `npm run grammar:drill-eval` at L4, L8 and L12: the learner reads the sample items, and anything they flag joins
   the ambiguity fixture.
 - On the installed IPA:
-  1. Lesson 12 → Grammar → Practise grammar; quit midway; start again, and the misses come first.
+  1. Lesson 12 → Grammar → Practise grammar → Sentence drill; quit midway; start again, and the misses come first.
   2. A day with only grammar answers counts for the streak.
   3. A backup exports as v17 and restores.
   4. After rebuilding the reader, the link still merges.
