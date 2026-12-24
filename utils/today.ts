@@ -2,6 +2,27 @@
 const SECONDS_PER_WRITING = 40;
 const SECONDS_PER_FLASHCARD = 10;
 
+/** What is left of one review queue today, after the daily limits. */
+export interface QueueLeft {
+  due: number;
+  fresh: number;
+}
+
+/**
+ * What Today and Review both say is left, so the two can never disagree: each queue's cards, their sum and the rough
+ * time for it. Kanji cards and My words take the same time each. Reviews past a daily limit aren't in the queues, so
+ * they aren't counted.
+ */
+export function reviewTotals(writing: QueueLeft, flashcards: QueueLeft, myWords: QueueLeft) {
+  const count = (q: QueueLeft) => q.due + q.fresh;
+  const left = { writing: count(writing), flashcards: count(flashcards), myWords: count(myWords) };
+  return {
+    ...left,
+    left: left.writing + left.flashcards + left.myWords,
+    minutes: estimateMinutes(left.writing, left.flashcards + left.myWords),
+  };
+}
+
 export interface Streak {
   /** Consecutive local days with at least one review, counting today or (if not yet studied) yesterday. */
   days: number;

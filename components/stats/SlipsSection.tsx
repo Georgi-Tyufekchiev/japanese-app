@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SegmentedControl, type Segment } from '@/components/SegmentedControl';
-import { Fonts, MaxScale, Spacing, Type } from '@/constants/theme';
+import { Fonts, MaxScale, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { RetentionKind } from '@/services/db/fsrsParameters';
 import { STATS_MIN, type StatsPageData } from '@/services/db/statsPage';
@@ -54,7 +54,9 @@ export function SlipsSection({ data }: { data: StatsPageData }) {
       </Text>
       {view.sections.map((section) => (
         <View key={section.title} style={styles.group}>
-          <Text style={[styles.groupTitle, { color: colors.text }]}>{section.title}</Text>
+          <Text accessibilityRole="header" style={[styles.groupTitle, { color: colors.textSecondary }]}>
+            {section.title}
+          </Text>
           {section.rows.map((row) => (
             <RateRow key={row.label} row={row} grow={grow} />
           ))}
@@ -93,12 +95,10 @@ function RateRow({ row, grow }: { row: SlipRow; grow: ReturnType<typeof useGrow>
 
 const styles = StyleSheet.create({
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
   },
   summary: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
     fontVariant: ['tabular-nums'],
   },
   group: {
@@ -106,8 +106,7 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.sm,
   },
   groupTitle: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.meta,
     fontWeight: '600',
   },
   row: {

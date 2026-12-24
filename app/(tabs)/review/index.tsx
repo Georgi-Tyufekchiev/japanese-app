@@ -1,18 +1,18 @@
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
-import { ChevronDown, Layers, ListFilter, Pencil, RotateCcw, Settings2, Shuffle, Star, Target } from 'lucide-react-native';
+import { ChevronDown, ListFilter, Settings2 } from 'lucide-react-native';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { InfoButton } from '@/components/InfoButton';
-import { FadeIn } from '@/components/Motion';
+import { ListRow } from '@/components/ListRow';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { PracticeSheet } from '@/components/review/PracticeSheet';
 import { QueueRow } from '@/components/review/QueueRow';
-import { ReviewRow } from '@/components/review/ReviewRow';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
 import { HeaderAction } from '@/components/navigation/HeaderAction';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Section } from '@/components/Section';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import { useDataRevision } from '@/store/dataRevision';
@@ -31,7 +31,7 @@ import { decodeWritingSource, encodeWritingSource, type DrillSettings, type Writ
 import { reviewHeadline } from '@/utils/encouragement';
 import { writingSourceSettingFor } from '@/utils/listRefs';
 import { practiceChoiceDetail } from '@/utils/practiceChoice';
-import { estimateMinutes } from '@/utils/today';
+import { reviewTotals } from '@/utils/today';
 
 /** The queues (`getReviewQueues`: the writing source, Writing, Kanji, Words, cards that keep slipping) and the rest. */
 interface ReviewState extends ReviewQueues {
@@ -43,13 +43,11 @@ interface ReviewState extends ReviewQueues {
   practice: DrillSettings;
 }
 
-const FADE_STEP = 40;
-
 /**
- * Review, "what can I practise?": a cheerful headline, today's queues (Writing, Kanji, My words) as rows, then one
- * Practice row (it opens the Practice sheet, docs/practice.md) with tricky kanji and cards that keep slipping under
- * it when there are any. Writing progress (the box ladder) and the JLPT rings live at the top of the Kanji tab.
- * Settings live behind the gear.
+ * Review, "what can I practise?": how much is left, today's queues (Writing with its source, Kanji, My words) as rows
+ * that start them, then extra practice: a drill (the Practice sheet, docs/practice.md), tricky kanji and cards that
+ * keep slipping when there are any, and the study history. Writing progress (the box ladder) and the JLPT rings live at
+ * the top of the Kanji tab. Settings live behind the header's sliders.
  */
 export default function ReviewScreen() {
   const router = useRouter();
@@ -135,155 +133,151 @@ export default function ReviewScreen() {
       .map((list) => ({ value: `list:${list.id}`, label: `List: ${list.name}` })),
   ];
   const sourceLabel = sourceOptions.find((o) => o.value === sourceKey)?.label ?? 'All kanji';
-  const due = state?.queue.due.length ?? 0;
-  const fresh = state?.queue.fresh.length ?? 0;
-  const cardsDue = state?.cards.due.length ?? 0;
-  const cardsNew = state?.cards.fresh.length ?? 0;
-  const myDue = state?.myWords.due.length ?? 0;
-  const myNew = state?.myWords.fresh.length ?? 0;
-  const writingLeft = due + fresh;
-  const cardsLeft = cardsDue + cardsNew;
-  const myLeft = myDue + myNew;
+  const count = (queue?: { due: unknown[]; fresh: unknown[] }) => ({ due: queue?.due.length ?? 0, fresh: queue?.fresh.length ?? 0 });
+  const writing = count(state?.queue);
+  const cards = count(state?.cards);
+  const mine = count(state?.myWords);
+  const totals = reviewTotals(writing, cards, mine);
   // Due reviews past the daily limit (Review settings): they wait for the next day.
   const waiting = state ? state.queue.waiting + state.cards.waiting + state.myWords.waiting : 0;
   const started = stats ? stats.totalKanji - stats.newCount : 0;
-  const headline = reviewHeadline(writingLeft + cardsLeft + myLeft, started);
-  const minutes = estimateMinutes(writingLeft, cardsLeft + myLeft);
+  const headline = reviewHeadline(totals.left, started);
+  const tail = waiting > 0 ? ` · ${waiting} wait for tomorrow` : '';
 
   const noKanji = started === 0;
   const practiceDetail = state ? practiceChoiceDetail(state.practice, state.lists) : undefined;
 
+  const slipping = state ? `${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping` : '';
+  const trouble = state?.trouble ?? [];
+
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <FadeIn style={styles.headline}>
-        <View style={styles.headlineRow}>
-          <Text style={[styles.headlineJa, { color: colors.text }]}>{headline.ja}</Text>
-          <InfoButton title="How reviewing works" text={REVIEW_INFO} />
-        </View>
-        <Text style={[styles.headlineEn, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
-          {state && writingLeft + cardsLeft + myLeft > 0
-            ? `${writingLeft + cardsLeft + myLeft} to review today · about ${minutes} min`
-            : headline.en}
-          {waiting > 0 ? ` · ${waiting} wait for tomorrow` : ''}
-        </Text>
-      </FadeIn>
-
-      {/* Today's queues: one row each; the writing review's source chip sits under its row, a button of its own. */}
-      <FadeIn delay={FADE_STEP}>
-        <QueueRow
-          icon={Pencil}
-          title="Writing"
-          last
-          left={state ? writingLeft : null}
-          detail={`${due} due · ${fresh} new`}
-          action={writingLeft === 0 ? 'Practice more' : 'Start'}
-          disabled={!state}
-          onPress={() =>
-            writingLeft === 0
-              ? setCountFor('writing')
-              : router.push({ pathname: '/session', params: { source: sourceKey } })
-          }
-        />
-        <View style={[styles.underRow, styles.sourceRow]}>
-          <Pressable
-            onPress={() => setPickingSource(true)}
-            hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
-            accessibilityRole="button"
-            accessibilityLabel={`Kanji source: ${sourceLabel}`}
-            style={({ pressed }) => [
-              styles.chip,
-              styles.sourceChip,
-              { backgroundColor: colors.indigoSoft, borderColor: colors.indigo, opacity: pressed ? PRESSED_OPACITY : 1 },
-            ]}
-          >
-            <ListFilter color={colors.indigo} size={IconSize.sm} />
-            <Text style={[styles.chipLabel, { color: colors.indigoText }]} numberOfLines={1} maxFontSizeMultiplier={MaxScale.label}>
-              {sourceLabel}
+      {/* Nothing is said until the queues are read, so no headline flashes past. */}
+      <View style={styles.head}>
+        {!state ? null : totals.left > 0 ? (
+          <View accessible accessibilityRole="header" accessibilityLabel={`${totals.left} to review`} style={styles.total}>
+            <Text style={[styles.numeral, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
+              {totals.left}
             </Text>
-            <ChevronDown color={colors.indigo} size={IconSize.sm} />
-          </Pressable>
-        </View>
-        {state && state.dueOutside > 0 ? (
-          <Pressable
-            onPress={() => router.push({ pathname: '/session', params: { source: 'all', dueOnly: '1' } })}
-            accessibilityRole="button"
-            accessibilityLabel={`Review all ${state.allDue} due`}
-            style={({ pressed }) => [styles.underRow, styles.outside, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-          >
-            <Text style={[styles.outsideText, { color: colors.textSecondary }]}>
-              {state.dueOutside} more due outside {sourceLabel}
-            </Text>
-            <Text style={[styles.outsideAction, { color: colors.indigoText }]}>
-              Review all {state.allDue} due
-            </Text>
-          </Pressable>
-        ) : null}
-        <QueueRow
-          icon={Layers}
-          title="Kanji"
-          left={state ? cardsLeft : null}
-          detail={noKanji ? 'After your first kanji' : `${cardsDue} due · ${cardsNew} new`}
-          action={cardsLeft === 0 ? 'Practice more' : 'Study'}
-          disabled={!state || (cardsLeft === 0 && noKanji)}
-          onPress={() => (cardsLeft === 0 ? setCountFor('flashcards') : router.push('/flashcards'))}
-        />
+            <Text style={[styles.totalLabel, { color: colors.text }]}>to review</Text>
+          </View>
+        ) : (
+          <Text style={[styles.headlineJa, { color: colors.text }]} accessibilityRole="header">
+            {headline.ja}
+          </Text>
+        )}
         {state ? (
-          state.myWordsCount > 0 ? (
+          <Text style={[styles.headlineEn, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
+            {totals.left > 0 ? `About ${totals.minutes} minutes` : headline.en}
+            {tail}
+          </Text>
+        ) : null}
+      </View>
+
+      <Section title="Study queues" action={<InfoButton title="How reviewing works" text={REVIEW_INFO} />}>
+        <View>
+          <QueueRow
+            title="Writing"
+            last
+            queue={state ? writing : null}
+            disabled={!state}
+            onPress={() =>
+              totals.writing === 0 ? setCountFor('writing') : router.push({ pathname: '/session', params: { source: sourceKey } })
+            }
+          />
+          {/* The writing source sits with Writing: a button of its own inside the row's block. */}
+          <View style={[styles.writingExtra, { borderBottomColor: colors.border }]}>
+            <Pressable
+              onPress={() => setPickingSource(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Kanji source: ${sourceLabel}`}
+              style={({ pressed }) => [styles.source, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            >
+              <ListFilter color={colors.indigo} size={IconSize.sm} />
+              <Text style={[styles.sourceLabel, { color: colors.indigoText }]} maxFontSizeMultiplier={MaxScale.label}>
+                {sourceLabel}
+              </Text>
+              <ChevronDown color={colors.indigo} size={IconSize.sm} />
+            </Pressable>
+            {state && state.dueOutside > 0 ? (
+              <Pressable
+                onPress={() => router.push({ pathname: '/session', params: { source: 'all', dueOnly: '1' } })}
+                accessibilityRole="button"
+                accessibilityLabel={`Review all ${state.allDue} due`}
+                style={({ pressed }) => [styles.outside, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+              >
+                <Text style={[styles.outsideText, { color: colors.textSecondary }]}>
+                  {state.dueOutside} more due outside {sourceLabel}
+                </Text>
+                <Text style={[styles.outsideAction, { color: colors.indigoText }]}>Review all {state.allDue} due</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <QueueRow
+            title="Kanji"
+            // Nothing to count before the first kanji: neither done nor left.
+            queue={state && !(noKanji && totals.flashcards === 0) ? cards : null}
+            detail={noKanji ? 'After your first kanji' : undefined}
+            disabled={!state || (totals.flashcards === 0 && noKanji)}
+            onPress={() => (totals.flashcards === 0 ? setCountFor('flashcards') : router.push('/flashcards'))}
+          />
+          {!state ? null : state.myWordsCount > 0 ? (
             <QueueRow
-              icon={Star}
               title="My words"
-              left={myLeft}
-              detail={`${myDue} due · ${myNew} new · ${state.myWordsCount} words`}
-              action={myLeft === 0 ? 'Practice more' : 'Study'}
+              queue={mine}
               onPress={() =>
-                myLeft === 0 ? setCountFor('myWords') : router.push({ pathname: '/flashcards', params: { deck: 'mine' } })
+                totals.myWords === 0 ? setCountFor('myWords') : router.push({ pathname: '/flashcards', params: { deck: 'mine' } })
               }
             />
           ) : (
             <QueueRow
-              icon={Star}
               title="My words"
-              left={null}
+              queue={null}
               detail="No words yet"
-              action="Add words"
               onPress={() => router.navigate('/words/my-words', { withAnchor: true })}
             />
-          )
-        ) : null}
-      </FadeIn>
+          )}
+        </View>
+      </Section>
 
-      {/* One Practice row and one sheet; the guidance rows are shown only when there is something. */}
-      <FadeIn delay={FADE_STEP * 2}>
-        <ReviewRow
-          icon={Shuffle}
-          title="Practice"
-          detail={practiceDetail}
-          disabled={!state}
-          accessibilityLabel={practiceDetail ? `Practice: ${practiceDetail}` : 'Practice'}
-          onPress={() => setPracticeOpen(true)}
-        />
-        {state && state.trouble.length > 0 ? (
-          <ReviewRow
-            icon={Target}
-            title="Tricky kanji"
-            detail={`${state.trouble.length} to revisit: ${state.trouble
-              .slice(0, 3)
-              .map((k) => k.literal)
-              .join(' ')}`}
-            accessibilityLabel={`Tricky kanji: ${state.trouble.length} to revisit`}
-            onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
+      <Section title="Extra practice">
+        <View>
+          <ListRow
+            title="Choose a drill"
+            detail={practiceDetail}
+            disabled={!state}
+            onPress={() => setPracticeOpen(true)}
           />
-        ) : null}
-        {state && state.slipping > 0 ? (
-          <ReviewRow
-            icon={RotateCcw}
-            title={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
-            detail="a note may help"
-            accessibilityLabel={`${state.slipping} ${state.slipping === 1 ? 'card keeps' : 'cards keep'} slipping`}
-            onPress={() => router.push({ pathname: '/flashcards', params: { slipping: '1' } })}
-          />
-        ) : null}
-      </FadeIn>
+          {trouble.length > 0 ? (
+            <ListRow
+              title="Tricky kanji"
+              titleNode={
+                <>
+                  <Text style={[styles.rowTitle, { color: colors.text }]}>Tricky kanji</Text>
+                  <Text style={[styles.glyphs, { color: colors.text }]}>
+                    {trouble
+                      .slice(0, 3)
+                      .map((k) => k.literal)
+                      .join(' ')}
+                  </Text>
+                </>
+              }
+              value={`${trouble.length} to revisit`}
+              accessibilityLabel={`Tricky kanji: ${trouble.length} to revisit`}
+              onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
+            />
+          ) : null}
+          {state && state.slipping > 0 ? (
+            <ListRow
+              title={slipping}
+              detail="A note may help"
+              accessibilityLabel={slipping}
+              onPress={() => router.push({ pathname: '/flashcards', params: { slipping: '1' } })}
+            />
+          ) : null}
+          <ListRow title="Study history" onPress={() => router.navigate('/stats')} />
+        </View>
+      </Section>
 
       <OptionSheet
         visible={pickingSource}
@@ -336,71 +330,74 @@ const REVIEW_INFO = [
 const styles = StyleSheet.create({
   content: {
     padding: Spacing.md,
-    gap: Spacing.xl,
+    gap: Spacing.lg,
     paddingBottom: Spacing.xl,
   },
-  headline: {
-    gap: 2,
-    paddingTop: Spacing.xs,
+  // Holds its room while the queues load.
+  head: {
+    minHeight: 72,
+    justifyContent: 'center',
   },
-  headlineRow: {
+  total: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: Spacing.ms,
+  },
+  numeral: {
+    ...TextStyles.numeral,
+  },
+  totalLabel: {
+    ...TextStyles.sectionTitle,
+    fontSize: Type.lg,
   },
   headlineJa: {
     fontFamily: Fonts.kanji,
     fontSize: Type.xxl,
+    lineHeight: 40,
   },
   headlineEn: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.rowDetail,
+    fontVariant: ['tabular-nums'],
   },
-  // Lines under a queue row start where its title does (past the icon).
-  underRow: {
-    flexDirection: 'row',
-    paddingLeft: IconSize.md + Spacing.ms,
+  writingExtra: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  chip: {
+  source: {
     flexDirection: 'row',
-    alignItems: 'center',
+    // Set high in its 44 pt target, close under Writing's own lines.
+    alignItems: 'flex-start',
+    alignSelf: 'flex-start',
     gap: Spacing.xs,
-    maxWidth: 220,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    paddingHorizontal: Spacing.sm + Spacing.xs,
+    minHeight: 44,
+    paddingTop: Spacing.xs,
+    paddingRight: Spacing.sm,
   },
-  // The chip is ~35 pt tall (13 pt text, 17 line + 2 x 8 padding + 2 border); with the 4 pt gap plus 4 pt margin
-  // on each side the 6 pt slop reaches 47 pt without touching the rows above and below.
-  sourceRow: {
-    marginVertical: Spacing.xs,
-  },
-  sourceChip: {
-    paddingVertical: 8,
-  },
-  chipLabel: {
+  sourceLabel: {
+    ...TextStyles.rowDetail,
     flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontWeight: '600',
   },
   outside: {
+    flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'baseline',
+    alignContent: 'center',
     columnGap: Spacing.sm,
     minHeight: 44,
-    alignContent: 'center',
-    justifyContent: 'center',
     paddingVertical: Spacing.xs,
   },
   outsideText: {
+    ...TextStyles.meta,
     flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
   },
   outsideAction: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.meta,
     fontWeight: '600',
+  },
+  rowTitle: {
+    ...TextStyles.rowTitle,
+  },
+  glyphs: {
+    ...TextStyles.jpRow,
   },
 });

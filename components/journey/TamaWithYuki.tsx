@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import Svg from 'react-native-svg';
 
-import { gardenColors, Spacing } from '@/constants/theme';
+import { journeyColors } from '@/constants/journeyColors';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { TamaPose } from '@/utils/journey';
 
@@ -21,7 +22,7 @@ const ASLEEP_BOX = { x: -28, y: -29, width: 62, height: 31 };
  */
 export function TamaWithYuki({ pose, yuki, width }: { pose: TamaPose; yuki: boolean; width: number }) {
   const { isDark } = useTheme();
-  const p = gardenColors(isDark);
+  const p = journeyColors(isDark);
   // Half the row with Yuki (a sitting Yuki is about 0.45 of the basket's width, a dozing one about 0.6), 60% alone, and never
   // bigger than a basket on the shelf was: on a 358 pt iPhone the row is 179 + 4 + 81 (Yuki sitting) or 112 (dozing).
   const basketWidth = Math.min(MAX_BASKET, Math.round(width * (yuki ? 0.5 : 0.6)));

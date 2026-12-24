@@ -3,7 +3,8 @@ import Svg, { Circle, Ellipse, G, Path, Rect, Text as SvgText } from 'react-nati
 
 import { useIdleLoop } from '@/components/Motion';
 
-import { Fonts, gardenColors, type GardenColors } from '@/constants/theme';
+import { journeyColors } from '@/constants/journeyColors';
+import { Fonts, type GardenColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { TamaPose } from '@/utils/journey';
 
@@ -118,7 +119,7 @@ interface TamaBasketProps {
 /** Tama in the bamboo basket: asleep, waiting, back with a postcard, or away (a note in the empty basket). */
 export function TamaBasket({ pose, width, compact = false, showName = false }: TamaBasketProps) {
   const { isDark } = useTheme();
-  const p = gardenColors(isDark);
+  const p = journeyColors(isDark);
   const box = compact ? COMPACT_VIEWBOX : FULL_VIEWBOX;
   // A sleeping Tama breathes, slowly (not with Reduce Motion).
   const breath = useIdleLoop(pose === 'asleep', 1700);

@@ -1,14 +1,19 @@
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Image, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { PRINT_SOURCES, PRINTS } from '@/assets/prints';
+import { ActionBar } from '@/components/ActionBar';
 import { FilledButton } from '@/components/FilledButton';
-import { GiftIcon } from '@/components/journey/Gifts';
+import { GiftIcon, giftHeight } from '@/components/journey/Gifts';
 import { Hanko } from '@/components/journey/Hanko';
+import { GIFT_RUBY, giftStory, stationRuby } from '@/components/journey/ruby';
+import { ListRow } from '@/components/ListRow';
 import { FadeIn } from '@/components/Motion';
-import { Section } from '@/components/Section';
-import { Fonts, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { RubyNote } from '@/components/RubyNote';
+import { RubyText } from '@/components/RubyText';
+import { LoadingView } from '@/components/StateView';
+import { Fonts, imageOutline, MaxScale, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getJourney, getKanjiSummaries, getWritingBox, markPostcardSeen, type JourneyData } from '@/services/db';
 import { refreshWidgets } from '@/services/widget';
@@ -35,8 +40,9 @@ function postcardStation(roadParam: string | undefined, stationParam: string | u
 }
 
 /**
- * A postcard Tama brought home (docs/journey.md): Hiroshige's print of the station with its hanko, what the
- * print shows, a kanji from the trip with the learner's writing box for it, and the gift if the station sent one.
+ * A postcard Tama brought home (docs/journey.md): Hiroshige's print of the station, whole and edge to edge; the
+ * station's name with its reading and its hanko; what the print shows; a kanji from the trip with the learner's
+ * writing box for it; the souvenir if the station sent one; and the print's credit.
  */
 export default function PostcardScreen() {
   const {
@@ -78,20 +84,21 @@ export default function PostcardScreen() {
 
   if (!journey) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <>
         <Stack.Screen options={{ title: '' }} />
-        <ActivityIndicator color={colors.indigo} />
-      </View>
+        <LoadingView />
+      </>
     );
   }
 
   if (legOf(road.id, index) > legsWalked(journey.journey.studyDaysBefore)) {
     return (
-      <View style={[styles.center, styles.content, { backgroundColor: colors.background }]}>
+      <View style={[styles.locked, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ title: '' }} />
-        <Text style={[styles.detail, { color: colors.textSecondary, textAlign: 'center' }]}>
-          Tama hasn’t been to {station.name} ({station.romaji}) yet. Keep studying and the postcard will come.
-        </Text>
+        <RubyNote
+          text={`Tama hasn’t been to ${stationRuby(station)} (${station.romaji}) yet.`}
+          style={[styles.lockedText, { color: colors.textSecondary }]}
+        />
       </View>
     );
   }
@@ -99,193 +106,182 @@ export default function PostcardScreen() {
   const state = catState(journey.journey);
   const fresh = state.kind === 'back' && state.place.road.id === road.id && state.place.station.index === index;
   const gift = giftAt(road.id, index);
-  const cardWidth = Math.min(width - 2 * Spacing.md, MAX_CARD_WIDTH);
+  const printWidth = Math.min(width, MAX_CARD_WIDTH);
   const image = Image.resolveAssetSource(PRINTS[road.id][index]);
-  const imageWidth = cardWidth - 2 * Spacing.sm;
-  const imageHeight = image?.width && image.height ? (imageWidth * image.height) / image.width : imageWidth / 1.5;
+  const printHeight = image?.width && image.height ? (printWidth * image.height) / image.width : printWidth / 1.5;
   const source = PRINT_SOURCES[road.id][index];
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title: '' }} />
-      {fresh ? (
-        <FadeIn>
-          <Text style={[styles.kaomoji, { color: colors.textSecondary }]}>(=^･ω･^=)ノ</Text>
-          <Text style={[styles.hero, { color: colors.text }]}>ただいま！</Text>
-          <Text style={[styles.detail, { color: colors.textSecondary }]}>
-            Tama is back from {station.name} with a postcard{gift ? ' and a gift' : ''} for you.
-          </Text>
-        </FadeIn>
-      ) : null}
+      <ScrollView contentContainerStyle={styles.content}>
+        {fresh ? (
+          <FadeIn style={styles.text}>
+            <Text style={[styles.detail, { color: colors.textSecondary }]}>(=^･ω･^=)ノ</Text>
+            <Text style={[styles.hero, { color: colors.text }]}>ただいま！</Text>
+            <RubyNote
+              text={`Tama is back from ${stationRuby(station)} with a postcard${gift ? ' and a gift' : ''} for you.`}
+              style={[styles.detail, { color: colors.textSecondary }]}
+            />
+          </FadeIn>
+        ) : null}
 
-      <FadeIn delay={fresh ? 120 : 0} style={styles.postcardWrap}>
-        <View style={[styles.postcard, { width: cardWidth, backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <FadeIn delay={fresh ? 120 : 0} style={styles.print}>
           <Image
             source={PRINTS[road.id][index]}
-            style={[{ width: imageWidth, height: imageHeight, borderRadius: 2 }, imageOutline(isDark)]}
+            style={[{ width: printWidth, height: printHeight }, imageOutline(isDark)]}
             accessibilityLabel={`Hiroshige’s print of ${station.romaji}: ${station.note}`}
           />
-        </View>
-        <View style={styles.hanko}>
-          <Hanko name={station.name} size={64} />
-        </View>
-      </FadeIn>
+        </FadeIn>
 
-      <View style={styles.caption}>
-        <Text style={[styles.station, { color: colors.text }]}>
-          {station.name} · {station.romaji}
-        </Text>
-        <Text style={[styles.detail, { color: colors.textSecondary }]}>{stationPlace(road, index)}</Text>
-        <Text style={[styles.body, { color: colors.text }]}>
-          <Text style={styles.printTitle}>{station.printTitle}</Text> · {station.printTitleEnglish}. {station.note}
-        </Text>
-      </View>
-
-      <Pressable
-        onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: station.kanji } }, { withAnchor: true })}
-        style={({ pressed }) => [
-          styles.kanjiCard,
-          { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel={`Kanji from the trip: ${station.kanji}. Open it`}
-      >
-        <View style={[styles.kanjiBox, { backgroundColor: colors.background }]}>
-          <Text style={[styles.kanji, { color: colors.text }]}>{station.kanji}</Text>
-        </View>
-        <View style={styles.flex}>
-          <Text style={[styles.label, { color: colors.textSecondary }]}>Kanji from the trip</Text>
-          {kanji ? (
-            <Text style={[styles.body, { color: colors.text }]} numberOfLines={2}>
-              {kanji.meanings.slice(0, 3).join(', ')}
-            </Text>
-          ) : null}
-          <Text style={[styles.detail, { color: colors.textSecondary }]}>
-            Writing: {leitnerName(box)}
-          </Text>
-        </View>
-      </Pressable>
-
-      {gift ? (
-        <Section>
-          <View style={styles.giftRow}>
-            <GiftIcon gift={gift.gift} height={52} />
+        <View style={styles.text}>
+          <View style={styles.stationRow}>
             <View style={styles.flex}>
-              <Text style={[styles.label, { color: colors.textSecondary }]}>A gift from {station.romaji}</Text>
-              <Text style={[styles.body, { color: colors.text }]}>
-                <Text style={styles.printTitle}>{gift.name}</Text> · {gift.english}
-              </Text>
+              <RubyText
+                segments={[{ text: station.name, reading: station.reading }]}
+                fontSize={Type.display}
+                maxFontSizeMultiplier={MaxScale.display}
+                style={styles.station}
+              />
               <Text style={[styles.detail, { color: colors.textSecondary }]}>
-                {gift.story} Now {gift.where}.
+                {station.romaji} · {stationPlace(road, index)}
               </Text>
             </View>
+            <Hanko name={station.name} size={64} />
           </View>
-        </Section>
-      ) : null}
+          <Text style={[styles.body, { color: colors.text }]}>{station.note}</Text>
+          <Text style={[styles.detail, { color: colors.textSecondary }]}>
+            <Text style={styles.printTitle}>{station.printTitle}</Text> · {station.printTitleEnglish}
+          </Text>
 
-      {/* Opened from the Today card, the postcard is the way into the journey; from the journey or the collection,
-          Back already leads there. */}
+          <View>
+            <ListRow
+              title={`Kanji from the trip: ${station.kanji}`}
+              leading={<Text style={[styles.kanji, { color: colors.text }]}>{station.kanji}</Text>}
+              titleNode={
+                <>
+                  <Text style={[styles.rowTitle, { color: colors.text }]}>
+                    {kanji ? kanji.meanings.slice(0, 3).join(', ') : 'Kanji from the trip'}
+                  </Text>
+                  <Text style={[styles.detail, { color: colors.textSecondary }]}>
+                    Kanji from the trip · Writing: {leitnerName(box)}
+                  </Text>
+                </>
+              }
+              accessibilityLabel={`Kanji from the trip: ${station.kanji}. Writing: ${leitnerName(box)}. Open it`}
+              onPress={() => router.push({ pathname: '/kanji/[literal]', params: { literal: station.kanji } }, { withAnchor: true })}
+              last={!gift}
+            />
+            {gift ? (
+              <View style={styles.giftRow}>
+                <GiftIcon gift={gift.gift} height={giftHeight(gift.gift, 64, 56)} />
+                <View style={styles.flex}>
+                  <Text style={[styles.detail, { color: colors.textSecondary }]}>A gift from {station.romaji}</Text>
+                  <RubyNote text={GIFT_RUBY[gift.gift]} style={[styles.giftName, { color: colors.text }]} />
+                  <RubyNote
+                    text={`${gift.english}. ${giftStory(gift)} Now ${gift.where}.`}
+                    style={[styles.detail, { color: colors.textSecondary }]}
+                  />
+                </View>
+              </View>
+            ) : null}
+          </View>
+
+          <Text style={[styles.credit, { color: colors.textSecondary }]}>
+            {road.series}. {source?.source}, {source?.licence}.
+          </Text>
+        </View>
+      </ScrollView>
+      {/* Opened from Today, the postcard is the way into the journey; from the journey or the collection, Back already
+          leads there. */}
       {from === 'today' ? (
-        <FilledButton label="See Tama’s journey" onPress={() => router.replace('/journey')} chevron />
+        <ActionBar>
+          <FilledButton label="See Tama’s journey" onPress={() => router.replace('/journey')} chevron />
+        </ActionBar>
       ) : null}
-
-      <Text style={[styles.credit, { color: colors.textSecondary }]}>
-        {road.series}. {source?.source}, {source?.licence}.
-      </Text>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: {
+  screen: {
+    flex: 1,
+  },
+  locked: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: Spacing.lg,
+  },
+  lockedText: {
+    ...TextStyles.body,
+    justifyContent: 'center',
+    textAlign: 'center',
   },
   content: {
-    padding: Spacing.md,
+    paddingTop: Spacing.sm,
     gap: Spacing.md,
     paddingBottom: Spacing.xl,
   },
-  kaomoji: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+  text: {
+    width: '100%',
+    maxWidth: MAX_CARD_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: Spacing.md,
+    gap: Spacing.sm,
+  },
+  print: {
+    alignSelf: 'center',
   },
   hero: {
-    fontFamily: Fonts.kanjiBold,
+    fontFamily: Fonts.kanji,
     fontSize: Type.xxl,
+    lineHeight: 40,
   },
-  postcardWrap: {
-    alignSelf: 'center',
-    marginBottom: Spacing.md,
-  },
-  postcard: {
-    padding: Spacing.sm,
-    borderRadius: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    transform: [{ rotate: '-1.2deg' }],
-  },
-  hanko: {
-    position: 'absolute',
-    right: -8,
-    bottom: -24,
-  },
-  caption: {
-    gap: Spacing.xs,
-  },
-  station: {
-    fontFamily: Fonts.kanjiBold,
-    fontSize: Type.xl,
-  },
-  printTitle: {
-    fontFamily: Fonts.kanjiBold,
-  },
-  body: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
-  },
-  detail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 19,
-  },
-  kanjiCard: {
+  stationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: Spacing.md,
+    // Room for the seal's tilt at the page's edge.
+    paddingRight: Spacing.xs,
   },
-  kanjiBox: {
-    width: 64,
-    height: 64,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  kanji: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.display,
+  station: {
+    justifyContent: 'flex-start',
   },
   flex: {
     flex: 1,
     gap: 2,
   },
-  label: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
+  body: {
+    ...TextStyles.body,
+  },
+  detail: {
+    ...TextStyles.rowDetail,
+  },
+  printTitle: {
+    fontFamily: Fonts.kanji,
+  },
+  rowTitle: {
+    ...TextStyles.rowTitle,
+  },
+  kanji: {
+    fontFamily: Fonts.kanji,
+    fontSize: Type.display,
+    lineHeight: 52,
+    width: 64,
+    textAlign: 'center',
   },
   giftRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.ms,
+    paddingVertical: Spacing.ms,
+  },
+  giftName: {
+    ...TextStyles.jpRow,
   },
   credit: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    lineHeight: 17,
+    ...TextStyles.meta,
+    paddingTop: Spacing.sm,
   },
 });

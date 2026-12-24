@@ -1,10 +1,8 @@
-import { useRouter } from 'expo-router';
 import { BottomTabBar, Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
 import { StyleSheet, Text, type ColorValue } from 'react-native';
-import { BookOpen, ChartNoAxesColumn, Music, Notebook, RotateCcw, Search, Settings, Sun, type LucideIcon } from 'lucide-react-native';
+import { BookOpen, ChartNoAxesColumn, Music, Notebook, RotateCcw, Search, Sun, type LucideIcon } from 'lucide-react-native';
 
-import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { NavDrawer } from '@/components/navigation/NavDrawer';
 import { ON_IPAD } from '@/components/navigation/NavPanel';
 import { rootHeader } from '@/components/navigation/RootHeader';
@@ -62,7 +60,6 @@ function tabLabel(title: string) {
 
 export default function TabLayout() {
   const { colors } = useTheme();
-  const router = useRouter();
 
   // The iPad's open or closed panel is kept per device.
   useEffect(() => {
@@ -95,9 +92,6 @@ export default function TabLayout() {
           tabBarAccessibilityLabel: barLabel('Today', 1),
           tabBarIcon: tabIcon(Sun),
           tabBarLabel: tabLabel('Today'),
-          headerRight: () => (
-            <HeaderAction icon={Settings} accessibilityLabel="Settings" onPress={() => router.push('/settings')} />
-          ),
         }}
       />
       <Tabs.Screen

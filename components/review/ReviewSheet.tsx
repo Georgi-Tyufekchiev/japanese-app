@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.md,
-    gap: Spacing.md,
+    gap: Spacing.lg,
     paddingBottom: Spacing.xl,
   },
 });

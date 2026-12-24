@@ -1,6 +1,7 @@
 import Svg, { Circle, Ellipse, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import { Fonts, gardenColors, type GardenColors } from '@/constants/theme';
+import { journeyColors } from '@/constants/journeyColors';
+import { Fonts, type GardenColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { Gift } from '@/utils/gifts';
 
@@ -235,10 +236,16 @@ const ICON_BOX: Record<Gift, [number, number, number, number]> = {
   sensu: [-24, -30, 48, 32],
 };
 
+/** The height at which a gift fits a box of `width` by `height` (the noren is much wider than tall). */
+export function giftHeight(gift: Gift, width: number, height: number): number {
+  const [, , w, h] = ICON_BOX[gift];
+  return Math.min(height, (width * h) / w);
+}
+
 /** One gift on its own, `height` points tall. */
 export function GiftIcon({ gift, height, darumaEyes = 1 }: { gift: Gift; height: number; darumaEyes?: 1 | 2 }) {
   const { isDark } = useTheme();
-  const p = gardenColors(isDark);
+  const p = journeyColors(isDark);
   const [x, y, w, h] = ICON_BOX[gift];
   return (
     <Svg width={(height * w) / h} height={height} viewBox={`${x} ${y} ${w} ${h}`} accessible={false}>
