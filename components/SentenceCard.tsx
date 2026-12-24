@@ -80,22 +80,28 @@ interface PhraseRowProps {
 
 function PhraseRow({ phrase, nested, color, onPress }: PhraseRowProps) {
   const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${phrase.text}: ${phrase.label}${phrase.english ? `, ${phrase.english}` : ''}`}
-      style={({ pressed }) => [
-        styles.row,
-        { borderBottomColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 },
-        nested && [styles.nested, { borderLeftColor: colors.textSecondary }],
-      ]}
-    >
+  const said = `${phrase.text}: ${phrase.label}${phrase.english ? `, ${phrase.english}` : ''}`;
+  const content = (
+    <>
       <Text style={[styles.phrase, { color: colors.text }]}>{phrase.text}</Text>
       <Text style={[styles.label, { color }]}>{phrase.label}</Text>
       {phrase.english ? <Text style={[styles.english, { color: colors.textSecondary }]}>{phrase.english}</Text> : null}
+    </>
+  );
+  const row = [styles.row, { borderBottomColor: colors.border }, nested && [styles.nested, { borderLeftColor: colors.textSecondary }]];
+  return onPress ? (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={said}
+      style={({ pressed }) => [row, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+    >
+      {content}
     </Pressable>
+  ) : (
+    <View accessible accessibilityLabel={said} style={row}>
+      {content}
+    </View>
   );
 }
 

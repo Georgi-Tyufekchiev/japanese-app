@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useMemo, type ReactNode } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { IconSize, Spacing, TextStyles } from '@/constants/theme';
+import { IconSize, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /** How far (points) a mostly sideways swipe must travel to change word. */
@@ -61,7 +61,7 @@ export function WordSwiper({ id, siblings, onChange, children }: WordSwiperProps
       disabled={target === null}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [styles.arrow, { opacity: target === null ? 0.25 : pressed ? 0.5 : 1 }]}
+      style={({ pressed }) => [styles.arrow, { opacity: target === null ? 0.25 : pressed ? PRESSED_OPACITY : 1 }]}
     >
       <Icon size={IconSize.md} color={colors.indigo} />
     </Pressable>

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View 
 import { ActionBar } from '@/components/ActionBar';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyNote } from '@/components/RubyNote';
-import { PRESSED_OPACITY, Radius, Spacing, TextStyles } from '@/constants/theme';
+import { PRESSED_OPACITY, Radius, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { replyLines } from '@/utils/grammarDrillView';
 import { getPattern } from '@/utils/grammarPatterns';
@@ -213,8 +213,8 @@ const styles = StyleSheet.create({
   column: { flex: 1 },
   flex: { flex: 1 },
   header: { paddingHorizontal: Spacing.md },
-  content: { paddingHorizontal: Spacing.md, paddingTop: Spacing.sm, paddingBottom: Spacing.lg, gap: Spacing.md },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  content: { ...ReadingColumn, paddingHorizontal: Spacing.md, paddingTop: Spacing.sm, paddingBottom: Spacing.lg, gap: Spacing.md },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, minHeight: 44 },
   link: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
   reset: { alignItems: 'flex-end' },
   meta: { ...TextStyles.meta, fontVariant: ['tabular-nums'] },

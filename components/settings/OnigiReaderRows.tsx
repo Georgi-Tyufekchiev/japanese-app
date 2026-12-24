@@ -4,7 +4,7 @@ import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { SettingRow } from '@/components/SettingRow';
-import { Fonts, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, Spacing, SWITCH_ON, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { canLink, linkSyncNow, setLinkEnabled, useLinkStore, type LinkStatus } from '@/services/link';
 import { getSyncSettings, useSyncStore } from '@/services/sync';
@@ -56,7 +56,7 @@ export function OnigiReaderRows() {
           onValueChange={toggle}
           disabled={!canLink}
           accessibilityLabel="Link with Onigi Reader"
-          trackColor={{ true: colors.indigo }}
+          trackColor={{ true: SWITCH_ON }}
         />
       </SettingRow>
       {open ? (

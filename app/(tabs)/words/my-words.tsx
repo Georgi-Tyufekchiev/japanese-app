@@ -13,7 +13,7 @@ import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { encodeSiblings } from '@/components/WordSwiper';
-import { Spacing, TextStyles } from '@/constants/theme';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getFlashcardQueue, getFlashcardSettings, getMyWords } from '@/services/db';
 import { hasNativeInput } from '@/services/nativeInput';
@@ -184,6 +184,7 @@ const styles = StyleSheet.create({
     paddingBottom: 160,
   },
   content: {
+    ...ReadingColumn,
     flexGrow: 1,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,

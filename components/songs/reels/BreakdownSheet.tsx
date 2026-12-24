@@ -185,16 +185,19 @@ export function BreakdownSheet({ pieces, text, translation, machine, credit, onG
           ))}
         </View>
         {translation && credit ? (
-          <Pressable
-            onPress={() => {
-              if (url) void Linking.openURL(url).catch(() => undefined);
-            }}
-            disabled={!url}
-            accessibilityRole={url ? 'link' : 'text'}
-            style={({ pressed }) => [styles.credit, pressed && SHARED.pressed]}
-          >
-            <Text style={styles.creditText}>{credit.label}</Text>
-          </Pressable>
+          url ? (
+            <Pressable
+              onPress={() => void Linking.openURL(url).catch(() => undefined)}
+              accessibilityRole="link"
+              style={({ pressed }) => [styles.credit, pressed && SHARED.pressed]}
+            >
+              <Text style={styles.creditText}>{credit.label}</Text>
+            </Pressable>
+          ) : (
+            <View style={styles.credit}>
+              <Text style={styles.creditText}>{credit.label}</Text>
+            </View>
+          )
         ) : null}
       </ScrollView>
     </Sheet>

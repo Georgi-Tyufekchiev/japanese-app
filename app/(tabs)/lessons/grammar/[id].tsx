@@ -14,7 +14,7 @@ import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
 import { EmptyView } from '@/components/StateView';
-import { Fonts, IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, IconSize, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useMyLesson } from '@/hooks/useMyLesson';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
@@ -246,6 +246,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.xl,

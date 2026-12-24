@@ -11,7 +11,7 @@ import { Section } from '@/components/Section';
 import { SentenceCard } from '@/components/SentenceCard';
 import { SentencePieces } from '@/components/SentencePieces';
 import { ErrorView, LoadingView } from '@/components/StateView';
-import { IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
+import { IconSize, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { breakDownTexts, getSavedLine, getSavedLineWord, type SentenceBreakdown } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -195,6 +195,7 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
   },
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.lg,
     paddingBottom: Spacing.xl,

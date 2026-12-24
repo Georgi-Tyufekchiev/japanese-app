@@ -56,7 +56,7 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
         </View>
       ) : doneTotal > 0 ? (
         <View style={styles.doneRow}>
-          <Check color={colors.sage} size={IconSize.md} />
+          <Check color={colors.sageText} size={IconSize.md} />
           <Text style={[styles.count, styles.doneText, { color: colors.text }]}>{`全部できた！ ${doneTotal} ${doneTotal === 1 ? 'review' : 'reviews'}`}</Text>
         </View>
       ) : (

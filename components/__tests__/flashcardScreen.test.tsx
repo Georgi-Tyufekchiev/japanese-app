@@ -80,7 +80,19 @@ async function press(root: { container: TestInstance }, name: string) {
   await act(async () => found.node.props.onClick(CLICK));
 }
 
+// Show answer is ignored just after a card arrives (a double tap on the rating before): the tests move the clock on.
+let time = 0;
+function later() {
+  time += 400;
+}
+
 describe('flashcards', () => {
+  beforeEach(() => {
+    time = Date.now();
+    jest.spyOn(Date, 'now').mockImplementation(() => time);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
   it('keeps the reading off the front, and puts it on the word once answered', async () => {
     const root = createRoot();
     await act(async () => root.render(<FlashcardFront card={word} />));
@@ -95,6 +107,7 @@ describe('flashcards', () => {
     const root = createRoot();
     await act(async () => root.render(<FlashcardSessionScreen />));
     expect(said(root.container)).toContain('1 of 1');
+    later();
     await press(root, 'Show answer');
     const names = buttons(root).map((b) => b.name);
     for (const label of ['Forgot', 'Slow', 'Fine', 'Instant']) {
@@ -104,6 +117,10 @@ describe('flashcards', () => {
     await press(root, names.find((n) => n.startsWith('Forgot'))!);
     expect(mockRecord).toHaveBeenCalledTimes(1);
     expect(said(root.container)).toContain('Again');
+    // The second half of a double tap on the rating: nothing is shown.
+    await press(root, 'Show answer');
+    expect(buttons(root).map((b) => b.name)).toContain('Show answer');
+    later();
     await press(root, 'Show answer');
     expect(buttons(root).map((b) => b.name)).toContain('Forgot, again soon');
     expect(said(root.container)).not.toContain('Instant');

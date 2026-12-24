@@ -13,7 +13,7 @@ import { SectionTitle } from '@/components/SectionTitle';
 import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { encodeSiblings } from '@/components/WordSwiper';
-import { IconSize, jlptColor, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
+import { IconSize, jlptColor, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   countMyWords,
@@ -329,11 +329,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   top: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.xs,
   },
   list: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.xl,
   },

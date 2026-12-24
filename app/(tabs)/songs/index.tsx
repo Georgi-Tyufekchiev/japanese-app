@@ -9,7 +9,7 @@ import { ReelsHome } from '@/components/songs/ReelsHome';
 import { SongsLibrary } from '@/components/songs/SongsLibrary';
 import { GapGameScreen } from '@/components/songs/gaps/GapGameScreen';
 import { getSongsPart, InSongsTab, setSongsPart, type SongsPart } from '@/components/songs/songsTabState';
-import { Spacing } from '@/constants/theme';
+import { ReadingColumn, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 const PARTS: readonly Segment<SongsPart>[] = [
@@ -39,7 +39,9 @@ export default function SongsTab() {
   return (
     <InSongsTab.Provider value>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <SegmentedControl segments={PARTS} selected={part} onSelect={choose} accessibilityLabel="Songs" style={styles.segments} />
+      <View style={ReadingColumn}>
+        <SegmentedControl segments={PARTS} selected={part} onSelect={choose} accessibilityLabel="Songs" style={styles.segments} />
+      </View>
       {part === 'reels' ? <ReelsHome /> : null}
       {part === 'gaps' ? (
         <GapGameScreen

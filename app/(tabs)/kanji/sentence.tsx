@@ -1,13 +1,15 @@
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ActionBar } from '@/components/ActionBar';
 import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
+import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { RubyText } from '@/components/RubyText';
 import { LoadingView } from '@/components/StateView';
-import { Fonts, Radius, SECTION_TITLE_STYLE, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, Radius, ReadingColumn, SECTION_TITLE_STYLE, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useAnnounce } from '@/hooks/useAnnounce';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomSentence, saveCustomSentence } from '@/services/db';
 import { parseRubyText, rubyPlainText } from '@/utils/ruby';
@@ -32,13 +34,26 @@ export default function SentenceEditorScreen() {
   const [saving, setSaving] = useState(false);
   // Which field has the outline.
   const [focused, setFocused] = useState<keyof Draft | null>(null);
+  // What is stored (nothing yet for a new sentence), to know whether leaving would throw typing away.
+  const [stored, setStored] = useState<Draft>({ text: '', translation: '' });
+  const dirty = draft !== null && (draft.text.trim() !== stored.text.trim() || draft.translation.trim() !== stored.translation.trim());
+  // Cancel and the swipe down both ask first.
+  const leaveUnasked = usePreventRemove(dirty, ({ repeat }) => {
+    Alert.alert('Discard this sentence?', undefined, [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: repeat },
+    ]);
+  });
 
   useEffect(() => {
     if (sentenceId === undefined) return;
     let active = true;
     getCustomSentence(sentenceId)
       .then((sentence) => {
-        if (active) setDraft({ text: sentence?.text ?? '', translation: sentence?.translation ?? '' });
+        if (!active) return;
+        const loaded = { text: sentence?.text ?? '', translation: sentence?.translation ?? '' };
+        setStored(loaded);
+        setDraft(loaded);
       })
       .catch(() => {
         if (active) setDraft({ text: '', translation: '' });
@@ -48,15 +63,17 @@ export default function SentenceEditorScreen() {
     };
   }, [sentenceId]);
 
-  if (!draft) return <LoadingView />;
+  const segments = parseRubyText(draft?.text ?? '');
+  const missingKanji = !!draft?.text.trim() && !rubyPlainText(segments).includes(params.literal);
+  useAnnounce(missingKanji ? `This sentence does not contain ${params.literal}.` : null);
 
-  const segments = parseRubyText(draft.text);
-  const missingKanji = draft.text.trim().length > 0 && !rubyPlainText(segments).includes(params.literal);
+  if (!draft) return <LoadingView />;
 
   const save = async () => {
     setSaving(true);
     try {
       await saveCustomSentence({ id: sentenceId, kanjiId, text: draft.text, translation: draft.translation });
+      leaveUnasked();
       router.back();
     } catch (e) {
       Alert.alert('Could not save', e instanceof Error ? e.message : String(e));
@@ -73,7 +90,10 @@ export default function SentenceEditorScreen() {
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
       <Stack.Screen
-        options={{ title: sentenceId === undefined ? `New sentence · ${params.literal}` : 'Edit sentence' }}
+        options={{
+          title: sentenceId === undefined ? `New sentence · ${params.literal}` : 'Edit sentence',
+          headerLeft: () => <HeaderAction label="Cancel" accessibilityLabel="Cancel" onPress={() => router.back()} />,
+        }}
       />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.labelRow}>
@@ -139,6 +159,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.sm,
   },

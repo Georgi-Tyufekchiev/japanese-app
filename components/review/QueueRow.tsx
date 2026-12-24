@@ -36,7 +36,7 @@ export function QueueRow({ title, queue, detail, disabled = false, last, onPress
       trailing={
         done ? (
           <View style={styles.done}>
-            <Check color={colors.sage} size={IconSize.sm} />
+            <Check color={colors.sageText} size={IconSize.sm} />
             <Text style={[styles.doneLabel, { color: colors.sageText }]} maxFontSizeMultiplier={MaxScale.label}>
               Done
             </Text>

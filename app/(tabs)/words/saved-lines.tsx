@@ -7,7 +7,7 @@ import { InfoButton } from '@/components/InfoButton';
 import { SavedLineRow } from '@/components/SavedLineRow';
 import { SectionTitle } from '@/components/SectionTitle';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
-import { Spacing, TextStyles } from '@/constants/theme';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getSavedLines, getSavedLineWords } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -122,6 +122,7 @@ export default function SavedLinesScreen() {
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.ms,
     paddingBottom: Spacing.xl,

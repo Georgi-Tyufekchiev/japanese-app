@@ -6,7 +6,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { ListRow } from '@/components/ListRow';
 import { RubyText } from '@/components/RubyText';
 import { RubyWord } from '@/components/RubyWord';
-import { Radius, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Radius, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { FuriganaSegment } from '@/types/kanji';
 import { AI_EXAMPLE_LABEL } from '@/utils/exampleRanking';
@@ -155,7 +155,7 @@ export function GrammarQuestion({
 const styles = StyleSheet.create({
   column: { flex: 1 },
   header: { paddingHorizontal: Spacing.md },
-  content: { paddingHorizontal: Spacing.md, paddingTop: Spacing.ms, paddingBottom: Spacing.lg, gap: Spacing.md },
+  content: { ...ReadingColumn, paddingHorizontal: Spacing.md, paddingTop: Spacing.ms, paddingBottom: Spacing.lg, gap: Spacing.md },
   meta: { ...TextStyles.meta },
   instruction: { ...TextStyles.title },
   slot: {

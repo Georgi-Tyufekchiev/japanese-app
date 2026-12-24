@@ -120,7 +120,11 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: SCRIM,
   },
+  // No wider than a phone's sheet grows to, so it sits in the middle of an iPad.
   sheet: {
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
     maxHeight: '85%',
     borderTopLeftRadius: Radius.lg,
     borderTopRightRadius: Radius.lg,

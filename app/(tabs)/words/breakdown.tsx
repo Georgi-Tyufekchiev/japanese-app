@@ -27,7 +27,18 @@ import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { Section } from '@/components/Section';
 import { SentenceCard } from '@/components/SentenceCard';
 import { pieceAccent, SentencePieces } from '@/components/SentencePieces';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type, type ThemeColors } from '@/constants/theme';
+import {
+  Fonts,
+  IconSize,
+  PRESSED_OPACITY,
+  Radius,
+  ReadingColumn,
+  Spacing,
+  SWITCH_ON,
+  TextStyles,
+  Type,
+  type ThemeColors,
+} from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -263,6 +274,8 @@ export default function BreakdownScreen() {
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             placeholder="Paste a sentence"
+            autoCorrect={false}
+            autoCapitalize="none"
             placeholderTextColor={colors.textSecondary}
             multiline
             style={[styles.input, { color: colors.text }]}
@@ -313,7 +326,7 @@ export default function BreakdownScreen() {
                     : `${knownCount} of ${wordIds.length} words known · ${wordIds.length - knownCount} to learn`}
               </Text>
               <Text style={[styles.meta, { color: colors.textSecondary }]}>Furigana</Text>
-              <Switch value={furigana} onValueChange={setFurigana} accessibilityLabel="Show furigana" />
+              <Switch value={furigana} onValueChange={setFurigana} trackColor={{ true: SWITCH_ON }} accessibilityLabel="Show furigana" />
             </View>
             <Text style={[styles.meta, { color: colors.textSecondary }]}>
               Underline: <Text style={legendStyle(colors.indigo, colors.indigoText)}>verb</Text> ·{' '}
@@ -352,6 +365,7 @@ export default function BreakdownScreen() {
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.lg,
     paddingBottom: Spacing.xl,

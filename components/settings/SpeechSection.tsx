@@ -8,7 +8,7 @@ import { OptionSheet } from '@/components/OptionSheet';
 import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { useTheme } from '@/hooks/useTheme';
+import { SWITCH_ON } from '@/constants/theme';
 import { voiceAvailability } from '@/services/voice';
 import { SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 import { resolveVoice, voiceLabel, type VoiceInfo } from '@/utils/voices';
@@ -31,7 +31,6 @@ interface SpeechSectionProps {
 
 /** Settings → Speech: auto-play, speed, pitch and the voice, with a sentence to hear it by right under the voice. */
 export function SpeechSection({ speech, voices, onChange }: SpeechSectionProps) {
-  const { colors } = useTheme();
   const [pickingVoice, setPickingVoice] = useState(false);
   const voice =
     voices.length === 0
@@ -47,7 +46,7 @@ export function SpeechSection({ speech, voices, onChange }: SpeechSectionProps) 
             onValueChange={(autoPlay) => onChange({ autoPlay })}
             disabled={!speech}
             accessibilityLabel="Auto-play in reviews"
-            trackColor={{ true: colors.indigo }}
+            trackColor={{ true: SWITCH_ON }}
           />
         </SettingRow>
         {/* Only where this build recognises speech (docs/speaking.md). */}
@@ -58,7 +57,7 @@ export function SpeechSection({ speech, voices, onChange }: SpeechSectionProps) 
               onValueChange={(answerAloud) => onChange({ answerAloud })}
               disabled={!speech}
               accessibilityLabel="Answer cards aloud"
-              trackColor={{ true: colors.indigo }}
+              trackColor={{ true: SWITCH_ON }}
             />
           </SettingRow>
         ) : null}

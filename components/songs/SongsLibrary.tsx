@@ -2,10 +2,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ellipsis, Gamepad2, Languages, Link, Plus, Trash } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
-import { FilledButton } from '@/components/FilledButton';
 import { ListRow } from '@/components/ListRow';
 import { LoadingView } from '@/components/StateView';
 import { FindTranslations, useFindTranslations } from '@/components/songs/FindTranslations';
@@ -34,7 +33,7 @@ async function countNewWords(songId: number): Promise<number | null> {
   return count;
 }
 
-type SheetMode = 'menu' | 'remove' | 'translation';
+type SheetMode = 'menu' | 'translation';
 
 /**
  * The Library tab of the Songs tab (docs/songs.md 15): search, add a song or albums, find translations, the songs by
@@ -49,7 +48,6 @@ export function SongsLibrary() {
   const [menuSong, setMenuSong] = useState<Song | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [mode, setMode] = useState<SheetMode>('menu');
-  const [removing, setRemoving] = useState(false);
   const finder = useFindTranslations();
   const { translated, refresh: refreshTranslated } = finder;
   const [starterOpen, setStarterOpen] = useState(false);
@@ -109,15 +107,20 @@ export function SongsLibrary() {
   };
 
   const remove = (song: Song) => {
-    setRemoving(true);
     deleteSong(song.id)
       .then(() => {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setSongs((prev) => (prev ? prev.filter((s) => s.id !== song.id) : prev));
-        closeSheet();
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setRemoving(false));
+      .finally(closeSheet);
+  };
+
+  const askRemove = (song: Song) => {
+    Alert.alert(`Remove “${song.title}”?`, 'Its list and saved lines stay.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => remove(song) },
+    ]);
   };
 
   const none = songs !== null && songs.length === 0;
@@ -167,7 +170,7 @@ export function SongsLibrary() {
 
       <BottomSheet
         visible={sheetOpen}
-        title={mode === 'remove' ? 'Remove song' : mode === 'translation' ? 'Translation' : 'Song'}
+        title={mode === 'translation' ? 'Translation' : 'Song'}
         onClose={closeSheet}
         onDismiss={() => {
           const next = afterClose.current;
@@ -182,7 +185,7 @@ export function SongsLibrary() {
               <ListRow title="Gap game" icon={Gamepad2} onPress={() => playGaps(menuSong)} />
               <ListRow title="Video link" icon={Link} onPress={() => editVideo(menuSong)} />
               <ListRow title="Translation" icon={Languages} onPress={() => setMode('translation')} />
-              <ListRow title="Remove song" icon={Trash} onPress={() => setMode('remove')} chevron={false} last />
+              <ListRow title="Remove song" icon={Trash} onPress={() => askRemove(menuSong)} chevron={false} last />
             </View>
           </View>
         ) : null}
@@ -192,21 +195,6 @@ export function SongsLibrary() {
             songId={menuSong.id}
             onChanged={() => void refreshTranslated()}
           />
-        ) : null}
-        {menuSong && mode === 'remove' ? (
-          <View style={styles.sheetBody}>
-            <SongName song={menuSong} />
-            <Text style={[styles.sheetNote, { color: colors.text }]}>Its list and saved lines stay.</Text>
-            <View style={styles.sheetButtons}>
-              <FilledButton label="Cancel" variant="outline" onPress={closeSheet} style={styles.sheetButton} />
-              <FilledButton
-                label="Remove"
-                disabled={removing}
-                onPress={() => remove(menuSong)}
-                style={styles.sheetButton}
-              />
-            </View>
-          </View>
         ) : null}
       </BottomSheet>
 
@@ -315,15 +303,5 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.sm,
-  },
-  sheetNote: {
-    ...TextStyles.body,
-  },
-  sheetButtons: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  sheetButton: {
-    flex: 1,
   },
 });

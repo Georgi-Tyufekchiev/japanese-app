@@ -55,16 +55,28 @@ export function SegmentedControl<K extends string>({
             accessibilityState={{ checked }}
             style={({ pressed }) => [styles.segment, { opacity: pressed && !checked ? PRESSED_OPACITY : 1 }]}
           >
-            <Text
-              style={[styles.label, { color: checked ? colors.indigoText : colors.textSecondary }, checked && styles.checked]}
-              numberOfLines={1}
-              // Four to a phone's width: at the largest text sizes a label shrinks a little rather than cut off.
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
-              maxFontSizeMultiplier={MaxScale.label}
-            >
-              {label}
-            </Text>
+            <View>
+              {/* The semibold width, held by every label, so choosing one doesn't nudge the others. */}
+              <Text
+                style={[styles.label, styles.checked, styles.widthHolder]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={MaxScale.label}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                {label}
+              </Text>
+              <Text
+                style={[styles.label, styles.shown, { color: checked ? colors.indigoText : colors.textSecondary }, checked && styles.checked]}
+                numberOfLines={1}
+                // Four to a phone's width: at the largest text sizes a label shrinks a little rather than cut off.
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                maxFontSizeMultiplier={MaxScale.label}
+              >
+                {label}
+              </Text>
+            </View>
             {checked ? <View style={[styles.underline, { backgroundColor: colors.indigo }]} /> : null}
           </Pressable>
         );
@@ -94,6 +106,16 @@ const styles = StyleSheet.create({
   },
   checked: {
     fontWeight: '600',
+  },
+  widthHolder: {
+    opacity: 0,
+  },
+  // Over the holder, centred in its width.
+  shown: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    textAlign: 'center',
   },
   underline: {
     position: 'absolute',

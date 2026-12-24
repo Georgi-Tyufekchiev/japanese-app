@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WritingBoard } from '@/components/canvas/WritingBoard';
 import { WritingHeader } from '@/components/canvas/WritingHeader';
 import { FilledButton } from '@/components/FilledButton';
-import { Spacing, TextStyles } from '@/constants/theme';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
@@ -128,6 +128,8 @@ const styles = StyleSheet.create({
     ...TextStyles.body,
   },
   footer: {
+    ...ReadingColumn,
+    maxWidth: ReadingColumn.maxWidth - 2 * Spacing.md,
     marginTop: 'auto',
   },
 });

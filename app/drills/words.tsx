@@ -17,6 +17,7 @@ import { EmptyView, LoadingView } from '@/components/StateView';
 import { WordBadges } from '@/components/WordBadges';
 import { WordHeadword } from '@/components/WordHeadword';
 import { IconSize, MaxScale, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useArrivalGuard } from '@/hooks/useArrivalGuard';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomList, getLessonPage, getWordsInList, updateUiSettings } from '@/services/db';
 import { useDisplayStore } from '@/store/displayStore';
@@ -96,12 +97,13 @@ export default function WordListReviewScreen() {
   const card = queue[0];
   // The card just graded, so a second tap before the next one is drawn grades nothing.
   const gradedAt = useRef(-1);
+  const justArrived = useArrivalGuard(card ? `${card.word.id}:${answered}` : null);
   const written = card ? fullForm(card.word) : '';
   // Room for the speaker that joins the word once it is revealed, so its size doesn't change.
   const size = useWordSize(written, 56, 44 + Spacing.ms);
 
   const reveal = () => {
-    if (!card) return;
+    if (!card || justArrived()) return;
     setRevealed(true);
     const polite = !card.form && politeVerbs ? politeVerb(card.word) : null;
     void speakJapanese(card.form ? card.form.reading : (polite ?? card.word).reading);

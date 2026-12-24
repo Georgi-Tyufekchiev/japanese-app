@@ -5,7 +5,7 @@ import { StyleSheet, Switch, Text, View } from 'react-native';
 import { ListRow } from '@/components/ListRow';
 import { SettingRow } from '@/components/SettingRow';
 
-import { IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
+import { IconSize, Spacing, SWITCH_ON, TextStyles, Type } from '@/constants/theme';
 
 import { UnderlineBar } from './LyricLine';
 import { R } from './palette';
@@ -35,7 +35,7 @@ const LEGEND = [
 function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (on: boolean) => void }) {
   return (
     <SettingRow name={label} divider>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: R.indigo, false: R.border }} accessibilityLabel={label} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: SWITCH_ON, false: R.border }} accessibilityLabel={label} />
     </SettingRow>
   );
 }

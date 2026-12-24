@@ -5,7 +5,7 @@ import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { BilingualRow } from '@/components/BilingualRow';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { SectionTitle } from '@/components/SectionTitle';
-import { jlptColor, Spacing, TextStyles } from '@/constants/theme';
+import { jlptColor, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { GRAMMAR_PATTERNS, patternsNotInBook, type GrammarPattern, type PatternLevel } from '@/utils/grammarPatterns';
 import { patternHeading } from '@/utils/patternHeadings';
@@ -79,6 +79,7 @@ export default function GrammarLevelScreen() {
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.xl,

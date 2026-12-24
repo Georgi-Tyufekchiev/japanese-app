@@ -18,6 +18,7 @@ import { QuizChoices } from '@/components/QuizChoices';
 import { RubyText } from '@/components/RubyText';
 import { PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
+import { useArrivalGuard } from '@/hooks/useArrivalGuard';
 import { useTheme } from '@/hooks/useTheme';
 import { RATING_LABELS } from '@/services/srs/fsrs';
 import type { ClozeItem } from '@/types/review';
@@ -55,6 +56,7 @@ export function ClozeQuestion({
   const [chosen, setChosen] = useState<string | null>(null);
   const [result, setResult] = useState<boolean | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const justArrived = useArrivalGuard(item);
   const graded = useRef(false);
   const promptScroll = useRef<ScrollViewInstance>(null);
   const short = useShortScreen();
@@ -157,7 +159,7 @@ export function ClozeQuestion({
     </View>
   ) : (
     <>
-      <Instruction text={mode === 'write' ? 'Write the kanji' : 'Choose the kanji'} action={change} />
+      <Instruction text={mode === 'write' ? 'Write the kanji' : 'Choose the kanji'} action={change ?? null} />
       {question}
     </>
   );
@@ -243,6 +245,7 @@ export function ClozeQuestion({
             <FilledButton
               label="Reveal"
               onPress={() => {
+                if (justArrived()) return;
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 setRevealed(true);
               }}

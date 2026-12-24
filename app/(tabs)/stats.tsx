@@ -7,7 +7,7 @@ import { ForecastSection } from '@/components/stats/ForecastSection';
 import { KeepingUpSection } from '@/components/stats/KeepingUpSection';
 import { SlipsSection } from '@/components/stats/SlipsSection';
 import { StickingSection } from '@/components/stats/StickingSection';
-import { Spacing } from '@/constants/theme';
+import { ReadingColumn, Spacing } from '@/constants/theme';
 import { useStatsPage } from '@/hooks/useStatsPage';
 import { useTheme } from '@/hooks/useTheme';
 import { useDataRevision } from '@/store/dataRevision';
@@ -48,6 +48,7 @@ export default function StatsScreen() {
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.xl,
     paddingBottom: Spacing.xl,

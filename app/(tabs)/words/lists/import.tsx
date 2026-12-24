@@ -11,7 +11,7 @@ import { CountHeading, FlowError, FlowList, FlowResult, FlowTitle } from '@/comp
 import { ListRow } from '@/components/ListRow';
 import { SettingRow } from '@/components/SettingRow';
 import { TextField } from '@/components/TextField';
-import { Spacing } from '@/constants/theme';
+import { Spacing, SWITCH_ON } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getCustomLists, getWordsInList, importWords, matchImportRows, splitListName, type ImportMatch } from '@/services/db';
 import type { CustomList } from '@/types/kanji';
@@ -201,7 +201,7 @@ export default function ImportWordsSheet() {
               name="Separate lists by kind"
               note={split ? byKind.map((k) => `${k.kind} ${k.count}`).join(' · ') : 'One list'}
             >
-              <Switch value={split} onValueChange={setSplit} trackColor={{ true: colors.indigo }} accessibilityLabel="Separate lists by kind" />
+              <Switch value={split} onValueChange={setSplit} trackColor={{ true: SWITCH_ON }} accessibilityLabel="Separate lists by kind" />
             </SettingRow>
             {error ? <FlowError text={error} /> : null}
             <FilledButton

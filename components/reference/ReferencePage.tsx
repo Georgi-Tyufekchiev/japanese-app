@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance 
 
 import { useReducedMotion } from '@/components/Motion';
 import { Section } from '@/components/Section';
-import { Fonts, MaxScale, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, MaxScale, PRESSED_OPACITY, ReadingColumn, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 export interface ReferencePart {
@@ -61,6 +61,7 @@ export function ReferencePage({ parts, lead }: { parts: readonly ReferencePart[]
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.xl,
     paddingBottom: Spacing.xl,

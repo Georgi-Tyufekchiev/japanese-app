@@ -13,7 +13,7 @@ import { DictionaryData, YourData } from '@/components/settings/DataSections';
 import { OnigiReaderRows } from '@/components/settings/OnigiReaderRows';
 import { SpeechSection } from '@/components/settings/SpeechSection';
 import { SyncCard } from '@/components/SyncCard';
-import { Spacing } from '@/constants/theme';
+import { ReadingColumn, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   exportUserDataToJson,
@@ -306,6 +306,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.lg,
     paddingBottom: Spacing.xl,

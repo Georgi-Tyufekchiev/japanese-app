@@ -5,6 +5,7 @@ import { useCallback, useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { detailHeaderOptions } from '@/components/navigation/headerOptions';
+import { PhoneToast } from '@/components/PhoneToast';
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
@@ -102,6 +103,7 @@ export default function RootLayout() {
           <Stack.Screen name="grammar-drill" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="number-listening" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         </Stack>
+        <PhoneToast />
       </DatabaseProvider>
       </LucideProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />

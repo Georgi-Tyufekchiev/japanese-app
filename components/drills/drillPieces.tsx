@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useAnnounce } from '@/hooks/useAnnounce';
 import { useTheme } from '@/hooks/useTheme';
 import type { FuriganaSegment } from '@/types/kanji';
 import { rubyPlainText } from '@/utils/ruby';
@@ -112,6 +113,7 @@ export function Verdict({ correct, text, speech, audio }: {
   const { colors } = useTheme();
   const color = correct ? colors.sageText : colors.vermilionText;
   const Icon = correct ? Check : X;
+  useAnnounce(text);
   return (
     <View style={styles.verdict}>
       <View style={styles.verdictText} accessible accessibilityLiveRegion="polite" accessibilityLabel={text}>

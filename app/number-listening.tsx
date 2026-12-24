@@ -344,6 +344,20 @@ export default function NumberListeningScreen() {
         </View>
         <ScrollView contentContainerStyle={[styles.body, short && styles.bodyShort]} keyboardShouldPersistTaps="handled">
           {short ? null : <Instruction text="Type what you hear" />}
+          <Replay onPlay={() => say(item.spoken)} onSlower={() => say(item.spoken, true)} small={short} />
+
+          <View style={styles.answer}>
+            {layout(fields).map((run, i) =>
+              Array.isArray(run) ? (
+                <View key={`digits${i}`} style={[styles.digits, short && styles.digitsShort]}>
+                  {run.map(digitBox)}
+                </View>
+              ) : (
+                choiceGroup(run)
+              ),
+            )}
+          </View>
+          {/* Under the fields, so they stay where they were typed into. */}
           {check ? (
             <View style={styles.result}>
               <Verdict
@@ -368,21 +382,7 @@ export default function NumberListeningScreen() {
                 {item.spoken}
               </Text>
             </View>
-          ) : (
-            <Replay onPlay={() => say(item.spoken)} onSlower={() => say(item.spoken, true)} small={short} />
-          )}
-
-          <View style={styles.answer}>
-            {layout(fields).map((run, i) =>
-              Array.isArray(run) ? (
-                <View key={`digits${i}`} style={[styles.digits, short && styles.digitsShort]}>
-                  {run.map(digitBox)}
-                </View>
-              ) : (
-                choiceGroup(run)
-              ),
-            )}
-          </View>
+          ) : null}
         </ScrollView>
 
         {check ? null : (

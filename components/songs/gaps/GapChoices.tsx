@@ -71,7 +71,7 @@ export function Choices({ choices, reveal, onPick, short = false }: ChoicesProps
 /** After a whole line was asked: what it means. */
 export function LineCard({ line, ok, onDismiss }: { line: string; ok: boolean; onDismiss: () => void }) {
   return (
-    <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel={line} accessibilityHint="Closes the line" style={[styles.card, ok ? styles.cardOk : styles.cardMiss]}>
+    <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel={line} accessibilityHint="Closes the line" style={({ pressed }) => [styles.card, ok ? styles.cardOk : styles.cardMiss, { opacity: pressed ? PRESSED_OPACITY : 1 }]}>
       <Text style={styles.lineAlone}>
         {line}
       </Text>
@@ -100,7 +100,7 @@ export function WordCard({ piece, ok, retry, line = null, onDismiss, onCopy }: W
       accessibilityRole="button"
       accessibilityLabel={`${piece.surface}${piece.reading ? `, ${piece.reading}` : ''}${gloss ? `, ${gloss}` : ''}${line ? `. ${line}` : ''}`}
       accessibilityHint="Closes the word"
-      style={[styles.card, ok ? styles.cardOk : styles.cardMiss]}
+      style={({ pressed }) => [styles.card, ok ? styles.cardOk : styles.cardMiss, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
     >
       {/* the word first, its English under it on the same edge; the reading stands over the kanji */}
       <Ruby parts={rubyParts(piece)} size={Type.xxl} readings />

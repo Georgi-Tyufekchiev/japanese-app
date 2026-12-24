@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, SHEET_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, SHEET_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface ReviewSheetProps {
@@ -21,13 +21,20 @@ export function ReviewSheet({ visible, title, onClose, onDismiss, children }: Re
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      // A swipe down closes it too, through onRequestClose.
+      allowSwipeDismissal
       onRequestClose={onClose}
       onDismiss={onDismiss}
     >
       <View style={[styles.sheet, { backgroundColor: colors.background }]}>
         <View style={styles.header}>
           <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Done">
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Done"
+            style={({ pressed }) => [styles.doneTarget, pressed && styles.pressed]}
+          >
             <Text style={[styles.done, { color: colors.indigoText }]}>Done</Text>
           </Pressable>
         </View>
@@ -46,12 +53,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.sm,
+    paddingTop: Spacing.sm,
   },
   title: {
     ...SHEET_TITLE_STYLE,
     flexShrink: 1,
+  },
+  doneTarget: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  pressed: {
+    opacity: PRESSED_OPACITY,
   },
   done: {
     fontFamily: Fonts.latin,

@@ -6,7 +6,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { KanjiGlyph } from '@/components/KanjiGlyph';
 import { SheetTitle } from '@/components/SheetTitle';
 import { EmptyView, LoadingView } from '@/components/StateView';
-import { Fonts, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, Radius, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getKanjiDetails } from '@/services/db';
@@ -105,7 +105,7 @@ export default function CompareScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: colors.surface }} contentContainerStyle={styles.content}>
-      <SheetTitle>{`${pair[0].literal} vs ${pair[1].literal}`}</SheetTitle>
+      <SheetTitle close="Done">{`${pair[0].literal} vs ${pair[1].literal}`}</SheetTitle>
       {stacked ? (
         ([0, 1] as const).map((side) => (
           <View key={pair[side].id} style={styles.stack}>
@@ -157,6 +157,7 @@ export default function CompareScreen() {
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.xl,

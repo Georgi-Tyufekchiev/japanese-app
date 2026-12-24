@@ -14,7 +14,9 @@ import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { RubyText } from '@/components/RubyText';
 import { EmptyView, LoadingView } from '@/components/StateView';
-import { Fonts, MaxScale, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, MaxScale, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useAnnounce } from '@/hooks/useAnnounce';
+import { useArrivalGuard } from '@/hooks/useArrivalGuard';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -282,6 +284,9 @@ export default function SessionScreen() {
   const item = step?.item;
   const intro = step?.intro ?? false;
   const kanji = item ? details.get(item.literal) : undefined;
+  const justArrived = useArrivalGuard(kanji ? `${kanji.literal}:${index}` : null);
+  // WritingBoard says the stroke feedback; this is the grade's result.
+  useAnnounce(graded ? describeGraded(graded, mode).join('. ') : null);
 
   // Each step (the introduction and, later, the test) starts its own timer and says the readings.
   useEffect(() => {
@@ -440,11 +445,19 @@ export default function SessionScreen() {
         {kanji ? (
           <>
             <View style={styles.promptTop}>
-              {revealed || intro ? (
-                <Text style={[styles.answer, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-                  {kanji.literal}
+              {/* Before Reveal a 〇 holds the answer's place (as in the word below), so nothing moves when it comes. */}
+              <View
+                style={styles.answerBox}
+                accessibilityElementsHidden={!(revealed || intro)}
+                importantForAccessibility={revealed || intro ? 'auto' : 'no-hide-descendants'}
+              >
+                <Text
+                  style={[styles.answer, { color: revealed || intro ? colors.text : colors.indigoText }]}
+                  maxFontSizeMultiplier={MaxScale.display}
+                >
+                  {revealed || intro ? kanji.literal : MASK}
                 </Text>
-              ) : null}
+              </View>
               <View style={styles.promptText}>
                 <Text
                   style={[styles.meaning, small && styles.smallMeaning, { color: colors.text }]}
@@ -605,6 +618,7 @@ export default function SessionScreen() {
             label="Reveal"
             disabled={!kanji}
             onPress={() => {
+              if (justArrived()) return;
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
               setRevealed(true);
             }}
@@ -628,6 +642,8 @@ const styles = StyleSheet.create({
     minHeight: 56,
   },
   promptContent: {
+    ...ReadingColumn,
+    maxWidth: ReadingColumn.maxWidth - 2 * Spacing.md,
     gap: Spacing.xs,
   },
   promptTop: {
@@ -639,9 +655,15 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  // One width for the 〇 and the kanji, at any text size the glyph is capped to.
+  answerBox: {
+    minWidth: Type.display,
+    alignItems: 'center',
+  },
   answer: {
     fontFamily: Fonts.kanji,
     fontSize: Type.display,
+    lineHeight: 48,
   },
   meaning: {
     ...TextStyles.title,
@@ -670,6 +692,8 @@ const styles = StyleSheet.create({
     ...TextStyles.rowDetail,
   },
   footer: {
+    ...ReadingColumn,
+    maxWidth: ReadingColumn.maxWidth - 2 * Spacing.md,
     marginTop: 'auto',
   },
   question: {

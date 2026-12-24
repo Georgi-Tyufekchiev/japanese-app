@@ -8,7 +8,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
 import { ListRow } from '@/components/ListRow';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getTroubleKanji } from '@/services/db';
 import { leitnerName, TROUBLE_MAX_BOX, TROUBLE_MIN_MISSES, type TroubleKanji } from '@/types/kanji';
@@ -114,6 +114,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.lg,
   },

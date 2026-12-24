@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { cloneElement, isValidElement, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Switch, Text, View, type SwitchProps } from 'react-native';
 
 import { InfoButton } from '@/components/InfoButton';
 import { PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
@@ -24,6 +24,11 @@ interface SettingRowProps {
 /** A setting: its name (and a note) on the left, its control on the right. */
 export function SettingRow({ name, note, info, children, onPress, disabled, accessibilityLabel, divider = false }: SettingRowProps) {
   const { colors } = useTheme();
+  // A Switch is read on its own, so it takes the row's name unless it has one.
+  const control =
+    isValidElement<SwitchProps>(children) && children.type === Switch && !children.props.accessibilityLabel
+      ? cloneElement(children, { accessibilityLabel: name })
+      : children;
   const content = (
     <>
       <View style={styles.text}>
@@ -37,7 +42,7 @@ export function SettingRow({ name, note, info, children, onPress, disabled, acce
         )}
         {note ? <Text style={[styles.note, { color: colors.textSecondary }]}>{note}</Text> : null}
       </View>
-      {children}
+      {control}
     </>
   );
   const line = divider ? { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border } : null;

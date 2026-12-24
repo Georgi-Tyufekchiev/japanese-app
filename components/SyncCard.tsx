@@ -4,7 +4,7 @@ import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { SettingRow } from '@/components/SettingRow';
-import { Spacing, TextStyles } from '@/constants/theme';
+import { Spacing, SWITCH_ON, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { canSync, configureSync, getSyncSettings, syncNow, useSyncStore, type SyncStatus } from '@/services/sync';
 
@@ -61,7 +61,7 @@ export function SyncCard() {
           onValueChange={toggle}
           disabled={!canSync}
           accessibilityLabel="Sync with my other device"
-          trackColor={{ true: colors.indigo }}
+          trackColor={{ true: SWITCH_ON }}
         />
       </SettingRow>
       {open ? (

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Keyboard, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Spacing } from '@/constants/theme';
+import { ReadingColumn, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface ActionBarProps {
@@ -51,6 +51,7 @@ export function ActionBar({ children, secondary, aboveKeyboard = false, safeArea
 
 const styles = StyleSheet.create({
   bar: {
+    ...ReadingColumn,
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: Spacing.ms,

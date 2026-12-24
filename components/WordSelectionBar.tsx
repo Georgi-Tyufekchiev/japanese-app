@@ -15,6 +15,7 @@ import {
   setWordInList,
   setWordsKnown,
 } from '@/services/db';
+import { showToast } from '@/store/toastStore';
 import type { CustomList, Word } from '@/types/kanji';
 
 /** Select mode for word lists: the selected word ids, or null when not selecting. */
@@ -67,7 +68,7 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
     work()
       .then((done) => {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        Alert.alert(done);
+        showToast(done);
         onChanged();
         onClear();
       })
@@ -172,7 +173,11 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
         <Text style={[styles.count, { color: colors.text }]}>
           {count === 0 ? 'Select words' : `${count} selected`}
         </Text>
-        <Pressable onPress={onClear} accessibilityRole="button" style={styles.cancelTarget}>
+        <Pressable
+          onPress={onClear}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.cancelTarget, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+        >
           <Text style={[styles.cancel, { color: colors.indigoText }]}>Cancel</Text>
         </Pressable>
       </View>

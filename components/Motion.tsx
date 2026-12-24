@@ -9,6 +9,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { PRESSED_OPACITY } from '@/constants/theme';
+
 /** Whether the learner asked iOS to reduce motion; animations then jump to their end state. */
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -98,6 +100,7 @@ type SquishPressableProps = Omit<PressableProps, 'style'> & { style?: StyleProp<
 export function SquishPressable({ style, onPressIn, onPressOut, ...props }: SquishPressableProps) {
   const reduced = useReducedMotion();
   const [scale] = useState(() => new Animated.Value(1));
+  const [held, setHeld] = useState(false);
   const springTo = (toValue: number) =>
     // No bounce: pressing settles exactly at 0.96 (it used to dip to 0.94) and releasing never overshoots 1.
     Animated.spring(scale, { toValue, speed: 40, bounciness: 0, useNativeDriver: true }).start();
@@ -106,13 +109,17 @@ export function SquishPressable({ style, onPressIn, onPressOut, ...props }: Squi
       {...props}
       onPressIn={(event) => {
         if (!reduced) springTo(0.96);
+        else setHeld(true);
         onPressIn?.(event);
       }}
       onPressOut={(event) => {
         springTo(1);
+        setHeld(false);
         onPressOut?.(event);
       }}
-      style={[style, { transform: [{ scale }] }]}
+      // With Reduce Motion nothing squishes, so the press shows as it does elsewhere. (An animated component takes no
+      // style function, hence the state.)
+      style={[style, { transform: [{ scale }] }, reduced && held && { opacity: PRESSED_OPACITY }]}
     />
   );
 }

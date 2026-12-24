@@ -5,7 +5,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Sheet } from '@/components/songs/reels/Sheet';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { IconSize, Spacing } from '@/constants/theme';
+import { IconSize, Spacing, SWITCH_ON } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /** The volume steps by this much (YouTube's own range is 0-100). */
@@ -41,7 +41,7 @@ function Rows({ wait, furigana, sound, volume, onWait, onFurigana, onSound, onVo
   const { colors } = useTheme();
   const toggle = (name: string, value: boolean, onChange: (on: boolean) => void) => (
     <SettingRow name={name} divider>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.indigo, false: colors.border }} accessibilityLabel={name} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: SWITCH_ON, false: colors.border }} accessibilityLabel={name} />
     </SettingRow>
   );
   return (

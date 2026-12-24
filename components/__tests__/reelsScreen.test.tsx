@@ -43,14 +43,14 @@ jest.mock('@/services/db/songs', () => ({
   setRecentKeys: jest.fn(),
 }));
 jest.mock('@/services/db/practiceLog', () => ({ recordSongAnswer: jest.fn(async () => undefined) }));
-jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn() }));
+jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn(), removalForgetsCard: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), setWordKnown: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn(), getReelsTranslation: jest.fn(), setReelsTranslation: jest.fn(), getReelsCues: jest.fn(), setReelsCues: jest.fn(), getSongSaveTo: jest.fn(async () => 'song'), setSongSaveTo: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/queries', () => ({ getCustomList: jest.fn(async () => null), getCustomLists: jest.fn(async () => []), createCustomList: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 
 const Haptics = jest.requireMock('expo-haptics') as { impactAsync: jest.Mock; notificationAsync: jest.Mock };
-const myWords = jest.requireMock('@/services/db/myWords') as Record<'myWordIdsAmong' | 'removeMyWord' | 'addMyWords', jest.Mock>;
+const myWords = jest.requireMock('@/services/db/myWords') as Record<'myWordIdsAmong' | 'removeMyWord' | 'addMyWords' | 'removalForgetsCard', jest.Mock>;
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
 const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'setSongOffsetMarks' | 'getRecentKeys' | 'getGroupSeen' | 'getWordQuiz' | 'markGroupsSeen' | 'recordWordQuiz' | 'setRecentKeys', jest.Mock>;
 const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'setWordKnown', jest.Mock>;
@@ -214,6 +214,7 @@ beforeEach(() => {
   myWords.removeMyWord.mockImplementation(async (id: number) => {
     knowledge.set(id, 'new');
   });
+  myWords.removalForgetsCard.mockResolvedValue(false);
   myWords.addMyWords.mockImplementation(async (ids: number[]) => {
     for (const id of ids) knowledge.set(id, 'learning');
     return ids.length;
@@ -1264,6 +1265,24 @@ describe('Reels Words sheet', () => {
     expect(myWords.addMyWords).toHaveBeenCalledWith([2]);
     expect(texts(root)).toContain('My words (1)');
     expect(texts(root)).toContain('Taken back');
+  });
+
+  it('asks before removing a word whose flashcard would be forgotten, and offers no Undo then', async () => {
+    myWords.removalForgetsCard.mockResolvedValue(true);
+    const alert = jest.spyOn((jest.requireActual('react-native') as typeof import('react-native')).Alert, 'alert').mockImplementation(() => undefined);
+    const root = await mount({ songId: 1 });
+    await press(root, 'Words, 1 saved');
+    await press(root, 'Remove ひかり from My words');
+    await flush();
+    expect(myWords.removeMyWord).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledWith('Remove from My words?', 'Its flashcard and the progress on it are forgotten.', expect.anything());
+    const buttons = alert.mock.calls[0][2]!;
+    expect(buttons.map((b) => [b.text, b.style])).toEqual([['Cancel', 'cancel'], ['Remove', 'destructive']]);
+    await act(async () => buttons[1].onPress!());
+    await flush();
+    expect(myWords.removeMyWord).toHaveBeenCalledWith(2);
+    expect(texts(root)).toContain('Removed');
+    expect(texts(root)).not.toContain('Undo');
   });
 
   it('play puts the word\'s line next in the feed and goes to it', async () => {

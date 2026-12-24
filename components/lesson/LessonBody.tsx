@@ -11,7 +11,7 @@ import { useLessonData } from '@/components/lesson/useLessonData';
 import { WordsPart } from '@/components/lesson/WordsPart';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
-import { Spacing } from '@/constants/theme';
+import { ReadingColumn, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { MNN_LESSONS } from '@/utils/grammarPatterns';
 import { LESSON_PAGE_PARTS, type LessonPagePart } from '@/utils/lessonPage';
@@ -127,6 +127,7 @@ export function LessonBody({ lesson, part, onPart, onChoose, mine, onSetLesson }
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.xl,
     gap: Spacing.sm,

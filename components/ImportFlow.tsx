@@ -9,7 +9,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
 import { SectionTitle } from '@/components/SectionTitle';
 import { SheetTitle } from '@/components/SheetTitle';
-import { Spacing, TextStyles } from '@/constants/theme';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /** A sheet's scroll of keyed blocks, rows mounted as they come into view (a file can hold hundreds). */
@@ -29,13 +29,10 @@ export function FlowList({ blocks }: { blocks: (ReactElement | null | false)[] }
 
 export function FlowTitle({ title, info }: { title: string; info: { title: string; text: string | string[] } }) {
   return (
-    <View style={styles.titleRow}>
-      <View style={styles.title}>
-        <SheetTitle>{title}</SheetTitle>
-      </View>
-      <View style={styles.titleInfo}>
-        <InfoButton title={info.title} text={info.text} />
-      </View>
+    <View style={styles.title}>
+      <SheetTitle close="Cancel" trailing={<InfoButton title={info.title} text={info.text} />}>
+        {title}
+      </SheetTitle>
     </View>
   );
 }
@@ -92,22 +89,13 @@ export function FlowResult({ headline, facts, primary, secondary }: FlowResultPr
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.xl,
   },
-  titleRow: {
-    justifyContent: 'center',
-    paddingBottom: Spacing.md,
-  },
-  // Room for the "?" on both sides, so a long title stays centred and clear of it.
   title: {
-    paddingHorizontal: Spacing.lg,
-  },
-  titleInfo: {
-    position: 'absolute',
-    right: 0,
-    top: 2,
+    paddingBottom: Spacing.md,
   },
   heading: {
     paddingTop: Spacing.lg,

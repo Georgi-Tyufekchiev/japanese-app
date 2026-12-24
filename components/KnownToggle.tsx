@@ -44,7 +44,7 @@ export function KnownToggle({ wordId, knowledge, onChange }: KnownToggleProps) {
       style={({ pressed }) => [
         styles.chip,
         {
-          borderColor: known ? colors.sage : colors.textSecondary,
+          borderColor: known ? colors.sageText : colors.textSecondary,
           backgroundColor: known ? colors.sageSoft : 'transparent',
           opacity: pressed ? PRESSED_OPACITY : 1,
         },
@@ -52,7 +52,7 @@ export function KnownToggle({ wordId, knowledge, onChange }: KnownToggleProps) {
     >
       {/* Not known yet: an empty circle, so only the known words carry a check. */}
       {known ? (
-        <Check color={colors.sage} size={IconSize.sm} strokeWidth={3} />
+        <Check color={colors.sageText} size={IconSize.sm} strokeWidth={3} />
       ) : (
         <View style={styles.empty} />
       )}

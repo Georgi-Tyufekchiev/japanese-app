@@ -2,7 +2,7 @@ import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 
 export { accentFill, gardenColors, OVERLAY_COLORS, withAlpha, type FillAccent, type GardenColors, type ThemeColors } from './colors';
 // The phone's dark palette and the helpers that differ with it, under the shared names.
-export { PhoneColors as Colors, SCRIM, jlptColor, jlptTextColor, leitnerColor, leitnerTextColor } from './phoneColors';
+export { PhoneColors as Colors, SCRIM, SWITCH_ON, jlptColor, jlptTextColor, leitnerColor, leitnerTextColor } from './phoneColors';
 
 /** iOS system fonts; Android/web fall back to generic families. */
 export const Fonts = {
@@ -81,6 +81,12 @@ export const Radius = {
 export function imageOutline(isDark: boolean): Pick<ViewStyle, 'borderWidth' | 'borderColor'> {
   return { borderWidth: 1, borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)' };
 }
+
+/**
+ * A page's column: on a phone the whole width; on an iPad no wider than comfortable reading, in the middle. Spread it
+ * into a scroll view's content style. Grids, prints, the player and the writing canvas may be wider.
+ */
+export const ReadingColumn = { width: '100%', maxWidth: 680, alignSelf: 'center' } as const;
 
 /**
  * Text by role: family, size, weight, line height and tracking, never colour. Two weights (regular and 600).

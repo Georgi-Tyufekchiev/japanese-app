@@ -80,6 +80,20 @@ export async function removeMyWord(wordId: number): Promise<void> {
   });
 }
 
+/**
+ * Whether `removeMyWord` would forget a flashcard with progress: one made while the word was in My words (a card is
+ * made by its first review). The screen asks before such a removal.
+ */
+export async function removalForgetsCard(wordId: number): Promise<boolean> {
+  const row = await getDatabase().getFirstAsync<{ card_made_here: number }>(
+    `SELECT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = m.word_id AND c.created_at >= m.added_at)
+              AS card_made_here
+       FROM my_words m WHERE m.word_id = ?`,
+    wordId,
+  );
+  return !!row?.card_made_here;
+}
+
 export async function isMyWord(wordId: number): Promise<boolean> {
   const row = await getDatabase().getFirstAsync<{ word_id: number }>(
     'SELECT word_id FROM my_words WHERE word_id = ?',

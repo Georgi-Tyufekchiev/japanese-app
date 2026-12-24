@@ -31,6 +31,7 @@ import {
   renameCustomList,
   setKanjiInList,
 } from '@/services/db';
+import { showToast } from '@/store/toastStore';
 import { hasNativeInput } from '@/services/nativeInput';
 import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
 import { encodeWritingSource } from '@/types/review';
@@ -207,9 +208,10 @@ export default function ListDetailScreen() {
   const addAllToMyWords = (count: number) => {
     addListToMyWords(listId)
       .then((added) =>
-        Alert.alert(
-          added > 0 ? `${added} words added to My words` : 'Already in My words',
-          added > 0 && count - added > 0 ? `${count - added} were already there` : undefined,
+        showToast(
+          added > 0
+            ? `${added} words added to My words${count - added > 0 ? ` · ${count - added} were already there` : ''}`
+            : 'Already in My words',
         ),
       )
       .catch((e: unknown) => Alert.alert('Could not add words', e instanceof Error ? e.message : String(e)));

@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { accentFill, Fonts, MaxScale, Spacing, TextStyles, Type, withAlpha } from '@/constants/theme';
+import { accentFill, Fonts, MaxScale, PRESSED_OPACITY, Spacing, TextStyles, Type, withAlpha } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { StatsPageData } from '@/services/db/statsPage';
 import { aheadLine, forecastDayLine, weekdayInitial, type ForecastBar } from '@/utils/statsPage';
@@ -67,7 +67,11 @@ export function ForecastSection({ data }: { data: StatsPageData }) {
               accessibilityRole="button"
               accessibilityLabel={`${forecastDayLine(bar)}. Flashcards ${bar.cards}, writing ${bar.writing}`}
               accessibilityState={{ selected: on }}
-              style={[styles.column, on && { backgroundColor: withAlpha(colors.text, 0.08) }]}
+              style={({ pressed }) => [
+                styles.column,
+                on && { backgroundColor: withAlpha(colors.text, 0.08) },
+                { opacity: pressed ? PRESSED_OPACITY : 1 },
+              ]}
             >
               <View style={[styles.barArea, { borderBottomColor: colors.border }]}>
                 <Animated.View style={[styles.stack, { transform: [{ scaleY: grow }] }]}>

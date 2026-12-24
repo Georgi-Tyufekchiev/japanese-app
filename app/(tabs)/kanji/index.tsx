@@ -37,6 +37,7 @@ import {
   TextStyles,
 } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
+import { useAnnounce } from '@/hooks/useAnnounce';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addKanjiToList,
@@ -48,6 +49,7 @@ import {
   setLeitnerStatusMany,
 } from '@/services/db';
 import { useBrowserStore } from '@/store/browserStore';
+import { showToast } from '@/store/toastStore';
 import {
   JLPT_LEVELS,
   KANJI_GRADES,
@@ -314,10 +316,7 @@ export default function KanjiBrowserScreen() {
       const added = await addKanjiToList(listId, [...selection]);
       const skipped = selection.size - added;
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert(
-        `Added to “${name}”`,
-        `${added} kanji added.${skipped > 0 ? ` ${skipped} already in the list.` : ''}`,
-      );
+      showToast(`${added} kanji added to “${name}”${skipped > 0 ? ` · ${skipped} already in the list` : ''}`);
       setSelection(null);
       setListRevision((r) => r + 1);
       setLists(await getCustomLists());
@@ -332,7 +331,7 @@ export default function KanjiBrowserScreen() {
     try {
       await setLeitnerStatusMany([...selection], status);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Alert.alert(`${selection.size} kanji moved to ${leitnerName(status)}`);
+      showToast(`${selection.size} kanji moved to ${leitnerName(status)}`);
       setSelection(null);
       notifyProgressChanged();
     } catch (e) {
@@ -383,6 +382,7 @@ export default function KanjiBrowserScreen() {
 
   const sheets = filterSheets(filters, lists);
   const activeFilters = FILTER_ORDER.filter((key) => filters[key] !== 'all');
+  useAnnounce(selection ? (selection.size === 0 ? 'None selected' : `${selection.size} selected`) : null);
   // Accent of a filter value: its JLPT level's or writing status's colour.
   const colorFor = (key: FilterKey) => (value: string | number) =>
     key === 'jlpt' && typeof value === 'number'

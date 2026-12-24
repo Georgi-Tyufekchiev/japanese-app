@@ -11,7 +11,7 @@ import { PhotoTextButton } from '@/components/PhotoTextButton';
 import { SettingRow } from '@/components/SettingRow';
 import { TextField } from '@/components/TextField';
 import { WordHeadword } from '@/components/WordHeadword';
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, SWITCH_ON, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addPhotoWords,
@@ -294,7 +294,7 @@ export default function PhotoWordsSheet() {
                   <Switch
                     value={examples}
                     onValueChange={setExamples}
-                    trackColor={{ true: colors.indigo }}
+                    trackColor={{ true: SWITCH_ON }}
                     accessibilityLabel="Keep the examples"
                   />
                 </SettingRow>

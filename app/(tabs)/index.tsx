@@ -15,7 +15,7 @@ import { GreetingRow } from '@/components/today/GreetingRow';
 import { KanjiOfTheDay } from '@/components/today/KanjiOfTheDay';
 import { OfTheDay } from '@/components/today/OfTheDay';
 import { PrintBand } from '@/components/today/PrintBand';
-import { Spacing, TextStyles } from '@/constants/theme';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import { getLyricOfTheDay, getSentenceOfTheDay } from '@/services/dailyLines';
@@ -303,6 +303,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.xl,
   },
   page: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.lg,
   },

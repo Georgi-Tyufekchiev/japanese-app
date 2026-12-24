@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { ClipboardPaste } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { ListRow } from '@/components/ListRow';
@@ -168,8 +168,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       });
   };
 
-  const remove = () => {
-    if (busy) return;
+  const forget = () => {
     deleteSongTranslation(songId)
       .then(async () => {
         if (!alive.current) return;
@@ -180,6 +179,14 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       .catch(() => {
         if (alive.current) setMessage('Could not remove it');
       });
+  };
+
+  const remove = () => {
+    if (busy) return;
+    Alert.alert('Remove translation?', current?.source === 'paste' ? 'The pasted text is deleted.' : undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: forget },
+    ]);
   };
 
   const paste = async (into: (value: string) => void = setText) => {
@@ -293,10 +300,9 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         <ActivityIndicator color={colors.indigo} accessibilityLabel="Loading" />
       ) : current ? (
         <Pressable
-          onPress={open}
-          disabled={!current.url}
+          onPress={current.url ? open : undefined}
           accessibilityRole={current.url ? 'link' : 'text'}
-          style={({ pressed }) => ({ opacity: pressed ? PRESSED_OPACITY : 1 })}
+          style={({ pressed }) => ({ opacity: pressed && current.url ? PRESSED_OPACITY : 1 })}
         >
           {current.source === 'machine' ? (
             <Text style={[styles.current, { color: colors.text }]}>

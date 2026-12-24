@@ -13,7 +13,7 @@ import { OptionSheet, type Option } from '@/components/OptionSheet';
 import { SearchField } from '@/components/SearchField';
 import { SectionTitle } from '@/components/SectionTitle';
 import { ErrorView, LoadingView } from '@/components/StateView';
-import { Spacing, TextStyles } from '@/constants/theme';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addCoreLists,
@@ -27,6 +27,7 @@ import {
   getListKnownCounts,
   type ListSearchResults as FoundInLists,
 } from '@/services/db';
+import { showToast } from '@/store/toastStore';
 import { hasNativeInput } from '@/services/nativeInput';
 import { COURSE_PRESETS } from '@/utils/coursePresets';
 import { isCourseList } from '@/utils/listSections';
@@ -142,10 +143,7 @@ export default function ListsScreen() {
       try {
         const result = await addCoreLists(Number(lesson));
         setRevision((r) => r + 1);
-        Alert.alert(
-          'Core vocabulary added',
-          `${result.words} words in ${result.lists} lists`,
-        );
+        showToast(`Core vocabulary added · ${result.words} words in ${result.lists} ${result.lists === 1 ? 'list' : 'lists'}`);
       } catch (e) {
         Alert.alert('Could not add core lists', e instanceof Error ? e.message : String(e));
       }
@@ -156,13 +154,14 @@ export default function ListsScreen() {
     try {
       const result = await addCourseLists(preset, Number(lesson));
       setRevision((r) => r + 1);
-      Alert.alert(
-        'Course lists added',
-        `${result.words} words added to ${result.lists} lesson lists` +
-          (result.removedOldLists > 0 ? `\n\nRemoved ${result.removedOldLists} old per-lesson lists.` : '') +
-          (result.movedKanji > 0 ? ` Their ${result.movedKanji} kanji are now in “${preset.short} · kanji”.` : '') +
-          (result.missing.length > 0 ? `\n\nNot in the dictionary: ${result.missing.join('、')}` : ''),
-      );
+      const done = `${result.words} words added to ${result.lists} lesson ${result.lists === 1 ? 'list' : 'lists'}`;
+      const rest =
+        (result.removedOldLists > 0 ? `\n\nRemoved ${result.removedOldLists} old per-lesson lists.` : '') +
+        (result.movedKanji > 0 ? ` Their ${result.movedKanji} kanji are now in “${preset.short} · kanji”.` : '') +
+        (result.missing.length > 0 ? `\n\nNot in the dictionary: ${result.missing.join('、')}` : '');
+      // More than one line stays on screen until read.
+      if (rest) Alert.alert('Course lists added', done + rest);
+      else showToast(`Course lists added · ${done}`);
     } catch (e) {
       Alert.alert('Could not add course lists', e instanceof Error ? e.message : String(e));
     }
@@ -346,6 +345,7 @@ export default function ListsScreen() {
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     paddingBottom: Spacing.xl,
   },

@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ListRow } from '@/components/ListRow';
 import { Section } from '@/components/Section';
-import { Spacing, TextStyles } from '@/constants/theme';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { DrillMode } from '@/utils/grammarDrillView';
 import { GRAMMAR_DRILL_LENGTH } from '@/utils/grammarDrillSession';
@@ -82,6 +82,6 @@ export function WorkbookMenu({ lesson, classic, start, close }: {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md, paddingBottom: Spacing.xl, gap: Spacing.lg },
+  content: { ...ReadingColumn, paddingHorizontal: Spacing.md, paddingTop: Spacing.md, paddingBottom: Spacing.xl, gap: Spacing.lg },
   meta: { ...TextStyles.meta },
 });

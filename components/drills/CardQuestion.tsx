@@ -6,6 +6,7 @@ import { CardVoice } from '@/components/CardVoice';
 import { FilledButton } from '@/components/FilledButton';
 import { FlashcardBack, FlashcardFront, frontQuestion } from '@/components/FlashcardContent';
 import { Spacing, TextStyles } from '@/constants/theme';
+import { useArrivalGuard } from '@/hooks/useArrivalGuard';
 import { useTheme } from '@/hooks/useTheme';
 import type { RecognitionEngine } from '@/services/voice';
 import { useDisplayStore } from '@/store/displayStore';
@@ -36,6 +37,7 @@ export function CardQuestion({
   const [showBack, setShowBack] = useState(false);
   const [heard, setHeard] = useState<string | null>(null);
   const rated = useRef(false);
+  const justArrived = useArrivalGuard(item);
   const voiceTarget = aloud ? cardVoiceTarget(item, style, { readingOnFront }) : null;
 
   const show = () => setShowBack(true);
@@ -55,6 +57,7 @@ export function CardQuestion({
     <FilledButton
       label="Show answer"
       onPress={() => {
+        if (justArrived()) return;
         void Haptics.selectionAsync();
         show();
       }}

@@ -8,7 +8,7 @@ import { ListName } from '@/components/ListName';
 import { ListRow } from '@/components/ListRow';
 import { SheetTitle } from '@/components/SheetTitle';
 import { TextField } from '@/components/TextField';
-import { IconSize, Spacing, TextStyles } from '@/constants/theme';
+import { IconSize, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   createCustomList,
@@ -92,7 +92,7 @@ export function AddToListSheet({ subject }: { subject: ListSubject }) {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <SheetTitle>{`Add ${subject.label} to a list`}</SheetTitle>
+      <SheetTitle close="Done">{`Add ${subject.label} to a list`}</SheetTitle>
       <View style={styles.newRow}>
         <TextField
           value={newName}
@@ -151,6 +151,7 @@ export function listCount(list: CustomList, known = 0): string {
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     paddingTop: Spacing.lg,
     paddingBottom: Spacing.xl,

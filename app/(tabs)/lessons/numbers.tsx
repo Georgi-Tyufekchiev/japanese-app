@@ -13,7 +13,7 @@ import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { findWordsFor } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -384,6 +384,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.lg,
     paddingBottom: Spacing.xl,

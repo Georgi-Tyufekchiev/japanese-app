@@ -77,28 +77,29 @@ export function SentencePieces({
     const accent = pieceAccent(piece, match, colors);
     const segments = piece.kind === 'word' && match ? pieceFurigana(piece, match) : piece.furigana;
     const highlighted = highlight.includes(index);
-    return (
+    const look = (pressed: boolean) => [
+      plain ? styles.plainPiece : styles.piece,
+      {
+        borderBottomColor: accent,
+        borderStyle: piece.kind === 'unknown' ? ('dashed' as const) : ('solid' as const),
+        backgroundColor: highlighted ? withAlpha(colors.amber, 0.25) : pressed ? withAlpha(accent, 0.15) : 'transparent',
+      },
+    ];
+    const ruby = <RubyText segments={segments} fontSize={fontSize} hideReadings={!furigana} />;
+    return onPressPiece ? (
       <Pressable
         key={piece.start}
-        onPress={onPressPiece ? () => onPressPiece(piece) : undefined}
-        disabled={!onPressPiece}
-        accessibilityRole={onPressPiece ? 'button' : 'text'}
-        accessibilityLabel={onPressPiece ? `${piece.text}: show details` : piece.text}
-        style={({ pressed }) => [
-          plain ? styles.plainPiece : styles.piece,
-          {
-            borderBottomColor: accent,
-            borderStyle: piece.kind === 'unknown' ? 'dashed' : 'solid',
-            backgroundColor: highlighted
-              ? withAlpha(colors.amber, 0.25)
-              : pressed
-                ? withAlpha(accent, 0.15)
-                : 'transparent',
-          },
-        ]}
+        onPress={() => onPressPiece(piece)}
+        accessibilityRole="button"
+        accessibilityLabel={`${piece.text}: show details`}
+        style={({ pressed }) => look(pressed)}
       >
-        <RubyText segments={segments} fontSize={fontSize} hideReadings={!furigana} />
+        {ruby}
       </Pressable>
+    ) : (
+      <View key={piece.start} accessible accessibilityRole="text" accessibilityLabel={piece.text} style={look(false)}>
+        {ruby}
+      </View>
     );
   };
 

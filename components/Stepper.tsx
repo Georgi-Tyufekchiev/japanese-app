@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { Minus, Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, Radius, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 interface StepperProps {
@@ -34,11 +34,11 @@ export function Stepper({ value, min, max, step = 1, onChange, format = String, 
       <Pressable
         onPress={() => value !== null && change(value - step)}
         disabled={atMin}
-        style={styles.button}
+        style={({ pressed }) => [styles.button, { opacity: atMin ? 0.45 : pressed ? PRESSED_OPACITY : 1 }]}
         accessibilityRole="button"
         accessibilityLabel={`Decrease ${label}`}
       >
-        <Minus color={atMin ? colors.border : colors.indigo} size={IconSize.md} />
+        <Minus color={atMin ? colors.textSecondary : colors.indigo} size={IconSize.md} />
       </Pressable>
       <Text style={[styles.value, { color: colors.text }]} accessibilityLabel={`${label}: ${value ?? ''}`}>
         {value === null ? '–' : format(value)}
@@ -46,11 +46,11 @@ export function Stepper({ value, min, max, step = 1, onChange, format = String, 
       <Pressable
         onPress={() => value !== null && change(value + step)}
         disabled={atMax}
-        style={styles.button}
+        style={({ pressed }) => [styles.button, { opacity: atMax ? 0.45 : pressed ? PRESSED_OPACITY : 1 }]}
         accessibilityRole="button"
         accessibilityLabel={`Increase ${label}`}
       >
-        <Plus color={atMax ? colors.border : colors.indigo} size={IconSize.md} />
+        <Plus color={atMax ? colors.textSecondary : colors.indigo} size={IconSize.md} />
       </Pressable>
     </View>
   );

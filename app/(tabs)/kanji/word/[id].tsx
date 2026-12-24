@@ -1,5 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Platform } from 'react-native';
 
+import { SheetTitle } from '@/components/SheetTitle';
 import { WordPage } from '@/components/WordPage';
 import { decodeSiblings, WordSwiper } from '@/components/WordSwiper';
 import { fullForm } from '@/utils/grammarNotes';
@@ -15,6 +17,8 @@ export default function WordScreen() {
         // Remounted per word, so a swipe starts the next word at the top.
         key={id}
         id={id}
+        // On iPad the word is a full page with a header (the stack's layout), so only the sheet needs a Done.
+        header={Platform.OS === 'ios' && Platform.isPad ? null : <SheetTitle close="Done" />}
         onOpenWord={(related) => router.push({ pathname: '/kanji/word/[id]', params: { id: String(related.id) } })}
         onOpenKanji={(literal) => {
           router.dismiss();

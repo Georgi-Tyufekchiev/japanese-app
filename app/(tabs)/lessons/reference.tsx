@@ -8,7 +8,7 @@ import { useLessonChoice } from '@/components/lesson/useLessonChoice';
 import { ListRow } from '@/components/ListRow';
 import { SearchField } from '@/components/SearchField';
 import { Section } from '@/components/Section';
-import { Spacing, TextStyles } from '@/constants/theme';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { GRAMMAR_PATTERNS, lessonPatterns, PATTERN_LEVELS, patternsNotInBook, type GrammarPattern } from '@/utils/grammarPatterns';
 import { patternHeading } from '@/utils/patternHeadings';
@@ -54,7 +54,9 @@ export default function ReferenceScreen() {
 
   return (
     <View style={[styles.page, { backgroundColor: colors.background }]}>
-      <SearchField value={query} onChangeText={setQuery} placeholder="Pattern or meaning" label="Search grammar" style={styles.search} />
+      <View style={ReadingColumn}>
+        <SearchField value={query} onChangeText={setQuery} placeholder="Pattern or meaning" label="Search grammar" style={styles.search} />
+      </View>
       {searching ? (
         <FlatList
           data={found}
@@ -121,6 +123,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   content: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
     paddingBottom: Spacing.xl,

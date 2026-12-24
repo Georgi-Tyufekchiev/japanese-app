@@ -8,7 +8,7 @@ import { InfoButton } from '@/components/InfoButton';
 import { Section } from '@/components/Section';
 import { SettingRow } from '@/components/SettingRow';
 import { Stepper } from '@/components/Stepper';
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, SWITCH_ON, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   FSRS_KINDS,
@@ -259,7 +259,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             value={writing?.strokeFeedback ?? true}
             onValueChange={(strokeFeedback) => changeWriting({ strokeFeedback })}
             disabled={!writing}
-            trackColor={{ true: colors.indigo }}
+            trackColor={{ true: SWITCH_ON }}
           />
         </SettingRow>
         <SettingRow divider name="Auto-advance" note="Straight to the next kanji after grading">
@@ -267,7 +267,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             value={writing?.autoAdvance ?? false}
             onValueChange={(autoAdvance) => changeWriting({ autoAdvance })}
             disabled={!writing}
-            trackColor={{ true: colors.indigo }}
+            trackColor={{ true: SWITCH_ON }}
           />
         </SettingRow>
       </Section>
@@ -318,11 +318,11 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             value={cards?.listeningCards ?? false}
             onValueChange={(listeningCards) => changeCards({ listeningCards })}
             disabled={!cards}
-            trackColor={{ true: colors.indigo }}
+            trackColor={{ true: SWITCH_ON }}
           />
         </SettingRow>
         <SettingRow divider name="Reading on card fronts" note="Show readings from the start">
-          <Switch value={cardFrontReading} onValueChange={changeCardFrontReading} trackColor={{ true: colors.indigo }} />
+          <Switch value={cardFrontReading} onValueChange={changeCardFrontReading} trackColor={{ true: SWITCH_ON }} />
         </SettingRow>
         <SettingRow divider
           name="English to Japanese"
@@ -333,14 +333,14 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             value={cards?.productionCards ?? true}
             onValueChange={(productionCards) => changeCards({ productionCards })}
             disabled={!cards}
-            trackColor={{ true: colors.indigo }}
+            trackColor={{ true: SWITCH_ON }}
           />
         </SettingRow>
         <SettingRow divider name="Verbs in the ます form" note="In reviews and flashcards">
-          <Switch value={politeVerbs} onValueChange={changePoliteVerbs} trackColor={{ true: colors.indigo }} />
+          <Switch value={politeVerbs} onValueChange={changePoliteVerbs} trackColor={{ true: SWITCH_ON }} />
         </SettingRow>
         <SettingRow divider name="Furigana in list reviews" note="In a list's Meanings review">
-          <Switch value={listFurigana} onValueChange={changeListFurigana} trackColor={{ true: colors.indigo }} />
+          <Switch value={listFurigana} onValueChange={changeListFurigana} trackColor={{ true: SWITCH_ON }} />
         </SettingRow>
       </Section>
 
@@ -431,7 +431,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
                 value={writing?.newWhenBacklog ?? true}
                 onValueChange={(newWhenBacklog) => changeWriting({ newWhenBacklog })}
                 disabled={!writing}
-                trackColor={{ true: colors.indigo }}
+                trackColor={{ true: SWITCH_ON }}
                 accessibilityLabel="Fewer new writing kanji under a backlog"
               />
             </SettingRow>
@@ -443,7 +443,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
                 value={cards?.newWhenBacklog ?? true}
                 onValueChange={(newWhenBacklog) => changeCards({ newWhenBacklog })}
                 disabled={!cards}
-                trackColor={{ true: colors.indigo }}
+                trackColor={{ true: SWITCH_ON }}
                 accessibilityLabel="Fewer new cards under a backlog"
               />
             </SettingRow>
@@ -474,7 +474,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
                 <Switch
                   value={cards.knownNeedsProduction}
                   onValueChange={(knownNeedsProduction) => changeCards({ knownNeedsProduction })}
-                  trackColor={{ true: colors.indigo }}
+                  trackColor={{ true: SWITCH_ON }}
                 />
               </SettingRow>
             </Section>

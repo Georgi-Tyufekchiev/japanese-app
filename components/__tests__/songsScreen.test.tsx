@@ -183,12 +183,15 @@ describe('Songs library', () => {
     expect(texts(root)).toEqual(expect.arrayContaining(['Gap game', 'Video link', 'Remove song']));
     expect(songs.deleteSong).not.toHaveBeenCalled();
 
+    const alert = jest.spyOn((jest.requireActual('react-native') as typeof import('react-native')).Alert, 'alert').mockImplementation(() => undefined);
     await press(root, 'Remove song');
-    expect(texts(root)).toContain('Its list and saved lines stay.');
+    expect(alert).toHaveBeenCalledWith('Remove “Candy Pop”?', 'Its list and saved lines stay.', expect.anything());
+    const buttons = alert.mock.calls[0][2]!;
+    expect(buttons.map((b) => [b.text, b.style])).toEqual([['Cancel', 'cancel'], ['Remove', 'destructive']]);
     expect(songs.deleteSong).not.toHaveBeenCalled();
 
     await act(async () => {
-      button(root, 'Remove').props.onClick(CLICK);
+      buttons[1].onPress!();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(songs.deleteSong).toHaveBeenCalledWith(1);
@@ -310,7 +313,17 @@ describe('Songs: the Translation sheet', () => {
       stored.getSongTranslation.mockResolvedValue(null);
       stored.songsWithTranslation.mockResolvedValue(new Set());
     });
+    const alert = jest.spyOn((jest.requireActual('react-native') as typeof import('react-native')).Alert, 'alert').mockImplementation(() => undefined);
+    alert.mockClear();
     await pressAsync(root, 'Remove');
+    expect(alert).toHaveBeenCalledWith('Remove translation?', undefined, expect.anything());
+    const buttons = alert.mock.calls[0][2]!;
+    expect(buttons.map((b) => [b.text, b.style])).toEqual([['Cancel', 'cancel'], ['Remove', 'destructive']]);
+    expect(stored.deleteSongTranslation).not.toHaveBeenCalled();
+    await act(async () => {
+      buttons[1].onPress!();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(stored.deleteSongTranslation).toHaveBeenCalledWith(1);
     expect(texts(root)).toContain('No translation');
   });

@@ -17,7 +17,8 @@ import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { Section } from '@/components/Section';
 import { EmptyView, LoadingView } from '@/components/StateView';
-import { MaxScale, Spacing, TextStyles } from '@/constants/theme';
+import { MaxScale, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
+import { useArrivalGuard } from '@/hooks/useArrivalGuard';
 import { useTheme } from '@/hooks/useTheme';
 import {
   flashcardDay,
@@ -259,6 +260,7 @@ export default function FlashcardSessionScreen() {
   useEffect(() => {
     if (card) shownAt.current = Date.now();
   }, [card]);
+  const justArrived = useArrivalGuard(card ?? null);
 
   useEffect(() => {
     if (phase !== 'done') return;
@@ -289,8 +291,8 @@ export default function FlashcardSessionScreen() {
         produce: card.produce,
         style,
       });
-      void Haptics.impactAsync(
-        rating === 'again' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Light,
+      void Haptics.notificationAsync(
+        rating === 'again' ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success,
       );
       // The summary counts each card once, by its first rating this round.
       const key = cardKey(card);
@@ -525,6 +527,7 @@ export default function FlashcardSessionScreen() {
             <FilledButton
               label="Show answer"
               onPress={() => {
+                if (justArrived()) return;
                 void Haptics.selectionAsync();
                 setShowBack(true);
               }}
@@ -545,6 +548,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
   },
   card: {
+    ...ReadingColumn,
     gap: Spacing.lg,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.lg,

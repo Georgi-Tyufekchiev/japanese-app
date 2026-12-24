@@ -68,7 +68,13 @@ it('rates a card once', async () => {
   const view = await render(
     <CardQuestion item={card} header={null} last onAnswer={onAnswer} onNext={onNext} style="read" aloud={false} engine={null as never} />,
   );
+  // The second half of a double tap on the card before lands on Show answer: it answers nothing.
   await act(async () => view.click(view.labelled('Show answer')));
+  expect(view.labelled('Show answer')).toBeTruthy();
+  const now = Date.now();
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 400);
+  await act(async () => view.click(view.labelled('Show answer')));
+  clock.mockRestore();
   const fine = view.labelled('Fine');
   await act(async () => {
     view.click(fine);

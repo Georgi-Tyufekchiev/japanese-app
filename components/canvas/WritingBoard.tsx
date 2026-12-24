@@ -29,7 +29,7 @@ import { Circle, G, Path } from 'react-native-svg';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { SettingRow } from '@/components/SettingRow';
-import { IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, TextStyles } from '@/constants/theme';
+import { IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, SWITCH_ON, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { hasNativeInput } from '@/services/nativeInput';
 import { useCanvasStore } from '@/store/canvasStore';
@@ -98,7 +98,7 @@ export function WritingBoard({
   status,
   showCount = true,
 }: WritingBoardProps) {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { pencilMode, showGrid, strokeFeedback, togglePencilMode, toggleGrid } = useCanvasStore();
   const [strokes, setStrokes] = useState<Point[][]>([]);
   const [ghost, setGhost] = useState(introduce);
@@ -223,7 +223,8 @@ export function WritingBoard({
         showGrid={showGrid}
         palmGuard={pencilMode}
         disabled={locked}
-        underlay={ghost ? <ReferenceLayer strokePaths={strokePaths} color={colors.border} /> : null}
+        // About 3:1 on the canvas in both modes: seen clearly, still well under the learner's own ink.
+        underlay={ghost ? <ReferenceLayer strokePaths={strokePaths} color={colors.textSecondary} opacity={isDark ? 0.5 : 0.75} /> : null}
         overlay={
           <>
             {revealed ? <ReferenceLayer strokePaths={strokePaths} color={colors.sage} opacity={0.55} /> : null}
@@ -289,7 +290,7 @@ export function WritingBoard({
             <Switch
               value={showGrid}
               onValueChange={flipGrid}
-              trackColor={{ true: colors.indigo }}
+              trackColor={{ true: SWITCH_ON }}
               accessibilityLabel="Grid"
             />
           </SettingRow>
@@ -297,7 +298,7 @@ export function WritingBoard({
             <Switch
               value={pencilMode}
               onValueChange={flipPencil}
-              trackColor={{ true: colors.indigo }}
+              trackColor={{ true: SWITCH_ON }}
               accessibilityLabel="Pencil Mode"
             />
           </SettingRow>

@@ -7,7 +7,7 @@ import { FilledButton } from '@/components/FilledButton';
 import { ListRow } from '@/components/ListRow';
 import { RubyText } from '@/components/RubyText';
 import { SectionTitle } from '@/components/SectionTitle';
-import { Spacing, TextStyles, Type } from '@/constants/theme';
+import { ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { FuriganaSegment } from '@/types/kanji';
 import { sessionStamp } from '@/utils/encouragement';
@@ -142,6 +142,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.lg,
     gap: Spacing.lg,

@@ -12,7 +12,7 @@ import { QueueRow } from '@/components/review/QueueRow';
 import { ReviewSettingsSheet } from '@/components/review/ReviewSettingsSheet';
 import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { Section } from '@/components/Section';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
 import { useTheme } from '@/hooks/useTheme';
 import { useDataRevision } from '@/store/dataRevision';
@@ -329,6 +329,7 @@ const REVIEW_INFO = [
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.lg,
     paddingBottom: Spacing.xl,

@@ -17,7 +17,7 @@ import { RadicalTree } from '@/components/RadicalTree';
 import { Section } from '@/components/Section';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { KanjiWordRelations } from '@/components/WordRelations';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, ReadingColumn, Spacing, Type } from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -185,6 +185,7 @@ export default function KanjiDetailScreen() {
         ref={scrollRef}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         scrollEventThrottle={16}
         onScroll={(event) => {
           const past = event.nativeEvent.contentOffset.y > glyphBottom.current;
@@ -286,6 +287,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.lg,
     paddingBottom: Spacing.xl,

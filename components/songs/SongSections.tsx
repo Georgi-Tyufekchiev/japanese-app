@@ -7,7 +7,7 @@ import { SearchField } from '@/components/SearchField';
 import { SectionTitle } from '@/components/SectionTitle';
 import { AlbumCover } from '@/components/songs/AlbumCover';
 import { LEAD_WIDTH } from '@/components/songs/SongLead';
-import { PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
+import { PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { loadStarter } from '@/services/songStarter';
 import { groupSongs, type GroupableSong, type GroupedSong, type SongGroup } from '@/utils/songGroups';
@@ -145,6 +145,7 @@ export function SongSections<T extends GroupableSong>({ songs, idOf, renderSong,
 
 const styles = StyleSheet.create({
   list: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.xl,
   },

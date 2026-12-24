@@ -3,7 +3,7 @@ import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionBar } from '@/components/ActionBar';
-import { MaxScale, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
+import { MaxScale, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 
 /**
@@ -57,11 +57,12 @@ export function QuestionPage({ header, children, footer, contentStyle, showEnd =
 /** What to do, in one line, with the page's one quiet switch at the right (Write it, ふりがな). */
 export function Instruction({ text, action }: {
   text: string;
-  action?: { label: string; onPress: () => void; selected?: boolean; accessibilityLabel?: string };
+  /** null: the row's switch has gone for now, and the row keeps its height. */
+  action?: { label: string; onPress: () => void; selected?: boolean; accessibilityLabel?: string } | null;
 }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.instructionRow}>
+    <View style={[styles.instructionRow, action !== undefined && styles.holdsAction]}>
       <Text style={[styles.instruction, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
         {text}
       </Text>
@@ -99,9 +100,10 @@ export function useWordSize(text: string, max = 56, beside = 0): number {
 const styles = StyleSheet.create({
   column: { flex: 1 },
   header: { paddingHorizontal: Spacing.md },
-  content: { paddingHorizontal: Spacing.md, paddingTop: Spacing.ms, paddingBottom: Spacing.lg, gap: Spacing.md },
+  content: { ...ReadingColumn, paddingHorizontal: Spacing.md, paddingTop: Spacing.ms, paddingBottom: Spacing.lg, gap: Spacing.md },
   contentShort: { paddingTop: Spacing.sm, paddingBottom: Spacing.sm, gap: Spacing.sm },
   instructionRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  holdsAction: { minHeight: 44 },
   instruction: { ...TextStyles.title, flex: 1 },
   action: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: Spacing.sm, borderRadius: Spacing.ms },
   actionLabel: { ...TextStyles.rowDetail, fontWeight: '600' },

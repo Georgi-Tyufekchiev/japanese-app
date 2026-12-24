@@ -1,6 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
@@ -17,7 +17,7 @@ import { WordActions } from '@/components/word/WordActions';
 import { WordHead } from '@/components/word/WordHead';
 import { WrittenWith } from '@/components/word/WrittenWith';
 import { WordRelations } from '@/components/WordRelations';
-import { IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
+import { IconSize, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addMyWords,
@@ -48,6 +48,8 @@ interface WordPageProps {
   onOpenKanji: (literal: string) => void;
   /** Opens the add-to-list sheet for this word. */
   onAddToList: (word: WordDetails) => void;
+  /** At the top of the page: a sheet's Done. */
+  header?: ReactNode;
 }
 
 /**
@@ -56,7 +58,7 @@ interface WordPageProps {
  * from videos and example sentences. Beginner material comes first; advanced forms sit behind "More forms". The
  * pieces are in components/word/.
  */
-export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageProps) {
+export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList, header }: WordPageProps) {
   const { colors } = useTheme();
   const [result, setResult] = useState<LoadResult | null>(null);
   // In My words (its own flashcard deck); null while loading.
@@ -183,8 +185,9 @@ export function WordPage({ id, onOpenWord, onOpenKanji, onAddToList }: WordPageP
   const relationCount = word.meanings.reduce((n, m) => n + m.synonyms.length + m.antonyms.length, 0);
 
   return (
-    <ScrollView ref={scrollRef} style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scrollRef} style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
       <View style={styles.top}>
+        {header}
         <WordHead word={word} />
         <WordActions
           listed={word.lists.length > 0}
@@ -289,6 +292,7 @@ const EXAMPLES_STORED = 12;
 
 const styles = StyleSheet.create({
   content: {
+    ...ReadingColumn,
     padding: Spacing.md,
     gap: Spacing.xl,
     paddingBottom: Spacing.xl,

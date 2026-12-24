@@ -53,14 +53,14 @@ export function SavedLineRow({
       </View>
       <View style={styles.from}>
         {word ? (
-          <Pressable onPress={onOpenWord} style={styles.link} accessibilityRole="link" accessibilityLabel={`Open ${word}`}>
+          <Pressable onPress={onOpenWord} style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]} accessibilityRole="link" accessibilityLabel={`Open ${word}`}>
             <Text style={[styles.word, { color: colors.indigoText }]}>{word}</Text>
           </Pressable>
         ) : null}
         {url ? (
           <Pressable
             onPress={() => void Linking.openURL(url)}
-            style={styles.link}
+            style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
             accessibilityRole="link"
             accessibilityLabel={`Open the source: ${source}`}
           >

@@ -50,25 +50,9 @@ function Side({
 }) {
   const { colors } = useTheme();
   const annotated = word.reading !== word.word && /\p{Script=Han}/u.test(word.word);
-  return (
-    <Pressable
-      onPress={
-        current
-          ? undefined
-          : () =>
-              onOpenWord({
-                id: word.id,
-                word: word.word,
-                reading: word.reading,
-                meaning: word.meaning,
-                conjugation: word.conjugation,
-              })
-      }
-      disabled={current}
-      accessibilityRole={current ? 'text' : 'button'}
-      accessibilityLabel={`${label}: ${word.word}, ${word.reading}, ${word.meaning}`}
-      style={({ pressed }) => [styles.side, { borderBottomColor: colors.border, opacity: pressed ? PRESSED_OPACITY : 1 }]}
-    >
+  const said = `${label}: ${word.word}, ${word.reading}, ${word.meaning}`;
+  const content = (
+    <>
       <View style={styles.text}>
         <Text style={[styles.label, { color: colors.textSecondary }]}>
           {label}
@@ -82,6 +66,30 @@ function Side({
         <Text style={[styles.meaning, { color: colors.textSecondary }]}>{word.meaning}</Text>
       </View>
       {current ? null : <ChevronRight color={colors.textSecondary} size={IconSize.sm} />}
+    </>
+  );
+  const line = [styles.side, { borderBottomColor: colors.border }];
+  // The word being shown opens nothing, so it is plain text rather than a dimmed button.
+  return current ? (
+    <View accessible accessibilityRole="text" accessibilityLabel={said} style={line}>
+      {content}
+    </View>
+  ) : (
+    <Pressable
+      onPress={() =>
+        onOpenWord({
+          id: word.id,
+          word: word.word,
+          reading: word.reading,
+          meaning: word.meaning,
+          conjugation: word.conjugation,
+        })
+      }
+      accessibilityRole="button"
+      accessibilityLabel={said}
+      style={({ pressed }) => [...line, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+    >
+      {content}
     </Pressable>
   );
 }

@@ -47,6 +47,12 @@ export const PhoneColors: Record<'light' | 'dark', ThemeColors> = {
   },
 };
 
+/**
+ * A switch's track when on, in both modes: the light indigo. iOS keeps the thumb white, so the dark mode's periwinkle is
+ * too pale for it.
+ */
+export const SWITCH_ON = Shared.light.indigo;
+
 /** The dimmed page behind a sheet or the drawer. */
 export const SCRIM = 'rgba(8, 12, 24, 0.6)';
 

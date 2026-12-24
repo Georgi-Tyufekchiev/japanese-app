@@ -8,8 +8,9 @@ import { ActionBar } from '@/components/ActionBar';
 import { WritingBoard } from '@/components/canvas/WritingBoard';
 import { FilledButton } from '@/components/FilledButton';
 import { RubyWord } from '@/components/RubyWord';
-import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
+import { useArrivalGuard } from '@/hooks/useArrivalGuard';
 import { useTheme } from '@/hooks/useTheme';
 import { RATING_LABELS } from '@/services/srs/fsrs';
 import type { CompoundItem } from '@/types/review';
@@ -61,6 +62,7 @@ export function CompoundQuestion({ item, header, last, onAnswer, onNext }: Quest
   const current = steps.findIndex((step, i) => step.write && !results.has(i));
   const kanji = current >= 0 ? item.kanji.find((k) => k.literal === steps[current].char) : undefined;
   const wordDone = current < 0;
+  const justArrived = useArrivalGuard(current);
 
   const grade = (passed: boolean) => {
     if (!kanji || graded.current.has(current)) return;
@@ -212,6 +214,7 @@ export function CompoundQuestion({ item, header, last, onAnswer, onNext }: Quest
             <FilledButton
               label="Reveal"
               onPress={() => {
+                if (justArrived()) return;
                 void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 setRevealed(true);
               }}
@@ -238,6 +241,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
   },
   promptContent: {
+    ...ReadingColumn,
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.sm,
     gap: Spacing.sm,
