@@ -157,8 +157,8 @@ a question never asks a word not seen before. Useful words and grammar the learn
 only after reading its finds over real songs.
 **How the two play screens are divided**: `ReelsPlayer.tsx` and `GapPlay.tsx` hold what a tap does and the drawing; the rest
 is in hooks next to them. Reels: `useReelsFeed` (cards, quiz answers), `useClipPlayer` (the video and its clip), `useReelsWords`
-(knowledge, pips, saving), `useSongTiming` (offsets), loading in `reelsBoot.ts`. Gap game: `useRoundVideo` (the round's commands,
-the lyric clock, holding still), `useGapFx` (sounds, judgements, the word card), `useCountdown`, and the parts `GapTopBar`, `GapVideo`,
+(knowledge, meets, saving), `useSongEnglish` (Apple's lines for a song without any), `useSongTiming` (offsets), loading in `reelsBoot.ts`. Gap game: `useRoundVideo` (the round's commands,
+the lyric clock, holding still), `useGapFx` (sounds, Miss, the word card), `useCountdown`, and the parts `GapTopBar`, `GapVideo`,
 `GapStage`. Both use `useToast`, `useLyricSweep` and `useAlive` from `reels/`. The app is built with the React Compiler and Jest runs
 without it: it skips the two screens (they silence a hooks lint rule) but compiles most of the hooks, so a hook here must pass the
 hooks lint rules without a disable comment, and passing tests don't show the compiled hook.
@@ -173,7 +173,9 @@ line on (`songs.offset_marks`), so take `offsetAt` for a line and `lyricAt` / `v
 the song play on (`listen` in `useClipPlayer` and `useRoundVideo`): the clip's end and the round's clock are off meanwhile.
 
 **The gap game's round** (`utils/gapRound.ts`, docs/songs.md 12.5) is a pure reducer: a line has gaps or one task (`utils/gapTasks.ts`), and
-`resume` seeks to just before the next line. Machine English never becomes a "Line meaning" question.
+a solved line is sung again from its start and the song plays on (`singAgain`, once per line: `LineRecord.again`; no pause
+command). A position from before that seek must not move the round (`hearing`, docs/songs.md 12.6). `resume` (to just before
+the next line) is only for Wait for me turned off while waiting. No points or combo. Machine English never becomes a "Line meaning" question.
 
 **Fancams** (docs/songs.md 11.9; `FancamLayer.tsx`): behind the TWICE and MISAMO songs that have only a cover. The second player is `muted` and never unmuted (two players with sound stop each other on iOS). Clips are
 ids only (`utils/fancams.ts`), shown whole (`clipFrame`), picked by `utils/footage.ts`, the song's own first. A clip that goes on is loaded anew,
@@ -188,7 +190,8 @@ adjective is its ending; a pattern past the learner's lesson (`grammarMet`) chan
 the song's pieces (`LINES_FORMAT` in `services/db/songImport.ts`).
 
 **The breakdown of a song line** (`utils/lineBreakdown.ts`, docs/songs.md 11.10) says how the phrases fit together, never a list of
-word meanings (a tap on a word gives those). A negation must always be in its English. Fixes to how songs are cut or read go in
+word meanings (a tap on a word gives those). Every phrase is drawn the same way: the phrase, its English, one label per particle and
+ending (`utils/breakdownTags.ts`; set phrases said as one: `utils/songIdioms.ts`; a new step of `utils/deinflect.ts` needs an entry there, a test says so). A negation must always be in its English. Fixes to how songs are cut or read go in
 `services/db/songCuts.ts` (cuts), `setPhrases.ts`, `utils/songReadings.ts` (readings) and `utils/songSenses.ts` (which meaning), not in
 the shared `utils/sentence.ts`; a change that must reach stored songs bumps `LINES_FORMAT`. A wrong meaning is worse than none. Any word
 or line shown in Reels or the gap game is copied through `copyText` (`components/songs/reels/copy.ts`). Pinned by
@@ -203,7 +206,7 @@ changes the meaning (止まらない is not "to stop"; `asSung` says it as sung)
 **Line translations** (docs/songs.md 14): a song's English lines come from LyricsTranslate (first), Color Coded Lyrics or a pasted
 page (`services/songTranslation.ts`, parsers in `utils/lyricTranslation.ts`), fitted to the song's lines and kept in the
 device-local `song_translations` (`services/db/songTranslations.ts`; `deleteSong` takes it too; never in a backup, a sync or
-the repo). They are human translations: no ✦, a credit with a link in the breakdown. Reels shows one under the line when the rail's EN
+the repo). A song with none gets Apple's on-device lines while Reels is open, marked ✦ (`fillMissingEnglish`, no request). The rest are human translations: no ✦, a credit with a link in the breakdown. Reels shows one under the line when the rail's EN
 switch is on (`getReelsTranslation`, default on) and at the top of the breakdown, never on a quiz or Remember card until it
 is answered; the gap game shows it on the word card and in the quick review. Requests only on the learner's tap: on adding a
 song (once, a miss is silent), the Translation sheet on a song's menu (Find, Other versions, Paste a translation, Paste a link, Remove),
@@ -219,9 +222,9 @@ Pinned by `components/__tests__/songsTab.test.tsx`, `songsScreen.test.tsx` (the 
 
 **The gap game** (docs/songs.md 12; `app/gaps.tsx`, `components/songs/gaps/`): the rules are `utils/gapGame.ts` (a port of the
 prototype's `c-gaps.js`) and the round is the pure reducer `utils/gapRound.ts`; the screens only render it and send its
-commands to the player. Sounds are `services/sfx.ts` over `assets/sfx` (generated by `npm run sfx:build`, committed); best
-scores are `song_best` in `services/db/songs.ts`, device-local like `songs`. A right answer never saves a word: saving is
-the learner's Keep / Keep all on the end screen (`saveSongWord`, Undo by receipt); the pips are `bumpMeet` once per round
+commands to the player. Sounds are `services/sfx.ts` over `assets/sfx` (generated by `npm run sfx:build`, committed); the
+bests (percentage right, mode key `percent`; older rows hold points) are `song_best` in `services/db/songs.ts`, device-local like `songs`. A right answer never saves a word: saving is
+the learner's Keep / Keep all on the end screen (`saveSongWord`, Undo by receipt); a meet is `bumpMeet` once per round
 for a saved word answered right. The game logs no review and touches no FSRS state. Offset and furigana are one setting
 with Reels (`songs.offset_ms` and `offset_marks`, `getReelsFurigana`). A line's clip is one function for both games (`clipSpan`,
 `utils/reelsFeed.ts`: the whole line, 0.6 s before, 0.8 s after, the offset added there once); a stored offset beats the

@@ -13,7 +13,7 @@ export interface ChainCell {
 }
 
 /** More lines than this beside each other say nothing: the longest pairs are left out. */
-const MAX_LANES = 3;
+export const MAX_LANES = 2;
 
 /** For each row its cells, the one nearest to the words first. `targets`: the later row each row belongs to, or null. */
 export function chainOf(targets: readonly (number | null)[]): ChainCell[][] {

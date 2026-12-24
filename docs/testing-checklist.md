@@ -244,7 +244,13 @@ What has never been checked at all is listed in work-plan.md section 4.
       A double tap opens the panel. Save all leaves it out. Undo takes back only what was added.
       Close and reopen Reels: Words still lists the word chosen, and its play button goes to that line.
 - [ ] Reels on an eligible phrase with one familiar ending and a matching meaning. Tapping the hint opens Breakdown and retires that cue. An ambiguous lookalike does not trigger it.
-- [ ] My words in Reels shows Met with its pips. Recognised follows the latest first-try result.
+- [ ] Reels: a question's clip is as loud before you answer as after, and as loud as the other cards.
+- [ ] Reels › Breakdown: every phrase looks the same (phrase, its English, small labels under it); a label opens its grammar. Nothing says "Met" anywhere.
+- [ ] Reels with Japanese and English downloaded for Apple's Translate: Ma Cherry (SANA) gets an English line with ✦ by itself after a moment.
+- [ ] Gap game with a video, Wait for me on: answer at the pause, right and then missed. The line is sung again from its
+      start and runs into the next one without a stop or a chop. Answer before the pause: it is heard to its end, then again.
+- [ ] Gap game: the last asked line is heard again before the end screen; Replay on a solved line plays on from its start.
+- [ ] Gap game: the top bar says "n right", the end "n of m right" and the start screen "Best n%" after a round.
 - [ ] Songs → Reels: Easier first lists the songs you know most words of first. Do the top ones feel easier? Close and reopen the app: the choice is kept.
       The control and its `?` in light and dark, and at the largest text size.
 - [ ] Reels → Settings → Questions off, on a question: it turns into its line and the clip goes on. Scroll about 40 cards: no question. On again: they come back.

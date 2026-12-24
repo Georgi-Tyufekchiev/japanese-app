@@ -7,7 +7,7 @@ import { choicesVisible, hasOpen, modeOf, type RoundState } from '@/utils/gapRou
 import { lyricFontSize } from '@/utils/reelsView';
 
 import { Choices, LineCard, WordCard, type Reveal } from './GapChoices';
-import { GapLine, type SlotRefs } from './GapLine';
+import { GapLine } from './GapLine';
 import { TaskPanel, type WrongTile } from './GapTask';
 import { GAP_LABEL, TASK_LABEL } from './modes';
 import { Game, R } from './palette';
@@ -19,14 +19,12 @@ const SHORT_SCREEN = 720;
 interface StageProps {
   round: RoundState;
   hasVideo: boolean;
-  fever: boolean;
   furigana: boolean;
   /** The sweep over the current line; null: none (text mode, Reduce Motion). */
   sweep: Animated.Value | null;
   /** The sage flash over a cleared line. */
   flash: Animated.Value;
   shake: { key: string; n: number } | null;
-  slotRefs: SlotRefs;
   /** The choices as they were answered, marked, for a moment. */
   reveal: Reveal | null;
   card: AnswerCard | null;
@@ -44,7 +42,7 @@ interface StageProps {
 }
 
 /** The gaps being played: the current line between its dim neighbours, and under it the choices, the word card or the buttons. */
-export function GapStage({ round, hasVideo, fever, furigana, sweep, flash, shake, slotRefs, reveal, card, reduceMotion, wrongTile, onPick, onTile, onSense, onCardGone, onCopy, onSkip, onNext, onReplay }: StageProps) {
+export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, reveal, card, reduceMotion, wrongTile, onPick, onTile, onSense, onCardGone, onCopy, onSkip, onNext, onReplay }: StageProps) {
   const window = useWindowDimensions();
   const curChars = round.cur >= 0 ? Array.from(round.song.lines[round.cur]?.text ?? '').length : 0;
   // a long line gets smaller letters and no dim neighbours, so it still fits above the buttons
@@ -84,7 +82,7 @@ export function GapStage({ round, hasVideo, fever, furigana, sweep, flash, shake
         </View>
         {prevLi >= 0 && !compact ? (
           <View style={styles.dimPrev}>
-            <GapLine round={round} li={prevLi} role="prev" furigana={furigana} fontSize={Type.md} sweep={null} shake={null} reduceMotion={reduceMotion} fever={fever} />
+            <GapLine round={round} li={prevLi} role="prev" furigana={furigana} fontSize={Type.md} sweep={null} shake={null} reduceMotion={reduceMotion} />
           </View>
         ) : null}
         <View style={styles.cur}>
@@ -97,10 +95,8 @@ export function GapStage({ round, hasVideo, fever, furigana, sweep, flash, shake
               furigana={furigana}
               fontSize={curSize}
               sweep={sweep}
-              slotRefs={slotRefs}
               shake={shake}
               reduceMotion={reduceMotion}
-              fever={fever}
             />
           ) : (
             <Text style={styles.dots} accessibilityLabel="Waiting for the first line">
@@ -110,7 +106,7 @@ export function GapStage({ round, hasVideo, fever, furigana, sweep, flash, shake
         </View>
         {nextLi >= 0 && !compact ? (
           <View style={styles.dimNext}>
-            <GapLine round={round} li={nextLi} role="next" furigana={furigana} fontSize={Type.md} sweep={null} shake={null} reduceMotion={reduceMotion} fever={fever} />
+            <GapLine round={round} li={nextLi} role="next" furigana={furigana} fontSize={Type.md} sweep={null} shake={null} reduceMotion={reduceMotion} />
           </View>
         ) : null}
       </ScrollView>

@@ -1,4 +1,4 @@
-import { findLine, rng, wrapUnits, type GapStatus, type Judgement, type Seed } from './gapGame';
+import { findLine, rng, wrapUnits, type GapStatus, type Seed } from './gapGame';
 import { hasJapanese } from './songLines';
 import type { FeedLine, FeedSong, SongPiece } from './reelsFeed';
 
@@ -22,7 +22,6 @@ export interface LineTask {
   picked: number | null;
   mistakes: number;
   status: GapStatus;
-  judgement: Judgement | null;
 }
 
 const MIN_CHUNKS = 3;
@@ -105,7 +104,7 @@ export function lineTask(song: FeedSong, li: number, kind: TaskKind, english: Re
   if (!line) return null;
   const made = kind === 'order' ? orderTask(line, `${seed}:${li}`) : english ? senseTask(song, line, english, `${seed}:${li}`) : null;
   if (!made) return null;
-  return { kind, chunks: [], tiles: [], used: [], options: [], correct: -1, picked: null, mistakes: 0, status: null, judgement: null, ...made };
+  return { kind, chunks: [], tiles: [], used: [], options: [], correct: -1, picked: null, mistakes: 0, status: null, ...made };
 }
 
 /** Which of the lines with a gap ask for the whole line in Mix: one in three, the two kinds in turn where the line allows it. The first line is always a gap. */
@@ -133,8 +132,7 @@ export function tileFits(line: FeedLine, task: LineTask, n: number): boolean {
   return !!want && !!got && chunkText(line.pieces, want) === chunkText(line.pieces, got);
 }
 
-/** What an answered line is worth: nothing wrong is Perfect; `null` is a miss. */
-export function taskJudgement(task: LineTask): Judgement | null {
-  if (task.kind === 'sense') return task.mistakes === 0 ? 'perfect' : null;
-  return task.mistakes === 0 ? 'perfect' : task.mistakes === 1 ? 'great' : task.mistakes < ORDER_MISTAKES ? 'good' : null;
+/** Whether an answered line counts as right: a meaning picked wrong, or the third wrong tile, is a miss. */
+export function taskRight(task: LineTask): boolean {
+  return task.mistakes < (task.kind === 'sense' ? 1 : ORDER_MISTAKES);
 }

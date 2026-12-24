@@ -1,15 +1,13 @@
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated } from 'react-native';
 
 import type { ReelSong } from '@/services/db/songImport';
-import { playClear, playEcho, playHit, playMiss } from '@/services/sfx';
-import { JUDGE_NAMES } from '@/utils/gapGame';
+import { playClear, playHit, playMiss } from '@/services/sfx';
 import { GO_ON_MS, WORD_CARD_HOLD_MS, type RoundEvent } from '@/utils/gapRound';
 import type { SongPiece } from '@/utils/reelsFeed';
 
 import type { Reveal } from './GapChoices';
-import type { BurstData, PopData, PopTone } from './GapFx';
-import type { SlotNode, SlotRefs } from './GapLine';
+import type { PopData } from './GapFx';
 import type { WrongTile } from './GapTask';
 import type { Later } from './useLater';
 
@@ -27,48 +25,31 @@ export interface AnswerCard {
 interface FxOptions {
   song: ReelSong;
   translation: Readonly<Record<number, string>> | null;
-  alive: RefObject<boolean>;
   reduceMotion: boolean;
   later: Later;
-  /** The answer was seen long enough (after a right one the card stays a little longer, over the song): the round goes on. */
+  /** The answer was seen for a moment (the card stays up longer, over the song): the round goes on. */
   onGoOn: () => void;
 }
 
-/** What the learner sees and hears of an answer: sounds, the judgement, sparks, the marked choices and the word card. */
-export function useGapFx({ song, translation, alive, reduceMotion, later, onGoOn }: FxOptions) {
+/** What the learner sees and hears of an answer: sounds, the Miss, the marked choices and the word card. */
+export function useGapFx({ song, translation, reduceMotion, later, onGoOn }: FxOptions) {
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [card, setCard] = useState<AnswerCard | null>(null);
   const [pops, setPops] = useState<PopData[]>([]);
-  const [bursts, setBursts] = useState<BurstData[]>([]);
   const [shake, setShake] = useState<{ key: string; n: number } | null>(null);
   const [wrongTile, setWrongTile] = useState<WrongTile | null>(null);
   const [announce, setAnnounce] = useState('');
   const [flash] = useState(() => new Animated.Value(0));
-  const slotRefs: SlotRefs = useRef(new Map<string, SlotNode | null>());
   const revealToken = useRef(0);
   const cardToken = useRef(0);
   const popId = useRef(0);
-  const burstId = useRef(0);
   const shakeN = useRef(0);
   const dropPop = useCallback((id: number) => setPops((list) => list.filter((p) => p.id !== id)), []);
-  const dropBurst = useCallback((id: number) => setBursts((list) => list.filter((b) => b.id !== id)), []);
 
-  const popUp = (text: string, tone: PopTone) => {
+  const popMiss = () => {
     popId.current += 1;
-    const pop: PopData = { id: popId.current, text, tone };
+    const pop: PopData = { id: popId.current };
     setPops((list) => [...list.slice(-2), pop]);
-  };
-
-  const burstAt = (li: number, pi: number) => {
-    if (reduceMotion) return;
-    const node = slotRefs.current.get(`${li}:${pi}`);
-    if (!node || typeof node.measureInWindow !== 'function') return;
-    node.measureInWindow((x, y, width, height) => {
-      if (!alive.current || !(width > 0 || height > 0)) return;
-      burstId.current += 1;
-      const burst: BurstData = { id: burstId.current, x: x + width / 2, y: y + height / 2 };
-      setBursts((list) => [...list.slice(-3), burst]);
-    });
   };
 
   const say = (text: string) => {
@@ -82,16 +63,14 @@ export function useGapFx({ song, translation, alive, reduceMotion, later, onGoOn
     onGoOn();
   };
 
-  /** The card of an answer, and when the song goes on: soon after a right one, once the card is gone after a miss. */
+  /** The card of an answer. The song goes on soon after, right or missed, while the card is still up. */
   const showCard = (next: Omit<AnswerCard, 'n'>, holdMs: number) => {
     cardToken.current += 1;
     const n = cardToken.current;
     setCard({ ...next, n });
-    if (next.ok) {
-      later(() => {
-        if (cardToken.current === n) onGoOn();
-      }, GO_ON_MS + holdMs);
-    }
+    later(() => {
+      if (cardToken.current === n) onGoOn();
+    }, GO_ON_MS + holdMs);
     later(() => {
       if (cardToken.current === n) cardGone();
     }, WORD_CARD_HOLD_MS + holdMs);
@@ -125,7 +104,6 @@ export function useGapFx({ song, translation, alive, reduceMotion, later, onGoOn
   const clearAll = () => {
     clearAnswer();
     setPops([]);
-    setBursts([]);
     setShake(null);
     setWrongTile(null);
   };
@@ -136,16 +114,14 @@ export function useGapFx({ song, translation, alive, reduceMotion, later, onGoOn
     for (const e of events) {
       switch (e.type) {
         case 'hit':
-          playHit(e.combo, e.fever);
-          popUp(`${JUDGE_NAMES[e.judgement]} +${e.points}`, e.judgement);
-          burstAt(e.li, e.pi);
-          say(`${JUDGE_NAMES[e.judgement]}, ${e.points} points`);
+          playHit();
+          say(`Right, ${e.piece.surface}`);
           showAnswer(e);
           break;
         case 'miss':
           if (e.reason === 'wrong') {
             playMiss();
-            popUp('Miss', 'miss');
+            popMiss();
             shakeN.current += 1;
             setShake({ key: `${e.li}:${e.pi}`, n: shakeN.current });
             say(`Missed, ${e.piece.surface}`);
@@ -153,12 +129,12 @@ export function useGapFx({ song, translation, alive, reduceMotion, later, onGoOn
           } else if (!lateHeard) {
             lateHeard = true;
             playMiss();
-            popUp('Miss', 'miss');
+            popMiss();
             say('Missed');
           }
           break;
         case 'tile':
-          if (e.ok) playHit(1, false);
+          if (e.ok) playHit();
           else {
             playMiss();
             shakeN.current += 1;
@@ -167,16 +143,15 @@ export function useGapFx({ song, translation, alive, reduceMotion, later, onGoOn
           }
           break;
         case 'task':
-          if (e.judgement) {
-            playHit(e.combo, e.fever);
-            popUp(`${JUDGE_NAMES[e.judgement]} +${e.points}`, e.judgement);
-            say(`${JUDGE_NAMES[e.judgement]}, ${e.points} points`);
+          if (e.right) {
+            playHit();
+            say('Right');
           } else {
             playMiss();
-            popUp('Miss', 'miss');
+            popMiss();
             say('Missed');
           }
-          if (!e.late) showCard({ piece: null, ok: e.judgement !== null, retry: false, line: englishOf(e.li) }, e.holdMs);
+          if (!e.late) showCard({ piece: null, ok: e.right, retry: false, line: englishOf(e.li) }, e.holdMs);
           break;
         case 'lineClear':
           playClear();
@@ -188,10 +163,6 @@ export function useGapFx({ song, translation, alive, reduceMotion, later, onGoOn
             ]).start();
           }
           break;
-        case 'echo':
-          playEcho();
-          popUp(`Echo +${e.points}`, 'echo');
-          break;
         case 'ended':
           playClear();
           break;
@@ -201,5 +172,5 @@ export function useGapFx({ song, translation, alive, reduceMotion, later, onGoOn
     }
   };
 
-  return { reveal, card, pops, bursts, shake, wrongTile, announce, flash, slotRefs, dropPop, dropBurst, show, cardGone, clearAnswer, clearAll };
+  return { reveal, card, pops, shake, wrongTile, announce, flash, dropPop, show, cardGone, clearAnswer, clearAll };
 }

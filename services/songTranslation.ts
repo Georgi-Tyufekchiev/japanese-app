@@ -3,12 +3,13 @@
  * pasted page. Each one's pairs are fitted to the song's lines (`alignTranslation`) and kept in `song_translations`.
  * The learner's request starts every fetch; nothing about the learner is sent. A song with no human translation gets
  * Apple's on-device one instead when the phone has it (`source: 'machine'`, marked ✦); a human one found later replaces it.
+ * Apple's needs no network, so Reels makes it by itself for a song that has none (`fillMissingEnglish`).
  */
 import { alignTranslation, parsePastedTranslation, parseTranslationUrl, pairsFromColumns, type Alignment, type AlignSongLine, type LinePair, type PasteShape } from '../utils/lyricTranslation';
 import { knownPages, type KnownPages } from '../utils/songStarter';
 import { getSong, type Song } from './db/songs';
 import { loadReelSong } from './db/songImport';
-import { getSongTranslation, setSongTranslation, type TranslationSource } from './db/songTranslations';
+import { getSongTranslation, setSongTranslation, type SongTranslation, type TranslationSource } from './db/songTranslations';
 import { findCclCandidates, getCclPost, getCclPostBySlug, type CclOptions } from './ccl';
 import { findLyricsTranslateSongs, getLyricsTranslatePage, getTranslationLinks, songPageUrl } from './lyricstranslate';
 import { SourceError, type SourceErrorCode } from './lyricSources';
@@ -243,6 +244,27 @@ export async function fetchTranslationForSong(songId: number, choice?: Translati
   }
   await store(songId, best.source, best.url, best.title, best.alignment);
   return { status: 'ok', source: best.source, matched: best.alignment.matched, total: best.alignment.total, url: best.url, title: best.title };
+}
+
+/**
+ * Apple's on-device English for each of these songs that has no translation at all, one after another; no request leaves
+ * the phone. Nothing happens where Apple's Japanese and English are not on the phone. A stored translation is never
+ * touched, not even one that is no longer shown. Never throws.
+ */
+export async function fillMissingEnglish(songIds: readonly number[], hooks: { isCancelled?: () => boolean; onSong?: (made: SongTranslation) => void } = {}): Promise<void> {
+  if (songIds.length === 0 || (await machineTranslationAvailability()) !== 'installed') return;
+  for (const songId of songIds) {
+    if (hooks.isCancelled?.()) return;
+    try {
+      if (await getSongTranslation(songId, { includeStale: true })) continue;
+      const loaded = await load(songId);
+      if (!loaded || (await tryMachine(loaded, songId)).status !== 'ok') continue;
+      const made = await getSongTranslation(songId);
+      if (made) hooks.onSong?.(made);
+    } catch {
+      // this song stays without; the next one may work
+    }
+  }
 }
 
 /** The pages the learner can pick between for a song: English versions on LyricsTranslate, posts on Color Coded Lyrics. */

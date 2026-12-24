@@ -19,10 +19,6 @@ export interface WordRow {
   slug: string;
   key: string;
   lineText: string;
-  /** How often it was met again, 0..3. */
-  pips: number;
-  /** Its last question was answered right at the first try. */
-  recognised: boolean;
   /** Where the word was found (the play button makes a card of it). */
   entry: LearnEntry;
 }
@@ -31,8 +27,6 @@ export function wordRows(
   entries: readonly LearnEntry[],
   mine: ReadonlySet<number>,
   songTitles: Readonly<Record<string, string>>,
-  meets: ReadonlyMap<number, number>,
-  recognised: ReadonlySet<number>,
 ): WordRow[] {
   return entries
     .filter((entry) => mine.has(entry.wordId))
@@ -46,13 +40,11 @@ export function wordRows(
       slug: entry.slug,
       key: entry.key,
       lineText: entry.line.text,
-      pips: Math.max(0, Math.min(3, meets.get(entry.wordId) ?? 0)),
-      recognised: recognised.has(entry.wordId),
       entry,
     }));
 }
 
 /** What VoiceOver says for a row. */
 export function rowLabel(row: WordRow): string {
-  return [row.surface, row.reading, glossLabel(row.gloss), row.songTitle, `met ${row.pips} of 3 times`, row.recognised ? 'recognised' : null].filter(Boolean).join(', ');
+  return [row.surface, row.reading, glossLabel(row.gloss), row.songTitle].filter(Boolean).join(', ');
 }

@@ -21,9 +21,7 @@ jest.mock('@/utils/speech', () => ({ ensureAudioMode: () => mockEnsureAudioMode(
 import * as Haptics from 'expo-haptics';
 
 import {
-  hitSoundName,
   playClear,
-  playEcho,
   playHit,
   playMiss,
   playTick,
@@ -46,54 +44,36 @@ describe('sfx', () => {
     jest.clearAllMocks();
   });
 
-  it('maps the combo to a hit file, clamped 1-10, and fever to its own', () => {
-    expect(hitSoundName(1, false)).toBe('hit-1');
-    expect(hitSoundName(7, false)).toBe('hit-7');
-    expect(hitSoundName(10, false)).toBe('hit-10');
-    expect(hitSoundName(25, false)).toBe('hit-10');
-    expect(hitSoundName(0, false)).toBe('hit-1');
-    expect(hitSoundName(-3, false)).toBe('hit-1');
-    expect(hitSoundName(NaN, false)).toBe('hit-1');
-    expect(hitSoundName(12, true)).toBe('hit-fever');
-  });
-
-  it('plays the chosen tone, quietly, from the start', () => {
-    playHit(3, false);
+  it('plays the one hit tone, quietly, from the start', () => {
+    playHit();
+    playHit();
     expect(played()).toHaveLength(1);
     const [player] = played();
     expect(player.volume).toBe(SFX_VOLUME);
     expect(player.seekTo).toHaveBeenCalledWith(0);
-    // three combo steps are three different files
-    playHit(4, false);
-    playHit(4, true);
-    // players are made in file order: hit-1 ... hit-10 (0-9), hit-fever (10), miss (11)...
-    expect(mockPlayers.map((p) => p.play.mock.calls.length > 0)).toEqual([
-      false, false, true, true, false, false, false, false, false, false, true, false, false, false, false, false,
-    ]);
+    expect(player.play).toHaveBeenCalledTimes(2);
   });
 
   it('plays nothing when sound is off, but still buzzes unless haptics are off too', () => {
     setSfxEnabled(false);
-    playHit(1, false);
+    playHit();
     playMiss();
     playClear();
     playTick(true);
-    playEcho();
     expect(played()).toHaveLength(0);
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
     expect(Haptics.notificationAsync).toHaveBeenCalledTimes(2);
     setHapticsEnabled(false);
-    playHit(1, false);
+    playHit();
     expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
   });
 
   it('buzzes: light on a hit, error on a miss, success on a clear, none on a tick', () => {
-    playHit(1, false);
+    playHit();
     playMiss();
     playClear();
     playTick(false);
     playTick(true);
-    playEcho();
     expect(Haptics.impactAsync).toHaveBeenCalledWith('light');
     expect(Haptics.notificationAsync).toHaveBeenNthCalledWith(1, 'error');
     expect(Haptics.notificationAsync).toHaveBeenNthCalledWith(2, 'success');
@@ -105,12 +85,11 @@ describe('sfx', () => {
     mockThrowOnCreate = true;
     expect(() => {
       prepareSfx();
-      playHit(2, false);
+      playHit();
       playMiss();
       playClear();
       playTick(true);
-      playEcho();
-      releaseSfx();
+        releaseSfx();
     }).not.toThrow();
     mockThrowOnCreate = false;
     (Haptics.impactAsync as jest.Mock).mockImplementationOnce(() => {
@@ -118,7 +97,7 @@ describe('sfx', () => {
     });
     (Haptics.notificationAsync as jest.Mock).mockImplementationOnce(() => Promise.reject(new Error('no engine')));
     expect(() => {
-      playHit(1, false);
+      playHit();
       playMiss();
     }).not.toThrow();
     await Promise.resolve();
@@ -128,7 +107,7 @@ describe('sfx', () => {
     prepareSfx();
     await new Promise((r) => setTimeout(r, 0));
     expect(mockEnsureAudioMode).toHaveBeenCalledTimes(1);
-    expect(mockPlayers.length).toBe(16);
+    expect(mockPlayers.length).toBe(5);
     releaseSfx();
     expect(mockPlayers.every((p) => p.remove.mock.calls.length === 1)).toBe(true);
     playTick(false);

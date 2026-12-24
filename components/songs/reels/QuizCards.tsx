@@ -11,7 +11,6 @@ import { glossLabel, songTitleOnly, videoBand } from '@/utils/reelsView';
 import { AnswerLine } from './AnswerLine';
 import { Backdrop, PlayMark } from './CardBackdrop';
 import { CHOICE_HEIGHT, HEADER_HEIGHT, R, RAIL_ZONE, TEXT_SHADOW, Tint } from './palette';
-import { Pips } from './Pips';
 import type { ReelCardProps } from './ReelCard';
 import { SHARED } from './shared';
 import { MIN_SLEEVE, Sleeve } from './Sleeve';
@@ -110,12 +109,12 @@ function cardActions(props: ReelCardProps) {
 
 /**
  * A quiz ("Which word did you hear?" with a blank in the line, "What does this mean?" with the word highlighted) or a
- * saved word's Remember card (the same question, with the word's pips). A wrong pick is dimmed and shows the answer (the
+ * saved word's Remember card (the same question). A wrong pick is dimmed and shows the answer (the
  * word lit in the line, or its meaning), and the learner tries again; the right pick opens the card as a line card
  * (ReelCard does that). No timer, no Next button: a swipe moves on.
  */
 export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) {
-  const { card, song, clip, width, height, topInset, bottomInset, current, revealed, paused, knowledge, furigana, fontSize, sweep, reduceMotion, ui, pips } = props;
+  const { card, song, clip, width, height, topInset, bottomInset, current, revealed, paused, knowledge, furigana, fontSize, sweep, reduceMotion, ui } = props;
   const meaning = card.kind === 'meaning';
   const hint = showsAnswer(ui);
   const gloss = glossLabel(card.answerPiece.gloss);
@@ -160,7 +159,6 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
             {gloss}
           </Text>
         ) : null}
-        {card.type === 'remember' && pips !== null ? <Pips count={pips} reduceMotion={reduceMotion} center /> : null}
       </View>
       <View style={[styles.under, { paddingBottom: bottomInset + Spacing.md }]} onLayout={measure(setUnder)} pointerEvents="box-none">
         <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Choices">

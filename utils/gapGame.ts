@@ -13,7 +13,7 @@ import {
 
 /**
  * The rules of the gap game (docs/songs.md 12): which words become gaps, the choices for a gap, a missed word coming
- * back, where the video waits, scoring, rank, Mix, Echo. A port of `prototypes/songs/c-gaps.js`. Pure and seeded
+ * back, where the video waits, the share right, Mix. A port of `prototypes/songs/c-gaps.js`. Pure and seeded
  * (never `Math.random`); every time is in ms on the lyric clock (the song's own time, before the offset). The song
  * shape is the Reels one (`FeedSong`); a line's key is its `i`, which is also its place in `song.lines`.
  */
@@ -348,106 +348,16 @@ export function replayRange(song: FeedSong, li: number): { fromMs: number; toMs:
   return clip ? { fromMs: clip.startMs, toMs: clip.endMs } : null;
 }
 
-// ---- scoring (rhythm-game style) ----
+// ---- how many were right ----
 
-export type Judgement = 'perfect' | 'great' | 'good';
-export const BASE_POINTS: Readonly<Record<Judgement, number>> = { perfect: 300, great: 200, good: 100 };
-export const JUDGE_NAMES: Readonly<Record<Judgement, string>> = { perfect: 'Perfect', great: 'Great', good: 'Good' };
-export const FEVER_AT = 10;
-export const ECHO_POINTS = 20;
-
-/**
- * Judgement from how much of the line had passed when the answer came (0 = at its start, 1 = at its end): up to 40%
- * Perfect, up to 75% Great, the rest Good. After waiting at the line end it is just Good.
- */
-export function judge(fraction: number | null | undefined, waited: boolean): Judgement {
-  if (waited) return 'good';
-  const f = typeof fraction === 'number' && Number.isFinite(fraction) ? fraction : 1;
-  if (f <= 0.4) return 'perfect';
-  if (f <= 0.75) return 'great';
-  return 'good';
+/** Whole percent of the gaps asked that were answered right (0 with none). A song's best is this. */
+export function percentRight(right: number, asked: number): number {
+  return asked ? Math.round((right / asked) * 100) : 0;
 }
 
-/** x1, x2 from a combo of 10, x3 from 25, x4 from 50. */
-export function multiplier(combo: number): number {
-  return combo >= 50 ? 4 : combo >= 25 ? 3 : combo >= FEVER_AT ? 2 : 1;
-}
-
-/** Points for a hit; `comboAfter` is the combo including this hit. */
-export function points(judgement: Judgement, comboAfter: number): number {
-  return (BASE_POINTS[judgement] || 0) * multiplier(comboAfter);
-}
-
-export interface Run {
-  score: number;
-  combo: number;
-  maxCombo: number;
-  perfect: number;
-  great: number;
-  good: number;
-  miss: number;
-  echo: number;
-}
-
-export function newRun(): Run {
-  return { score: 0, combo: 0, maxCombo: 0, perfect: 0, great: 0, good: 0, miss: 0, echo: 0 };
-}
-
-/** A hit: the new run and the points it earned (the run given is not changed). */
-export function recordHit(run: Run, judgement: Judgement): { run: Run; points: number } {
-  if (!BASE_POINTS[judgement]) throw new Error(`Bad judgement: ${String(judgement)}`);
-  const combo = run.combo + 1;
-  const earned = points(judgement, combo);
-  return {
-    run: { ...run, combo, maxCombo: Math.max(run.maxCombo, combo), [judgement]: run[judgement] + 1, score: run.score + earned },
-    points: earned,
-  };
-}
-
-/** A miss (wrong or let go) breaks the combo. */
-export function recordMiss(run: Run): Run {
-  return { ...run, combo: 0, miss: run.miss + 1 };
-}
-
-/** An echo (a word answered earlier in this round, met again in a later line): +20, the combo is not touched. */
-export function recordEcho(run: Run): { run: Run; points: number } {
-  return { run: { ...run, echo: (run.echo || 0) + 1, score: run.score + ECHO_POINTS }, points: ECHO_POINTS };
-}
-
-type Counts = Pick<Run, 'perfect' | 'great' | 'good' | 'miss'>;
-const hits = (run: Counts): number => run.perfect + run.great + run.good;
-
-/** Whole percent of the answered gaps that were right (0 with none). */
-export function accuracy(run: Counts): number {
-  const total = hits(run) + run.miss;
-  return total ? Math.round((hits(run) / total) * 100) : 0;
-}
-
-export type Rank = 'S' | 'A' | 'B' | 'C';
-
-/** S: every gap Perfect or Great. A: 90% or more. B: 75% or more. C: below. */
-export function rank(run: Counts): Rank {
-  const total = hits(run) + run.miss;
-  if (!total) return 'C';
-  if (run.miss === 0 && run.good === 0) return 'S';
-  const h = hits(run);
-  if (h * 100 >= 90 * total) return 'A';
-  if (h * 100 >= 75 * total) return 'B';
-  return 'C';
-}
-
-const PENTATONIC = [0, 2, 4, 7, 9];
-
-/** Frequency (Hz) of the hit sound: steps up a major pentatonic scale with the combo, two octaves at most. */
-export function hitFrequency(combo: number): number {
-  const n = Math.min(Math.max((combo || 1) - 1, 0), 9);
-  const semis = PENTATONIC[n % 5] + 12 * Math.floor(n / 5);
-  return 261.63 * Math.pow(2, semis / 12);
-}
-
-/** Does this score beat the saved best for the song and level? */
-export function isNewBest(score: number, previousBest?: number | null): boolean {
-  return score > 0 && score > (previousBest || 0);
+/** Does this percentage beat the saved best for the song? */
+export function isNewBest(percent: number, previousBest?: number | null): boolean {
+  return percent > 0 && percent > (previousBest || 0);
 }
 
 // ---- Mix mode: which type each gap line asks ----
@@ -500,29 +410,6 @@ export function missedPlan(lineGaps: Readonly<Record<number, readonly { pi: numb
       .sort((a, b) => a - b);
     if (picks.length) out[li] = picks;
   }
-  return out;
-}
-
-// ---- Echo: a word answered earlier in the round, met again ----
-
-/**
- * Piece indexes of `line` (number `li`) that are an echo: a word piece whose wordId was answered in an EARLIER line
- * (`answeredAt`: wordId -> line index), not a gap of this line (`gapPis`), not a tiny kana word. Every occurrence counts.
- */
-export function echoPieces(
-  line: FeedLine | null | undefined,
-  li: number,
-  answeredAt: Readonly<Record<number, number>> | null | undefined,
-  gapPis?: readonly number[] | null,
-): number[] {
-  const out: number[] = [];
-  if (!line || !line.pieces || !answeredAt) return out;
-  line.pieces.forEach((piece, p) => {
-    if (piece.kind !== 'word' || piece.uncertain || piece.wordId == null || isTiny(piece.surface)) return;
-    if (gapPis && gapPis.includes(p)) return;
-    const at = answeredAt[piece.wordId];
-    if (typeof at === 'number' && at < li) out.push(p);
-  });
   return out;
 }
 

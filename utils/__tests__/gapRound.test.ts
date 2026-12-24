@@ -9,10 +9,8 @@ import {
   bestResult,
   canStart,
   choicesVisible,
-  echoCandidates,
   finish,
   finishWait,
-  fireEcho,
   modeOf,
   nextLine,
   replay,
@@ -73,7 +71,6 @@ const base = (over?: Partial<RoundOptions>): RoundOptions => ({
   wait: true,
   hasVideo: true,
   seed: 11,
-  nowMs: NOW0,
   ...over,
 });
 
@@ -133,7 +130,7 @@ function playVideo(d: Driver, policy: (s: RoundState) => boolean, early = false)
     } else if (s.waiting) {
       if (s.active) {
         d.now += 1000; // past any reveal hold
-        d.apply(answer(s, pick(s, policy(s)), d.lyric, d.now));
+        d.apply(answer(s, pick(s, policy(s)), d.now));
       } else if (s.resumeAfterCard) {
         d.apply(finishWait(s));
       } else {
@@ -142,7 +139,7 @@ function playVideo(d: Driver, policy: (s: RoundState) => boolean, early = false)
     } else {
       if (early && s.active && choicesVisible(s)) {
         d.now += 1000;
-        d.apply(answer(s, pick(s, policy(s)), d.lyric, d.now));
+        d.apply(answer(s, pick(s, policy(s)), d.now));
       }
       d.lyric += 250;
       d.now += 250;
@@ -162,9 +159,9 @@ function playText(d: Driver, policy: (s: RoundState, n: number) => boolean | 'sk
       const verdict = policy(s, n++);
       d.now += 1000;
       if (verdict === 'skip') d.apply(skipLine(s));
-      else d.apply(answer(s, pick(s, verdict), null, d.now));
+      else d.apply(answer(s, pick(s, verdict), d.now));
     } else {
-      d.apply(nextLine(s, d.now));
+      d.apply(nextLine(s));
     }
   }
 }
@@ -206,7 +203,7 @@ test('the same seed gives the same round; the steps never change the state they 
   const r = begin(a);
   const t = tick(r.state, 2500, NOW0);
   const snap2 = JSON.stringify(t.state);
-  answer(t.state, pick(t.state, true), 2500, NOW0 + 10);
+  answer(t.state, pick(t.state, true), NOW0 + 10);
   expect(JSON.stringify(a)).toBe(snapshot);
   expect(JSON.stringify(t.state)).toBe(snap2);
   // a whole round twice, same results
@@ -220,7 +217,7 @@ test('the same seed gives the same round; the steps never change the state they 
 
 // ---- video, wait on ----
 
-test('wait on: the line is held until it was sung, then "Your turn" and a pause; an answer then is Good; resume plays', () => {
+test('wait on: the line is held until it was sung, then "Your turn" and a pause; answered, it is sung again and the song plays on', () => {
   const d = start(knowing({}));
   d.apply(begin(d.state));
   playTo(d, 1900);
@@ -229,7 +226,7 @@ test('wait on: the line is held until it was sung, then "Your turn" and a pause;
   expect(d.state.cur).toBe(0);
   expect(d.state.active?.li).toBe(0);
   expect(d.state.lines[0].visited).toBe(true);
-  // line 1 starts at 6000 but line 0 is held until its pause point 6500
+  // line 1 starts at 6000 but line 0 is held until its pause point 6300
   playTo(d, 6250);
   expect(d.state.cur).toBe(0);
   expect(d.state.waiting).toBe(false);
@@ -240,46 +237,179 @@ test('wait on: the line is held until it was sung, then "Your turn" and a pause;
   expect(d.state.lines[0].sung).toBe(true);
   // ticks do nothing while waiting
   expect(tick(d.state, 7000, d.now).state).toBe(d.state);
-  const r = d.apply(answer(d.state, pick(d.state, true), 6500, d.now));
-  const hit = r.events[0];
-  expect(hit).toMatchObject({ type: 'hit', judgement: 'good', points: 100, combo: 1, fever: false, li: 0 });
+  const r = d.apply(answer(d.state, pick(d.state, true), d.now));
+  expect(r.events[0]).toMatchObject({ type: 'hit', li: 0 });
   expect(r.events[1]).toEqual({ type: 'lineClear', li: 0 });
+  expect(d.state.run).toEqual({ right: 1, miss: 0 });
   expect(d.state.resumeAfterCard).toBe(true);
   expect(d.state.active).toBeNull();
-  // the word card shows, then the screen calls finishWait: no miss, so the video goes on
+  // a moment later the screen calls finishWait: the line from its start, played on, with no clip and no pause
   const fw = d.apply(finishWait(d.state));
-  // from just before the next line, so its start is heard
-  expect(fw.commands).toEqual([{ type: 'seek', lyricMs: 5400 }, { type: 'play' }]);
+  expect(fw.commands).toEqual([{ type: 'seek', lyricMs: 1400 }, { type: 'play' }]);
   expect(d.state.waiting).toBe(false);
-  playTo(d, 6600);
+  expect(d.state.replaying).toBe(false);
+  expect(finishWait(d.state).commands).toEqual([]); // once
+});
+
+/** Line 0 answered at its pause point and finishWait done: the video is on its way back to 1400. */
+function answeredAtPause(right = true, opts?: Partial<RoundOptions>): Driver {
+  const d = start(knowing({}), opts);
+  d.apply(begin(d.state));
+  playTo(d, 6500);
+  d.apply(answer(d.state, pick(d.state, right), d.now));
+  d.apply(finishWait(d.state));
+  d.lyric = 1400;
+  d.commands.length = 0;
+  return d;
+}
+
+test.each([
+  ['right', true],
+  ['missed', false],
+])('%s at the pause: the line is heard again, a report from before the seek changes nothing, and no pause comes before the next line', (_name, right) => {
+  const d = answeredAtPause(right);
+  expect(tick(d.state, 6500, d.now).state).toBe(d.state); // still the old place
+  expect(d.state.cur).toBe(0);
+  // from 600 ms before the line: not taken back to the line before, not re-asked
+  const landed = d.apply(tick(d.state, 1400, d.now));
+  expect(landed.commands).toEqual([]);
+  expect(d.state.cur).toBe(0);
+  expect(d.state.active).toBeNull();
+  playTo(d, 5750);
+  expect(d.state.cur).toBe(0);
+  expect(d.commands).toEqual([]); // no stop at this line's end, and no seek
+  playTo(d, 6500);
   expect(d.state.cur).toBe(1);
+  expect(d.state.active?.li).toBe(1); // the next line is asked as usual
+  expect(d.commands).toEqual([]);
+  playTo(d, 10500);
+  expect(d.state.waiting).toBe(true);
+  expect(d.commands).toEqual([{ type: 'pause' }]);
+});
+
+test('answered while the line is still sung: it is sung to its end, then from its start again, once', () => {
+  const d = start(knowing({}));
+  d.apply(begin(d.state));
+  playTo(d, 2500);
+  d.apply(answer(d.state, pick(d.state, true), d.now));
+  expect(d.state.lines[0].again).toBe('due');
+  expect(d.state.resumeAfterCard).toBe(false);
+  d.commands.length = 0;
+  playTo(d, 5750);
+  expect(d.commands).toEqual([]); // not before the line's end
+  const r = d.apply(tick(d.state, 6000, d.now));
+  expect(r.commands).toEqual([{ type: 'seek', lyricMs: 1400 }, { type: 'play' }]);
+  expect(d.state.lines[0].again).toBe('done');
+  expect(d.state.cur).toBe(0);
+  d.commands.length = 0;
+  d.lyric = 1400;
+  playTo(d, 6500);
+  expect(d.commands).toEqual([]); // once only, and no pause
+  expect(d.state.cur).toBe(1);
+});
+
+/** Answers right every gap of the line the round is on. */
+function answerLine(d: Driver): void {
+  while (d.state.active) {
+    d.now += 1000;
+    d.apply(answer(d.state, pick(d.state, true), d.now));
+  }
+}
+
+test('a line with two gaps is sung again only after the last one', () => {
+  const d = start(knowing({ 3: 'learning', 4: 'learning' }), { level: 'all' });
+  d.apply(begin(d.state));
+  playTo(d, 6500);
+  // line 0 first: all its gaps
+  answerLine(d);
+  d.apply(finishWait(d.state));
+  d.lyric = 1400;
+  playTo(d, 7000);
   expect(d.state.active?.li).toBe(1);
+  expect(d.state.lines[1].gaps.length).toBeGreaterThan(1);
+  d.now += 1000;
+  d.apply(answer(d.state, pick(d.state, true), d.now));
+  expect(d.state.lines[1].again).toBeNull();
+  answerLine(d);
+  expect(d.state.lines[1].again).toBe('due');
 });
 
-test('answering early is judged by how much of the line had passed: Perfect, Great, Good', () => {
-  const judgeAt = (lyric: number): string | undefined => {
-    const d = start(knowing({}));
-    d.apply(begin(d.state));
-    playTo(d, 2250);
-    d.apply(answer(d.state, pick(d.state, true), lyric, d.now));
-    return d.eventsOf('hit')[0]?.judgement;
-  };
-  // line 0: 2000 to 6000
-  expect(judgeAt(2500)).toBe('perfect'); // 12%
-  expect(judgeAt(3600)).toBe('perfect'); // 40%
-  expect(judgeAt(4500)).toBe('great'); // 62%
-  expect(judgeAt(5500)).toBe('good'); // 87%
+test('the last asked line is heard once more before the round finishes, at its end', () => {
+  const d = new Driver(startRound(song, knowing({}), base()).state);
+  d.apply(begin(d.state));
+  let guard = 0;
+  while (guard++ < 2000 && !(d.state.cur === 6 && d.state.waiting)) {
+    if (d.state.waiting && d.state.active) {
+      d.now += 1000;
+      d.apply(answer(d.state, pick(d.state, true), d.now));
+    } else if (d.state.waiting) {
+      d.apply(finishWait(d.state));
+      d.lyric = (d.commands.filter((c) => c.type === 'seek').at(-1) as { lyricMs: number }).lyricMs;
+    } else {
+      playTo(d, d.lyric + 250);
+    }
+  }
+  d.now += 1000;
+  d.apply(answer(d.state, pick(d.state, true), d.now));
+  d.apply(finishWait(d.state));
+  // line 6 is the last: 26000 to 32000
+  expect(d.commands.slice(-2)).toEqual([{ type: 'seek', lyricMs: 25400 }, { type: 'play' }]);
+  expect(tick(d.state, 32300, d.now).state).toBe(d.state); // from before the seek: not over
+  d.lyric = 25400;
+  playTo(d, 31750);
+  expect(d.state.phase).toBe('running');
+  playTo(d, 32000);
+  expect(d.state.phase).toBe('ended');
 });
 
-test('a wrong answer is a miss with the right button named; the word is logged missed; the combo breaks', () => {
+test('answered early on the last line: the round does not finish at its end but after the second hearing', () => {
+  const short: FeedSong = { slug: 'short', lines: [song.lines[0]] };
+  let s = begin(startRound(short, knowing({}), base()).state).state;
+  s = tick(s, 2500, NOW0).state;
+  s = answer(s, pick(s, true), NOW0).state;
+  const back = tick(s, 8000, NOW0); // the only line ends at 8000
+  expect(back.commands).toEqual([{ type: 'seek', lyricMs: 1400 }, { type: 'play' }]);
+  expect(back.state.phase).toBe('running');
+  expect(tick(back.state, 8100, NOW0).state.phase).toBe('running');
+  const landed = tick(back.state, 1500, NOW0).state;
+  expect(tick(landed, 8000, NOW0).state.phase).toBe('ended');
+});
+
+test('Wait for me off: the song never stops and nothing is sung again', () => {
+  const d = start(knowing({}), { wait: false });
+  d.apply(begin(d.state));
+  playTo(d, 2500);
+  d.commands.length = 0;
+  d.apply(answer(d.state, pick(d.state, true), d.now));
+  expect(d.state.lines[0].again).toBeNull();
+  expect(d.state.resumeAfterCard).toBe(false);
+  playTo(d, 6500);
+  expect(d.state.cur).toBe(1);
+  expect(d.commands).toEqual([]);
+});
+
+test('Wait for me turned off while the song waits: it goes on from just before the next line', () => {
+  const d = start(knowing({}));
+  d.apply(begin(d.state));
+  playTo(d, 6500);
+  const off: RoundState = { ...d.state, wait: false };
+  expect(resumePlay(off).commands).toEqual([{ type: 'seek', lyricMs: 5400 }, { type: 'play' }]);
+  // answered just before it was turned off: no second hearing
+  const answered = answer(d.state, pick(d.state, true), d.now).state;
+  const r = finishWait({ ...answered, wait: false });
+  expect(r.commands).toEqual([{ type: 'seek', lyricMs: 5400 }, { type: 'play' }]);
+  expect(r.state.lines[0].again).toBeNull();
+});
+
+test('a wrong answer is a miss with the right button named; the word is logged missed', () => {
   const d = start(knowing({}));
   d.apply(begin(d.state));
   playTo(d, 2500);
   const choices = d.state.active?.choices;
-  const r = d.apply(answer(d.state, pick(d.state, false), 2500, d.now));
+  const r = d.apply(answer(d.state, pick(d.state, false), d.now));
   expect(r.events).toHaveLength(1);
   expect(r.events[0]).toMatchObject({ type: 'miss', reason: 'wrong', li: 0, holdMs: REVEAL_MISS_MS, choices });
-  expect(d.state.run).toMatchObject({ miss: 1, combo: 0 });
+  expect(d.state.run).toEqual({ right: 0, miss: 1 });
   const id = (r.events[0] as { wordId: number }).wordId;
   expect(d.state.wordLog[id].got).toBe(false);
   expect(d.state.missedIds[id]).toBe(true);
@@ -294,68 +424,68 @@ test('buttons are locked during the reveal hold, shorter for a right answer, non
   playTo(d, 6500);
   expect(d.state.waiting).toBe(true);
   const first = d.state.active?.pi;
-  const hold = d.apply(answer(d.state, pick(d.state, true), 6500, d.now));
+  const hold = d.apply(answer(d.state, pick(d.state, true), d.now));
   expect(hold.events[0]).toMatchObject({ type: 'hit', holdMs: REVEAL_OK_MS });
   expect(d.state.active?.pi).not.toBe(first); // the next gap of the line
-  const tooSoon = answer(d.state, pick(d.state, true), 6500, d.now + REVEAL_OK_MS - 1);
+  const tooSoon = answer(d.state, pick(d.state, true), d.now + REVEAL_OK_MS - 1);
   expect(tooSoon.state).toBe(d.state);
   expect(tooSoon.events).toEqual([]);
-  const later = answer(d.state, pick(d.state, true), 6500, d.now + REVEAL_OK_MS);
+  const later = answer(d.state, pick(d.state, true), d.now + REVEAL_OK_MS);
   expect(later.events[0]).toMatchObject({ type: 'hit' });
   // Reduce Motion: a right answer holds nothing
   const rm = start(knowing({}), { reduceMotion: true });
   rm.apply(begin(rm.state));
   playTo(rm, 2500);
-  expect(rm.apply(answer(rm.state, pick(rm.state, true), 2500, rm.now)).events[0]).toMatchObject({ holdMs: 0 });
+  expect(rm.apply(answer(rm.state, pick(rm.state, true), rm.now)).events[0]).toMatchObject({ holdMs: 0 });
 });
 
-test('after a miss at the pause the whole line is heard once more, then the video goes on', () => {
-  const d = start(knowing({}));
-  d.apply(begin(d.state));
-  playTo(d, 6500);
-  d.apply(answer(d.state, pick(d.state, false), 6500, d.now));
-  expect(d.state.resumeAfterCard).toBe(true);
-  const fw = d.apply(finishWait(d.state));
-  expect(fw.commands).toEqual([{ type: 'playRange', fromMs: 1400, toMs: 6300 }]);
-  expect(d.state.replaying).toBe(true);
-  expect(d.state.lines[0].replayed).toBe(true);
-  // the clock is held while the clip plays
-  expect(tick(d.state, 3000, d.now).state).toBe(d.state);
-  const done = d.apply(replayDone(d.state));
-  expect(done.commands).toEqual([{ type: 'seek', lyricMs: 5400 }, { type: 'play' }]);
-  expect(d.state.waiting).toBe(false);
-  expect(d.state.replaying).toBe(false);
-  // once only
-  expect(finishWait(d.state).commands).toEqual([]);
-});
-
-test('Replay line is free: no points, the combo stays, the first speed is frozen; then "Your turn" again', () => {
+test('Replay on a line with something open: the clip, then "Your turn" again', () => {
   const d = start(knowing({}));
   d.apply(begin(d.state));
   playTo(d, 2250);
-  const before = d.state.run;
-  const r = d.apply(replay(d.state, 3000, d.now)); // 25% in
+  const r = d.apply(replay(d.state));
   expect(r.commands).toEqual([{ type: 'playRange', fromMs: 1400, toMs: 6300 }]);
   expect(d.state.replaying).toBe(true);
-  expect(d.state.lines[0].frozen).toBeCloseTo(0.25);
-  expect(d.state.run).toEqual(before);
-  expect(replay(d.state, 3000, d.now).state).toBe(d.state); // not while a clip plays
+  expect(replay(d.state).state).toBe(d.state); // not while a clip plays
+  expect(tick(d.state, 3000, d.now).state).toBe(d.state); // the clock is held while the clip plays
   const done = d.apply(replayDone(d.state));
   expect(done.events).toEqual([{ type: 'yourTurn', li: 0 }]);
   expect(d.state.waiting).toBe(true);
-  // the answer at the pause is still Perfect-worthy? waiting makes it Good: the freeze is for answers before the pause
-  const d2 = start(knowing({}));
-  d2.apply(begin(d2.state));
-  playTo(d2, 2250);
-  d2.apply(replay(d2.state, 3000, d2.now));
-  d2.state = { ...d2.state, replaying: false, replayKind: null }; // the clip ended, the video plays on
-  d2.apply(answer(d2.state, pick(d2.state, true), 5800, d2.now)); // 95% of the line, but frozen at 25%
-  expect(d2.eventsOf('hit')[0].judgement).toBe('perfect');
+});
+
+test('answered during a Replay clip: the line is then sung again from its start and plays on', () => {
+  const d = start(knowing({}));
+  d.apply(begin(d.state));
+  playTo(d, 2250);
+  d.apply(replay(d.state));
+  d.apply(answer(d.state, pick(d.state, true), d.now));
+  expect(d.apply(replayDone(d.state)).commands).toEqual([{ type: 'seek', lyricMs: 1400 }, { type: 'play' }]);
+  expect(d.state.waiting).toBe(false);
+  expect(d.state.replaying).toBe(false);
+});
+
+test('Replay on an answered line: back to its start and on, no clip and no pause; a mid-line press is the second hearing', () => {
+  const d = start(knowing({}));
+  d.apply(begin(d.state));
+  playTo(d, 2500);
+  d.apply(answer(d.state, pick(d.state, true), d.now));
+  const r = d.apply(replay(d.state));
+  expect(r.commands).toEqual([{ type: 'seek', lyricMs: 1400 }, { type: 'play' }]);
+  expect(d.state.replaying).toBe(false);
+  d.commands.length = 0;
+  d.lyric = 1400;
+  playTo(d, 6500);
+  expect(d.commands).toEqual([]); // not sung a third time by itself
+  expect(d.state.cur).toBe(1);
+  // and again during the second hearing, when the learner asks
+  const again = answeredAtPause();
+  playTo(again, 3000);
+  expect(again.apply(replay(again.state)).commands).toEqual([{ type: 'seek', lyricMs: 1400 }, { type: 'play' }]);
 });
 
 // ---- video, wait off ----
 
-test('wait off: leaving a line with an open gap is a miss (late) and the combo breaks', () => {
+test('wait off: leaving a line with an open gap is a miss (late)', () => {
   const d = start(knowing({}), { wait: false });
   d.apply(begin(d.state));
   playTo(d, 2500);
@@ -379,16 +509,16 @@ test('a missed word comes back in a later line as its gap (marked retry), even w
   playTo(d, 10500);
   expect(d.state.active).toMatchObject({ li: 2, pi: 0 });
   d.now += 1000;
-  d.apply(answer(d.state, pick(d.state, false), 10500, d.now));
+  d.apply(answer(d.state, pick(d.state, false), d.now));
   expect(d.state.missedIds[6]).toBe(true);
   playTo(d, 18500);
   expect(d.state.cur).toBe(4);
-  expect(d.state.lines[4].gaps).toEqual([{ pi: 1, status: null, judgement: null, retry: true }]);
+  expect(d.state.lines[4].gaps).toEqual([{ pi: 1, status: null, retry: true }]);
   expect(d.state.active).toMatchObject({ li: 4, pi: 1, retry: true });
   expect(d.state.total).toBe(7);
   // answering it right clears it from the missed words
   d.now += 1000;
-  d.apply(answer(d.state, pick(d.state, true), 18500, d.now));
+  d.apply(answer(d.state, pick(d.state, true), d.now));
   expect(d.state.missedIds[6]).toBeUndefined();
   expect(d.state.wordLog[6].got).toBe(true);
 });
@@ -402,13 +532,13 @@ test('Listen hides the buttons until the pause; an answer before it is ignored; 
   expect(modeOf(d.state, 0)).toBe('listen');
   expect(waitOn(d.state)).toBe(true);
   expect(choicesVisible(d.state)).toBe(false);
-  const ignored = answer(d.state, 0, 2500, d.now);
+  const ignored = answer(d.state, 0, d.now);
   expect(ignored.state).toBe(d.state);
   expect(ignored.events).toEqual([]);
   playTo(d, 6500);
   expect(d.state.waiting).toBe(true);
   expect(choicesVisible(d.state)).toBe(true);
-  expect(d.apply(answer(d.state, pick(d.state, true), 6500, d.now)).events[0]).toMatchObject({ type: 'hit', judgement: 'good' });
+  expect(d.apply(answer(d.state, pick(d.state, true), d.now)).events[0]).toMatchObject({ type: 'hit' });
   // no video: no listening trick, the buttons show at once
   const t = startRound(song, knowing({}), base({ mode: 'listen', hasVideo: false })).state;
   expect(choicesVisible(t)).toBe(true);
@@ -428,35 +558,6 @@ test('Mix: each gap line gets a type; Listen lines wait; without a video there i
   const readLi = video.order.find((li) => video.lines[li].type === 'read');
   expect(waitOn({ ...video, wait: false, cur: listenLi })).toBe(true);
   if (readLi != null) expect(waitOn({ ...video, wait: false, cur: readLi })).toBe(false);
-});
-
-// ---- Echo ----
-
-test('Echo: a word answered earlier is paid +20 once when it is sung again; never a gap of its line', () => {
-  const k = knowing({ 1: 'learning', 3: 'learning' });
-  // line 0: gap あおぞら (1). Line 6 (あおぞら, ひかり): both learning; choose a seed where the gap is ひかり (pi 1), so あおぞら echoes.
-  const seed = seedWhere(k, 'one', (g) => g[0]?.[0] === 0 && g[6]?.[0] === 1);
-  const d = start(k, { seed });
-  d.apply(begin(d.state));
-  playTo(d, 2500);
-  const wordId = d.state.active?.piece.wordId;
-  expect(wordId).toBe(1);
-  expect(echoCandidates(d.state, 6)).toEqual([]); // not answered yet
-  d.apply(answer(d.state, pick(d.state, true), 2500, d.now));
-  expect(d.state.answeredAt[1]).toBe(0);
-  expect(echoCandidates(d.state, 6)).toEqual([0]);
-  expect(echoCandidates(d.state, 0)).toEqual([]); // not in the line it was answered in
-  const score = d.state.run.score;
-  const combo = d.state.run.combo;
-  const e = d.apply(fireEcho(d.state, 6, 0));
-  expect(e.events).toEqual([{ type: 'echo', li: 6, pi: 0, points: 20 }]);
-  expect(d.state.run.score).toBe(score + 20);
-  expect(d.state.run.combo).toBe(combo);
-  expect(d.state.run.echo).toBe(1);
-  expect(d.state.echoed['6:0']).toBe(true);
-  expect(echoCandidates(d.state, 6)).toEqual([]);
-  expect(fireEcho(d.state, 6, 0).state).toBe(d.state); // once
-  expect(fireEcho(d.state, 6, 1).state).toBe(d.state); // the gap of line 6 is no echo
 });
 
 // ---- retry ----
@@ -483,19 +584,24 @@ test('Retry my misses: the plan holds only the missed gaps; the round starts jus
   playTo(d, 6500);
   expect(d.state.active?.li).toBe(1);
   expect(d.state.active?.pi).toBe((plan as NonNullable<typeof plan>).plan[1][0]);
-  // wait is on: the line pauses at 6500+..; answer, resume, and the next tick after the line is done jumps ahead
+  // wait is on: the line pauses; answered, it is sung again, and only past its end does the round skip ahead
   playTo(d, 10500);
   expect(d.state.waiting).toBe(true);
   d.now += 1000;
-  d.apply(answer(d.state, pick(d.state, true), d.lyric, d.now));
+  d.apply(answer(d.state, pick(d.state, true), d.now));
   d.apply(finishWait(d.state));
-  const jump = tick(d.state, 11000, d.now + 250);
+  expect(d.commands.slice(-2)).toEqual([{ type: 'seek', lyricMs: 5400 }, { type: 'play' }]);
+  d.commands.length = 0;
+  d.lyric = 5400;
+  playTo(d, 9750);
+  expect(d.commands).toEqual([]);
+  const jump = tick(d.state, 10000, d.now + 2000);
   expect(jump.commands).toEqual([{ type: 'seek', lyricMs: 16500 }]);
   // throttled: no second jump within 1.5 s
-  const again = tick(jump.state, 11250, d.now + 500);
+  const again = tick(jump.state, 10250, d.now + 2250);
   expect(again.commands).toEqual([]);
   // a retry round has no best
-  expect(bestResult({ ...(first.state.end as NonNullable<RoundState['end']>), retry: true }, 0).isBest).toBe(false);
+  expect(bestResult({ ...(first.state.end as NonNullable<RoundState['end']>), retry: true }, 0).save).toBe(false);
 });
 
 test('a perfect round has no retry plan', () => {
@@ -511,56 +617,50 @@ test('text mode: a line at a time; Next waits for the answer; Skip lets the gap 
   expect(d.state.phase).toBe('running');
   expect(d.state.cur).toBe(0);
   expect(d.state.active?.li).toBe(0);
-  expect(nextLine(d.state, d.now).state).toBe(d.state); // the gap is open
+  expect(nextLine(d.state).state).toBe(d.state); // the gap is open
   expect(tick(d.state, 3000, d.now).state).toBe(d.state); // no video clock
   const s = d.apply(skipLine(d.state));
   expect(s.events[0]).toMatchObject({ type: 'miss', reason: 'late', li: 0 });
   expect(d.state.active).toBeNull();
-  d.apply(nextLine(d.state, d.now));
+  d.apply(nextLine(d.state));
   expect(d.state.cur).toBe(1);
   expect(d.state.active?.li).toBe(1);
   playText(d, () => true);
   expect(d.state.phase).toBe('review'); // the skipped word is reviewed
-  expect(d.state.end?.miss).toBe(1);
+  expect(d.state.end).toMatchObject({ right: 6, asked: 7, perfectRun: false });
 });
 
-test('text mode: the judgement goes by the time since the gap opened', () => {
-  const quick = startRound(song, knowing({}), base({ hasVideo: false, nowMs: 5000 })).state;
-  expect(answer(quick, pick(quick, true), null, 6000).events[0]).toMatchObject({ judgement: 'perfect' }); // 10%
-  expect(answer(quick, pick(quick, true), null, 10000).events[0]).toMatchObject({ judgement: 'great' }); // 50%
-  expect(answer(quick, pick(quick, true), null, 14000).events[0]).toMatchObject({ judgement: 'good' }); // 90%
-});
+// ---- the end: summary, best, review ----
 
-// ---- the end: summary, rank, review ----
-
-test('a perfect round: rank S, no review, the summary says what was right, nothing was saved', () => {
+test('a perfect round: no review, the summary says what was right, nothing was saved', () => {
   const d = new Driver(startRound(song, knowing({}), base({ wait: false })).state);
   playVideo(d, () => true, true);
   expect(d.state.phase).toBe('ended');
   expect(d.eventsOf('finished')).toHaveLength(1);
   expect(d.eventsOf('ended')).toHaveLength(1);
   const end = d.state.end as NonNullable<RoundState['end']>;
-  expect(end).toMatchObject({ rank: 'S', accuracy: 100, perfectRun: true, miss: 0, retry: false, shareBefore: d.state.shareBefore });
-  expect(end.perfect + end.great + end.good).toBe(7);
-  expect(end.maxCombo).toBe(7);
-  expect(end.score).toBeGreaterThan(0);
+  expect(end).toMatchObject({ right: 7, asked: 7, perfectRun: true, retry: false, shareBefore: d.state.shareBefore });
   expect(end.rightWordIds).toHaveLength(7);
   expect(end.words.every((x) => x.got)).toBe(true);
   expect(d.commands.at(-1)).toEqual({ type: 'pause' });
   expect(d.state.active).toBeNull();
-  expect(bestResult(end, 0)).toEqual({ isBest: true, best: end.score });
-  expect(bestResult(end, end.score)).toEqual({ isBest: false, best: end.score });
-  expect(bestResult(end, undefined).isBest).toBe(true);
 });
 
-test('a round with misses and slow answers: the review asks those words, Meaning style, 3 choices, then the end', () => {
+test('the best is the percentage right: saved when higher, new only when it beats a saved one', () => {
+  const end = { retry: false, right: 5, asked: 6 } as NonNullable<RoundState['end']>;
+  expect(bestResult(end, null)).toEqual({ percent: 83, save: true, isNew: false }); // the first round beats nothing
+  expect(bestResult(end, 80)).toEqual({ percent: 83, save: true, isNew: true });
+  expect(bestResult(end, 83)).toEqual({ percent: 83, save: false, isNew: false });
+  expect(bestResult({ ...end, right: 0 }, null)).toEqual({ percent: 0, save: false, isNew: false });
+});
+
+test('a round with misses: the review asks those words, Meaning style, 3 choices, then the end', () => {
   const d = new Driver(startRound(song, knowing({}), base()).state);
-  // right at the pause (Good, but the video waited: not slow), except lines 3 and 5 wrong
+  // right at the pause, except lines 3 and 5 wrong
   playVideo(d, (s) => s.active?.li !== 3 && s.active?.li !== 5);
   expect(d.state.phase).toBe('review');
   const end = d.state.end as NonNullable<RoundState['end']>;
-  expect(end.miss).toBe(2);
-  expect(end.rank).toBe('C');
+  expect(end.asked - end.right).toBe(2);
   expect(end.perfectRun).toBe(false);
   // a word that was missed and then right in a later line counts as right: the last answer decides
   const missed = end.words.filter((x) => !x.got).length;
@@ -574,7 +674,7 @@ test('a round with misses and slow answers: the review asks those words, Meaning
   expect(r.choices.filter((c) => c.correct)).toHaveLength(1);
   expect(reviewPiece(d.state)?.wordId).toBe(r.ids[0]);
   // no gap round answers in the review
-  expect(answer(d.state, 0, null, d.now).state).toBe(d.state);
+  expect(answer(d.state, 0, d.now).state).toBe(d.state);
   expect(reviewNext(d.state).state).toBe(d.state); // not answered yet
   // first question wrong, second right
   const wrong = d.apply(reviewAnswer(d.state, pick3(d.state, false)));
@@ -608,27 +708,12 @@ test('skipReview goes straight to the end; finish is only for a running round', 
   const e = d.apply(skipReview(d.state));
   expect(e.events).toEqual([{ type: 'ended' }]);
   expect(d.state.phase).toBe('ended');
-  expect(d.state.end?.rank).toBe('C');
   // finishing a running round by hand
   const running = startRound(song, knowing({}), base({ hasVideo: false })).state;
   const f = finish(running);
   expect(f.events[0]).toEqual({ type: 'finished' });
   expect(f.state.phase).toBe('ended'); // nothing was answered: no words to review
-  expect(f.state.end).toMatchObject({ score: 0, rank: 'C', accuracy: 0, words: [] });
-});
-
-test('a Good answer while the video runs is a slow word: it is reviewed even though it was right', () => {
-  const d = new Driver(startRound(song, knowing({}), base({ wait: false })).state);
-  d.apply(begin(d.state));
-  playTo(d, 5800);
-  d.now += 1000;
-  d.apply(answer(d.state, pick(d.state, true), 5800, d.now)); // 95% of line 0: Good, not waiting
-  const id = d.eventsOf('hit')[0].wordId;
-  expect(d.state.wordLog[id]).toMatchObject({ got: true, slow: true });
-  d.apply(finish(d.state));
-  expect(d.state.phase).toBe('review');
-  expect(d.state.review?.ids).toContain(id);
-  expect((d.state.end as NonNullable<RoundState['end']>).rightWordIds).toContain(id);
+  expect(f.state.end).toMatchObject({ right: 0, asked: 0, words: [] });
 });
 
 test('modes and options are carried in the state', () => {

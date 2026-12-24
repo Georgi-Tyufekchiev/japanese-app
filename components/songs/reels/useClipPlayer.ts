@@ -25,6 +25,8 @@ import type { ShowToast } from './useToast';
 
 /** A clip that has not started playing after this long waits for a tap. */
 const NEEDS_TAP_MS = 3200;
+/** The song is what the learner came for: as loud as the phone is set to. */
+export const CLIP_VOLUME = 100;
 /** For the Timing sheet the song plays from this long before the card's clip, so its line can be heard coming. */
 const LISTEN_LEAD_MS = 3000;
 /** The player's last report is moved on by the time since, up to this. */
@@ -174,6 +176,7 @@ export function useClipPlayer({ player, initialVideoId, feed, timing, alive, red
       return;
     }
     apply(playStep(play.current, { type: 'start', now: Date.now(), fresh }));
+    handle.setVolume(CLIP_VOLUME); // every clip, a question's too, is as loud as the others
     if (loadedVideo.current !== song.videoId) {
       handle.load(song.videoId, c.startMs / 1000);
       loadedVideo.current = song.videoId;

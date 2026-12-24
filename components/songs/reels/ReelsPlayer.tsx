@@ -56,10 +56,11 @@ import { TimingSheet } from './TimingSheet';
 import { Toast } from './Toast';
 import { TopBar } from './TopBar';
 import { useAlive } from './useAlive';
-import { useClipPlayer } from './useClipPlayer';
+import { CLIP_VOLUME, useClipPlayer } from './useClipPlayer';
 import { useReelsCues } from './useReelsCues';
 import { useReelsFeed } from './useReelsFeed';
 import { useReelsWords } from './useReelsWords';
+import { useSongEnglish } from './useSongEnglish';
 import { useSongTiming } from './useSongTiming';
 import { useToast } from './useToast';
 import { WordPanel } from './WordPanel';
@@ -137,13 +138,14 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const [grammarId, setGrammarId] = useState<string | null>(null);
   const [scrollY] = useState(() => new Animated.Value(0));
   const timing = useSongTiming(songs);
-  const words = useReelsWords({ songs, boot, alive, reduced, showToast });
+  const words = useReelsWords({ songs, boot, alive, showToast });
   const cues = useReelsCues(boot.cues);
   const feed = useReelsFeed({ songs, boot, timing, words });
   // A clip goes round while nothing else is asked of the learner; under Reduce Motion it plays once.
   const loop = !reduced && focused && picked === null && sheet === null && grammarId === null;
   const video = useClipPlayer({ player, initialVideoId, feed, timing, alive, reduced, loop, showToast, onClipEnd: () => void actions.current?.clipEnded(), onUnfit: () => readCard(feed.indexNow()) });
-  const { knowledge, meets, recognised, mine, pulse } = words;
+  const { knowledge, mine } = words;
+  const english = useSongEnglish({ songs, stored: boot.translations, alive });
   const { cards, index, ui } = feed;
   const { userPaused, revealed, failed } = video;
 
@@ -170,7 +172,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   /** The question just answered right, for the moment its choices still show. */
   const [answering, setAnswering] = useState<FeedCard | null>(null);
   const [showEn, setShowEn] = useState(boot.showTranslation);
-  const credits = useMemo(() => new Map([...boot.translations].map(([slug, t]) => [slug, creditOf(t)])), [boot.translations]);
+  const credits = useMemo(() => new Map([...english].map(([slug, t]) => [slug, creditOf(t)])), [english]);
   const [muted, setMuted] = useState(false);
   const [destination, setDestination] = useState<Destination>(() => boot.saveTo);
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -222,7 +224,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     cues.show(feed.cardAt(i), {
       hasWord: !!line?.pieces.some((p) => p.kind === 'word' && p.wordId != null),
       hasNew: !!line && newWordIds(line, words.knownNow()).length > 0,
-      ending: () => (line ? plainEnding(lineBreakdown(line.pieces, boot.lesson, phraseTranslation(line, boot.translations.get(feed.songOf(i)?.slug ?? '')?.lines))) : null),
+      ending: () => (line ? plainEnding(lineBreakdown(line.pieces, phraseTranslation(line, english.get(feed.songOf(i)?.slug ?? '')?.lines)), boot.lesson) : null),
     });
     feed.appendIfNeeded(i);
   };
@@ -317,14 +319,12 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
         void AccessibilityInfo.announceForAccessibility('Right');
         if (result.first) {
-          if (card.answerPiece.wordId != null) words.markAsked(card.answerPiece.wordId, true);
           const mem = words.memoryOf(card);
           void words.award(quizMeets(card, result.ui, words.knownNow(), { skip: mem.savedHere, done: mem.met }), mem);
         }
       } else {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => undefined);
         void AccessibilityInfo.announceForAccessibility('Not that one');
-        if (result.first && card.answerPiece.wordId != null) words.markAsked(card.answerPiece.wordId, false);
         // the clip once more: the right word lights up as it is sung
         if (card.kind === 'hear') replay();
       }
@@ -580,7 +580,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const pool = useMemo(() => poolWords(boot.phrases, knowledge, { ...boot.savedLineKeys, ...words.savedFromView }), [boot.phrases, boot.savedLineKeys, knowledge, words.savedFromView]);
   const songTitles = useMemo(() => Object.fromEntries(songs.map((s) => [s.slug, songTitleOnly(s.artist, s.title)])), [songs]);
   // The Words sheet and the rail's badge are one list: My words that occur in the songs.
-  const rows = useMemo(() => wordRows(pool, mine, songTitles, meets, recognised), [pool, mine, songTitles, meets, recognised]);
+  const rows = useMemo(() => wordRows(pool, mine, songTitles), [pool, mine, songTitles]);
   const current = cards[index];
   const currentSong = current ? feed.songBySlug.get(current.slug) : undefined;
   const currentOpen = !!current && (current.type === 'line' || (!!ui.get(current)?.open && answering !== current));
@@ -590,7 +590,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const currentTiming = currentSong ? timing.shown(currentSong) : null;
   /** What a card may show of its line in English: nothing on a question not answered yet, and no ✦ on a quiz or Remember card. */
   const englishOf = (card: FeedCard): string | null => {
-    const own = boot.translations.get(card.slug);
+    const own = english.get(card.slug);
     if (card.type !== 'line' && (!ui.get(card)?.open || own?.source === 'machine')) return null;
     return phraseTranslation(card.line, own?.lines);
   };
@@ -618,17 +618,15 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     const song = cardSongs.get(item.slug);
     if (!song) return null;
     const here = i === index;
-    const answerId = item.type !== 'line' ? item.answerPiece.wordId : null;
     // A question not answered yet never shows its line's translation (it would give the answer away).
     const opened = item.type === 'line' || (!!ui.get(item)?.open && answering !== item);
     const clip = clipOf(i);
-    const own = boot.translations.get(item.slug);
+    const own = english.get(item.slug);
     const reel = feed.songBySlug.get(item.slug);
     /** No clip that surely holds the line: the still stays, and the line is read aloud. */
     const quiet = !song.videoId || failed.includes(song.videoId) || (!!reel && timing.shown(reel).unsure);
     const machine = own?.source === 'machine';
     const translated = showEn && opened ? englishOf(item) : null;
-    const saved = answerId != null && knowledgeOf(knowledge, answerId) === 'learning';
     return (
       <ReelCard
         card={item}
@@ -662,8 +660,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         cue={here && cues.shown?.card === item ? cues.shown.cue : null}
         ui={ui.get(item) ?? FRESH_UI}
         opened={opened}
-        pips={saved && answerId != null ? (meets.get(answerId) ?? 0) : null}
-        pulse={answerId != null && pulse.has(answerId)}
         onChoose={stable.onChoose}
         translation={translated}
         machine={machine}
@@ -702,6 +698,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
               <YouTubePlayer
                 ref={player}
                 videoId={initialVideoId}
+                startVolume={CLIP_VOLUME}
                 style={{
                   position: 'absolute',
                   left: (band.width - frame.width) / 2,
@@ -736,7 +733,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         onScroll={onScroll}
         scrollEventThrottle={1}
         data={cards}
-        extraData={{ index, footage, clipShown, clipsFailed, knowledge, furigana, answering, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, meets, pulse, insets, picked, panelHeight, cue: cues.shown }}
+        extraData={{ index, footage, clipShown, clipsFailed, knowledge, furigana, answering, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, english, insets, picked, panelHeight, cue: cues.shown }}
         keyExtractor={(_, i) => String(i)}
         renderItem={renderItem}
         pagingEnabled
@@ -757,7 +754,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         hidden={!!picked?.open}
         bottomInset={insets.bottom}
         onBreakdown={() => actions.current?.breakdown()}
-        hasTranslation={boot.translations.size > 0}
+        hasTranslation={english.size > 0}
         translation={showEn}
         translationHere={!!current && englishOf(current) !== null}
         onTranslation={() => {
@@ -798,9 +795,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           grammar={pieceGrammar(panelPiece ?? pickedPiece, boot.lesson)}
           onGrammar={setGrammarId}
           knowledge={knowledgeOf(knowledge, pickedId)}
-          pips={meets.get(pickedId) ?? 0}
-          recognised={recognised.has(pickedId)}
-          pulse={pulse.has(pickedId)}
           reduceMotion={reduced}
           bottomInset={insets.bottom}
           onHeight={setPanelHeight}
@@ -853,7 +847,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       {sheet === 'words' ? (
         <WordsSheet
           rows={rows}
-          pulse={pulse}
           onPlay={playRow}
           onRemove={(row) => void removeRow(row)}
           onClose={() => setSheet(null)}
@@ -899,9 +892,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           pieces={current.line.pieces}
           text={current.line.text}
           translation={englishOf(current)}
-          machine={boot.translations.get(current.slug)?.source === 'machine'}
+          machine={english.get(current.slug)?.source === 'machine'}
           credit={credits.get(current.slug) ?? null}
-          lesson={boot.lesson}
           onGrammar={setGrammarId}
           onCopy={(text) => void copyText(text, showToast)}
           onClose={() => setSheet(null)}
