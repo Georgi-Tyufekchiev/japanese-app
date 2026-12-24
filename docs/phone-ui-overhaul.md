@@ -280,3 +280,48 @@ bash scripts/check.sh
 ### Browser baseline for the handoff
 
 The 320 × 568 Chromium run exercised all 120 questions with a correct submission, a deliberate mistake and a successful retry. It opened 42 pattern details and found no horizontal overflow in the tested controls and containers. At 390 × 844, a separate walkthrough completed the five duration questions, opened the explanation from feedback, retried the single miss, checked lesson-scoped writing, changed the current lesson and navigated an album. These checks cover interaction and layout against the existing answer keys. Independent Japanese review, native rendering, VoiceOver, audio, persistence and device performance remain separate checks.
+
+## 7. Pause note · 24 December 2026
+
+**Where it is.** Everything is on `claude/modest-thompson-px9dg4`; nothing is on `main`, and the learner asked that nothing be pushed there. `d53f132` (shared standard, headers, controls) passed every check. The four `WIP phone redesign` commits after it share components and are only usable together. No checklist line is ticked.
+
+| Part | State |
+|---|---|
+| 0 · Shared standard | Done. The five proof screens are built and looked at one by one; the side-by-side comparison is still to do. |
+| 1 · Lessons, Reference | Done, audited. |
+| 1 · Grammar drill, pattern sheet | Done, audited; follow-ups below not started. |
+| 1 · Topic pages, pattern page | Done; audit fixes stopped part-way (`headRuby.ts` and dimmed rows changed, not re-tested or looked at). |
+| 2 · Today, Review | Done, looked at. |
+| 2 · Stats, journey | Stopped part-way, not looked at. |
+| 3 · Kanji | Done, looked at. |
+| 3 · Words, word page, breakdown | Stopped part-way, not looked at. |
+| 3 · Lists, importing | Stopped part-way, not looked at. |
+| 4 · Songs tab, adding music | Done, looked at. |
+| 4 · Reels player | Stopped part-way, not looked at. |
+| 4 · Gap game player, 5, 6 | Not started; briefs are ready. |
+
+**Checks at the pause.** Type-check passes. Jest: 4,350 passed, 2 failed, 83 skipped. Lint: 1 error. The Onigi Reader checks have not been run since `d53f132`. All three failures are in unfinished files:
+
+- `textColorGuard`: `components/WordSelectionBar.tsx` 149–160 uses raw accents for small text.
+- `listScreens.test.tsx`: the new list page test has no safe-area mock for `ActionBar`.
+- `components/ConjugationTable.tsx` 113: a variable reassigned after render.
+
+**To do next, in order**
+
+1. Topic pages: finish and test the reading split. 何人・何時 must read なんにん・なんじ, and verb forms carry the reading on the kanji only (書[か]きます, 来[こ]ない). Run it over every head in the reference data. The tenth つ cell must not say “10つ”.
+2. Grammar drill: offer “Practise this pattern” up to the later of the pattern’s lesson and the learner’s lesson (eight patterns lack it now). Summary links become “Another round” and “Other ways to practise”. In `w:lunch-plan`, line 3 is the same speaker as line 2, so it must not switch sides.
+3. Finish Words, Lists, Stats and journey, and Reels, then audit each. In `components/today/PrintBand.tsx`, show the upper middle of the print, so Fuji’s peak at 原 is not cut.
+4. Compare the five proof screens, run the full gate, tick batches 0 and 1. Then the Gap game player and batches 5 and 6.
+5. Update docs that still describe the old screens: `rules.md` (Today, Kanji, item 12), `navigation-redesign.md`, `journey.md`, `practice.md`, `lesson-and-speaking.md`, `songs.md` 15, `testing-checklist.md`.
+
+**More findings**
+
+| Batch | Finding | Action and acceptance check |
+|---|---|---|
+| 4 | “Play reels” mixes every song, so “Up next” over one song would be untrue. | The caption says “Easiest now” or “Newest”. |
+| 6 | `RubyText` wraps by character, so 。 can start a line at 320 pt. | Closing punctuation stays with the word before it. |
+| 0 | The web render scales text after layout, so layouts that depend on text size never show there. | Check the largest text size on an iPhone. |
+
+**Picking it up again.** `docs/phone-ui-build/` holds the rules given to every builder (`SPEC.md`), one brief per area and the web render used for screenshots (`harness.tgz`, without its fonts and seed databases; its README and `seed/build.js` say how to rebuild). Paths in them point at the old session’s scratch folder. Delete the folder when the redesign lands.
+
+**Only an iPhone can confirm:** native headers and swipe back, sheets and keyboard, audio, Pencil, VoiceOver order, the largest text sizes, Hiragino line breaks, and the iPad layout.

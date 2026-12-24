@@ -1,0 +1,8 @@
+# 4B. Reels player (plan section 4.4)
+Own: app/reels.tsx, components/songs/reels/*, tests reelsScreen, reelsChain. Always dark: palette R = the phone dark palette.
+Restyle only: legibility layer over video/cover, stable lyric area with room for ruby + optional translation, replay/save/breakdown in thumb reach (44 pt), word panel, word list, settings, save destination, timing editor, breakdown, quiz cards, toast: tokens, TextStyles, ListRow/FilledButton/BottomSheet vocabulary, neutral icons, one indigo active state, mint/persimmon only for right/wrong. Text over video stays light with enough scrim (4.5:1 against the worst case of the layer).
+Preserve exactly: vertical swipe, tap a word, double-tap save, one-time cues, question spacing, Met vs Recognised, a save is never an answer, playback pause/resume on sheets/tab/background, timing data, analytics rows. No new overlay. No layout jump when a translation or the video loads.
+Focused: 'reels'. The two reels screen suites are long (20 s each): run them once per round.
+
+Findings to handle: components/songs/reels/palette.ts still holds the old sage, red and amber dark values: retune to the phone palette (constants/phoneColors.ts dark values) and check contrast over a bright and a dark clip (scrims stay). `onSolid` is now dark ink, so any text over
+video or art uses `R.text`. Update docs/songs.md section 15 (and 13 where it describes the Songs home) to the new Songs tab: 4A's report is: Reels / Gap game / Library as text tabs, song up front with "Easiest now" or "Newest", Play reels, Albums with "Add albums", header "+", Tama on the empty library.
