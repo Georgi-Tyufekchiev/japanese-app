@@ -30,7 +30,7 @@ interface VideoProps {
   onDuration: (sec: number) => void;
 }
 
-/** The video band: the player under our own cover, the loading mark, the countdown and the judgements. */
+/** The video band: the player under our own cover, the loading mark, the countdown and Miss. */
 export function GapVideo({
   playerRef,
   videoId,
@@ -74,7 +74,7 @@ export function GapVideo({
           <Text style={styles.countdown}>{countdown}</Text>
         </View>
       ) : null}
-      {/* The judgement pops over the video, never over the lyrics. */}
+      {/* Miss pops over the video, never over the lyrics. */}
       {pops.map((pop) => (
         <Pop key={pop.id} pop={pop} reduceMotion={reduceMotion} onDone={onPopDone} />
       ))}

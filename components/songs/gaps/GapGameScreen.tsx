@@ -65,7 +65,7 @@ function wordIdsOf(songs: readonly ReelSong[]): number[] {
   return [...ids];
 }
 
-/** The songs, what the learner knows of their words, the best scores and the settings left from last time. */
+/** The songs, what the learner knows of their words, the bests and the settings left from last time. */
 async function loadBoot(songId: number | undefined, pickedLevel: GapLevel | undefined): Promise<Loaded> {
   await correctStarterNames();
   const all = await listSongs();
@@ -203,7 +203,7 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
     };
   }, []);
 
-  // The best scores are read again whenever the start screen comes back (a round may have set one), and when the
+  // The bests are read again whenever the start screen comes back (a round may have set one), and when the
   // Songs tab is shown again after a round on the full-screen route.
   const firstStart = useRef(true);
   useEffect(() => {

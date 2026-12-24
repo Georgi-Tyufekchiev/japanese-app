@@ -1,33 +1,21 @@
 import {
-  accuracy,
   chooseGaps,
   choicesFor,
   distractors,
-  echoPieces,
-  hitFrequency,
   isNewBest,
   isTiny,
-  judge,
   lineEnd,
   mixTypes,
   missedPlan,
-  multiplier,
-  newRun,
   pausePoint,
-  points,
-  rank,
+  percentRight,
   readableShare,
-  recordEcho,
-  recordHit,
-  recordMiss,
   replayRange,
   retryGaps,
   rng,
   scriptOf,
   shortGlossMax,
   wrapUnits,
-  type Run,
-  type Judgement,
 } from '../gapGame';
 import type { FeedLine, FeedSong, PieceKind, SongPiece, WordKnowledge } from '../reelsFeed';
 
@@ -229,79 +217,11 @@ test('lineEnd is the next timed line, or 6 s after the last', () => {
 
 // ---- scoring ----
 
-test('judge: 40% Perfect, 75% Great, then Good; waiting is Good', () => {
-  expect(judge(0, false)).toBe('perfect');
-  expect(judge(0.4, false)).toBe('perfect');
-  expect(judge(0.41, false)).toBe('great');
-  expect(judge(0.75, false)).toBe('great');
-  expect(judge(0.76, false)).toBe('good');
-  expect(judge(2, false)).toBe('good');
-  expect(judge(0.1, true)).toBe('good');
-  expect(judge(NaN, false)).toBe('good');
-});
-
-test('multiplier steps at 10, 25 and 50', () => {
-  expect([0, 9, 10, 24, 25, 49, 50, 500].map(multiplier)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
-});
-
-test('points are 300 / 200 / 100 times the multiplier', () => {
-  expect(points('perfect', 1)).toBe(300);
-  expect(points('great', 1)).toBe(200);
-  expect(points('good', 1)).toBe(100);
-  expect(points('perfect', 10)).toBe(600);
-  expect(points('good', 50)).toBe(400);
-});
-
-test('a run: hits build the combo and score, a miss breaks the combo and keeps the best', () => {
-  let run = newRun();
-  for (let n = 0; n < 9; n++) run = recordHit(run, 'perfect').run;
-  expect(run.score).toBe(2700);
-  const tenth = recordHit(run, 'good'); // the 10th hit is x2
-  expect(tenth.points).toBe(200);
-  run = tenth.run;
-  expect(run.combo).toBe(10);
-  run = recordMiss(run);
-  expect(run.combo).toBe(0);
-  expect(run.maxCombo).toBe(10);
-  expect(run.miss).toBe(1);
-  const great = recordHit(run, 'great');
-  expect(great.points).toBe(200);
-  expect(great.run.combo).toBe(1);
-  expect(() => recordHit(run, 'bogus' as unknown as Judgement)).toThrow();
-});
-
-test('the run is never changed in place', () => {
-  const run = newRun();
-  recordHit(run, 'perfect');
-  recordMiss(run);
-  recordEcho(run);
-  expect(run).toEqual(newRun());
-});
-
-const mk = (perfect: number, great: number, good: number, miss: number): Run => ({ ...newRun(), perfect, great, good, miss });
-
-test('accuracy and rank', () => {
-  expect(accuracy(mk(0, 0, 0, 0))).toBe(0);
-  expect(accuracy(mk(3, 0, 0, 1))).toBe(75);
-  expect(rank(mk(5, 5, 0, 0))).toBe('S');
-  expect(rank(mk(5, 5, 1, 0))).toBe('A');
-  expect(rank(mk(9, 0, 0, 1))).toBe('A');
-  expect(rank(mk(8, 0, 0, 2))).toBe('B');
-  expect(rank(mk(3, 0, 0, 1))).toBe('B');
-  expect(rank(mk(2, 0, 0, 1))).toBe('C');
-  expect(rank(mk(0, 0, 0, 0))).toBe('C');
-  expect(rank(mk(0, 0, 0, 4))).toBe('C');
-});
-
-test('hitFrequency climbs a pentatonic scale and stops after two octaves', () => {
-  let last = 0;
-  for (let c = 1; c <= 10; c++) {
-    const f = hitFrequency(c);
-    expect(f).toBeGreaterThan(last);
-    last = f;
-  }
-  expect(hitFrequency(10)).toBe(hitFrequency(80));
-  expect(hitFrequency(0)).toBe(hitFrequency(1));
+test('percentRight: whole percent of the gaps asked, 0 with none', () => {
+  expect(percentRight(0, 0)).toBe(0);
+  expect(percentRight(3, 4)).toBe(75);
+  expect(percentRight(10, 12)).toBe(83);
+  expect(percentRight(7, 7)).toBe(100);
 });
 
 test('isNewBest', () => {
@@ -612,39 +532,6 @@ test('missedPlan: only missed and let-go gaps, per line, ascending; right gaps a
   expect(missedPlan(null)).toEqual({});
 });
 
-// ---- Echo ----
-
-test('echoPieces: a word answered in an earlier line echoes in a later one, once per occurrence', () => {
-  const l = line(5, 21000, [w('あおぞら', 1), other('grammar', 'の'), w('そらいろ', 2), w('あおぞら', 1)]);
-  expect(echoPieces(l, 5, { 1: 2 }, [])).toEqual([0, 3]);
-  expect(echoPieces(l, 5, { 2: 4 }, [])).toEqual([2]);
-});
-
-test('echoPieces: not the same line, not a later answer, not a gap of this line, not a tiny kana word, no grammar', () => {
-  const l = line(5, 21000, [w('あおぞら', 1), w('な', 3), other('grammar', 'の'), w('そらいろ', 2)]);
-  expect(echoPieces(l, 5, { 1: 5 }, [])).toEqual([]); // answered in this very line
-  expect(echoPieces(l, 5, { 1: 6 }, [])).toEqual([]); // answered later
-  expect(echoPieces(l, 5, { 1: 0 }, [0])).toEqual([]); // it is this line's own gap
-  expect(echoPieces(l, 5, { 3: 0 }, [])).toEqual([]); // tiny kana word
-  expect(echoPieces(l, 5, {}, [])).toEqual([]);
-  expect(echoPieces(null, 5, { 1: 0 }, [])).toEqual([]);
-});
-
-test('recordEcho: +20 score, counted, the combo is not touched', () => {
-  let run = newRun();
-  run = recordHit(run, 'perfect').run;
-  run = recordHit(run, 'perfect').run;
-  const before = run.score;
-  const echo = recordEcho(run);
-  expect(echo.points).toBe(20);
-  expect(echo.run.score).toBe(before + 20);
-  expect(echo.run.combo).toBe(2);
-  expect(echo.run.maxCombo).toBe(2);
-  expect(echo.run.echo).toBe(1);
-  expect(rank(echo.run)).toBe('S'); // echoes never change the rank or the accuracy
-  expect(accuracy(echo.run)).toBe(100);
-});
-
 // ---- where a line wraps ----
 
 test('wrapUnits: grammar and punctuation stay with the piece before; a leading one stands alone', () => {
@@ -667,7 +554,7 @@ test('choicesFor: never offers a word printed elsewhere in the same line', () =>
 
 // ---- a doubtful word ----
 
-test('a doubtful word is never a gap, a retry gap or an echo, but may be a wrong choice', () => {
+test('a doubtful word is never a gap or a retry gap, but may be a wrong choice', () => {
   const doubtful = w('あやふや', 20, { uncertain: true });
   const s = song1([line(0, 1000, [doubtful, w('はっきり', 21)]), line(1, 5000, [doubtful])]);
   for (const level of ['one', 'all'] as const) {
@@ -681,6 +568,5 @@ test('a doubtful word is never a gap, a retry gap or an echo, but may be a wrong
     }
   }
   expect(retryGaps(s, 1, [], [20])).toEqual([]);
-  expect(echoPieces(s.lines[1], 1, { 20: 0 })).toEqual([]);
   expect(choicesFor(s, w('はっきり', 21), 1).map((c) => c.wordId)).toContain(20);
 });

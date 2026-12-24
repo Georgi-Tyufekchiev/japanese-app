@@ -11,7 +11,6 @@ import { glossLabel, lineStatus, songTitleOnly, statusParts, videoBand } from '@
 import { Backdrop, PlayMark, type CardSong } from './CardBackdrop';
 import { CuePill } from './CuePill';
 import { LyricLine, type WordTap } from './LyricLine';
-import { Pips } from './Pips';
 import { QuestionCardView } from './QuizCards';
 import { HEADER_HEIGHT, R, RAIL_HEIGHT, RAIL_ZONE, Scrim, TEXT_SHADOW, TRANSLATION_TEXT } from './palette';
 import { SHARED } from './shared';
@@ -62,10 +61,6 @@ export interface ReelCardProps {
   ui: CardUi;
   /** The question is answered and its choices have shown which was right: the card is a line now. */
   opened: boolean;
-  /** The question's word, when it is saved: its pips; null when it is not saved. */
-  pips: number | null;
-  /** The pips of this card's word just filled: they pulse. */
-  pulse: boolean;
   onChoose: (index: number) => void;
   /** The line's translation; null: none, or switched off. A question not answered yet never gets one. */
   translation: string | null;
@@ -118,7 +113,7 @@ function useLift(up: boolean, reduceMotion: boolean): Animated.Value {
 }
 
 function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiece }) {
-  const { card, song, clip, width, height, topInset, bottomInset, voice, picked, panelHeight, current, revealed, paused, knowledge, furigana, fontSize, sweep, reduceMotion, pips, pulse, translation, machine } = props;
+  const { card, song, clip, width, height, topInset, bottomInset, voice, picked, panelHeight, current, revealed, paused, knowledge, furigana, fontSize, sweep, reduceMotion, translation, machine } = props;
   // The word a question asked, or the new word this card is for (`LineCard.meet`): it stands with its meaning under the line.
   const meet = card.meet && knowledgeOf(knowledge, card.meet.wordId as number) !== 'known' ? card.meet : undefined;
   const answer = props.answer ?? meet;
@@ -197,7 +192,6 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
               <Text style={styles.answerText} maxFontSizeMultiplier={1.3}>
                 {answer.surface}  {glossLabel(answer.gloss)}
               </Text>
-              {pips !== null ? <Pips count={pips} pulse={pulse} reduceMotion={reduceMotion} inline /> : null}
             </View>
           ) : null}
           {translation ? <Translation text={translation} machine={machine} late={late} current={current} reduceMotion={reduceMotion} onCopy={props.onCopy} /> : null}

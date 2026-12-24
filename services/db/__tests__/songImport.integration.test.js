@@ -281,7 +281,7 @@ describeIfBuilt('questions about hard lines', () => {
     expect(playable({ ...resolved, choices: [ambiguous.answerPiece, ...resolved.choices.slice(1)] }).type).toBe('line');
   });
 
-  it.each([5, 6, 7, 8])('refreshes format %i once with corrected words and the learner’s timing', async (format) => {
+  it.each([5, 6, 7, 8, 9])('refreshes format %i once with corrected words and the learner’s timing', async (format) => {
     getSongLyrics.mockResolvedValue(lyrics({ synced: stamped(['お金がいる', '橋をかける', 'このままいる', 'このままいれたら', 'あとは任せた']) }));
     const id = await songImport.importSong(4242, new Date(2026, 11, 22));
     const built = await songImport.loadReelSong(id);
@@ -300,7 +300,7 @@ describeIfBuilt('questions about hard lines', () => {
     expect(song.lines.flatMap((l) => l.pieces.map((p) => p.wordId))).toEqual(expect.arrayContaining([154664000, 220896099]));
     expect(song.offsetMs).toBe(700);
     expect(song.offsetMarks).toEqual([{ fromMs: 4000, offsetMs: 900 }]);
-    expect((await songs.getSong(id)).dictVersion).toMatch(/^f9\|/);
+    expect((await songs.getSong(id)).dictVersion).toMatch(/^f10\|/);
     await songImport.loadReelSong(id);
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();

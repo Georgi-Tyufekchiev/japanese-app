@@ -1,7 +1,7 @@
 import type { LineBlock } from '../lineBreakdown';
 import { CUE_SHOWS, cueDone, cueShown, NO_CUES_YET, parseCues, pickCue, plainEnding, type CueState } from '../reelsCues';
 
-const ENDING = { name: '〜たい', meaning: 'I want to …' };
+const ENDING = { name: '〜たい', meaning: 'want to' };
 const line = (over: Partial<{ hasWord: boolean; hasNew: boolean; ending: typeof ENDING | null }> = {}) => {
   const { hasWord = true, hasNew = true, ending = ENDING } = over;
   return { hasWord, hasNew, ending: () => ending };
@@ -48,31 +48,30 @@ describe('the first-time cues', () => {
 });
 
 describe('the ending a cue shows', () => {
-  const block = (text: string, rows: [text: string, meaning: string, patternId: string | null, isNew?: boolean][], english = 'want to see'): LineBlock => ({
+  const block = (text: string, tags: [text: string, says: string, patternId: string | null][], english = 'want to see'): LineBlock => ({
     parts: [{ text, reading: null }],
     text,
     english: english ? [{ text: english }] : [],
-    link: null,
-    rows: rows.map(([name, meaning, patternId, isNew = false]) => ({ text: name, meaning, patternId, isNew })),
+    tags: tags.map(([name, says, patternId]) => ({ text: name, says, patternId })),
     to: null,
   });
-  const TAI: [string, string, string] = ['〜たい', 'I want to …', 'tai'];
-  const NAI: [string, string, string] = ['ない', 'doesn’t', 'nai-ta'];
+  const TAI: [string, string, string] = ['たい', 'want to', 'tai'];
+  const NAI: [string, string, string] = ['ない', 'not', 'nai-ta'];
 
   it('is the first plain one', () => {
-    expect(plainEnding([block('空に', []), block('会いたい', [TAI]), block('見ない', [NAI], "don't see")])).toEqual(ENDING);
-    expect(plainEnding([block('見ない', [NAI], "don't see")])?.name).toBe('ない');
-    expect(plainEnding([block('降ってる', [['〜ている', 'is …ing / has …', 'te-iru']], 'is falling')])?.name).toBe('〜ている');
+    expect(plainEnding([block('空に', []), block('会いたい', [TAI]), block('見ない', [NAI], "don't see")], null)).toEqual(ENDING);
+    expect(plainEnding([block('見ない', [NAI], "don't see")], null)?.name).toBe('ない');
+    expect(plainEnding([block('降ってる', [['てる', 'ongoing', 'te-iru']], 'is falling')], null)?.name).toBe('〜ている');
   });
 
   it('is left alone when it is not the whole story, not seen, new, or the phrase has no English', () => {
-    expect(plainEnding([block('譲れない', [['Potential form', 'can …', 'potential'], NAI], "can't yield")])).toBeNull();
-    expect(plainEnding([block('会いたくて', [TAI])])).toBeNull();
-    expect(plainEnding([block('会いたい', [['〜たい', 'I want to …', 'tai', true]])])).toBeNull();
-    expect(plainEnding([block('会いたい', [TAI], '')])).toBeNull();
+    expect(plainEnding([block('譲れない', [['〜える', 'can', 'potential'], NAI], "can't yield")], null)).toBeNull();
+    expect(plainEnding([block('会いたくて', [TAI])], null)).toBeNull();
+    expect(plainEnding([block('会いたい', [TAI])], 1)).toBeNull();
+    expect(plainEnding([block('会いたい', [TAI], '')], null)).toBeNull();
     // the ending's meaning is not what this word says with it
-    expect(plainEnding([block('似てる', [['〜ている', 'is …ing / has …', 'te-iru']], 'resemble')])).toBeNull();
-    expect(plainEnding([block('寒くない', [NAI], "isn't cold")])).toBeNull();
-    expect(plainEnding([block('繋いで', [['〜て', 'links actions in order', 'te-form']])])).toBeNull();
+    expect(plainEnding([block('似てる', [['てる', 'ongoing', 'te-iru']], 'resemble')], null)).toBeNull();
+    expect(plainEnding([block('寒くない', [NAI], "isn't cold")], null)).toBeNull();
+    expect(plainEnding([block('繋いで', [['て', 'and', 'te-form']])], null)).toBeNull();
   });
 });

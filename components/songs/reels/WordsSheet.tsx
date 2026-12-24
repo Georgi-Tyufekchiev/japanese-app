@@ -6,13 +6,10 @@ import { glossLabel } from '@/utils/reelsView';
 import { rowLabel, type WordRow } from '@/utils/reelsWords';
 
 import { R, Scrim } from './palette';
-import { Pips } from './Pips';
 import { Sheet } from './Sheet';
 
 interface WordsSheetProps {
   rows: readonly WordRow[];
-  /** Words whose three pips just filled (they pulse). */
-  pulse: ReadonlySet<number>;
   /** Jump to a card with the word's line and play it. */
   onPlay: (row: WordRow) => void;
   /** Take the word out of My words (the screen offers Undo). */
@@ -45,10 +42,10 @@ function WordText({ row }: { row: WordRow }) {
 }
 
 /**
- * My words that are in your songs: the word with furigana, its meaning, the song, its three pips; play jumps to a card
+ * My words that are in your songs: the word with furigana, its meaning, the song; play jumps to a card
  * with its line, the cross takes it out of My words (with Undo).
  */
-export function WordsSheet({ rows, pulse, onPlay, onRemove, onClose, bottomInset, reduceMotion }: WordsSheetProps) {
+export function WordsSheet({ rows, onPlay, onRemove, onClose, bottomInset, reduceMotion }: WordsSheetProps) {
   return (
     <Sheet title={`My words (${rows.length})`} onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion}>
       {rows.length === 0 ? (
@@ -67,7 +64,6 @@ export function WordsSheet({ rows, pulse, onPlay, onRemove, onClose, bottomInset
                 <Text style={styles.song} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                   {row.songTitle}
                 </Text>
-                <Pips count={row.pips} recognised={row.recognised} pulse={pulse.has(row.wordId)} reduceMotion={reduceMotion} />
               </View>
               <Pressable
                 onPress={() => onPlay(row)}

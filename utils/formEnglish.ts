@@ -175,6 +175,9 @@ export function baseGloss(gloss: string, verb: boolean): string {
 /** Verbs English does not say as going on: 知っている is "know", not "is knowing". */
 const STATE = /^(?:be .+|know|mean|love|like|want|believe|have|resemble|understand|remember|need|belong|contain|hope)(?: |$)/;
 
+/** 一緒に居よう: "let's be", not "let's is". */
+const bare = (said: string): string => said.replace(/^is\b/, 'be').replace(/^isn't\b/, "don't be");
+
 /** Labels that only mark politeness or a spoken variant: they don't change the meaning. */
 const NO_CHANGE = new Set(['Polite', 'ねえ: not (rough ない)', 'ん: not (casual ない)', 'ます-stem', 'な: before a noun', 'だ: is', 'き: before a noun (old い)']);
 
@@ -201,7 +204,7 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
   };
   const baseText = () => chain.map((e) => ('verb' in e ? e.verb : e.modal)).join(' ');
 
-  for (const step of steps) {
+  for (const [n, step] of steps.entries()) {
     const label = step.includes(': ') && step !== 'ねえ: not (rough ない)' ? step.split(':')[0] : step;
     if (step !== 'て-form' && te && !/^(て|で|ちゃ|じゃ|ちま|じま|と|ど)/.test(label)) {
       // The て-form was followed by something that isn't a helper.
@@ -272,6 +275,12 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
       case 'てしまう':
       case 'ちゃう':
       case 'ちまう': {
+        // 許せちゃう: "can forgive"; 投げちゃえ: "just throw!", 恋しちゃおう: "let's just fall in love"
+        if ('modal' in chain[0]) break;
+        if (/^(?:Command|Let's)/.test(steps[n + 1] ?? '')) {
+          wrap.push((s) => `just ${bare(s)}`);
+          break;
+        }
         const ing = headIng();
         if (!ing) return null;
         chain = [{ verb: 'end up' }, { verb: ing }];
@@ -296,8 +305,14 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         tail += ' and come (back)';
         break;
       case 'ていく':
-        tail += ' and go on';
+      case 'てく': {
+        if ('modal' in chain[0]) break;
+        // 消えていく: "go on disappearing"
+        const ing = headIng();
+        if (!ing) return null;
+        chain = [{ verb: 'go on' }, { verb: ing }];
         break;
+      }
       case 'てもらう':
         chain = [{ verb: 'have someone' }, ...chain];
         break;
@@ -308,7 +323,7 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         tail += ' for someone';
         break;
       case 'てください':
-        wrap.push((s) => `please ${s}`);
+        wrap.push((s) => `please ${bare(s)}`);
         break;
       case 'てもいい':
         chain = [{ modal: 'may' }, ...chain];
@@ -335,7 +350,7 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         chain = [{ modal: 'must' }, ...chain];
         break;
       case 'ずに':
-        wrap.push(() => `without ${headIng() ?? baseText()}`);
+        wrap.push(() => `without ${headIng() ?? `being able to ${chain.slice(1).map((e) => ('verb' in e ? e.verb : e.modal)).join(' ')}`}`);
         break;
       case 'ず':
       case 'ぬ':
@@ -359,18 +374,22 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         chain = [{ verb: 'be hard to' }, ...chain];
         break;
       case 'そう':
-        if (verb) chain = [{ verb: 'look like it will' }, ...chain];
+        // 嫌になりそう: "look like it will become unpleasant"
+        if (verb || ('verb' in chain[0] && chain[0].verb === 'become')) chain = [{ verb: 'look like it will' }, ...chain];
         else chain = [{ verb: 'look' }, ...chain.slice(1)];
         break;
       case 'Becomes':
-        chain = verb ? chain : [{ verb: 'become' }, ...chain.slice(1)];
+        // 言えなくなる: "can't say any more"; 会いたくなる: "come to want to meet"
+        if (negative) tail += ' any more';
+        else if ('verb' in chain[0] && chain[0].verb === 'want to') chain = [{ verb: 'come to' }, ...chain];
+        else if (!verb) chain = [{ verb: 'become' }, ...chain.slice(1)];
         break;
       case 'Command':
-        wrap.push((s) => `${s}!`);
+        wrap.push((s) => `${bare(s)}!`);
         break;
       case "Let's (polite)":
       case "Let's / I'll":
-        wrap.push((s) => `let's ${s}`);
+        wrap.push((s) => `let's ${bare(s)}`);
         break;
       case 'たら':
       case 'ば':
@@ -391,9 +410,9 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
 
   const [first, ...rest] = chain;
   let text = [finite(first, past, negative), ...rest.map((e) => ('verb' in e ? e.verb : e.modal))].join(' ');
-  if (te) text += ' and …';
   // 増えてきた: "increased and came (back)"
-  text += past ? tail.replace(' and come', ' and came').replace(' and go', ' and went') : tail;
+  text += past ? tail.replace(' and come', ' and came') : tail;
+  if (te) text += ' and …';
   for (const w of wrap) text = w(text);
   return text.replace(/\s+/g, ' ').trim();
 }

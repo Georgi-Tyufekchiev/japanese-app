@@ -14,14 +14,12 @@ import { BlurredPicture, type CardSong } from '@/components/songs/reels/CardBack
 import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 import { recordSongAnswer } from '@/services/db/practiceLog';
 import type { ReelSong } from '@/services/db/songImport';
-import { FEVER_AT, lineEnd, type GapLevel } from '@/utils/gapGame';
+import { lineEnd, type GapLevel } from '@/utils/gapGame';
 import {
   answer,
   begin,
-  echoCandidates,
   finish,
   finishWait,
-  fireEcho,
   nextLine,
   pickSense,
   placeTile,
@@ -40,11 +38,11 @@ import {
   type RoundStep,
 } from '@/utils/gapRound';
 import type { WordKnowledge } from '@/utils/reelsFeed';
-import { pieceWindows, songTitleOnly } from '@/utils/reelsView';
+import { songTitleOnly } from '@/utils/reelsView';
 import type { OffsetMark } from '@/utils/songTiming';
 
 import { GapEnd } from './GapEnd';
-import { Burst, Pop } from './GapFx';
+import { Pop } from './GapFx';
 import { GapSettingsSheet } from './GapSettingsSheet';
 import type { GapSettings } from './gapSettings';
 import { GapStage } from './GapStage';
@@ -113,7 +111,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       hasVideo: videoCapable,
       seed: Date.now() % 1_000_000_000,
       reduceMotion,
-      nowMs: Date.now(),
     }),
   );
   const roundRef = useRef<RoundState | null>(first.state);
@@ -142,7 +139,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const kept = useRef(new Set<number>());
   const sweep = useLyricSweep();
   const countdown = useCountdown(() => api.current?.run(begin));
-  const fx = useGapFx({ song, translation, alive, reduceMotion, later, onGoOn: () => api.current?.run(finishWait) });
+  const fx = useGapFx({ song, translation, reduceMotion, later, onGoOn: () => api.current?.run(finishWait) });
   const video = useRoundVideo({ player, roundNow: roundRef, song, hasVideo, paused, later, onRangeEnd: () => api.current?.run(replayDone), onOffset });
 
   // ---- applying a step of the round ----
@@ -162,17 +159,17 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   };
 
   const commit = (step: RoundStep) => {
-    const changed = step.state !== roundRef.current;
+    const before = roundRef.current;
+    const changed = step.state !== before;
     if (changed) keep(step.state);
     for (const command of step.commands) video.execute(command);
     fx.show(step.events);
     keepAnswers(step.events);
     if (!changed) return;
     const next = step.state;
-    if (next.waiting && !next.replaying) {
-      sweep.stop(true);
-      flushEchoes(next);
-    }
+    if (next.waiting && !next.replaying) sweep.stop(true);
+    // a line sought back to is sung again: its sweep starts over
+    if (next.hearing && !next.hearing.landed && next.hearing !== before?.hearing) sweep.startOver(!live.current.reduceMotion);
     if (next.phase === 'review' || next.phase === 'ended') {
       sweep.stop(true);
       video.dropRange();
@@ -182,30 +179,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const run = (fn: (state: RoundState) => RoundStep) => {
     const s = roundRef.current;
     if (s) commit(fn(s));
-  };
-
-  /** A word answered earlier and met again pays +20 once the sweep has passed it (all at once when the line is fully sung). */
-  const flushEchoes = (s: RoundState, fraction = 1) => {
-    if (s.phase !== 'running' || s.cur < 0) return;
-    const candidates = echoCandidates(s, s.cur);
-    if (candidates.length === 0) return;
-    const windows = pieceWindows(s.song.lines[s.cur].pieces);
-    let state = s;
-    const events: RoundEvent[] = [];
-    for (const pi of candidates) {
-      const w = windows[pi];
-      if (w && fraction >= (w.start + w.end) / 2) {
-        const step = fireEcho(state, s.cur, pi);
-        if (step.state !== state) {
-          state = step.state;
-          events.push(...step.events);
-        }
-      }
-    }
-    if (state !== s) {
-      keep(state);
-      fx.show(events);
-    }
   };
 
   // ---- a new round ----
@@ -227,7 +200,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       seed: Date.now() % 1_000_000_000,
       retry,
       reduceMotion: live.current.reduceMotion,
-      nowMs: Date.now(),
     });
     keep(step.state);
     for (const command of step.commands) video.execute(command);
@@ -261,10 +233,10 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       if (!video.inRange()) run((state) => tick(state, lyric, Date.now()));
       const now = roundRef.current as RoundState;
       if (now.cur !== before) sweep.startOver(!live.current.reduceMotion);
-      const sung = now.phase === 'running' ? sungOf(now, lyric) : null;
+      // until the video reports from the line's start again, a position is from before the seek
+      const sung = now.phase === 'running' && !(now.hearing && !now.hearing.landed) ? sungOf(now, lyric) : null;
       if (!sung) return;
       if (!live.current.reduceMotion && (!now.waiting || now.replaying)) sweep.follow(sung.fraction, sung.ms);
-      if (!now.replaying) flushEchoes(now, sung.fraction);
     },
     onState: (state) => {
       video.onState(state, countdown.isOpen());
@@ -290,14 +262,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   useEffect(() => {
     api.current = nextApi;
   });
-
-  // ---- text mode: echoes at once, the card gives way to the buttons ----
-
-  useEffect(() => {
-    if (hasVideo || round.phase !== 'running' || round.cur < 0) return;
-    for (const pi of echoCandidates(round, round.cur)) run((s) => fireEcho(s, s.cur, pi));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasVideo, round.cur, round.phase]);
 
   // ---- holding the screen: settings, timing, another screen, the app in the background ----
 
@@ -343,13 +307,13 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const pick = (n: number) => {
     const s = roundRef.current;
     if (!s) return;
-    const step = answer(s, n, video.lyricNow(), Date.now());
+    const step = answer(s, n, Date.now());
     if (step.state !== s) commit(step);
   };
 
   const doNext = () => {
     fx.clearAnswer();
-    run((s) => nextLine(s, Date.now()));
+    run(nextLine);
   };
 
   /** Closing a sheet lets the video go on; a line that waited and no longer should (Wait for me turned off) goes on too. */
@@ -371,7 +335,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
 
   // ---- rendering ----
 
-  const fever = round.run.combo >= FEVER_AT;
   const running = round.phase === 'running' || round.phase === 'ready';
   const noGaps = round.total === 0;
   const asked = Object.values(round.lines);
@@ -385,10 +348,8 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       <View style={styles.dark} pointerEvents="none" />
       <GapTopBar
         title={songTitleOnly(song.artist, song.title)}
-        run={round.run}
-        fever={fever}
+        right={round.run.right}
         topInset={insets.top}
-        reduceMotion={reduceMotion}
         onLeave={leave}
         onSettings={() => setSheet('settings')}
       />
@@ -423,7 +384,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       ) : null}
       <View style={[styles.stage, { marginBottom: Spacing.sm + insets.bottom }]}>
         {!hasVideo && running && !noGaps ? (
-          // No video to pop over: the judgement has a band of its own above the lyrics.
+          // No video to pop over: Miss has a band of its own above the lyrics.
           <View style={styles.popBand} pointerEvents="none">
             {fx.pops.map((pop) => (
               <Pop key={pop.id} pop={pop} reduceMotion={reduceMotion} onDone={fx.dropPop} band />
@@ -438,12 +399,10 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
           <GapStage
             round={round}
             hasVideo={hasVideo}
-            fever={fever}
             furigana={settings.furigana}
             sweep={hasVideo && !reduceMotion ? sweep.value : null}
             flash={fx.flash}
             shake={fx.shake}
-            slotRefs={fx.slotRefs}
             reveal={fx.reveal}
             card={fx.card}
             reduceMotion={reduceMotion}
@@ -455,7 +414,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
             onCopy={(text) => void copyText(text, showToast)}
             onSkip={() => run(skipLine)}
             onNext={doNext}
-            onReplay={() => run((s) => replay(s, video.lyricNow(), Date.now()))}
+            onReplay={() => run(replay)}
           />
         ) : (
           <GapEnd
@@ -488,10 +447,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
           {fx.announce}
         </Text>
       </View>
-
-      {fx.bursts.map((burst) => (
-        <Burst key={burst.id} burst={burst} onDone={fx.dropBurst} />
-      ))}
 
       {sheet === 'settings' ? (
         <GapSettingsSheet

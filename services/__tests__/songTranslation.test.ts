@@ -1,5 +1,5 @@
 import { SourceError } from '../lyricSources';
-import { fetchTranslationForSong } from '../songTranslation';
+import { fetchTranslationForSong, fillMissingEnglish } from '../songTranslation';
 import { findTranslations, resetTranslationThrottle } from '../songBatch';
 
 // Invented songs only: no real lyric or translation is used anywhere.
@@ -149,6 +149,44 @@ describe('machine translation as the backup', () => {
     machine.machineTranslationAvailability.mockResolvedValue('supported');
     const report = await findTranslations([1]);
     expect(report).toMatchObject({ done: 1, found: 0, machineNotDownloaded: true });
+  });
+});
+
+describe('Apple English for songs that have none, while Reels is open', () => {
+  /** What is stored, by song. */
+  const keep = (start: Record<number, object> = {}) => {
+    const kept = new Map<number, object>(Object.entries(start).map(([id, value]) => [Number(id), value]));
+    stored.getSongTranslation.mockImplementation(async (id: number) => kept.get(id) ?? null);
+    stored.setSongTranslation.mockImplementation(async (made: { songId: number }) => void kept.set(made.songId, made));
+  };
+
+  it('is made one song after another, without asking a site, and told as each is there', async () => {
+    keep({ 2: { source: 'ccl' } });
+    machine.machineTranslationAvailability.mockResolvedValue('installed');
+    machine.machineTranslate.mockImplementation(english);
+    const made: number[] = [];
+    await fillMissingEnglish([1, 2, 3], { onSong: (t) => made.push(t.songId) });
+    expect(made).toEqual([1, 3]);
+    expect(stored.setSongTranslation.mock.calls.map(([t]) => [t.songId, t.source])).toEqual([[1, 'machine'], [3, 'machine']]);
+    expect(lt.findLyricsTranslateSongs).not.toHaveBeenCalled();
+    expect(ccl.findCclCandidates).not.toHaveBeenCalled();
+  });
+
+  it.each(['unsupported', 'not-downloaded'])('is left alone where it is not on the phone (%s)', async (state) => {
+    keep();
+    machine.machineTranslationAvailability.mockResolvedValue(state);
+    await fillMissingEnglish([1]);
+    expect(machine.machineTranslate).not.toHaveBeenCalled();
+    expect(stored.setSongTranslation).not.toHaveBeenCalled();
+  });
+
+  it('goes on past a song that fails, and stops when Reels closes', async () => {
+    keep();
+    machine.machineTranslationAvailability.mockResolvedValue('installed');
+    machine.machineTranslate.mockRejectedValueOnce(new Error('no')).mockImplementation(english);
+    const made: number[] = [];
+    await fillMissingEnglish([1, 2, 3], { onSong: (t) => made.push(t.songId), isCancelled: () => made.length === 1 });
+    expect(made).toEqual([2]);
   });
 });
 

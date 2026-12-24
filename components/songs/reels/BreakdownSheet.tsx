@@ -1,10 +1,11 @@
-import { ChevronRight, Copy } from 'lucide-react-native';
+import { Copy } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Radius, Spacing, Type } from '@/constants/theme';
+import type { Tag } from '@/utils/breakdownTags';
 import { lineBreakdown, type Bit, type BlockPart, type LineBlock } from '@/utils/lineBreakdown';
-import { chainOf, type ChainCell } from '@/utils/lineChain';
+import { chainOf, MAX_LANES, type ChainCell } from '@/utils/lineChain';
 import type { SongPiece } from '@/utils/reelsFeed';
 
 import { R, Scrim } from './palette';
@@ -25,8 +26,6 @@ interface BreakdownSheetProps {
   /** The translation is Apple's (✦). */
   machine: boolean;
   credit: TranslationCredit | null;
-  /** The learner's lesson: grammar past it is new. */
-  lesson: number | null;
   onGrammar: (id: string) => void;
   onCopy: (text: string) => void;
   onClose: () => void;
@@ -36,16 +35,13 @@ interface BreakdownSheetProps {
 
 /** A phrase with its readings over it; its particle or ending in the grammar's colour. */
 function Phrase({ parts }: { parts: readonly BlockPart[] }) {
-  const ruby = parts.some((p) => p.reading);
   return (
     <View style={styles.words}>
       {parts.map((part, n) => (
         <View key={n} style={styles.unit}>
-          {ruby ? (
-            <Text style={styles.reading} maxFontSizeMultiplier={1.2}>
-              {part.reading ?? ' '}
-            </Text>
-          ) : null}
+          <Text style={styles.reading} maxFontSizeMultiplier={1.2}>
+            {part.reading ?? ' '}
+          </Text>
           <Text style={[styles.phrase, part.glue && styles.glue]} maxFontSizeMultiplier={1.2}>
             {part.text}
           </Text>
@@ -65,21 +61,17 @@ function English({ bits }: { bits: readonly Bit[] }) {
   ));
 }
 
-/** One thing that makes the phrase what it is; a tap opens its grammar. */
-function Point({ name, meaning, patternId, isNew, onGrammar }: { name: string; meaning: string; patternId: string | null; isNew: boolean; onGrammar: (id: string) => void }) {
-  const label = [name, meaning].filter(Boolean).join(', ');
+/** One particle or ending and what it does here; a tap opens its grammar. */
+function Label({ text, says, patternId, onGrammar }: Tag & { onGrammar: (id: string) => void }) {
   const body = (
-    <>
-      <Text style={styles.point}>
-        <Text style={[styles.name, patternId !== null && styles.glue, isNew && styles.isNew]}>{name}</Text>
-        {meaning ? `  ${meaning}` : ''}
-      </Text>
-      {patternId !== null ? <ChevronRight size={IconSize.sm} color={R.textSecondary} /> : null}
-    </>
+    <Text style={styles.tag} maxFontSizeMultiplier={1.2}>
+      <Text style={styles.name}>{text}</Text>
+      {`  ${says}`}
+    </Text>
   );
   if (patternId === null) {
     return (
-      <View style={styles.row} accessible accessibilityLabel={label}>
+      <View style={styles.tagBox} accessible accessibilityLabel={`${text}, ${says}`}>
         {body}
       </View>
     );
@@ -87,10 +79,10 @@ function Point({ name, meaning, patternId, isNew, onGrammar }: { name: string; m
   return (
     <Pressable
       onPress={() => onGrammar(patternId)}
-      hitSlop={{ top: 6, bottom: 6 }}
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
       accessibilityRole="button"
-      accessibilityLabel={`Grammar: ${label}${isNew ? ', new' : ''}`}
-      style={({ pressed }) => [styles.row, pressed && SHARED.pressed]}
+      accessibilityLabel={`Grammar: ${text}, ${says}`}
+      style={({ pressed }) => [styles.tagBox, pressed && SHARED.pressed]}
     >
       {body}
     </Pressable>
@@ -107,12 +99,12 @@ const PHRASE_LINE = 26;
 
 /** The line beside the phrases: each runs down into the one it belongs to, with an arrow where it lands. */
 function Chain({ cells, y }: { cells: readonly ChainCell[]; y: number }) {
-  if (cells.length === 0) return null;
-  const width = cells.length * LANE + ARM;
+  // As wide in every line, so the phrases always start at the same place.
+  const width = MAX_LANES * LANE + ARM;
   return (
     <View style={{ width }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {cells.map((cell, lane) => {
-        const left = (cells.length - 1 - lane) * LANE;
+        const left = (MAX_LANES - 1 - lane) * LANE;
         return (
           <View key={lane} style={StyleSheet.absoluteFill}>
             {cell.up ? <View style={[styles.stroke, { left, top: 0, height: y, width: STROKE }]} /> : null}
@@ -126,24 +118,29 @@ function Chain({ cells, y }: { cells: readonly ChainCell[]; y: number }) {
   );
 }
 
+/** Every phrase looks the same: the phrase, its English beside it, and the labels of its particles and endings below. */
 function Block({ block, cells, onGrammar, onCopy }: { block: LineBlock; cells: readonly ChainCell[]; onGrammar: (id: string) => void; onCopy: (text: string) => void }) {
-  const { link } = block;
   const scale = Math.min(useWindowDimensions().fontScale, 1.2);
-  const y = Spacing.sm + ((block.parts.some((p) => p.reading) ? READING_LINE : 0) + PHRASE_LINE / 2) * scale;
+  const y = Spacing.sm + (READING_LINE + PHRASE_LINE / 2) * scale;
   return (
     <View style={styles.block}>
       <Chain cells={cells} y={y} />
       <View style={styles.body}>
-      <Pressable onPress={() => onCopy(block.text)} accessibilityRole="button" accessibilityLabel={`${block.text}, copy`} style={({ pressed }) => [styles.left, pressed && SHARED.pressed]}>
-        <Phrase parts={block.parts} />
-      </Pressable>
-      <View style={styles.right}>
-        <Text style={[styles.english, styles.head]}>{block.english.length > 0 ? <English bits={block.english} /> : '?'}</Text>
-        {link ? <Point name={`→ ${link.to}`} meaning={link.how ?? ''} patternId={link.patternId} isNew={link.isNew} onGrammar={onGrammar} /> : null}
-        {block.rows.map((row, n) => (
-          <Point key={n} name={row.text} meaning={row.meaning} patternId={row.patternId} isNew={row.isNew} onGrammar={onGrammar} />
-        ))}
-      </View>
+        <Pressable onPress={() => onCopy(block.text)} accessibilityRole="button" accessibilityLabel={`${block.text}, copy`} style={({ pressed }) => [styles.left, pressed && SHARED.pressed]}>
+          <Phrase parts={block.parts} />
+        </Pressable>
+        <View style={[styles.right, { paddingTop: READING_LINE * scale }]}>
+          <Text style={styles.english} maxFontSizeMultiplier={1.2}>
+            <English bits={block.english} />
+          </Text>
+          {block.tags.length > 0 ? (
+            <View style={styles.tags}>
+              {block.tags.map((tag, n) => (
+                <Label key={n} {...tag} onGrammar={onGrammar} />
+              ))}
+            </View>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -158,12 +155,12 @@ function CopyButton({ label, onPress }: { label: string; onPress: () => void }) 
 }
 
 /**
- * How the line works, over the card (docs/songs.md 11.10): the line and its English, then each phrase with what it belongs
- * to and the endings that make it so. What a word means is a tap on the line away, so it is not here. The line, its
+ * How the line works, over the card (docs/songs.md 11.10): the line and its English, then each phrase with its English and a
+ * label for each particle and ending. What a word means is a tap on the line away, so it is not here. The line, its
  * English and each phrase (a tap) can be copied.
  */
-export function BreakdownSheet({ pieces, text, translation, machine, credit, lesson, onGrammar, onCopy, onClose, bottomInset, reduceMotion }: BreakdownSheetProps) {
-  const blocks = useMemo(() => lineBreakdown(pieces, lesson, translation), [pieces, lesson, translation]);
+export function BreakdownSheet({ pieces, text, translation, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion }: BreakdownSheetProps) {
+  const blocks = useMemo(() => lineBreakdown(pieces, translation), [pieces, translation]);
   const chain = useMemo(() => chainOf(blocks.map((b) => b.to)), [blocks]);
   const url = credit?.url;
   return (
@@ -176,16 +173,16 @@ export function BreakdownSheet({ pieces, text, translation, machine, credit, les
         {translation ? (
           <View style={styles.top}>
             <Text style={styles.translation}>
-              {machine ? <Text style={styles.isNew}>✦ </Text> : null}
+              {machine ? <Text style={styles.machine}>✦ </Text> : null}
               {translation}
             </Text>
             <CopyButton label="Copy the translation" onPress={() => onCopy(translation)} />
           </View>
         ) : null}
         <View style={styles.blocks}>
-        {blocks.map((block, n) => (
-          <Block key={n} block={block} cells={chain[n]} onGrammar={onGrammar} onCopy={onCopy} />
-        ))}
+          {blocks.map((block, n) => (
+            <Block key={n} block={block} cells={chain[n]} onGrammar={onGrammar} onCopy={onCopy} />
+          ))}
         </View>
         {translation && credit ? (
           <Pressable
@@ -261,11 +258,10 @@ const styles = StyleSheet.create({
     borderTopColor: Scrim.hairline,
   },
   left: {
-    width: '38%',
+    width: '42%',
   },
   right: {
     flex: 1,
-    justifyContent: 'flex-end',
   },
   words: {
     flexDirection: 'row',
@@ -290,26 +286,30 @@ const styles = StyleSheet.create({
   glue: {
     color: R.indigoText,
   },
-  isNew: {
+  machine: {
     color: R.amberText,
   },
   english: {
     fontFamily: Fonts.uiBold,
     fontSize: Type.md,
-    lineHeight: 21,
+    lineHeight: PHRASE_LINE,
     color: R.text,
   },
-  head: {
-    paddingVertical: Spacing.xs,
-  },
-  row: {
+  tags: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    minHeight: 32,
+    flexWrap: 'wrap',
+    columnGap: Spacing.sm,
+    rowGap: Spacing.xs,
+    marginTop: Spacing.xs,
   },
-  point: {
-    flex: 1,
+  tagBox: {
+    minHeight: 28,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.sm,
+    borderRadius: Radius.sm,
+    backgroundColor: Scrim.hairline,
+  },
+  tag: {
     fontFamily: Fonts.ui,
     fontSize: Type.sm,
     lineHeight: 18,
@@ -317,7 +317,7 @@ const styles = StyleSheet.create({
   },
   name: {
     fontFamily: Fonts.uiBold,
-    color: R.text,
+    color: R.indigoText,
   },
   credit: {
     minHeight: 44,

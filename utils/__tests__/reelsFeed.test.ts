@@ -3,7 +3,6 @@ import {
   REMEMBER_EVERY,
   autoOffsetMs,
   buildFeed,
-  bumpMeets,
   clipSpan,
   createState,
   glossChoices,
@@ -19,7 +18,6 @@ import {
   newCount,
   nextCards,
   pieceState,
-  pipCount,
   poolWords,
   roundOffsetMs,
   shortGloss,
@@ -426,25 +424,11 @@ describe('meets', () => {
     expect(meetIds(null, kn, { kind: 'play' })).toEqual([]);
   });
 
-  it('a Remember card is a test: its clip earns nothing, a right first answer earns its word one pip', () => {
+  it('a Remember card is a test: its clip earns nothing, a right first answer counts its word as met', () => {
     const rem: FeedCard = { type: 'remember', kind: 'meaning', slug: 'mt', line, key: 'mt:0', answerPiece: line.pieces[0], choices: [line.pieces[0], line.pieces[2], line.pieces[4]] };
     expect(meetIds(rem, kn, { kind: 'play' })).toEqual([]);
     expect(meetIds(rem, kn, { kind: 'quiz', right: true })).toEqual([501]);
     expect(meetIds(rem, kn, { kind: 'quiz', right: false })).toEqual([]);
-  });
-
-  it('bumpMeets: +1 per id, stops at 3, reports the words that just filled; the input is not changed', () => {
-    const before = { 501: 2, 502: 3 };
-    const r = bumpMeets(before, [501, 502, 503]);
-    expect(r.meets).toEqual({ 501: 3, 502: 3, 503: 1 });
-    expect(r.bumped).toEqual([501, 503]);
-    expect(r.full).toEqual([501]);
-    expect(before).toEqual({ 501: 2, 502: 3 });
-    expect(bumpMeets({}, []).meets).toEqual({});
-    expect(bumpMeets({ 5: 'x' as unknown as number }, [5]).meets).toEqual({ 5: 1 }); // a corrupt value counts as 0
-    expect(pipCount({ 5: 9 }, 5)).toBe(3);
-    expect(pipCount({}, 5)).toBe(0);
-    expect(pipCount(null, 5)).toBe(0);
   });
 });
 

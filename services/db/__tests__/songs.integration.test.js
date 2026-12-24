@@ -72,34 +72,29 @@ describeIfBuilt('songs', () => {
     expect(await songs.listSongs()).toHaveLength(1);
   });
 
-  it('keeps the best score per song, level and mode; only a higher score replaces it; deleting the song takes its bests', async () => {
+  it('keeps the best share right per song and level; only a higher one replaces it; deleting the song takes its bests', async () => {
     const id = await songs.addSong(NEW_SONG, at);
     const other = await songs.addSong({ ...NEW_SONG, lrclibId: 77, title: 'Second' }, at);
-    expect(await songs.getBest(id, 'one', 'read')).toBeNull();
     expect((await songs.getBests()).size).toBe(0);
-    expect(await songs.recordBest(id, 'one', 'read', 0, 'D', at)).toBe(false);
-    expect(await songs.getBest(id, 'one', 'read')).toBeNull();
+    expect(await songs.recordBest(id, 'one', 0, at)).toBe(false);
+    expect((await songs.getBests()).size).toBe(0);
 
-    expect(await songs.recordBest(id, 'one', 'read', 800, 'B', at)).toBe(true);
-    expect(await songs.recordBest(id, 'one', 'read', 800, 'B', at)).toBe(false);
-    expect(await songs.recordBest(id, 'one', 'read', 500, 'C', at)).toBe(false);
-    expect(await songs.getBest(id, 'one', 'read')).toEqual({ score: 800, rank: 'B', at: at.toISOString() });
-    const later = new Date(2026, 11, 22);
-    expect(await songs.recordBest(id, 'one', 'read', 950, 'A', later)).toBe(true);
-    expect(await songs.getBest(id, 'one', 'read')).toEqual({ score: 950, rank: 'A', at: later.toISOString() });
+    expect(await songs.recordBest(id, 'one', 70, at)).toBe(true);
+    expect(await songs.recordBest(id, 'one', 70, at)).toBe(false);
+    expect(await songs.recordBest(id, 'one', 50, at)).toBe(false);
+    expect(await songs.recordBest(id, 'one', 80, at)).toBe(true);
 
-    // other levels and modes are separate bests; the card shows the highest
-    expect(await songs.recordBest(id, 'all', 'mix', 1200, 'S', at)).toBe(true);
-    expect(await songs.recordBest(id, 'one', 'listen', 300, 'D', at)).toBe(true);
-    expect(await songs.recordBest(other, 'one', 'read', 40, 'D', at)).toBe(true);
-    expect(await songs.getBest(id, 'one', 'read')).toMatchObject({ score: 950 });
+    // the other level is a best of its own; the card shows the highest
+    expect(await songs.recordBest(id, 'all', 90, at)).toBe(true);
+    expect(await songs.recordBest(other, 'one', 40, at)).toBe(true);
+    // a point score left from before is not a percentage
+    await mockDb.runAsync("INSERT INTO song_best (song_id, level, mode, score, rank, at) VALUES (?, 'one', 'mix', 4200, 'S', ?)", other, at.toISOString());
     const all = await songs.getBests();
-    expect([...all.entries()].sort()).toEqual([[id, 1200], [other, 40]].sort());
+    expect([...all.entries()].sort()).toEqual([[id, 90], [other, 40]].sort());
     expect([...(await songs.getBests([other, 999]))]).toEqual([[other, 40]]);
     expect((await songs.getBests([])).size).toBe(0);
 
     await songs.deleteSong(id);
-    expect(await songs.getBest(id, 'all', 'mix')).toBeNull();
     expect([...(await songs.getBests())]).toEqual([[other, 40]]);
   });
 

@@ -116,7 +116,9 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
         seekVideo(0);
         break;
       case 'seek':
+        // the song goes elsewhere to play on: a clip still running must not pause it at its end
         pendingRange.current = null;
+        range.current = null;
         seekVideo(videoMsOf(command.lyricMs));
         break;
       case 'playRange': {
@@ -137,15 +139,6 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
 
   // ---- the lyric clock ----
 
-  /** The lyric time now: the last report, moved on by the time since while the video plays. */
-  const lyricNow = (): number | null => {
-    const s = roundNow.current;
-    if (!s || !s.hasVideo) return null;
-    const running = playing.current && !live.current.paused && !(s.waiting && !s.replaying);
-    const ahead = running ? Math.min(400, Date.now() - time.current.at) : 0;
-    return lyricAt(live.current.offset, time.current.videoMs + ahead);
-  };
-
   /**
    * Takes a report of the player's position and gives its lyric time; null when it is nothing for the round (from
    * before a seek, no video round, or it ended a replay clip).
@@ -154,7 +147,7 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
     const jump = seeked.current;
     if (jump) {
       const since = Date.now() - jump.at;
-      // A short way back (to just before the next line) is told by which end of it the report is nearer to.
+      // A short way back (a short line heard again) is told by which end of it the report is nearer to.
       const short = Math.abs(jump.fromMs - jump.toMs) <= LANDED_MS;
       const old = short ? Math.abs(ms - jump.fromMs) < Math.abs(ms - (jump.toMs + since)) : Math.abs(ms - jump.fromMs) < STALE_MS && Math.abs(ms - jump.toMs) > LANDED_MS;
       const stale = since < SEEK_GRACE_MS && old;
@@ -293,5 +286,5 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
     return span ? { startMs: Math.round(span.startMs), endMs: Math.round(span.endMs) } : { startMs: 0, endMs: 0 };
   };
 
-  return { offset, offsetIsSet, videoState, execute, lyricNow, report, inRange, onState, hold, listen, release, dropRange, reset, learnLength, changeOffset, resetOffset, videoNow, savedSpan };
+  return { offset, offsetIsSet, videoState, execute, report, inRange, onState, hold, listen, release, dropRange, reset, learnLength, changeOffset, resetOffset, videoNow, savedSpan };
 }
