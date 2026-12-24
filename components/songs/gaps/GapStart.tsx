@@ -1,70 +1,51 @@
-import { Check, EighthNote, Settings, X } from 'lucide-react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Check, Play, Settings, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { SquishPressable } from '@/components/Motion';
+import { ActionBar } from '@/components/ActionBar';
+import { FilledButton } from '@/components/FilledButton';
+import { ListRow } from '@/components/ListRow';
+import { SectionTitle } from '@/components/SectionTitle';
+import { AlbumCover } from '@/components/songs/AlbumCover';
 import { SongLead } from '@/components/songs/SongLead';
 import { SongSections, type RowPlace } from '@/components/songs/SongSections';
-import { Gradient } from '@/components/songs/reels/Gradient';
-import { Fonts, IconSize, imageOutline, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
-import { songTitleOnly, titleGradient } from '@/utils/reelsView';
+import { IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { loadStarter } from '@/services/songStarter';
+import { songTitleOnly } from '@/utils/reelsView';
+import { songArt } from '@/utils/songStarter';
 import type { ReelSong } from '@/services/db/songImport';
 
 import { playsWithVideo } from './modes';
-import { Game, R } from './palette';
 
-const THUMB_WIDTH = 96;
-const THUMB_HEIGHT = 54;
-
-const thumbnailUrl = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+const COVER = 96;
 
 /** The song that Play starts. */
 function ChosenSong({ song, best, gaps }: { song: ReelSong; best: number | undefined; gaps: number | null }) {
-  const video = playsWithVideo(song);
-  const [a, b, c] = titleGradient(song.title);
+  const { colors } = useTheme();
   const title = songTitleOnly(song.artist, song.title);
   const facts = [
-    song.artist || null,
-    gaps === null ? null : `${gaps} ${gaps === 1 ? 'gap' : 'gaps'}`,
+    gaps === null ? null : gaps === 0 ? 'No gaps in this song' : `${gaps} ${gaps === 1 ? 'gap' : 'gaps'}`,
     best ? `Best ${best.toLocaleString('en-US')}` : null,
+    playsWithVideo(song) ? null : 'No video',
   ].filter((fact): fact is string => fact !== null);
-  const label = [title, ...facts, video ? null : 'No video'].filter(Boolean).join(', ');
+  let coverId = song.videoId;
+  try {
+    coverId = songArt(loadStarter(), song).coverId ?? song.videoId;
+  } catch {
+    // no album list: the video's own picture
+  }
   return (
-    <View accessible accessibilityLabel={label} style={styles.card}>
-      {song.videoId ? (
-        <Image source={{ uri: thumbnailUrl(song.videoId) }} accessible={false} style={[styles.thumb, imageOutline(true)]} />
-      ) : (
-        <View style={[styles.thumb, styles.thumbBlank]}>
-          <Gradient
-            id={`gg${song.songId}`}
-            from={[0, 0]}
-            to={[1, 1]}
-            stops={[
-              { offset: 0, color: a },
-              { offset: 0.5, color: b },
-              { offset: 1, color: c },
-            ]}
-          />
-          <EighthNote color={R.text} size={IconSize.lg} />
-        </View>
-      )}
-      <View style={styles.cardText}>
-        <Text style={styles.cardTitle} numberOfLines={2}>
-          {title}
-        </Text>
-        {facts.length > 0 || !video ? (
-          <View style={styles.meta}>
-            {!video ? (
-              <View style={styles.chip}>
-                <Text style={styles.chipLabel}>No video</Text>
-              </View>
-            ) : null}
-            {facts.length > 0 ? (
-              <Text style={styles.metaText} numberOfLines={2}>
-                {facts.join(' · ')}
-              </Text>
-            ) : null}
-          </View>
+    <View accessible accessibilityLabel={[title, song.artist, ...facts].filter(Boolean).join(', ')} style={styles.chosen}>
+      <AlbumCover videoId={coverId} side={COVER} colors={colors} />
+      <View style={styles.chosenText}>
+        <Text style={[styles.chosenTitle, { color: colors.text }]}>{title}</Text>
+        {song.artist ? <Text style={[styles.detail, { color: colors.textSecondary }]}>{song.artist}</Text> : null}
+        {facts.length > 0 ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.detail, styles.numbers, { color: colors.textSecondary }]}>
+            {facts.join(' · ')}
+          </Text>
         ) : null}
       </View>
     </View>
@@ -72,6 +53,7 @@ function ChosenSong({ song, best, gaps }: { song: ReelSong; best: number | undef
 }
 
 function SongRow({ song, place, selected, best, onPress }: { song: ReelSong; place: RowPlace; selected: boolean; best: number | undefined; onPress: () => void }) {
+  const { colors } = useTheme();
   const title = songTitleOnly(song.artist, song.title);
   const facts = [
     place.underHeader ? null : song.artist || null,
@@ -79,27 +61,18 @@ function SongRow({ song, place, selected, best, onPress }: { song: ReelSong; pla
     best ? `Best ${best.toLocaleString('en-US')}` : null,
   ].filter((fact): fact is string => fact !== null);
   return (
-    <Pressable
-      onPress={onPress}
+    <ListRow
+      title={title}
+      detail={facts.join(' · ')}
+      leading={<SongLead n={place.n} videoId={song.videoId} colors={colors} />}
+      // a mark for the chosen song
+      trailing={selected ? <Check size={IconSize.md} color={colors.indigo} strokeWidth={2} /> : null}
+      chevron={false}
+      checked={selected}
       accessibilityRole="radio"
       accessibilityLabel={[title, ...facts].join(', ')}
-      accessibilityState={{ checked: selected }}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <SongLead n={place.n} videoId={song.videoId} colors={R} />
-      <View style={styles.rowText}>
-        <Text style={[styles.rowTitle, selected && styles.rowTitleOn]} numberOfLines={2}>
-          {title}
-        </Text>
-        {facts.length > 0 ? (
-          <Text style={styles.metaText} numberOfLines={1}>
-            {facts.join(' · ')}
-          </Text>
-        ) : null}
-      </View>
-      {/* a mark for the chosen song: not its colour alone */}
-      {selected ? <Check size={IconSize.md} color={R.indigoText} strokeWidth={2} /> : null}
-    </Pressable>
+      onPress={onPress}
+    />
   );
 }
 
@@ -118,41 +91,43 @@ interface StartProps {
   bottomInset: number;
 }
 
-/** Start: the chosen song, then the songs by album, and one Play that stays in reach. */
+/**
+ * Start: the chosen song (cover, artist, gaps) with the game's settings beside its heading, then the songs by album to
+ * choose from, and one Play in a bar that stays in reach.
+ */
 export function GapStart({ songs, selectedId, bests, gaps, onSelect, onPlay, onSettings, onClose, topInset, bottomInset }: StartProps) {
+  const { colors, isDark } = useTheme();
   // the album of the song it opened on: picking another song never folds a list under the thumb
   const [openAt] = useState(selectedId);
   const chosen = songs.find((s) => s.songId === selectedId) ?? songs[0];
-  const video = chosen ? playsWithVideo(chosen) : false;
   const canPlay = !!chosen && (gaps === null || gaps > 0);
-  const title = chosen ? songTitleOnly(chosen.artist, chosen.title) : '';
-  const hint = !chosen ? '' : gaps === 0 ? 'No gaps in this song' : !video ? `${title} · Text only` : title;
   return (
-    <View style={[styles.root, { paddingTop: topInset }]}>
-      <View style={styles.header}>
-        {onClose ? (
-          <>
+    <View style={[styles.root, { paddingTop: topInset, backgroundColor: colors.background }]}>
+      {onClose ? (
+        <>
+          <StatusBar style={isDark ? 'light' : 'dark'} />
+          <View style={styles.header}>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-              <X size={IconSize.lg} color={R.text} />
+              <X size={IconSize.lg} color={colors.text} />
             </Pressable>
-            <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+            <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header" numberOfLines={1}>
               Gap game
             </Text>
-          </>
-        ) : (
-          <View style={styles.title} />
-        )}
-        <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel="Settings" style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}>
-          <Settings size={IconSize.lg} color={R.text} />
-        </Pressable>
-      </View>
+          </View>
+        </>
+      ) : null}
       <SongSections
         songs={songs}
         idOf={(song) => song.songId}
-        colors={R}
         openAt={openAt}
         header={
-          <View style={styles.choices}>
+          <View style={styles.choice}>
+            <View style={styles.heading}>
+              <SectionTitle style={styles.headingTitle}>Chosen song</SectionTitle>
+              <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel="Settings" style={({ pressed }) => [styles.settings, pressed && styles.pressed]}>
+                <Settings size={IconSize.lg} color={colors.indigo} />
+              </Pressable>
+            </View>
             {chosen ? <ChosenSong song={chosen} best={bests.get(chosen.songId)} gaps={gaps} /> : null}
           </View>
         }
@@ -160,21 +135,10 @@ export function GapStart({ songs, selectedId, bests, gaps, onSelect, onPlay, onS
           <SongRow song={song} place={place} selected={song.songId === chosen?.songId} best={bests.get(song.songId)} onPress={() => onSelect(song.songId)} />
         )}
       />
-      <View style={[styles.footer, { paddingBottom: Spacing.sm + bottomInset }]}>
-        <SquishPressable
-          onPress={onPlay}
-          disabled={!canPlay}
-          accessibilityRole="button"
-          accessibilityLabel="Play"
-          accessibilityState={{ disabled: !canPlay }}
-          style={[styles.play, !canPlay && styles.off]}
-        >
-          <Text style={styles.playLabel}>Play</Text>
-        </SquishPressable>
-        <Text style={styles.footHint} accessibilityLiveRegion="polite">
-          {hint}
-        </Text>
-      </View>
+      {/* inside the tab the bar below already keeps clear of the home indicator */}
+      <ActionBar safeArea={bottomInset > 0}>
+        <FilledButton label="Play" icon={Play} disabled={!canPlay} onPress={onPlay} />
+      </ActionBar>
     </View>
   );
 }
@@ -182,7 +146,6 @@ export function GapStart({ songs, selectedId, bests, gaps, onSelect, onPlay, onS
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: R.background,
   },
   header: {
     flexDirection: 'row',
@@ -192,10 +155,8 @@ const styles = StyleSheet.create({
     minHeight: 56,
   },
   title: {
+    ...TextStyles.title,
     flex: 1,
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xxl,
-    color: R.text,
   },
   iconButton: {
     width: 44,
@@ -204,113 +165,41 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: Radius.md,
   },
-  choices: {
-    gap: Spacing.md,
+  choice: {
+    gap: Spacing.sm,
   },
-  card: {
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  headingTitle: {
+    flex: 1,
+  },
+  settings: {
+    width: 44,
+    height: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  chosen: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    minHeight: 76,
-    padding: Spacing.sm + Spacing.xs,
-    borderRadius: Radius.lg,
-    backgroundColor: R.indigoSoft,
+    minHeight: COVER,
   },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    minHeight: 56,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: R.border,
-  },
-  rowText: {
+  chosenText: {
     flex: 1,
     gap: 2,
   },
-  rowTitle: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
-    color: R.text,
+  chosenTitle: {
+    ...TextStyles.title,
   },
-  rowTitleOn: {
-    fontFamily: Fonts.uiBold,
-    color: R.indigoText,
+  detail: {
+    ...TextStyles.rowDetail,
   },
-  thumb: {
-    width: THUMB_WIDTH,
-    height: THUMB_HEIGHT,
-    borderRadius: Radius.sm,
-    backgroundColor: R.surface,
-  },
-  thumbBlank: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  cardText: {
-    flex: 1,
-    gap: Spacing.xs,
-  },
-  cardTitle: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    lineHeight: 25,
-    color: R.text,
-  },
-  meta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  metaText: {
-    flexShrink: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-    color: R.textSecondary,
+  numbers: {
     fontVariant: ['tabular-nums'],
-  },
-  chip: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 2,
-    borderRadius: Radius.pill,
-    backgroundColor: Game.soft,
-  },
-  chipLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xs,
-    color: R.text,
-  },
-  footer: {
-    paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
-    backgroundColor: R.background,
-  },
-  play: {
-    minHeight: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.lg,
-    backgroundColor: R.indigoFill,
-  },
-  playLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xl,
-    color: R.onSolid,
-  },
-  footHint: {
-    marginTop: Spacing.xs,
-    minHeight: 18,
-    textAlign: 'center',
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-    color: R.textSecondary,
-  },
-  off: {
-    opacity: 0.4,
   },
   pressed: {
     opacity: PRESSED_OPACITY,

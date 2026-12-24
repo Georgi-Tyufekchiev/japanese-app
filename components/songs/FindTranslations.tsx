@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { Fonts, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { Song } from '@/services/db/songs';
 import { songsWithGaps, songsWithMachineTranslation, songsWithTranslation } from '@/services/db/songTranslations';
@@ -113,7 +113,7 @@ export function FindTranslations({ songs, finder }: { songs: readonly Song[]; fi
   );
 }
 
-/** A quiet text action under the header buttons: "Find translations · 5 songs". */
+/** A quiet text action over a list: "Find translations · 5 songs". */
 export function TextAction({ label, fact, onPress }: { label: string; fact: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
@@ -131,9 +131,7 @@ export function TextAction({ label, fact, onPress }: { label: string; fact: stri
 
 const styles = StyleSheet.create({
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.rowDetail,
   },
   action: {
     flexDirection: 'row',
@@ -143,14 +141,11 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   label: {
+    ...TextStyles.rowDetail,
     flexShrink: 1,
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    fontWeight: '600',
   },
   fact: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
+    ...TextStyles.meta,
     fontVariant: ['tabular-nums'],
   },
 });

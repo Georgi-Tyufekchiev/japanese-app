@@ -1,12 +1,14 @@
-import { ChevronRight, CircleHelp } from 'lucide-react-native';
+import { CircleHelp } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { ListRow } from '@/components/ListRow';
+import { SettingRow } from '@/components/SettingRow';
+
+import { IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
 
 import { UnderlineBar } from './LyricLine';
 import { R } from './palette';
-import { SHARED } from './shared';
 import { Sheet } from './Sheet';
 
 interface ReelsSettingsSheetProps {
@@ -32,10 +34,9 @@ const LEGEND = [
 
 function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (on: boolean) => void }) {
   return (
-    <View style={SHARED.row}>
-      <Text style={SHARED.rowLabel}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: R.sageFill, false: R.border }} accessibilityLabel={label} />
-    </View>
+    <SettingRow name={label} divider>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: R.indigo, false: R.border }} accessibilityLabel={label} />
+    </SettingRow>
   );
 }
 
@@ -47,23 +48,16 @@ export function ReelsSettingsSheet({ sound, onSound, furigana, onFurigana, quest
       <SwitchRow label="Sound" value={sound} onChange={onSound} />
       <SwitchRow label="Furigana" value={furigana} onChange={onFurigana} />
       <SwitchRow label="Questions" value={questions} onChange={onQuestions} />
-      <Pressable onPress={onTiming} accessibilityRole="button" accessibilityLabel={`Timing, ${timing}`} style={({ pressed }) => [SHARED.row, pressed && SHARED.pressed]}>
-        <Text style={SHARED.rowLabel}>Timing</Text>
-        <View style={styles.value}>
-          <Text style={styles.valueText}>{timing}</Text>
-          <ChevronRight size={IconSize.md} color={R.textSecondary} />
-        </View>
-      </Pressable>
-      <Pressable
+      <ListRow title="Timing" value={timing} onPress={onTiming} accessibilityLabel={`Timing, ${timing}`} />
+      <ListRow
+        title="Underlines"
+        trailing={<CircleHelp size={IconSize.md} color={R.textSecondary} />}
+        chevron={false}
+        expanded={legend}
         onPress={() => setLegend((on) => !on)}
-        accessibilityRole="button"
         accessibilityLabel="About underlines"
-        accessibilityState={{ expanded: legend }}
-        style={({ pressed }) => [SHARED.row, pressed && SHARED.pressed]}
-      >
-        <Text style={SHARED.rowLabel}>Underlines</Text>
-        <CircleHelp size={IconSize.md} color={R.textSecondary} />
-      </Pressable>
+        last
+      />
       {legend ? (
         <View style={styles.legend}>
           {LEGEND.map(([kind, label, spoken]) => (
@@ -81,17 +75,6 @@ export function ReelsSettingsSheet({ sound, onSound, furigana, onFurigana, quest
 }
 
 const styles = StyleSheet.create({
-  value: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-  },
-  valueText: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    color: R.textSecondary,
-    fontVariant: ['tabular-nums'],
-  },
   legend: {
     gap: Spacing.sm,
     paddingBottom: Spacing.sm,
@@ -105,8 +88,7 @@ const styles = StyleSheet.create({
     width: Spacing.xl,
   },
   legendLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
     color: R.textSecondary,
   },
 });

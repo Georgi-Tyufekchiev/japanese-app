@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 
 import { R, Scrim } from './palette';
 
@@ -19,7 +19,7 @@ const EXIT_MS = 100; // the exit is shorter than the enter
 const RISE = 6;
 
 /**
- * A small pill at the top of the screen, with an optional Undo. It fades and settles in (opacity and 6 pt), and when
+ * A small bar at the top of the screen, with an optional Undo. It fades and settles in (opacity and 6 pt), and when
  * `toast` becomes null it fades out and lifts a little before it leaves; Reduce Motion: at once.
  */
 export function Toast({ toast, topInset, reduceMotion = false }: { toast: ToastData | null; topInset: number; reduceMotion?: boolean }) {
@@ -52,7 +52,7 @@ export function Toast({ toast, topInset, reduceMotion = false }: { toast: ToastD
           {view.text}
         </Text>
         {view.undo ? (
-          // 32 pt to look at, 44 pt to hit: the pill is 40 high, so the slop stays inside it and its margin.
+          // 32 pt to look at, 44 pt to hit: the bar is 40 high, so the slop stays inside it and its margin.
           <Pressable
             onPress={view.undo}
             accessibilityRole="button"
@@ -82,12 +82,13 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.sm,
     minHeight: 40,
     backgroundColor: Scrim.toast,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: R.border,
   },
   text: {
     flexShrink: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    ...TextStyles.rowDetail,
     color: R.text,
     paddingVertical: Spacing.sm,
   },
@@ -100,13 +101,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md - 4,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.pill,
-    backgroundColor: R.amberFill,
+    borderRadius: Radius.sm,
+    backgroundColor: R.indigoFill,
   },
   undoLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.sm,
-    color: R.onAmberFill,
+    fontFamily: Fonts.latin,
+    fontWeight: '600',
+    fontSize: Type.note,
+    color: R.onAccent,
   },
   pressed: {
     opacity: PRESSED_OPACITY,

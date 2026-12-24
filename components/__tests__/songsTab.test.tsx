@@ -19,10 +19,12 @@ jest.mock('expo-haptics', () => ({
 
 const mockPush = jest.fn();
 const mockFocus = new Set<() => void | (() => void)>();
+const mockNavigation = { setOptions: jest.fn() };
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react') as typeof import('react');
   return {
     useRouter: () => ({ push: mockPush, back: jest.fn() }),
+    useNavigation: () => mockNavigation,
     useIsFocused: () => true,
     useFocusEffect: (callback: () => void | (() => void)) => {
       mockFocus.add(callback);
@@ -191,6 +193,26 @@ describe('Songs tab', () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: '2' } });
   });
 
+  it('Reels: the song added last stands up front and plays; Add albums and the header plus are at hand', async () => {
+    songsDb.listSongs.mockResolvedValue([song({}), song({ id: 2, lrclibId: 11, title: 'Tokyo Night', artist: 'Yuki', addedAt: '2026-12-22T00:00:00.000Z' })]);
+    const root = await mount();
+    await press(root, 'Newest: Tokyo Night, Yuki');
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: '2' } });
+    expect(mockNavigation.setOptions).toHaveBeenCalled();
+    await press(root, 'Add albums, 1 not added');
+    expect(texts(root)).toContain('Add 1 song');
+  });
+
+  it('Reels: with words known, the easiest song stands up front', async () => {
+    songsDb.listSongs.mockResolvedValue([song({}), song({ id: 2, lrclibId: 11, title: 'Tokyo Night', artist: 'Yuki' })]);
+    imports.loadReelSong.mockImplementation((id: number) =>
+      Promise.resolve({ lines: Array.from({ length: 5 }, (_, i) => ({ text: `うた${i}`, jp: true, pieces: [piece(id)] })) }),
+    );
+    states.getWordKnowledge.mockResolvedValue(new Map([[2, 'known']]));
+    const root = await mount();
+    expect(find(root, 'Easiest now: Tokyo Night, Yuki')).toHaveLength(1);
+  });
+
   it('Reels: Find translations looks for the songs with no English, says how it went and goes away', async () => {
     stored.songsWithTranslation.mockResolvedValueOnce(new Set([1])).mockResolvedValue(new Set([1, 2]));
     batch.findTranslations.mockResolvedValue({ done: 1, found: 1, busy: false, offline: false, machineNotDownloaded: false });
@@ -212,16 +234,18 @@ describe('Songs tab', () => {
     songsDb.listSongs.mockResolvedValue([song({ id: 50, lrclibId: 101, title: 'Alpha' }), ...many]);
     const root = await mount();
     expect(texts(root)).toEqual(expect.arrayContaining(['Invented Album', 'TWICE · 2021 · 1 song', 'Yuki', '13 songs']));
-    expect(texts(root)).not.toContain('Alpha');
+    // the rows under the heading (one song also stands up front, above it)
+    const listed = () => texts(root).slice(texts(root).indexOf('Albums') + 1);
+    expect(listed()).not.toContain('Alpha');
     await press(root, 'Invented Album, TWICE, 2021, 1 song');
     expect(button(root, 'Invented Album, TWICE, 2021, 1 song').props.accessibilityState).toMatchObject({ expanded: true });
-    expect(texts(root)).toContain('Alpha');
-    expect(texts(root)).not.toContain('Song 7');
+    expect(listed()).toContain('Alpha');
+    expect(listed()).not.toContain('Song 7');
 
     const search = all(root, (n) => n.props.accessibilityLabel === 'Search songs')[0];
     await act(async () => search.props.onChangeText('song 7'));
-    expect(texts(root)).toContain('Song 7');
-    expect(texts(root)).not.toContain('Alpha');
+    expect(listed()).toContain('Song 7');
+    expect(listed()).not.toContain('Alpha');
     await act(async () => search.props.onChangeText('zzz'));
     expect(texts(root)).toContain('No songs found');
 
@@ -289,11 +313,11 @@ describe('Songs tab', () => {
     mockFocus.clear();
     await act(async () => root.render(<SongsTab />));
     await settle();
-    expect(find(root, 'Add albums')).toHaveLength(0);
+    expect(find(root, 'Add a song')).toHaveLength(0);
     setSongsPart('library');
     await act(async () => mockFocus.forEach((focus) => void focus()));
     await settle();
-    expect(find(root, 'Add albums').length).toBeGreaterThan(0);
+    expect(find(root, 'Add a song').length).toBeGreaterThan(0);
     await act(async () => root.unmount());
   });
 
@@ -315,7 +339,11 @@ describe('Reels: Easier first', () => {
   ];
   const reels: Record<number, unknown> = { 1: jpLines(2), 2: jpLines(1, 2), 3: jpLines(1), 4: { lines: [] } };
   const TITLES = ['Alpha', 'Candy Pop', 'Tokyo Night', 'Hush'];
-  const titles = (root: Root) => texts(root).filter((t) => TITLES.includes(t));
+  // the rows under the list's heading (the song up front is above it)
+  const titles = (root: Root) =>
+    texts(root)
+      .slice(texts(root).indexOf('Songs') + 1)
+      .filter((t) => TITLES.includes(t));
 
   beforeEach(() => {
     songsDb.listSongs.mockResolvedValue(songs);

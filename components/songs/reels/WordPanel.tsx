@@ -2,13 +2,13 @@ import { Check, ChevronDown, ChevronRight, Copy, Play, X } from 'lucide-react-na
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import { SquishPressable } from '@/components/Motion';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { FilledButton } from '@/components/FilledButton';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import type { SongPiece, WordKnowledge, WordOption } from '@/utils/reelsFeed';
 import type { GrammarPoint } from '@/utils/reelsGrammar';
 import type { WordEnding } from '@/utils/songEndings';
 
-import { R, Scrim } from './palette';
+import { R } from './palette';
 import { Pips } from './Pips';
 
 const ENTER_MS = 220; // with the line moving up (ReelCard)
@@ -91,12 +91,7 @@ export function WordPanel({ piece, chosen, onChoose, knowledgeOf, ending, gramma
         <Pressable onPress={onCopy} accessibilityRole="button" accessibilityLabel="Copy word" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
           <Copy size={IconSize.md} color={R.textSecondary} />
         </Pressable>
-        <SquishPressable onPress={onHear} accessibilityRole="button" style={[styles.button, styles.hearButton]}>
-          <Play size={IconSize.sm} color={R.indigoText} fill={R.indigoText} />
-          <Text style={styles.hearLabel} maxFontSizeMultiplier={1.2}>
-            Hear it
-          </Text>
-        </SquishPressable>
+        <FilledButton label="Hear it" icon={Play} variant="outline" size="small" onPress={onHear} />
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close word" style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
           <X size={IconSize.md} color={R.textSecondary} />
         </Pressable>
@@ -133,7 +128,7 @@ export function WordPanel({ piece, chosen, onChoose, knowledgeOf, ending, gramma
             <Text style={styles.disabledLabel}>{newEnding ? 'Word known · new ending' : 'Known'}</Text>
           </View>
         ) : saved ? (
-          <View style={[styles.button, styles.half, styles.savedButton]} accessible accessibilityLabel="Saved" accessibilityRole="text">
+          <View style={[styles.button, styles.half]} accessible accessibilityLabel="Saved" accessibilityRole="text">
             <Check size={IconSize.sm} color={R.sageText} strokeWidth={2} />
             <Text style={styles.savedLabel}>Saved</Text>
           </View>
@@ -155,16 +150,12 @@ export function WordPanel({ piece, chosen, onChoose, knowledgeOf, ending, gramma
               accessibilityLabel={`Choose where to save, now ${saveName ?? 'the song’s list'}`}
               style={({ pressed }) => [styles.choose, pressed && styles.pressed]}
             >
-              <ChevronDown size={IconSize.md} color={R.onSolid} strokeWidth={2} />
+              <ChevronDown size={IconSize.md} color={R.onAccent} strokeWidth={2} />
             </Pressable>
           </View>
         )}
         {known || unsaid ? null : (
-          <SquishPressable onPress={onKnow} accessibilityRole="button" style={[styles.button, styles.half, styles.knowButton]}>
-            <Text style={styles.knowLabel} maxFontSizeMultiplier={1.2}>
-              I know this
-            </Text>
-          </SquishPressable>
+          <FilledButton label="I know this" variant="outline" onPress={onKnow} style={styles.half} />
         )}
       </View> : null}
     </Animated.View>
@@ -283,7 +274,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
     paddingTop: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Scrim.hairline,
+    borderTopColor: R.border,
     gap: Spacing.xs,
   },
   baseRow: {
@@ -291,22 +282,21 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   baseForm: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
+    fontFamily: Fonts.kanji,
+    fontSize: Type.body,
     color: R.text,
   },
   endingPart: {
     paddingVertical: Spacing.xs,
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
+    ...TextStyles.meta,
     color: R.textSecondary,
   },
   endingText: {
-    fontFamily: Fonts.uiBold,
+    fontWeight: '600',
     color: R.indigoText,
   },
   endingNew: {
-    fontFamily: Fonts.uiBold,
+    fontWeight: '600',
     color: R.amberText,
   },
   options: {
@@ -314,22 +304,22 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   which: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
+    ...TextStyles.meta,
     color: R.textSecondary,
   },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    minHeight: 44,
-    paddingHorizontal: Spacing.sm,
-    borderWidth: 1.5,
-    borderColor: R.border,
-    borderRadius: Radius.sm,
+    minHeight: 52,
+    paddingHorizontal: Spacing.ms,
+    borderWidth: 1,
+    borderColor: R.textSecondary,
+    borderRadius: Radius.md,
   },
   optionOn: {
-    borderColor: R.indigoText,
+    borderColor: R.indigo,
+    backgroundColor: R.indigoSoft,
   },
   radio: {
     width: Spacing.md,
@@ -348,8 +338,7 @@ const styles = StyleSheet.create({
   },
   optionGloss: {
     flex: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
     color: R.textSecondary,
   },
   panel: {
@@ -360,8 +349,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
     backgroundColor: R.surface,
-    borderTopWidth: 1,
-    borderTopColor: Scrim.hairline,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: R.border,
     borderTopLeftRadius: Radius.lg,
     borderTopRightRadius: Radius.lg,
   },
@@ -389,19 +378,17 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.ui,
     fontSize: Type.xs,
     lineHeight: 16,
-    color: R.text,
+    color: R.textSecondary,
   },
   base: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanji,
     fontSize: Type.xxl,
-    lineHeight: 36,
+    lineHeight: 38,
     color: R.text,
   },
   gloss: {
     marginTop: Spacing.xs,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
     color: R.text,
   },
   missing: {
@@ -415,8 +402,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   grammarLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
+    ...TextStyles.rowTitle,
     color: R.indigoText,
   },
   actions: {
@@ -432,78 +418,57 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: Spacing.md,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
   },
-  /** One pill: Save, and where to. */
+  /** One button: Save, and where to. */
   save: {
     flexDirection: 'row',
     overflow: 'hidden',
-    borderRadius: Radius.pill,
-    backgroundColor: R.sageFill,
+    borderRadius: Radius.md,
+    backgroundColor: R.indigoFill,
   },
   saveButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
-    // the words sit in the middle of the whole pill, not of what the arrow leaves
+    minHeight: 52,
+    // the words sit in the middle of the whole button, not of what the arrow leaves
     paddingLeft: 48,
   },
   saveTo: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.latin,
     fontSize: Type.xs,
     lineHeight: 16,
-    color: R.onSolid,
+    color: R.onAccent,
   },
   choose: {
     width: 48,
-    minHeight: 48,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderLeftColor: Scrim.hairline,
+    borderLeftWidth: 1,
+    borderLeftColor: R.onAccent,
   },
   saveLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.onSolid,
-  },
-  savedButton: {
-    borderWidth: 1.5,
-    borderColor: R.sageText,
+    fontFamily: Fonts.latin,
+    fontWeight: '600',
+    fontSize: Type.button,
+    lineHeight: 22,
+    color: R.onAccent,
   },
   savedLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
+    ...TextStyles.sectionTitle,
     color: R.sageText,
   },
   disabled: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: R.indigoSoft,
+    opacity: 0.6,
   },
   disabledLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
+    ...TextStyles.sectionTitle,
     color: R.textSecondary,
-  },
-  hearButton: {
-    borderWidth: 1.5,
-    borderColor: R.indigoText,
-  },
-  hearLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.indigoText,
-  },
-  knowButton: {
-    borderWidth: 1.5,
-    borderColor: R.border,
-  },
-  knowLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.text,
   },
   pressed: {
     opacity: PRESSED_OPACITY,

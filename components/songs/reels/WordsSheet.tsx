@@ -1,11 +1,11 @@
 import { Play, X } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { glossLabel } from '@/utils/reelsView';
 import { rowLabel, type WordRow } from '@/utils/reelsWords';
 
-import { R, Scrim } from './palette';
+import { R } from './palette';
 import { Pips } from './Pips';
 import { Sheet } from './Sheet';
 
@@ -75,7 +75,7 @@ export function WordsSheet({ rows, pulse, onPlay, onRemove, onClose, bottomInset
                 accessibilityLabel={`Play the line of ${row.surface}`}
                 style={({ pressed }) => [styles.button, pressed && styles.pressed]}
               >
-                <Play size={IconSize.lg} color={R.text} fill={R.text} />
+                <Play size={IconSize.lg} color={R.indigoText} />
               </Pressable>
               <Pressable
                 onPress={() => onRemove(row)}
@@ -83,7 +83,7 @@ export function WordsSheet({ rows, pulse, onPlay, onRemove, onClose, bottomInset
                 accessibilityLabel={`Remove ${row.surface} from My words`}
                 style={({ pressed }) => [styles.button, pressed && styles.pressed]}
               >
-                <X size={IconSize.lg} color={R.text} strokeWidth={2} />
+                <X size={IconSize.md} color={R.textSecondary} />
               </Pressable>
             </View>
           ))}
@@ -95,8 +95,7 @@ export function WordsSheet({ rows, pulse, onPlay, onRemove, onClose, bottomInset
 
 const styles = StyleSheet.create({
   empty: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    ...TextStyles.body,
     color: R.textSecondary,
     paddingVertical: Spacing.md,
   },
@@ -110,7 +109,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingVertical: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Scrim.hairline,
+    borderTopColor: R.border,
   },
   main: {
     flex: 1,
@@ -128,19 +127,17 @@ const styles = StyleSheet.create({
     color: R.textSecondary,
   },
   base: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanji,
     fontSize: Type.xl,
     color: R.text,
   },
   gloss: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-    color: R.amberText,
+    ...TextStyles.rowDetail,
+    color: R.text,
   },
   song: {
     marginTop: 2,
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
+    ...TextStyles.meta,
     color: R.textSecondary,
   },
   button: {

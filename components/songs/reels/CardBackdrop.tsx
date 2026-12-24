@@ -6,7 +6,7 @@ import { clipFrame, clipPosterUrl, type FootageClip } from '@/utils/footage';
 import { coverFrame, posterFrame, posterLargeUrl, posterUrl, titleGradient, type Rect } from '@/utils/reelsView';
 
 import { Gradient, type GradientStop } from './Gradient';
-import { R, Scrim } from './palette';
+import { R, Scrim, SHADE, SHADE_AT_WORDS } from './palette';
 
 /** What a card needs to know about its song. */
 export interface CardSong {
@@ -116,28 +116,64 @@ interface BackdropProps {
   band: Rect;
   revealed: boolean;
   reduceMotion: boolean;
-  /** 'foot': dark only under the words at the bottom (a line); 'both': under the question at the top and the choices at the bottom (a quiz). */
-  shade: 'foot' | 'both';
+  /** Where the card's words are; `head` marks a quiz, with its question at the top. */
+  words?: Words;
   /** How far the words have moved up (the word panel is open): the dark under them goes with them. */
   shadeLift?: Animated.AnimatedInterpolation<number>;
   onPress: () => void;
 }
 
-/** Where a clip's printed title has ended, as a share of its own height (measured on every titled one): black down to here. */
+/** Where a clip's printed title has ended, as a share of its own height (measured on every titled one): solid down to here. */
 const TITLE_END = { true: 0.11, tall: 0.14 };
 
-/** Over a full-height clip: dark under the status bar (black there over a printed title), and black by where the clip ends (`end`, a share of the height) on a tall screen. */
-function clipShade(shade: 'foot' | 'both', end: number, titled: FootageClip['titled'] = undefined): GradientStop[] {
-  const at = (offset: number, opacity: number): GradientStop => ({ offset, color: '#000000', opacity });
-  const quiz = shade === 'both';
+/** Where the words of a card are, as shares of its height: the shade is laid to them. */
+export interface Words {
+  /** The top of the line and the rail beside it, or of the choices. */
+  foot: number;
+  /** The end of a quiz's question at the top; absent on a line card. */
+  head?: number;
+}
+
+const stop = (offset: number, opacity: number): GradientStop => ({ offset, color: SHADE, opacity });
+
+/** Before the words are measured. */
+const FOOT_GUESS = 0.6;
+
+/** Clear over the picture, then dense enough where the words begin (`SHADE_AT_WORDS`) and nearly solid at the bottom. */
+function footStops(words: Words): GradientStop[] {
+  const foot = Math.min(0.78, Math.max(words.head === undefined ? 0.3 : words.head + 0.16, words.foot));
+  return [stop(foot - 0.14, 0), stop(foot, SHADE_AT_WORDS), stop(foot + (1 - foot) * 0.45, 0.84), stop(1, 0.94)];
+}
+
+/**
+ * Over a full-height clip: the same fade under the words, and solid by where the clip ends (`end`, a share of the height)
+ * on a tall screen; a printed title is covered from the top.
+ */
+function clipShade(words: Words, end: number, titled: FootageClip['titled'] = undefined): GradientStop[] {
   const black = titled ? TITLE_END[titled === 'tall' ? 'tall' : 'true'] * end : 0;
-  const head = titled ? [at(0, 1), at(black, 1), ...(quiz ? [at(0.24, 0.5), at(0.38, 0)] : [at(black + 0.07, 0)])] : quiz ? [at(0, 0.66), at(0.24, 0.5), at(0.38, 0)] : [at(0, 0.45), at(0.13, 0)];
-  const foot = quiz ? [at(0.56, 0), at(0.68, 0.5)] : [at(0.5, 0), at(0.66, 0.55)];
-  return [...head, ...foot, ...(end < 1 ? [at(end - 0.015, 0.94), at(end, 1), at(1, 1)] : [at(1, 0.9)])];
+  const head =
+    words.head !== undefined
+      ? [stop(0, titled ? 1 : 0.72), ...(titled ? [stop(black, 1)] : []), stop(words.head, SHADE_AT_WORDS), stop(words.head + 0.08, 0)]
+      : titled
+        ? [stop(0, 1), stop(black, 1), stop(black + 0.07, 0)]
+        : [stop(0, 0.55), stop(0.14, 0)];
+  const floor = head[head.length - 1].offset;
+  const clipEnd = end < 1 ? [stop(end - 0.015, 0.94), stop(end, 1), stop(1, 1)] : [stop(1, 0.94)];
+  const top = end < 1 ? end - 0.03 : 0.97;
+  const foot = footStops(words)
+    .slice(0, 3)
+    .map((s) => ({ ...s, offset: Math.max(floor, Math.min(top, s.offset)) }));
+  return [...head, ...foot, ...clipEnd];
+}
+
+/** Over the song's own picture: the foot under the words, and the top under Back and the gear, or under the question. */
+function pictureShade(words: Words): GradientStop[] {
+  const head = words.head !== undefined ? [stop(0, 0.74), stop(words.head, SHADE_AT_WORDS), stop(words.head + 0.09, 0)] : [stop(0, 0.55), stop(0.14, 0)];
+  return [...head, ...footStops(words)];
 }
 
 /** What every card has behind its words: the picture, the dark that carries the words, and the tap-to-pause surface. */
-export function Backdrop({ song, clip, width, height, band, revealed, reduceMotion, shade, shadeLift, onPress }: BackdropProps) {
+export function Backdrop({ song, clip, width, height, band, revealed, reduceMotion, words = { foot: FOOT_GUESS }, shadeLift, onPress }: BackdropProps) {
   return (
     <>
       {clip ? (
@@ -151,29 +187,8 @@ export function Backdrop({ song, clip, width, height, band, revealed, reduceMoti
       )}
       <Animated.View style={[StyleSheet.absoluteFill, shadeLift ? { transform: [{ translateY: shadeLift }] } : null]} pointerEvents="none">
         <Gradient
-          id={`shade-${shade}-${song.slug}${clip ? `-${clip.id}` : ''}`}
-          stops={
-            clip
-              ? clipShade(shade, band.height / height, clip.titled)
-              : shade === 'foot'
-              ? [
-                  { offset: 0, color: '#000000', opacity: 0 },
-                  // the picture is left alone down to here; the lyric starts a little lower
-                  { offset: 0.46, color: '#000000', opacity: 0 },
-                  { offset: 0.62, color: '#000000', opacity: 0.48 },
-                  { offset: 0.8, color: '#000000', opacity: 0.72 },
-                  { offset: 1, color: '#000000', opacity: 0.86 },
-                ]
-              : [
-                  { offset: 0, color: '#000000', opacity: 0.62 },
-                  { offset: 0.24, color: '#000000', opacity: 0.5 },
-                  // the picture is left alone between the question and the choices
-                  { offset: 0.38, color: '#000000', opacity: 0 },
-                  { offset: 0.56, color: '#000000', opacity: 0 },
-                  { offset: 0.7, color: '#000000', opacity: 0.4 },
-                  { offset: 1, color: '#000000', opacity: 0.86 },
-                ]
-          }
+          id={`shade-${words.head === undefined ? 'foot' : 'both'}-${song.slug}${clip ? `-${clip.id}` : ''}`}
+          stops={clip ? clipShade(words, band.height / height, clip.titled) : pictureShade(words)}
         />
       </Animated.View>
       <Pressable style={StyleSheet.absoluteFill} onPress={onPress} accessibilityElementsHidden importantForAccessibility="no" />

@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { ListRow } from '@/components/ListRow';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { machineTranslationAvailability, type MachineAvailability } from '../../modules/kanji-translate/src';
 import { deleteSongTranslation, getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
@@ -210,20 +211,20 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       <View style={styles.body}>
         {busy === 'versions' ? <ActivityIndicator color={colors.indigo} accessibilityLabel="Loading" /> : null}
         {options && rows.length === 0 ? <Text style={[styles.note, { color: colors.textSecondary }]}>No other versions found</Text> : null}
-        {rows.map((row) => (
-          <Pressable
-            key={row.key}
-            onPress={() => pick(row.choice)}
-            disabled={busy !== null}
-            accessibilityRole="button"
-            accessibilityLabel={row.label}
-            style={({ pressed }) => [styles.row, { opacity: pressed || busy === 'pick' ? PRESSED_OPACITY : 1 }]}
-          >
-            <Text style={[styles.rowLabel, { color: colors.text }]} numberOfLines={2}>
-              {row.label}
-            </Text>
-          </Pressable>
-        ))}
+        {rows.length > 0 ? (
+          <View>
+            {rows.map((row, n) => (
+              <ListRow
+                key={row.key}
+                title={row.label}
+                onPress={() => pick(row.choice)}
+                disabled={busy !== null}
+                chevron={false}
+                last={n === rows.length - 1}
+              />
+            ))}
+          </View>
+        ) : null}
         {busy === 'pick' ? <ActivityIndicator color={colors.indigo} accessibilityLabel="Fetching" /> : null}
         {note}
         <FilledButton label="Back" variant="outline" disabled={busy === 'pick'} onPress={() => setView('main')} />
@@ -240,7 +241,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
           multiline
           placeholder="The page, Japanese and English"
           placeholderTextColor={colors.textSecondary}
-          style={[styles.input, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
+          style={[styles.input, { color: colors.text, backgroundColor: colors.background, borderColor: colors.textSecondary }]}
           autoCapitalize="none"
           autoCorrect={false}
           accessibilityLabel="Translation text"
@@ -263,7 +264,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
           onChangeText={setLink}
           placeholder="https://…"
           placeholderTextColor={colors.textSecondary}
-          style={[styles.field, { color: colors.text, backgroundColor: colors.surface, borderColor: colors.border }]}
+          style={[styles.field, { color: colors.text, backgroundColor: colors.background, borderColor: colors.textSecondary }]}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
@@ -312,9 +313,14 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
           ) : null}
         </Pressable>
       ) : (
-        <Text style={[styles.current, { color: colors.textSecondary }]}>None</Text>
+        <Text style={[styles.current, { color: colors.textSecondary }]}>No translation</Text>
       )}
-      {busy === 'find' || (busy === 'pick' && view === 'main') ? <ActivityIndicator color={colors.indigo} accessibilityLabel="Finding" /> : null}
+      {busy === 'find' || (busy === 'pick' && view === 'main') ? (
+        <View style={styles.finding} accessibilityLiveRegion="polite">
+          <ActivityIndicator color={colors.indigo} accessibilityLabel="Finding" />
+          <Text style={[styles.credit, { color: colors.textSecondary }]}>Finding…</Text>
+        </View>
+      ) : null}
       {note}
       <FilledButton label="Find" disabled={busy !== null} onPress={find} />
       <FilledButton label="Other versions" variant="outline" disabled={busy !== null} onPress={showVersions} />
@@ -347,50 +353,41 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
 const styles = StyleSheet.create({
   body: {
     gap: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingBottom: Spacing.sm,
   },
   current: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
     fontVariant: ['tabular-nums'],
   },
   credit: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.rowDetail,
   },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.rowDetail,
   },
-  row: {
-    minHeight: 44,
-    justifyContent: 'center',
-  },
-  rowLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.lg,
+  finding: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
   },
   input: {
     minHeight: 140,
     maxHeight: 220,
-    padding: Spacing.md,
+    padding: Spacing.ms,
     textAlignVertical: 'top',
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    fontSize: Type.body,
   },
   field: {
-    minHeight: 44,
-    paddingHorizontal: Spacing.md,
+    minHeight: 48,
+    paddingHorizontal: Spacing.ms,
     borderRadius: Radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    fontSize: Type.body,
   },
   buttons: {
     flexDirection: 'row',

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, Radius, SHEET_TITLE_STYLE, Spacing, Type } from '@/constants/theme';
+import { AlwaysDark } from '@/hooks/useTheme';
 
 import { R, Scrim } from './palette';
 
@@ -16,7 +17,8 @@ interface SheetProps {
 }
 
 /**
- * A dark sheet over the bottom of the screen (Words, Timing); the scrim behind it closes it. It slides in over
+ * A dark sheet over the bottom of the screen (Words, Timing), looking as `BottomSheet` does but drawn in the screen
+ * (not a Modal), so the toast's Undo stays over it; the scrim behind it closes it. It slides in over
  * 280 ms and out over 200 (shorter), the scrim fading with it; Reduce Motion: no slide.
  */
 export function Sheet({ title, onClose, bottomInset, reduceMotion, scrolls = false, children }: SheetProps) {
@@ -38,7 +40,9 @@ export function Sheet({ title, onClose, bottomInset, reduceMotion, scrolls = fal
   };
   const translateY = slide.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.6] });
   const scrimOpacity = slide.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  // Dark whatever the phone's appearance, shared rows and buttons included (the gap game's sheets are these too).
   return (
+    <AlwaysDark value>
     <View style={StyleSheet.absoluteFill}>
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: scrimOpacity }]} pointerEvents="none">
         <View style={styles.scrim} />
@@ -56,6 +60,7 @@ export function Sheet({ title, onClose, bottomInset, reduceMotion, scrolls = fal
         {children}
       </Animated.View>
     </View>
+    </AlwaysDark>
   );
 }
 
@@ -72,10 +77,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingTop: Spacing.md,
     backgroundColor: R.surface,
-    borderTopWidth: 1,
-    borderTopColor: Scrim.hairline,
-    borderTopLeftRadius: Radius.lg + 6,
-    borderTopRightRadius: Radius.lg + 6,
+    borderTopLeftRadius: Radius.lg,
+    borderTopRightRadius: Radius.lg,
   },
   head: {
     flexDirection: 'row',
@@ -85,7 +88,7 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontFamily: Fonts.uiBold,
+    ...SHEET_TITLE_STYLE,
     fontSize: Type.lg,
     color: R.text,
     fontVariant: ['tabular-nums'],
@@ -97,8 +100,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   closeLabel: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.latin,
     fontSize: Type.md,
-    color: R.textSecondary,
+    fontWeight: '600',
+    color: R.indigoText,
   },
 });

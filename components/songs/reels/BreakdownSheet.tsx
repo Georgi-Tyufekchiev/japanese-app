@@ -2,12 +2,12 @@ import { ChevronRight, Copy } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { Fonts, IconSize, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
 import { lineBreakdown, type Bit, type BlockPart, type LineBlock } from '@/utils/lineBreakdown';
 import { chainOf, type ChainCell } from '@/utils/lineChain';
 import type { SongPiece } from '@/utils/reelsFeed';
 
-import { R, Scrim } from './palette';
+import { R } from './palette';
 import { SHARED } from './shared';
 import { Sheet } from './Sheet';
 
@@ -218,16 +218,14 @@ const styles = StyleSheet.create({
   },
   line: {
     flex: 1,
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    lineHeight: 26,
+    fontFamily: Fonts.kanji,
+    fontSize: Type.xl,
+    lineHeight: 32,
     color: R.text,
   },
   translation: {
     flex: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
     color: R.textSecondary,
   },
   blocks: {
@@ -258,7 +256,7 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingVertical: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Scrim.hairline,
+    borderTopColor: R.border,
   },
   left: {
     width: '38%',
@@ -282,7 +280,7 @@ const styles = StyleSheet.create({
     color: R.textSecondary,
   },
   phrase: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanji,
     fontSize: Type.lg,
     lineHeight: PHRASE_LINE,
     color: R.text,
@@ -294,9 +292,9 @@ const styles = StyleSheet.create({
     color: R.amberText,
   },
   english: {
-    fontFamily: Fonts.uiBold,
+    ...TextStyles.rowDetail,
     fontSize: Type.md,
-    lineHeight: 21,
+    fontWeight: '600',
     color: R.text,
   },
   head: {
@@ -310,13 +308,11 @@ const styles = StyleSheet.create({
   },
   point: {
     flex: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-    lineHeight: 18,
+    ...TextStyles.meta,
     color: R.textSecondary,
   },
   name: {
-    fontFamily: Fonts.uiBold,
+    fontWeight: '600',
     color: R.text,
   },
   credit: {
@@ -325,7 +321,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   creditText: {
-    fontFamily: Fonts.ui,
+    ...TextStyles.meta,
     fontSize: Type.xs,
     color: R.textSecondary,
   },

@@ -197,8 +197,8 @@ describe('Gap game start', () => {
     expect(strings).toContain('Night Text');
     expect(strings).toContain('Night Video');
     expect(strings.join(' ')).toContain('Best 1,200');
-    expect(strings).toContain('No video');
-    expect(strings).toContain('Night Text · Text only');
+    // the chosen song says it all itself: artist, gaps, best and that it has no video; nothing repeats under Play
+    expect(strings).toEqual(expect.arrayContaining(['Chosen song', 'Invented', '3 gaps · Best 1,200 · No video']));
     for (const label of ['Read', 'Listen', 'Meaning', 'Mix', 'One', 'All']) expect(find(root, label)).toHaveLength(0);
     await press(root, 'Night Video, Invented');
     expect(deviceState.setGapSong).toHaveBeenCalledWith(2);
@@ -979,7 +979,7 @@ describe('Gap game loading states', () => {
     expect(onAddSongs).toHaveBeenCalled();
     songImport.loadReelSong.mockImplementation(async (id: number) => (id === 1 ? noJapanese(1) : reelSong(2, 'Invented - Night Video', VIDEO)));
     const some = await mount({ songId: 1 });
-    expect(texts(some)).toContain('No gaps in this song');
+    expect(texts(some).join(' ')).toContain('No gaps in this song');
   });
 
   it('a song asked for that is gone: says so, and Choose a song opens the start screen', async () => {

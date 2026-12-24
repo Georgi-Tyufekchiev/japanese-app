@@ -1,17 +1,20 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Ellipsis, Gamepad2, Languages, Link, Plus, Trash, type LucideIcon } from 'lucide-react-native';
+import { Ellipsis, Gamepad2, Languages, Link, Plus, Trash } from 'lucide-react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from '@/components/BottomSheet';
 import { FilledButton } from '@/components/FilledButton';
-import { FindTranslations, TextAction, useFindTranslations } from '@/components/songs/FindTranslations';
+import { ListRow } from '@/components/ListRow';
+import { LoadingView } from '@/components/StateView';
+import { FindTranslations, useFindTranslations } from '@/components/songs/FindTranslations';
+import { NoSongs } from '@/components/songs/NoSongs';
 import { SongLead } from '@/components/songs/SongLead';
 import { SongSections, type RowPlace } from '@/components/songs/SongSections';
 import { StarterPanel } from '@/components/songs/StarterPanel';
 import { TranslationPanel } from '@/components/songs/TranslationPanel';
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { IconSize, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { loadReelSong } from '@/services/db/songImport';
 import { deleteSong, listSongs, type Song } from '@/services/db/songs';
@@ -33,7 +36,10 @@ async function countNewWords(songId: number): Promise<number | null> {
 
 type SheetMode = 'menu' | 'remove' | 'translation';
 
-/** The Library tab of the Songs tab (docs/songs.md 15): add a song or albums, find translations, change a song's video, remove one. */
+/**
+ * The Library tab of the Songs tab (docs/songs.md 15): search, add a song or albums, find translations, the songs by
+ * album, and each song's menu (gap game, video link, translation, remove).
+ */
 export function SongsLibrary() {
   const router = useRouter();
   const { colors } = useTheme();
@@ -121,16 +127,8 @@ export function SongsLibrary() {
   const toLookUp = (songs ?? []).filter((s) => !translated.all.has(s.id) || translated.machine.has(s.id) || translated.gaps.has(s.id));
 
   const header = (
-    <View style={styles.header}>
-      <FilledButton label="Add a song" icon={Plus} onPress={() => router.push('/songs/add')} />
-      {toAdd > 0 ? (
-        <TextAction
-          label="Add albums"
-          fact={`${toAdd} not added`}
-          onPress={() => setStarterOpen(true)}
-        />
-      ) : null}
-      <FindTranslations songs={toLookUp} finder={finder} />
+    <View>
+      <ListRow title="Add a song" icon={Plus} onPress={() => router.push('/songs/add')} />
       {error ? (
         <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.amberText }]}>
           {error}
@@ -142,15 +140,17 @@ export function SongsLibrary() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {songs === null && !error ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.indigo} accessibilityLabel="Loading" />
-        </View>
+        <LoadingView />
+      ) : none && !error ? (
+        <NoSongs onAddAlbums={toAdd > 0 ? () => setStarterOpen(true) : undefined} onAddSong={() => router.push('/songs/add')} />
       ) : (
         <SongSections
           songs={songs ?? []}
           idOf={(song) => song.id}
           header={header}
-          empty={none ? <Text style={[styles.empty, { color: colors.textSecondary }]}>No songs yet</Text> : undefined}
+          searchFirst
+          action={toAdd > 0 ? { label: 'Add albums', accessibilityLabel: `Add albums, ${toAdd} not added`, onPress: () => setStarterOpen(true) } : undefined}
+          tools={<FindTranslations songs={toLookUp} finder={finder} />}
           renderSong={(song, place) => (
             <SongRow
               song={song}
@@ -167,7 +167,7 @@ export function SongsLibrary() {
 
       <BottomSheet
         visible={sheetOpen}
-        title={mode === 'remove' ? 'Remove song' : mode === 'translation' ? 'Translation' : (menuSong?.title ?? 'Song')}
+        title={mode === 'remove' ? 'Remove song' : mode === 'translation' ? 'Translation' : 'Song'}
         onClose={closeSheet}
         onDismiss={() => {
           const next = afterClose.current;
@@ -177,10 +177,13 @@ export function SongsLibrary() {
       >
         {menuSong && mode === 'menu' ? (
           <View style={styles.sheetBody}>
-            <SheetRow icon={Gamepad2} label="Gap game" onPress={() => playGaps(menuSong)} />
-            <SheetRow icon={Link} label="Video link" onPress={() => editVideo(menuSong)} />
-            <SheetRow icon={Languages} label="Translation" onPress={() => setMode('translation')} />
-            <SheetRow icon={Trash} label="Remove song" onPress={() => setMode('remove')} />
+            <SongName song={menuSong} />
+            <View>
+              <ListRow title="Gap game" icon={Gamepad2} onPress={() => playGaps(menuSong)} />
+              <ListRow title="Video link" icon={Link} onPress={() => editVideo(menuSong)} />
+              <ListRow title="Translation" icon={Languages} onPress={() => setMode('translation')} />
+              <ListRow title="Remove song" icon={Trash} onPress={() => setMode('remove')} chevron={false} last />
+            </View>
           </View>
         ) : null}
         {menuSong && mode === 'translation' ? (
@@ -192,6 +195,7 @@ export function SongsLibrary() {
         ) : null}
         {menuSong && mode === 'remove' ? (
           <View style={styles.sheetBody}>
+            <SongName song={menuSong} />
             <Text style={[styles.sheetNote, { color: colors.text }]}>Its list and saved lines stay.</Text>
             <View style={styles.sheetButtons}>
               <FilledButton label="Cancel" variant="outline" onPress={closeSheet} style={styles.sheetButton} />
@@ -246,56 +250,44 @@ function SongRow({
   ].filter((fact): fact is string => fact !== null);
   const label = [song.title, song.artist, ...facts.map((f) => (f === 'EN' ? (machine ? 'English machine translation' : 'English translation') : f))].filter(Boolean).join(', ');
   return (
-    <View style={[styles.row, { borderBottomColor: colors.border }]}>
-      <Pressable
-        onPress={onPlay}
-        onLongPress={onMenu}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityHint="Plays this song’s reels"
-        style={({ pressed }) => [styles.rowMain, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-      >
-        <SongLead n={place.n} videoId={song.videoId} colors={colors} />
-        <View style={styles.rowText}>
-          <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>
-            {song.title}
-          </Text>
-          {song.artist && !place.underHeader ? (
-            <Text style={[styles.detail, { color: colors.textSecondary }]} numberOfLines={1}>
-              {song.artist}
-            </Text>
-          ) : null}
-          {facts.length > 0 ? (
-            <Text style={[styles.detail, styles.numbers, { color: colors.textSecondary }]}>
-              {facts.join(' · ')}
-              {translated && machine ? <Text style={{ color: colors.amberText }}> ✦</Text> : null}
-            </Text>
-          ) : null}
-        </View>
-      </Pressable>
-      <Pressable
-        onPress={onMenu}
-        accessibilityRole="button"
-        accessibilityLabel={`${song.title} menu`}
-        style={({ pressed }) => [styles.menuButton, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-      >
-        <Ellipsis color={colors.textSecondary} size={IconSize.md} />
-      </Pressable>
-    </View>
+    <ListRow
+      title={song.title}
+      titleNode={
+        <>
+          <Text style={[styles.title, { color: colors.text }]}>{song.title}</Text>
+          {song.artist && !place.underHeader ? <Text style={[styles.detail, { color: colors.textSecondary }]}>{song.artist}</Text> : null}
+        </>
+      }
+      detail={facts.join(' · ')}
+      detailSuffix={translated && machine ? <Text style={{ color: colors.amberText }}> ✦</Text> : null}
+      leading={<SongLead n={place.n} videoId={song.videoId} colors={colors} />}
+      onPress={onPlay}
+      onLongPress={onMenu}
+      chevron={false}
+      accessibilityLabel={label}
+      accessibilityHint="Plays this song’s reels"
+      accessory={
+        <Pressable
+          onPress={onMenu}
+          accessibilityRole="button"
+          accessibilityLabel={`${song.title} menu`}
+          style={({ pressed }) => [styles.menuButton, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+        >
+          <Ellipsis color={colors.textSecondary} size={IconSize.md} />
+        </Pressable>
+      }
+    />
   );
 }
 
-function SheetRow({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+/** Which song a sheet is about, in full. */
+function SongName({ song }: { song: Song }) {
   const { colors } = useTheme();
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.sheetRow, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-    >
-      <Icon color={colors.textSecondary} size={IconSize.md} />
-      <Text style={[styles.sheetRowLabel, { color: colors.text }]}>{label}</Text>
-    </Pressable>
+    <View>
+      <Text style={[styles.title, { color: colors.text }]}>{song.title}</Text>
+      {song.artist ? <Text style={[styles.detail, { color: colors.textSecondary }]}>{song.artist}</Text> : null}
+    </View>
   );
 }
 
@@ -303,57 +295,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  header: {
-    gap: Spacing.sm,
-    paddingTop: Spacing.sm,
-  },
   note: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
-  },
-  empty: {
-    paddingVertical: Spacing.lg,
-    textAlign: 'center',
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    // two targets side by side: 8 apart
-    gap: Spacing.sm,
+    ...TextStyles.rowDetail,
     paddingVertical: Spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rowMain: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
   },
   title: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.rowTitle,
   },
   detail: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    lineHeight: 18,
-  },
-  numbers: {
-    fontVariant: ['tabular-nums'],
+    ...TextStyles.rowDetail,
   },
   menuButton: {
     width: 44,
@@ -364,22 +314,10 @@ const styles = StyleSheet.create({
   sheetBody: {
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.md,
-  },
-  sheetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    minHeight: 44,
-  },
-  sheetRowLabel: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.lg,
+    paddingBottom: Spacing.sm,
   },
   sheetNote: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
   },
   sheetButtons: {
     flexDirection: 'row',

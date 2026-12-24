@@ -1,10 +1,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AlbumCover } from '@/components/songs/AlbumCover';
-import { Fonts, MaxScale, Type, type ThemeColors } from '@/constants/theme';
+import { Fonts, MaxScale, TextStyles, type ThemeColors } from '@/constants/theme';
 
 /** The covers and the numbers of a song list stand in one column this wide. */
-export const LEAD_WIDTH = 48;
+export const LEAD_WIDTH = 55;
 
 /** What a song's row starts with: its number on the album, under the album's cover; the video's picture for a song of no known album. */
 export function SongLead({ n, videoId, colors }: { n: number | null; videoId: string | null; colors: ThemeColors }) {
@@ -24,8 +24,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   number: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.md,
+    ...TextStyles.rowDetail,
+    fontFamily: Fonts.kanji,
     fontVariant: ['tabular-nums'],
   },
 });

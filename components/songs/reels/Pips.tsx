@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   label: {
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.latin,
     fontSize: Type.xs,
     color: R.textSecondary,
   },
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     height: 9,
     borderRadius: 5,
     borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.6)',
+    borderColor: R.textSecondary,
   },
   on: {
     backgroundColor: R.sageText,

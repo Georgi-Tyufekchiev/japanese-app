@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
-import { SquishPressable } from '@/components/Motion';
-import { Fonts, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { FilledButton } from '@/components/FilledButton';
+import { SegmentedControl } from '@/components/SegmentedControl';
+import { Fonts, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { lineAt, type TimedLine } from '@/utils/reelsFeed';
 import { formatOffset, nudgeOffsetMs, offsetForLineNow, TIMING_STEP_MS } from '@/utils/reelsPlay';
 import { editOffset, lyricAt, offsetAt, type SongOffset, type TimingScope } from '@/utils/songTiming';
 
-import { R, Tint } from './palette';
+import { R } from './palette';
 import { Sheet } from './Sheet';
 
 const ROW = 44;
@@ -17,9 +18,9 @@ const FOLLOW_MS = 200;
 /** After the learner scrolls, the list stays where they put it for this long. */
 const SCROLL_REST_MS = 4000;
 
-const SCOPES: readonly { scope: TimingScope; label: string }[] = [
-  { scope: 'song', label: 'Whole song' },
-  { scope: 'here', label: 'From this line' },
+const SCOPES: readonly { key: TimingScope; label: string }[] = [
+  { key: 'song', label: 'Whole song' },
+  { key: 'here', label: 'From this line' },
 ];
 
 interface TimingSheetProps {
@@ -124,49 +125,23 @@ function TimingBody({ lines, startLine, offset, isSet, videoNow, onChange, onRes
           );
         })}
       </ScrollView>
-      <View style={styles.scopes} accessibilityRole="radiogroup">
-        {SCOPES.map(({ scope: value, label }) => (
-          <Pressable
-            key={value}
-            onPress={() => setScope(value)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: scope === value }}
-            accessibilityLabel={label}
-            style={({ pressed }) => [styles.scope, scope === value && styles.scopeOn, pressed && styles.pressed]}
-          >
-            <Text style={[styles.scopeLabel, scope === value && styles.scopeLabelOn]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <SegmentedControl segments={SCOPES} selected={scope} onSelect={setScope} accessibilityLabel="Change" style={styles.scopes} />
       <View style={styles.row}>
-        <Pressable onPress={() => nudge(-TIMING_STEP_MS)} accessibilityRole="button" accessibilityLabel="Earlier by half a second" style={({ pressed }) => [styles.step, pressed && styles.pressed]}>
-          <Text style={styles.stepLabel}>−0.5 s</Text>
-        </Pressable>
+        <FilledButton label="−0.5 s" variant="outline" accessibilityLabel="Earlier by half a second" onPress={() => nudge(-TIMING_STEP_MS)} style={styles.step} />
         <Text style={styles.offset} accessibilityLabel={`Timing ${formatOffset(offsetMs)}`}>
           {formatOffset(offsetMs)}
         </Text>
-        <Pressable onPress={() => nudge(TIMING_STEP_MS)} accessibilityRole="button" accessibilityLabel="Later by half a second" style={({ pressed }) => [styles.step, pressed && styles.pressed]}>
-          <Text style={styles.stepLabel}>+0.5 s</Text>
-        </Pressable>
+        <FilledButton label="+0.5 s" variant="outline" accessibilityLabel="Later by half a second" onPress={() => nudge(TIMING_STEP_MS)} style={styles.step} />
       </View>
-      {onConfirm ? (
-        <SquishPressable onPress={onConfirm} accessibilityRole="button" style={styles.confirm}>
-          <Text style={styles.stepLabel}>Timing is right</Text>
-        </SquishPressable>
-      ) : null}
-      {isSet ? (
-        <Pressable onPress={onReset} accessibilityRole="button" style={({ pressed }) => [styles.reset, pressed && styles.pressed]}>
-          <Text style={styles.resetLabel}>Reset timing</Text>
-        </Pressable>
-      ) : null}
+      {onConfirm ? <FilledButton label="Timing is right" onPress={onConfirm} style={styles.confirm} /> : null}
+      {isSet ? <FilledButton label="Reset timing" variant="plain" onPress={onReset} /> : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
   heading: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
+    ...TextStyles.meta,
     color: R.textSecondary,
     marginBottom: Spacing.xs,
   },
@@ -183,42 +158,19 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
   },
   lineLit: {
-    backgroundColor: Tint.picked,
+    backgroundColor: R.indigoSoft,
   },
   lineText: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    fontFamily: Fonts.kanji,
+    fontSize: Type.body,
     color: R.textSecondary,
   },
   lineTextLit: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.kanjiBold,
     color: R.text,
   },
   scopes: {
-    flexDirection: 'row',
-    marginTop: Spacing.md,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: R.border,
-  },
-  scope: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-  },
-  scopeOn: {
-    backgroundColor: Tint.picked,
-  },
-  scopeLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    color: R.textSecondary,
-  },
-  scopeLabelOn: {
-    fontFamily: Fonts.uiBold,
-    color: R.text,
+    marginTop: Spacing.sm,
   },
   row: {
     flexDirection: 'row',
@@ -228,47 +180,19 @@ const styles = StyleSheet.create({
   offset: {
     flex: 1,
     textAlign: 'center',
-    fontFamily: Fonts.uiBold,
+    ...TextStyles.sectionTitle,
     fontSize: Type.lg,
     color: R.text,
     fontVariant: ['tabular-nums'],
   },
   step: {
     flex: 1,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: R.border,
-  },
-  stepLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.text,
   },
   confirm: {
     marginTop: Spacing.sm,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: R.border,
-  },
-  reset: {
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  resetLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    color: R.textSecondary,
   },
   none: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
+    ...TextStyles.body,
     color: R.textSecondary,
     paddingVertical: Spacing.md,
   },

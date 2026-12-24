@@ -50,17 +50,18 @@ const styles = StyleSheet.create({
     minHeight: 44,
     maxWidth: '100%',
     paddingHorizontal: Spacing.md,
-    borderRadius: Radius.pill,
+    borderRadius: Radius.md,
     backgroundColor: Scrim.glass,
   },
   text: {
     flexShrink: 1,
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.sm,
+    fontFamily: Fonts.latin,
+    fontWeight: '600',
+    fontSize: Type.note,
     color: R.amberText,
   },
   meaning: {
-    fontFamily: Fonts.ui,
+    fontWeight: '400',
     color: R.text,
   },
 });

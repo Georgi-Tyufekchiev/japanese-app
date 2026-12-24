@@ -2,7 +2,7 @@ import { BookMarked, Captions, ListPlus, ListTree, RotateCcw, type LucideIcon } 
 import { useEffect, useRef, useState, type ElementRef, type Ref } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
 
 import { R, TEXT_SHADOW } from './palette';
 import { SHARED } from './shared';
@@ -41,7 +41,8 @@ function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, re
       Animated.timing(scale, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
     ]).start();
   }, [bumpKey, reduceMotion, scale]);
-  const color = tint ?? (active ? R.amberText : R.text);
+  // Indigo is the one "on"; the other buttons are plain light icons over the picture.
+  const color = tint ?? (active ? R.indigoText : R.text);
   return (
     <Pressable
       ref={buttonRef}
@@ -170,7 +171,8 @@ const styles = StyleSheet.create({
     opacity: 0.4,
   },
   label: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.latin,
+    fontWeight: '600',
     fontSize: Type.xs,
     // room for the tails of y, p and g
     lineHeight: 16,
@@ -183,16 +185,17 @@ const styles = StyleSheet.create({
     minWidth: 18,
     height: 18,
     paddingHorizontal: Spacing.xs,
-    borderRadius: 9,
+    borderRadius: Radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: R.sageFill,
   },
   badgeText: {
-    fontFamily: Fonts.uiBold,
+    fontFamily: Fonts.latin,
+    fontWeight: '600',
     fontSize: Type.xs,
     lineHeight: 16,
     fontVariant: ['tabular-nums'],
-    color: R.onSolid,
+    color: R.onAccent,
   },
 });
