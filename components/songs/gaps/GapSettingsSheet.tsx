@@ -1,15 +1,17 @@
-import { ChevronRight, Minus, Plus } from 'lucide-react-native';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
+import { ScrollView, StyleSheet, Switch } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { BottomSheet } from '@/components/BottomSheet';
 import { Sheet } from '@/components/songs/reels/Sheet';
-
-import { R } from './palette';
+import { SettingRow } from '@/components/SettingRow';
+import { Stepper } from '@/components/Stepper';
+import { IconSize, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/useTheme';
 
 /** The volume steps by this much (YouTube's own range is 0-100). */
 export const VOLUME_STEP = 10;
 
-interface SettingsSheetProps {
+interface SettingsProps {
   wait: boolean;
   furigana: boolean;
   sound: boolean;
@@ -24,119 +26,68 @@ interface SettingsSheetProps {
   /** Every word that can be is a gap, not one a line; left out while playing (a round keeps its gaps). */
   moreGaps?: boolean;
   onMoreGaps?: (on: boolean) => void;
+}
+
+interface SettingsSheetProps extends SettingsProps {
   onClose: () => void;
+  /** The start screen's sheet, in the phone's appearance. Left out over the player: a dark sheet drawn in the screen. */
+  themed?: { visible: boolean };
   bottomInset: number;
   reduceMotion: boolean;
 }
 
-function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: (on: boolean) => void }) {
+/** The rows: inside the sheet, so they take its colours. */
+function Rows({ wait, furigana, sound, volume, onWait, onFurigana, onSound, onVolume, onTiming, moreGaps = false, onMoreGaps }: SettingsProps) {
+  const { colors } = useTheme();
+  const toggle = (name: string, value: boolean, onChange: (on: boolean) => void) => (
+    <SettingRow name={name} divider>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.indigo, false: colors.border }} accessibilityLabel={name} />
+    </SettingRow>
+  );
   return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: R.sageFill, false: R.border }}
-        accessibilityLabel={label}
-      />
-    </View>
+    <>
+      {toggle('Wait for me', wait, onWait)}
+      {onMoreGaps ? toggle('More gaps', moreGaps, onMoreGaps) : null}
+      {toggle('Furigana', furigana, onFurigana)}
+      {toggle('Sound effects', sound, onSound)}
+      {volume !== null ? (
+        <SettingRow name="Video volume" divider>
+          <Stepper value={volume} min={0} max={100} step={VOLUME_STEP} onChange={onVolume} label="volume" />
+        </SettingRow>
+      ) : null}
+      {onTiming ? (
+        <SettingRow name="Timing" onPress={onTiming}>
+          <ChevronRight size={IconSize.sm} color={colors.textSecondary} />
+        </SettingRow>
+      ) : null}
+    </>
   );
 }
 
 /** The gap game's settings: Wait for me, More gaps, Furigana, Sound effects, Video volume, Timing. */
-export function GapSettingsSheet({ wait, furigana, sound, volume, onWait, onFurigana, onSound, onVolume, onTiming, moreGaps = false, onMoreGaps, onClose, bottomInset, reduceMotion }: SettingsSheetProps) {
-  return (
+export function GapSettingsSheet({ themed, onClose, bottomInset, reduceMotion, ...rows }: SettingsSheetProps) {
+  const list = (
+    <ScrollView style={styles.rows} contentContainerStyle={themed ? styles.inset : undefined} showsVerticalScrollIndicator={false}>
+      <Rows {...rows} />
+    </ScrollView>
+  );
+  return themed ? (
+    <BottomSheet visible={themed.visible} title="Settings" onClose={onClose}>
+      {list}
+    </BottomSheet>
+  ) : (
     <Sheet title="Settings" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion}>
-      <ScrollView style={styles.rows} showsVerticalScrollIndicator={false}>
-        <SwitchRow label="Wait for me" value={wait} onChange={onWait} />
-        {onMoreGaps ? <SwitchRow label="More gaps" value={moreGaps} onChange={onMoreGaps} /> : null}
-        <SwitchRow label="Furigana" value={furigana} onChange={onFurigana} />
-        <SwitchRow label="Sound effects" value={sound} onChange={onSound} />
-        {volume !== null ? (
-          <View style={styles.row}>
-            <Text style={styles.label}>Video volume</Text>
-            <View style={styles.stepper}>
-              <Pressable
-                onPress={() => onVolume(Math.max(0, volume - VOLUME_STEP))}
-                disabled={volume <= 0}
-                accessibilityRole="button"
-                accessibilityLabel="Volume down"
-                style={({ pressed }) => [styles.step, volume <= 0 && styles.off, pressed && styles.pressed]}
-              >
-                <Minus size={IconSize.md} color={R.text} strokeWidth={2} />
-              </Pressable>
-              <Text style={styles.value} accessibilityLabel={`Volume ${volume}`}>
-                {volume}
-              </Text>
-              <Pressable
-                onPress={() => onVolume(Math.min(100, volume + VOLUME_STEP))}
-                disabled={volume >= 100}
-                accessibilityRole="button"
-                accessibilityLabel="Volume up"
-                style={({ pressed }) => [styles.step, volume >= 100 && styles.off, pressed && styles.pressed]}
-              >
-                <Plus size={IconSize.md} color={R.text} strokeWidth={2} />
-              </Pressable>
-            </View>
-          </View>
-        ) : null}
-        {onTiming ? (
-          <Pressable onPress={onTiming} accessibilityRole="button" style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-            <Text style={styles.label}>Timing</Text>
-            <ChevronRight size={IconSize.md} color={R.textSecondary} />
-          </Pressable>
-        ) : null}
-      </ScrollView>
+      {list}
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 52,
-    gap: Spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: R.border,
-  },
   rows: {
     flexShrink: 1,
   },
-  label: {
-    flexShrink: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.lg,
-    color: R.text,
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  step: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: R.border,
-    backgroundColor: R.surface,
-  },
-  value: {
-    minWidth: 36,
-    textAlign: 'center',
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    color: R.text,
-    fontVariant: ['tabular-nums'],
-  },
-  off: {
-    opacity: 0.35,
-  },
-  pressed: {
-    opacity: PRESSED_OPACITY,
+  // the player's sheet has its own margins
+  inset: {
+    paddingHorizontal: Spacing.md,
   },
 });

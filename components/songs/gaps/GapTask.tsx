@@ -2,11 +2,11 @@ import { Check, X } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import type { LineTask } from '@/utils/gapTasks';
 import type { SongPiece } from '@/utils/reelsFeed';
 
-import { Game, R } from './palette';
+import { R } from './palette';
 import { Ruby, rubyParts } from './Ruby';
 
 /** The tile tapped last, when it was not the next one: it shakes once per `n`. */
@@ -92,7 +92,7 @@ export function TaskPanel({ task, pieces, wrong, reduceMotion, onTile, onSense }
             accessibilityState={{ disabled: done }}
             style={({ pressed }) => [styles.meaning, right && styles.right, missed && styles.wrong, done && !right && !missed && styles.dim, pressed && styles.pressed]}
           >
-            <Text style={styles.meaningText} numberOfLines={3} maxFontSizeMultiplier={1.3}>
+            <Text style={styles.meaningText}>
               {text}
             </Text>
             {right ? <Check size={IconSize.sm} color={R.text} strokeWidth={2} /> : missed ? <X size={IconSize.sm} color={R.text} strokeWidth={2} /> : null}
@@ -119,8 +119,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Game.choiceBorder,
-    backgroundColor: Game.choice,
+    borderColor: R.textSecondary,
+    backgroundColor: R.surface,
   },
   used: {
     opacity: 0.15,
@@ -139,28 +139,28 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    borderRadius: Radius.lg,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Game.choiceBorder,
-    backgroundColor: Game.choice,
+    borderColor: R.textSecondary,
+    backgroundColor: R.surface,
   },
   meaningText: {
+    ...TextStyles.body,
     flex: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
     color: R.text,
   },
   right: {
-    backgroundColor: Game.right,
+    borderWidth: 2,
     borderColor: R.sage,
+    backgroundColor: R.sageSoft,
   },
   wrong: {
-    backgroundColor: Game.wrong,
+    borderWidth: 2,
     borderColor: R.vermilion,
+    backgroundColor: R.vermilionSoft,
   },
   dim: {
-    opacity: 0.35,
+    opacity: 0.45,
   },
   pressed: {
     opacity: PRESSED_OPACITY,

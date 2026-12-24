@@ -3,7 +3,7 @@ import { Animated, Easing, Image, StyleSheet, View } from 'react-native';
 
 import { posterFrame, posterUrl } from '@/utils/reelsView';
 
-import { Game } from './palette';
+import { Game, R } from './palette';
 
 const FADE_MS = 180;
 
@@ -44,7 +44,7 @@ export function VideoCover({ videoId, width, height, shown, reduceMotion }: { vi
 
 const styles = StyleSheet.create({
   cover: {
-    backgroundColor: '#000', // behind the picture while it loads
+    backgroundColor: R.background, // behind the picture while it loads
     overflow: 'hidden',
   },
   dim: {

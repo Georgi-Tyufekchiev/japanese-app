@@ -1,13 +1,13 @@
 import { Check, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import type { Choice } from '@/utils/gapGame';
 import { shortGlossMax } from '@/utils/gapGame';
 import { asSung } from '@/utils/lineBreakdown';
 import type { SongPiece } from '@/utils/reelsFeed';
 
-import { CHOICE_HEIGHT, Game, R } from './palette';
+import { CHOICE_HEIGHT, CHOICE_MIN, R } from './palette';
 import { Ruby, rubyParts } from './Ruby';
 
 /** The buttons showing right / wrong for a moment after an answer. */
@@ -22,13 +22,15 @@ interface ChoicesProps {
   choices: readonly Choice[];
   reveal: Reveal | null;
   onPick: (n: number) => void;
+  /** A short screen: lower buttons. */
+  short?: boolean;
 }
 
-const SIZE = Type.lg + 4;
+const SIZE = Type.xl;
 const SIZE_LONG = Type.lg;
 
 /** The four choices, 2 x 2 (the word, always with its furigana). After an answer the same buttons show right and wrong. */
-export function Choices({ choices, reveal, onPick }: ChoicesProps) {
+export function Choices({ choices, reveal, onPick, short = false }: ChoicesProps) {
   return (
     <View style={styles.grid}>
       {choices.map((choice, n) => {
@@ -45,9 +47,9 @@ export function Choices({ choices, reveal, onPick }: ChoicesProps) {
             accessibilityState={{ disabled: !!reveal }}
             style={({ pressed }) => [
               styles.choice,
-              state === 'right' && styles.right,
+              short && styles.short,
+              (state === 'right' || state === 'lit') && styles.right,
               state === 'wrong' && styles.wrong,
-              state === 'lit' && styles.lit,
               state === 'dim' && styles.dim,
               pressed && styles.pressed,
             ]}
@@ -70,7 +72,7 @@ export function Choices({ choices, reveal, onPick }: ChoicesProps) {
 export function LineCard({ line, ok, onDismiss }: { line: string; ok: boolean; onDismiss: () => void }) {
   return (
     <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel={line} accessibilityHint="Closes the line" style={[styles.card, ok ? styles.cardOk : styles.cardMiss]}>
-      <Text style={styles.lineAlone} maxFontSizeMultiplier={1.3}>
+      <Text style={styles.lineAlone}>
         {line}
       </Text>
     </Pressable>
@@ -100,21 +102,11 @@ export function WordCard({ piece, ok, retry, line = null, onDismiss, onCopy }: W
       accessibilityHint="Closes the word"
       style={[styles.card, ok ? styles.cardOk : styles.cardMiss]}
     >
+      {/* the word first, its English under it on the same edge; the reading stands over the kanji */}
       <Ruby parts={rubyParts(piece)} size={Type.xxl} readings />
-      <View style={styles.meta}>
-        {piece.reading ? <Text style={styles.reading}>{piece.reading}</Text> : null}
-        {gloss ? (
-          <Text style={styles.gloss} numberOfLines={2}>
-            {gloss}
-          </Text>
-        ) : null}
-        {line ? (
-          <Text style={styles.line} numberOfLines={2} maxFontSizeMultiplier={1.3}>
-            {line}
-          </Text>
-        ) : null}
-        {retry ? <Text style={styles.tag}>Back again</Text> : null}
-      </View>
+      {gloss ? <Text style={styles.gloss}>{gloss}</Text> : null}
+      {line ? <Text style={styles.line}>{line}</Text> : null}
+      {retry ? <Text style={styles.tag}>Back again</Text> : null}
     </Pressable>
   );
 }
@@ -122,8 +114,8 @@ export function WordCard({ piece, ok, retry, line = null, onDismiss, onCopy }: W
 const styles = StyleSheet.create({
   mark: {
     position: 'absolute',
-    top: Spacing.sm,
-    right: Spacing.sm,
+    top: Spacing.xs,
+    right: Spacing.xs,
   },
   grid: {
     flexDirection: 'row',
@@ -133,44 +125,43 @@ const styles = StyleSheet.create({
   choice: {
     flexBasis: '47%',
     flexGrow: 1,
-    minHeight: CHOICE_HEIGHT + 8,
+    minHeight: CHOICE_MIN,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: Spacing.xs,
-    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: Game.choiceBorder,
-    backgroundColor: Game.choice,
+    borderColor: R.textSecondary,
+    backgroundColor: R.surface,
+  },
+  short: {
+    minHeight: CHOICE_HEIGHT,
   },
   right: {
-    backgroundColor: Game.right,
+    borderWidth: 2,
     borderColor: R.sage,
+    backgroundColor: R.sageSoft,
   },
   wrong: {
-    backgroundColor: Game.wrong,
+    borderWidth: 2,
     borderColor: R.vermilion,
-  },
-  lit: {
-    backgroundColor: Game.lit,
-    borderColor: R.sage,
+    backgroundColor: R.vermilionSoft,
   },
   dim: {
-    opacity: 0.35,
+    opacity: 0.45,
   },
   pressed: {
     opacity: PRESSED_OPACITY,
   },
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'center',
-    gap: Spacing.md,
-    minHeight: CHOICE_HEIGHT + 8,
+    minHeight: CHOICE_MIN,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    backgroundColor: Game.choice,
+    borderRadius: Radius.md,
+    borderWidth: 2,
+    backgroundColor: R.surface,
   },
   cardOk: {
     borderColor: R.sage,
@@ -178,36 +169,22 @@ const styles = StyleSheet.create({
   cardMiss: {
     borderColor: R.vermilion,
   },
-  meta: {
-    flexShrink: 1,
-    gap: 2,
-  },
-  reading: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    color: R.textSecondary,
-  },
   gloss: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
+    ...TextStyles.body,
     color: R.text,
   },
   line: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
+    ...TextStyles.rowDetail,
     color: R.textSecondary,
   },
   lineAlone: {
-    flexShrink: 1,
-    textAlign: 'center',
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    lineHeight: 21,
+    ...TextStyles.body,
+    alignSelf: 'stretch',
     color: R.text,
   },
   tag: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xs,
+    ...TextStyles.meta,
+    fontWeight: '600',
     color: R.amberText,
   },
 });

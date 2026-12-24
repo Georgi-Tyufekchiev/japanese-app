@@ -1,25 +1,22 @@
-export { R, Scrim, Tint, TEXT_SHADOW, LYRIC_SHADOW, CHOICE_HEIGHT } from '@/components/songs/reels/palette';
+import { withAlpha } from '@/constants/theme';
+import { CHOICE_HEIGHT, R } from '@/components/songs/reels/palette';
 
-/** The gap game's own tints (the Reels palette's accents at the strengths the prototype used on its dark stage). */
+export { CHOICE_HEIGHT, R };
+export { Scrim } from '@/components/songs/reels/palette';
+
+/** A choice of the game is at least this tall, and four of them (2 x 2) keep this much room between turns. */
+export const CHOICE_MIN = CHOICE_HEIGHT + 8;
+
+/** The gap game's own tints of the phone palette: the blanks in a line, and the veil over the video. */
 export const Game = {
-  /** the stage behind the lyrics */
-  stage: 'rgba(255,255,255,0.05)',
-  stageBorder: 'rgba(255,255,255,0.14)',
-  /** a choice at rest, and its border */
-  choice: 'rgba(255,255,255,0.08)',
-  choiceBorder: 'rgba(255,255,255,0.22)',
-  right: 'rgba(61,214,140,0.38)',
-  lit: 'rgba(61,214,140,0.24)',
-  wrong: 'rgba(255,90,96,0.3)',
-  missSlot: 'rgba(255,90,96,0.14)',
-  /** an open gap, and the active one */
-  slot: 'rgba(255,255,255,0.1)',
-  slotActive: 'rgba(255,255,255,0.24)',
-  slotBar: 'rgba(157,176,255,0.18)',
+  /** an open gap, the active one, and one in a line still hidden */
+  slot: withAlpha(R.text, 0.1),
+  slotActive: R.indigoSoft,
+  slotBar: withAlpha(R.indigo, 0.18),
   /** Listen: the soft bars standing for hidden words */
-  soft: 'rgba(255,255,255,0.22)',
+  soft: withAlpha(R.text, 0.22),
   /** the sage flash over a line cleared without a miss */
-  clear: 'rgba(61,214,140,0.25)',
-  /** the countdown / paused veil over the video */
-  veil: 'rgba(10,8,22,0.55)',
+  clear: R.sageSoft,
+  /** the countdown veil and the cover's dim over the video */
+  veil: withAlpha(R.background, 0.55),
 } as const;

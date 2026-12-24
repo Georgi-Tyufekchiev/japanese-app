@@ -84,7 +84,7 @@ export function GapVideo({
 
 const styles = StyleSheet.create({
   video: {
-    backgroundColor: '#000', // the video's own black while it loads
+    backgroundColor: R.background,
     overflow: 'hidden',
   },
   veil: {
@@ -94,8 +94,8 @@ const styles = StyleSheet.create({
     backgroundColor: Game.veil,
   },
   countdown: {
-    fontFamily: Fonts.uiBold,
-    fontSize: 96,
+    fontFamily: Fonts.kanji,
+    fontSize: 96, // countdown numeral
     color: R.text,
   },
   videoAway: {

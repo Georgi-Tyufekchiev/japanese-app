@@ -1,9 +1,12 @@
 import { Check, X } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
-import { SquishPressable } from '@/components/Motion';
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Stamp } from '@/components/Celebrate';
+import { FilledButton } from '@/components/FilledButton';
+import { ListRow } from '@/components/ListRow';
+import { SectionTitle } from '@/components/SectionTitle';
+import { IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
 import { copyText } from '@/components/songs/reels/copy';
 import { getSongSaveTo } from '@/services/db/deviceState';
 import { myWordIdsAmong } from '@/services/db/myWords';
@@ -15,7 +18,7 @@ import { knowledgeOf, type WordKnowledge } from '@/utils/reelsFeed';
 
 import { CountUp } from './GapFx';
 import { GapReview } from './GapReview';
-import { Game, R } from './palette';
+import { R } from './palette';
 import { Ruby, rubyParts } from './Ruby';
 
 type Knowledge = ReadonlyMap<number, WordKnowledge>;
@@ -43,12 +46,12 @@ interface EndProps {
 
 /** Under this height the stamp is left out, so the numbers stay in sight (the prototype's short-screen rule). */
 const SHORT_SCREEN = 720;
-const SEAL_SIZE = 100;
-const STAMP_DELAY_MS = 200;
-const STAMP_MS = 320;
 const SHARE_MS = 900;
 
-/** The review (phase 'review'), then the end screen (phase 'ended'). */
+/**
+ * The review (phase 'review'), then the end screen (phase 'ended'), laid out as a drill's end (`DrillSummary`): the
+ * stamp, the score, the round's words as rows, and the next step at the foot (Retry my misses first when there is one).
+ */
 export function GapEnd(props: EndProps) {
   if (props.round.phase === 'review') return <GapReview round={props.round} onStep={props.onStep} translation={props.translation ?? null} />;
   if (props.round.phase === 'ended' && props.round.end) return <EndScreen {...props} />;
@@ -162,357 +165,187 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
   if (!end) return null;
   const words = end.words;
   const retry = !end.perfectRun && retryPlan(round) !== null;
-  const phrase = end.perfectRun ? 'よくできました' : 'がんばりました';
-  const half = Math.ceil(phrase.length / 2);
   const stamp = !(window.height < SHORT_SCREEN);
 
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={styles.hero}>
-        {stamp ? <Seal top={phrase.slice(0, half)} bottom={phrase.slice(half)} label={end.perfectRun ? 'Stamp: Well done' : 'Stamp: Good effort'} reduceMotion={reduceMotion} /> : null}
-      </View>
+    <View style={styles.page}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {stamp ? <Stamp phrase={end.perfectRun ? { ja: 'よくできました', en: 'Well done' } : { ja: 'がんばりました', en: 'Good effort' }} /> : null}
 
-      <View style={styles.rightRow}>
-        <Text style={styles.rightText}>{`${end.right} of ${end.asked} right`}</Text>
-        {newBest ? (
-          <View style={styles.newBest} accessible accessibilityLabel="New best">
-            <Text style={styles.newBestLabel}>New best</Text>
+        <View style={styles.result}>
+          <Text style={styles.score} accessibilityRole="header" accessibilityLabel={`${end.right} of ${end.asked} right`}>
+            {end.right}
+            <Text style={styles.of}>{` of ${end.asked} right`}</Text>
+          </Text>
+          {newBest ? <Text style={styles.newBest}>New best</Text> : null}
+          <View style={styles.share} accessible accessibilityLabel={`Readable ${end.shareBefore}% to ${share.to}%`}>
+            <Text style={styles.shareLabel}>Readable</Text>
+            <Text style={styles.shareValue}>{`${end.shareBefore}%`}</Text>
+            <Text style={styles.shareLabel} accessibilityElementsHidden>
+              {'\u2192'}
+            </Text>
+            <CountUp from={share.from} to={share.to} ms={SHARE_MS} reduceMotion={reduceMotion} style={styles.shareValue} label={`${share.to}%`} />
+          </View>
+        </View>
+
+        {words.length > 0 ? (
+          <View>
+            <View style={styles.wordsHead}>
+              <SectionTitle style={styles.wordsTitle}>Words from this song</SectionTitle>
+              <FilledButton label="Keep all" variant="plain" size="small" disabled={keepable.length === 0} onPress={() => void keep(keepable)} />
+            </View>
+            {words.map((word, n) => (
+              <WordRow
+                key={word.wordId}
+                word={word}
+                status={statusOf(word.wordId)}
+                last={n === words.length - 1}
+                onKeep={() => void keep([word])}
+                onCopy={() => void copyText(word.piece.surface, showToast)}
+              />
+            ))}
           </View>
         ) : null}
-      </View>
-
-      <View style={styles.stat} accessible accessibilityLabel={`Readable ${end.shareBefore}% to ${share.to}%`}>
-        <View style={styles.shareRow}>
-          <Text style={styles.statValue}>{`${end.shareBefore}%`}</Text>
-          <Text style={styles.arrow} accessibilityElementsHidden>
-            {' \u2192 '}
-          </Text>
-          <CountUp from={share.from} to={share.to} ms={SHARE_MS} reduceMotion={reduceMotion} style={styles.statValue} label={`${share.to}%`} />
-        </View>
-        <Text style={styles.statLabel}>Readable</Text>
-      </View>
+      </ScrollView>
 
       <View style={styles.actions}>
-        <SquishPressable onPress={onAgain} accessibilityRole="button" style={[styles.button, styles.primary]}>
-          <Text style={styles.primaryLabel}>Play again</Text>
-        </SquishPressable>
-        {retry ? (
-          <SquishPressable onPress={onRetry} accessibilityRole="button" style={styles.button}>
-            <Text style={styles.label}>Retry my misses</Text>
-          </SquishPressable>
-        ) : null}
-        <Pressable onPress={onBack} accessibilityRole="button" style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-          <Text style={styles.linkLabel}>Back to songs</Text>
-        </Pressable>
-      </View>
-
-      {words.length > 0 ? (
-        <View style={styles.words}>
-          <View style={styles.wordsHead}>
-            <Text style={styles.wordsTitle} accessibilityRole="header">
-              Words from this song
-            </Text>
-            <SquishPressable
-              onPress={() => void keep(keepable)}
-              disabled={keepable.length === 0}
-              accessibilityRole="button"
-              accessibilityLabel="Keep all"
-              accessibilityState={{ disabled: keepable.length === 0 }}
-              style={[styles.small, keepable.length === 0 && styles.off]}
-            >
-              <Text style={styles.smallLabel}>Keep all</Text>
-            </SquishPressable>
-          </View>
-          {words.map((word) => (
-            <WordRow key={word.wordId} word={word} status={statusOf(word.wordId)} onKeep={() => void keep([word])} onCopy={() => void copyText(word.piece.surface, showToast)} />
-          ))}
-        </View>
-      ) : null}
-    </ScrollView>
-  );
-}
-
-/** The round red stamp: it lands (a quick scale and fade), or just stands there with Reduce Motion. */
-function Seal({ top, bottom, label, reduceMotion }: { top: string; bottom: string; label: string; reduceMotion: boolean }) {
-  const [t] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
-  useEffect(() => {
-    if (reduceMotion) {
-      t.setValue(1);
-      return;
-    }
-    const run = Animated.timing(t, { toValue: 1, duration: STAMP_MS, delay: STAMP_DELAY_MS, easing: Easing.in(Easing.quad), useNativeDriver: true });
-    run.start();
-    return () => run.stop();
-  }, [reduceMotion, t]);
-  const motion = reduceMotion ? undefined : { opacity: t, transform: [{ rotate: '-8deg' }, { scale: t.interpolate({ inputRange: [0, 1], outputRange: [3.2, 1] }) }] };
-  return (
-    <Animated.View style={[styles.seal, !motion && styles.sealStill, motion]} accessible accessibilityRole="image" accessibilityLabel={label}>
-      <View style={styles.sealIn}>
-        <Text style={styles.sealText}>{top}</Text>
-        <Text style={styles.sealText}>{bottom}</Text>
-      </View>
-    </Animated.View>
-  );
-}
-
-function WordRow({ word, status, onKeep, onCopy }: { word: WordResult; status: WordKnowledge; onKeep: () => void; onCopy: () => void }) {
-  const piece = word.piece;
-  const gloss = shortGlossMax(asSung(piece), 40);
-  const markLabel = word.got ? 'Got it' : 'Missed';
-  return (
-    <View style={[styles.row, word.got ? styles.rowGot : styles.rowLost]}>
-      <View accessible accessibilityLabel={markLabel} style={styles.mark}>
-        {word.got ? <Check size={IconSize.sm} color={R.sageText} /> : <X size={IconSize.sm} color={R.vermilionText} />}
-      </View>
-      <Pressable onLongPress={onCopy} accessibilityHint="Hold to copy" style={styles.rowWord}>
-        <Ruby parts={rubyParts(piece)} size={Type.xl} readings />
-      </Pressable>
-      <View style={styles.rowMeta}>
-        {piece.reading ? <Text style={styles.rowReading}>{piece.reading}</Text> : null}
-        <View style={styles.rowGlossLine}>
-          {gloss ? <Text style={styles.rowGloss}>{gloss}</Text> : null}
-          {word.reviewed ? (
-            <View accessible accessibilityLabel="Right in the review">
-              <Check size={IconSize.sm} color={R.sageText} />
-            </View>
-          ) : null}
+        {retry ? <FilledButton label="Retry my misses" onPress={onRetry} /> : <FilledButton label="Play again" onPress={onAgain} />}
+        <View style={styles.links}>
+          {retry ? <FilledButton label="Play again" variant="plain" size="small" onPress={onAgain} /> : null}
+          <FilledButton label="Back to songs" variant="plain" size="small" onPress={onBack} />
         </View>
       </View>
-      {status === 'new' ? (
-        <SquishPressable onPress={onKeep} accessibilityRole="button" accessibilityLabel={`Keep ${piece.surface}`} style={styles.small}>
-          <Text style={styles.smallLabel}>Keep</Text>
-        </SquishPressable>
-      ) : (
-        <Text style={status === 'learning' ? styles.saved : styles.known} accessibilityLabel={`${piece.surface}: ${status === 'learning' ? 'Saved' : 'Known'}`}>
-          {status === 'learning' ? 'Saved' : 'Known'}
-        </Text>
-      )}
     </View>
   );
 }
 
+/** A word of the round: got or missed, the word over its English, and Keep (or what it already is). */
+function WordRow({ word, status, last, onKeep, onCopy }: { word: WordResult; status: WordKnowledge; last: boolean; onKeep: () => void; onCopy: () => void }) {
+  const piece = word.piece;
+  const gloss = shortGlossMax(asSung(piece), 40);
+  const markLabel = word.got ? 'Got it' : 'Missed';
+  const have = status === 'learning' ? 'Saved' : 'Known';
+  return (
+    <ListRow
+      title={piece.surface}
+      titleNode={
+        <View style={styles.wordText}>
+          <Ruby parts={rubyParts(piece)} size={Type.xl} readings />
+          <View style={styles.glossLine}>
+            {gloss ? <Text style={styles.gloss}>{gloss}</Text> : null}
+            {word.reviewed ? (
+              <View accessible accessibilityLabel="Right in the review">
+                <Check size={IconSize.sm} color={R.sageText} />
+              </View>
+            ) : null}
+          </View>
+        </View>
+      }
+      // a mark beside the colour
+      leading={word.got ? <Check size={IconSize.sm} color={R.sageText} /> : <X size={IconSize.sm} color={R.vermilionText} />}
+      accessory={
+        status === 'new' ? (
+          <FilledButton label="Keep" variant="outline" size="small" accessibilityLabel={`Keep ${piece.surface}`} onPress={onKeep} />
+        ) : (
+          <Text style={[styles.have, status === 'learning' && styles.saved]} accessibilityLabel={`${piece.surface}: ${have}`}>
+            {have}
+          </Text>
+        )
+      }
+      onLongPress={onCopy}
+      accessibilityHint="Hold to copy"
+      accessibilityLabel={[markLabel, piece.surface, piece.reading, gloss].filter(Boolean).join(', ')}
+      chevron={false}
+      last={last}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
+  page: {
+    flex: 1,
+  },
   scroll: {
     flex: 1,
   },
   content: {
+    gap: Spacing.lg,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
+  },
+  result: {
     alignItems: 'center',
-    gap: Spacing.sm,
-    paddingVertical: Spacing.xs,
+    gap: Spacing.xs,
   },
-  hero: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  seal: {
-    width: SEAL_SIZE,
-    height: SEAL_SIZE,
-    padding: Spacing.xs + 1, // the gap between the two borders of the stamp
-    borderWidth: 4,
-    borderColor: R.vermilion,
-    borderRadius: Radius.lg,
-  },
-  sealStill: {
-    transform: [{ rotate: '-8deg' }],
-  },
-  sealIn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: R.vermilion,
-    // Concentric: the outer 16, less its 4 border and 5 padding, is about 7: the nearest token.
-    borderRadius: Radius.sm,
-  },
-  sealText: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    lineHeight: Math.round(Type.lg * 1.3),
-    color: R.vermilionText,
-  },
-  rightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-  },
-  rightText: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xxl,
-    lineHeight: Math.round(Type.xxl * 1.3),
+  score: {
+    ...TextStyles.numeral,
     color: R.text,
-    fontVariant: ['tabular-nums'],
+  },
+  of: {
+    ...TextStyles.body,
+    fontFamily: TextStyles.numeral.fontFamily,
+    fontSize: Type.lg,
+    color: R.textSecondary,
   },
   newBest: {
-    paddingHorizontal: Spacing.sm + Spacing.xs,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.pill,
-    backgroundColor: R.amberFill,
+    ...TextStyles.sectionTitle,
+    color: R.amberText,
   },
-  newBestLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.sm,
-    color: R.onAmberFill,
-  },
-  stat: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    gap: 2,
-    paddingVertical: Spacing.sm,
-    borderRadius: Radius.md,
-    backgroundColor: Game.stage,
-  },
-  shareRow: {
+  share: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'baseline',
+    justifyContent: 'center',
+    gap: Spacing.sm,
   },
-  statValue: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.xl,
+  shareLabel: {
+    ...TextStyles.rowDetail,
+    color: R.textSecondary,
+  },
+  shareValue: {
+    ...TextStyles.sectionTitle,
     color: R.text,
     fontVariant: ['tabular-nums'],
-  },
-  statLabel: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-    color: R.textSecondary,
-  },
-  arrow: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    color: R.textSecondary,
-  },
-  actions: {
-    alignSelf: 'stretch',
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  button: {
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Game.choiceBorder,
-    backgroundColor: Game.choice,
-  },
-  primary: {
-    backgroundColor: R.indigoFill,
-    borderColor: R.indigoFill,
-  },
-  label: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    color: R.text,
-  },
-  primaryLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.lg,
-    color: R.onSolid,
-  },
-  link: {
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  linkLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.textSecondary,
-  },
-  words: {
-    alignSelf: 'stretch',
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
   },
   wordsHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.sm,
   },
   wordsTitle: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    color: R.text,
-  },
-  small: {
-    minHeight: 44,
-    minWidth: 64,
-    paddingHorizontal: Spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: Game.choiceBorder,
-    backgroundColor: Game.choice,
-  },
-  smallLabel: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.sm,
-    color: R.text,
-  },
-  off: {
-    opacity: 0.4,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingVertical: Spacing.xs,
-    paddingLeft: Spacing.sm,
-    paddingRight: Spacing.xs,
-    borderRadius: Radius.md,
-    borderLeftWidth: 4,
-    backgroundColor: Game.stage,
-  },
-  rowGot: {
-    borderLeftColor: R.sage,
-  },
-  rowLost: {
-    borderLeftColor: R.vermilion,
-  },
-  mark: {
-    width: IconSize.sm,
-    alignItems: 'center',
-  },
-  rowWord: {
-    minWidth: 56,
-  },
-  rowMeta: {
     flex: 1,
-    minWidth: 0,
   },
-  rowReading: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.xs,
-    color: R.textSecondary,
+  // on the row's left edge, not centred as a choice's word is
+  wordText: {
+    alignItems: 'flex-start',
   },
-  rowGlossLine: {
+  glossLine: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
   },
-  rowGloss: {
+  gloss: {
+    ...TextStyles.rowDetail,
     flexShrink: 1,
-    fontFamily: Fonts.ui,
-    fontSize: Type.sm,
-    color: R.text,
-  },
-  saved: {
-    minWidth: 64,
-    textAlign: 'center',
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.sm,
-    color: R.sageText,
-  },
-  known: {
-    minWidth: 64,
-    textAlign: 'center',
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.sm,
     color: R.textSecondary,
   },
-  pressed: {
-    opacity: PRESSED_OPACITY,
+  have: {
+    ...TextStyles.rowDetail,
+    minWidth: 64,
+    textAlign: 'center',
+    color: R.textSecondary,
+  },
+  saved: {
+    color: R.sageText,
+  },
+  actions: {
+    paddingTop: Spacing.ms,
+    gap: Spacing.sm,
+  },
+  links: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: Spacing.md,
   },
 });

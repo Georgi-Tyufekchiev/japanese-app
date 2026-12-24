@@ -258,8 +258,20 @@ describe('Gap game start', () => {
     expect(texts(root)).toContain('Furigana');
     expect(texts(root)).toContain('Sound effects');
     expect(texts(root)).toContain('Video volume');
-    await press(root, 'Volume up');
+    await press(root, 'Increase volume');
     expect(deviceState.setGapVolume).toHaveBeenCalledWith(30);
+  });
+
+  it('opens the settings as the phone\'s own sheet on the start, and as the dark sheet with its Close over the player', async () => {
+    const root = await mount({ embedded: { onPlay: () => undefined, onAddSongs: () => undefined } });
+    await press(root, 'Settings');
+    expect(texts(root)).toContain('Wait for me');
+    expect(find(root, 'Close')).toHaveLength(0);
+
+    const player = await mount({ songId: 1, autoPlay: true });
+    await press(player, 'Settings');
+    expect(texts(player)).toContain('Wait for me');
+    expect(find(player, 'Close').length).toBeGreaterThan(0);
   });
 });
 
@@ -338,7 +350,7 @@ describe('Gap game in text mode', () => {
     await press(root, 'Skip review');
     expect(find(root, 'Play again').length).toBe(1);
     expect(find(root, 'Back to songs').length).toBeGreaterThan(0);
-    expect(texts(root)).toContain('0 of 3 right');
+    expect(labelled(root, '0 of 3 right').length).toBe(1);
   });
 });
 
@@ -574,7 +586,7 @@ describe('Gap game with a video', () => {
     injectJavaScript.mockClear();
     await press(root, 'Settings');
     expect(calls().some((js) => js.includes('kp.pause()'))).toBe(true);
-    await press(root, 'Volume up');
+    await press(root, 'Increase volume');
     expect(calls().some((js) => js.includes('setVolume(30)'))).toBe(true);
     await press(root, 'Timing');
     expect(texts(root)).toContain('0 s');
@@ -700,7 +712,7 @@ describe('Gap game review and end', () => {
     expect(sfx.playClear).toHaveBeenCalledTimes(clears + 1); // the end
     expect(texts(root).join('')).toContain('がんばりました');
     expect(labelled(root, 'Stamp: Good effort').length).toBe(1);
-    expect(texts(root)).toContain('1 of 3 right');
+    expect(labelled(root, '1 of 3 right').length).toBe(1);
     expect(texts(root)).toContain('New best');
     expect(texts(root)).toContain('Readable');
     expect(find(root, 'Retry my misses').length).toBe(1);
@@ -754,7 +766,7 @@ describe('Gap game review and end', () => {
     expect(texts(root).join('')).toContain('よくできました');
     expect(labelled(root, 'Stamp: Well done').length).toBe(1);
     expect(find(root, 'Retry my misses').length).toBe(0);
-    expect(texts(root)).toContain('3 of 3 right');
+    expect(labelled(root, '3 of 3 right').length).toBe(1);
   });
 
   it('Keep saves the word with the line it was gapped in, flips to Saved, and Undo takes it back', async () => {

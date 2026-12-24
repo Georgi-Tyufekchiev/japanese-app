@@ -8,7 +8,7 @@ import { asSung } from '@/utils/lineBreakdown';
 import type { SongPiece } from '@/utils/reelsFeed';
 import { pieceWindows, SWEEP_DIM } from '@/utils/reelsView';
 
-import { Game, LYRIC_SHADOW, R } from './palette';
+import { Game, R } from './palette';
 import { Ruby, readingRowHeight, rubyParts } from './Ruby';
 
 export type LineRole = 'prev' | 'cur' | 'next';
@@ -41,7 +41,7 @@ interface SlotProps {
   children?: React.ReactNode;
 }
 
-/** A gap: a soft light box (the active one brighter, and it pulses), filled with the answer after it was given (sage right, vermilion miss). */
+/** A gap: a blank ruled underneath (the active one indigo, and it pulses), filled with the answer after it was given (sage right, vermilion miss). */
 function GapSlot({ kind, width, height, top, reduceMotion, shakeN, children }: SlotProps) {
   const [pulse] = useState(() => new Animated.Value(1));
   const [scale] = useState(() => new Animated.Value(1));
@@ -88,7 +88,6 @@ function GapSlot({ kind, width, height, top, reduceMotion, shakeN, children }: S
         kind === 'open' && styles.slotOpen,
         kind === 'bar' && styles.slotBar,
         active && styles.slotActive,
-        kind === 'right' && styles.slotRight,
         kind === 'miss' && styles.slotMiss,
         kind === 'late' && styles.slotLate,
       ]}
@@ -172,7 +171,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, shake, red
         </Text>
       );
     }
-    const word = <Ruby parts={rubyParts(p)} size={fontSize} readings={furigana} reserve={reserve} bold={role === 'cur'} style={role === 'cur' ? LYRIC_SHADOW : undefined} color={role === 'cur' ? R.text : R.textSecondary} />;
+    const word = <Ruby parts={rubyParts(p)} size={fontSize} readings={furigana} reserve={reserve} bold={role === 'cur'} color={role === 'cur' ? R.text : R.textSecondary} />;
     return word;
   };
 
@@ -183,7 +182,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, shake, red
           n < building.used.length ? (
             <View key={n} style={styles.unit}>
               {chunk.map((pi) => (
-                <Ruby key={pi} parts={rubyParts(pieces[pi])} size={fontSize} readings={furigana} reserve={reserve} style={LYRIC_SHADOW} />
+                <Ruby key={pi} parts={rubyParts(pieces[pi])} size={fontSize} readings={furigana} reserve={reserve} />
               ))}
             </View>
           ) : (
@@ -249,7 +248,7 @@ const styles = StyleSheet.create({
   },
   plain: {
     textAlign: 'center',
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.kanji,
     color: R.textSecondary,
   },
   slot: {
@@ -259,17 +258,20 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
   },
   slotOpen: {
+    borderBottomWidth: 2,
+    borderColor: R.textSecondary,
     backgroundColor: Game.slot,
   },
   slotBar: {
     backgroundColor: Game.slotBar,
   },
   slotActive: {
+    borderBottomWidth: 2,
+    borderColor: R.indigo,
     backgroundColor: Game.slotActive,
   },
-  slotRight: {},
   slotMiss: {
-    backgroundColor: Game.missSlot,
+    backgroundColor: R.vermilionSoft,
   },
   slotLate: {
     backgroundColor: Game.slot,
@@ -297,7 +299,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     lineHeight: Type.xs + 4,
     textAlign: 'center',
-    fontFamily: Fonts.ui,
+    fontFamily: Fonts.latin,
     fontSize: Type.xs,
     color: R.textSecondary,
   },
