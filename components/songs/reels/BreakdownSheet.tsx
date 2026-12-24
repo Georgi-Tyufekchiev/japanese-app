@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     borderTopColor: R.border,
   },
   left: {
-    width: '42%',
+    width: '46%',
   },
   right: {
     flex: 1,
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: Spacing.sm,
     borderRadius: Radius.sm,
-    backgroundColor: R.border,
+    backgroundColor: R.indigoSoft,
   },
   tag: {
     ...TextStyles.meta,

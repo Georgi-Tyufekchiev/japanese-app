@@ -51,6 +51,7 @@ export function LoadState({ message, failed = false, action, onBack }: LoadState
         <ActivityIndicator color={R.textSecondary} accessibilityLabel="Loading" />
       ) : (
         <>
+          {failed ? null : <TamaBasket pose="waiting" width={128} />}
           <Text accessibilityLiveRegion="polite" style={[styles.text, failed && styles.failed]}>
             {message}
           </Text>

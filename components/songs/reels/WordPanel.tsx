@@ -426,8 +426,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 52,
-    // the words sit in the middle of the whole button, not of what the arrow leaves
-    paddingLeft: 48,
   },
   saveTo: {
     fontFamily: Fonts.latin,

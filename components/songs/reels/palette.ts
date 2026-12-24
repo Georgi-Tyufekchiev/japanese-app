@@ -62,7 +62,6 @@ export const Tint = {
   /** the word whose panel is open, the line being sung in Timing */
   picked: withAlpha(R.indigo, 0.3),
   sage: withAlpha(R.sage, 0.22),
-  sageGlow: withAlpha(R.sage, 0.9),
   pill: withAlpha(R.surface, 0.94),
   pillBorder: R.textSecondary,
 } as const;
