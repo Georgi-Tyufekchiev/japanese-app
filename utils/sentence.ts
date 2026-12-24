@@ -1,4 +1,5 @@
 import type { FuriganaSegment, Word } from '@/types/kanji';
+import { saidAfter } from '@/utils/collocations';
 import { deinflect, matchesConjugation, OLD_ADVERB, PLACED_SPOKEN } from '@/utils/deinflect';
 import { GRAMMAR, GRAMMAR_BY_TEXT, GRAMMAR_MAX_LENGTH, KE_COUNTER, KE_OF, VOLITIONAL_TTO, type GrammarEntry } from '@/utils/grammar';
 import { usuallyKana } from '@/utils/grammarNotes';
@@ -92,6 +93,8 @@ export type Piece =
       furigana: FuriganaSegment[];
       /** Other dictionary words that fit exactly the same text, best first. */
       alternatives: WordMatch[];
+      /** The words around it say which word and meaning this is (`utils/wordContext.ts`); that meaning is the word's first. */
+      settled?: true;
       sung?: SungReading[];
     } & PieceAnalysis)
   | ({ kind: 'grammar'; text: string; start: number; grammar: GrammarEntry; furigana: FuriganaSegment[]; sung?: SungReading[] } & PieceAnalysis)
@@ -366,9 +369,25 @@ export function kanaShare(word: Pick<Word, 'usage' | 'kanaUsage'>): number {
   return Math.min(1, (word.kanaUsage ?? 0) / (word.usage + KANA_SHARE_PRIOR));
 }
 
+/**
+ * お元気ですか, お願いします, 失礼します, お帰りなさい: what one says whole, unlike 雨が降る or 今日は. The dictionary has it as an
+ * expression that does not inflect further and ends politely, or begins with the お of politeness.
+ */
+export const isPoliteFormula = (word: Pick<Word, 'word' | 'senses' | 'conjugation'>): boolean =>
+  (word.senses[0]?.pos ?? []).some((tag) => tag === 'exp' || tag === 'int') &&
+  !/[をがは]/.test(word.word) &&
+  (/(?:ます|ました|ません|ください|下さい|なさい|ですか|でした)$/.test(word.word) || (word.conjugation === null && /^[おご御]\p{Script=Han}+(?:に|さま|様)$/u.test(word.word)));
+/** 男の人, 女の子, 髪の毛: a common noun the dictionary has as one, and its parts say less than it does. */
+const isNamedWithNo = (word: Pick<Word, 'word' | 'senses' | 'common' | 'vocabJlpt'>): boolean =>
+  word.common !== false && word.vocabJlpt != null && /^\p{Script=Han}の\p{Script=Han}$/u.test(word.word) && (word.senses[0]?.pos ?? []).includes('n');
+/** How much surer than its homographs a word is that the noun before it goes with. */
+const BACKED = 1.3;
+
 /** Score of a dictionary match (higher is better). */
-function wordScore(length: number, match: WordMatch, by: MatchedBy): number {
+function wordScore(length: number, match: WordMatch, written: MatchedBy, backed: boolean): number {
   const { word } = match;
+  // A word that the noun before it is said with (お腹が|すきました) is as sure in kana as in its kanji.
+  const by: MatchedBy = written === 'reading' && (backed || (match.steps.length === 0 && isPoliteFormula(word))) ? 'spelling' : written;
   const bySpelling = by === 'spelling';
   let weight = word.common === false ? UNCOMMON_WEIGHT : 1;
   // Another kana reading of a kana word (まんま for まま) counts as less common, like another spelling (services/db/breakdown.ts).
@@ -396,7 +415,7 @@ function wordScore(length: number, match: WordMatch, by: MatchedBy): number {
   // Set phrases written with kanji (今日は "hello", 雨が降る) only win when nothing else explains the
   // text; in kana (すみません, かもしれない) they are usually meant as the phrase.
   const pos = word.senses[0]?.pos ?? [];
-  if ((pos.includes('exp') || pos.includes('int')) && bySpelling && hasKanji(word.word)) weight *= 0.4;
+  if ((pos.includes('exp') || pos.includes('int')) && bySpelling && hasKanji(word.word) && !(match.steps.length === 0 && (isPoliteFormula(word) || isNamedWithNo(word)))) weight *= 0.4;
   // Words common in everyday sentences beat rare ones with the same reading (成る over 生る).
   weight *= 1 + 0.05 * Math.log2(1 + word.usage);
   weight *= 0.97 ** match.steps.length;
@@ -980,6 +999,32 @@ function breakDownLine(
     return false;
   };
 
+  // What a noun is said with (docs/japanese-quality.md 1): 傘を + さす (utils/collocations.ts), or a phrase the dictionary has whole
+  // (お腹が空く, 風邪を引く). The phrase itself stays in its parts; its verb is then this verb and no other written the same.
+  const backed = new Set<string>();
+  /** Of a whole phrase, what its verb gains by it: the phrase in one piece (うそをつく) gains as much, so how it is cut stays. */
+  const gains = new Map<string, number>();
+  const backKey = (start: number, end: number, { word, steps }: WordMatch) => `${start}:${end}:${word.id}:${steps.join('|')}`;
+  for (const { start, end, matches } of spans) {
+    for (const { match } of matches) {
+      const { word, steps } = match;
+      if (!word.conjugation) continue;
+      if (start > 0 && saidAfter(chars.slice(Math.max(0, start - 12), start).join(''), word)) backed.add(backKey(start, end, match));
+      const [, link, said] = word.senses[0]?.pos.includes('exp') ? (/^[^をがにでと]+([をがにでと])(.+)$/.exec(word.word) ?? []) : [];
+      if (!link || !hasKanji(said)) continue;
+      for (let at = start + 1; at < end - 1; at += 1) {
+        if (chars[at] !== link) continue;
+        for (const { match: inner } of spanAt.get(`${at + 1} ${end}`)?.matches ?? []) {
+          if (inner.word.word === said && word.reading.endsWith(inner.word.reading) && inner.steps.join('|') === steps.join('|')) {
+            backed.add(backKey(at + 1, end, inner));
+            const alone = (sure: boolean) => wordScore(end - at - 1, inner, inner.word.word === chars.slice(at + 1, end).join('') || hasKanji(chars[at + 1]) ? 'spelling' : 'reading', sure) * (sure ? BACKED : 1);
+            gains.set(backKey(start, end, match), alone(true) - alone(false));
+          }
+        }
+      }
+    }
+  }
+
   /** The score of the best dictionary word for each span, "start:end". */
   const bestScoreAt = new Map<string, number>();
   for (const { start, end, text, matches: all, grammar } of spans) {
@@ -1011,7 +1056,8 @@ function breakDownLine(
         const seen = evidence ? evidence(start, end, match, bySpelling) : { span: 0, rank: 0 };
         const leader = mostKanaUse(match.steps);
         const rareHomograph = leader >= HOMOGRAPH_MIN_LEADER && kanaTextUse(match.word) < HOMOGRAPH_SHARE * leader;
-        const score = wordScore(length, match, grammar && by === 'other' ? 'reading' : by) * (rareHomograph ? HOMOGRAPH_PENALTY : 1) + seen.span;
+        const isBacked = backed.has(backKey(start, end, match));
+        const score = wordScore(length, match, grammar && by === 'other' ? 'reading' : by, isBacked) * (isBacked ? BACKED : rareHomograph ? HOMOGRAPH_PENALTY : 1) + (gains.get(backKey(start, end, match)) ?? 0) + seen.span;
         return { match, score, rank: seen.rank, order: score + seen.rank };
       })
       .sort((a, b) => b.order - a.order || a.match.steps.length - b.match.steps.length);

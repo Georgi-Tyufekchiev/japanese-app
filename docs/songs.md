@@ -475,6 +475,9 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
   "Again soon".
 - Pinned by `services/db/__tests__/songBreakdown.integration.test.js` (invented lines) and `utils/__tests__/fittingGloss.test.ts`.
 
+- **Everyday sentences right too (24 Dec 2026, `LINES_FORMAT` 11):** which word and meaning is now decided for every screen, not for songs alone, and
+  a meaning the line does not settle is not asked ([japanese-quality.md](japanese-quality.md), with the figures).
+
 ### 11.11 Which word it is, and words the line leaves open (23 Dec 2026)
 
 Many everyday words are written alike in kana, and a quiz once marked お金がいる as "to exist" right. So:

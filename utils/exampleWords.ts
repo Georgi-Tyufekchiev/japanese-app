@@ -1,7 +1,9 @@
 import type { KanjiWord } from '@/types/kanji';
 
+import { usuallyKana } from './grammarNotes';
+
 /** JMdict marks words usually written in kana (出来る, 下さい) with 'uk' on their first sense. */
-export const isUsuallyKana = (word: KanjiWord): boolean => word.senses[0]?.misc.includes('uk') ?? false;
+export const isUsuallyKana = (word: KanjiWord): boolean => usuallyKana(word.senses);
 
 /** A word the learner knows, studies, or has in one of their lists or My words. */
 export function isLearnersWord(word: KanjiWord): boolean {

@@ -3,7 +3,7 @@ import { getPattern } from './grammarPatterns';
 import { dueAgain, dueAsk, lineCost, LOOP_SIZE, loopKey, seenOn, type LoopWord, type WordCost } from './reelsLoop';
 import { quizWordByNeed, rankGroups, type GroupSeen, type WordQuiz } from './reelsMemory';
 import type { SongLine } from './songLines';
-import { stems } from './fittingGloss';
+import { meansAlike } from './glossLikeness';
 
 /**
  * The pure logic of the lyric reels (docs/songs.md 11.3): the order of the cards, the clips and their timing, the
@@ -55,6 +55,11 @@ export interface SongPiece {
   settled?: true;
   /** The line does not say which word (or which of its meanings) this is: shown, never asked, counted or saved in bulk. */
   uncertain?: true;
+  /**
+   * It has several everyday meanings and nothing says which is meant here: shown with the first, never asked, and no wrong
+   * answer (docs/japanese-quality.md 3). The line's translation may still settle it (`utils/fittingGloss.ts`).
+   */
+  open?: true;
   /** The words it may be, the likeliest first (only with `uncertain`, when they are different dictionary words). */
   options?: WordOption[];
   /** A grammar piece's kind in the grammar table. */
@@ -416,7 +421,7 @@ const NO_ANSWER = /[!?…]|\.\.\.|^-|-$/;
  * the answer called right would be the opposite. Such a word is learned from its line and its panel, which name the form.
  */
 export function asksMeaning(piece: SongPiece): boolean {
-  if (piece.uncertain || !piece.gloss || NO_ANSWER.test(shortGloss(piece.gloss)) || piece.gloss.startsWith('...')) return false;
+  if (piece.uncertain || piece.open || !piece.gloss || NO_ANSWER.test(shortGloss(piece.gloss)) || piece.gloss.startsWith('...')) return false;
   if (piece.kind === 'word' && [...piece.surface].length < 2 && /^[ぁ-ゖァ-ヺ]$/.test(piece.surface)) return false;
   return (piece.form ?? '').split(' · ').every((step) => step === '' || SAME_MEANING.test(step));
 }
@@ -431,7 +436,7 @@ export function glossPieces(song: FeedSong): SongPiece[] {
     if (!line.jp) continue;
     for (const p of line.pieces) {
       // before the dedupe: a clear twin with the same gloss stays
-      if (p.uncertain || (p.kind !== 'word' && p.kind !== 'grammar')) continue;
+      if (p.uncertain || p.open || (p.kind !== 'word' && p.kind !== 'grammar')) continue;
       const key = glossKey(p);
       if (!key || seen.has(key) || NO_ANSWER.test(key)) continue;
       seen.add(key);
@@ -443,7 +448,7 @@ export function glossPieces(song: FeedSong): SongPiece[] {
 
 /**
  * Two wrong glosses for a meaning quiz: other pieces of the same song with another short gloss (and another wordId),
- * each gloss different from the others (with no word of the answer's own when the song has enough), same `kind` as the answer first (so
+ * each gloss different from the others and none that could be right too (`utils/glossLikeness.ts`), same `kind` as the answer first (so
  * grammar fills in only when the song has too few other words), a verb among verbs and a noun among nouns, so the English
  * alone does not give it away. null when fewer than two exist.
  */
@@ -453,12 +458,10 @@ export function glossDistractors(answer: SongPiece, pieces: readonly SongPiece[]
     pieces.filter((p) => glossKey(p) && (answer.wordId == null || p.wordId == null || p.wordId !== answer.wordId)),
     rand,
   );
-  const own = new Set(stems(answer.gloss ?? ''));
-  // 言葉 "word; phrase" beside 言葉 "language; phrase" would be two right answers
-  const near = (p: SongPiece): boolean => stems(p.gloss ?? '').some((w) => own.has(w));
-  const ranks = [(p: SongPiece) => p.kind === answer.kind && !near(p) && isTo(p) === isTo(answer), (p: SongPiece) => p.kind === answer.kind && !near(p), (p: SongPiece) => p.kind === answer.kind, () => true];
+  const ranks = [(p: SongPiece) => p.kind === answer.kind && isTo(p) === isTo(answer), (p: SongPiece) => p.kind === answer.kind, () => true];
   const rank = (p: SongPiece): number => ranks.findIndex((fits) => fits(p));
-  const ordered = [...pool].sort((a, b) => rank(a) - rank(b));
+  // 言葉 "word; phrase" beside 言葉 "language; phrase" would be two right answers
+  const ordered = pool.filter((p) => !meansAlike(p.gloss, answer.gloss)).sort((a, b) => rank(a) - rank(b));
   const out: SongPiece[] = [];
   for (const p of ordered) {
     const key = glossKey(p);
@@ -474,7 +477,7 @@ function hasGlossChoices(answer: SongPiece, pieces: readonly SongPiece[]): boole
   const taken = new Set<string>([glossKey(answer)]);
   for (const p of pieces) {
     const key = glossKey(p);
-    if (!key || (answer.wordId != null && p.wordId === answer.wordId)) continue;
+    if (!key || taken.has(key) || (answer.wordId != null && p.wordId === answer.wordId) || meansAlike(p.gloss, answer.gloss)) continue;
     taken.add(key);
     if (taken.size > 2) return true;
   }

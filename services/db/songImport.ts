@@ -1,5 +1,8 @@
 import { getSongLyrics } from '@/services/lrclib';
 import type { Word } from '@/types/kanji';
+import { oddlyUsed } from '@/utils/companions';
+import { meaningIsPlain } from '@/utils/everydaySense';
+import { meansAlike } from '@/utils/glossLikeness';
 import { GRAMMAR_BY_TEXT } from '@/utils/grammar';
 import { findPattern, patternsInLine } from '@/utils/grammarPatterns';
 import type { FeedLine, FeedSong, FuriganaPart, SongPiece, WordOption } from '@/utils/reelsFeed';
@@ -39,7 +42,7 @@ export class SongImportError extends Error {
 }
 
 /** Bump when the way pieces are made from a breakdown changes: stored lines are then made again. */
-const LINES_FORMAT = 10;
+const LINES_FORMAT = 11;
 /** Until this format the lines followed the file's `[offset:…]` tag. */
 const OFFSET_FOLLOWED_UNTIL = 2;
 /** What identifies the built dictionary: its schema, its build time (`dict.meta`) and the format of the stored pieces. */
@@ -59,7 +62,8 @@ export function toSongPiece(piece: Piece, pieces: readonly Piece[] = [piece]): S
   const at = pieces.indexOf(piece);
   const sung = sungMeaning(pieces, at);
   const context = contextMeaning(pieces, at);
-  const own = piece.kind === 'grammar' ? piece.grammar.meaning : (context?.text ?? sung?.text ?? null);
+  // 田中: shown as a name, never asked
+  const own = piece.kind === 'unknown' ? (piece.name ? 'name' : null) : piece.kind === 'grammar' ? piece.grammar.meaning : (context?.text ?? sung?.text ?? null);
   const made: SongPiece = {
     surface: piece.text,
     reading: readingOf(furigana),
@@ -70,6 +74,7 @@ export function toSongPiece(piece: Piece, pieces: readonly Piece[] = [piece]): S
   };
   if (piece.kind === 'grammar') made.grammarKind = piece.grammar.kind;
   if (sung?.settled || context?.text || context?.ruled) made.settled = true;
+  if (piece.kind === 'word' && !made.settled && (!meaningIsPlain(piece.match.word) || oddlyUsed(pieces, at))) made.open = true;
   if (context?.doubt) {
     made.uncertain = true;
     if (context.options.length > 1) made.options = context.options.map((m) => optionOf(m, piece.text));
@@ -116,6 +121,8 @@ export function toSongPieces(pieces: readonly Piece[], phrases: readonly SetPhra
   made.forEach((piece, i) => explaining(made, piece, i));
   for (const { first, word, steps } of phrases) {
     const gloss = wordGloss(word);
+    // 手 in 手に入れる is no hand, 夢 in 夢を見る is a dream
+    for (const at of [first, first + SET_PHRASE_PIECES - 1]) if (!made[at].settled && !meansAlike(made[at].gloss, word.senses[0]?.glosses.join('; '))) made[at].open = true;
     if (gloss) made[first].phrase = { size: SET_PHRASE_PIECES, base: surfaceBase(word), gloss, ...(steps.length > 0 ? { form: steps.join(' · ') } : {}) };
   }
   return made;
@@ -142,6 +149,7 @@ function casual(made: SongPiece[], piece: SongPiece, i: number): void {
     if (!gloss) return;
     Object.assign(piece, { kind: 'grammar', wordId: null, gloss, grammarKind: kind });
     delete piece.uncertain;
+    delete piece.open;
     delete piece.options;
   };
   if (piece.surface === 'じゃ') as(BY, 'particle');

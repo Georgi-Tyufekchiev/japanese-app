@@ -1,0 +1,88 @@
+# Words in a meaning that is not their first (docs/japanese-quality.md 4): what the list of plain words must not hide. Same format as
+# beginnerLines.txt; only the words that matter are listed. All lines are our own.
+元気に見えます。 ; 見えます(みえます)=look|seem
+お客さんが見えました。 ; 見えました(みえました)=come
+信号が青になった。 ; 青(あお)=green
+青信号で渡る。 ; 渡る(わたる)=cross
+アパートを借りています。 ; 借りて~(かりて)=rent
+図書館で本を借りた。 ; 借りた(かりた)=borrow
+部屋が明るい。 ; 明るい(あかるい)=light|bright
+明るい部屋に住みたい。 ; 明るい(あかるい)=light|bright
+彼女は明るい人です。 ; 明るい(あかるい)=cheerful
+明るい性格の人が好きです。 ; 明るい(あかるい)=cheerful
+居酒屋でビールを頼む。 ; 頼む(たのむ)=order
+笛を吹く。 ; 吹く(ふく)=play
+風が吹く。 ; 吹く(ふく)=wind
+駅から近いです。 ; 近い~(ちかい)=near
+近い将来、日本に行きたい。 ; 近い(ちかい)=time|soon
+近くの店で買います。 ; 近く(ちかく)=near
+一年近く待った。 ; 近く(ちかく)=nearly
+パンの耳が好きです。 ; 耳(みみ)=crust|edge
+耳が痛い。 ; 耳(みみ)=ear
+料理教室に通う。 ; 教室(きょうしつ)=class;|lesson
+教室に学生がいます。 ; 教室(きょうしつ)=classroom
+バスの代わりに歩く。 ; 代わり~(かわり)=instead
+仕事が済んだ。 ; 済んだ(すんだ)=finish
+財布を落とした。 ; 落とした(おとした)=drop|lose
+汚れを落とす。 ; 落とす(おとす)=clean off|remove
+スピードを落とす。 ; 落とす(おとす)=lower|reduce|lessen
+ゴミを拾う。 ; 拾う(ひろう)=pick up
+タクシーを拾う。 ; 拾う(ひろう)=taxi
+警察に届けた。 ; 届けた(とどけた)=report
+手紙を届ける。 ; 届ける(とどける)=deliver
+仕事が進む。 ; 進む(すすむ)=progress
+時計が五分進んでいる。 ; 進んで~(すすんで)=fast
+前に進む。 ; 進む(すすむ)=advance|forward
+宿題を片付ける。 ; 片付ける(かたづける)=finish
+部屋を片付ける。 ; 片付ける(かたづける)=tidy|order
+友達と一緒に帰る。 ; 一緒~(いっしょ)=together
+私の答えと一緒だ。 ; 一緒~(いっしょ)=same|together
+全部で千円になります。 ; なります=come to
+大人になりたい。 ; 大人~(おとな)=adult|grown
+背が高い。 ; 背(せ|せい)=height|stature
+足が長い。 ; 足(あし)=leg
+風邪が治った。 ; 治った(なおった)=better|recover|cure|heal
+メールを返す。 ; 返す(かえす)=reply|respond
+# Written after the words above were settled, and learned from since: 11 of 88 words were graded wrong at first try.
+この時計は五分遅れています。 ; 遅れて~(おくれて)=slow|behind
+普通電車に乗りました。 ; 普通(ふつう)=local|ordinary|normal 乗りました(のりました)=get on|ride|board
+テレビの音が大きいです。 ; 音(おと)=sound 大きい~(おおきい)=loud
+顔が青いですよ。 ; 顔(かお)=face 青い~(あおい)=pale
+青い信号を待っています。 ; 青い(あおい)=green 信号(しんごう)=signal|light 待って~(まって)=wait
+友達をパーティーに呼びました。 ; 友達(ともだち)=friend パーティー=party 呼びました(よびました)=invite|call
+この机は木でできています。 ; 机(つくえ)=desk 木(き)=wood
+日が沈みます。 ; 日(ひ)=sun 沈みます(しずみます)=sink|set|go down
+彼は暗い人です。 ; 暗い(くらい)=gloomy|dark-natured|depress
+重い病気になりました。 ; 重い(おもい)=serious|severe|grave 病気(びょうき)=illness|sick
+あの先生は学生に甘い。 ; 甘い(あまい)=indulgent|lenient|soft
+試験に落ちました。 ; 試験(しけん)=exam|test 落ちました(おちました)=fail
+先生に怒られました。 ; 先生(せんせい)=teacher 怒られました(おこられました)=scold|get angry
+この道をまっすぐ行ってください。 ; 道(みち)=road|street|way
+シャツの汚れが落ちた。 ; 汚れ(よごれ)=dirt|stain 落ちた(おちた)=come off
+お酒に強いですね。 ; 強い~(つよい)=strong|good \(at\)|handle|resist
+目が悪いので、眼鏡をかけます。 ; 目(め)=eye 悪い~(わるい)=bad|poor 眼鏡(めがね)=glasses かけます=put on|wear
+彼女の気持ちに心が動いた。 ; 心(こころ)=heart|mind 動いた(うごいた)=touched|moved|move
+変な声に聞こえる。 ; 変な(へんな)=strange|odd 聞こえる(きこえる)=sound|be heard
+熱いスープを飲む。 ; 熱い(あつい)=hot スープ=soup 飲む(のむ)=drink
+彼は背が低い。 ; 背(せ|せい)=height|stature 低い(ひくい)=short|low
+テレビで彼を見た。 ; 彼(かれ)=he|him 見た(みた)=see|watch
+私の家は四人家族です。 ; 家族(かぞく)=family
+今日は子供の日です。 ; 日(ひ)=day
+薬を飲んで寝なさい。 ; 薬(くすり)=medicine 飲んで(のんで)=take|drink 寝~(ね)=sleep|bed
+もう遅いから帰ろう。 ; 遅い~(おそい)=late 帰ろう(かえろう)=return|go home
+お母さんに電話を切られた。 ; 電話(でんわ)=phone|call 切られた(きられた)=terminate|hang up|disconnect|cut
+飛行機が空を飛ぶ。 ; 飛行機(ひこうき)=plane 空(そら)=sky 飛ぶ(とぶ)=fly
+溝を飛んだ。 ; 飛んだ(とんだ)=jump|leap
+ドアに指を挟んだ。 ; 指(ゆび)=finger
+席を立たないでください。 ; 席(せき)=seat 立たない~(たたない)=stand|leave
+次の電車は何時に出ますか。 ; 次(つぎ)=next 電車(でんしゃ)=train 何時(なんじ)=what time|hour 出ます~(でます)=leave|depart
+お金が足りない。 ; お金(おかね)=money 足りない(たりない)=sufficient|enough
+この問題は難しすぎる。 ; 問題(もんだい)=question|problem 難しすぎる(むずかしすぎる)=difficult|hard
+駅で一時間待った。 ; 駅(えき)=station 時間~(じかん)=hour 待った(まった)=wait
+彼は三年前に大学を出た。 ; 大学(だいがく)=university 出た(でた)=graduate|leave
+彼は足が速い。 ; 足(あし)=foot|leg|pace 速い(はやい)=fast
+春になると花が咲く。 ; 春(はる)=spring 花(はな)=flower|blossom 咲く(さく)=bloom
+コーヒーに砂糖を入れますか。 ; 砂糖(さとう)=sugar 入れます~(いれます)=put
+お風呂に入ってから寝ます。 ; お風呂(おふろ)=bath 入って~(はいって)=bath|enter 寝ます(ねます)=sleep|bed
+彼は人がいい。 ; 人(ひと)=character|personality|person
+朝早く家を出る。 ; 朝(あさ)=morning 早く(はやく)=early 家(いえ|うち)=house|home 出る(でる)=leave

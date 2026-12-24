@@ -128,7 +128,7 @@ export function argsOf(pieces: readonly Piece[], i: number): Arg[] {
 }
 
 const is = (arg: Arg | undefined, list: ReadonlySet<string>): boolean => !!arg && arg.names.some((n) => list.has(n));
-const living = (arg: Arg): boolean =>
+export const living = (arg: Arg): boolean =>
   arg.suffixed || is(arg, LIVING) || arg.names.some((n) => PERSON_END.test(n) && !NOT_PERSON.test(n)) ||
   (arg.names.some((n) => LIVING_END.test(n)) && !arg.names.some((n) => THINGS.has(n))) || (arg.noun?.kind === 'unknown' && !!arg.noun.name);
 const takenTime = (arg: Arg): boolean => is(arg, COSTS) || arg.names.some((n) => TIME_END.test(n) && !WHEN.has(n));
@@ -323,7 +323,7 @@ function canBeOrPut(pieces: readonly Piece[], i: number): Decision {
 /** What a rule here says of the piece at `i`; null when no rule is about it, or it only helps the verb before it. */
 function decide(pieces: readonly Piece[], i: number): Decision | null {
   const piece = pieces[i];
-  if (piece?.kind !== 'word' || helps(pieces, i)) return null;
+  if (piece?.kind !== 'word' || piece.settled || helps(pieces, i)) return null;
   const has = (id: number): boolean => !!candidate(piece, id);
   const kana = !KANJI.test(piece.text);
   const number = decideNumber(pieces, i);
@@ -386,7 +386,7 @@ const NEVER = words('そう じゃ なんて なんか かな かしら なん�
 /** A word in kana that another common word is written like, with nothing to choose by. */
 function rivalled(pieces: readonly Piece[], i: number, piece: WordPiece): { doubt: boolean; options: WordMatch[] } {
   const none = { doubt: false, options: [] };
-  if (!KANA.test(piece.text) || NEVER.has(piece.text) || helps(pieces, i) || pickedByReading(piece) || sungMeaning(pieces, i)?.settled) return none;
+  if (piece.settled || !KANA.test(piece.text) || NEVER.has(piece.text) || helps(pieces, i) || pickedByReading(piece) || sungMeaning(pieces, i)?.settled) return none;
   const now = piece.match;
   const rivals = piece.alternatives.filter(
     (m) => m.word.id !== now.word.id && m.word.common !== false && m.steps.length === now.steps.length && m.word.usage >= ENOUGH && m.word.usage * TIMES >= now.word.usage,

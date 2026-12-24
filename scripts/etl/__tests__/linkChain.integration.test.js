@@ -33,9 +33,11 @@ describeIfBuilt('the breakdown the Tatoeba lines are linked from', () => {
   }, 60000);
 
   it('writes no doubtful word, and does not count it as unknown', async () => {
-    const record = await link('鍵をかける。');
-    expect(record.words.map((w) => w[1])).toEqual(['鍵']);
+    const record = await link('君にかける。');
+    expect(record.words.map((w) => w[1])).toEqual(['君']);
     expect(record.unknown).toBe(0);
+    // the thing that is done says which かける: 鍵をかける is to lock
+    expect((await link('鍵をかける。')).words.map((w) => w[1])).toEqual(['鍵', 'かける']);
   }, 60000);
 
   it('corrects a line as the phone does', async () => {

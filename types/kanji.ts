@@ -235,6 +235,8 @@ export interface Sense {
   glosses: string[];
   /** JMdict misc codes, e.g. 'uk' (usually kana), 'col' (colloquial). */
   misc: string[];
+  /** Only on a meaning put first out of the dictionary's order (`utils/everydaySense.ts`): its own place; -1: words of ours. */
+  moved?: number;
 }
 
 /** How well the learner knows a word (services/db/wordStates.ts). */

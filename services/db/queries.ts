@@ -37,6 +37,7 @@ import {
 } from '@/types/kanji';
 
 import { extractKanji } from '@/utils/drills';
+import { everydayFirst } from '@/utils/everydaySense';
 import { EXAMPLE_BAND, notAiSql } from '@/utils/exampleRanking';
 
 import { getDatabase } from './connection';
@@ -174,7 +175,7 @@ export function toKanji(row: KanjiRow): Kanji {
 }
 
 export function toWord(row: WordRow): Word {
-  const senses = asSenses(parseJson(row.senses));
+  const senses = everydayFirst(row, asSenses(parseJson(row.senses)));
   return {
     id: row.id,
     word: row.word,

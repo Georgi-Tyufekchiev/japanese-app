@@ -1,4 +1,5 @@
 import type { DailyLevel } from '@/types/daily';
+import type { Sense } from '@/types/kanji';
 import { buildChintoIndex, generateChinto, type ChintoIndex, type ChintoPuzzle } from '@/utils/daily/chinto';
 import { crosswordKana, type CrosswordWord } from '@/utils/daily/crossword';
 import { CROSSWORD_SIZE, type CrosswordClue } from '@/utils/daily/crosswordFile';
@@ -29,6 +30,7 @@ import {
 } from '@/utils/daily/nakama';
 import { NARABEKAE_SENTENCES, narabekaeEntry, type NarabekaeEntry, type NarabekaeSource, type PairScore } from '@/utils/daily/narabekae';
 import { rotationIndex } from '@/utils/daily/rotation';
+import { everydayFirst } from '@/utils/everydaySense';
 import { FLAG_AI } from '@/utils/exampleRanking';
 import { buildWadoIndex, generateWado, type WadoDay, type WadoIndex } from '@/utils/daily/wado';
 import { findPattern, getPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
@@ -54,31 +56,27 @@ interface WordRow {
   usage: number;
   coreRank: number | null;
   conjugation: string | null;
-  pos: string | null;
-  firstPos: string | null;
-  misc: string | null;
-  gloss: string | null;
+  senses: string;
 }
 
-const WORD_COLUMNS = `w.id, w.word, w.reading, w.jlpt, w.usage, w.core_rank AS coreRank, w.conjugation,
-  (SELECT json_group_array(DISTINCT p.value) FROM json_each(w.senses) s, json_each(s.value, '$.pos') p) AS pos,
-  json_extract(w.senses, '$[0].pos') AS firstPos,
-  json_extract(w.senses, '$[0].misc') AS misc,
-  json_extract(w.senses, '$[0].glosses[0]') AS gloss`;
+const WORD_COLUMNS = `w.id, w.word, w.reading, w.jlpt, w.usage, w.core_rank AS coreRank, w.conjugation, w.senses`;
 
-const toDailyWord = (r: WordRow): DailyWord => ({
-  id: r.id,
-  word: r.word,
-  reading: r.reading,
-  jlpt: r.jlpt,
-  usage: r.usage,
-  coreRank: r.coreRank,
-  conjugation: r.conjugation,
-  pos: (JSON.parse(r.pos ?? '[]') as string[]).sort(),
-  firstPos: JSON.parse(r.firstPos ?? '[]') as string[],
-  misc: JSON.parse(r.misc ?? '[]') as string[],
-  gloss: r.gloss ?? '',
-});
+const toDailyWord = (r: WordRow): DailyWord => {
+  const senses = JSON.parse(r.senses) as Sense[];
+  return {
+    id: r.id,
+    word: r.word,
+    reading: r.reading,
+    jlpt: r.jlpt,
+    usage: r.usage,
+    coreRank: r.coreRank,
+    conjugation: r.conjugation,
+    pos: [...new Set(senses.flatMap((s) => s.pos))].sort(),
+    firstPos: senses[0]?.pos ?? [],
+    misc: senses[0]?.misc ?? [],
+    gloss: everydayFirst(r, senses)[0]?.glosses[0] ?? '',
+  };
+};
 
 let commonWords: Promise<DailyWord[]> | null = null;
 let jlptKanji: Promise<DailyKanji[]> | null = null;

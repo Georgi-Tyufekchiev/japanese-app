@@ -33,9 +33,10 @@ function form(input: NoteInput, key: string): string {
   return usuallyKana(input.senses) ? found.reading : rubyFromReading(found.written, found.reading);
 }
 
-/** JMdict marks words usually written in kana (分かる -> わかる) with 'uk' on their first sense. */
+/** JMdict marks words usually written in kana (分かる -> わかる) with 'uk' on their first sense: the dictionary's first, also when another leads here. */
 export function usuallyKana(senses: Sense[]): boolean {
-  return senses[0]?.misc.includes('uk') ?? false;
+  const first = senses[0]?.moved === undefined ? senses[0] : senses[1];
+  return first?.misc.includes('uk') ?? false;
 }
 
 /** The form to show for a word: kana when it is usually written in kana. */
