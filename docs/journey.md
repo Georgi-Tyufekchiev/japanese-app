@@ -41,7 +41,7 @@ phone) and `reader/src/study/journey/art/Gifts.tsx` (the PC). Each has a `GiftPl
 
 | Tōkaidō station | Souvenir | Place |
 |---|---|---|
-| 2 川崎 | だるま daruma (the Kawasaki Daishi daruma market); its second eye is painted at 京都 | dashboard: beside "Today" |
+| 2 川崎 | だるま daruma (the Kawasaki Daishi daruma market); its second eye is painted at 京都 | Today: by the greeting |
 | 3 神奈川 | ユキ Yuki, a Shiba who followed Tama home | companion: beside Tama |
 | 5 戸塚 | 風鈴 wind chime (found on the road) | dashboard: by the greeting, swaying |
 | 9 小田原 | 提灯 Odawara paper lantern | house |
@@ -140,8 +140,8 @@ Phone only:
 
 - `components/journey/`: `Tama` (`TamaBasket`, four poses), `TamaWithYuki`, `PostcardTile`, `Souvenirs`, `ruby.ts`, `Gifts` (each
   souvenir's drawing, `GiftIcon`), `Traveller` (Tama and Yuki on the road, for the widgets), `Hanko`.
-- Screens: `app/journey/index.tsx`, `app/journey/gifts.tsx`, `app/journey/postcard/[station].tsx`; the daruma (beside the streak on Today), the wind
-  chime and fan decorate it once earned.
+- Screens: `app/journey/index.tsx`, `app/journey/gifts.tsx`, `app/journey/postcard/[station].tsx`; the daruma, wind
+  chime and fan show by Tama's line on Today once earned.
 - Theme: Tama's and the souvenirs' tokens, `journeyColors` (`constants/journeyColors.ts`: the shared `gardenColors` with
   a few dark ones lifted off the indigo page), over `gardenColors` in `constants/colors.ts` (light and dark; the name is kept until the
   house renames it). Ink = `colors.text`, paper = `colors.surface`, so dark mode comes from the tokens. Tama is a white calico

@@ -11,19 +11,19 @@ and Today leads with the learner's lesson.
 
 ## 1. The map
 
-Five tabs (`app/(tabs)/_layout.tsx`, `expo-router/js-tabs`, Lucide icons): **Today · Lessons · Kanji · Words · Review**.
-(Since 21 December 2026 there is a sixth, **Songs**, between Words and Review: docs/songs.md 15.)
-Settings is a page in the root stack (`app/settings.tsx`, the gear in Today's header, same URL as before). Sessions,
-drills, writing and the journey are full-screen pages in the root stack (`app/_layout.tsx`), so the tab bar is never
-beside the writing canvas.
+Six tabs (`app/(tabs)/_layout.tsx`, `expo-router/js-tabs`, Lucide icons): **Today · Lessons · Kanji · Words · Songs ·
+Review** (Songs: docs/songs.md 15). Settings is a page in the root stack (`app/settings.tsx`), opened from the side panel.
+Sessions, drills, writing and the journey are full-screen pages in the root stack (`app/_layout.tsx`), so the tab bar is
+never beside the writing canvas. A tab's first page has `RootHeader`; deeper pages keep the native header.
 
 | Tab (icon) | Question | Holds |
 |---|---|---|
-| Today (`House`) | What do I do now? | the plan (`TodayCard`, Tama's row), the kanji of the day, quiet rows (Tricky kanji, Back up) |
-| Lessons (`GraduationCap`) | Where am I in the course, and what is in it? | the hub (`/lessons`), the lesson page `/lessons/[n]`, grammar by level and pattern pages, the reference pages |
-| Kanji (`BookOpen`) | Where am I with the kanji? | search, filter, Select; `KanjiProgress` (rings, box ladder, **Tricky kanji** row); the grid; kanji pages, `/kanji/trouble` |
-| Words (`Languages`) | What does this word mean, and which words are mine? | search (Kind, Word level) and breakdown button; **Yours**: My words, Lists (`/words/lists/…`), Saved lines (when any); no browse; word pages; `/words/breakdown` |
-| Review (`RefreshCcw`) | What can I practise? | the queues (Writing, Kanji, My words), one Practice row (`PracticeSheet` → `/practice-session`, `docs/practice.md`), Tricky kanji / keeps slipping, Review settings |
+| Today (`Sun`) | What do I do now? | the print of Tama's station, the plan (`TodayCard`), your lesson, the kanji, sentence and lyric of the day, Tricky kanji, Back up |
+| Lessons (`BookOpen`) | Where am I in the course, and what is in it? | your lesson (`/lessons`), other lessons, `/lessons/[n]`, Reference, grammar by level and pattern pages |
+| Kanji (`Notebook`) | Where am I with the kanji? | search, filter, Select; Progress (rings, box ladder) and **Tricky kanji** rows; the grid; kanji pages, `/kanji/trouble` |
+| Words (`Search`) | What does this word mean, and which words are mine? | search and Breakdown; **Library**: My words, Lists (`/words/lists/…`), Saved lines (when any); words from your lesson; word pages; `/words/breakdown` |
+| Songs (`Music`) | Which song do I play? | Reels, Gap game, Library (docs/songs.md) |
+| Review (`RotateCcw`) | What can I practise? | the queues (Writing, Kanji, My words), Choose a drill (`PracticeSheet` → `/practice-session`, `docs/practice.md`), Tricky kanji, keeps slipping, Study history, Review settings |
 
 Outside the tabs: `/session`, `/flashcards`, `/practice/[literal]`, `/sheet/[literal]`, `/drills/*`
 (full-screen modals); `/journey`, `/journey/postcard/[station]`, `/journey/gifts`.
@@ -43,59 +43,56 @@ Outside the tabs: `/session`, `/flashcards`, `/practice/[literal]`, `/sheet/[lit
 Grammar in this app is reminders for a learner taking lessons (docs/rules.md 12), so it belongs with the lessons, not the
 dictionary. Words holds what is about words: the dictionary, the learner's words (My words, Lists) and the lines the
 words were met in (a saved line is where a word was met, docs/rules.md 15; the breakdown that reads them is this tab's
-tool). Settings is a gear on Today's header (top right, the easier corner for a right hand).
+tool). Settings is in the side panel, under More.
 
 ### 3.1 Lessons tab (`app/(tabs)/lessons/`)
 
-The hub (`index.tsx`) is compact, about one screen, `Section`s with no boxes and rows rather than cards:
-1. **第N課** (the learner's lesson, the `grammar` setting `lesson`): the summary line (`lessonSummary`: "9 of 14 words
-   known · 3 kanji started · 4 patterns"), **Open lesson N** (the one filled button), its patterns as rows (a tap
-   opens `GrammarSheet`), ‹ › to browse (browse only, `components/lesson/StepButton.tsx`). "Set as my lesson" shows
-   while browsing a lesson that isn't the learner's, and is the only way to change it. With no lesson set the hub shows
-   Lesson 1 with that link.
-2. **Lesson N of 50 ›** ("50 lessons" with no lesson set): one quiet row opening the All lessons
-   `BottomSheet` with the 1-50 grid (amber = mine, sage = had); a cell opens `/lessons/[n]` once the sheet has closed (`onDismiss`).
-3. **Grammar**: rows N5 / N4 / N3, then "Not in the book" (`grammar/level/other`), each with its count.
-4. **Reference**: rows Making questions, Connectors, こそあど, Counters & numbers with their examples
-   (`utils/referencePages.ts`).
+The tab opens straight on the learner's lesson (`index.tsx`; the `grammar` setting `lesson`, lesson 1 with "Set as my
+lesson" when none is chosen), with **Reference** in the header. It draws the same `components/lesson/LessonBody.tsx` as
+`/lessons/[n]`.
+1. **The head** (`LessonHead`): "Lesson N ⌄", the lesson's heading and its drawing, and "Set as my lesson" while this
+   isn't the learner's. "Lesson N ⌄" opens `LessonChooser`: ‹ › (`StepButton`) and every lesson by book. Choosing only
+   shows a lesson; "Set as my lesson" is the only way to change yours.
+2. **Four parts** under a `SegmentedControl` that sticks to the top (the route's `?part=`): **Grammar** (the patterns,
+   numbered, a tap opens `GrammarSheet`, then the practice button), **Words** (Review words, the words by kind, Add words
+   from a photo), **Kanji** (Practise writing, the started kanji) and **Lines** (your notes, your songs, then per pattern).
+   Detail: docs/lesson-and-speaking.md 2.2.
 
-The summary line comes from `getLessonSummary`. The lesson page (`[n].tsx`, docs/lesson-and-speaking.md 2.2) is 第N課,
-the summary and ‹ ›, then four parts under a control that sticks to the top (`components/SegmentedControl.tsx`, the
-route's `?part=`): **Grammar** (the patterns with their points), **Words** (Review these words, the words by kind, Add
-words from a photo), **Kanji** (Practise writing, the started kanji) and **Lines** (the notes lines, then per pattern).
+**Reference** (`reference.tsx`): a search over every pattern; while it is empty, your lesson's patterns, **Topics** (the
+pages of `utils/referencePages.ts`) and **By level** (N5 / N4 / N3 and "Not in the book", each with its count).
 
 Stack-aware taps: the Lessons stack re-exports what its pages open (`lessons/word/[id]`, `breakdown`, `photo-words`,
 `add-to-list`), and `/words/grammar/[id]` stays a re-export in the Words stack, so a tap stays in the tab it was made in
 (the pattern of `kanji/word/[id]`). `hooks/useStackRoutes.ts` (`pattern`, `word`, `breakdown`, `addToList`) is the one
 helper, used by `GrammarSheet`, the word page, the breakdown and the pattern page's Previous / Next. Kanji opened from a
-lesson go to `/kanji/[literal]` with `withAnchor: true`. Tapping the Lessons tab while on it pops to the hub.
+lesson go to `/kanji/[literal]` with `withAnchor: true`. Tapping the Lessons tab while on it pops to its first page.
 
 ### 3.2 Today (`app/(tabs)/index.tsx`, `components/today/`)
 
-Still "what do I do now?", still one filled primary (Study). Top to bottom:
-1. Greeting, streak, souvenirs; the gear (`accessibilityLabel="Settings"`) in the header.
-2. **The plan** (`TodayCard`, Tama's row).
-3. **Kanji of the day**.
-4. **Quiet rows** (`QuietRows`), each only when it has something: Tricky kanji · N (amber target, `/kanji/trouble`),
-   Back up. Since 2.17.0 Today has no lesson block, grammar reminder, saved-lines row or breakdown row: lessons and
-   grammar are the Lessons tab, saved lines and the breakdown the Words tab. The plan says "· N practised" after a
-   practice session.
+Still "what do I do now?", still one filled primary (**Start studying**). Top to bottom:
+1. The print of the station Tama last reached (`PrintBand`); a tap opens its postcard.
+2. The greeting with Tama (`GreetingRow`), then **the plan** (`TodayCard`: what is left, the minutes, "· N practised").
+3. **Your lesson**: one row with the lesson's heading and its known words, opening the Lessons tab.
+4. **Kanji of the day** (its source chosen at the title's end), then **Sentence** and **Lyric of the day** (`OfTheDay`).
+5. **Tricky kanji** and **Backup**, each only when there is something.
 
-`getLessonSummary` (`services/db/lesson.ts`) now serves the Lessons hub; the page and the summary share `lessonEntries` /
-`loadLessonContent`.
+The streak is the header's action and opens Tama's journey. `getLessonSummary` (`services/db/lesson.ts`) serves the lesson
+row; the page and the summary share `lessonEntries` / `loadLessonContent`.
 
 ### 3.3 Words, Kanji, Review
 
-- **Words** root, when not searching (2.17.0): the search field and breakdown button, then **Yours** (My words, Lists, Saved lines
-  when any); no browse list and no chips. No Grammar row. Search has Kind (Any, Verbs, Adjectives, Nouns, Adverbs) and Word level.
+- **Words** root, when not searching: the search field, **Library** (My words, Lists, Saved lines when any) and up to
+  four words of your lesson you don't know yet; Breakdown is in the header. No browse list and no chips. No Grammar row.
+  Searching shows **Results** with Filter (Kind, Word level, Kanji, Known words, List) and Select.
 - **Lists** are `app/(tabs)/words/lists/` (`index`, `[id]`, `paste`, `import`, `photo-words`; stack entries in the Words
   layout; `words/import.tsx`, `words/photo-words.tsx` and `lessons/photo-words.tsx` re-export them). Words open
   `/words/[id]`, kanji `/words/kanji/[literal]` (a re-export in the Words stack, with its compare, sentence and add-to-list
   sheets; `useStackRoutes().kanji`, so Back returns to the list), the lesson row `/lessons/N`. The Lists page is
-  reached from Words → Yours. The Kanji tab keeps its list filter and Select → Add to list.
-- **Kanji**: no Lists button; `KanjiProgress` takes `troubleCount` / `onPressTrouble` for the quiet amber Tricky kanji row
-  under the box ladder (`countTroubleKanji`, loaded on focus). Tricky kanji stays at `/kanji/trouble`.
-- **Review** (2.17.0): queues, one Practice row, quiet rows; `/drills/{reading,listening,cloze,compounds}` redirect to `/practice-session?formats=…`.
+  reached from Words → Library and from the side panel. The Kanji tab keeps its list filter and Select → Add to list.
+- **Kanji**: no Lists button; above the grid, **Your kanji** has a **Progress** row (`KanjiProgress` in a sheet) and, when
+  there are any, a **Tricky kanji** row (`countTroubleKanji`, loaded on focus). Tricky kanji stays at `/kanji/trouble`.
+- **Review**: the queues, then Extra practice; `/drills/{reading,listening,cloze,compounds}` redirect to
+  `/practice-session?formats=…`.
 
 ## 4. Not chosen: one dictionary and a Library tab
 
@@ -132,7 +129,7 @@ keeps it or not.
 (`components/navigation/`), the same panel on both devices: rounded groups of rows (Study: the five tabs, with Lists after
 Words and Speak after Review, two pages opened by an `href`; More: Tama's journey, Settings), an outline icon and a label, thin separators, the row showing now tinted `indigoSoft` with its icon
 and label in `indigoText` (the uikit column filled the whole row solid indigo, too heavy).
-- A round menu button (`MenuButton`, `headerLeft` on each tab's first page; pages further in keep their back button)
+- A menu button (`MenuButton`, on each tab's first page; on iPad beside the back button of deeper pages too)
   toggles it. "Show menu" / "Hide menu", `accessibilityState.expanded`.
 - iPad (`SideBar`): the column slides shut (width animated, instant with Reduce Motion) and the page takes the full
   width. Open or closed is kept per device in user.db `device_state` (`services/db/deviceState.ts`; not synced or backed
@@ -142,7 +139,7 @@ and label in `indigoText` (the uikit column filled the whole row solid indigo, t
   screen edge (swipe-back keeps it). A tab opens at once; a page opens once the drawer has gone. The case against a
   drawer above still holds; this one only adds a second way in, and the learner judges it on the IPA.
 
-**Stats (2.25.0).** The panel's Study group has a sixth row, Stats (`app/(tabs)/stats.tsx`, after Review; since 21 Dec 2026 a Songs tab sits between Words and Review, docs/songs.md 15), in the iPad column and the iPhone drawer only: the iPhone's bottom bar keeps its five tabs (the Stats item is collapsed with `tabBarItemStyle: { display: 'none' }`; `href: null` would also drop the route from the state the panel navigates by). See `stats.md`.
+**Stats (2.25.0).** The panel's Study group has a sixth row, Stats (`app/(tabs)/stats.tsx`, after Review; since 21 Dec 2026 a Songs tab sits between Words and Review, docs/songs.md 15), in the iPad column and the iPhone drawer only: the iPhone's bottom bar keeps its six tabs (the Stats item is collapsed with `tabBarItemStyle: { display: 'none' }`; `href: null` would also drop the route from the state the panel navigates by). See `stats.md`.
 
 ## 6. What did not change
 

@@ -1,37 +1,40 @@
 # Practice
 
-One Practice row on the Review tab opens one sheet, which starts one shuffled session. The queues schedule (Writing,
+The Choose a drill row on the Review tab opens one sheet, which starts one shuffled session. The queues schedule (Writing,
 Kanji, My words); Practice is extra and never does a due or new card. The learner's decisions of 22 November 2026; design
 S8a, build S8b (6).
 
 ## 1. The Review tab
 
 ```
-復習しよう
-32 to review today · about 14 min
+32 to review
+About 14 minutes
 
- ✎  Writing                    12   Start
-      [ All kanji ▾ ]
- ▤  Kanji                       8   Study
- ★  Words                      12   Study
+Study queues                              (?)
+ Writing                                  12
+   12 due · 0 new
+   [ All kanji ▾ ]
+ Kanji                                     8
+ My words                                 12
 
- ⇄  Practice          My words · 20      ›
- ◎  Tricky kanji   3 to revisit: 語 読 書      (amber, only when any)
- ↺  2 cards keep slipping   a note may help    (amber, only when any)
+Extra practice
+ Choose a drill          Started kanji · 20 ›
+ Tricky kanji  語 読 書      3 to revisit   ›   (only when any)
+ 2 cards keep slipping      A note may help ›   (only when any)
+ Study history                              ›
 ```
 
-- The Practice block has no section title and no pill: the row's title says it. Detail = the remembered source and
-  count ("Started kanji · 20", "2 lists · 10").
-- Gap between the queues and the Practice rows stays `Spacing.xl`; the rows keep `ReviewRow` (44 min, `PRESSED_OPACITY`).
+- The drill row's detail = the remembered source and count ("Started kanji · 20", "2 lists · 10").
+- The rows are `ListRow` / `QueueRow`. A queue with nothing left says Done and "Practise more".
 
 | Now | After |
 |---|---|
-| Queue rows, their "Practice more" (writing practice, a deck's flashcard practice) | Unchanged |
+| Queue rows, practice on a finished queue (writing practice, a deck's flashcard practice) | Unchanged |
 | Mixed review (`MixSheet`) | Gone from the phone: `components/review/MixSheet.tsx` deleted, the `mix=1` branch of `app/flashcards.tsx` removed. `getMixedFlashcards`, `utils/mixedReview.ts` and the `mix` setting stay for Onigi Reader (`reader/src/study/review/`) |
 | English → Japanese, Compounds, Fill the gap, Readings, Listening rows, "More practice" | Formats in the sheet (2) |
-| Lists row | Gone (sidebar button; Words → Yours) |
+| Lists row | Gone (side panel; Words → Library) |
 | "Drills · Easy" pill, `DIFFICULTY_OPTIONS`, the "Drills need kanji…" note | Gone (no difficulty; empty states live in the sheet) |
-| Tricky kanji, keeps slipping | Unchanged, under the Practice row |
+| Tricky kanji, keeps slipping | Unchanged, under the drill row |
 | `/drills/reading`, `/drills/listening`, `/drills/cloze`, `/drills/compounds` | Redirects to `/practice-session?formats=<one>` (pinned in `utils/__tests__/routes.test.ts`) |
 | `/drills/words` (list word review) | Unchanged: lists, lesson pages and Today open it |
 
@@ -242,8 +245,7 @@ the streak, the journey and "practised"; `getPracticeMisses` leaves them out.
   (docs/journey.md, docs/rules.md 17). Onigi Reader's `loadJourney` (`reader/src/study/journey/JourneyHome.tsx`) runs its
   own `review_log` query: it switches to `getStudyDays()` reversed.
 - **Today**: `TodayPlan.done.practice` = today's `review_log` rows with `practice = 1` + today's `practice_log` rows.
-  `components/TodayCard.tsx` adds "· 14 practised" to its done line; it is not in the day's bar. (S7 trims Today's
-  blocks and quiet rows; this touches only `TodayCard`.)
+  `components/TodayCard.tsx` says "14 practised" in the line under Start studying; it is not in the day's bar.
 - **Onigi Reader**: it shares `services/db`, so a reader built after S8b migrates its OPFS user.db to 22, reads and
   writes v16, merges the rows and counts them for its streak and journey (it has no practice screens of its own). A
   reader built before meets a v16 phone over the link and `checkCompat` refuses both ways (backup 15 ≠ 16, schema 21

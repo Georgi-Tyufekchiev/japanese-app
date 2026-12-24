@@ -10,7 +10,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 **Startup and data**
 - [ ] The app opens without an error screen; on the first launch of a new dictionary it copies it (a few
       seconds).
-- [ ] Settings (the gear on Today) → **Restore from backup** brings back boxes, flashcards, lists (with their words), notes and
+- [ ] Settings (☰ → More → Settings) → **Restore from backup** brings back boxes, flashcards, lists (with their words), notes and
       settings; the Today counts match what you had.
 - [ ] Settings → **Export progress** opens the Share Sheet and saves to Files.
 - [ ] Settings → Backup → **Restore a safety copy** lists a "daily" copy (made at startup); restoring one
@@ -25,10 +25,10 @@ What has never been checked at all is listed in work-plan.md section 4.
 **2.26.0** (8 December 2026; Kanji tab and kanji page polish)
 - [ ] JLPT colours: N5 blue, N4 indigo, N3 violet, N2 plum, N1 pink, in the rings, the card strips, the filter chips and
       the kanji page's chip; none looks like a box colour (orange, amber, gold, teal, green) or red. Light and dark.
-- [ ] Your progress: one "N kanji started" line (no "on the stairs" row, no "Started per level"); the boxes are bars,
+- [ ] Kanji → **Progress**: one "N kanji started" line (no "on the stairs" row, no "Started per level"); the boxes are bars,
       the fullest box the tallest, no digits inside; an empty box is a thin line and still opens its kanji.
-- [ ] Under Tricky kanji, an **All kanji · 2 780** heading starts the grid ("Matching kanji" with a filter); tapping a
-      ring or a bar scrolls to it.
+- [ ] Under **Your kanji** (Progress, Tricky kanji), an **All kanji** heading with its count starts the grid ("Matching
+      kanji" with a filter); tapping a ring or a bar closes the sheet and scrolls to it.
 - [ ] Cards: readings read おおきい, ひとつ, でる (no dot); no bookmark; with a JLPT filter on, no strip on top.
 - [ ] Kanji page: the readings beside the glyph are the same as the sections below; one with words jumps to them, one
       without is grey. 音 (C) / 訓 (J) unchanged.
@@ -50,12 +50,12 @@ What has never been checked at all is listed in work-plan.md section 4.
       Words queue (new, within the daily limit). English → Japanese cards exist only for My words.
 - [ ] **Review settings** are grouped Writing, Kanji, My words, then **Advanced** (retention, backlog, English → Japanese
       tuning, FSRS parameters); the limits and new-card counts still change the queues, and nothing from 2.16.4 is lost.
-- [ ] **Words tab**, idle: the search field, the breakdown button and **Yours** (My words, Lists, Saved lines when any);
-      no word list underneath, no chips. Search: results appear; **Kind** (Any, Verbs, Adjectives, Nouns, Adverbs) and
+- [ ] **Words tab**, idle: the search field, **Breakdown** in the header and **Library** (My words, Lists, Saved lines when any),
+      then up to four words of your lesson; no browse list, no chips. Search: results appear; **Kind** (Any, Verbs, Adjectives, Nouns, Adverbs) and
       **Word level** narrow them; Clear restores all.
-- [ ] **Today** is the plan, the kanji of the day and the quiet rows (Tricky kanji, Back up when due); nothing else
-      scrolls below. After a practice session the plan says "· N practised".
-- [ ] **Practice sheet** (Review → Practice row, detail "Started kanji · 20"): each source (Started kanji, My words,
+- [ ] **Today** is the print, the greeting, the plan, your lesson, the kanji, sentence and lyric of the day, then Tricky
+      kanji and Backup when due. After a practice session the plan says "· N practised".
+- [ ] **Practice sheet** (Review → **Choose a drill**, detail "Started kanji · 20"): each source (Started kanji, My words,
       Lists with its list chips; Lists hidden with no lists); counts 5 to 50; six format chips with a check when on; the
       last one can't be turned off; a format with nothing for the source is dimmed ("none for this source") and returns
       when the source changes; **Start · N** shows the real count; with nothing ready it is disabled with one line. The
@@ -102,45 +102,46 @@ What has never been checked at all is listed in work-plan.md section 4.
       cards); the same card returns a few cards later to rate. The summary counts only rated cards.
 
 **Today**
-- [ ] The gear in the header opens Settings (the page has a back arrow; there is no Settings tab).
-- [ ] Greeting, Today card (due / new, minutes, streak); its first step and the kanji pages say "Starting", and no
-      screen says "Box 1" (Compounds' result, Tricky kanji).
-- [ ] Kanji of the day sits still; tapping it opens the kanji page and **Back** returns to the kanji list.
-- [ ] **Study** runs the writing review, then **Continue to flashcards**.
-- [ ] Quiet rows only when they have something: Tricky kanji · N (opens Tricky kanji), Back up. No lesson block,
-      grammar reminder, saved-lines row or breakdown row.
-- [ ] Filled buttons (the Today card's Study, the Kanji tab's chips, the box bars) look as before:
-      white text on indigo, sage and vermilion.
+- [ ] No gear on Today: Settings is under ☰ → More (the page has a back arrow; there is no Settings tab).
+- [ ] The print at the top opens its postcard. The greeting with Tama, then "N to review", the minutes and the bar; the
+      streak is in the header and opens Tama's journey. No screen says "Box 1" (Compounds' result, Tricky kanji).
+- [ ] **Your lesson** opens the Lessons tab. Kanji of the day sits still; tapping it opens the kanji page and **Back**
+      returns to the kanji list. Its source (at the title's end) opens the picker.
+- [ ] **Sentence** and **Lyric of the day**: a tap on a word shows its meaning, the meaning row opens the word page; the
+      speaker reads the sentence, the play button opens Reels at the line.
+- [ ] **Start studying** runs the writing review, then **Continue to flashcards**.
+- [ ] Tricky kanji and Backup rows only when they have something.
+- [ ] Filled buttons (Start studying, the box bars) read clearly.
 
 **Tama's journey** (`docs/journey.md`)
-- [ ] The Today card ends with Tama's row (basket, one line); tapping it opens Tama's journey (or, the day after
-      studying, the postcard). Once earned, the daruma sits beside the streak on Today and the wind chime sways by the
-      greeting.
+- [ ] Tama's basket beside the greeting opens Tama's journey (or, the day after studying, the postcard), with Tama's line
+      under it. Once earned, the daruma, fan and wind chime show at the end of that line.
 - [ ] Journey: Tama's basket, with Yuki beside it from station 3 (Yuki dozes when Tama does); where the road has got to,
-      the next souvenir, **Study today** while reviews are left; no plants, shelf or kanji tree anywhere.
-- [ ] **Postcards & souvenirs**: the reached stations' prints and the rest as outlines; a postcard shows the print,
-      its hanko, the kanji from the trip with "Writing: …" (or "New") and the souvenir if any; "See Tama's
-      journey" when opened from the Today card. Souvenirs that were on the shelf or in the yard say "waiting for the
-      house". Light and dark mode both look right.
+      the next souvenir, **Study today** while reviews are left, the newest postcards and souvenirs each with **All**; no
+      plants, shelf or kanji tree anywhere.
+- [ ] **Postcards & souvenirs** (All): two tabs; the reached stations' prints and the rest as outlines; a postcard shows
+      the print, its hanko, the kanji from the trip with "Writing: …" (or "New") and the souvenir if any; "See Tama's
+      journey" when opened from Today. Light and dark mode both look right.
 - [ ] An old widget (or a link to `/garden`) still opens Tama's journey.
 
-**Lessons tab** (second tab, a mortarboard)
-- [ ] The hub leads with 第N課: the summary line, **Open lesson N** (the one filled button), its patterns (a tap opens the
-      sheet), ‹ › browse without changing your lesson. With no lesson: Lesson 1 with "Set as my lesson".
-- [ ] Then "Lesson N of 50" (opens the 1-50 grid in a sheet; a cell opens the lesson page after the sheet closes),
-      Grammar rows (N5 / N4 / N3, Not in the book, with counts) and Reference rows (Making questions, Connectors,
-      こそあど, Counters & numbers). The hub fits about one screen.
+**Lessons tab** (second tab, an open book)
+- [ ] It opens on your lesson: "Lesson N ⌄", the heading, then Grammar · Words · Kanji · Lines. With no lesson chosen:
+      Lesson 1 with "Set as my lesson".
+- [ ] "Lesson N ⌄" opens the chooser at that lesson: ‹ › and any row show a lesson without changing yours.
+- [ ] **Reference** (top right): search finds a pattern and keeps the words typed after Back; empty, it shows your
+      lesson, Topics and By level (N5 / N4 / N3, Not in the book, with counts).
 - [ ] From a pattern, a word or the breakdown opened inside Lessons, Back stays in the Lessons tab; tapping the tab again
-      returns to the hub.
+      returns to your lesson.
 - [ ] Words → Lists → a lesson row, a widget tap and an old link still land on the right page (`/words/grammar` opens
       Lessons, `/kanji/lists` opens Lists).
 
 **Kanji tab**
-- [ ] Search by kanji, kana, romaji and English; **Filter** chips update the grid. There is no Lists button (Lists are under Words); **Tricky kanji · N** is a quiet amber row under the box
-      bars when there are any.
+- [ ] Search by kanji, kana, romaji and English; the **Filter** button's choices update the grid and show above it, each
+      removable. There is no Lists button (Lists are under Words); **Tricky kanji** is a plain row under **Progress** when
+      there are any.
 - [ ] **Select** → several kanji → **Add to list** → **＋ New list…**: the keyboard comes up and the list is
       created.
-- [ ] Kanji page: readings, words, note, lists; **Practice Stroke Order** draws smoothly.
+- [ ] Kanji page: readings, words, note, lists; **Practise strokes** draws smoothly.
 - [ ] **Sheet** (on the iPad, with Pencil Mode on): 3 x 3 squares, the first row faded to trace; the palm
       resting on the page leaves no marks; **Undo** and **New page** work.
 
@@ -158,17 +159,17 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Narabekae at N5, N4 and N3 (the preview above, then the screen): the sentences are full sentences, not clues or commands; N3 shows only pattern sentences (the pool has no free ones).
 
 **Review tab**
-- [ ] The headline and the Writing / Flashcards rows show what is left; when done they show ✓ Done and
-      **Practice more** asks **How many?**.
+- [ ] "N to review" and the Writing, Kanji and My words rows show what is left; when done a row shows a check, Done and
+      "Practise more", and a tap asks **How many?**.
 - [ ] Writing review: the readings are spoken as each kanji comes up; the speaker button repeats them;
       Reveal, Pass / Fail, the stamp at the end.
 - [ ] Flashcards: turning a card says its readings (kanji) or the word; ratings and the 7-day chart work.
-- [ ] The gear opens **Review settings**; the same sheet opens from Settings → Reviews.
-- [ ] Review's source row says **Kanji come from**.
+- [ ] The header's sliders button opens **Review settings**; the same sheet opens from Settings → Reviews.
+- [ ] The source under Writing opens a sheet titled **Kanji come from**.
 
 **Flashcards and their settings**
 - [ ] A word with a saved line sometimes shows the line on the card front, the word marked; the back is as before.
-- [ ] Review → **Keeps slipping** lists cards forgotten 6 or more times; on the back of such a card the note can be
+- [ ] Review → **N cards keep slipping** goes through cards forgotten 6 or more times; on the back of such a card the note can be
       edited (check the keyboard does not cover the field) and the lookalikes or same-reading words show.
 - [ ] A word card's back shows its pitch accent.
 - [ ] After a word's reading card holds a week, an **English to Japanese** card appears (meaning on the front, the
@@ -220,15 +221,13 @@ What has never been checked at all is listed in work-plan.md section 4.
       〜も (何も, lesson 6), the rising の？ (lesson 20).
 
 **Grammar and saved lines**
-- [ ] The Lessons tab opens on your lesson (第N課 and its patterns); ‹ › browse without changing it; "Set as my lesson"
-      changes it, kept after a restart (and synced to the iPad); later lessons' patterns say "Not
-      yet".
-- [ ] N5 / N4 / N3 and "Not in the book" open their lists, grouped by topic, each row with its lesson (L8).
-- [ ] Reference (Lessons tab) holds Making questions, Connectors, こそあど and Counters & numbers; the Words tab has no
-      Grammar row: the search with the breakdown button, then **Yours** (My words, Lists, Saved lines when any).
-- [ ] A tap on a pattern opens the short card (meaning, how it is built, 2-3 points, the example with sound);
-      "Full page" opens the pattern page after the sheet has gone: the example first, then Pattern, Build, Notes,
-      Saved, Real sentences, and Previous / Next in course order (which replace the page, Back goes to the list).
+- [ ] "Set as my lesson" changes your lesson, kept after a restart (and synced to the iPad).
+- [ ] Reference → N5 / N4 / N3 and "Not in the book" open their lists, grouped by topic, each row with its lesson.
+- [ ] Reference → Topics opens each topic page; the line of section names at its top jumps to each.
+- [ ] A tap on a pattern opens the sheet (heading, example with sound, How it works); **All notes and examples** opens the
+      pattern page after the sheet has gone: the example first, then How it works, Notes, Saved, Real sentences, and
+      Previous / Next in course order (which replace the page, Back goes to the list). **Practise this pattern**, where
+      shown, starts its exercises.
 - [ ] Check the MNN lesson numbers against your book (step through the lessons) and note any that are wrong.
 - [ ] Words → Saved lines: lines mined on their own (no word chip) are listed too; a tap opens the line's page
       (furigana, English with ✦ when the AI wrote it, the link to the video, the words, Grammar in this line).
@@ -269,8 +268,8 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Widgets (`docs/widgets.md`): Settings → Widgets says how to add them; Today and Kanji of the day
       show on the Home Screen and the Lock Screen. Their taps land where they did: the Today widget on Today, Review
       on the Review tab, the kanji of the day on its page, Tama on the journey or the postcard.
-- [ ] **iPad sidebar:** the six tabs (Today, Lessons, Kanji, Words, Songs, Review) are a column on the left with labels, the
-      gear on Today as on the phone; the column is narrow (about 220 pt) with larger labels; writing reviews and the practice sheet are full screen with no column beside the
+- [ ] **iPad sidebar:** the six tabs (Today, Lessons, Kanji, Words, Songs, Review), Lists and Stats are a column on the
+      left with labels, the journey and Settings under More; the column is narrow (about 220 pt) with larger labels; writing reviews and the practice sheet are full screen with no column beside the
       canvas; the Pencil draws there as before; the phone keeps its bottom bar. Note if the column looks wrong.
 - [ ] **Merge the lesson notes** (`kanjiapp-lesson-notes.json`, from `.private/lesson-notes/`): Settings → Backup →
       Merge a backup file; the alert counts only notes, nothing else changes (Today counts, lists, My words, saved lines
@@ -278,7 +277,7 @@ What has never been checked at all is listed in work-plan.md section 4.
       example under each) and "From your notes" lines; merging the same file again changes nothing.
 - [ ] Pencil Mode with Apple Pencil: once the Pencil has drawn, the resting hand leaves no marks.
 - [ ] Breakdown / Paste kanji → **Text from a photo** reads a screenshot.
-- [ ] Sync (`docs/sync.md`): the same code on iPhone and iPad, both open on the same Wi-Fi → Connected; a
+- [ ] Sync (`docs/sync.md`): Sync on for both iPhone and iPad, both open on the same Wi-Fi → Connected; a
       review on one shows up on the other after Sync now; a word removed from My words stays removed.
 
 **Sound**
@@ -307,18 +306,18 @@ What has never been checked at all is listed in work-plan.md section 4.
       words listed unticked; Add to My words, a list and a new list; the word page shows the example "From a photo".
 
 **Design pass**: once in light mode and once in dark, on the iPad and on the phone.
-- [ ] Today: the tab says "Today"; no boxes; the streak is amber and leads the Today card; the kanji of the day is a
-      large still glyph, it opens its kanji, and its source chip opens the picker (reachable with VoiceOver too).
-- [ ] Today with nothing due: "Nothing due yet" opens the Review tab. With the dictionary or stats failing (hard
+- [ ] Today: the tab says "Today"; no boxes; the streak is amber in the header; the kanji of the day is a large still
+      glyph, it opens its kanji, and its source opens the picker (reachable with VoiceOver too).
+- [ ] Today with nothing due: "Nothing due yet" with **Open Review**. With the dictionary or stats failing (hard
       to force), **Retry** reloads.
-- [ ] Today's backup reminder is one quiet amber row, low on the page.
-- [ ] Kanji tab: **Your progress** (JLPT rings with "Kanji started", the box ladder) heads the grid. A tap sets the
-      filter and scrolls the grid to the top; it hides while searching; Set box updates it.
-- [ ] Review: queues (Writing, Flashcards, My words) are rows with their count or ✓ Done and one action; the
-      Writing source chip sits under its row and opens the picker; "more due outside" shows when it applies.
+- [ ] Today's backup reminder is one row, low on the page, its title amber, with a **Back up** button.
+- [ ] Kanji tab: **Progress** (JLPT rings, the box ladder) opens in a sheet. A tap sets the filter and scrolls the grid to
+      its heading; the rows hide while searching; Set box updates it.
+- [ ] Review: queues (Writing, Kanji, My words) are rows with their count or Done; a tap starts them; the Writing source
+      sits under its row and opens the picker; "more due outside" shows when it applies.
 - [ ] Section titles are sentence case everywhere (Today, Review, kanji and word pages, Words tab, My words, Saved
       lines, breakdown, journey, postcard, Settings); tags and status labels stay uppercase.
-- [ ] No tinted icon squares on the Words tab rows or the Mixed review sheet; the Listening play button stays tinted.
+- [ ] No tinted icon squares on the Words tab rows; the Listening play button stays tinted.
 - [ ] The Breakdown's Sentence card, Recent sentences and the sentence preview are sections, not boxes.
 - [ ] Tab bar: labels are readable and not cut off. Drill prompts (Compounds, Fill the gap, Listening, list word
       review) are a good size; default furigana text is a little smaller than before.
@@ -328,8 +327,8 @@ What has never been checked at all is listed in work-plan.md section 4.
       (saved lines, the word rows on a kanji page, the breakdown header, こそあど rows) read as a row plus separate
       buttons; Review's rows read their count; canvases and badges read their labels.
 - [ ] Largest Dynamic Type on Today and Review: nothing is cut off, rows wrap, chips and button labels stay inside.
-- [ ] A kanji page opens with the kanji, its meaning and readings; the ⋯ in the header jumps to Your progress at the
-      end (box, I know this kanji, lists). The word page's sections have no boxes.
+- [ ] A kanji page opens with the kanji, its meaning and readings; the ⋯ in the header jumps to **Your progress**
+      (box, I know this kanji). The word page's sections have no boxes.
 - [ ] Buttons: Pass / Fail / Reveal and the four flashcard ratings read easily; **Hard** has dark text on amber.
       Small coloured text (errors, readings, chips, links) reads easily in light mode.
 - [ ] The box bars and chips: Starting is orange, Familiar amber, Confident olive gold; no box looks red. The
@@ -342,24 +341,40 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Breakdown: grammar pieces are underlined in grey (no longer red); verbs, い and な keep their colours.
 
 **Lesson page**
-- [ ] Lessons → **Open lesson N** opens the page; the Lists page has a row too.
-- [ ] The page opens on Grammar (every pattern with its points). The Grammar · Words · Kanji · Lines control sticks to
-      the top once 第N課 scrolls away (opaque, nothing shows through, also on iPad); a part chosen while scrolled starts
-      at its top; ‹ › keeps the part.
-- [ ] Words: Review these words is the one filled button; the words are in open groups by kind (no "From your notes"
+- [ ] Lessons, and a lesson row on the Lists page, open the page.
+- [ ] The page opens on Grammar (every pattern, numbered). The Grammar · Words · Kanji · Lines tabs stick to the top once
+      the lesson's head scrolls away (opaque, nothing shows through, also on iPad); a part chosen while scrolled starts at
+      its top; changing lesson keeps the part.
+- [ ] Words: **Review words** is the one filled button; the words are in open groups by kind (no "From your notes"
       group); Add words from a photo and "Also from your list" come last.
-- [ ] A lesson with notes (1-12): the notes words sit in their kind with the table's example under each (a tap opens its breakdown), and
-      Review these words includes them; the notes are not in My words, lists or flashcards.
+- [ ] A lesson with notes (1-12): the notes words sit in their kind with the table's example under each (a tap opens its
+      breakdown), and Review words includes them; the notes are not in My words, lists or flashcards.
 - [ ] Only the started kanji of the lesson's words are listed; with none started a quiet line says so.
-- [ ] Lesson 12 (has presets): summary line, Grammar, Words, Kanji and Lines all filled. Lesson 49 (none): the patterns,
-      and the add button in Words; each empty part says so in one sentence.
+- [ ] Lesson 12 (has presets): Grammar, Words, Kanji and Lines all filled. Lesson 49 (none): the patterns, and the add
+      button in Words; each empty part says so in one sentence.
 - [ ] Words: な-adjectives amber, い-adjectives sage; known words marked.
-- [ ] Tapping a pattern opens its sheet (the sheet starts nothing while open).
+- [ ] Tapping a pattern opens its sheet.
 - [ ] Add the lesson's word table from a photo: the destination is "MNN N · words"; afterwards the page shows the new
       words and their kanji.
 - [ ] Practise writing: only the started kanji of the lesson's words (no new kanji are introduced).
-- [ ] Review these words: the lesson's words in Meanings, English to Japanese and Forms.
-- [ ] ‹ › move between lessons and keep the part.
+- [ ] Review words, English to Japanese and Forms: each opens the lesson's words in that mode.
+- [ ] The lesson's drawing sits beside its heading and goes at large text sizes; VoiceOver passes it by.
+
+**iPhone and iPad only** (nothing here can be tried in tests)
+- [ ] Headers: Today, Lessons, Kanji, Words, Songs, Review and Stats have ☰, a large title and at most one action. Every
+      deeper page has the native header: Back works, swipe back works, and no page is left without a way out.
+- [ ] Sheets: each slides up, closes on the dimmed page and on a drag down of its handle, and a prompt or page it starts
+      appears after it has gone.
+- [ ] Keyboard: in New list, Import words, Paste kanji, Words from a photo, the note and sentence fields and the searches
+      the field and the button stay reachable; dragging the list puts the keyboard away.
+- [ ] VoiceOver on each tab and on a kanji, word, lesson and pattern page: the order follows the screen, headings are
+      read as headings, each row reads once with its value, and its separate buttons are reached after it.
+- [ ] Largest text size on each tab, the kanji page, the lesson page and a sheet: nothing is cut off or overlaps, and
+      no Japanese is truncated.
+- [ ] Tab bar: all six labels show whole, also on a small phone; the active one is bolder; VoiceOver says "Review, tab,
+      6 of 6". Stats is not in the bar.
+- [ ] iPad: ☰ hides and shows the column and it stays so after a restart; deeper pages keep Back beside ☰; a word opened
+      from the Kanji tab is a full page; grids and lists fill the width sensibly.
 
 ## Onigi Reader
 
