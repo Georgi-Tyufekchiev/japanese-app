@@ -21,6 +21,9 @@ interface Place {
   last: Piece | undefined;
   /** The text from this word to the end of its phrase. */
   ahead: string;
+  /** The same over the spaces, to the next real punctuation: ジリジリ 心焦がす. */
+  beyond: string;
+  next: Piece | undefined;
   /** Something from here to the end of the phrase says no. */
   no: boolean;
   piece: Piece;
@@ -30,6 +33,8 @@ type Pick = number | string | undefined;
 
 const steps = (piece: Piece | undefined): string => (piece?.kind === 'word' ? piece.match.steps.join(' ') : '');
 const has = (list: string, text: string): boolean => list.split(' ').includes(text);
+/** The step of a な-word before its noun (`utils/deinflect.ts`). */
+const BEFORE_NOUN = 'な: before a noun';
 const KANA = /^[ぁ-ゖァ-ヺー]+$/;
 const isNo = (piece: Piece): boolean => (piece.kind === 'word' ? /(?:Negative|: not|ずに: without)/.test(steps(piece)) || piece.match.word.word === '無い' : piece.kind === 'grammar' && piece.text.startsWith('じゃない'));
 
@@ -98,8 +103,27 @@ const FIXED: Readonly<Record<string, Pick>> = {
   想い: 'feelings',
   奥: '=depths; inner part',
   思い: 'feelings',
+  どうして: 1,
+  急に: 1,
+  独り: 3,
+  炭酸: 1,
+  ワンチャン: 1,
+  映える: 1,
+  不思議: 'strange',
+  何だか: 'somehow',
+  それなり: 'in its own way',
+  抑える: 'to control',
+  必ず: 'certainly',
+  せい: '=fault; because of',
+  着信: '=incoming call',
 };
 
+const pretence: (place: Place) => Pick = ({ piece }) => (piece.kind === 'word' && (piece.match.steps.length > 0 || piece.match.word.reading === 'ぶり') ? 0 : 2);
+const tooMuch: (place: Place) => Pick = ({ ahead }) => (/^(?:無理|ムリ|むり)[はをも]?[しせすさ]/.test(ahead) ? 4 : /^(?:無理|ムリ|むり)に/.test(ahead) ? 2 : /^(?:無理|ムリ|むり)(?:な|[はもが](?:な|あ))/.test(ahead) ? 0 : 1);
+const past: (place: Place) => Pick = ({ noun }) => (has('海 山 川 峠 国境 壁 丘 橋', noun) ? 0 : 'to go beyond');
+/** 私らしい is always "like me"; 少年らしい at the end may be "it seems he is a boy". */
+const SELF = /^(?:自分|私|わたし|あたし|僕|ぼく|俺|おれ|君|きみ|キミ|あなた|アナタ)(?:たち|達|ら)?$|^(?:たち|達|ら)$/;
+const HEART = /心|ハート|胸|想い|思い|感情|気持ち|不安/;
 const FEELING = '気持ち 想い 思い 感情 本音 本気 愛 苦しみ 悲しみ 痛み 言葉 全て すべて';
 const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
   後: ({ piece, before, ahead }) => {
@@ -107,7 +131,13 @@ const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
     if (before?.text === 'の' && /^(?:あと|後)は晴れ/.test(ahead)) return 'after';
     return /^(?:あと|後)は(?:(?:私|僕|俺|君|あなた)に)?任せ/.test(ahead) ? 'the rest' : undefined;
   },
-  振り: ({ piece }) => (piece.kind === 'word' && (piece.match.steps.length > 0 || piece.match.word.reading === 'ぶり') ? 0 : 2),
+  振り: pretence,
+  // フリ is a headword of its own spelling
+  ふり: pretence,
+  無理: tooMuch,
+  むり: tooMuch,
+  越える: past,
+  超える: past,
   伸ばす: ({ noun }) => (has('髪 爪 ひげ', noun) ? 0 : 2),
   伝わる: ({ noun }) => (has('噂 うわさ', noun) ? 0 : 3),
   取り合う: ({ noun }) => (has('手', noun) ? 0 : 1),
@@ -138,8 +168,8 @@ const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
   日々: ({ ahead }) => (/^日々の/.test(ahead) ? 0 : 1),
   // 挫けた分わかる, 涙の分だけ
   分: ({ piece }) => (piece.kind === 'word' && piece.match.word.reading === 'ぶん' ? 'just as much as' : undefined),
-  // ひとりじゃない: "not alone", not "not one person"
-  一人: ({ ahead }) => (/^.{1,3}?(?:じゃ|では|で|に(?!は)|きり|ぼっち)/.test(ahead) ? 'alone' : undefined),
+  // ひとりじゃない: "not alone", not "not one person"; ひとり泣いてる
+  一人: ({ ahead, next, link, before }) => (link === 'の' || before?.text === '誰' ? undefined : /^.{1,3}?(?:じゃ|では|で|に(?!は)|きり|ぼっち|が(?:味気|寂し|さみし|さびし|淋し|怖|こわ|嫌|いや))/.test(ahead) || (link === '' && next?.kind === 'word' && /^v/.test(next.match.word.conjugation ?? '') && !/^(?:いる|居る)$/.test(next.match.word.word)) ? 'alone' : undefined),
   // 友達じゃいられない
   居る: ({ piece }) => (steps(piece).includes('Potential') ? 'to stay' : undefined),
   // 誰よりも光る
@@ -154,11 +184,12 @@ const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
   先: ({ ahead }) => (ahead.startsWith('先に立た') ? 2 : 3),
   先に: ({ link, before }) => (link === 'の' || steps(before) !== '' ? 'ahead (of)' : 0),
   張る: ({ noun }) => (noun === '胸' ? 4 : noun === '氷' ? 2 : 1),
-  流す: ({ noun }) => (has('涙 ナミダ なみだ 血', noun) ? 'to shed (blood, tears)' : has('音楽 曲 歌', noun) ? 3 : 0),
+  // 涙を流す, 流した涙
+  流す: ({ noun, ahead }) => (has('涙 ナミダ なみだ 血', noun) || /^流(?:した|す|してる|していた)(?:涙|ナミダ)/.test(ahead) ? 'to shed (blood, tears)' : has('音楽 曲 歌', noun) ? 3 : 0),
   ちらちら: ({ ahead, noun }) => (/雪|花|舞/.test(ahead + noun) ? 0 : 3),
-  じりじり: ({ ahead }) => (/焦|焼|太陽/.test(ahead) ? 2 : 0),
+  じりじり: ({ beyond }) => (/焦|焼|太陽/.test(beyond) ? 2 : 0),
   上げる: ({ piece, noun }) => (KANA.test(piece.text) && !has('手 声 顔 腕 音 温度 速度 テンション スピード ボリューム', noun) ? 4 : undefined),
-  出る: ({ noun }) => (has('涙 ナミダ 元気 声 勇気 月 星 太陽 虹 答え 言葉 芽', noun) ? 4 : undefined),
+  出る: ({ noun }) => (has('涙 ナミダ 元気 やる気 熱 声 勇気 月 星 太陽 虹 答え 言葉 芽', noun) ? 4 : undefined),
   出す: ({ noun }) => (has('勇気 元気 力 答え', noun) ? 1 : noun === '声' ? 5 : undefined),
   向かう: ({ link }) => (link === 'へ' || link === 'へと' || link === 'と' ? 1 : undefined),
   一杯: ({ noun, link }) => (has('胸 頭 心 お腹 おなか 腹 両手 手 元気', noun) && link !== 'に' ? 2 : 4),
@@ -180,7 +211,56 @@ const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
   ね: ({ before }) => (!before || before.kind === 'punctuation' ? 1 : 0),
   言う: ({ ahead }) => (/^(?:いう|言う)(?:の|名)/.test(ahead) ? undefined : 0),
   乗る: ({ noun }) => (has('波 リズム 風 流れ ビート', noun) ? 'to go with' : undefined),
+  ゴール: ({ beyond }) => (/^ゴール(?:を)?(?:決め|奪)|^ゴールキーパー|シュート/.test(beyond) ? 0 : 3),
+  // 何が起きても
+  起きる: ({ noun }) => (has('何 何か なにか 何も なにも こと 事 奇跡 事件 事故 出来事 変化 地震 問題 トラブル', noun) ? 2 : undefined),
+  // 笑えるよう; not 夢のような
+  様: ({ piece, before, ahead }) => (piece.text === 'よう' && /(?:Negative|Potential)/.test(steps(before)) && !/^よう(?:な|に|で|だ|さ|じゃ)/.test(ahead) ? '=so that; in order that' : undefined),
+  // 自分らしい, not 帰るらしい
+  らしい: ({ before, ahead }) =>
+    SELF.test(before?.text ?? '') || (before?.kind === 'word' && before.match.word.conjugation === null && !/^らしい(?:ね|よ|わ|の)*$/.test(ahead)) ? 'typical of' : undefined,
+  他: ({ ahead }) => (/^(?:他|ほか)の/.test(ahead) ? 1 : undefined),
+  // 変わらないでほしい
+  欲しい: ({ before }) => (steps(before).endsWith('て-form') || /(?:て|で)$/.test(before?.text ?? '') ? 1 : 0),
+  // 完璧じゃなきゃ, それがなきゃ
+  なきゃ: ({ before, ahead }) => (/(?:じゃ|で|く)$/.test(before?.text ?? '') ? (/^なきゃ(?:ね|な|よ)?$/.test(ahead) ? 2 : 1) : 0),
+  抱え込む: ({ noun }) => (has('膝 ひざ 頭 荷物 枕', noun) ? 0 : 1),
+  熱い: ({ noun, beyond }) => (has('胸 心 ハート 想い 思い 気持ち 視線', noun) || /^熱い?(?:胸|心|ハート|想い|思い|気持ち|視線|まなざし|眼差し|キス)/.test(beyond) ? 1 : 0),
+  深い: ({ piece }) => (steps(piece).includes('Adverb') ? '=deep; deeply' : undefined),
+  // 楽になる "at ease", 楽だ "easy"
+  楽: ({ noun, ahead }) => (noun === '気' || /^(?:楽|ラク|らく)(?:に|な(?:姿勢|生活|服|気))/.test(ahead) ? 0 : 1),
+  実際: ({ ahead, last }) => (ahead.startsWith('実際の') || last?.text === 'と' ? 0 : 2),
+  良く: ({ next }) => (/^似(?!合)/.test(next?.text ?? '') ? '=closely; very much' : undefined),
+  直す: ({ noun, beyond }) => (has('癖 クセ くせ 間違い', noun) || /癖|クセ|間違い/.test(beyond) ? 'to correct' : undefined),
+  羽: ({ piece, ahead }) => (piece.kind === 'word' && piece.match.word.reading === 'はね' && /^羽を?(?:つけ|付け|広げ|伸ば|生)/.test(ahead) ? 1 : undefined),
+  羽根: ({ ahead }) => (/^羽根を?(?:つけ|付け|広げ|伸ば|生)/.test(ahead) ? 1 : undefined),
+  羽ばたく: ({ noun }) => (has('鳥 小鳥 蝶 羽 翼', noun) ? 0 : 1),
+  荒れる: ({ noun, ahead }) => (has('心 生活 暮らし', noun) || /^荒れ(?:る|た)(?:日々|心|生活)/.test(ahead) ? 4 : undefined),
+  渦巻く: ({ noun, ahead }) => (HEART.test(noun + ahead) ? 1 : 0),
+  傾く: ({ noun }) => (has('心 気持ち 方 ほう', noun) ? 3 : undefined),
+  揺らぐ: ({ noun }) => (has('心 気持ち 決意 自信', noun) ? 1 : 0),
+  弾む: ({ noun, ahead }) => (has('会話 声', noun) || /心|胸|期待/.test(noun + ahead) ? 'to get lively' : undefined),
+  // 一人アガったり: so written, it is the feeling that rises
+  あがる: ({ piece }) => (piece.text.startsWith('アガ') ? '=to get excited' : undefined),
+  背伸び: ({ ahead }) => (/^背伸び(?:を)?し/.test(ahead) ? undefined : 1),
+  アウト: ({ noun, ahead }) => (has('ボール', noun) ? 0 : /^アウト[にを]/.test(ahead) ? 1 : 5),
+  空回り: ({ noun }) => (has('エンジン タイヤ 車輪', noun) ? 0 : 1),
+  あざ: ({ noun, last, ahead }) => (/^あざ笑/.test(ahead) ? '=mockingly' : last?.text === '生まれつきの' || noun === '生まれつき' ? 0 : 1),
+  // 悩んでる暇ない
+  暇: ({ before }) => (before?.kind === 'word' && before.match.word.conjugation !== null ? 1 : undefined),
+  家: ({ ahead }) => (ahead.startsWith('うちの') ? '=our; my (family)' : undefined),
+  でしょう: ({ piece }) => (piece.text === 'でしょ' ? 1 : undefined),
+  表: ({ piece, ahead }) => (piece.kind === 'word' && piece.match.word.reading === 'おもて' && /^表[とも]裏/.test(ahead) ? '=front; the visible side' : undefined),
+  裏: ({ last, noun }) => (noun === '表' || last?.text === '表' ? '=back; the hidden side' : undefined),
+  // 伏しがちな目
+  伏す: ({ ahead }) => (ahead.startsWith('伏しがち') ? '=to look down (of eyes)' : undefined),
+  // 釘付け: the breakdown has it as two words
+  釘: ({ ahead }) => (/^釘[付づ]け/.test(ahead) ? '=nailed down; glued (to)' : undefined),
+  // ハート型
+  型: ({ before }) => (/^(?:ハート|星|花|月|三日月|君|きみ|キミ|雫|翼|ドーナツ)$/.test(before?.text ?? '') ? '=-shaped' : undefined),
 };
+/** The noun a な-word is, where the line has the describing word: 憂鬱な is "gloomy", not "gloom". */
+const DESCRIBING: Readonly<Record<string, string>> = { 憂鬱: 'gloomy; melancholy', 優美: 'graceful; elegant', 自由: 'free', 弱虫: 'cowardly', 孤独: 'lonely', 幸せ: 'happy' };
 /** 強さ, 寂しさ: the noun of an adjective, which the dictionary has only as the adjective. */
 const NESS: Readonly<Record<string, string>> = {
   寂しい: 'loneliness', 優しい: 'kindness; tenderness', 切ない: 'heartache', 危うい: 'danger', 強い: 'strength', 美しい: 'beauty', 怖い: 'fear', 弱い: 'weakness', 愛しい: 'love; dearness',
@@ -202,9 +282,12 @@ function placeOf(pieces: readonly Piece[], i: number): Place {
   skipSpace();
   const last = pieces[at];
   // 言葉がまた出ない: the noun stands before the adverb
-  while (isAdverb(pieces[at]) && pieces[at - 1]?.kind === 'grammar') {
-    at--;
+  while (isAdverb(pieces[at])) {
+    const adverb = at--;
     skipSpace();
+    if (pieces[at]?.kind === 'grammar') continue;
+    at = adverb;
+    break;
   }
   while (pieces[at]?.kind === 'grammar' && PARTICLE.test(pieces[at].text)) {
     link = pieces[at].text + link;
@@ -215,7 +298,10 @@ function placeOf(pieces: readonly Piece[], i: number): Place {
   let end = i;
   while (end < pieces.length && pieces[end].kind !== 'punctuation') end++;
   const phrase = pieces.slice(i, end);
-  return { noun, link, before: pieces[i - 1], last, ahead: phrase.map((p) => p.text).join(''), no: phrase.some(isNo), piece: pieces[i] };
+  let stop = end;
+  while (stop < pieces.length && !isGap(pieces[stop])) stop++;
+  const textOf = (part: readonly Piece[]): string => part.map((p) => p.text.trim()).join('');
+  return { noun, link, before: pieces[i - 1], last, ahead: phrase.map((p) => p.text).join(''), beyond: textOf(pieces.slice(i, stop)), next: pieces[i + 1], no: phrase.some(isNo), piece: pieces[i] };
 }
 
 /** The meaning of the word at `i` as sung; `settled` when the line says so, and the translation need not be asked. */
@@ -235,6 +321,12 @@ export function sungMeaning(pieces: readonly Piece[], i: number): { text: string
   const by = Object.hasOwn(BY_PLACE, key) ? BY_PLACE[key] : undefined;
   const pick = by ? by(placeOf(pieces, i)) : Object.hasOwn(FIXED, key) ? FIXED[key] : undefined;
   if (typeof pick === 'string' && pick.startsWith('=')) return { text: pick.slice(1), settled: true };
+  if (DESCRIBING[word.word] && /^(?:な: before a noun|で: … and)$/.test(steps(piece))) return { text: DESCRIBING[word.word], settled: true };
+  if (steps(piece) === BEFORE_NOUN && pick === undefined) {
+    // 自然な: "natural", not "nature"
+    const describes = word.senses.findIndex((s) => s.pos.includes('adj-na'));
+    if (describes > 0) return { text: meaningAt(word, describes), settled: true };
+  }
   const text = meaningAt(word, pick);
   return text ? { text, settled: pick !== undefined } : null;
 }

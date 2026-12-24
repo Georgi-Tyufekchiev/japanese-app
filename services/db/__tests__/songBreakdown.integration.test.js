@@ -235,7 +235,89 @@ describeIfBuilt('a song line broken down', () => {
     expect((await pieceOf(text, surface))?.gloss?.startsWith(meaning) || [text, await piecesOf(text)]).toBe(true);
   });
 
+  // Meanings that stood wrong under a line of the learner's songs, each with the line where the other is right.
+  it.each([
+    ['どうして泣くの', 'どうして', 'why'],
+    ['急に雪が降った', '急に', 'suddenly'],
+    ['独りで帰る', '独り', 'by oneself'],
+    ['ひとりが寂しい', 'ひとり', 'alone'],
+    ['一人歌ってる', '一人', 'alone'],
+    ['友達の一人です', '一人', 'one person'],
+    ['誰一人知らない', '一人', 'one person'],
+    ['子供が一人いる', '一人', 'one person'],
+    ['何が起きても平気', '起きても', 'to occur'],
+    ['朝早く起きて', '起きて', 'to get up'],
+    ['転ばないよう歩く', 'よう', 'so that'],
+    ['私らしい服', 'らしい', 'typical of'],
+    ['雪が降るらしい', 'らしい', 'seeming'],
+    ['彼は少年らしい', 'らしい', 'seeming'],
+    ['他の道を行く', '他', 'another'],
+    ['笑わないでほしい', 'ほしい', 'I want'],
+    ['靴がほしい', 'ほしい', 'wanting'],
+    ['静かじゃなきゃ', 'なきゃ', 'have to'],
+    ['静かじゃなきゃ眠れない', 'なきゃ', 'if not'],
+    ['悩みを抱え込んで', '抱え込んで', 'to take upon oneself'],
+    ['膝を抱え込んで', '抱え込んで', 'to hold'],
+    ['熱い想い', '熱い', 'passionate'],
+    ['熱いお茶', '熱い', 'hot'],
+    ['道が楽だ', '楽だ', 'easy'],
+    ['気が楽だ', '楽だ', 'comfort'],
+    ['無理しないで', '無理しない', 'to work too hard'],
+    ['無理しないで', 'で', "don't"],
+    ['見ないで歩く', 'で', "don't"],
+    ['ここで待つ', 'で', 'at'],
+    ['二人だけで', 'で', 'at'],
+    ['もう無理だ', '無理だ', 'impossible'],
+    ['無理はない', '無理', 'unreasonable'],
+    ['母によく似た', 'よく', 'closely'],
+    ['よく似合う靴', 'よく', 'nicely'],
+    ['悩んでる暇ない', '暇', 'time (it takes'],
+    ['うちの犬', 'うち', 'our'],
+    ['気づかないフリ', 'フリ', 'pretence'],
+    ['自然な声', '自然な', 'natural'],
+    ['自然が好き', '自然', 'nature'],
+    ['憂鬱な朝', '憂鬱な', 'gloomy'],
+    ['限界を超えて', '超えて', 'to go beyond'],
+    ['山を越えて', '越えて', 'to cross over'],
+    ['君が流した涙', '流した', 'to shed'],
+    ['約束が また出ない', '出ない', 'to leave'],
+    ['声が また出ない', '出ない', 'to appear'],
+    ['ジリジリ 焦がす砂', 'ジリジリ', 'scorchingly'],
+    ['ゴールを目指す', 'ゴール', 'goal; objective'],
+    ['ゴールを決める', 'ゴール', 'goal (in soccer'],
+    ['君のせいだ', 'せい', 'fault'],
+    ['不思議な森', '不思議な', 'strange'],
+    ['必ず戻る', '必ず', 'certainly'],
+    ['衝動を抑えて', '抑えて', 'to control'],
+    ['表と裏', '表', 'front'],
+    ['表と裏', '裏', 'back'],
+  ])('means what the line says: %s, %s is "%s"', async (text, surface, meaning) => {
+    expect((await pieceOf(text, surface))?.gloss?.startsWith(meaning) || [text, await piecesOf(text)]).toBe(true);
+  });
+
+  it('a な after too much joins the noun, not "don\'t"', async () => {
+    const na = async (text) => (await piecesOf(text)).find((p) => p.surface === 'な');
+    expect(await na('働き過ぎな父')).toMatchObject({ kind: 'grammar', gloss: 'before a noun', wordId: null });
+    expect((await na('今行くな')).gloss).toMatch(/^don't/);
+  });
+
+  it('takes the word the line has, not one written or said alike', async () => {
+    const idOf = async (text, surface) => (await pieceOf(text, surface))?.wordId;
+    expect(await idOf('距離とっても遠くない', 'とっても')).toBe(132698000);
+    expect(await idOf('とっても遠い', 'とっても')).toBe(100863099);
+    expect(await idOf('ビートに乗る', 'ビート')).toBe(285786599);
+    expect(await idOf('ビートを食べる', 'ビート')).toBe(110442099);
+    expect(await idOf('写真をとって', 'とって')).toBe(129879000);
+    expect(await idOf('手をとって', 'とって')).toBe(132698000);
+    expect(await idOf('食事をとって', 'とって')).toBe(202103000);
+  });
+
   it('reads a word as this line sings it', async () => {
+    const said = async (text, surface) => (await pieceOf(text, surface))?.reading;
+    expect(await said('その時まで待つ', '時')).toBe('とき');
+    expect(await said('6時まで待つ', '時')).not.toBe('とき');
+    expect(await said('ハート型の雲', '型')).toBe('がた');
+    expect(await said('この型の車', '型')).toBe('かた');
     const read = async (text, surface) => (await pieceOf(text, surface))?.reading;
     expect(await read('時計を止めて', '止めて')).toBe('とめて');
     expect(await read('花火が弾ける', '弾ける')).toBe('はじける');
