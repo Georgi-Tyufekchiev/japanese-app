@@ -38,6 +38,20 @@ Baseline `2d1f934`. Both graded errors were reproduced again on `9ddd2f7` (2.30.
 
 A word nothing around it settles (いるよ alone, 君とあった日) stays open and is not graded.
 
+**Found by the quality report (24 December 2026)** — Kinds of error, each with a contrast. Pinned by `reelsContextAudit`, `gradedQuestions`, `wordContext` and `grammarDrill.integration.test.js` in `services/db/__tests__/`.
+
+| Example | What went wrong in 3.0 | Check this contrast |
+|---|---|---|
+| あしたは何日ですか | した graded as "to do": a common word in kana lost to its scraps. | 宿題をした is する. |
+| 電車はもういっぱいです | Graded as "one cup": もう alone decided. | 水をもういっぱいください is a cup. |
+| あの人は何人ですか | Graded as "how many people". | 何人来ますか is a count. |
+| いいえ、結構です | Choice shown as "is no": the label was cut at a comma. | Any meaning with a comma or a note. |
+| 医者になって | Read as 泣く "to cry": って was taken for the て-form of every く-verb. | 泣いて, and 行って of 行く. |
+| あれは何ですか | Read as the command of ある. | 光あれ. |
+| 絵をかく beside "to draw" | A wrong choice that was right too. | "to write" beside "to eat" stays. |
+| 止まらない | Asked as "to stop". | 止まって, 止まった stay askable. |
+| 部屋に / 部屋で before some verbs | The grammar drill offered a particle that was also right. | 学校に行く with を offered. |
+
 ## Song word boundaries
 
 **このままいる** — Treating the second ま as the start of まいる (参る, “to go”) hid いる (“to be”). In songs, check the exact pieces この + まま + いる and the imported word ID 157798099. Preserve actual 参る in すぐまいる. Check the longer line しばらくこのままいるよ and older imports with timing marks.

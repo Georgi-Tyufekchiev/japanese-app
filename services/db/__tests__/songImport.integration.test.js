@@ -300,13 +300,13 @@ describeIfBuilt('questions about hard lines', () => {
     expect(song.lines.flatMap((l) => l.pieces.map((p) => p.wordId))).toEqual(expect.arrayContaining([154664000, 220896099]));
     expect(song.offsetMs).toBe(700);
     expect(song.offsetMarks).toEqual([{ fromMs: 4000, offsetMs: 900 }]);
-    expect((await songs.getSong(id)).dictVersion).toMatch(/^f11\|/);
+    expect((await songs.getSong(id)).dictVersion).toMatch(/^f12\|/);
     await songImport.loadReelSong(id);
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();
   });
 
-  // docs/japanese-quality.md 5
+  // docs/japanese-quality.md 6
   it('corrects an old song when it is opened and leaves the learner’s words, lines and reviews as they are', async () => {
     getSongLyrics.mockResolvedValue(lyrics({ synced: stamped(['先生に聞いてください', 'お腹がすきました', 'もう結構です']) }));
     const id = await songImport.importSong(4242, new Date(2026, 11, 22));

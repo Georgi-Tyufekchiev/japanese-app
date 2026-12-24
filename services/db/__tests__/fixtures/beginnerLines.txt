@@ -2,7 +2,7 @@
 # line ; word(reading)=meaning … : the meaning is a regular expression the shown gloss must match. No (reading) for kana.
 # The word is its text in the line. "word~" may be shown longer (聞いて~ in 聞いてください).
 ## the seven of 24 December 2026
-いいえ、もう結構です。 ; いいえ=no 結構(けっこう)=no.?thank|enough
+いいえ、もう結構です。 ; いいえ=no 結構(けっこう)=no,? ?thank|enough
 もう一杯いかがですか。 ; もう=another|more 一杯(いっぱい)=cup|glass|drink いかが=how about|would you like
 田中さんは先生です。 ; 田中(たなか)=^name$ 先生(せんせい)=teacher
 お腹がすきました。 ; お腹(おなか)=stomach|belly すきました=hungry|empty
@@ -19,7 +19,7 @@
 どうぞよろしくお願いします。 ; どうぞ=please よろしく=regard|remember|please|nice|pleas
 すみません、水をください。 ; すみません=excuse|sorry 水(みず)=water ください=give|please
 もう大丈夫です。 ; もう=now|already|any ?more 大丈夫(だいじょうぶ)=all right|OK|okay|fine
-いいえ、けっこうです。 ; けっこう=no.?thank|enough
+いいえ、けっこうです。 ; けっこう=no,? ?thank|enough
 それで結構です。 ; 結構(けっこう)=fine|sufficient|good|enough|okay|all right
 ごちそうさまでした。 ; ごちそうさまでした=meal|feast|delicious|thank
 おかえりなさい。 ; おかえりなさい=welcome

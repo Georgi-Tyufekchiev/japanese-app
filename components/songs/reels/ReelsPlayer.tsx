@@ -25,6 +25,7 @@ import type { SongWordReceipt } from '@/services/db/songs';
 import { markWordKnown, restoreWordMark } from '@/services/db/wordStates';
 import { loadStarter } from '@/services/songStarter';
 import { knowledgeOf, meetIds, poolWords, type FeedCard } from '@/utils/reelsFeed';
+import { isHumanTranslation } from '@/utils/learningEvidence';
 import { FANCAMS } from '@/utils/fancams';
 import { assignFootage, hasFootage, MAX_FAILED, workingClip, type FootageClip } from '@/utils/footage';
 import { plainEnding } from '@/utils/reelsCues';
@@ -618,7 +619,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   /** What a card may show of its line in English: nothing on a question not answered yet, and no ✦ on a quiz or Remember card. */
   const englishOf = (card: FeedCard): string | null => {
     const own = english.get(card.slug);
-    if (card.type !== 'line' && (!ui.get(card)?.open || own?.source === 'machine')) return null;
+    if (card.type !== 'line' && (!ui.get(card)?.open || (own && !isHumanTranslation(own)))) return null;
     return phraseTranslation(card.line, own?.lines);
   };
   // The player keeps the size it always had (a large one is given a sharper video, and its own bars stay small) and is

@@ -1,6 +1,6 @@
 # Japanese data quality and offline PC preparation
 
-**Execution plan for KanjiApp 3.0 and Onigi Reader** · Baseline `914ff509` on main · RTX 4060 8 GB, 32 GB RAM, Windows assumed from the project. This is a proposed design and a working research kit. The released apps do not implement the new transfer or trust policy yet.
+**Execution plan for KanjiApp 3.0 and Onigi Reader** · Baseline `914ff509` on main · RTX 4060 8 GB, 32 GB RAM, Windows assumed from the project. This is a proposed design and a working research kit. Batches A and B are built (24 December 2026): the grading policy and its report are in [Japanese quality](japanese-quality.md#5-what-may-be-graded). The transfer to the phone, batches C to F, is not.
 
 **Start here for Claude** — [Batches A and B](#8-delivery-sequence-for-codex-or-claude) · [3.0 audit and reproducer](../scripts/japanese-quality/audit/README.md) · [Research kit](../scripts/japanese-quality/README.md)
 
@@ -134,7 +134,7 @@ Keep two separate profiles. Version and freeze settings per task. The first is a
 | Concurrency | One request and one loaded model | Keep alive for a batch. Keep the existing explicit unload after the queue drains. Pilot uses `keep_alive:'2m'` as a fallback |
 | Validation | One ID from a finite enum or `abstain`. No generated sense ID or reading | Strict schema, English text only, 200 characters, no markup, control characters or response fragments. Valid JSON still needs semantic checks |
 
-[Ollama structured outputs](https://github.com/ollama/ollama/blob/9ef70666839af1083103b6ec298d7420e6954d16/docs/capabilities/structured-outputs.mdx) support schema constraints and suggest low temperature. [API parameters and timing](https://github.com/ollama/ollama/blob/9ef70666839af1083103b6ec298d7420e6954d16/docs/api.md) and [sampling parameters](https://github.com/ollama/ollama/blob/9ef70666839af1083103b6ec298d7420e6954d16/docs/modelfile.mdx) document the request and reporting surfaces. A fixed seed reduces variation. It cannot guarantee identical output across runs, hardware, quantization or runtime revisions. Keep the first accepted result immutable.
+[Ollama structured outputs](https://github.com/ollama/ollama/blob/9ef70666839af1083103b6ec298d7420e6954d16/docs/capabilities/structured-outputs.mdx) support schema constraints and suggest low temperature. [API parameters and timing](https://github.com/ollama/ollama/blob/9ef70666839af1083103b6ec298d7420e6954d16/docs/api%2Emd) and [sampling parameters](https://github.com/ollama/ollama/blob/9ef70666839af1083103b6ec298d7420e6954d16/docs/modelfile.mdx) document the request and reporting surfaces. A fixed seed reduces variation. It cannot guarantee identical output across runs, hardware, quantization or runtime revisions. Keep the first accepted result immutable.
 
 ### Experiment order and stopping rules
 
@@ -248,8 +248,8 @@ Do not treat unreviewed labels as gold. Resolve disagreements using source evide
 
 | Batch | Build | Acceptance before moving on |
 |---|---|---|
-| **A. Evidence first** | Add the audit test to a disposable checkout, replay and record failures. Add a read-only report enumerating actual question cards and displayed labels, switchable evidence checks and a baseline coverage file. | Reproduce all three graded defects on `914ff509`. Report old vs proposed questions and reasons on the same inputs. No learner writes. |
-| **B. Protect graded practice** | Implement the shared eligibility module. Gate all question and distractor paths, including saved examples. Add implementation tests for rejected items and healthy controls. Separate visible and dictionary labels. | No known bad answers can be scored. A skipped item has no log, streak or scheduling side effects. Keep analysis defects open until fixed. The original audit includes both kinds of assertions. |
+| **A. Evidence first** (built) | Add the audit test to a disposable checkout, replay and record failures. Add a read-only report enumerating actual question cards and displayed labels, switchable evidence checks and a baseline coverage file. | Reproduce all three graded defects on `914ff509`. Report old vs proposed questions and reasons on the same inputs. No learner writes. |
+| **B. Protect graded practice** (built) | Implement the shared eligibility module. Gate all question and distractor paths, including saved examples. Add implementation tests for rejected items and healthy controls. Separate visible and dictionary labels. | No known bad answers can be scored. A skipped item has no log, streak or scheduling side effects. Keep analysis defects open until fixed. The original audit includes both kinds of assertions. |
 | **C. PC evaluation and cache** | Run the pilot, retain model/config fingerprints, measure existing prompt vs independent context on a blind sample, add the background job queue and versioned cache. Use standard Reader controls. | No inference without a click. A single-model run resumes without duplicated work. No human English is replaced. No unreviewed answer becomes a quiz. |
 | **D. One-song offline proof** | Implement the reference policy as shared typed code, scoped device-local staging and a file import. Send one exact matching song with repeated lines and multiple saved words. Test foreign, huge, stale, interrupted and corrupted input. | Cold restart in flight mode works. Existing sync, restore, saved-word links, translations, scheduling and deletion tests pass. Removal returns to previous behavior. |
 | **E. Wi-Fi delivery** | Add optional capabilities, transfer, acknowledgement, resumption and the user-facing source controls behind an initially disabled feature flag. Test both older-client directions and simultaneous normal sync. | Failed or unsupported delivery leaves study sync and the current revision intact. Old clients never receive unknown frames. Device check on installed iOS and Chrome. |
@@ -258,6 +258,8 @@ Do not treat unreviewed labels as gold. Resolve disagreements using source evide
 Run A and the model pilot in parallel when practical. B can ship without C–F. D and E can use fake packages while model research continues. Maintain one production safety switch that disables generated hints, and a separate one that narrows automatic grading. Disabling AI must never silently remove independent protections. Keep older builds usable.
 
 **First development instruction**
+
+**Batches A and B are done.** Continue with C. The original instruction for A and B was:
 
 > Start from the latest main. Read sections 1, 2, 7 and 8. Implement A then B in small independently tested changes. Use the supplied audit test as a reproducer. Fix the grading path before any model integration. Never label an item safe from model confidence, do not teach an ambiguous alternative as wrong, and report how much practice remains. Preserve source evidence, temporary failures, learning history and device-local data. Keep the PC experiment outside the production path until the gates are met.
 

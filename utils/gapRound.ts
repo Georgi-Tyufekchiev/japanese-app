@@ -19,6 +19,7 @@ import {
   type Seed,
 } from './gapGame';
 import { lineTask, mixTasks, ORDER_MISTAKES, taskRight, tileFits, type LineTask, type TaskKind } from './gapTasks';
+import { mayAsk } from './learningEvidence';
 import { lineAt, type FeedSong, type Knowledge, type SongPiece } from './reelsFeed';
 
 /**
@@ -535,14 +536,19 @@ function endWords(s: RoundState): WordResult[] {
   return words.map((x, n) => ({ x, n })).sort((a, b) => Number(a.x.got) - Number(b.x.got) || a.n - b.n).map((r) => r.x);
 }
 
+/** The review shows a word's meaning and asks for the word: only where the line said which meaning it is. */
+export const reviewable = (piece: SongPiece): boolean => mayAsk(piece, 'clue');
+
+const reviewChoices = (s: RoundState, piece: SongPiece): Choice[] => choicesFor(s.song, piece, `rv:${s.seed}:${piece.wordId}`, REVIEW_CHOICES, null, true);
+
 function reviewIds(s: RoundState): number[] {
-  return s.wordOrder.filter((id) => !s.wordLog[id].got).slice(0, REVIEW_MAX);
+  return s.wordOrder.filter((id) => !s.wordLog[id].got && reviewable(s.wordLog[id].piece) && reviewChoices(s, s.wordLog[id].piece).length > 1).slice(0, REVIEW_MAX);
 }
 
 function buildReviewQuestion(s: RoundState): void {
   const r = s.review as ReviewState;
   const piece = s.wordLog[r.ids[r.pos]].piece;
-  r.choices = choicesFor(s.song, piece, `rv:${s.seed}:${piece.wordId}`, REVIEW_CHOICES);
+  r.choices = reviewChoices(s, piece);
   r.picked = null;
   r.ok = false;
   r.correct = r.choices.findIndex((c) => c.correct);

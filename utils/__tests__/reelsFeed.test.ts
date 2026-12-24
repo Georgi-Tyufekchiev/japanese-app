@@ -1,3 +1,4 @@
+import { shortLabel } from '../learningEvidence';
 import {
   QUIZ_EVERY,
   REMEMBER_EVERY,
@@ -20,7 +21,6 @@ import {
   pieceState,
   poolWords,
   roundOffsetMs,
-  shortGloss,
   videoTimeMs,
   type FeedCard,
   type FeedLine,
@@ -253,7 +253,7 @@ describe('quizzes', () => {
       expect(c.choices).toContain(c.answerPiece);
       expect(c.line.pieces).toContain(c.answerPiece);
       expect(pieceState(c.answerPiece, kn)).not.toBe('clear');
-      expect(new Set(c.choices.map((p) => shortGloss(p.gloss).toLowerCase())).size).toBe(3);
+      expect(new Set(c.choices.map((p) => shortLabel(p.gloss).toLowerCase())).size).toBe(3);
       expect(new Set(c.choices.map((p) => p.wordId)).size).toBe(3);
       c.choices.forEach((p) => expect(p.kind).toBe('word'));
     });
@@ -280,7 +280,7 @@ describe('quizzes', () => {
         expect(c).toHaveLength(3);
         expect(c).toContain(answer);
         expect(c.some((p) => p.kind === 'grammar')).toBe(false);
-        expect(new Set(c.map((p) => shortGloss(p.gloss))).size).toBe(3);
+        expect(new Set(c.map((p) => shortLabel(p.gloss))).size).toBe(3);
       }
       const need = [answer, w(0, 'topic marker', 'grammar'), w(2, 'sea')];
       const c2 = glossChoices(answer, need, rand) as SongPiece[];
@@ -580,7 +580,7 @@ describe('card memory (docs/songs.md 13.1)', () => {
         expect(c.choices).toHaveLength(3);
         expect(c.choices.some((p) => p.wordId === c.answerPiece.wordId)).toBe(true);
         expect(new Set(c.choices.map((p) => p.wordId)).size).toBe(3);
-        expect(new Set(c.choices.map((p) => (c.kind === 'hear' ? p.surface : shortGloss(p.gloss)))).size).toBe(3);
+        expect(new Set(c.choices.map((p) => (c.kind === 'hear' ? p.surface : shortLabel(p.gloss)))).size).toBe(3);
       });
     });
 
@@ -589,11 +589,13 @@ describe('card memory (docs/songs.md 13.1)', () => {
       expect(card?.kind).toBe('hear');
       expect(card?.choices).toHaveLength(3);
       expect(makeRemember([song()], kn, 501, { seed: 4 })?.kind).toBe('meaning');
-      // every word of the song looks the same: nothing to hear apart, but the meanings differ
-      const same = mapPieces(song(), (p) => ({ ...p, surface: 'ごご' }));
+      // every other word of the song looks the same: too little to hear apart, but the meanings differ
+      const same = mapPieces(song(), (p) => (p.wordId === 501 ? p : { ...p, surface: 'ごご' }));
       const fallback = makeRemember([same], kn, 501, { video: ['r'] });
       expect(fallback?.kind).toBe('meaning');
       expect(fallback?.choices).toHaveLength(3);
+      // はし "bridge" beside はし "chopsticks": the other word is on the screen as well
+      expect(makeRemember([mapPieces(song(), (p) => ({ ...p, surface: 'ごご' }))], kn, 501, { video: ['r'] })).toBeNull();
     });
 
     it('no three choices at all: no Remember card (the slot is another card), makeRemember gives null', () => {

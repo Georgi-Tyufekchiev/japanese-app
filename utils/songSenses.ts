@@ -232,7 +232,7 @@ const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
   出す: ({ noun }) => (has('勇気 元気 力 答え', noun) ? 1 : noun === '声' ? 5 : undefined),
   向かう: ({ link }) => (link === 'へ' || link === 'へと' || link === 'と' ? 1 : undefined),
   一杯: ({ noun, link }) => (has('胸 頭 心 お腹 おなか 腹 両手 手 元気', noun) && link !== 'に' ? 2 : 4),
-  もう: ({ ahead, no }) => (/^もう(?:一|1|１|少し|すこし|ちょっと|ひと|いち|いっ)/.test(ahead) ? 2 : /^もうすぐ/.test(ahead) ? 1 : no ? '(not) any more' : 0),
+  もう: ({ ahead, no }) => (/^もう(?:一|1|１|少し|すこし|ちょっと|ひと|いち|いっ(?!ぱい(?:です|でし|だ|で|に)))/.test(ahead) ? '=more; another' : /^もうすぐ/.test(ahead) ? 1 : no ? '(not) any more' : 0),
   // なかなか直せない: "can't easily"; the dictionary's "by no means" has the "not" in it already
   中々: ({ no }) => (no ? '=(not) easily' : 0),
   様に: ({ before, ahead }) => (/(?:Negative|Potential|ず|ん: not)/.test(steps(before)) || (before?.kind === 'word' && /^(?:出来る|見える|聞こえる)$/.test(before.match.word.word)) ? 1 : /祈|願/.test(ahead) ? 3 : 0),

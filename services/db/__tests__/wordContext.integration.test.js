@@ -40,6 +40,9 @@ describe('what a verb is said of', () => {
     ['かぎを忘れた。', 'かぎ', '鍵/かぎ key'],
     ['先生に花をあげました。', 'あげ', '上げる/あげる to give'],
     ['先生に手をあげました。', 'あげ', '上げる/あげる to raise'],
+    // って is the て-form of 行く alone; 泣く makes 泣いて
+    ['彼女は医者になって帰ってきた。', 'なって', '成る/なる to become'],
+    ['彼女は先生になって子供に教えた。', 'なって', '成る/なる to become'],
     ['駅に店ができました。', 'でき', '出来る/できる to come into existence'],
   ])('%s: %s is %s', async (text, at, expected) => expect(await shown(text, at)).toBe(expected));
 });
@@ -50,7 +53,7 @@ describe('one word, by what stands around it', () => {
     ['結構なお庭ですね。', '結構', '結構/けっこう splendid'],
     ['もう一杯いかがですか。', '一杯', '一杯/いっぱい one cup (of)'],
     ['お腹がいっぱいです。', 'いっぱい', '一杯/いっぱい full'],
-    ['もう一杯いかがですか。', 'もう', 'もう/もう further'],
+    ['もう一杯いかがですか。', 'もう', 'もう/もう more'],
     ['もう食べました。', 'もう', 'もう/もう already'],
     ['辛いカレーを食べた。', '辛い', '辛い/からい spicy'],
     ['辛い夜だった。', '辛い', '辛い/つらい painful'],

@@ -1,6 +1,7 @@
 import { afterTags, formTags, stepsOf, tag, tellsLabel, type Tag } from './breakdownTags';
 import { stems } from './fittingGloss';
 import { englishForm } from './formEnglish';
+import { hasMore, shortLabel } from './learningEvidence';
 import type { FuriganaPart, SongPiece } from './reelsFeed';
 import { hasJapanese } from './songLines';
 import { wholeWords } from './songIdioms';
@@ -158,6 +159,15 @@ export function asSung(piece: SongPiece): string {
   const there = notThere(piece);
   if (there !== piece) return inForm(there.gloss ?? '', there.form, false, false).replace(/^(?:isn't|wasn't)/, '$& there');
   return inForm(piece.gloss, piece.form, !piece.predicate, false);
+}
+
+/**
+ * The meaning that asks for the word (the gap game's review): as the line sings it, "ate" for 食べました; where the form would
+ * lose part of the meaning ("made" for 電話をかけました, "is no" for けっこうです) the dictionary form, whole.
+ */
+export function clueFor(piece: SongPiece): string {
+  const label = shortLabel(piece.gloss);
+  return hasMore(label) ? label : asSung(piece);
 }
 
 /** Verbs whose られる is "is done to" in a song, not "can"; with a "not" it is "can't". */

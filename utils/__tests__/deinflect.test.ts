@@ -176,6 +176,12 @@ describe('deinflect', () => {
     expect(matchesConjugation(gozaimasen?.type ?? null, 'v5r')).toBe(false);
   });
 
+  it('takes って for the て-form of 行く only, not of every く-verb', () => {
+    expect(stepsTo('行って', '行く', 'v5k-s')).toEqual(['て-form']);
+    for (const [text, verb] of [['なって', 'なく'], ['きって', 'きく'], ['やった', 'やく']]) expect(stepsTo(text, verb, 'v5k')).toBeNull();
+    expect(stepsTo('ないて', 'なく', 'v5k')).toEqual(['て-form']);
+  });
+
   it('reads the Kansai and spoken forms of a Kansai show (docs/breakdown.md 7.6.7)', () => {
     // The Kansai negative へん / ひん, its past and its explaining かってん; へん alone is no negative.
     expect(stepsTo('行かへん', '行く', 'v5k-s')).toEqual(['Negative', KANSAI_NEGATIVE]);

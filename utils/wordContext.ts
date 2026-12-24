@@ -23,6 +23,8 @@ interface Ruling {
   match?: WordMatch;
   /** The word is sure and its meaning is not: it is not settled. */
   open?: true;
+  /** The likeliest, and no more: shown so, never asked. */
+  doubted?: true;
 }
 interface Place {
   pieces: readonly Piece[];
@@ -60,13 +62,22 @@ function meaning(word: Word, means: number | string): Word {
 }
 
 /** The piece with the word and meaning a rule names. */
-function settle(piece: WordPiece, { means, match = piece.match, open }: Ruling): WordPiece {
+function settle(piece: WordPiece, { means, match = piece.match, open, doubted }: Ruling): WordPiece {
   const word = meaning(match.word, means);
   const alternatives = match === piece.match ? piece.alternatives : [piece.match, ...piece.alternatives.filter((m) => m !== match)];
-  return { ...piece, match: { ...match, word }, alternatives, ...(open ? {} : { settled: true }), furigana: match === piece.match ? piece.furigana : surfaceFurigana(word, piece.text) };
+  return { ...piece, match: { ...match, word }, alternatives, ...(open ? {} : { settled: true }), ...(doubted ? { doubted } : {}), furigana: match === piece.match ? piece.furigana : surfaceFurigana(word, piece.text) };
 }
 
-const CUP = /^(?:いかが|ください|下さい|の|飲|のみ|のん|もら|お願|どう)/;
+const CUP = /^(?:いかが|ください|下さい|の[みまもん]?|飲|食べ|たべ|もら|お願|おねが|どう|ちょうだい|頂|欲し|ほし|入れ)/;
+/** です, だった, で, になる after いっぱい, or in the piece itself: a state, "full". */
+const STATE_AHEAD = /^(?:です|でし|だ|じゃ|で(?!す)|に(?:な|し))/;
+const isState = (text: string, ahead: string): boolean => STATE_AHEAD.test(ahead) || /(?:です|でした|だ|だった|で|じゃない)$/.test(text);
+/** What is counted in people: 家族は何人ですか. Of anyone else 何人ですか may ask the nationality (なにじん). */
+const COUNTED_IN_PEOPLE = /(?:家族|兄弟|きょうだい|姉妹|子供|子ども|こども|人|者|客|生徒|学生|社員|クラス|メンバー|チーム|グループ|人数|人口|全部|合計|みんな|皆|定員|たち|達|会|組)$/;
+/** One person pointed at: あの人は, その女の人は. */
+const ONE_PERSON = /(?:こ|そ|あ)の(?:男の|女の)?(?:人|ひと|方|かた|子)(?:は|が|も|って)$/;
+/** もう + a count: that many more. */
+const MORE = '=more; another';
 /** What よく is "often" of, and what it is "well" of. */
 const OFTEN = new Set('行く 食べる 飲む 会う 来る 遊ぶ 為る する 作る 使う 忘れる 降る 歌う 読む 買う 散歩 テニス 聞く 見る 話す 電話 料理 出かける 旅行 泳ぐ 笑う 泣く 喧嘩'.split(' '));
 const WELL = new Set('分かる わかる 出来る できる 似合う 知る 寝る 眠る 考える 見える 聞こえる 覚える 効く 休む 頑張る 切れる 合う 読める 書ける 話せる 洗う 噛む'.split(' '));
@@ -92,11 +103,17 @@ const RULES: Readonly<Record<string, Rule>> = {
   一杯: ({ piece, args, before, ahead }) => {
     if (args.some((a) => a.link !== 'に' && a.names.some((n) => /^(?:お腹|おなか|腹|胸|頭|心|両手|元気)$/.test(n)))) return { means: 'full' };
     const kanji = /一杯/.test(piece.text);
+    // 会場は人でいっぱい, バスはもういっぱいだ: full; not もういっぱいで十分 with no word of what
+    const what = args.some((a) => /^(?:で|が|は|も|には?)$/.test(a.link) && a.noun !== null);
+    if (isState(piece.text, ahead) && what) return { means: 'full' };
+    if (before?.text === 'もう' && isState(piece.text, ahead)) return { means: 'full', doubted: true };
     if (before?.text === 'もう' || (kanji && (args.some((a) => /を|も/.test(a.link)) || CUP.test(ahead)))) return { means: 'one cup' };
     return kanji ? null : { means: 'a lot' };
   },
   もう: ({ pieces, i, after, ahead }) => {
-    if (/^(?:一|1|１|二(?!度と)|少し|すこし|ちょっと|ひと|いち|いっ|ふた)/.test(ahead)) return { means: 'further' };
+    const filled = /^(?:一杯|いっぱい)(.*)$/.exec(ahead);
+    if (filled && isState('', filled[1])) return { means: 'already' };
+    if (/^(?:一|1|１|二(?!度と)|少し|すこし|ちょっと|ひと|いち|いっ|ふた)/.test(ahead)) return { means: MORE };
     if (/^すぐ/.test(ahead)) return { means: 'soon' };
     if (after === undefined || (after.kind === 'punctuation' && i === 0)) return null;
     let end = i + 1;
@@ -105,6 +122,14 @@ const RULES: Readonly<Record<string, Rule>> = {
     const verb = [...last].reverse().find(isPredicate);
     if (last.some((p) => /Negative|not/.test(stepsOf(p)) || (isWord(p) && p.match.word.word === '無い') || /^じゃない/.test(p.text)) && !/ませんか/.test(ahead)) return { means: '=(not) any more' };
     return /Past|past/.test(stepsOf(verb)) || last.some((p) => p.text === 'でした') || /ている|てる/.test(stepsOf(verb)) || /^(?:遅|おそ|結構|けっこう|いい|大丈夫|[\p{N}]+時|時間)/u.test(ahead) ? { means: 'already' } : null;
+  },
+  // 彼女は何人ですか asks the nationality (なにじん), 兄弟は何人ですか the number: the line alone does not prove which
+  何人: ({ piece, args, ahead, said }) => {
+    if (!/^(?:です|でし|だ|なの|$)/.test(ahead)) return null;
+    const about = args.find((a) => /^(?:は|が|も|って)$/.test(a.link));
+    if (!about || (!ONE_PERSON.test(said) && about.names.some((n) => COUNTED_IN_PEOPLE.test(n)))) return null;
+    const match = candidates(piece).find((m) => m.word.reading === 'なにじん');
+    return { means: 0, doubted: true, ...(match ? { match } : {}) };
   },
   大変: ({ steps, after, ahead, piece }) => (isPredicate(after) && steps === '' ? { means: 'very' } : /^(?:です|でし|だ|な|そう)/.test(ahead) || /(?:です|でした|だ|な|で|に)$/.test(piece.text) || after === undefined || after.kind === 'punctuation' ? { means: 'difficult' } : null),
   良く: ({ after }) => {
@@ -320,6 +345,8 @@ function ruled(place: Place): Ruling | null {
   let subject = false;
   for (const arg of args) {
     // 彼女はたいしたこともなく: the nearer noun is what it is said of
+    // 金|物を: the first half of a noun in two pieces is not what the word is said of
+    if (arg.link === '' && arg.noun && args.some((a) => a.noun && a.noun !== arg.noun && a.noun.start === arg.noun!.start + arg.noun!.text.length && a.link !== '')) continue;
     // 時計は五分遅れている: a length of time is no subject
     if (/^(?:が|は|も|)$/.test(arg.link) && !(arg.link === '' && arg.names.some((n) => TIMES_BEFORE.test(n) || NUMERAL.test(n)))) {
       if (subject && arg.link !== '') continue;

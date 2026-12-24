@@ -23,6 +23,7 @@ import { correctStarterNames } from '@/services/songStarter';
 import { prepareSfx, releaseSfx } from '@/services/sfx';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { chooseGaps, type GapLevel } from '@/utils/gapGame';
+import { isHumanTranslation } from '@/utils/learningEvidence';
 import type { WordKnowledge } from '@/utils/reelsFeed';
 import { START_VOLUME } from '@/utils/youtubeBridge';
 
@@ -89,7 +90,7 @@ async function loadBoot(songId: number | undefined, pickedLevel: GapLevel | unde
   songs.forEach((s, n) => {
     const t = found[n];
     // A machine translation (✦) never reaches the game (docs/songs.md 14).
-    if (t && t.source !== 'machine' && Object.keys(t.lines).length > 0) translations.set(s.songId, t.lines);
+    if (t && isHumanTranslation(t) && Object.keys(t.lines).length > 0) translations.set(s.songId, t.lines);
   });
   const has = (id: number | null | undefined): id is number => id != null && songs.some((s) => s.songId === id);
   // Each word's meaning as its line uses it, before the gaps are asked by meaning.

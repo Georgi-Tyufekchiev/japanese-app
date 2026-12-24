@@ -1,0 +1,62 @@
+# Written after the checks of docs/japanese-quality.md 5 were finished, and measured before anything was changed for it.
+# The same format as beginnerLines.txt; `=?` a word nobody may ask, `|\?` one that need not be asked.
+## daily life
+毎朝、七時に起きます。 ; 毎朝(まいあさ)=every morning 起きます(おきます)=get up|wake|awake
+妹は歯をみがいている。 ; 妹(いもうと)=sister 歯(は)=tooth|teeth みがいている=brush|polish|clean
+バスが十分遅れた。 ; バス=bus 遅れた(おくれた)=late|delay|slow
+この道をまっすぐ行ってください。 ; 道(みち)=road|street|way まっすぐ=straight 行って~(いって)=go
+次の角を右に曲がる。 ; 次(つぎ)=next 角(かど)=corner 右(みぎ)=right 曲がる(まがる)=turn
+薬を飲んで寝たほうがいい。 ; 薬(くすり)=medicine 飲んで~(のんで)=take|drink|swallow 寝た~(ねた)=sleep|bed|lie
+切手を五枚ください。 ; 切手(きって)=stamp
+駅前で友達を待っています。 ; 駅前(えきまえ)=station 友達(ともだち)=friend 待って~(まって)=wait
+この部屋は狭いけど明るい。 ; 部屋(へや)=room 狭い(せまい)=narrow|small|confined 明るい(あかるい)=light|bright
+先週からずっと雨が降っている。 ; 先週(せんしゅう)=last week 雨(あめ)=rain 降って~(ふって)=fall
+財布を家に忘れてきた。 ; 財布(さいふ)=wallet|purse 忘れて~(わすれて)=forget|leave
+荷物を棚の上に置いた。 ; 荷物(にもつ)=luggage|baggage|package 棚(たな)=shelf 置いた(おいた)=put|place
+牛乳がもう少ししかない。 ; 牛乳(ぎゅうにゅう)=milk
+風が強くて寒いですね。 ; 風(かぜ)=wind|breeze 強くて(つよくて)=strong 寒い~(さむい)=cold
+あの店はいつも込んでいる。 ; 店(みせ)=shop|store|restaurant いつも=always 込んで~(こんで)=crowd
+電話番号を教えていただけますか。 ; 電話番号(でんわばんごう)=phone number|telephone number 教えて~(おしえて)=tell|teach|inform
+靴のひもがほどけた。 ; 靴(くつ)=shoe ひも=string|cord|lace ほどけた=come (?:loose|untied|undone)|untied|loose
+スープが熱くて飲めない。 ; スープ=soup 熱くて(あつくて)=hot 飲めない(のめない)=drink
+図書館で本を三冊借りた。 ; 図書館(としょかん)=library 本(ほん)=book 借りた(かりた)=borrow
+おつりを確かめてください。 ; おつり=change 確かめて~(たしかめて)=check|make sure|confirm|ascertain
+## mostly in kana
+ともだちにほんをかりた。 ; ともだち=friend ほん=book かりた=borrow
+きってをはってだしてください。 ; きって=stamp はって=stick|paste|affix だして~=send|mail|post|\?
+やさいをこまかくきる。 ; やさい=vegetable きる=cut|\?
+まどをあけてもいいですか。 ; まど=window あけて~=open
+でんしゃにのりおくれた。 ; でんしゃ=train のりおくれた=miss
+せんせいのはなしをきいた。 ; せんせい=teacher|professor はなし=talk|story|speech きいた=listen|hear
+くつをぬいでください。 ; くつ=shoe ぬいで~=take off|remove|undress
+あしたはがっこうがやすみだ。 ; あした=tomorrow がっこう=school やすみ~=holiday|vacation|day off|rest|\?
+おかねをぎんこうにあずけた。 ; おかね=money ぎんこう=bank あずけた=deposit|leave|entrust
+いえのかぎをなくした。 ; いえ=house|home かぎ=key なくした=lose|lost
+そらにくもがひとつもない。 ; そら=sky くも=cloud
+## places where a word is easily another
+テレビの音を下げてください。 ; テレビ=TV|television 音(おと)=sound|volume|noise 下げて~(さげて)=lower|turn down|reduce
+店員にサイズを聞いた。 ; 店員(てんいん)=clerk|staff|employee サイズ=size 聞いた(きいた)=ask
+父は会社をやめた。 ; 父(ちち)=father 会社(かいしゃ)=company|office やめた=quit|resign|stop|retire|\?
+この薬はよく効く。 ; 薬(くすり)=medicine 効く(きく)=effective|work|act
+手が空いたら手伝って。 ; 手(て)=hand|\? 空いたら(あいたら)=free|vacant|empty|available|\? 手伝って(てつだって)=help|assist
+かれは口がかたいから話してもいい。 ; かれ=he 口(くち)=? かたい=? 話して~(はなして)=talk|speak|tell
+値段がぐっと下がった。 ; 値段(ねだん)=price 下がった(さがった)=fall|go down|drop|lower|come down
+電車の中で足を踏まれた。 ; 電車(でんしゃ)=train 足(あし)=foot|leg 踏まれた(ふまれた)=step
+この問題はとけなかった。 ; 問題(もんだい)=problem|question とけなかった=solve
+雪がとけてきた。 ; 雪(ゆき)=snow とけて~=melt|thaw
+答えがぜんぶ合っていた。 ; 答え(こたえ)=answer ぜんぶ=all|whole|entire 合って~(あって)=match|correct|agree|right|\?
+会議室は満員でいっぱいです。 ; 会議室(かいぎしつ)=conference|meeting|council いっぱい~=full
+お茶をもう一杯もらえますか。 ; お茶(おちゃ)=tea 一杯(いっぱい)=cup|glass
+田中さんの家族は何人ですか。 ; 家族(かぞく)=family 何人(なんにん)=how many|\?
+あの選手は何人ですか。 ; 選手(せんしゅ)=player|athlete 何人(なにじん|なんにん)=nationality|\?
+会議には何人来ましたか。 ; 会議(かいぎ)=meeting|conference 何人(なんにん)=how many 来ました~(きました)=come
+マンションの五階に住んでいる。 ; マンション=apartment|condominium 住んで~(すんで)=live|reside|inhabit
+コンセントが見つからない。 ; コンセント=outlet|socket|plug 見つからない(みつからない)=found|find|discover
+母はアイロンをかけている。 ; 母(はは)=mother アイロン=iron かけて~=iron|press|apply|\?
+このセーターは洗濯機で洗えます。 ; セーター=sweater 洗濯機(せんたくき)=washing machine|washer 洗えます(あらえます)=wash
+## song-like
+風に揺れる花のように ; 風(かぜ)=wind|breeze 揺れる(ゆれる)=shake|sway 花(はな)=flower
+帰る場所をなくした夜 ; 帰る(かえる)=return|go home|come home 場所(ばしょ)=place|spot なくした=lose|lost 夜(よる)=night|evening
+声が枯れるまで叫んだ ; 声(こえ)=voice 枯れる(かれる)=? 叫んだ(さけんだ)=shout|cry|scream
+遠くで鐘が鳴っている ; 遠く(とおく)=far|distan 鐘(かね)=bell 鳴って~(なって)=ring|sound
+つないだ手をはなさないで ; つないだ=tie|connect|hold|join|link 手(て)=hand はなさないで=let go|release|separate|\?

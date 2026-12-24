@@ -17,7 +17,8 @@ import { setSongTranslation } from '@/services/db/songTranslations';
 import { getSongLyrics } from '@/services/lrclib';
 import { chooseGaps } from '@/utils/gapGame';
 import { startRound } from '@/utils/gapRound';
-import { asksMeaning, shortGloss, type FeedCard, type FeedLine, type QuizCard, type SongPiece, type WordKnowledge } from '@/utils/reelsFeed';
+import { shortLabel } from '@/utils/learningEvidence';
+import { asksMeaning, type FeedCard, type FeedLine, type QuizCard, type SongPiece, type WordKnowledge } from '@/utils/reelsFeed';
 import { isRightChoice, playable, type QuestionCard } from '@/utils/reelsQuiz';
 
 type Db = { getAllAsync: <T>(sql: string, ...params: unknown[]) => Promise<T[]> };
@@ -136,7 +137,7 @@ function choiceButtons(root: Root): TestInstance[] {
   const groups = all(root.container, (n) => n.props.accessibilityLabel === 'Choices');
   return all(groups[groups.length - 1], (n) => n.props.accessibilityRole === 'button');
 }
-const label = (p: SongPiece) => shortGloss(p.gloss);
+const label = (p: SongPiece) => shortLabel(p.gloss);
 async function pick(root: Root, choice: SongPiece) {
   await click(choiceButtons(root).find((n) => n.props.accessibilityLabel === label(choice)) as TestInstance);
   await wait(700);
@@ -157,7 +158,7 @@ function panel(root: Root): string[] {
   return texts(node);
 }
 /** The panel's choice of word with this meaning (its word is written a letter at a time). */
-const radio = (root: Root, meaning: string) => all(root.container, (n) => n.props.accessibilityRole === 'radio' && texts(n).some((t) => shortGloss(t) === meaning))[0];
+const radio = (root: Root, meaning: string) => all(root.container, (n) => n.props.accessibilityRole === 'radio' && texts(n).some((t) => shortLabel(t) === meaning))[0];
 const wordsButton = (root: Root) => buttons(root, (l) => l.startsWith('Words'))[0];
 /** The rows of the Words sheet as VoiceOver says them: the word, its meaning, its song. Each has a Remove button beside it. */
 const rowLabels = (root: Root) =>
@@ -234,7 +235,6 @@ describeIfBuilt('reels from import to answer', () => {
     expect(asked).toBeGreaterThanOrEqual(QUESTIONS_FLOOR);
   });
 
-  // The feed cannot pick いれたら: a meaning question is not asked of a たら form. So its card is made by hand.
   it('a card grades the clear いれたら and not the open one', async () => {
     const b = await boot(1);
     const others = lineOf(b, '新しい本を読む').pieces.filter((p) => p.surface === '本' || p.surface === '読む');
@@ -245,12 +245,27 @@ describeIfBuilt('reels from import to answer', () => {
     };
     const clear = cardFor(CLEAR);
     expect(clear.answerPiece.wordId).toBe(IRERU);
-    expect(asksMeaning(clear.answerPiece)).toBe(false);
+    expect(asksMeaning(clear.answerPiece)).toBe(true);
     expect(playable(clear)).toBe(clear);
     expect(clear.choices.filter((c) => isRightChoice(clear, c))).toEqual([clear.answerPiece]);
     const open = cardFor(OPEN);
+    expect(asksMeaning(open.answerPiece)).toBe(false);
     expect(playable(open).type).toBe('line');
     expect(open.choices.filter((c) => isRightChoice(open, c))).toEqual([]);
+  });
+
+  it('a question that is refused is the plain line, and leaves no trace: no log, no pip, no schedule', async () => {
+    await learnClearWords();
+    const kept = async () => Promise.all([practice(), quizRows(), meetRows(), lineSaves(), rows('SELECT * FROM my_words ORDER BY word_id'), rows('SELECT * FROM srs_cards'), rows('SELECT * FROM review_log')]);
+    const before = await kept();
+    const root = await mount(lineNo(OPEN));
+    expect([dataOf(root)[0].type, dataOf(root)[0].line.text]).toEqual(['line', OPEN]);
+    // the card itself has nothing to pick (the ones mounted below it may)
+    const card = buttons(root, (l) => l === 'Save all new words' || l === 'いれたら');
+    expect(card.length).toBeGreaterThan(0);
+    await scrollTo(root, 1);
+    await unmountAll();
+    expect(await kept()).toEqual(before);
   });
 
   it('a right first pick is one right row, one meet, and nothing about it on the screen', async () => {
@@ -312,7 +327,7 @@ describeIfBuilt('reels from import to answer', () => {
 
   it.each([
     [IRERU, 'to put in', 'to be'],
-    [IRU, 'to be', 'to put in'],
+    [IRU, 'to be (of animate objects)', 'to put in'],
   ])('choosing %i in the open line saves exactly that, listed with its own meaning at once and after reopening', async (id, meaning, other) => {
     let root = await mount(lineNo(OPEN));
     await tapWord(root, 'いれたら');
@@ -396,7 +411,7 @@ describeIfBuilt('reels from import to answer', () => {
     const gloss = lineOf(await boot(1), text).pieces.find((p) => p.surface === 'あと')?.gloss ?? '';
     root = await mount(lineNo(text));
     await tapWord(root, 'あと');
-    const inPanel = panel(root).includes(gloss) ? shortGloss(gloss) : panel(root).join(' ');
+    const inPanel = panel(root).includes(gloss) ? shortLabel(gloss) : panel(root).join(' ');
     await press(root, 'Close word');
     await press(root, 'Breakdown');
     const copy = buttons(root, (l) => l.includes('あと') && l.endsWith(', copy'))[0];

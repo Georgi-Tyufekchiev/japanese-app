@@ -3,7 +3,7 @@ import { getPattern } from './grammarPatterns';
 import { dueAgain, dueAsk, lineCost, LOOP_SIZE, loopKey, seenOn, type LoopWord, type WordCost } from './reelsLoop';
 import { quizWordByNeed, rankGroups, type GroupSeen, type WordQuiz } from './reelsMemory';
 import type { SongLine } from './songLines';
-import { meansAlike } from './glossLikeness';
+import { labelKey, mayAsk, mayStandBeside, soundOf, standsAlone } from './learningEvidence';
 
 /**
  * The pure logic of the lyric reels (docs/songs.md 11.3): the order of the cards, the clips and their timing, the
@@ -55,11 +55,15 @@ export interface SongPiece {
   settled?: true;
   /** The line does not say which word (or which of its meanings) this is: shown, never asked, counted or saved in bulk. */
   uncertain?: true;
+  /** Why it is `uncertain`: its kana may as well be cut another way (`contestedCuts`, utils/sentence.ts). */
+  contested?: true;
   /**
    * It has several everyday meanings and nothing says which is meant here: shown with the first, never asked, and no wrong
    * answer (docs/japanese-quality.md 3). The line's translation may still settle it (`utils/fittingGloss.ts`).
    */
   open?: true;
+  /** The other words of the song that share one of its dictionary meanings, any of them: no wrong answer beside it. */
+  near?: readonly number[];
   /** The words it may be, the likeliest first (only with `uncertain`, when they are different dictionary words). */
   options?: WordOption[];
   /** A grammar piece's kind in the grammar table. */
@@ -342,13 +346,7 @@ export function autoOffsetMs(videoDurationMs: number, songDurationMs: number | n
 
 // ---- glosses and quiz choices ----
 
-/** The first part of a gloss: up to the first ; , or ( . */
-export function shortGloss(gloss: string | null | undefined): string {
-  return String(gloss ?? '')
-    .split(/[;,(]/)[0]
-    .trim();
-}
-const glossKey = (p: SongPiece | null | undefined): string => shortGloss(p?.gloss).toLowerCase();
+const glossKey = (p: SongPiece | null | undefined): string => labelKey(p?.gloss);
 
 function songArray(songs: SongsInput | null | undefined): FeedSong[] {
   if (!songs) return [];
@@ -389,7 +387,7 @@ function quizzableWords(line: FeedLine, knowledge: Knowledge): SongPiece[] {
   const learning: SongPiece[] = [];
   for (const p of line.pieces) {
     const s = pieceState(p, knowledge);
-    if (p.uncertain || s === 'clear' || seen.has(p.wordId as number)) continue;
+    if (!mayAsk(p, 'hearing') || s === 'clear' || seen.has(p.wordId as number)) continue;
     seen.add(p.wordId as number);
     (s === 'barred' ? barred : learning).push(p);
   }
@@ -411,20 +409,11 @@ function songWords(song: FeedSong): SongPiece[] {
   return out;
 }
 
-/** Forms that leave the word's meaning as the dictionary has it: 光って, 光った, 光っている, 静かな. */
-const SAME_MEANING = /^(?:て-form|Past|ます-stem|Polite|Polite past|てる: |ている: |な: |に: |で: |だ: |Adverb|てく: |ていく: |てくる: |ながら: |たり: )/;
-/** "look!", "things like …", "-like": a call or half a phrase, nothing to choose between. */
-const NO_ANSWER = /[!?…]|\.\.\.|^-|-$/;
-
 /**
- * Can "What does this mean?" be asked of this piece? Its gloss is the dictionary form's, so 止まらない "to stop" must not be:
- * the answer called right would be the opposite. Such a word is learned from its line and its panel, which name the form.
+ * Can "What does this mean?" be asked of this piece? (`utils/learningEvidence.ts`.) A word that cannot is learned from its
+ * line and its panel, which name the form.
  */
-export function asksMeaning(piece: SongPiece): boolean {
-  if (piece.uncertain || piece.open || !piece.gloss || NO_ANSWER.test(shortGloss(piece.gloss)) || piece.gloss.startsWith('...')) return false;
-  if (piece.kind === 'word' && [...piece.surface].length < 2 && /^[ぁ-ゖァ-ヺ]$/.test(piece.surface)) return false;
-  return (piece.form ?? '').split(' · ').every((step) => step === '' || SAME_MEANING.test(step));
-}
+export const asksMeaning = (piece: SongPiece): boolean => mayAsk(piece, 'meaning');
 
 const isTo = (p: SongPiece): boolean => (p.gloss ?? '').startsWith('to ');
 
@@ -438,7 +427,7 @@ export function glossPieces(song: FeedSong): SongPiece[] {
       // before the dedupe: a clear twin with the same gloss stays
       if (p.uncertain || p.open || (p.kind !== 'word' && p.kind !== 'grammar')) continue;
       const key = glossKey(p);
-      if (!key || seen.has(key) || NO_ANSWER.test(key)) continue;
+      if (!key || seen.has(key) || !standsAlone(p.gloss)) continue;
       seen.add(key);
       out.push(p);
     }
@@ -448,7 +437,7 @@ export function glossPieces(song: FeedSong): SongPiece[] {
 
 /**
  * Two wrong glosses for a meaning quiz: other pieces of the same song with another short gloss (and another wordId),
- * each gloss different from the others and none that could be right too (`utils/glossLikeness.ts`), same `kind` as the answer first (so
+ * each gloss different from the others and none that could be right too (`sharesMeaning`), same `kind` as the answer first (so
  * grammar fills in only when the song has too few other words), a verb among verbs and a noun among nouns, so the English
  * alone does not give it away. null when fewer than two exist.
  */
@@ -460,8 +449,7 @@ export function glossDistractors(answer: SongPiece, pieces: readonly SongPiece[]
   );
   const ranks = [(p: SongPiece) => p.kind === answer.kind && isTo(p) === isTo(answer), (p: SongPiece) => p.kind === answer.kind, () => true];
   const rank = (p: SongPiece): number => ranks.findIndex((fits) => fits(p));
-  // 言葉 "word; phrase" beside 言葉 "language; phrase" would be two right answers
-  const ordered = pool.filter((p) => !meansAlike(p.gloss, answer.gloss)).sort((a, b) => rank(a) - rank(b));
+  const ordered = pool.filter((p) => mayStandBeside(answer, p, 'meaning')).sort((a, b) => rank(a) - rank(b));
   const out: SongPiece[] = [];
   for (const p of ordered) {
     const key = glossKey(p);
@@ -477,7 +465,7 @@ function hasGlossChoices(answer: SongPiece, pieces: readonly SongPiece[]): boole
   const taken = new Set<string>([glossKey(answer)]);
   for (const p of pieces) {
     const key = glossKey(p);
-    if (!key || taken.has(key) || (answer.wordId != null && p.wordId === answer.wordId) || meansAlike(p.gloss, answer.gloss)) continue;
+    if (!key || taken.has(key) || (answer.wordId != null && p.wordId === answer.wordId) || !mayStandBeside(answer, p, 'meaning')) continue;
     taken.add(key);
     if (taken.size > 2) return true;
   }
@@ -491,13 +479,15 @@ export function glossChoices(answer: SongPiece | null, pieces: readonly SongPiec
   return wrong ? shuffle([answer, ...wrong], rand) : null;
 }
 
-/** Distractor candidates for an answer piece: other wordId, other surface, distinct surfaces. */
+/** Distractor candidates for an answer piece: other wordId, other surface, another sound (会う is heard as 合う is), all distinct. */
 function distractorPool(words: readonly SongPiece[], answer: SongPiece): SongPiece[] {
   const seen = new Set<string>([answer.surface]);
+  const heard = new Set<string>([soundOf(answer)]);
   const out: SongPiece[] = [];
   for (const p of words) {
-    if (p.wordId === answer.wordId || seen.has(p.surface)) continue;
+    if (p.wordId === answer.wordId || seen.has(p.surface) || heard.has(soundOf(p)) || !mayStandBeside(answer, p, 'hearing')) continue;
     seen.add(p.surface);
+    heard.add(soundOf(p));
     out.push(p);
   }
   return out;
@@ -700,8 +690,7 @@ function learnEntries(songs: SongsInput, knowledge: Knowledge): { byId: Map<numb
 /** Can a test (hear with a video, else meaning) with three choices be made for this saved word? Needs no randomness. */
 function rememberKinds(piece: SongPiece, slug: string, hasVideo: boolean, wordsOf: ReadonlyMap<string, SongPiece[]>, glossesOf: ReadonlyMap<string, SongPiece[]>): ('hear' | 'meaning')[] {
   const kinds: ('hear' | 'meaning')[] = [];
-  if (piece.uncertain) return kinds;
-  if (hasVideo && distractorPool(wordsOf.get(slug) ?? [], piece).length >= 2) kinds.push('hear');
+  if (hasVideo && mayAsk(piece, 'hearing') && distractorPool(wordsOf.get(slug) ?? [], piece).length >= 2) kinds.push('hear');
   if (asksMeaning(piece) && hasGlossChoices(piece, glossesOf.get(slug) ?? [])) kinds.push('meaning');
   return kinds;
 }

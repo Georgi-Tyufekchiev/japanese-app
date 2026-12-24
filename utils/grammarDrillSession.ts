@@ -1,7 +1,8 @@
 import type { Spelled } from '@/utils/conjugation';
 import { createRandom, type Random } from '@/utils/daily/seed';
-import { buildFormChoices, buildParticleChoices, drillPoints, followedByNoun, formPattern, type Choices } from '@/utils/grammarDrill';
+import { alsoRightBefore, buildFormChoices, buildParticleChoices, drillPoints, followedByNoun, formPattern, type Choices } from '@/utils/grammarDrill';
 import { getPattern } from '@/utils/grammarPatterns';
+import { cutIsSure } from '@/utils/learningEvidence';
 import type { Piece } from '@/utils/sentence';
 
 /**
@@ -105,20 +106,22 @@ const lessonOf = (id: string): number | null => getPattern(id)?.mnn ?? null;
 function pointsOf(sentence: GrammarDrillSentence, lesson: number, rng: Random): Point[] {
   const points: Point[] = [];
   for (const point of drillPoints(sentence.pieces, lesson, sentence.english)) {
+    if (!cutIsSure(sentence.pieces, point.index - 1, point.index + (point.kind === 'form' ? point.count : 1))) continue;
     if (point.kind === 'particle') {
       const attested = sentence.attested.get(point.index);
       if (!attested) continue;
+      const alsoRight = alsoRightBefore(sentence.pieces, point.index, point.answer);
       const choices = buildParticleChoices({
         answer: point.answer,
         upTo: lesson,
         rng,
         fromNotes: sentence.source === 'notes',
-        attested: (p) => attested.includes(p),
+        attested: (p) => attested.includes(p) || alsoRight.includes(p),
         nounAfter: followedByNoun(sentence.pieces, point.index),
       });
       if (choices) points.push({ kind: 'particle', patternId: point.patternId, index: point.index, count: 1, answer: point.answer, choices, hint: null });
     } else if (sentence.source !== 'notes') {
-      const choices = buildFormChoices(point, lesson, rng);
+      const choices = buildFormChoices(point, lesson, rng, sentence.english);
       if (choices) points.push({ kind: 'form', patternId: formPattern(point.form), index: point.index, count: point.count, answer: point.answer, choices, hint: point.hint });
     }
   }

@@ -95,6 +95,10 @@ export type Piece =
       alternatives: WordMatch[];
       /** The words around it say which word and meaning this is (`utils/wordContext.ts`); that meaning is the word's first. */
       settled?: true;
+      /** With `settled`: the likeliest word or meaning, which the line does not prove; shown, never asked. */
+      doubted?: true;
+      /** The kana may as well be cut another way, inside a common word: shown, never asked (`contestedCuts`). */
+      contested?: true;
       sung?: SungReading[];
     } & PieceAnalysis)
   | ({ kind: 'grammar'; text: string; start: number; grammar: GrammarEntry; furigana: FuriganaSegment[]; sung?: SungReading[] } & PieceAnalysis)
@@ -383,13 +387,30 @@ const isNamedWithNo = (word: Pick<Word, 'word' | 'senses' | 'common' | 'vocabJlp
 /** How much surer than its homographs a word is that the noun before it goes with. */
 const BACKED = 1.3;
 
+/**
+ * How much a common word usually written in kanji counts when it stands in kana (docs/breakdown.md 7.11). Two kana can be
+ * anything; three or more in a row that make a common word (あした, こころ, おとうと) are hardly ever chance, so the scraps
+ * the same letters hold (あ + した, こ + ころ) must not win. An inflected form is chance more often (で|あった is no 出会った).
+ */
+const KANA_WORD_USES = 20;
+function kanaWordWeight(length: number, match: WordMatch, usage: number): number {
+  const asItStands = match.steps.length === 0;
+  // just as an entry has it, and too long for chance, however rare
+  if (length >= 5 && asItStands) return 0.7;
+  if (length < 3 || usage < KANA_WORD_USES) return 0.3;
+  if (!asItStands) return length === 3 ? 0.4 : 0.5;
+  return length === 3 ? 0.65 : 0.7;
+}
+
 /** Score of a dictionary match (higher is better). */
-function wordScore(length: number, match: WordMatch, written: MatchedBy, backed: boolean): number {
+function wordScore(length: number, match: WordMatch, written: MatchedBy, backed: boolean, swallows = false): number {
   const { word } = match;
   // A word that the noun before it is said with (お腹が|すきました) is as sure in kana as in its kanji.
   const by: MatchedBy = written === 'reading' && (backed || (match.steps.length === 0 && isPoliteFormula(word))) ? 'spelling' : written;
   const bySpelling = by === 'spelling';
-  let weight = word.common === false ? UNCOMMON_WEIGHT : 1;
+  // かまいません is a formula people say before it is a form of 構う, whatever the dictionary's list of common words has
+  const formula = match.steps.length === 0 && word.usage >= KANA_WORD_USES && isPoliteFormula(word);
+  let weight = word.common === false && !formula ? UNCOMMON_WEIGHT : 1;
   // Another kana reading of a kana word (まんま for まま) counts as less common, like another spelling (services/db/breakdown.ts).
   if (by === 'other' && isKanaWord(word)) weight *= UNCOMMON_WEIGHT;
   // Kana text matched to a word normally written in kanji (はいる -> 入る) is a weak match.
@@ -403,7 +424,7 @@ function wordScore(length: number, match: WordMatch, written: MatchedBy, backed:
   // write in kana (蓮 はす, uk, is not the はす of 宿題はすんだ; 摂る, 要る are not the とった, いった of 取った, 行った).
   if (!bySpelling && !isKanaWord(word) && usuallyKana(word.senses) && !FORMAL_NOUNS.has(word.word)) weight *= UK_BACKING_FLOOR + (1 - UK_BACKING_FLOOR) * Math.min(1, (word.kanaUsage ?? 0) / UK_BACKING_USES);
   if (!bySpelling && !kanaAsUsual) {
-    const weak = word.usage > 0 ? 0.3 : 0.15;
+    const weak = word.usage > 0 ? (by === 'reading' && !swallows ? kanaWordWeight(length, match, word.usage) : 0.3) : 0.15;
     weight *= by === 'reading' ? weak + (1 - weak) * kanaShare(word) : weak;
   }
   // A single kana as a word (な, ね as nouns) is rarely right outside the grammar table.
@@ -1025,10 +1046,34 @@ function breakDownLine(
     }
   }
 
+  // 何人も is 何人 (なんにん) + も, not the law's なにびとも: a rare entry that reads a common word and its particle otherwise.
+  const misreadsParts = (start: number, end: number, { word, steps }: WordMatch): boolean => {
+    if (word.common !== false || steps.length > 0 || end - start < 3 || !hasKanji(word.word) || !/^[もはにでのをがと]$/.test(chars[end - 1])) return false;
+    const stems = (spanAt.get(`${start} ${end - 1}`)?.matches ?? []).filter((m) => m.bySpelling && m.match.steps.length === 0 && m.match.word.usage > word.usage * 5);
+    return stems.length > 0 && !stems.some((m) => word.reading === m.match.word.reading + chars[end - 1]);
+  };
+  // つかれました is 疲れました, not the passive of 付く or 吐く: a verb without an object is hardly ever made passive, and a rarer
+  // one no sooner than a common verb is said plainly.
+  const oddPassive = ({ word, steps }: WordMatch, others: readonly { match: WordMatch }[]): boolean => {
+    if (!steps[0]?.startsWith('Passive')) return false;
+    const noObject = word.senses.every((sense) => !sense.pos.includes('vt'));
+    return others.some(({ match }) => match.word.usage >= Math.max(RIVAL_USES, noObject ? 0 : word.usage * 5) && match.steps.length < steps.length && !match.steps[0]?.startsWith('Passive'));
+  };
+
+  // 目に|あう is no 似合う, 時は|やる no 流行る, そう|さ no 操作: the letters are a particle and a word said far more often. After
+  // another particle the two rarely meet (部屋に|はいる is 入る).
+  const swallowsParticle = (start: number, end: number, { word }: WordMatch): boolean => {
+    const often = (from: number, to: number, kana: boolean): boolean =>
+      (spanAt.get(`${from} ${to}`)?.matches ?? []).some(({ match: m, by }) => by !== 'other' && (!kana || (isKanaWord(m.word) && m.steps.length === 0)) && m.word.usage >= Math.max(RIVAL_USES, word.usage * 3));
+    if (/[はにがでとも]/.test(chars[start]) && start > 0 && !/[にへをがはで、。　 ]/.test(chars[start - 1]) && often(start + 1, end, false)) return true;
+    return /[さねよはにもがと]/.test(chars[end - 1]) && often(start, end - 1, true);
+  };
+
   /** The score of the best dictionary word for each span, "start:end". */
   const bestScoreAt = new Map<string, number>();
-  for (const { start, end, text, matches: all, grammar } of spans) {
+  for (const { start, end, text, matches: found, grammar } of spans) {
     const length = end - start;
+    const all = found.filter(({ match }) => !misreadsParts(start, end, match) && !(match.steps.length > 1 && !hasKanji(text) && oddPassive(match, found)));
     const hasUncommon = all.some(({ match }) => match.word.common === false);
     // The analysis can vouch for a less common word whose spelling is the lemma of the morpheme there.
     const matches =
@@ -1057,7 +1102,9 @@ function breakDownLine(
         const leader = mostKanaUse(match.steps);
         const rareHomograph = leader >= HOMOGRAPH_MIN_LEADER && kanaTextUse(match.word) < HOMOGRAPH_SHARE * leader;
         const isBacked = backed.has(backKey(start, end, match));
-        const score = wordScore(length, match, grammar && by === 'other' ? 'reading' : by, isBacked) * (isBacked ? BACKED : rareHomograph ? HOMOGRAPH_PENALTY : 1) + (gains.get(backKey(start, end, match)) ?? 0) + seen.span;
+        // Nothing is told to exist but in 光あれ: あれは is "that over there" (ある alone has this conjugation).
+        const toldToBe = match.word.conjugation === 'v5r-i' && match.steps[match.steps.length - 1] === 'Command' && !(end === chars.length && start > 0 && isKanji(chars[start - 1]));
+        const score = (toldToBe ? 0.2 : 1) * wordScore(length, match, grammar && by === 'other' ? 'reading' : by, isBacked, by === 'reading' && !hasKanji(text) && swallowsParticle(start, end, match)) * (isBacked ? BACKED : rareHomograph ? HOMOGRAPH_PENALTY : 1) + (gains.get(backKey(start, end, match)) ?? 0) + seen.span;
         return { match, score, rank: seen.rank, order: score + seen.rank };
       })
       .sort((a, b) => b.order - a.order || a.match.steps.length - b.match.steps.length);
@@ -1219,13 +1266,6 @@ function breakDownLine(
 
   // The best path through the sentence (Viterbi): for each candidate, the best way to reach it, counting
   // its score plus how often the corpus puts it right after the piece before (context). Ties go to fewer pieces.
-  interface Path {
-    score: number;
-    pieces: number;
-    via: Candidate | null;
-    key: string | null;
-    previous: Path | null;
-  }
   const startPath: Path = { score: 0, pieces: 0, via: null, key: null, previous: null };
   const endingAt: Path[][] = chars.map(() => []);
   for (let end = 1; end <= chars.length; end += 1) {
@@ -1252,7 +1292,11 @@ function breakDownLine(
     }
   }
   const pieces: Piece[] = [];
-  for (let path = last; path?.via; path = path.previous) pieces.unshift(path.via.piece);
+  const inDoubt = last ? contestedCuts(last, endingAt, pairScore) : () => false;
+  for (let path = last; path?.via; path = path.previous) {
+    const { piece } = path.via;
+    pieces.unshift(piece.kind === 'word' && inDoubt(path.via) ? { ...piece, contested: true } : piece);
+  }
   // Adjacent unknown characters read better as one piece, but a sound stays apart from the kanji after it (はっ|薄刃).
   let merged = pieces.reduce<Piece[]>((out, piece) => {
     const last = out[out.length - 1];
@@ -1364,6 +1408,61 @@ function breakDownLine(
     const { cut: _cut, ...rest } = piece;
     return rest;
   });
+}
+
+/** A way through the line up to a candidate (`breakDownLine`). */
+interface Path {
+  score: number;
+  pieces: number;
+  via: Candidate | null;
+  key: string | null;
+  previous: Path | null;
+}
+
+/** A cut this much better than the next one is sure (docs/breakdown.md 7.12: chosen on corpus sentences put in kana). */
+const SURE_CUT = 6;
+const RIVAL_USES = 20;
+/**
+ * Whether the line may as well be cut so that a common word runs over a word in kana (お|した in ピアノをおした, 押した): the
+ * best way through the line with that word is hardly worse than the one taken. Such a word may be a scrap of the other, so
+ * no exercise may ask it. Kanji settle their own cut, and a rare word or a stray kana is no serious rival.
+ */
+function contestedCuts(best: Path, endingAt: readonly (readonly Path[])[], pairScore: (prev: string, next: string) => number): (chosen: Candidate) => boolean {
+  const inKana = (c: Candidate): boolean => c.piece.kind === 'word' && /^[ぁ-ゖー]+$/.test(c.piece.text);
+  let any = false;
+  for (let path: Path | null = best; path?.via; path = path.previous) any ||= inKana(path.via);
+  if (!any) return () => false;
+  const startingAt: Path[][] = endingAt.map(() => []);
+  for (const paths of endingAt) for (const path of paths) if (path.via) startingAt[path.via.start].push(path);
+  // What the best way on from each candidate adds, from the end of the line back.
+  const onward = new Map<Path, number>();
+  for (let end = endingAt.length; end >= 1; end -= 1) {
+    for (const path of endingAt[end - 1]) {
+      let most = end === endingAt.length ? 0 : -Infinity;
+      for (const next of startingAt[end] ?? []) {
+        const pair = path.key && next.key ? pairScore(path.key, next.key) : 0;
+        most = Math.max(most, (next.via as Candidate).score + CONTEXT_WEIGHT * pair + (onward.get(next) ?? -Infinity));
+      }
+      onward.set(path, most);
+    }
+  }
+  const through = (path: Path): number => best.score - path.score - (onward.get(path) ?? -Infinity);
+  return (chosen) => {
+    if (!inKana(chosen) || chosen.piece.kind !== 'word') return false;
+    const { id: own, word } = chosen.piece.match.word;
+    return endingAt.some((paths) =>
+      paths.some((path) => {
+        const { via, previous } = path;
+        if (via?.piece.kind !== 'word' || via.piece.match.word.usage < RIVAL_USES) return false;
+        // 日本 or に + 本: a particle, then a common word that takes the rest of this one, or more
+        if (via.start > chosen.start && via.start < chosen.end) return via.end >= chosen.end && previous?.via?.start === chosen.start && previous.via.piece.kind === 'grammar' && through(path) < SURE_CUT;
+        if (via.start > chosen.start || via.end <= chosen.start) return false;
+        // あと of あとで is the same 後
+        const over = via.start < chosen.start || (via.end > chosen.end && via.piece.match.word.id !== own && !via.piece.match.word.word.startsWith(word));
+        return over && through(path) < SURE_CUT;
+      }),
+    );
+  };
 }
 
 /** Whether UniDic reads the text from `start` to `end` as one interjection, perhaps drawn out with ～ (うおっ, へえ～). */

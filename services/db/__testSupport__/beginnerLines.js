@@ -19,7 +19,9 @@ function readLines(name = 'beginnerLines') {
       for (const [, left, meaning] of l.slice(at + 3).matchAll(each)) {
         const m = /^([^(~]+)(~?)(?:\(([^)]+)\))?(~?)$/.exec(left);
         if (!m) throw new Error(`Cannot read "${left}" in: ${l}`);
-        words.push({ text: m[1], longer: !!(m[2] || m[4]), readings: m[3] ? m[3].split('|') : null, meaning: new RegExp(meaning.trim(), 'i') });
+        // "=?": any meaning may be shown and none may be asked; "a|\?": a when it is asked, and it need not be
+        const said = meaning.trim();
+        words.push({ text: m[1], longer: !!(m[2] || m[4]), readings: m[3] ? m[3].split('|') : null, meaning: said === '?' ? /(?:)/ : new RegExp(said.replace(/\|\\\?$/, ''), 'i'), ...(said === '?' ? { never: true } : /\|\\\?$/.test(said) ? { either: true } : {}) });
       }
       return { text, words };
     });

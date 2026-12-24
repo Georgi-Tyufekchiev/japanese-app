@@ -145,9 +145,12 @@ These live in `utils/grammarDrill.ts` (pure). The tables are internal and pinned
 - The choices come from the particles of patterns with mnn ≤ N. These are never offered as distractors:
   - the focus particles は, も and だけ, and the sentence-final か, ね and よ;
   - の before a noun;
-  - two particles from the same group: {は が も だけ を}, {に へ まで}, {と や}, {の が}, {に と}, {から を},
+  - two particles from the same group (`CONFUSABLE_GROUPS`): {は が も だけ を}, {に へ まで}, {と や に}, {の が}, {から を}, {が で}, {は に}, {は で},
     checked against the answer only;
+  - two particles that both fit before the verb that follows (`CONFUSABLE_BEFORE`, `verbAfter`): 店で / 店に ある, 母に / 母から もらう, 山を / 山で 歩く;
   - a particle the corpus attests in that slot (the pool's evidence).
+- **The right particle for another reason is another point.** 忘れないで is no place で, 見に行く no destination に, 日本で一番 no place either: such a blank is not asked as that pattern.
+- A blank next to a word that could be cut another way is not asked (`cutIsSure`, docs/japanese-quality.md 5).
 - An item needs **3 or 4 choices**, otherwise it is dropped.
 - Notes lines take distractors only from {を に で へ が と から まで の}.
 
@@ -159,6 +162,8 @@ These live in `utils/grammarDrill.ts` (pure). The tables are internal and pinned
   adjective forms and the copula forms. Not asked: て-forms, ている, potential, conditionals.
 - All choices are in the answer's register (plain or polite), and no two share the same tense, polarity and mood, so
   食べた and 食べました never meet.
+- **The English must tell the forms apart.** しよう and する are offered together only when it says "let's", "will" or the like (`isPlan`); a past answer needs a past in the English
+  (`saysPast`), so わかりました / "Yes, I understand." is not asked.
 - Stative verbs (ある, いる, 分かる, できる) get no たい, ましょう or volitional choices.
 - The piece must exactly match one of `conjugate()`'s forms (`utils/conjugation.ts`). Every offered form is taught by a
   lesson ≤ N (`FORM_TAUGHT_BY`: form → pattern ids → mnn, with the L12 override above).

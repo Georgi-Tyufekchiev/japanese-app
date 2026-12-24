@@ -9,6 +9,7 @@ import type { FeedLine, FeedSong, FuriganaPart, SongPiece, WordOption } from '@/
 import type { OffsetMark } from '@/utils/songTiming';
 import { lrcOffsetMs } from '@/utils/lrc';
 import { shortGloss } from '@/utils/fittingGloss';
+import { labelKey } from '@/utils/learningEvidence';
 import { contextMeaning } from '@/utils/songContext';
 import { sungMeaning } from '@/utils/songSenses';
 import { songLinesFromLrc, type SongLine } from '@/utils/songLines';
@@ -42,7 +43,7 @@ export class SongImportError extends Error {
 }
 
 /** Bump when the way pieces are made from a breakdown changes: stored lines are then made again. */
-const LINES_FORMAT = 11;
+const LINES_FORMAT = 12;
 /** Until this format the lines followed the file's `[offset:…]` tag. */
 const OFFSET_FOLLOWED_UNTIL = 2;
 /** What identifies the built dictionary: its schema, its build time (`dict.meta`) and the format of the stored pieces. */
@@ -75,10 +76,16 @@ export function toSongPiece(piece: Piece, pieces: readonly Piece[] = [piece]): S
   if (piece.kind === 'grammar') made.grammarKind = piece.grammar.kind;
   if (sung?.settled || context?.text || context?.ruled) made.settled = true;
   if (piece.kind === 'word' && !made.settled && (!meaningIsPlain(piece.match.word) || oddlyUsed(pieces, at))) made.open = true;
+  if (piece.kind === 'word' && piece.doubted) {
+    delete made.settled;
+    made.open = true;
+  }
   if (context?.doubt) {
     made.uncertain = true;
     if (context.options.length > 1) made.options = context.options.map((m) => optionOf(m, piece.text));
   }
+  // which word it is hangs on where the kana are cut; a rule that names the word has settled that too
+  if (piece.kind === 'word' && piece.contested && !made.settled) Object.assign(made, { uncertain: true, contested: true });
   if (context?.unnamed) Object.assign(made, { wordId: null, gloss: null });
   else if (piece.kind === 'word') {
     const { word, steps } = piece.match;
@@ -149,6 +156,7 @@ function casual(made: SongPiece[], piece: SongPiece, i: number): void {
     if (!gloss) return;
     Object.assign(piece, { kind: 'grammar', wordId: null, gloss, grammarKind: kind });
     delete piece.uncertain;
+    delete piece.contested;
     delete piece.open;
     delete piece.options;
   };
@@ -200,12 +208,46 @@ async function buildLines(source: string, durationSec: number): Promise<FeedLine
   return withPieces(linesOrNone(source, durationSec));
 }
 
+/**
+ * Which of the song's words may be said with the same English, in any of their dictionary senses (送る and 取る "to take"), or
+ * with a part of it (この "this" beside 今度 "this time"): `SongPiece.near`. Kept as ids, as only the song's own words are ever
+ * choices beside each other.
+ */
+const inWords = (text: string): string[] => (text.match(/[a-z][a-z']*/g) ?? []).filter((w) => !/^(?:be|do|of|to|a|an|the)$/.test(w));
+function markNear(made: readonly SongPiece[], broken: readonly Piece[]): void {
+  const wanted = new Set(made.flatMap((p) => (p.kind === 'word' && p.wordId != null ? [p.wordId] : [])));
+  const glosses = new Map<number, { keys: Set<string>; label: string[]; parts: string[] }>();
+  for (const piece of broken) {
+    if (piece.kind !== 'word') continue;
+    for (const { word } of [piece.match, ...piece.alternatives]) {
+      if (!wanted.has(word.id) || glosses.has(word.id)) continue;
+      const keys = new Set(word.senses.flatMap((s) => s.glosses.map(labelKey)).filter(Boolean));
+      glosses.set(word.id, { keys, label: inWords(labelKey(word.senses[0]?.glosses[0])), parts: [...keys].flatMap(inWords) });
+    }
+  }
+  const saidBy = new Map<string, Set<number>>();
+  const says = (key: string, id: number) => saidBy.set(key, (saidBy.get(key) ?? new Set()).add(id));
+  for (const [id, { keys, label }] of glosses) {
+    for (const k of keys) says(`=${k}`, id);
+    // one word only: "this", "front"; a longer label is hardly ever inside another meaning
+    if (label.length === 1) says(label[0], id);
+  }
+  const near = new Map<number, number[]>();
+  for (const [id, { keys, parts }] of glosses) {
+    const found = new Set([...[...keys].map((k) => `=${k}`), ...parts].flatMap((key) => [...(saidBy.get(key) ?? [])]));
+    found.delete(id);
+    if (found.size > 0) near.set(id, [...found].sort((a, b) => a - b));
+  }
+  for (const piece of made) if (piece.wordId != null && near.has(piece.wordId)) piece.near = near.get(piece.wordId);
+}
+
 async function withPieces(lines: readonly SongLine[]): Promise<FeedLine[]> {
   const texts = [...new Set(lines.filter((l) => l.jp).map((l) => l.text))];
   const byText = new Map<string, SongPiece[]>();
   if (texts.length > 0) {
     const broken = await withSetPhrases(await correctedPieces(await breakDownTexts(texts)));
     texts.forEach((text, n) => byText.set(text, toSongPieces(broken[n].pieces, broken[n].phrases)));
+    markNear([...byText.values()].flat(), broken.flatMap((b) => b.pieces));
   }
   return lines.map((line) => ({ ...line, pieces: line.jp ? (byText.get(line.text) ?? []) : [] }));
 }

@@ -10,6 +10,8 @@ Tested main 914ff509 in a disposable checkout. Priority goes to wrong answer key
 
 The app rendered all three incorrect analyses on a 390 × 844 phone layout. The test independently checks the **accepted English options** from the app's quiz logic, including the shortening used on the screen. The screenshots are of Breakdown. The cases were selected to stress the rules. Their frequency says nothing about the error rate in a real library.
 
+**Fixed on 24 December 2026.** The test is now permanent: `services/db/__tests__/reelsContextAudit.integration.test.js`. The rest of this page describes version 3.0.
+
 ## Repeat the test
 
 Copy [the fixture](reelsContextAudit.integration.test.js.fixture) to `services/db/__tests__/reelsContextAudit.integration.test.js` (remove the `.fixture` suffix) in a checkout with the usual dependencies and bundled dict.db. Run from the repository root.

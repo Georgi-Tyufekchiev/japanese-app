@@ -25,6 +25,8 @@ const SETS = [
   ['beginnerLinesSecond', { song: 0, plain: 0 }],
   // 時間がたつのは早い
   ['beginnerLinesThird', { song: 1, plain: 1 }],
+  ['beginnerLinesFourth', { song: 14, plain: 14 }],
+  ['beginnerLinesFifth', { song: 8, plain: 10 }],
 ];
 
 describe.each(SETS)('%s', (name, most) => {
