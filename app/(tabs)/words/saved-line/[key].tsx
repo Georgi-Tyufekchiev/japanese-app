@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ExternalLink } from 'lucide-react-native';
+import { ExternalLink, Play } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -13,20 +13,22 @@ import { SentencePieces } from '@/components/SentencePieces';
 import { ErrorView, LoadingView } from '@/components/StateView';
 import { IconSize, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { breakDownTexts, getSavedLine, getSavedLineWord, type SentenceBreakdown } from '@/services/db';
+import { breakDownTexts, getSavedLines, getSavedLineWord, type SentenceBreakdown } from '@/services/db';
+import { findReelsTarget, type ReelsTarget } from '@/services/db/savedLineReels';
 import type { Word } from '@/types/kanji';
 import { patternsInLine } from '@/utils/grammarPatterns';
 import { patternHeading } from '@/utils/patternHeadings';
 import { stripRuby } from '@/utils/ruby';
-import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
+import { groupSavedLines, isAiTranslation, savedLineSource, savedLineUrl, type SavedLineGroup } from '@/utils/savedLines';
 import type { Piece } from '@/utils/sentence';
 import { sentenceCards } from '@/utils/sentenceCard';
 
 interface Loaded {
   key: string;
-  line: SavedLine | null;
+  /** The entry this key belongs to (`groupSavedLines`); null when it is gone. */
+  entry: SavedLineGroup | null;
   breakdown: SentenceBreakdown | null;
-  word: Word | null;
+  words: Word[];
 }
 
 /**
@@ -46,15 +48,31 @@ export default function SavedLineScreen() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const line = await getSavedLine(key);
-      const [breakdown] = line ? await breakDownTexts([line.text]) : [null];
-      const word = line?.wordId != null ? await getSavedLineWord(line.wordId) : null;
-      if (active) setLoaded({ key, line, breakdown: breakdown ?? null, word });
+      const entry = groupSavedLines(await getSavedLines()).find((g) => g.records.some((r) => r.key === key)) ?? null;
+      const [breakdown] = entry ? await breakDownTexts([entry.line.text]) : [null];
+      const words = await Promise.all((entry?.wordIds ?? []).map(getSavedLineWord));
+      if (active) setLoaded({ key, entry, breakdown: breakdown ?? null, words: words.filter((w) => w !== null) });
     })().catch(() => active && setFailed(true));
     return () => {
       active = false;
     };
   }, [key, attempt]);
+
+  // The line in Reels, when its song is still in the library. Looked up after the page shows.
+  const [reels, setReels] = useState<{ key: string; target: ReelsTarget } | null>(null);
+  useEffect(() => {
+    let active = true;
+    const entry = loaded?.entry;
+    if (!entry) return;
+    findReelsTarget(entry.line)
+      .then((target) => {
+        if (active) setReels(target ? { key: loaded.key, target } : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [loaded]);
 
   const pieces = useMemo(() => loaded?.breakdown?.pieces ?? [], [loaded]);
   const patterns = useMemo(() => patternsInLine(pieces), [pieces]);
@@ -72,8 +90,8 @@ export default function SavedLineScreen() {
     );
   }
   if (!loaded || loaded.key !== key) return <LoadingView />;
-  const { line, word } = loaded;
-  if (!line) {
+  const { entry, words: savedFor } = loaded;
+  if (!entry) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <Text style={[styles.english, { color: colors.textSecondary }]}>This line is no longer saved.</Text>
@@ -81,6 +99,7 @@ export default function SavedLineScreen() {
     );
   }
 
+  const { line, records } = entry;
   const url = savedLineUrl(line);
   const openWord = (id: number) => router.push({ pathname: '/words/[id]', params: { id: String(id) } });
   const openPiece = (piece: Piece) => piece.kind === 'word' && openWord(piece.match.word.id);
@@ -121,15 +140,26 @@ export default function SavedLineScreen() {
           ) : (
             <Text style={[styles.sourceText, { color: colors.textSecondary }]}>{savedLineSource(line)}</Text>
           )}
-          {word ? (
+          {reels?.key === key ? (
             <Pressable
+              onPress={() => router.push({ pathname: '/reels', params: { songId: String(reels.target.songId), line: String(reels.target.line) } })}
+              style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+              accessibilityRole="link"
+            >
+              <Play color={colors.indigoText} size={IconSize.sm} />
+              <Text style={[styles.sourceText, { color: colors.indigoText }]}>Open in Reels</Text>
+            </Pressable>
+          ) : null}
+          {savedFor.map((word) => (
+            <Pressable
+              key={word.id}
               onPress={() => openWord(word.id)}
               style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
               accessibilityRole="link"
             >
               <Text style={[styles.sourceText, { color: colors.indigoText }]}>Saved for {word.word}</Text>
             </Pressable>
-          ) : null}
+          ))}
         </View>
       </View>
 
@@ -176,7 +206,7 @@ export default function SavedLineScreen() {
         </Section>
       ) : null}
       <Pressable
-        onPress={() => confirmDeleteSavedLine(line, () => router.back())}
+        onPress={() => confirmDeleteSavedLine(records, savedFor.map((w) => w.word), () => router.back())}
         accessibilityRole="button"
         style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
       >

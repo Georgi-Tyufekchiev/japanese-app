@@ -8,20 +8,18 @@ import { isAiTranslation, savedLineSource, savedLineUrl, type SavedLine } from '
 
 /**
  * A line saved from a video in Onigi Reader (docs/pc-reader.md 5.2): the line in Mincho, the video's English under it,
- * where it is from (a link to the video at that second where one can say it) and its sound. `word` shows the word it
+ * where it is from (a link to the video at that second where one can say it) and its sound. `words` shows the words it
  * was saved for (Words → Saved lines); a tap is `onPress` (the line's page there), a long press `onLongPress` (delete
  * there). One hairline under it, no box.
  */
 export function SavedLineRow({
   line,
-  word,
-  onOpenWord,
+  words = [],
   onPress,
   onLongPress,
 }: {
   line: SavedLine;
-  word?: string | null;
-  onOpenWord?: () => void;
+  words?: { id: number; word: string; onOpen: () => void }[];
   onPress?: () => void;
   onLongPress?: () => void;
 }) {
@@ -52,11 +50,11 @@ export function SavedLineRow({
         <AudioButton text={line.text} size={IconSize.md} label="Read the line aloud" box={44} />
       </View>
       <View style={styles.from}>
-        {word ? (
-          <Pressable onPress={onOpenWord} style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]} accessibilityRole="link" accessibilityLabel={`Open ${word}`}>
+        {words.map(({ id, word, onOpen }) => (
+          <Pressable key={id} onPress={onOpen} style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]} accessibilityRole="link" accessibilityLabel={`Open ${word}`}>
             <Text style={[styles.word, { color: colors.indigoText }]}>{word}</Text>
           </Pressable>
-        ) : null}
+        ))}
         {url ? (
           <Pressable
             onPress={() => void Linking.openURL(url)}
