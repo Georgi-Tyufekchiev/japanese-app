@@ -9,6 +9,7 @@ import { FadeIn } from '@/components/Motion';
 import { RubyText } from '@/components/RubyText';
 import { SectionTitle } from '@/components/SectionTitle';
 import { Spacing, TextStyles, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import type { LessonLine, LessonPage } from '@/services/db';
 import { getPattern } from '@/utils/grammarPatterns';
@@ -55,6 +56,7 @@ const revealed = (index: number, key: string, row: React.ReactNode) =>
  */
 export function LinesPart({ view, loaded, lines, songLines, isOpen, toggle }: LinesPartProps) {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const groups = useMemo(() => lessonLineGroups(lines, view.patterns.map((p) => p.id)), [lines, view]);
 
@@ -63,7 +65,7 @@ export function LinesPart({ view, loaded, lines, songLines, isOpen, toggle }: Li
     return <Text style={[styles.note, { color: colors.textSecondary }]}>No lines for this lesson yet.</Text>;
   }
 
-  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
+  const openSentence = (text: string) => router.push(routes.breakdown(text));
   const toggleRow = (key: string, total: number) =>
     total > LESSON_LINES_SHOWN ? (
       <ShowAllToggle expanded={isOpen(key)} onToggle={() => toggle(key)} more={`Show all ${total}`} />

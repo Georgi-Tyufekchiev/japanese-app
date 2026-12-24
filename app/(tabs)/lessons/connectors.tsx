@@ -6,6 +6,7 @@ import { ComparisonItem } from '@/components/ComparisonItem';
 import { forPattern, forProbe } from '@/components/referenceLoaders';
 import { ReferencePage } from '@/components/reference/ReferencePage';
 import { ReferenceItem } from '@/components/ReferenceItem';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { CONNECTOR_GROUPS, STARTER_GROUPS, type Comparison } from '@/utils/connectors';
 
 /**
@@ -15,10 +16,11 @@ import { CONNECTOR_GROUPS, STARTER_GROUPS, type Comparison } from '@/utils/conne
  */
 export default function ConnectorsScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((current) => (current === key ? null : key));
-  const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
-  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
+  const openPattern = (id: string) => router.push(routes.pattern(id));
+  const openSentence = (text: string) => router.push(routes.breakdown(text));
   const compareItem = (comparison: Comparison) => (
     <ComparisonItem comparison={comparison} open={open === `compare:${comparison.title}`} onToggle={() => toggle(`compare:${comparison.title}`)} />
   );

@@ -17,6 +17,7 @@ import { OfTheDay } from '@/components/today/OfTheDay';
 import { PrintBand } from '@/components/today/PrintBand';
 import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useDashboardStats } from '@/hooks/useDashboardStats';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getLyricOfTheDay, getSentenceOfTheDay } from '@/services/dailyLines';
 import { useDataRevision } from '@/store/dataRevision';
@@ -61,6 +62,7 @@ export default function TodayScreen() {
   const dataRevision = useDataRevision((s) => s.revision);
   const { stats, error: statsError, reload: reloadStats } = useDashboardStats(dataRevision);
   const router = useRouter();
+  const routes = useStackRoutes();
   const navigation = useNavigation();
   const [plan, setPlan] = useState<TodayPlan | null>(null);
   const [journey, setJourney] = useState<JourneyData | null>(null);
@@ -248,16 +250,14 @@ export default function TodayScreen() {
             kanji={kanjiOfTheDay}
             sourceLabel={sourceLabel}
             onPickSource={() => setPickingSource(true)}
-            onOpen={() =>
-              router.push({ pathname: '/kanji/[literal]', params: { literal: kanjiOfTheDay.literal } }, { withAnchor: true })
-            }
+            onOpen={() => router.push(routes.kanji.page(kanjiOfTheDay.literal))}
           />
         ) : null}
 
         <OfTheDay
           sentence={sentenceOfTheDay}
           lyric={lyricOfTheDay}
-          onOpenWord={(id) => router.push({ pathname: '/words/[id]', params: { id: String(id) } }, { withAnchor: true })}
+          onOpenWord={(id) => router.push(routes.word(id))}
           onOpenLyric={(link) => router.push(link as Href)}
         />
 
@@ -268,7 +268,7 @@ export default function TodayScreen() {
                 title="Tricky kanji"
                 value={`${troubleCount} to revisit`}
                 accessibilityLabel={`Tricky kanji: ${troubleCount} to revisit`}
-                onPress={() => router.push('/kanji/trouble', { withAnchor: true })}
+                onPress={() => router.push(routes.tricky())}
               />
             ) : null}
             {showBackup ? (

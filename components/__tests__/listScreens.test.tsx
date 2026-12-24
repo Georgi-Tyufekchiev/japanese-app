@@ -24,6 +24,7 @@ jest.mock('expo-router', () => {
       },
     },
     useRouter: () => mockRouter,
+    useSegments: () => ['(tabs)', 'words', 'lists'],
     useLocalSearchParams: () => ({ id: '7' }),
     useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
   };
@@ -132,7 +133,7 @@ describe('import', () => {
     expect(importWords).toHaveBeenLastCalledWith('food', expect.arrayContaining([{ wordId: 200, kind: 'nouns' }]), { split: false });
     expect(shown()).toContain('Added 1 word');
     await press('Open the list');
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/words/lists/[id]', params: { id: '7' } }, { withAnchor: true });
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/words/lists/[id]', params: { id: '7' } });
   });
 });
 

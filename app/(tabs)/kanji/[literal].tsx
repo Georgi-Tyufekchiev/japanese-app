@@ -274,7 +274,7 @@ export default function KanjiDetailScreen() {
 
         <KanjiLists
           lists={current.lists}
-          onOpen={(list) => router.push(routes.kanji.list(list.id), routes.kanji.inWords ? undefined : { withAnchor: true })}
+          onOpen={(list) => router.push(routes.list(list.id))}
           onAdd={() => router.push(routes.kanji.addToList(kanjiId, details.literal))}
         />
       </ScrollView>

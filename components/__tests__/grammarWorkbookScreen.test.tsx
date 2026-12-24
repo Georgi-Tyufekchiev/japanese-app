@@ -14,7 +14,7 @@ let mockParams: Record<string, string> = { lesson: '5' };
 const mockRouter = { back: jest.fn(), push: jest.fn() };
 let mockReady = true;
 jest.mock('expo-router', () => ({
-  Stack: { Screen: () => null }, useRouter: () => mockRouter, useLocalSearchParams: () => mockParams,
+  Stack: { Screen: () => null }, useRouter: () => mockRouter, useSegments: () => ['grammar-drill'], useLocalSearchParams: () => mockParams,
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 jest.mock('@/services/db', () => ({ recordPracticeAnswer: jest.fn(async () => undefined) }));

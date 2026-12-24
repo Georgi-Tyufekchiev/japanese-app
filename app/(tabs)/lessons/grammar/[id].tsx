@@ -134,7 +134,7 @@ export default function GrammarPatternScreen() {
 
         {reference ? (
           <Section title="See also">
-            <ListRow title={reference.title} last onPress={() => router.push(reference.route, { withAnchor: true })} />
+            <ListRow title={reference.title} last onPress={() => router.push(routes.reference(reference))} />
           </Section>
         ) : null}
 
@@ -175,7 +175,7 @@ export default function GrammarPatternScreen() {
         ) : null}
       </ScrollView>
       {practise !== null ? (
-        <ActionBar safeArea={false}>
+        <ActionBar>
           <FilledButton
             label="Practise this pattern"
             onPress={() => router.push({ pathname: '/grammar-drill', params: { lesson: practise, mode: 'pattern', pattern: pattern.id } })}

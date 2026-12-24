@@ -14,6 +14,7 @@ import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Section } from '@/components/Section';
 import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Radius, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { findWordsFor } from '@/services/db';
 import type { Word } from '@/types/kanji';
@@ -136,6 +137,7 @@ export default function NumbersScreen() {
   const [chosen, setChosen] = useState<string>(counterKey(COUNTERS[0]));
   const [playing, setPlaying] = useState<string | null>(null);
   const router = useRouter();
+  const routes = useStackRoutes();
   const [openUse, setOpenUse] = useState<string | null>(null);
   const [words, setWords] = useState<Map<string, Word>>(new Map());
 
@@ -155,12 +157,12 @@ export default function NumbersScreen() {
   /** Opens the word's page; a word the dictionary lacks is only said. */
   const openThing = (thing: CountedThing) => {
     const word = words.get(lookupKey(thing));
-    if (word) router.push({ pathname: '/lessons/word/[id]', params: { id: String(word.id) } });
+    if (word) router.push(routes.word(word.id));
     else void speakJapanese(rubySpokenText(parseRubyText(thing.ja)));
   };
 
-  const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
-  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
+  const openPattern = (id: string) => router.push(routes.pattern(id));
+  const openSentence = (text: string) => router.push(routes.breakdown(text));
 
   const counter = COUNTERS.find((c) => counterKey(c) === chosen) ?? DURATIONS.find((c) => durationKey(c) === chosen);
   const topic = NUMBER_TOPICS.find((t) => topicKey(t) === chosen);
@@ -367,7 +369,7 @@ export default function NumbersScreen() {
           )}
         </View>
       </ScrollView>
-      <ActionBar safeArea={false}>
+      <ActionBar>
         <FilledButton
           label={`Listen · ${listenLabel}`}
           accessibilityLabel={`Listen, ${listenLabel}`}

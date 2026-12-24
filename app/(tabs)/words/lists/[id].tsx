@@ -19,6 +19,7 @@ import { WordListRow } from '@/components/WordListRow';
 import { useWordSelection, WordSelectionBar } from '@/components/WordSelectionBar';
 import { encodeSiblings } from '@/components/WordSwiper';
 import { Spacing, TextStyles } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import {
   addListToMyWords,
@@ -62,6 +63,7 @@ export default function ListDetailScreen() {
   const params = useLocalSearchParams<{ id: string }>();
   const listId = Number(params.id);
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const columns = useKanjiGridColumns();
   const [data, setData] = useState<ListData | null>(null);
@@ -118,8 +120,8 @@ export default function ListDetailScreen() {
   );
 
   const openKanji = useCallback(
-    (kanji: KanjiSummary) => router.push({ pathname: '/words/kanji/[literal]', params: { literal: kanji.literal } }),
-    [router],
+    (kanji: KanjiSummary) => router.push(routes.kanji.page(kanji.literal)),
+    [router, routes],
   );
 
   const confirmRemove = useCallback(
@@ -143,11 +145,8 @@ export default function ListDetailScreen() {
   // The words shown go along, so the word page can swipe to the next / previous one (WordSwiper).
   const openWord = useCallback(
     (word: Word) =>
-      router.push({
-        pathname: '/words/[id]',
-        params: { id: String(word.id), siblings: encodeSiblings(shownWords.map((w) => w.id)) },
-      }),
-    [router, shownWords],
+      router.push(routes.word(word.id, encodeSiblings(shownWords.map((w) => w.id)))),
+    [router, routes, shownWords],
   );
 
   if (!current || !list) {
@@ -221,8 +220,8 @@ export default function ListDetailScreen() {
   const empty = kanji.length + words.length === 0;
   const part: Part = picked ?? (kanji.length === 0 && words.length > 0 ? 'words' : 'kanji');
   const known = words.filter((w) => w.knowledge === 'known').length;
-  const paste = () => router.push({ pathname: '/words/lists/paste', params: { listId: String(listId), name: list.name } });
-  const photo = () => router.push({ pathname: '/words/lists/photo-words', params: { listId: String(listId) } });
+  const paste = () => router.push(routes.pasteInto({ listId: String(listId), name: list.name }));
+  const photo = () => router.push(routes.photoWords({ listId: String(listId) }));
 
   // The practice of the tab showing is the one button; the list's other ways are under Options.
   const writing = {
@@ -427,14 +426,13 @@ export default function ListDetailScreen() {
         />
       ) : main ? (
         <ActionBar
-          safeArea={false}
           secondary={others.length > 0 ? <FilledButton label="Options" variant="outline" onPress={() => setMenu('options')} /> : null}
         >
           <FilledButton label={main.label} onPress={() => practise(main.value)} />
         </ActionBar>
       ) : others.length > 0 ? (
         // A tab with nothing to practise: the other one's ways are still a tap away.
-        <ActionBar safeArea={false}>
+        <ActionBar>
           <FilledButton label="Options" variant="outline" onPress={() => setMenu('options')} />
         </ActionBar>
       ) : null}

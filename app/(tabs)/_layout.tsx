@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { StyleSheet, Text, type ColorValue } from 'react-native';
 import { BookOpen, ChartNoAxesColumn, Music, Notebook, RotateCcw, Search, Sun, type LucideIcon } from 'lucide-react-native';
 
+import { AboveTabBar } from '@/components/ActionBar';
 import { NavDrawer } from '@/components/navigation/NavDrawer';
 import { ON_IPAD } from '@/components/navigation/NavPanel';
 import { rootHeader } from '@/components/navigation/RootHeader';
@@ -70,6 +71,7 @@ export default function TabLayout() {
   }, []);
 
   return (
+    <AboveTabBar value>
     <Tabs
       tabBar={renderTabBar}
       screenOptions={{
@@ -158,6 +160,7 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+    </AboveTabBar>
   );
 }
 

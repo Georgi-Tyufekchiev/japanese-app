@@ -24,6 +24,33 @@ export const unstable_settings = { anchor: '(tabs)' };
 // Keep the native splash visible until the database is copied and opened.
 void SplashScreen.preventAutoHideAsync();
 
+/** The pages under `app/over/`, with their titles ('' where the page sets its own). */
+const OVER_PAGES = [
+  ['kanji/[literal]', ''],
+  ['word/[id]', ''],
+  ['breakdown', 'Sentence breakdown'],
+  ['grammar/[id]', ''],
+  ['grammar/level/[level]', 'Grammar'],
+  ['reference/index', 'Reference'],
+  ['reference/[key]', ''],
+  ['lesson/[n]', 'Lesson'],
+  ['lists/index', 'Lists'],
+  ['lists/[id]', ''],
+  ['my-words', 'My words'],
+  ['trouble', 'Tricky kanji'],
+  ['stats', 'Stats'],
+] as const;
+
+/** The sheets those pages open, with the height each starts at. */
+const OVER_SHEETS = [
+  ['kanji/compare', 0.75],
+  ['kanji/add-to-list', 0.5],
+  ['add-to-list', 0.5],
+  ['lists/paste', 0.7],
+  ['photo-words', 0.7],
+  ['import', 0.7],
+] as const;
+
 export default function RootLayout() {
   const { isDark } = useTheme();
   const palette = isDark ? Colors.dark : Colors.light;
@@ -91,6 +118,18 @@ export default function RootLayout() {
           <Stack.Screen name="journey/index" options={{ ...pageHeader, title: 'Tama’s journey' }} />
           <Stack.Screen name="journey/postcard/[station]" options={{ ...pageHeader, title: '' }} />
           <Stack.Screen name="journey/gifts" options={{ ...pageHeader, title: 'Postcards & souvenirs' }} />
+          {/* Shared pages over the page they were opened from (hooks/stackRoutes.ts): Back returns to it. */}
+          {OVER_PAGES.map(([name, title]) => (
+            <Stack.Screen key={name} name={`over/${name}`} options={{ ...pageHeader, title }} />
+          ))}
+          {OVER_SHEETS.map(([name, detent]) => (
+            <Stack.Screen
+              key={name}
+              name={`over/${name}`}
+              options={{ presentation: 'formSheet', sheetGrabberVisible: true, sheetAllowedDetents: [detent, 1] }}
+            />
+          ))}
+          <Stack.Screen name="over/kanji/sentence" options={{ ...pageHeader, title: '', presentation: 'modal' }} />
           <Stack.Screen
             name="practice/[literal]"
             options={{ presentation: 'fullScreenModal', gestureEnabled: false }}

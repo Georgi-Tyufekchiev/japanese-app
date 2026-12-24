@@ -8,6 +8,7 @@ import { SectionTitle } from '@/components/SectionTitle';
 import { WordListRow } from '@/components/WordListRow';
 import { encodeSiblings } from '@/components/WordSwiper';
 import { Fonts, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import type { LessonPage } from '@/services/db';
 import { hasNativeInput } from '@/services/nativeInput';
@@ -25,6 +26,7 @@ const PRESET = COURSE_PRESETS[0];
  */
 export function WordsPart({ view }: { view: LessonPage }) {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const wordIds = useMemo(() => view.words.map((w) => w.word.id), [view]);
   // The word rows say Known from the word's own `knowledge`.
@@ -41,15 +43,14 @@ export function WordsPart({ view }: { view: LessonPage }) {
   );
 
   const openWord = (word: Word) =>
-    router.push({ pathname: '/lessons/word/[id]', params: { id: String(word.id), siblings: encodeSiblings(wordIds) } });
-  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
+    router.push(routes.word(word.id, encodeSiblings(wordIds)));
+  const openSentence = (text: string) => router.push(routes.breakdown(text));
   const review = (mode: 'meaning' | 'produce' | 'forms') =>
     router.push({ pathname: '/drills/words', params: { lesson: String(view.lesson), mode } });
   const addTable = () =>
-    router.push({
-      pathname: '/lessons/photo-words',
-      params: { lesson: String(view.lesson), listName: view.linkedListName ?? lessonListName(PRESET, view.lesson) },
-    });
+    router.push(
+      routes.photoWords({ lesson: String(view.lesson), listName: view.linkedListName ?? lessonListName(PRESET, view.lesson) }),
+    );
 
   const hasForms = view.words.some((w) => formsCode(w.word) !== null);
 

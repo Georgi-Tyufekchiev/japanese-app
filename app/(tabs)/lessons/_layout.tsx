@@ -5,7 +5,7 @@ import { IPAD_MENU_OPTIONS } from '@/components/navigation/MenuButton';
 import { rootHeader } from '@/components/navigation/RootHeader';
 import { useTheme } from '@/hooks/useTheme';
 
-/** Pushes from other tabs (Today's lesson, the Lists page) pass `{ withAnchor: true }` and land on top of the hub. */
+/** Pushes from the side panel and old links pass `{ withAnchor: true }` and land on top of the hub. */
 export const unstable_settings = { anchor: 'index' };
 
 const sheet = { presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true } as const;
@@ -34,6 +34,11 @@ export default function LessonsStackLayout() {
       <Stack.Screen name="numbers" options={{ title: 'Counters & numbers' }} />
       <Stack.Screen name="breakdown" options={{ title: 'Sentence breakdown' }} />
       <Stack.Screen name="word/[id]" options={{ title: '' }} />
+      {/* A lesson's kanji stays in this stack, so Back returns to the lesson (re-exports of the Kanji tab's pages). */}
+      <Stack.Screen name="kanji/[literal]" options={{ title: '' }} />
+      <Stack.Screen name="kanji/compare" options={{ ...sheet, sheetAllowedDetents: [0.75, 1] }} />
+      <Stack.Screen name="kanji/add-to-list" options={{ ...sheet, sheetAllowedDetents: [0.5, 1] }} />
+      <Stack.Screen name="kanji/sentence" options={{ title: '', presentation: 'modal', headerLeft: undefined, headerBackVisible: undefined }} />
       <Stack.Screen name="photo-words" options={{ ...sheet, sheetAllowedDetents: [0.7, 1] }} />
       <Stack.Screen name="add-to-list" options={{ ...sheet, sheetAllowedDetents: [0.5, 1] }} />
     </Stack>

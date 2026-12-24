@@ -2,6 +2,7 @@ import { useIsFocused, useLocalSearchParams, useRouter, type Href } from 'expo-r
 
 import { ReelsScreen } from '@/components/songs/reels/ReelsScreen';
 import { setSongsPart } from '@/components/songs/songsTabState';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 
 /** A whole number param, or undefined. */
 const wholeParam = (value: string | undefined): number | undefined => {
@@ -16,6 +17,7 @@ const wholeParam = (value: string | undefined): number | undefined => {
 export default function ReelsRoute() {
   const { songId, at, line } = useLocalSearchParams<{ songId?: string; at?: string; line?: string }>();
   const router = useRouter();
+  const routes = useStackRoutes();
   const focused = useIsFocused();
   const id = wholeParam(songId);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/songs' as Href));
@@ -32,11 +34,8 @@ export default function ReelsRoute() {
         router.navigate('/songs' as Href);
       }}
       onPlayAll={() => router.replace('/reels' as Href)}
-      // the reels are over the tabs, the page is in one: they close first (as the grammar drill does)
-      onOpenPattern={(pattern) => {
-        back();
-        router.push({ pathname: '/lessons/grammar/[id]', params: { id: pattern } }, { withAnchor: true });
-      }}
+      // over the reels, which wait paused, so Back returns to the same line
+      onOpenPattern={(pattern) => router.push(routes.pattern(pattern))}
     />
   );
 }

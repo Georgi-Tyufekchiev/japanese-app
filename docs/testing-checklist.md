@@ -364,6 +364,12 @@ What has never been checked at all is listed in work-plan.md section 4.
 **iPhone and iPad only** (nothing here can be tried in tests)
 - [ ] Headers: Today, Lessons, Kanji, Words, Songs, Review and Stats have ☰, a large title and at most one action. Every
       deeper page has the native header: Back works, swipe back works, and no page is left without a way out.
+- [ ] **Back returns where you came from**, by the arrow and by the swipe: a list → a kanji; Lists search → a kanji;
+      a word → its kanji; a lesson → a kanji; Today → kanji of the day, a word of the sentence, Tricky kanji; Review →
+      Study history; Settings → My words; a postcard → its kanji; a kanji → one of its lists; Lists → the lesson page.
+- [ ] A missed kanji or word on a practice's results, and a pattern from the grammar drill, open their page, and Back
+      returns to where the practice was started. A pattern opened from the reels returns to the same line.
+- [ ] Pages opened that way have no tab bar: their bottom button and the Select bar keep clear of the home indicator.
 - [ ] Sheets: each slides up, closes on the dimmed page and on a drag down of its handle, and a prompt or page it starts
       appears after it has gone.
 - [ ] Keyboard: in New list, Import words, Paste kanji, Words from a photo, the note and sentence fields and the searches

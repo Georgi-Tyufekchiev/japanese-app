@@ -11,6 +11,7 @@ import { ReferenceItem } from '@/components/ReferenceItem';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
 import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { DIRECTION_NOTE, DIRECTION_SIDES, DIRECTIONS, FAVOUR_VERBS, GIVER_VIEWS, GIVING_VERBS, POLITE_VERBS, type GivingVerb } from '@/utils/giving';
 import { parseRubyText, rubyPlainText, stripRuby } from '@/utils/ruby';
@@ -41,11 +42,12 @@ function Arrow({ toMe, color }: { toMe: boolean; color: string }) {
  */
 export default function GivingScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((current) => (current === key ? null : key));
-  const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
-  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
+  const openPattern = (id: string) => router.push(routes.pattern(id));
+  const openSentence = (text: string) => router.push(routes.breakdown(text));
 
   const verbs = (list: readonly GivingVerb[]) =>
     list.map((verb, index) => (

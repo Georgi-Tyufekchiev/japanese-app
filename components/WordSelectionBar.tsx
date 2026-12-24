@@ -3,6 +3,7 @@ import { Check, ListPlus, Star, Trash2, X } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useBottomInset } from '@/components/ActionBar';
 import { OptionSheet } from '@/components/OptionSheet';
 import { IconSize, MaxScale, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -59,6 +60,7 @@ const NEW_LIST = -1;
  */
 export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelectionBarProps) {
   const { colors } = useTheme();
+  const { open: bottom } = useBottomInset();
   const [lists, setLists] = useState<CustomList[] | null>(null);
   const newListPending = useRef(false);
   const count = ids.length;
@@ -168,7 +170,7 @@ export function WordSelectionBar({ ids, context, onChanged, onClear }: WordSelec
   ];
 
   return (
-    <View style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+    <View style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Spacing.sm + bottom }]}>
       <View style={styles.head}>
         <Text style={[styles.count, { color: colors.text }]}>
           {count === 0 ? 'Select words' : `${count} selected`}
@@ -222,7 +224,6 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   head: {

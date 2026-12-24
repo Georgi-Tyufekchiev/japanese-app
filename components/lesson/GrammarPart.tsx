@@ -7,6 +7,7 @@ import { BilingualRow } from '@/components/BilingualRow';
 import { FilledButton } from '@/components/FilledButton';
 import { SquishPressable } from '@/components/Motion';
 import { IconSize, Radius, Spacing, TextStyles } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getGrammarDrillReady } from '@/services/db/grammarDrill';
 import type { GrammarPattern } from '@/utils/grammarPatterns';
@@ -25,6 +26,7 @@ interface GrammarPartProps {
 /** A lesson's grammar as a numbered table of contents, then its practice: the right round at once, or the choices. */
 export function GrammarPart({ lesson, patterns, onOpen }: GrammarPartProps) {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   // Asked only of a lesson past the workbook: the others have their own exercises whatever the sentence drill holds.
   const [ready, setReady] = useState<{ lesson: number; ready: boolean } | null>(null);
@@ -46,7 +48,7 @@ export function GrammarPart({ lesson, patterns, onOpen }: GrammarPartProps) {
     return (
       <View style={styles.none}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>No grammar points in this lesson.</Text>
-        <FilledButton label="Reference" variant="plain" onPress={() => router.push('/lessons/reference')} style={styles.link} />
+        <FilledButton label="Reference" variant="plain" onPress={() => router.push(routes.references())} style={styles.link} />
       </View>
     );
   }

@@ -7,6 +7,7 @@ import { GrammarDiagram } from '@/components/GrammarDiagram';
 import { forPattern } from '@/components/referenceLoaders';
 import { ReferencePage } from '@/components/reference/ReferencePage';
 import { ReferenceItem } from '@/components/ReferenceItem';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { diagramById } from '@/utils/grammarDiagrams';
 import { PARTICLE_GROUPS } from '@/utils/particles';
 
@@ -21,10 +22,11 @@ const PLACES_GROUP = PLACES && PARTICLE_GROUPS.find((group) => group.particles.s
  */
 export default function ParticlesScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((current) => (current === key ? null : key));
-  const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
-  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
+  const openPattern = (id: string) => router.push(routes.pattern(id));
+  const openSentence = (text: string) => router.push(routes.breakdown(text));
 
   const parts = PARTICLE_GROUPS.map((group) => ({
     title: group.title,

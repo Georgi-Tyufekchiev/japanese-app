@@ -195,7 +195,7 @@ export default function BreakdownScreen() {
   const grammar = pieces.filter((p) => p.kind === 'grammar');
   // What each word does in the sentence, as the sentence card says it.
   const roles = new Map(cards.flatMap((card) => card.phrases.flatMap((p) => (p.head ? [[p.head.start, p.label] as const] : []))));
-  const openKanji = (literal: string) => router.push({ pathname: '/kanji/[literal]', params: { literal } }, { withAnchor: true });
+  const openKanji = (literal: string) => router.push(routes.kanji.page(literal));
   // Rows sit in their section below its title, so a row's place is its own plus the list's plus the section's.
   const track = (start: number, y: number) => (rowY.current[start] = y);
 

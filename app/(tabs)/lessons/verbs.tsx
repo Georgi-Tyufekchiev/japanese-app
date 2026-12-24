@@ -11,6 +11,7 @@ import { ReferencePage } from '@/components/reference/ReferencePage';
 import { RubyText } from '@/components/RubyText';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { Fonts, IconSize, MaxScale, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getLearnerVerbs } from '@/services/db/words';
 import type { Word } from '@/types/kanji';
@@ -26,12 +27,13 @@ const MODEL_RUBY: Record<string, string> = { 書く: '書[か]く', 食べる: '
  */
 export default function VerbFormsScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [model, setModel] = useState(MODEL_VERBS[0].written);
   const [verbs, setVerbs] = useState<Word[]>([]);
   const [mine, setMine] = useState<number | null>(null);
   const [picking, setPicking] = useState(false);
-  const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
+  const openPattern = (id: string) => router.push(routes.pattern(id));
 
   useEffect(() => {
     let active = true;

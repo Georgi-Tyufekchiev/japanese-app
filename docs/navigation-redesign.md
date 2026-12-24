@@ -61,11 +61,14 @@ lesson" when none is chosen), with **Reference** in the header. It draws the sam
 **Reference** (`reference.tsx`): a search over every pattern; while it is empty, your lesson's patterns, **Topics** (the
 pages of `utils/referencePages.ts`) and **By level** (N5 / N4 / N3 and "Not in the book", each with its count).
 
-Stack-aware taps: the Lessons stack re-exports what its pages open (`lessons/word/[id]`, `breakdown`, `photo-words`,
-`add-to-list`), and `/words/grammar/[id]` stays a re-export in the Words stack, so a tap stays in the tab it was made in
-(the pattern of `kanji/word/[id]`). `hooks/useStackRoutes.ts` (`pattern`, `word`, `breakdown`, `addToList`) is the one
-helper, used by `GrammarSheet`, the word page, the breakdown and the pattern page's Previous / Next. Kanji opened from a
-lesson go to `/kanji/[literal]` with `withAnchor: true`. Tapping the Lessons tab while on it pops to its first page.
+**Back returns to the page a page was opened from.** Every link to a shared page (kanji, word, pattern, reference page,
+list, lesson, My words, Tricky kanji, Stats…) takes its route from `hooks/useStackRoutes.ts` (the table is
+`hooks/stackRoutes.ts`): a tab's stack that holds the page keeps it (the Lessons stack re-exports the kanji, word and
+breakdown pages, the Words stack the kanji and pattern pages); from anywhere else (Today, Review, Settings, a postcard,
+the reels, a session's results) or where the stack doesn't hold it, the page opens from `app/over/`, re-exports in the
+root stack, on top of what is showing and without the tab bar. A session's results give their place to the page they
+open. Only the side panel and the old links push into another tab (`withAnchor`). Pinned: `backNavigation.test.ts`.
+Tapping the Lessons tab while on it pops to its first page.
 
 ### 3.2 Today (`app/(tabs)/index.tsx`, `components/today/`)
 
@@ -87,7 +90,7 @@ row; the page and the summary share `lessonEntries` / `loadLessonContent`.
 - **Lists** are `app/(tabs)/words/lists/` (`index`, `[id]`, `paste`, `import`, `photo-words`; stack entries in the Words
   layout; `words/import.tsx`, `words/photo-words.tsx` and `lessons/photo-words.tsx` re-export them). Words open
   `/words/[id]`, kanji `/words/kanji/[literal]` (a re-export in the Words stack, with its compare, sentence and add-to-list
-  sheets; `useStackRoutes().kanji`, so Back returns to the list), the lesson row `/lessons/N`. The Lists page is
+  sheets; `useStackRoutes().kanji`, so Back returns to the list), the lesson row `/over/lesson/N` (3.1). The Lists page is
   reached from Words → Library and from the side panel. The Kanji tab keeps its list filter and Select → Add to list.
 - **Kanji**: no Lists button; above the grid, **Your kanji** has a **Progress** row (`KanjiProgress` in a sheet) and, when
   there are any, a **Tricky kanji** row (`countTroubleKanji`, loaded on focus). Tricky kanji stays at `/kanji/trouble`.

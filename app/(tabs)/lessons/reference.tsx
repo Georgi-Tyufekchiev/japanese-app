@@ -9,6 +9,7 @@ import { ListRow } from '@/components/ListRow';
 import { SearchField } from '@/components/SearchField';
 import { Section } from '@/components/Section';
 import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { GRAMMAR_PATTERNS, lessonPatterns, PATTERN_LEVELS, patternsNotInBook, type GrammarPattern } from '@/utils/grammarPatterns';
 import { patternHeading } from '@/utils/patternHeadings';
@@ -31,12 +32,13 @@ const LEVEL_ROWS = [
  */
 export default function ReferenceScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [mine] = useLessonChoice();
   const [query, setQuery] = useState('');
   const found = useMemo(() => searchPatterns(query), [query]);
   const searching = query.trim() !== '';
-  const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
+  const openPattern = (id: string) => router.push(routes.pattern(id));
   const lesson = mine ? lessonPatterns(mine) : [];
 
   const row = (pattern: GrammarPattern, props: { number?: number; value?: string; last?: boolean }) => {
@@ -89,7 +91,7 @@ export default function ReferenceScreen() {
                   title={page.title}
                   detail={page.examples}
                   last={i === REFERENCE_PAGES.length - 1}
-                  onPress={() => router.push(page.route)}
+                  onPress={() => router.push(routes.reference(page))}
                 />
               ))}
             </View>
@@ -102,7 +104,7 @@ export default function ReferenceScreen() {
                   title={level.label}
                   value={`${level.count} patterns`}
                   last={i === LEVEL_ROWS.length - 1}
-                  onPress={() => router.push({ pathname: '/lessons/grammar/level/[level]', params: { level: level.level } })}
+                  onPress={() => router.push(routes.grammarLevel(level.level))}
                 />
               ))}
             </View>

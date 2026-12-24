@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RubyNote } from '@/components/RubyNote';
 import { IconSize, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import type { GrammarPattern } from '@/utils/grammarPatterns';
 import { patternHeading } from '@/utils/patternHeadings';
@@ -24,6 +25,7 @@ export function PatternLinks({
   reference?: ReferenceLink;
 }) {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   if (patterns.length === 0 && !reference) return null;
   return (
@@ -49,8 +51,7 @@ export function PatternLinks({
       })}
       {reference ? (
         <Pressable
-          // The reference pages are in the Lessons tab, on top of its hub (as GrammarSheet's "Also in" link).
-          onPress={() => router.push(reference.page.route, { withAnchor: true })}
+          onPress={() => router.push(routes.reference(reference.page))}
           accessibilityRole="button"
           accessibilityLabel={`${reference.page.title}: ${reference.head}`}
           style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}

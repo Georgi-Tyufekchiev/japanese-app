@@ -143,7 +143,7 @@ export default function SentenceEditorScreen() {
           accessibilityLabel="English translation"
         />
       </ScrollView>
-      <ActionBar aboveKeyboard>
+      <ActionBar aboveKeyboard safeArea>
         <FilledButton
           label={saving ? 'Saving…' : 'Save'}
           onPress={() => void save()}

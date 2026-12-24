@@ -293,6 +293,7 @@ bash scripts/check.sh
 | 6 | Taking a word out of My words in Reels forgot its flashcard without asking. It predates the redesign. | Fixed: it asks as the word page does, and only when there is a card to lose. Test covers it. |
 | 6 | The sentence editor could be swiped away with typing in it. | Fixed: Cancel in the header, and “Discard this sentence?”. The swipe itself needs a phone. |
 | 6 | Switches in Review settings had no name for VoiceOver, and results appeared without being said. | Fixed: a row names its switch, and `useAnnounce` says results. Order and timing need a phone. |
+| After 3.0.0 | Back from a kanji found in Lists, on a word page, in a lesson or on Today went to the main Kanji grid; words, Tricky kanji, Stats, lessons and reference pages had the same fault. | Fixed: a page opens in the stack it was tapped in, or over it (`hooks/stackRoutes.ts`, `app/over/`), so Back returns to it. `backNavigation.test.ts` holds it; swipe back needs a phone. |
 
 ### Browser baseline for the handoff
 

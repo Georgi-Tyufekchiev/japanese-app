@@ -14,6 +14,7 @@ import { OnigiReaderRows } from '@/components/settings/OnigiReaderRows';
 import { SpeechSection } from '@/components/settings/SpeechSection';
 import { SyncCard } from '@/components/SyncCard';
 import { ReadingColumn, Spacing } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import {
   exportUserDataToJson,
@@ -51,6 +52,7 @@ function errorMessage(error: unknown): string {
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [busy, setBusy] = useState<BusyAction>(null);
   const [info, setInfo] = useState<Record<string, string>>({});
@@ -239,7 +241,7 @@ export default function SettingsScreen() {
         <ListRow
           title="Browse and import"
           value={counts?.myWords.toLocaleString()}
-          onPress={() => router.navigate('/words/my-words', { withAnchor: true })}
+          onPress={() => router.push(routes.myWords())}
         />
       </Section>
 

@@ -7,6 +7,7 @@ import { GrammarDiagram } from '@/components/GrammarDiagram';
 import { forPattern, forProbe } from '@/components/referenceLoaders';
 import { ReferencePage } from '@/components/reference/ReferencePage';
 import { ReferenceItem } from '@/components/ReferenceItem';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { CERTAINTY_DIAGRAMS, CERTAINTY_ENDINGS_GROUP } from '@/utils/diagrams/certainty';
 import { ENDING_GROUPS, type SentenceEnding } from '@/utils/sentenceEndings';
 
@@ -21,10 +22,11 @@ const loaderFor = (ending: SentenceEnding) =>
  */
 export default function EndingsScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (key: string) => setOpen((current) => (current === key ? null : key));
-  const openPattern = (id: string) => router.push({ pathname: '/lessons/grammar/[id]', params: { id } });
-  const openSentence = (text: string) => router.push({ pathname: '/lessons/breakdown', params: { text } });
+  const openPattern = (id: string) => router.push(routes.pattern(id));
+  const openSentence = (text: string) => router.push(routes.breakdown(text));
 
   const parts = ENDING_GROUPS.flatMap((group) => [
     {
