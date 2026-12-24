@@ -13,9 +13,9 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Settings (☰ → More → Settings) → **Restore from backup** brings back boxes, flashcards, lists (with their words), notes and
       settings; the Today counts match what you had.
 - [ ] Settings → **Export progress** opens the Share Sheet and saves to Files.
-- [ ] Settings → Backup → **Restore a safety copy** lists a "daily" copy (made at startup); restoring one
+- [ ] Settings → Sync & backups → **Restore a safety copy** lists a "daily" copy (made at startup); restoring one
       works and adds a "before a restore" copy.
-- [ ] Settings → Backup → **Merge a backup file** with an older backup of this device: nothing is lost,
+- [ ] Settings → Sync & backups → **Merge a backup file** with an older backup of this device: nothing is lost,
       reviews made since stay, the alert counts the new reviews (0 when the file adds nothing), and a
       "before a sync" safety copy appears.
 - [ ] **Restore refuses a notes-only file:** Settings → Restore from backup with `kanjiapp-lesson-notes.json` says it
@@ -271,7 +271,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **iPad sidebar:** the six tabs (Today, Lessons, Kanji, Words, Songs, Review), Lists and Stats are a column on the
       left with labels, the journey and Settings under More; the column is narrow (about 220 pt) with larger labels; writing reviews and the practice sheet are full screen with no column beside the
       canvas; the Pencil draws there as before; the phone keeps its bottom bar. Note if the column looks wrong.
-- [ ] **Merge the lesson notes** (`kanjiapp-lesson-notes.json`, from `.private/lesson-notes/`): Settings → Backup →
+- [ ] **Merge the lesson notes** (`kanjiapp-lesson-notes.json`, from `.private/lesson-notes/`): Settings → Sync & backups →
       Merge a backup file; the alert counts only notes, nothing else changes (Today counts, lists, My words, saved lines
       the same), a "before a sync" safety copy appears. Lessons 1-12 then show their notes words (with the table's
       example under each) and "From your notes" lines; merging the same file again changes nothing.
@@ -333,11 +333,12 @@ What has never been checked at all is listed in work-plan.md section 4.
       Small coloured text (errors, readings, chips, links) reads easily in light mode.
 - [ ] The box bars and chips: Starting is orange, Familiar amber, Confident olive gold; no box looks red. The
       same colours in Onigi Reader's chips.
-- [ ] Writing tools: Grid, Ghost and Pencil show "on" with a filled pill, not only a colour.
+- [ ] Writing tools: Outline, Grid and Pencil show "on" with a filled disc, not only a colour. On a narrow phone Grid and Pencil
+      are under **…**; on an iPad they are in the row.
 - [ ] Settings → Larger Text at the largest size: a writing review still shows Reveal, then Pass / Fail, below the
       canvas and on screen (the canvas gets smaller, the prompt may scroll); try an iPhone-SE-size screen if you
       have one.
-- [ ] Settings: the backup actions are rows; the two restores sit under "Replaces your data".
+- [ ] Settings: the backup actions are rows; the two restores say "Replaces your data".
 - [ ] Breakdown: grammar pieces are underlined in grey (no longer red); verbs, い and な keep their colours.
 
 **Lesson page**
@@ -371,6 +372,10 @@ What has never been checked at all is listed in work-plan.md section 4.
       read as headings, each row reads once with its value, and its separate buttons are reached after it.
 - [ ] Largest text size on each tab, the kanji page, the lesson page and a sheet: nothing is cut off or overlaps, and
       no Japanese is truncated.
+- [ ] **After 3.0**: swipe back from a detail page; a sentence with typing in it asks "Discard this sentence?" on Cancel and on a
+      swipe down; the keyboard never covers My note; a word removed from My words in Reels asks when its flashcard goes too.
+- [ ] **After 3.0**: every kanji screen of a session keeps its place (Reveal, rating, Next don't move the prompt); the four
+      ratings and Pass / Slip / Fail feel different (haptics); Reels and the gap game read well over a bright video.
 - [ ] Tab bar: all six labels show whole, also on a small phone; the active one is bolder; VoiceOver says "Review, tab,
       6 of 6". Stats is not in the bar.
 - [ ] iPad: ☰ hides and shows the column and it stays so after a restart; deeper pages keep Back beside ☰; a word opened

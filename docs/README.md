@@ -48,6 +48,7 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 | [sync.md](sync.md) | iPhone ↔ iPad sync, and the link with Onigi Reader |
 | [ios-sideload.md](ios-sideload.md) | Building the IPA and installing it with SideStore |
 | [ui-standard-phone.md](ui-standard-phone.md) | The interface standard every session follows on the phone: direction, spacing, colour, type, icons, copy, controls, motion, accessibility, known gaps, checklist |
+| [phone-ui-overhaul.md](phone-ui-overhaul.md) | The 3.0 redesign: the direction, every screen, the findings, what was checked and what only an iPhone can confirm |
 
 ## Onigi Reader (the PC, `reader/`)
 

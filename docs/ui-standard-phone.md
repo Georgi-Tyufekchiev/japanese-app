@@ -41,7 +41,8 @@ delete its line. `lucide-react-native` is the only icon set.
 - **Safe areas**: tab and stack pages rely on the headers and tab bar; full-screen pages use `useSafeAreaInsets`.
   No `SafeAreaView`.
 - **Writing screens**: Reveal and Pass / Fail sit below the canvas; size it with `useCanvasFit`.
-- **iPad**: `SideBar` instead of the drawer; keep running text to about 70 characters a line.
+- **iPad**: `SideBar` instead of the drawer. A page's scroll content spreads `ReadingColumn` (680 wide, centred), so running
+  text keeps to a comfortable line; grids, prints and the writing canvas may be wider.
 - **Lists** over about 50 items: `FlatList` / `SectionList`.
 
 ## 4. Colour and surfaces
@@ -205,14 +206,11 @@ delete its line. `lucide-react-native` is the only icon set.
 
 ## 13. Known gaps
 
-- **Screens not yet moved** to these pieces follow phone-ui-overhaul.md's batches: own rows, section titles in grey,
-  several filled buttons on one page, own empty states.
-- **Weights and radii**: some `'700'` / `'800'` and raw radii remain.
+- **Radii**: some raw values remain.
 - **Odd spacing** values remain (`kanji/[literal].tsx`, `WordPage.tsx`, `words/breakdown.tsx`).
-- **Targets under 44**: `compare.tsx`, `words/index.tsx`,
-  `ListSearchResults.tsx`.
+- **Colour alone**: the Kanji grid's progress dot (VoiceOver names the stage).
 - **Motion** has no duration tokens.
-- **iPad**: reading pages have no text measure.
+- **iPad**: the Kanji grid, a list's own page and the gap game run the full width by design; judge them on a real iPad.
 
 ## 14. Checklist
 

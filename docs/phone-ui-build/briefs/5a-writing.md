@@ -1,5 +1,0 @@
-# 5A. Writing: session, practice/[literal], sheet/[literal] (plan section 4.5)
-Own: app/session.tsx, app/practice/[literal].tsx, app/sheet/[literal].tsx, components/canvas/*, components/Celebrate.tsx, components/StrokeOrderStrip.tsx.
-Session layout: PracticeHeader (Close, "Writing", 3 / 41), prompt (meaning in title, readings, context), the largest square canvas that fits (existing useCanvasFit; never smaller than today at 320x568, 375x667, 390x844), tools (hint, undo, clear, playback) as neutral 44 pt icons in one row OUTSIDE the drawing area, then the grading set (pass/slip/miss tones with words). Everything stays on screen at large text.
-Do not touch: native input, coordinates, sizes given to the native view, stroke evaluation, slips, timing of submission, FSRS calls, haptics. Canvas: surface fill, dashed gridLine, ink = text colour, guides quiet; feedback strokes mint/persimmon + shape/label. Stamp at the end; Continue to cards kept.
-Focused: 'stroke|ink|canvas|session|practice' and guards. Say exactly what only the phone can prove.

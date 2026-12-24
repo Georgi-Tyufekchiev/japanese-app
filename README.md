@@ -159,13 +159,13 @@ Removing the extension deletes its data, so keep backups: Study's **Data** page 
 
 ### Moving your data between devices
 
-- **iPhone and iPad:** turn on **Settings → Sync** on both. They sync whenever both apps are open on the same Wi-Fi
+- **iPhone and iPad:** turn on **Settings → Sync & backups → Sync with my other device** on both. They sync whenever both apps are open on the same Wi-Fi
   ([docs/sync.md](docs/sync.md)).
-- **Phone and PC, over Wi-Fi:** in KanjiApp, turn on **Settings → Onigi Reader**. It shows an address such as
+- **Phone and PC, over Wi-Fi:** in KanjiApp, turn on **Settings → Sync & backups → Link with Onigi Reader**. It shows an address such as
   `192.168.1.23:8765`. Type that address once into Onigi Reader under **Data → Link with KanjiApp**, and allow
   Chrome's local-network prompt. They sync whenever KanjiApp is open at home. The link has no pairing and no
   encryption, so use it only on a network you trust.
-- **With files:** export a backup on one device and **Merge** it on the other (KanjiApp: Settings → Backup). Merging
+- **With files:** export a backup on one device and **Merge** it on the other (KanjiApp: Settings → Sync & backups). Merging
   combines the data; **Restore** replaces it.
 
 ## Building the dictionary
