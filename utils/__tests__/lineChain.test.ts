@@ -15,6 +15,10 @@ describe('chainOf', () => {
     expect(draw([3, 2, 3, null])).toEqual(['|vo', 'vo|^v', '^>|^vo', '|^>']);
   });
 
+  it('leaves out the longest pair past two lines', () => {
+    expect(draw([5, 4, 3, null, null, null]).every((row) => row.split('|').length <= 2)).toBe(true);
+  });
+
   it('draws nothing for phrases that stand alone, or a target that is not below', () => {
     expect(chainOf([null, null])).toEqual([[], []]);
     expect(chainOf([null, 0, 9])).toEqual([[], [], []]);

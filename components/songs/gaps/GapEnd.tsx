@@ -7,7 +7,7 @@ import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/const
 import { copyText } from '@/components/songs/reels/copy';
 import { getSongSaveTo } from '@/services/db/deviceState';
 import { myWordIdsAmong } from '@/services/db/myWords';
-import { bumpMeet, getBest, recordBest, saveSongWord, undoSongWord, type SongWordReceipt } from '@/services/db/songs';
+import { bumpMeet, getBests, recordBest, saveSongWord, undoSongWord, type SongWordReceipt } from '@/services/db/songs';
 import { shortGlossMax, readableShare } from '@/utils/gapGame';
 import { bestResult, gapLineOf, retryPlan, type RoundState, type RoundStep, type WordResult } from '@/utils/gapRound';
 import { asSung } from '@/utils/lineBreakdown';
@@ -46,9 +46,6 @@ const SHORT_SCREEN = 720;
 const SEAL_SIZE = 100;
 const STAMP_DELAY_MS = 200;
 const STAMP_MS = 320;
-const RANK_DELAY_MS = 520;
-const RANK_MS = 420;
-const SCORE_MS = 1000;
 const SHARE_MS = 900;
 
 /** The review (phase 'review'), then the end screen (phase 'ended'). */
@@ -58,14 +55,12 @@ export function GapEnd(props: EndProps) {
   return null;
 }
 
-const RANK_COLOR = { S: R.amberText, A: R.sageText, B: R.indigoText, C: R.textSecondary } as const;
-
 function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, spanOf, showToast, onAgain, onRetry, onBack }: EndProps) {
   const end = round.end;
   const window = useWindowDimensions();
   const [know, setKnow] = useState<Knowledge>(knowledge);
   const [kept, setKept] = useState<ReadonlySet<number>>(() => new Set());
-  const [best, setBest] = useState<{ isBest: boolean; best: number } | null>(null);
+  const [newBest, setNewBest] = useState(false);
   const [share, setShare] = useState({ from: end?.shareBefore ?? 0, to: end?.shareBefore ?? 0 });
   const alive = useRef(true);
   const done = useRef(false);
@@ -88,7 +83,7 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
     }
   };
 
-  // Once per round: the best score, the pips of the saved words answered right, what the learner knows now. No review is logged.
+  // Once per round: the best share right, a meet for the saved words answered right, what the learner knows now. No review is logged.
   useEffect(() => {
     alive.current = true;
     if (done.current || !end) return;
@@ -97,19 +92,19 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
       let previous: number | null = null;
       if (!end.retry) {
         try {
-          previous = (await getBest(songId, round.level, round.mode))?.score ?? null;
+          previous = (await getBests([songId])).get(songId) ?? null;
         } catch {
           previous = null;
         }
       }
       const result = bestResult(end, previous);
-      if (result.isBest) await recordBest(songId, round.level, round.mode, end.score, end.rank).catch(() => false);
-      if (alive.current) setBest(result);
+      if (result.save) await recordBest(songId, round.level, result.percent).catch(() => false);
+      if (alive.current) setNewBest(result.isNew);
       try {
         const mine = await myWordIdsAmong(end.rightWordIds);
         for (const id of end.rightWordIds) if (mine.has(id)) await bumpMeet(id);
       } catch {
-        // pips are a nicety
+        // a meet is a nicety
       }
       await reread();
     })();
@@ -166,7 +161,7 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
 
   if (!end) return null;
   const words = end.words;
-  const retry = end.miss > 0 && retryPlan(round) !== null;
+  const retry = !end.perfectRun && retryPlan(round) !== null;
   const phrase = end.perfectRun ? 'よくできました' : 'がんばりました';
   const half = Math.ceil(phrase.length / 2);
   const stamp = !(window.height < SHORT_SCREEN);
@@ -175,45 +170,26 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={styles.hero}>
         {stamp ? <Seal top={phrase.slice(0, half)} bottom={phrase.slice(half)} label={end.perfectRun ? 'Stamp: Well done' : 'Stamp: Good effort'} reduceMotion={reduceMotion} /> : null}
-        <Rank rank={end.rank} reduceMotion={reduceMotion} />
       </View>
 
-      <View style={styles.scoreRow}>
-        <CountUp from={0} to={end.score} ms={SCORE_MS} reduceMotion={reduceMotion} style={styles.score} label={`Score ${end.score}`} />
-        {best?.isBest ? (
+      <View style={styles.rightRow}>
+        <Text style={styles.rightText}>{`${end.right} of ${end.asked} right`}</Text>
+        {newBest ? (
           <View style={styles.newBest} accessible accessibilityLabel="New best">
             <Text style={styles.newBestLabel}>New best</Text>
           </View>
-        ) : best && !end.retry && best.best > 0 ? (
-          <Text style={styles.bestOld}>{`Best ${best.best.toLocaleString('en-US')}`}</Text>
         ) : null}
       </View>
 
-      <View style={styles.stats}>
-        <Stat label="Max combo" value={`x${end.maxCombo}`} />
-        <Stat label="Accuracy" value={`${end.accuracy}%`} />
-        <View style={[styles.stat, styles.statWide]} accessible accessibilityLabel={`Readable ${end.shareBefore}% to ${share.to}%`}>
-          <View style={styles.shareRow}>
-            <Text style={styles.statValue}>{`${end.shareBefore}%`}</Text>
-            <Text style={styles.arrow} accessibilityElementsHidden>
-              {' \u2192 '}
-            </Text>
-            <CountUp from={share.from} to={share.to} ms={SHARE_MS} reduceMotion={reduceMotion} suffix="%" style={styles.statValue} label={`${share.to}%`} />
-          </View>
-          <Text style={styles.statLabel}>Readable</Text>
+      <View style={styles.stat} accessible accessibilityLabel={`Readable ${end.shareBefore}% to ${share.to}%`}>
+        <View style={styles.shareRow}>
+          <Text style={styles.statValue}>{`${end.shareBefore}%`}</Text>
+          <Text style={styles.arrow} accessibilityElementsHidden>
+            {' \u2192 '}
+          </Text>
+          <CountUp from={share.from} to={share.to} ms={SHARE_MS} reduceMotion={reduceMotion} style={styles.statValue} label={`${share.to}%`} />
         </View>
-      </View>
-
-      <View
-        style={styles.counts}
-        accessible
-        accessibilityLabel={`Perfect ${end.perfect}, Great ${end.great}, Good ${end.good}, Miss ${end.miss}${end.echo ? `, Echo ${end.echo}` : ''}`}
-      >
-        <Text style={[styles.count, styles.cPerfect]}>{`Perfect ${end.perfect}`}</Text>
-        <Text style={[styles.count, styles.cGreat]}>{`Great ${end.great}`}</Text>
-        <Text style={[styles.count, styles.cGood]}>{`Good ${end.good}`}</Text>
-        <Text style={[styles.count, styles.cMiss]}>{`Miss ${end.miss}`}</Text>
-        {end.echo ? <Text style={[styles.count, styles.cGreat]}>{`Echo ${end.echo}`}</Text> : null}
+        <Text style={styles.statLabel}>Readable</Text>
       </View>
 
       <View style={styles.actions}>
@@ -256,15 +232,6 @@ function EndScreen({ round, songId, knowledge, refreshKnowledge, reduceMotion, s
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.stat} accessible accessibilityLabel={`${label} ${value}`}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
-  );
-}
-
 /** The round red stamp: it lands (a quick scale and fade), or just stands there with Reduce Motion. */
 function Seal({ top, bottom, label, reduceMotion }: { top: string; bottom: string; label: string; reduceMotion: boolean }) {
   const [t] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
@@ -284,28 +251,6 @@ function Seal({ top, bottom, label, reduceMotion }: { top: string; bottom: strin
         <Text style={styles.sealText}>{top}</Text>
         <Text style={styles.sealText}>{bottom}</Text>
       </View>
-    </Animated.View>
-  );
-}
-
-/** The rank letter pops in after the stamp. */
-function Rank({ rank, reduceMotion }: { rank: keyof typeof RANK_COLOR; reduceMotion: boolean }) {
-  const [t] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
-  useEffect(() => {
-    if (reduceMotion) {
-      t.setValue(1);
-      return;
-    }
-    const run = Animated.timing(t, { toValue: 1, duration: RANK_MS, delay: RANK_DELAY_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true });
-    run.start();
-    return () => run.stop();
-  }, [reduceMotion, t]);
-  const motion = reduceMotion ? undefined : { opacity: t.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }), transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] };
-  return (
-    <Animated.View style={motion} accessible accessibilityLabel={`Rank ${rank}`}>
-      <Text maxFontSizeMultiplier={1.2} style={[styles.rank, { color: RANK_COLOR[rank] }]}>
-        {rank}
-      </Text>
     </Animated.View>
   );
 }
@@ -356,10 +301,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
   },
   hero: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.lg,
   },
   seal: {
     width: SEAL_SIZE,
@@ -387,20 +330,18 @@ const styles = StyleSheet.create({
     lineHeight: Math.round(Type.lg * 1.3),
     color: R.vermilionText,
   },
-  rank: {
-    fontFamily: Fonts.uiBold,
-    fontSize: 92,
-    lineHeight: 104,
-  },
-  scoreRow: {
+  rightRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.sm,
   },
-  score: {
-    fontSize: Type.display,
-    lineHeight: Math.round(Type.display * 1.2),
+  rightText: {
+    fontFamily: Fonts.uiBold,
+    fontSize: Type.xxl,
+    lineHeight: Math.round(Type.xxl * 1.3),
+    color: R.text,
+    fontVariant: ['tabular-nums'],
   },
   newBest: {
     paddingHorizontal: Spacing.sm + Spacing.xs,
@@ -413,27 +354,13 @@ const styles = StyleSheet.create({
     fontSize: Type.sm,
     color: R.onAmberFill,
   },
-  bestOld: {
-    fontFamily: Fonts.ui,
-    fontSize: Type.md,
-    color: R.textSecondary,
-    fontVariant: ['tabular-nums'],
-  },
-  stats: {
-    flexDirection: 'row',
-    alignSelf: 'stretch',
-    gap: Spacing.sm,
-  },
   stat: {
-    flex: 1,
+    alignSelf: 'stretch',
     alignItems: 'center',
     gap: 2,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.md,
     backgroundColor: Game.stage,
-  },
-  statWide: {
-    flex: 1.6,
   },
   shareRow: {
     flexDirection: 'row',
@@ -455,22 +382,6 @@ const styles = StyleSheet.create({
     fontSize: Type.md,
     color: R.textSecondary,
   },
-  counts: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    columnGap: Spacing.md,
-  },
-  count: {
-    fontFamily: Fonts.uiBold,
-    fontSize: Type.md,
-    lineHeight: Math.round(Type.md * 1.4),
-    fontVariant: ['tabular-nums'],
-  },
-  cPerfect: { color: R.amberText },
-  cGreat: { color: R.sageText },
-  cGood: { color: R.textSecondary },
-  cMiss: { color: R.vermilionText },
   actions: {
     alignSelf: 'stretch',
     gap: Spacing.sm,

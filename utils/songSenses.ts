@@ -79,10 +79,9 @@ const FIXED: Readonly<Record<string, Pick>> = {
   投稿: 'post (on a blog',
   余裕: 1,
   刺激: 2,
-  役: 2,
+  役: '=role; part',
   受け止める: 1,
   甘える: 1,
-  付く: 0,
   無くなる: 2,
   ちょい: 0,
   まあ: 2,
@@ -116,6 +115,25 @@ const FIXED: Readonly<Record<string, Pick>> = {
   必ず: 'certainly',
   せい: '=fault; because of',
   着信: '=incoming call',
+  それでも: '=even so; but still',
+  これで: '=with this; now',
+  こんなに: '=so much; like this',
+  // a call, never "come" (来る)
+  さあ: '=come on; now',
+  さぁ: '=come on; now',
+  育つ: 'to grow',
+  結局: 'in the end',
+  にじむ: 'to blur',
+  其の儘: '=as is; without change',
+  何処までも: '=endlessly; to the ends of the earth',
+  願い: 'wish',
+  願う: 'to wish',
+  忙しい: 'busy',
+  居場所: 'place where one belongs',
+  頑張る: "to do one's best",
+  向き合う: 'to face each other',
+  四つ葉: '=four-leaf; four-leaf clover',
+  てるてる坊主: '=fair-weather paper doll',
 };
 
 const pretence: (place: Place) => Pick = ({ piece }) => (piece.kind === 'word' && (piece.match.steps.length > 0 || piece.match.word.reading === 'ぶり') ? 0 : 2);
@@ -126,6 +144,26 @@ const SELF = /^(?:自分|私|わたし|あたし|僕|ぼく|俺|おれ|君|き�
 const HEART = /心|ハート|胸|想い|思い|感情|気持ち|不安/;
 const FEELING = '気持ち 想い 思い 感情 本音 本気 愛 苦しみ 悲しみ 痛み 言葉 全て すべて';
 const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
+  // そう思う "in that way"; そう、二人なら agrees: "that's right"
+  そう: ({ ahead, beyond }) => (/^そう(?:思|想|言|いう|いえ|いっ|信|願|見え|感|呼|し|す|な|やっ|簡|も|と|かも)/.test(ahead) || /^そう(?:思|想)/.test(beyond) ? undefined : "=that's right; yes"),
+  // 胸を張る is the chest; 胸の奥, 胸のリズム the heart
+  胸: ({ ahead }) => (/^胸(?:を張|に(?:飛び込|顔|抱)|を?叩|元)/.test(ahead) ? 0 : 2),
+  躍る: ({ noun }) => (has('胸 心 ハート', noun) ? 2 : 0),
+  付く: ({ noun }) => (has('整理 決心 話 けり 決着', noun) ? '=to be settled' : 0),
+  溺れる: ({ noun }) => (has('水 海 川 プール 池', noun) ? 0 : 1),
+  波打つ: ({ noun, ahead }) => (has('海 岸 砂浜', noun) || /岸|浜/.test(ahead) ? 0 : 'to heave'),
+  いいね: ({ next }) => (/^[のをがは]$/.test(next?.text ?? '') ? 1 : 0),
+  流れる: ({ noun }) => (has('時間 時 とき 日々 月日 季節', noun) ? '=to go by; to pass' : 'to flow'),
+  元気: ({ ahead }) => (/^元気で(?:い|ね|は|や)/.test(ahead) ? 'well' : 0),
+  // 君のひとつひとつが
+  一つ一つ: ({ next }) => (/^[がをはの]$/.test(next?.text ?? '') ? '=every little thing; one by one' : 0),
+  突然: ({ next }) => (/^(?:の|な|だ|だった)$/.test(next?.text ?? '') || steps(next).startsWith('な') ? 0 : '=suddenly; all of a sudden'),
+  ドキドキ: ({ next }) => (/^[はがをも]$/.test(next?.text ?? '') ? '=pounding heart; racing heart' : undefined),
+  回り: ({ last }) => (last?.text === '周り' ? '=going round' : 0),
+  // 霧も晴れ
+  晴れ: ({ noun, link }) => (/^[がも]$/.test(link) && has('霧 空 雨 雲 心', noun) ? '=clearing up' : 0),
+  // トキメキ: the noun, not "beat fast"
+  ときめく: ({ piece }) => (steps(piece) === 'ます-stem' ? '=flutter of the heart; heartbeat' : undefined),
   後: ({ piece, before, ahead }) => {
     if (piece.kind !== 'word' || piece.match.word.reading !== 'あと') return undefined;
     if (before?.text === 'の' && /^(?:あと|後)は晴れ/.test(ahead)) return 'after';
@@ -194,11 +232,12 @@ const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
   向かう: ({ link }) => (link === 'へ' || link === 'へと' || link === 'と' ? 1 : undefined),
   一杯: ({ noun, link }) => (has('胸 頭 心 お腹 おなか 腹 両手 手 元気', noun) && link !== 'に' ? 2 : 4),
   もう: ({ ahead, no }) => (/^もう(?:一|1|１|少し|すこし|ちょっと|ひと|いち|いっ)/.test(ahead) ? 2 : /^もうすぐ/.test(ahead) ? 1 : no ? '(not) any more' : 0),
-  中々: ({ no }) => (no ? 1 : 0),
+  // なかなか直せない: "can't easily"; the dictionary's "by no means" has the "not" in it already
+  中々: ({ no }) => (no ? '=(not) easily' : 0),
   様に: ({ before, ahead }) => (/(?:Negative|Potential|ず|ん: not)/.test(steps(before)) || (before?.kind === 'word' && /^(?:出来る|見える|聞こえる)$/.test(before.match.word.word)) ? 1 : /祈|願/.test(ahead) ? 3 : 0),
   針: ({ noun }) => (has('時計', noun) ? 3 : undefined),
   // 橋ができる, ここに出来た店
-  出来る: ({ noun, link }) => (has('橋 虹 穴 店 列 影 傷 友達 恋人 仲間 道', noun) ? 2 : link === 'に' && has('ここ そこ 街 町 駅 コーナー 隣 近く 心 胸', noun) ? 3 : undefined),
+  出来る: ({ noun, link }) => (has('橋 穴 店 道', noun) ? 3 : has('虹 列 影 傷 友達 恋人 仲間', noun) ? 2 : link === 'に' && has('ここ そこ 街 町 駅 コーナー 隣 近く 心 胸', noun) ? 3 : undefined),
   限り: ({ before }) => (before?.kind === 'word' && before.match.word.conjugation !== null ? 3 : 0),
   外れ: ({ noun, link }) => (noun !== '' && link === '' ? 1 : 0),
   外れる: ({ noun }) => (has('予想 予報 予感 期待', noun) ? 1 : undefined),
@@ -206,7 +245,7 @@ const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
   いい加減: ({ last }) => (last?.text === 'もう' ? 2 : 0),
   負う: ({ noun }) => (has('傷 怪我 痛み', noun) ? 2 : has('責任 罪', noun) ? 1 : 0),
   何とか: ({ noun, before }) => (noun === '' && before?.text !== '、' ? 1 : 0),
-  しかない: ({ before }) => (before?.kind === 'word' && !/^v/.test(before.match.word.conjugation ?? '') ? 1 : 0),
+  しかない: ({ last }) => (last?.kind === 'word' && !/^v/.test(last.match.word.conjugation ?? '') ? 1 : 0),
   吐く: ({ noun }) => (has('嘘 うそ ウソ', noun) ? 1 : 0),
   ね: ({ before }) => (!before || before.kind === 'punctuation' ? 1 : 0),
   言う: ({ ahead }) => (/^(?:いう|言う)(?:の|名)/.test(ahead) ? undefined : 0),
@@ -238,7 +277,7 @@ const BY_PLACE: Readonly<Record<string, (place: Place) => Pick>> = {
   荒れる: ({ noun, ahead }) => (has('心 生活 暮らし', noun) || /^荒れ(?:る|た)(?:日々|心|生活)/.test(ahead) ? 4 : undefined),
   渦巻く: ({ noun, ahead }) => (HEART.test(noun + ahead) ? 1 : 0),
   傾く: ({ noun }) => (has('心 気持ち 方 ほう', noun) ? 3 : undefined),
-  揺らぐ: ({ noun }) => (has('心 気持ち 決意 自信', noun) ? 1 : 0),
+  揺らぐ: ({ noun, last }) => (has('炎 火 花 木 水面 波 景色', noun) || /^(?:ゆらゆら|と)$/.test(last?.text ?? '') ? 0 : 1),
   弾む: ({ noun, ahead }) => (has('会話 声', noun) || /心|胸|期待/.test(noun + ahead) ? 'to get lively' : undefined),
   // 一人アガったり: so written, it is the feeling that rises
   あがる: ({ piece }) => (piece.text.startsWith('アガ') ? '=to get excited' : undefined),

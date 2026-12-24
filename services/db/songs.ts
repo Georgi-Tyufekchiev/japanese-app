@@ -306,28 +306,13 @@ export async function getRecentKeys(): Promise<string[]> {
 
 /** The gap game (docs/songs.md 12): one gap per line, or every gap. */
 export type GapLevel = 'one' | 'all';
-/** What the choices ask: the word, its meaning, or the word heard (`mix` mixes the three). */
-export type GapMode = 'read' | 'meaning' | 'listen' | 'mix';
+/**
+ * A best is the share of gaps answered right, 0-100. It has a mode key of its own: the rows under the other keys hold
+ * point scores of an earlier version.
+ */
+const BEST_MODE = 'percent';
 
-export interface GapBest {
-  score: number;
-  rank: string;
-  at: string;
-}
-
-/** The best score of the song at one level and mode, or null when it was never played that way. */
-export async function getBest(songId: number, level: GapLevel, mode: GapMode): Promise<GapBest | null> {
-  await ensureTables();
-  const row = await getDatabase().getFirstAsync<GapBest>(
-    'SELECT score, rank, at FROM song_best WHERE song_id = ? AND level = ? AND mode = ?',
-    songId,
-    level,
-    mode,
-  );
-  return row ? { score: row.score, rank: row.rank, at: row.at } : null;
-}
-
-/** The best score per song over every level and mode (for the start cards), for the given songs or all; no score, no entry. */
+/** The best share right per song over both levels, for the given songs or all; no best, no entry. */
 export async function getBests(songIds?: readonly number[]): Promise<Map<number, number>> {
   await ensureTables();
   const bests = new Map<number, number>();
@@ -335,36 +320,37 @@ export async function getBests(songIds?: readonly number[]): Promise<Map<number,
     ? songIds.length === 0
       ? []
       : await getDatabase().getAllAsync<{ song_id: number; best: number }>(
-          'SELECT b.song_id, MAX(b.score) AS best FROM json_each(?) j JOIN song_best b ON b.song_id = j.value GROUP BY b.song_id',
+          'SELECT b.song_id, MAX(b.score) AS best FROM json_each(?) j JOIN song_best b ON b.song_id = j.value WHERE b.mode = ? GROUP BY b.song_id',
           JSON.stringify([...new Set(songIds)]),
+          BEST_MODE,
         )
     : await getDatabase().getAllAsync<{ song_id: number; best: number }>(
-        'SELECT song_id, MAX(score) AS best FROM song_best GROUP BY song_id',
+        'SELECT song_id, MAX(score) AS best FROM song_best WHERE mode = ? GROUP BY song_id',
+        BEST_MODE,
       );
   for (const row of rows) bests.set(row.song_id, row.best);
   return bests;
 }
 
-/** Keeps the score when it beats the saved one (or there is none). Returns true for a new best; an equal or lower score changes nothing. */
-export async function recordBest(songId: number, level: GapLevel, mode: GapMode, score: number, rank: string, now: Date = new Date()): Promise<boolean> {
+/** Keeps the percentage when it beats the saved one (or there is none). Returns true for a new best; an equal or lower one changes nothing. */
+export async function recordBest(songId: number, level: GapLevel, percent: number, now: Date = new Date()): Promise<boolean> {
   await ensureTables();
-  if (!(score > 0)) return false;
+  if (!(percent > 0)) return false;
   const db = getDatabase();
   const { changes } = await db.runAsync(
-    `INSERT INTO song_best (song_id, level, mode, score, rank, at) VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT (song_id, level, mode) DO UPDATE SET score = excluded.score, rank = excluded.rank, at = excluded.at
+    `INSERT INTO song_best (song_id, level, mode, score, rank, at) VALUES (?, ?, ?, ?, '', ?)
+     ON CONFLICT (song_id, level, mode) DO UPDATE SET score = excluded.score, at = excluded.at
      WHERE excluded.score > song_best.score`,
     songId,
     level,
-    mode,
-    Math.round(score),
-    rank,
+    BEST_MODE,
+    Math.round(percent),
     now.toISOString(),
   );
   return changes > 0;
 }
 
-/** How many times a word is shown before it counts as met (three pips). */
+/** How many times a word is shown before it counts as met. */
 export const MAX_MEETS = 3;
 
 /** How often each word has been met in reels (1-3); a word never met is absent. */

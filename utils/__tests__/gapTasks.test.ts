@@ -81,13 +81,13 @@ describe('a line task in the round', () => {
   const NOW = 1_000_000;
   /** Plays to line `li` with every gap before it answered right. */
   function reach(li: number): RoundState {
-    let s = begin(startRound(song, () => 'new', { mode: 'mix', level: 'one', wait: false, hasVideo: true, seed: 3, nowMs: NOW, english }).state).state;
+    let s = begin(startRound(song, () => 'new', { mode: 'mix', level: 'one', wait: false, hasVideo: true, seed: 3, english }).state).state;
     let now = NOW;
     for (let ms = 2000; s.cur < li; ms += 250) {
       now += 2000;
       if (openTask(s)) s = done(s, now);
       const at = s.active?.choices.findIndex((c) => c.correct) ?? -1;
-      if (at >= 0) s = answer(s, at, ms, now).state;
+      if (at >= 0) s = answer(s, at, now).state;
       if (s.waiting) s = finishWait({ ...s, resumeAfterCard: true }).state;
       s = tick(s, ms, now).state;
     }
@@ -117,7 +117,7 @@ describe('a line task in the round', () => {
     expect(held.commands).toEqual([{ type: 'pause' }]);
   });
 
-  it('built without a mistake: Perfect, the line is clear, and the song goes on from just before the next line', () => {
+  it('built without a mistake: right, the line is clear, and the line is sung again from its start', () => {
     const waiting = tick(reach(2), 14_300, NOW * 2).state;
     let s = waiting;
     const events = [];
@@ -127,9 +127,9 @@ describe('a line task in the round', () => {
       s = r.state;
     }
     expect(events.map((e) => e.type)).toEqual(['tile', 'tile', 'tile', 'tile', 'task', 'lineClear']);
-    expect(s.run.perfect).toBe(waiting.run.perfect + 1);
+    expect(s.run.right).toBe(waiting.run.right + 1);
     expect(s.resumeAfterCard).toBe(true);
-    expect(finishWait(s).commands).toEqual([{ type: 'seek', lyricMs: 13_400 }, { type: 'play' }]);
+    expect(finishWait(s).commands).toEqual([{ type: 'seek', lyricMs: 9400 }, { type: 'play' }]);
   });
 
   it('a wrong tile is shaken off; the third one is a miss, and Retry my misses asks the line again', () => {
@@ -145,7 +145,7 @@ describe('a line task in the round', () => {
     expect(s.run.miss).toBe(1);
     const plan = retryPlan(s);
     expect(plan?.tasks).toEqual({ 2: 'order' });
-    const again = startRound(song, () => 'new', { mode: 'mix', level: 'one', wait: true, hasVideo: false, seed: 9, nowMs: NOW, retry: plan, english }).state;
+    const again = startRound(song, () => 'new', { mode: 'mix', level: 'one', wait: true, hasVideo: false, seed: 9, retry: plan, english }).state;
     expect(again.total).toBe(1);
     expect(openTask(again)?.kind).toBe('order');
   });
@@ -154,11 +154,11 @@ describe('a line task in the round', () => {
     const s = tick(reach(5), 26_300, NOW * 3).state;
     const task = openTask(s) as LineTask;
     expect(task.kind).toBe('sense');
-    expect(pickSense(s, task.correct, NOW * 3).events[0]).toMatchObject({ type: 'task', judgement: 'perfect', late: false });
+    expect(pickSense(s, task.correct, NOW * 3).events[0]).toMatchObject({ type: 'task', right: true, late: false });
     const wrong = pickSense(s, (task.correct + 1) % 3, NOW * 3);
-    expect(wrong.events[0]).toMatchObject({ type: 'task', judgement: null, late: false });
-    // the song answers with the whole line once more
-    expect(finishWait(wrong.state).commands[0]).toMatchObject({ type: 'playRange' });
+    expect(wrong.events[0]).toMatchObject({ type: 'task', right: false, late: false });
+    // missed: the line is sung again all the same
+    expect(finishWait(wrong.state).commands).toEqual([{ type: 'seek', lyricMs: 21_400 }, { type: 'play' }]);
   });
 
   it('a report from before the seek back does not undo the step to the next line', () => {

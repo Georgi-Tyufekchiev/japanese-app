@@ -30,7 +30,7 @@ interface ReviewProps {
 }
 
 /**
- * The quick review (docs/songs.md 12.1): the words missed or answered slowly, one at a time, Meaning style. The clue is
+ * The quick review (docs/songs.md 12.1): the words missed, one at a time, Meaning style. The clue is
  * the gloss, the buttons are three words; no timer, no audio. The answer shows right or wrong, then the next word
  * comes on its own after a short hold (Next does not wait). Nothing is logged: it only decides the review tick.
  */
@@ -60,7 +60,7 @@ export function GapReview({ round, onStep, translation = null }: ReviewProps) {
   const pick = (n: number) => {
     const step = reviewAnswer(round, n);
     if (step.state === round) return;
-    if (step.state.review?.ok) playHit(1, false);
+    if (step.state.review?.ok) playHit();
     else playMiss();
     onStep(step);
   };

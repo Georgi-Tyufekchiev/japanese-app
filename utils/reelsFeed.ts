@@ -140,7 +140,6 @@ export const KNOWN_EVERY = 6; // the known line comes at n % 6 === 4: 4, 10, 16 
 export const SAVED_EVERY = 3;
 export const REMEMBER_EVERY = 7;
 export const REMEMBER_MIN = 3; // saved words needed before Remember cards come
-export const MEETS_MAX = 3;
 const PREFER_RATIO = 3; // cards of songs with a video per card of a song without
 const MOVING_EVERY = 3; // with `moving`: one card in this many is of a song with a moving video
 const LOOK_AHEAD = 6; // how far down the ranking a line of another song is looked for
@@ -1194,14 +1193,14 @@ export function nextCards(state: FeedState): { cards: FeedCard[]; state: FeedSta
   };
 }
 
-// ---- meets: a saved word met again after it was saved (3 pips) ----
+// ---- meets: a saved word met again after it was saved ----
 
 /**
- * The saved (learning) word ids that earn a pip from this card.
+ * The saved (learning) word ids that count as met on this card.
  *   kind 'play': the card's clip played to its end: every distinct saved word of the line (line cards only);
  *   kind 'quiz': a right first answer (`right`) on a quiz or Remember card: the answer word only.
- * `skip`: ids saved on this very card (not "met again"); `done`: ids that already got a pip from this card (at most
- * one pip per word per card). Words already at MEETS_MAX still come back: `bumpMeets` keeps them at the top.
+ * `skip`: ids saved on this very card (not "met again"); `done`: ids already counted from this card (at most
+ * once per word per card).
  */
 export function meetIds(
   card: FeedCard | null | undefined,
@@ -1225,32 +1224,6 @@ export function meetIds(
     card.line.pieces.forEach(take);
   }
   return out;
-}
-
-/** wordId -> pips met so far. */
-export type Meets = Readonly<Record<number, number>>;
-
-/** Pips of a word, 0..MEETS_MAX (a corrupt value counts as 0). */
-export function pipCount(meets: Meets | null | undefined, wordId: number): number {
-  return Math.max(0, Math.min(MEETS_MAX, Number(meets?.[wordId]) || 0));
-}
-
-/**
- * Add one pip to each id (at most MEETS_MAX). Returns a new map, the ids that gained, and the ids that reached
- * MEETS_MAX now. The input is not changed.
- */
-export function bumpMeets(meets: Meets | null | undefined, ids: readonly number[]): { meets: Record<number, number>; bumped: number[]; full: number[] } {
-  const next: Record<number, number> = { ...(meets ?? {}) };
-  const bumped: number[] = [];
-  const full: number[] = [];
-  for (const id of ids) {
-    const n = pipCount(next, id);
-    if (n >= MEETS_MAX) continue;
-    next[id] = n + 1;
-    bumped.push(id);
-    if (n + 1 === MEETS_MAX) full.push(id);
-  }
-  return { meets: next, bumped, full };
 }
 
 // ---- the one pool of saved words ----

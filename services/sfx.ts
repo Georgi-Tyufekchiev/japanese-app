@@ -12,35 +12,17 @@ import { ensureAudioMode } from '@/utils/speech';
 
 /** Static requires: Metro bundles only what it can see. */
 const FILES = {
-  'hit-1': require('../assets/sfx/hit-1.wav'),
-  'hit-2': require('../assets/sfx/hit-2.wav'),
-  'hit-3': require('../assets/sfx/hit-3.wav'),
-  'hit-4': require('../assets/sfx/hit-4.wav'),
-  'hit-5': require('../assets/sfx/hit-5.wav'),
-  'hit-6': require('../assets/sfx/hit-6.wav'),
-  'hit-7': require('../assets/sfx/hit-7.wav'),
-  'hit-8': require('../assets/sfx/hit-8.wav'),
-  'hit-9': require('../assets/sfx/hit-9.wav'),
-  'hit-10': require('../assets/sfx/hit-10.wav'),
-  'hit-fever': require('../assets/sfx/hit-fever.wav'),
+  hit: require('../assets/sfx/hit.wav'),
   miss: require('../assets/sfx/miss.wav'),
   clear: require('../assets/sfx/clear.wav'),
   tick: require('../assets/sfx/tick.wav'),
   go: require('../assets/sfx/go.wav'),
-  echo: require('../assets/sfx/echo.wav'),
 } as const;
 
 export type SfxName = keyof typeof FILES;
 
 /** Low, so the effects sit under the song. */
 export const SFX_VOLUME = 0.35;
-
-/** The hit sound for a combo (1-10, clamped; a fever hit has its own brighter one). */
-export function hitSoundName(combo: number, fever: boolean): SfxName {
-  if (fever) return 'hit-fever';
-  const step = Math.min(10, Math.max(1, Math.round(Number.isFinite(combo) ? combo : 1)));
-  return `hit-${step}` as SfxName;
-}
 
 let soundOn = true;
 let hapticsOn = true;
@@ -102,8 +84,8 @@ function buzz(run: () => Promise<void>): void {
   }
 }
 
-export function playHit(combo: number, fever: boolean): void {
-  play(hitSoundName(combo, fever));
+export function playHit(): void {
+  play('hit');
   buzz(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
 }
 
@@ -120,10 +102,6 @@ export function playClear(): void {
 /** The countdown: a low tick for 3-2-1, the high one for Go. No haptic. */
 export function playTick(go: boolean): void {
   play(go ? 'go' : 'tick');
-}
-
-export function playEcho(): void {
-  play('echo');
 }
 
 /** Frees the players (when the game screen closes); the next play loads them again. */

@@ -1,7 +1,7 @@
 /**
  * Synthesises the gap game's sounds (docs/songs.md 12) into assets/sfx/*.wav: 16-bit mono 44.1 kHz, short, gentle
  * envelopes, peak about -12 dBFS. A port of the WebAudio tones in prototypes/songs/c-game.js (tone, soundHit,
- * soundMiss, soundClear, soundTick, soundEcho) and hitFrequency in c-gaps.js. Plain Node, no packages:
+ * soundMiss, soundClear, soundTick). Plain Node, no packages:
  *   npm run sfx:build
  * The WAVs are committed; run this only to change a tone.
  */
@@ -12,15 +12,6 @@ const RATE = 44100;
 const PEAK = Math.pow(10, -12 / 20); // -12 dBFS
 const FLOOR = 0.0001;
 const OUT_DIR = path.join(__dirname, '..', 'assets', 'sfx');
-
-const PENTATONIC = [0, 2, 4, 7, 9];
-
-/** Hz of the hit tone: steps up a major pentatonic scale with the combo (1-10), two octaves at most. */
-function hitFrequency(combo) {
-  const n = Math.min(Math.max((combo || 1) - 1, 0), 9);
-  const semis = PENTATONIC[n % 5] + 12 * Math.floor(n / 5);
-  return 261.63 * Math.pow(2, semis / 12);
-}
 
 const wave = {
   sine: (p) => Math.sin(2 * Math.PI * p),
@@ -76,21 +67,9 @@ function toWav(samples) {
 
 const sounds = {};
 
-for (let combo = 1; combo <= 10; combo++) {
-  sounds[`hit-${combo}`] = render(0.3, (t) => {
-    const f = hitFrequency(combo);
-    t(f, 0, 0.16, 'sine', 1);
-    t(f * 2, 0, 0.1, 'sine', 0.25);
-  });
-}
-// Fever (combo 10 and over): brighter, a triangle on top and a short high sparkle after
-sounds['hit-fever'] = render(0.3, (t) => {
-  const f = hitFrequency(10);
-  t(f, 0, 0.16, 'sine', 1);
-  t(f * 2, 0, 0.1, 'sine', 0.25);
-  t(f * 3, 0, 0.14, 'triangle', 0.4);
-  t(f * 4, 0.05, 0.12, 'sine', 0.3);
-  t(f * 6, 0.1, 0.09, 'sine', 0.18);
+sounds.hit = render(0.3, (t) => {
+  t(261.63, 0, 0.16, 'sine', 1);
+  t(523.26, 0, 0.1, 'sine', 0.25);
 });
 sounds.miss = render(0.3, (t) => t(110, 0, 0.22, 'triangle', 0.9, 70));
 sounds.clear = render(0.4, (t) => {
@@ -98,10 +77,6 @@ sounds.clear = render(0.4, (t) => {
 });
 sounds.tick = render(0.2, (t) => t(440, 0, 0.12, 'sine', 0.7));
 sounds.go = render(0.3, (t) => t(880, 0, 0.22, 'sine', 0.7));
-sounds.echo = render(0.2, (t) => {
-  t(1046.5, 0, 0.09, 'sine', 0.45);
-  t(1568, 0.06, 0.12, 'sine', 0.3);
-});
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 for (const [name, samples] of Object.entries(sounds)) {

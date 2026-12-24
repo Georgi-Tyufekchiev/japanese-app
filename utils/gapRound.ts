@@ -1,23 +1,14 @@
 import {
-  ECHO_POINTS,
-  FEVER_AT,
-  accuracy,
   chooseGaps,
   choicesFor,
-  echoPieces,
   isNewBest,
-  judge,
   lineEnd,
   mixTypes,
   MIX_TYPES,
   missedPlan,
-  newRun,
   pausePoint,
-  rank,
+  percentRight,
   readableShare,
-  recordEcho,
-  recordHit,
-  recordMiss,
   replayRange,
   retryGaps,
   type Choice,
@@ -25,19 +16,16 @@ import {
   type GapMap,
   type GapStatus,
   type GapType,
-  type Judgement,
-  type Rank,
-  type Run,
   type Seed,
 } from './gapGame';
-import { lineTask, mixTasks, ORDER_MISTAKES, taskJudgement, tileFits, type LineTask, type TaskKind } from './gapTasks';
+import { lineTask, mixTasks, ORDER_MISTAKES, taskRight, tileFits, type LineTask, type TaskKind } from './gapTasks';
 import { lineAt, type FeedSong, type Knowledge, type SongPiece } from './reelsFeed';
 
 /**
  * One round of the gap game as a pure reducer (docs/songs.md 12.3): a port of the state machine of
  * `prototypes/songs/c-game.js`. Every function takes a `RoundState` and returns `{ state, commands, events }`: the
  * new state (the one given is never changed; when nothing happened the very same object comes back), the commands the
- * screen sends to the player, and the events it turns into juice, sound and haptics. The screen only renders the state,
+ * screen sends to the player, and the events it turns into sound and haptics. The screen only renders the state,
  * sends the commands, and keeps the timers (word card, reveal, countdown, review hold; the lengths are exported here).
  *
  * Times are ms. `lyricMs` is the song's own clock (video time minus the offset); commands are in lyric ms too, the
@@ -50,8 +38,8 @@ import { lineAt, type FeedSong, type Knowledge, type SongPiece } from './reelsFe
 // ---- constants the screen's timers use ----
 
 export const WORD_CARD_HOLD_MS = 1600; // the word card after an answer (plus the reveal hold)
-export const GO_ON_MS = 500; // after a right answer the song goes on this soon (plus the reveal hold), under the card
-export const RESUME_LEAD_MS = 600; // the song goes on from this long before the next line, so its start is heard
+export const GO_ON_MS = 500; // answered at the pause, the line is sung again this soon (plus the reveal hold), under the card
+export const RESUME_LEAD_MS = 600; // Wait for me turned off while waiting: the song goes on from this long before the next line
 export const REVEAL_OK_MS = 320; // the buttons show right / wrong for this long (0 with Reduce Motion for a right one)
 export const REVEAL_MISS_MS = 650;
 export const REVIEW_HOLD_OK_MS = 700; // after a review answer, until reviewNext
@@ -59,10 +47,12 @@ export const REVIEW_HOLD_MISS_MS = 1300;
 export const COUNTDOWN_STEP_MS = 800; // 3, 2, 1, then begin()
 export const REVIEW_MAX = 10;
 export const REVIEW_CHOICES = 3;
-export const TEXT_FRACTION_MS = 10_000; // without a video a line's "fraction" is the time since its gap opened over this
 export const RETRY_LEAD_MS = 1500; // a retry round starts, and jumps, this far before the line
 export const RETRY_JUMP_MIN_AHEAD_MS = 4000; // jump only when the next line is further away than this
 export const RETRY_JUMP_THROTTLE_MS = 1500;
+/** After a seek back to a line's start, a position from just before the line's end to this far past it is from before the seek. */
+const STALE_BEFORE_END_MS = 100;
+const STALE_PAST_END_MS = 1500;
 
 // ---- types ----
 
@@ -72,7 +62,6 @@ export type Phase = 'ready' | 'running' | 'review' | 'ended';
 export interface GapRecord {
   pi: number;
   status: GapStatus;
-  judgement: Judgement | null;
   /** a missed word that came back into this line (it was not in the plan) */
   retry: boolean;
 }
@@ -85,10 +74,8 @@ export interface LineRecord {
   gaps: GapRecord[];
   /** Mix: the whole line is asked instead of a gap (`gaps` is empty then) */
   task: LineTask | null;
-  /** the fraction of the line that had passed when the first replay began (a replay is free: Perfect stays possible) */
-  frozen: number | null;
-  /** the whole line was heard once more after a miss */
-  replayed: boolean;
+  /** everything asked here is answered and the song waits: 'due' until the line is sung again from its start, then 'done' */
+  again: 'due' | 'done' | null;
   /** the video waited at the line's end */
   sung: boolean;
 }
@@ -98,7 +85,6 @@ export interface ActiveGap {
   pi: number;
   piece: SongPiece;
   choices: Choice[];
-  sinceMs: number;
   retry: boolean;
 }
 
@@ -106,8 +92,6 @@ export interface WordLogEntry {
   piece: SongPiece;
   /** the last answer for this word was right */
   got: boolean;
-  /** right, but only as a Good while the video was running */
-  slow: boolean;
   /** right in the review */
   reviewed: boolean;
 }
@@ -127,22 +111,16 @@ export interface ReviewState {
 
 export interface EndSummary {
   retry: boolean;
-  score: number;
-  rank: Rank;
-  accuracy: number;
-  maxCombo: number;
-  perfect: number;
-  great: number;
-  good: number;
-  miss: number;
-  echo: number;
+  /** gaps and lines answered right, out of all that were asked (the let go ones too) */
+  right: number;
+  asked: number;
   /** no gap was missed */
   perfectRun: boolean;
   /** readableShare when the round started; the screen computes the one after Keep with `readableShare` */
   shareBefore: number;
   /** every word met, the missed ones first, then in the order they came (the reviewed flag fills in with the review) */
   words: WordResult[];
-  /** words whose last answer was right (the screen bumps the pips of the saved ones among them) */
+  /** words whose last answer was right (the screen counts a meet for the saved ones among them) */
   rightWordIds: number[];
 }
 
@@ -151,6 +129,12 @@ export interface RetryPlan {
   types: Record<number, GapType>;
   /** the line tasks missed */
   tasks: Record<number, TaskKind>;
+}
+
+/** How the round stands: answered right, and missed (wrong or let go). */
+export interface Run {
+  right: number;
+  miss: number;
 }
 
 export interface RoundState {
@@ -175,10 +159,11 @@ export interface RoundState {
   cur: number;
   active: ActiveGap | null;
   waiting: boolean;
+  /** a Replay clip of a line with something still open is running */
   replaying: boolean;
-  /** how the running replay was started: by the learner, or the full line after a miss */
-  replayKind: 'manual' | 'auto' | null;
-  /** the last gap of a waiting line was answered: when its word card is gone, call finishWait */
+  /** the line sought back to its start, to be heard again; `landed`: the video has reported from there */
+  hearing: { li: number; landed: boolean } | null;
+  /** the last gap of a waiting line was answered: after GO_ON_MS, call finishWait */
   resumeAfterCard: boolean;
   /** answers are ignored until then (the reveal hold) */
   lockUntilMs: number;
@@ -188,10 +173,6 @@ export interface RoundState {
   wordOrder: number[];
   /** words missed and not yet answered right: they come back in a later line */
   missedIds: Record<number, true>;
-  /** word id -> the line it was first answered in */
-  answeredAt: Record<number, number>;
-  /** 'li:pi' -> true once its echo was paid */
-  echoed: Record<string, true>;
   textOrder: number[];
   textPos: number;
   shareBefore: number;
@@ -223,14 +204,13 @@ interface AnswerInfo {
 }
 
 export type RoundEvent =
-  | ({ type: 'hit'; judgement: Judgement; points: number; combo: number; fever: boolean } & AnswerInfo)
+  | ({ type: 'hit' } & AnswerInfo)
   | ({ type: 'miss'; reason: 'wrong' | 'late' } & AnswerInfo)
   /** A tile of a line task was placed, or was not the next one. */
   | { type: 'tile'; li: number; ok: boolean; tile: number }
-  /** A line task is over; `judgement` null: missed (`late`: the song went on without an answer). */
-  | { type: 'task'; li: number; judgement: Judgement | null; late: boolean; points: number; combo: number; fever: boolean; holdMs: number }
+  /** A line task is over; not `right`: missed (`late`: the song went on without an answer). */
+  | { type: 'task'; li: number; right: boolean; late: boolean; holdMs: number }
   | { type: 'lineClear'; li: number }
-  | { type: 'echo'; li: number; pi: number; points: number }
   | { type: 'yourTurn'; li: number }
   | { type: 'reviewAnswer'; ok: boolean; picked: number; correctIndex: number; holdMs: number }
   | { type: 'finished' }
@@ -253,7 +233,6 @@ export interface RoundOptions {
   /** the lines in English by a person's hand, by line index, for Mix's line meanings */
   english?: Readonly<Record<number, string>> | null;
   reduceMotion?: boolean;
-  nowMs: number;
 }
 
 // ---- working copy ----
@@ -280,8 +259,6 @@ function copyState(s: RoundState): RoundState {
     run: { ...s.run },
     wordOrder: s.wordOrder.slice(),
     missedIds: { ...s.missedIds },
-    answeredAt: { ...s.answeredAt },
-    echoed: { ...s.echoed },
     active: s.active ? { ...s.active } : null,
     review: s.review ? { ...s.review, ids: s.review.ids.slice() } : null,
     end: s.end ? { ...s.end, words: s.end.words.slice(), rightWordIds: s.end.rightWordIds.slice() } : null,
@@ -337,14 +314,6 @@ export function canStart(state: RoundState): boolean {
   return state.total > 0;
 }
 
-/** Piece indexes of line `li` (default: the current one) that echo a word answered earlier and have not paid yet. */
-export function echoCandidates(state: RoundState, li: number = state.cur): number[] {
-  const line = state.song.lines[li];
-  if (!line || state.lines[li]?.task?.status === null) return [];
-  const gapPis = (state.lines[li]?.gaps ?? []).map((g) => g.pi);
-  return echoPieces(line, li, state.answeredAt, gapPis).filter((pi) => !state.echoed[`${li}:${pi}`]);
-}
-
 /** The gaps missed (wrong or let go) in this round, for `startRound({ retry })`; null when nothing was missed. */
 export function retryPlan(state: RoundState): RetryPlan | null {
   const lineGaps: Record<number, GapRecord[]> = {};
@@ -361,10 +330,14 @@ export function retryPlan(state: RoundState): RetryPlan | null {
   return Object.keys(plan).length ? { plan, types, tasks } : null;
 }
 
-/** A saved best for the song and level, and whether this round beats it (a retry round is a part of the song: no best). */
-export function bestResult(end: EndSummary, previousBest?: number | null): { isBest: boolean; best: number } {
-  const isBest = !end.retry && isNewBest(end.score, previousBest);
-  return { isBest, best: isBest ? end.score : (previousBest ?? 0) };
+/**
+ * The share right this round, whether it is to be saved as the song's best, and whether it beats one that was saved (the
+ * first round of a song beats nothing). A retry round is a part of the song: no best.
+ */
+export function bestResult(end: EndSummary, previousBest?: number | null): { percent: number; save: boolean; isNew: boolean } {
+  const percent = percentRight(end.right, end.asked);
+  const save = !end.retry && isNewBest(percent, previousBest);
+  return { percent, save, isNew: save && previousBest != null };
 }
 
 /** The line a word was gapped in: the first one it was answered in, else any line that has it. */
@@ -401,11 +374,11 @@ function visit(w: Work, li: number): void {
   const next = retryGaps(w.s.song, li, planned, w.s.missedIds, w.s.level);
   if (next.join(',') !== planned.join(',')) {
     w.s.total += next.length - planned.length;
-    l.gaps = next.map((pi) => ({ pi, status: null, judgement: null, retry: !planned.includes(pi) }));
+    l.gaps = next.map((pi) => ({ pi, status: null, retry: !planned.includes(pi) }));
   }
 }
 
-function refreshActive(w: Work, nowMs: number): void {
+function refreshActive(w: Work): void {
   const s = w.s;
   s.active = null;
   if (s.phase !== 'running' || s.cur < 0) return;
@@ -420,7 +393,6 @@ function refreshActive(w: Work, nowMs: number): void {
     pi: gap.pi,
     piece,
     choices: choicesFor(s.song, piece, `${s.seed}:${s.cur}:${gap.pi}`, undefined, line),
-    sinceMs: nowMs,
     retry: gap.retry,
   };
 }
@@ -429,7 +401,7 @@ function recordWord(s: RoundState, piece: SongPiece, got: boolean): void {
   const id = piece.wordId as number;
   const entry = s.wordLog[id];
   if (!entry) {
-    s.wordLog[id] = { piece, got, slow: false, reviewed: false };
+    s.wordLog[id] = { piece, got, reviewed: false };
     s.wordOrder.push(id);
   } else {
     entry.got = got;
@@ -441,7 +413,7 @@ function noteMiss(w: Work, li: number, gap: GapRecord, why: 'miss' | 'late', inf
   const piece = s.song.lines[li].pieces[gap.pi];
   gap.status = why;
   s.lines[li].misses += 1;
-  s.run = recordMiss(s.run);
+  s.run.miss += 1;
   s.missedIds[piece.wordId as number] = true;
   recordWord(s, piece, false);
   w.events.push({
@@ -460,25 +432,29 @@ function noteMiss(w: Work, li: number, gap: GapRecord, why: 'miss' | 'late', inf
   });
 }
 
-/** A line task is over: the points, or a miss. */
+/** Everything asked on line `li` was just answered: with a video that waits for the learner it is sung once more. */
+function noteAnswered(w: Work, li: number): void {
+  const s = w.s;
+  const l = s.lines[li];
+  if (s.hasVideo && waitOn(s) && l.again === null) l.again = 'due';
+  if (s.waiting) s.resumeAfterCard = true;
+}
+
+/** A line task is over: right, or a miss. */
 function endTask(w: Work, li: number, task: LineTask, late: boolean): void {
   const s = w.s;
-  const judgement = late ? null : taskJudgement(task);
-  task.judgement = judgement;
-  task.status = judgement ? 'right' : late ? 'late' : 'miss';
-  let points = 0;
-  if (judgement) {
-    const hit = recordHit(s.run, judgement);
-    s.run = hit.run;
-    points = hit.points;
+  const right = !late && taskRight(task);
+  task.status = right ? 'right' : late ? 'late' : 'miss';
+  if (right) {
+    s.run.right += 1;
   } else {
-    s.run = recordMiss(s.run);
+    s.run.miss += 1;
     s.lines[li].misses += 1;
   }
-  const holdMs = late ? 0 : judgement ? (s.reduceMotion ? 0 : REVEAL_OK_MS) : REVEAL_MISS_MS;
-  w.events.push({ type: 'task', li, judgement, late, points, combo: s.run.combo, fever: s.run.combo >= FEVER_AT, holdMs });
-  if (judgement === 'perfect') w.events.push({ type: 'lineClear', li });
-  if (!late && s.waiting) s.resumeAfterCard = true;
+  const holdMs = late ? 0 : right ? (s.reduceMotion ? 0 : REVEAL_OK_MS) : REVEAL_MISS_MS;
+  w.events.push({ type: 'task', li, right, late, holdMs });
+  if (right && task.mistakes === 0) w.events.push({ type: 'lineClear', li });
+  if (!late) noteAnswered(w, li);
   w.dirty = true;
 }
 
@@ -495,26 +471,39 @@ function leaveLine(w: Work, li: number): void {
   }
 }
 
-function fractionNow(s: RoundState, li: number, lyricMs: number | null, nowMs: number): number {
-  if (!s.hasVideo || lyricMs == null) return s.active ? (nowMs - s.active.sinceMs) / TEXT_FRACTION_MS : 1;
-  const line = s.song.lines[li];
-  const end = lineEnd(s.song, li);
-  if (end == null || line.tMs == null || !(end > line.tMs)) return 1;
-  return (lyricMs - line.tMs) / (end - line.tMs);
-}
-
 /**
- * The song goes on. It stopped (or a replay ended) a little inside the next line, so it goes back to just before that one: played
- * on from there, the line's start would be missing. After the last gap line nothing follows that has to be heard whole.
+ * Wait for me was turned off while the song waits: it goes on. It stopped a little inside the next line, so it goes back
+ * to just before that one: played on from there, the line's start would be missing. After the last gap line nothing
+ * follows that has to be heard whole.
  */
 function resume(w: Work): void {
   const s = w.s;
   s.waiting = false;
+  s.replaying = false;
   s.resumeAfterCard = false;
+  const l = s.lines[s.cur];
+  if (l?.again === 'due') l.again = null;
   w.dirty = true;
   if (!s.hasVideo) return;
   const end = lineEnd(s.song, s.cur);
   if (end != null && s.cur !== s.lastGapLine) w.commands.push({ type: 'seek', lyricMs: Math.max(0, end - RESUME_LEAD_MS) });
+  w.commands.push({ type: 'play' });
+}
+
+/** The current line is sung again from its start, and the song plays on from there: no clip, no pause at its end. */
+function singAgain(w: Work): void {
+  const s = w.s;
+  s.waiting = false;
+  s.replaying = false;
+  s.resumeAfterCard = false;
+  w.dirty = true;
+  const l = s.lines[s.cur];
+  if (l) l.again = 'done';
+  const range = replayRange(s.song, s.cur);
+  if (range) {
+    s.hearing = { li: s.cur, landed: false };
+    w.commands.push({ type: 'seek', lyricMs: range.fromMs });
+  }
   w.commands.push({ type: 'play' });
 }
 
@@ -530,34 +519,14 @@ function jumpToNextRetry(w: Work, lyricMs: number, nowMs: number): void {
   w.commands.push({ type: 'seek', lyricMs: Math.max(0, t - RETRY_LEAD_MS) });
 }
 
-/** Plays line `li` once more (0.4 s before it to its pause point). Without a range it is over at once. */
-function playRange(w: Work, li: number, kind: 'manual' | 'auto'): void {
+/** Plays the current line, with something still open on it, as a clip (0.6 s before it to 0.3 s after). */
+function playRange(w: Work, li: number): void {
   const range = replayRange(w.s.song, li);
+  if (!range) return;
   w.dirty = true;
-  if (!range) {
-    w.s.replayKind = kind;
-    w.s.replaying = true;
-    replayEnded(w);
-    return;
-  }
   w.s.replaying = true;
-  w.s.replayKind = kind;
+  w.s.hearing = null;
   w.commands.push({ type: 'playRange', fromMs: range.fromMs, toMs: range.toMs });
-}
-
-function replayEnded(w: Work): void {
-  const s = w.s;
-  const kind = s.replayKind;
-  s.replaying = false;
-  s.replayKind = null;
-  if (kind === 'auto') {
-    resume(w);
-  } else if (hasOpen(s, s.cur)) {
-    s.waiting = true;
-    w.events.push({ type: 'yourTurn', li: s.cur });
-  } else {
-    resume(w);
-  }
 }
 
 function endWords(s: RoundState): WordResult[] {
@@ -567,7 +536,7 @@ function endWords(s: RoundState): WordResult[] {
 }
 
 function reviewIds(s: RoundState): number[] {
-  return s.wordOrder.filter((id) => !s.wordLog[id].got || s.wordLog[id].slow).slice(0, REVIEW_MAX);
+  return s.wordOrder.filter((id) => !s.wordLog[id].got).slice(0, REVIEW_MAX);
 }
 
 function buildReviewQuestion(s: RoundState): void {
@@ -595,22 +564,14 @@ function doFinish(w: Work): void {
   if (s.hasVideo) w.commands.push({ type: 'pause' });
   s.waiting = false;
   s.replaying = false;
-  s.replayKind = null;
+  s.hearing = null;
   s.resumeAfterCard = false;
   s.active = null;
-  const run = s.run;
   s.end = {
     retry: s.retry,
-    score: run.score,
-    rank: rank(run),
-    accuracy: accuracy(run),
-    maxCombo: run.maxCombo,
-    perfect: run.perfect,
-    great: run.great,
-    good: run.good,
-    miss: run.miss,
-    echo: run.echo,
-    perfectRun: run.miss === 0,
+    right: s.run.right,
+    asked: s.run.right + s.run.miss,
+    perfectRun: s.run.miss === 0,
     shareBefore: s.shareBefore,
     words: endWords(s),
     rightWordIds: s.wordOrder.filter((id) => s.wordLog[id].got),
@@ -651,10 +612,9 @@ export function startRound(song: FeedSong, knowledge: Knowledge, opts: RoundOpti
       visited: false,
       misses: 0,
       type: task ? 'read' : retry?.types?.[li] ?? (opts.mode === 'mix' ? mix[at] : opts.mode),
-      gaps: task ? [] : map[li].map((pi) => ({ pi, status: null, judgement: null, retry: false })),
+      gaps: task ? [] : map[li].map((pi) => ({ pi, status: null, retry: false })),
       task,
-      frozen: null,
-      replayed: false,
+      again: null,
       sung: false,
     };
     total += task ? 1 : map[li].length;
@@ -679,16 +639,14 @@ export function startRound(song: FeedSong, knowledge: Knowledge, opts: RoundOpti
     active: null,
     waiting: false,
     replaying: false,
-    replayKind: null,
+    hearing: null,
     resumeAfterCard: false,
     lockUntilMs: 0,
     lastJumpMs: null,
-    run: newRun(),
+    run: { right: 0, miss: 0 },
     wordLog: {},
     wordOrder: [],
     missedIds: {},
-    answeredAt: {},
-    echoed: {},
     textOrder: opts.hasVideo ? [] : order.slice(),
     textPos: 0,
     shareBefore: readableShare(song, knowledge),
@@ -703,7 +661,7 @@ export function startRound(song: FeedSong, knowledge: Knowledge, opts: RoundOpti
     if (order.length) {
       w.s.cur = order[0];
       visit(w, w.s.cur);
-      refreshActive(w, opts.nowMs);
+      refreshActive(w);
     }
   });
 }
@@ -732,6 +690,26 @@ export function tick(state: RoundState, lyricMs: number, nowMs: number): RoundSt
     state,
     (w) => {
       const s = w.s;
+      if (s.hearing && !s.hearing.landed) {
+        const end = lineEnd(s.song, s.hearing.li);
+        if (end != null && lyricMs >= end - STALE_BEFORE_END_MS && lyricMs < end + STALE_PAST_END_MS) return;
+        s.hearing = { ...s.hearing, landed: true };
+        w.dirty = true;
+      }
+      const rec = s.lines[s.cur];
+      if (rec?.again === 'due') {
+        if (!waitOn(s)) {
+          rec.again = null;
+          w.dirty = true;
+        } else {
+          // answered while it was still being sung: it is sung to its end first
+          const end = lineEnd(s.song, s.cur);
+          if (end != null && lyricMs >= end) {
+            singAgain(w);
+            return;
+          }
+        }
+      }
       const li = lineAt(s.song.lines, lyricMs);
       let holding = false;
       if (s.cur >= 0 && hasOpen(s, s.cur)) {
@@ -756,17 +734,19 @@ export function tick(state: RoundState, lyricMs: number, nowMs: number): RoundSt
           }
         }
       }
-      // The song went back to just before this line (`resume`): a report from before that seek must not undo the step.
+      // The song went back to just before this line (`singAgain`, `resume`): the line before it is not come back to.
       const start = s.cur >= 0 ? s.song.lines[s.cur].tMs : null;
       if (li < s.cur && start != null && start - lyricMs <= RESUME_LEAD_MS + 400) holding = true;
       if (li !== s.cur && !holding) {
         if (s.cur >= 0 && hasOpen(s, s.cur)) leaveLine(w, s.cur);
         s.cur = li;
+        s.hearing = null;
         if (li >= 0) visit(w, li);
-        refreshActive(w, nowMs);
+        refreshActive(w);
         w.dirty = true;
       }
-      if (s.retry && !s.waiting && !s.replaying && s.cur >= 0 && !hasOpen(s, s.cur)) jumpToNextRetry(w, lyricMs, nowMs);
+      // not before a line sung again has come to its end (`hearing` goes when the next line starts)
+      if (s.retry && !s.waiting && !s.replaying && !s.hearing && s.cur >= 0 && !hasOpen(s, s.cur) && s.lines[s.cur]?.again !== 'due') jumpToNextRetry(w, lyricMs, nowMs);
       if (s.lastGapLine >= 0 && s.lines[s.lastGapLine].visited && !hasOpen(s, s.lastGapLine)) {
         const lastEnd = lineEnd(s.song, s.lastGapLine);
         if (lastEnd != null && lyricMs >= lastEnd) doFinish(w);
@@ -779,11 +759,10 @@ export function tick(state: RoundState, lyricMs: number, nowMs: number): RoundSt
 // ---- answering ----
 
 /**
- * The learner picked button `n` of the active gap. `lyricMs` is the lyric time now (null in text mode, where the
- * judgement goes by the seconds since the gap opened). Ignored while the buttons are hidden (Listen before the pause)
- * or still showing the last answer (the reveal hold).
+ * The learner picked button `n` of the active gap. Ignored while the buttons are hidden (Listen before the pause) or
+ * still showing the last answer (the reveal hold).
  */
-export function answer(state: RoundState, n: number, lyricMs: number | null, nowMs: number): RoundStep {
+export function answer(state: RoundState, n: number, nowMs: number): RoundStep {
   const a = state.active;
   if (state.phase !== 'running' || !a || !choicesVisible(state) || nowMs < state.lockUntilMs || !a.choices[n]) {
     return { state, commands: [], events: [] };
@@ -797,28 +776,22 @@ export function answer(state: RoundState, n: number, lyricMs: number | null, now
     const gap = l.gaps.find((g) => g.pi === act.pi) as GapRecord;
     const correctIndex = act.choices.findIndex((c) => c.correct);
     const wordId = act.piece.wordId as number;
-    if (s.answeredAt[wordId] == null) s.answeredAt[wordId] = li;
     const holdMs = choice.correct ? (s.reduceMotion ? 0 : REVEAL_OK_MS) : REVEAL_MISS_MS;
     const info = { wordId, li, pi: gap.pi, piece: act.piece, choices: act.choices, picked: n, correctIndex, retry: gap.retry, holdMs };
     if (choice.correct) {
-      const fraction = l.frozen != null ? l.frozen : fractionNow(s, li, lyricMs, nowMs);
-      const judgement = judge(fraction, s.waiting);
-      const hit = recordHit(s.run, judgement);
-      s.run = hit.run;
+      s.run.right += 1;
       gap.status = 'right';
-      gap.judgement = judgement;
       delete s.missedIds[wordId];
       recordWord(s, act.piece, true);
-      if (judgement === 'good' && !s.waiting) s.wordLog[wordId].slow = true;
-      w.events.push({ type: 'hit', judgement, points: hit.points, combo: s.run.combo, fever: s.run.combo >= FEVER_AT, ...info });
+      w.events.push({ type: 'hit', ...info });
     } else {
       noteMiss(w, li, gap, 'miss', info);
     }
     s.lockUntilMs = nowMs + holdMs;
     const rest = l.gaps.some((g) => g.status === null);
     if (!rest && l.misses === 0) w.events.push({ type: 'lineClear', li });
-    refreshActive(w, nowMs);
-    if (!rest && s.waiting) s.resumeAfterCard = true;
+    refreshActive(w);
+    if (!rest) noteAnswered(w, li);
   });
 }
 
@@ -855,49 +828,55 @@ export function resumePlay(state: RoundState): RoundStep {
 }
 
 /**
- * The last gap of a waiting line was answered and its word card is gone: after a miss, hear the full line once, then go
- * on; otherwise go on at once. Nothing happens unless the answer asked for it (`resumeAfterCard`).
+ * The last gap of a waiting line was answered, a moment ago: the line is heard once more and the song plays on. Nothing
+ * happens unless the answer asked for it (`resumeAfterCard`).
  */
 export function finishWait(state: RoundState): RoundStep {
   if (!state.resumeAfterCard || state.phase !== 'running') return { state, commands: [], events: [] };
   return step(state, (w) => {
-    const l = w.s.lines[w.s.cur];
-    if (l && l.misses > 0 && !l.replayed && w.s.hasVideo) {
-      l.replayed = true;
-      w.s.resumeAfterCard = false;
-      playRange(w, w.s.cur, 'auto');
-      return;
-    }
-    resume(w);
+    if (w.s.lines[w.s.cur]?.again === 'due' && waitOn(w.s)) singAgain(w);
+    else resume(w);
   });
 }
 
 // ---- replay ----
 
 /**
- * "Replay line": no answer, no points, the combo stays. The speed of the first pass is frozen, so a replay is free.
- * Command: playRange; call `replayDone` when the player says the clip ended.
+ * "Replay line". With something still open: the line as a clip; call `replayDone` when the player says it ended.
+ * Otherwise the song goes back to the line's start and plays on.
  */
-export function replay(state: RoundState, lyricMs: number | null, nowMs: number): RoundStep {
+export function replay(state: RoundState): RoundStep {
   if (state.phase !== 'running' || !state.hasVideo || state.replaying || state.cur < 0) return { state, commands: [], events: [] };
   return step(state, (w) => {
-    const s = w.s;
-    const l = s.lines[s.cur];
-    if (l && !s.waiting && l.frozen == null && hasOpen(s, s.cur)) l.frozen = fractionNow(s, s.cur, lyricMs, nowMs);
-    playRange(w, s.cur, 'manual');
+    if (hasOpen(w.s, w.s.cur)) playRange(w, w.s.cur);
+    else singAgain(w);
   });
 }
 
-/** The replay clip ended: a line with an open gap is "Your turn" again, otherwise the video goes on. */
+/**
+ * The replay clip ended: a line with an open gap is "Your turn" again. Answered during the clip, the line is heard again
+ * as any answered line is (without Wait for me the song just goes on).
+ */
 export function replayDone(state: RoundState): RoundStep {
   if (!state.replaying || state.phase !== 'running') return { state, commands: [], events: [] };
-  return step(state, (w) => replayEnded(w));
+  return step(state, (w) => {
+    const s = w.s;
+    s.replaying = false;
+    if (hasOpen(s, s.cur)) {
+      s.waiting = true;
+      w.events.push({ type: 'yourTurn', li: s.cur });
+    } else if (s.lines[s.cur]?.again === 'due' && waitOn(s)) {
+      singAgain(w);
+    } else {
+      resume(w);
+    }
+  });
 }
 
 // ---- text mode (no video) ----
 
 /** Next line (only when this one has no open gap); after the last one the round ends. */
-export function nextLine(state: RoundState, nowMs: number): RoundStep {
+export function nextLine(state: RoundState): RoundStep {
   if (state.phase !== 'running' || state.hasVideo || hasOpen(state, state.cur)) return { state, commands: [], events: [] };
   return step(state, (w) => {
     const s = w.s;
@@ -908,7 +887,7 @@ export function nextLine(state: RoundState, nowMs: number): RoundStep {
     }
     s.cur = s.textOrder[s.textPos];
     visit(w, s.cur);
-    refreshActive(w, nowMs);
+    refreshActive(w);
   });
 }
 
@@ -918,23 +897,6 @@ export function skipLine(state: RoundState): RoundStep {
   return step(state, (w) => {
     leaveLine(w, w.s.cur);
     w.s.active = null;
-  });
-}
-
-// ---- echo ----
-
-/**
- * The karaoke sweep passed an echo word (a word answered earlier in the round, met again in a later line): +20, once,
- * the combo is not touched. The screen decides when (the sweep, or at once in text mode); a piece that is no echo
- * is ignored.
- */
-export function fireEcho(state: RoundState, li: number, pi: number): RoundStep {
-  if (state.phase !== 'running' || !echoCandidates(state, li).includes(pi)) return { state, commands: [], events: [] };
-  return step(state, (w) => {
-    const echo = recordEcho(w.s.run);
-    w.s.run = echo.run;
-    w.s.echoed[`${li}:${pi}`] = true;
-    w.events.push({ type: 'echo', li, pi, points: ECHO_POINTS });
   });
 }
 

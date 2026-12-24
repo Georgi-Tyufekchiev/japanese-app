@@ -33,49 +33,125 @@ describeIfBuilt('a song line broken down', () => {
   };
   const words = async (text) => (await piecesOf(text)).filter((p) => p.kind !== 'punct').map((p) => p.surface);
   const plain = (bits) => bits.map((b) => (b.glue ? `[${b.text}]` : b.text)).join(' ');
-  const down = async (text, english = '') => {
-    const blocks = lineBreakdown(await piecesOf(text, english), 50, english || null);
-    return {
-      blocks: blocks.map((b) => [b.text, plain(b.english), b.link ? [b.link.to, b.link.how].filter(Boolean).join(' ') : null]),
-      rows: blocks.flatMap((b) => b.rows.map((r) => `${r.text}: ${r.meaning}`)),
-    };
-  };
+  /** Each phrase: its text, its English ([words] the grammar says) and its labels. */
+  const down = async (text, english = '') =>
+    lineBreakdown(await piecesOf(text, english), english || null).map((b) => [b.text, plain(b.english), b.tags.map((g) => `${g.text} ${g.says}`).join(' · ')]);
+  const said = async (text, english) => (await down(text, english)).map((b) => b[1]);
+
+  // Every line here is a kind of mistake found by reading all the learner's real lines (24 Dec 2026).
+  it.each([
+    // one ending or one word, however many pieces it is
+    ['無理しなくていいよ', [["無理しなくていいよ", "[don't have to] work too hard", "なくていい don't have to · よ emphasis"]]],
+    ['ここで決めていいよ', [['ここで', '[here]', 'で where'], ['決めていいよ', '[may] decide', 'ていい may · よ emphasis']]],
+    ['泳げなくていいよ', [['泳げなくていいよ', "[it's fine if] [can't] swim", '〜える can · なくていい fine without · よ emphasis']]],
+    ['声を出そうとすれば', [['声を出そうとすれば', '[if] [try] to speak', '〜ようとする try to · ば if']]],
+    ['手紙を待ち続けた', [['手紙を', 'letter', 'を object'], ['待ち続けた', '[kept] waiting', '続ける keeps on · た past']]],
+    ['二人で助け合う', [['二人で', '[the two together]', 'で how'], ['助け合う', 'help [each other]', '']]],
+    ['残るのは涙しかない', [['残るのは', 'remain', 'の makes a noun · は topic'], ['涙しかない', '[nothing but] tear', 'しかない nothing but']]],
+    ['電話越しの声', [['電話越しの声', 'over the phone voice', 'の of']]],
+    ['身体中で歌う', [['身体中で', 'all over the body', 'で at / with'], ['歌う', 'sing', '']]],
+    ['一人じゃなくて', [['一人じゃなくて', '[not] alone [and]', 'じゃない is not · て and']]],
+    // set phrases, never word by word
+    ['気を許して', [['気を許して', "let one's guard down [and]", 'て and']]],
+    ['気が向けば', [['気が向けば', '[if] feel like it', 'ば if']]],
+    ['君と目が合えば', [['君と', '[with] you', 'と with whom'], ['目が合えば', '[if] make eye contact', 'ば if']]],
+    ['待ちに待った夏', [['待ちに待った', 'long-awaited', ''], ['夏', 'summer', '']]],
+    // って after a past is "even if" here, a quote there
+    ['笑われたって平気', [['笑われたって', '[even if] [is] laughed at', '〜れる is done to · たって even if'], ['平気', expect.any(String), '']]],
+    // the same word said two ways
+    ['そう思う', [['そう', 'in that way', ''], ['思う', 'think', '']]],
+    ['さぁ、歌おう', [['さぁ', 'come on', ''], ['歌おう', "[let's] sing", "〜よう let's / I'll"]]],
+    ['木が育つ', [['木が', 'tree', 'が subject'], ['育つ', 'grow', '']]],
+    ['そう、君なら', [['そう', "that's right", ''], ['君なら', '[if] you', 'なら if']]],
+    ['だって夏だもん', [['だって', '[after all]', ''], ['夏だもん', '[it is] summer', 'だ is · もん because']]],
+    ['君のことを考える', [['君のことを', '[about] you', 'のこと about · を object'], ['考える', 'think', '']]],
+    ['駅まで走る', [['駅まで', '[all the way to] railway station', 'まで how far'], ['走る', 'run', '']]],
+    ['朝まで走る', [['朝まで', '[until] morning', 'まで until when'], ['走る', 'run', '']]],
+    ['誰よりも輝く', [['誰よりも', '[more than] anyone', 'よりも than'], ['輝く', 'shine', '']]],
+    ['空を見て', [['空を', 'sky', 'を object'], ['見て', 'look [and]', 'て and']]],
+    ['会えたらいいのに', [['会えたら', '[if] [can] meet', '〜える can · たら if / when'], ['いいのに', 'it would be nice', 'のに I wish']]],
+    ['浮いては沈む', [['浮いては', 'float [and]', 'ては again and again'], ['沈む', 'sink', '']]],
+    ['名前を忘れてはないよ', [['名前を', 'name', 'を object'], ['忘れてはないよ', "[didn't] forget", 'てはない not · よ emphasis']]],
+    ['輝くために', [['輝く', 'shine', ''], ['ために', '[in order to]', 'ために in order to']]],
+    // の in front of a verb or ない is the subject
+    ['意味のない', [['意味の', 'meaning', 'の subject'], ['ない', "isn't there", '']]],
+    ['窓を開けて歌えばいい朝', [['窓を', 'window', 'を object'], ['開けて', 'open [and]', 'て and'], ['歌えば', '[if] sing', 'ば if'], ['いい', 'good', ''], ['朝', 'morning', '']]],
+  ])('%s', async (text, rows) => {
+    expect(await down(text)).toEqual(rows);
+  });
 
   it('a first-time cue names an ending only where the word says just that (docs/songs.md 13.10)', async () => {
     const { plainEnding } = require('../../../utils/reelsCues');
-    const cue = async (text) => plainEnding(lineBreakdown(await piecesOf(text), 50, null))?.name ?? null;
+    const cue = async (text) => plainEnding(lineBreakdown(await piecesOf(text)), 50)?.name ?? null;
     expect(await cue('海に行きたい')).toBe('〜たい');
     expect(await cue('歌を聴いている')).toBe('〜ている');
     expect(await cue('何も言わない')).toBe('ない');
-    for (const other of ['今日は寒くない', '父に似ている', '誰にも譲れない', '海に行きたくて', '猫がいない', '雨が降っている']) expect([other, await cue(other)]).toEqual([other, null]);
+    expect(await cue('雨が降っている')).toBe('〜ている');
+    for (const other of ['今日は寒くない', '父に似ている', '誰にも譲れない', '海に行きたくて', '猫がいない']) expect([other, await cue(other)]).toEqual([other, null]);
   });
 
-  it('says each phrase as it stands in the line, with the phrase it belongs to', async () => {
-    const { blocks } = await down('夜空に浮かんだ舟', 'A boat that floated in the night sky');
-    expect(blocks).toEqual([
-      ['夜空に', '[in the] night sky', '浮かんだ says where'],
-      ['浮かんだ', 'floated', '舟 says which one'],
-      ['舟', 'boat', null],
+  it('says every phrase the same way: the phrase, its English, a label for each particle and ending', async () => {
+    expect(await down('夜空に浮かんだ舟', 'A boat that floated in the night sky')).toEqual([
+      ['夜空に', '[in the] night sky', 'に where'],
+      ['浮かんだ', 'floated', 'た past'],
+      ['舟', 'boat', ''],
+    ]);
+    expect(await down('君の横顔が忘れられなくて')).toEqual([
+      ['君の横顔が', '[your] profile', 'の of · が subject'],
+      ['忘れられなくて', "[can't] forget [and]", '〜られる can · ない not · て and'],
+    ]);
+    expect(await down('窓を開ける', 'Open the window')).toEqual([
+      ['窓を', 'window', 'を object'],
+      ['開ける', 'open', ''],
     ]);
   });
 
-  it('tells を and が with the verb of the line', async () => {
-    expect((await down('窓を開ける', 'Open the window')).blocks[0]).toEqual(['窓を', 'window', '開ける what is opened']);
-    expect((await down('赤い花が咲いている', 'Red flowers are blooming')).blocks[0]).toEqual(['赤い花が', 'red flower', '咲いている who or what is blooming']);
-    expect((await down('星がなかった夜', 'A night without stars')).blocks[0]).toEqual(['星が', 'star', 'なかった who or what wasn\'t there']);
+  it('joins at most two nouns: a third stands on its own row', async () => {
+    expect(await down('心の奥の静かな声')).toEqual([
+      ['心の奥の', '[deep inside] the heart', 'の of'],
+      ['静かな声', 'quiet voice', ''],
+    ]);
+  });
+
+  it('決して has its "not" named, and は is a label, not "as for"', async () => {
+    expect(await down('決して僕は忘れない')).toEqual([
+      ['決して', 'never', '… ない with not'],
+      ['僕は', 'I', 'は topic'],
+      ['忘れない', "[don't] forget", 'ない not'],
+    ]);
+  });
+
+  it('an English word is the noun of what stands before it', async () => {
+    expect(await said('冷たいcoffeeも')).toEqual(['cold coffee [too]']);
+  });
+
+  it('says what an ending adds in words a beginner can read', async () => {
+    const one = async (text) => (await down(text)).at(-1).slice(1);
+    expect(await one('好きになった')).toEqual(['[came to] like', '〜になる become · た past']);
+    expect(await one('消えていく')).toEqual(['[go on] disappearing', 'ていく goes on']);
+    expect(await one('泣きそうになる')).toEqual(['[about to] cry', 'そう looks like · 〜になる become']);
+    expect(await one('泣いてばかり')).toEqual(['[do nothing but] cry', 'ばかり nothing but']);
+    expect(await one('溢れるほど')).toEqual(['[so much that] overflow', 'ほど so much that']);
+    expect(await one('窓が開いたみたい')).toEqual([expect.stringMatching(/ \[it seems\]$/), 'た past · みたい seems like']);
+    expect(await one('教えてよ')).toEqual(['[please] tell', 'て please · よ emphasis']);
+    expect(await one('素直でいたい')).toEqual([expect.stringMatching(/^\[want to\]/), expect.stringContaining('たい want to')]);
+    expect(await one('投げちゃえ')).toEqual(['[just] throw!', 'ちゃう end up · 〜え / 〜ろ do it']);
+    expect(await one('完璧じゃなきゃ')).toEqual(['[must be] perfect', 'じゃなきゃ must be']);
+    expect(await one('幸せだった')).toEqual(['[was] happy', 'た past']);
+    expect((await down('優しく歌う'))[0].slice(1)).toEqual(['tenderly', 'く how']);
+    expect((await down('自由に踊る'))[0].slice(1)).toEqual(['freely', 'に how']);
+    expect((await said('歩くこの静かな道'))[1]).toBe('this quiet road');
   });
 
   it('a question word before でも or ても is "no matter", and でも after a noun is "even"', async () => {
-    const said = async (text, english) => (await down(text, english)).blocks.map((b) => b[1]);
-    expect(await said('どんな僕でも')).toEqual(['[no matter what] kind of me']);
-    expect((await down('どんな僕でも')).rows).toEqual(['どんな … でも: no matter what']);
+    expect(await down('どんな僕でも')).toEqual([['どんな僕でも', '[no matter what] kind of me', 'でも no matter what']]);
     expect(await said('どんな朝も')).toEqual(['[no matter what] morning']);
     expect((await said('いつだって歌う'))[0]).toBe('[no matter when]');
     expect((await said('どこにいても見える')).slice(0, 2)).toEqual(['[no matter where]', 'is']);
     expect((await said('何が起きても離さない'))[0]).toBe('[no matter what]');
     expect((await said('何度転んでも立つ'))[0]).toBe('[no matter how many times]');
-    expect((await said('何してるの？泣いても')).at(-1)).toBe('[even if] … cry');
-    expect((await said('泣いたって走る'))[0]).toBe('[even if] … cry');
+    expect((await said('何してるの？泣いても')).at(-1)).toBe('[even if] cry');
+    expect((await said('泣いたって走る'))[0]).toBe('[even if] cry');
     expect(await said('この町でも', 'Even in this town')).toEqual(['[even in] this town']);
     expect((await said('会えない時でも')).at(-1)).toBe('[even] when');
     expect((await said('お茶でも飲もう'))[0]).toBe('tea [or something]');
@@ -85,59 +161,56 @@ describeIfBuilt('a song line broken down', () => {
   });
 
   it('する is not always "do"', async () => {
-    const said = async (text) => (await down(text)).blocks;
-    expect(await said('猫の形をしている')).toEqual([['猫の形を', 'form [of] cat', 'している what it has'], ['している', 'have', null]]);
-    expect((await said('青い目をした猫')).slice(0, 2)).toEqual([['青い目を', 'blue eye', 'した what it has'], ['した', 'have', '猫 says which one']]);
-    expect(await said('歌にする')).toEqual([['歌に', 'song', 'する what it becomes'], ['する', 'make it', null]]);
-    expect((await said('寂しくしないで')).at(-1)[1]).toBe("don't make");
-    expect((await said('いい匂いがする')).map((b) => b[1])).toEqual(['good', 'smell']);
-    expect((await said('口にする'))[0][1]).toBe('say');
-    expect((await said('恋をしてた'))[0][1]).toBe('was in love');
-    expect((await said('気にしないで'))[0][1]).toBe("don't mind");
-    expect((await said('宿題をしている')).at(-1)[1]).toBe('is doing');
+    expect(await said('猫の形をしている')).toEqual(['form [of] cat', 'have']);
+    expect((await said('青い目をした猫')).slice(0, 2)).toEqual(['blue eyes', 'have']);
+    expect(await down('歌にする')).toEqual([['歌に', 'song', 'に becomes'], ['する', 'make it', '']]);
+    expect((await said('寂しくしないで')).at(-1)).toBe("[don't] make");
+    expect(await said('いい匂いがする')).toEqual(['good', 'smell']);
+    expect((await said('口にする'))[0]).toBe('say');
+    expect((await said('恋をしてた'))[0]).toBe('was in love');
+    expect((await said('気にしないで'))[0]).toBe("[don't] mind");
+    expect((await said('宿題をしている')).at(-1)).toBe('[is] doing');
   });
 
   it('says A の B in one piece, as English has it', async () => {
-    const { blocks, rows } = await down('心の奥で眠る');
-    expect(blocks[0]).toEqual(['心の奥で', '[deep inside] the heart', '眠る says where']);
-    expect(rows).not.toContain('で: at / by / with');
-    const said = async (text) => (await down(text)).blocks[0][1];
-    expect(await said('時計の針')).toBe('hand [of] clock');
-    expect(await said('君の前で踊る')).toBe('[in front of] you');
-    expect(await said('光の中へ')).toBe('[into] the light');
-    expect(await said('今日の気持ち')).toBe("today's feeling");
-    expect(await said('その日のこと')).toBe('[everything about] that day');
-    expect(await said('本当の僕')).toBe('real me');
-    expect(await said('僕のために')).toBe('[for] me');
+    expect((await down('心の奥で眠る'))[0]).toEqual(['心の奥で', '[deep inside] the heart', 'の of · で where']);
+    const first = async (text) => (await said(text))[0];
+    expect(await first('時計の針')).toBe('hand [of] clock');
+    expect(await first('君の前で踊る')).toBe('[in front of] you');
+    expect(await first('光の中へ')).toBe('[into] the light');
+    expect(await first('今日の気持ち')).toBe("today's feeling");
+    expect(await first('その日のこと')).toBe('[about] that day');
+    expect(await first('本当の僕')).toBe('real me');
+    expect(await first('僕のために')).toBe('[for] me');
   });
 
   it('every phrase leads on to the one it belongs to, down to the verb', async () => {
-    const chain = async (text) => lineBreakdown(await piecesOf(text), 50).map((b) => [b.text, b.to]);
+    const chain = async (text) => lineBreakdown(await piecesOf(text)).map((b) => [b.text, b.to]);
     expect(await chain('僕は夜空に浮かぶ舟を見た')).toEqual([['僕は', 4], ['夜空に', 2], ['浮かぶ', 3], ['舟を', 4], ['見た', null]]);
     expect(await chain('窓を開けて歌う')).toEqual([['窓を', 1], ['開けて', 2], ['歌う', null]]);
+    // 決して belongs to the verb with the "not"
+    expect((await chain('決して僕は夜空に浮かぶ舟を忘れない'))[0]).toEqual(['決して', 5]);
     // って closes what is said: the topic in it does not reach the verb after it.
     expect((await chain('冬は夢って星が光る'))[0]).toEqual(['冬は', null]);
     expect(await chain('雨、風')).toEqual([['雨', null], ['風', null]]);
   });
 
   it('a particle has the one meaning it has here, or none is claimed', async () => {
-    const first = async (text) => (await down(text)).blocks[0].slice(1);
-    expect(await first('手で隠す')).toEqual(['[with] hand', '隠す says how']);
-    expect(await first('猫になる')).toEqual(['cat', 'なる what it becomes']);
-    expect(await first('君に会う')).toEqual(['you', '会う says whom']);
-    expect(await first('ここにいる')).toEqual(['[here]', 'いる says where']);
-    expect(await first('夜に歌う')).toEqual(['[at] night', '歌う says when']);
-    expect(await first('昨日と違う')).toEqual(['[from] yesterday', '違う']);
-    expect(await first('雨と風')).toEqual(['rain [and]', null]);
-    expect(await first('友達に救われた')).toEqual(['[by] friend', '救われた says who does it']);
-    expect((await down('噂に悩む')).rows.join()).not.toMatch(/ \/ /);
+    const first = async (text) => (await down(text))[0].slice(1);
+    expect(await first('手で隠す')).toEqual(['[with] hand', 'で how']);
+    expect(await first('猫になる')).toEqual(['cat', 'に becomes']);
+    expect(await first('君に会う')).toEqual(['you', 'に whom']);
+    expect(await first('ここにいる')).toEqual(['[here]', 'に where']);
+    expect(await first('夜に歌う')).toEqual(['[at] night', 'に when']);
+    expect(await first('昨日と違う')).toEqual(['[from] yesterday', 'と from']);
+    expect(await first('雨と風')).toEqual(['rain [and]', 'と and']);
+    expect(await first('友達に救われた')).toEqual(['[by] friend', 'に by whom']);
+    expect((await first('噂に悩む'))[0]).toBe('rumour');
   });
 
   it('時 and せい after a verb are "when" and "because"', async () => {
-    const { blocks, rows } = await down('星が光った時は');
-    expect(blocks.slice(1)).toEqual([['光った', 'shone', '時 says when'], ['時は', '[when]', null]]);
-    expect(rows.filter((r) => r.startsWith('〜とき')).length).toBeLessThan(2);
-    expect((await down('夢を見たせい')).blocks.at(-1)[1]).toBe('[because]');
+    expect((await down('星が光った時は')).slice(1)).toEqual([['光った', 'shone', 'た past'], ['時は', '[when]', '時 when · は topic']]);
+    expect((await said('夢を見たせい')).at(-1)).toBe('[because]');
   });
 
   it('a meaning another word of the line has said is not taken twice', async () => {
@@ -146,40 +219,36 @@ describeIfBuilt('a song line broken down', () => {
   });
 
   it('never loses a "not"', async () => {
-    const said = async (text) => (await down(text)).blocks.map((b) => b[1]);
-    expect(await said('心配しないで')).toEqual(["don't worry"]);
+    expect(await said('心配しないで')).toEqual(["[don't] worry"]);
     expect(await said('夏じゃないから')).toEqual(['[because] [not] summer']);
     expect(await said('夢じゃなかった')).toEqual(["[wasn't] dream"]);
-    expect(await said('地図は必要ない')).toEqual(['[as for] map', '[not] necessary']);
-    expect((await down('名前のない町')).blocks[1][1]).toBe("isn't there");
+    expect(await down('地図は必要ない')).toEqual([['地図は', 'map', 'は topic'], ['必要ない', '[not] necessary', 'ない none']]);
+    expect((await said('名前のない町'))[1]).toBe("isn't there");
   });
 
   it('says ように, まま, だけ and よりも in the English', async () => {
-    const said = async (text) => (await down(text)).blocks.map((b) => b[1]);
-    expect(await said('忘れないように')).toEqual(["[so that] don't forget"]);
+    expect(await said('忘れないように')).toEqual(["[so that] [don't] forget"]);
     expect(await said('囁くように')).toEqual(['[as if] whisper']);
     expect(await said('秘めたまま')).toEqual(['[still] hid']);
     expect(await said('強さだけじゃない')).toEqual(['[not] [only] strength']);
-    expect((await said('誰よりも光る'))[0]).toBe('[than] anyone');
+    expect((await said('誰よりも光る'))[0]).toBe('[more than] anyone');
     expect(await said('ひとりじゃない')).toEqual(['[not] alone']);
   });
 
   it('says a state as a state, and a noun with する as a verb', async () => {
-    const said = async (text) => (await down(text)).blocks.map((b) => b[1]);
     expect(await said('分かっている')).toEqual(['understand']);
-    expect(await said('分かってきた')).toEqual(['came to understand']);
+    expect(await said('分かってきた')).toEqual(['[came to] understand']);
     expect(await said('想像した')).toEqual(['imagined']);
   });
 
   it('じゃない after a verb asks to agree', async () => {
-    expect((await down('癖があるじゃない')).blocks.at(-1)[1]).toBe('is there [right?]');
+    expect((await down('癖があるじゃない')).at(-1).slice(1)).toEqual(['is there [right?]', 'じゃない right?']);
   });
 
   it('says a set phrase as one: 勇気を手に入れる is to obtain courage', async () => {
-    const { blocks } = await down('勇気を手に入れる', 'Get courage');
-    expect(blocks).toEqual([
-      ['勇気を', 'courage', '手に入れる what is obtained'],
-      ['手に入れる', 'obtain', null],
+    expect(await down('勇気を手に入れる', 'Get courage')).toEqual([
+      ['勇気を', 'courage', 'を object'],
+      ['手に入れる', 'obtain', ''],
     ]);
   });
 
@@ -661,7 +730,7 @@ describeIfBuilt('the word the things around say, and how a number is read', () =
     ['後少し', '後', 126932000, 'あと', 'more', false],
     ['後三日', '後', 126932000, 'あと', 'more', false],
     ['あとで行く', 'あと', 126932000, null, 'behind', false],
-    ['ひとりきり', 'きり', 138380000, null, 'just; only', false],
+    ['ひとりきり', 'ひとりきり', expect.any(Number), null, 'all on one', false],
     ['あれきり', 'きり', 138380000, null, 'just; only', false],
     ['あれきり', 'あれ', 100058099, null, 'that', false],
   ])('%s: %s is %s %s "%s" (doubt %s)', async (text, surface, id, reading, gloss, uncertain) => {

@@ -26,7 +26,7 @@ function ChosenSong({ song, best, gaps }: { song: ReelSong; best: number | undef
   const facts = [
     song.artist || null,
     gaps === null ? null : `${gaps} ${gaps === 1 ? 'gap' : 'gaps'}`,
-    best ? `Best ${best.toLocaleString('en-US')}` : null,
+    best ? `Best ${best}%` : null,
   ].filter((fact): fact is string => fact !== null);
   const label = [title, ...facts, video ? null : 'No video'].filter(Boolean).join(', ');
   return (
@@ -76,7 +76,7 @@ function SongRow({ song, place, selected, best, onPress }: { song: ReelSong; pla
   const facts = [
     place.underHeader ? null : song.artist || null,
     playsWithVideo(song) ? null : 'No video',
-    best ? `Best ${best.toLocaleString('en-US')}` : null,
+    best ? `Best ${best}%` : null,
   ].filter((fact): fact is string => fact !== null);
   return (
     <Pressable

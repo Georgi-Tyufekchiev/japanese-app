@@ -1,21 +1,15 @@
-import { useEffect, useState, type MutableRefObject } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { shortGlossMax, wrapUnits } from '@/utils/gapGame';
-import { echoCandidates, lineOpen, modeOf, type RoundState } from '@/utils/gapRound';
+import { lineOpen, modeOf, type RoundState } from '@/utils/gapRound';
 import { asSung } from '@/utils/lineBreakdown';
 import type { SongPiece } from '@/utils/reelsFeed';
 import { pieceWindows, SWEEP_DIM } from '@/utils/reelsView';
 
 import { Game, LYRIC_SHADOW, R } from './palette';
 import { Ruby, readingRowHeight, rubyParts } from './Ruby';
-
-/** What a gap slot lends the screen for the burst: a node to measure. */
-export interface SlotNode {
-  measureInWindow?: (callback: (x: number, y: number, width: number, height: number) => void) => void;
-}
-export type SlotRefs = MutableRefObject<Map<string, SlotNode | null>>;
 
 export type LineRole = 'prev' | 'cur' | 'next';
 
@@ -28,11 +22,9 @@ interface GapLineProps {
   fontSize: number;
   /** 0 → 1 over the line while it is sung; null: every piece fully bright. Only the current line has one. */
   sweep: Animated.Value | null;
-  slotRefs?: SlotRefs;
   /** A miss was just shown on this gap (`key` is 'li:pi'): it shakes once per `n`. */
   shake: { key: string; n: number } | null;
   reduceMotion: boolean;
-  fever: boolean;
 }
 
 const glyphs = (text: string): number => Array.from(text).length;
@@ -44,15 +36,13 @@ interface SlotProps {
   width?: number;
   height: number;
   top: number;
-  fever: boolean;
   reduceMotion: boolean;
   shakeN: number;
-  onNode?: (node: SlotNode | null) => void;
   children?: React.ReactNode;
 }
 
 /** A gap: a soft light box (the active one brighter, and it pulses), filled with the answer after it was given (sage right, vermilion miss). */
-function GapSlot({ kind, width, height, top, fever, reduceMotion, shakeN, onNode, children }: SlotProps) {
+function GapSlot({ kind, width, height, top, reduceMotion, shakeN, children }: SlotProps) {
   const [pulse] = useState(() => new Animated.Value(1));
   const [scale] = useState(() => new Animated.Value(1));
   const [shift] = useState(() => new Animated.Value(0));
@@ -91,14 +81,13 @@ function GapSlot({ kind, width, height, top, fever, reduceMotion, shakeN, onNode
   const active = kind === 'active';
   return (
     <Animated.View
-      ref={(node) => onNode?.(node as unknown as SlotNode | null)}
       style={[
         styles.slot,
         { height, marginTop: top, opacity: active ? pulse : 1, transform: [{ scale }, { translateX: shift }] },
         width !== undefined && { width },
         kind === 'open' && styles.slotOpen,
         kind === 'bar' && styles.slotBar,
-        active && [styles.slotActive, fever && styles.slotFever],
+        active && styles.slotActive,
         kind === 'right' && styles.slotRight,
         kind === 'miss' && styles.slotMiss,
         kind === 'late' && styles.slotLate,
@@ -111,10 +100,10 @@ function GapSlot({ kind, width, height, top, fever, reduceMotion, shakeN, onNode
 
 /**
  * One line of the song as the game shows it: the pieces in wrap units (a word with its particle), furigana per the
- * setting, the gaps as slots (Listen: the line is hidden until its gaps are answered), the sweep brightening the current line while it is sung, the echo words underlined sage, and a tiny gloss
+ * setting, the gaps as slots (Listen: the line is hidden until its gaps are answered), the sweep brightening the current line while it is sung, and a tiny gloss
  * under every piece of a finished line.
  */
-export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, shake, reduceMotion, fever }: GapLineProps) {
+export function GapLine({ round, li, role, furigana, fontSize, sweep, shake, reduceMotion }: GapLineProps) {
   const line = round.song.lines[li];
   if (!line) return null;
   const rec = round.lines[li];
@@ -135,7 +124,6 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
   // A line still to be built is not given away while the one before it is sung.
   const hide = open && role !== 'prev' && ((round.hasVideo && mode === 'listen') || !!building);
   const activeGap = role === 'cur' && round.phase === 'running' && round.active && round.active.li === li ? round.active.pi : -1;
-  const echoes = role === 'cur' && round.phase === 'running' && !hide ? echoCandidates(round, li) : [];
   const reserve = furigana && pieces.some((p) => p.furigana.some((part) => part.reading));
   const top = reserve ? readingRowHeight(fontSize) : 0;
   const boxHeight = Math.round(fontSize * 1.3);
@@ -153,10 +141,8 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
           kind={kind}
           height={top + boxHeight}
           top={0}
-          fever={fever}
           reduceMotion={reduceMotion}
           shakeN={kind === 'miss' && shake && shake.key === `${li}:${pi}` ? shake.n : 0}
-          onNode={(node) => slotRefs?.current.set(`${li}:${pi}`, node)}
         >
           <Ruby parts={rubyParts(p)} size={fontSize} readings={furigana} reserve={reserve} color={color} />
         </GapSlot>
@@ -171,10 +157,8 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
           width={width}
           height={boxHeight}
           top={top}
-          fever={fever}
           reduceMotion={reduceMotion}
           shakeN={0}
-          onNode={(node) => slotRefs?.current.set(`${li}:${pi}`, node)}
         />
       );
     }
@@ -189,7 +173,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, slotRefs, 
       );
     }
     const word = <Ruby parts={rubyParts(p)} size={fontSize} readings={furigana} reserve={reserve} bold={role === 'cur'} style={role === 'cur' ? LYRIC_SHADOW : undefined} color={role === 'cur' ? R.text : R.textSecondary} />;
-    return echoes.includes(pi) ? <View style={styles.echo}>{word}</View> : word;
+    return word;
   };
 
   if (building && role === 'cur') {
@@ -283,9 +267,6 @@ const styles = StyleSheet.create({
   slotActive: {
     backgroundColor: Game.slotActive,
   },
-  slotFever: {
-    backgroundColor: Game.slotFever,
-  },
   slotRight: {},
   slotMiss: {
     backgroundColor: Game.missSlot,
@@ -309,10 +290,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.ui,
     color: R.textSecondary,
     marginHorizontal: 2,
-  },
-  echo: {
-    borderBottomWidth: 3,
-    borderBottomColor: R.sage,
   },
   gloss: {
     maxWidth: 120,

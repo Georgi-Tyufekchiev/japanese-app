@@ -159,7 +159,11 @@ function panel(root: Root): string[] {
 /** The panel's choice of word with this meaning (its word is written a letter at a time). */
 const radio = (root: Root, meaning: string) => all(root.container, (n) => n.props.accessibilityRole === 'radio' && texts(n).some((t) => shortGloss(t) === meaning))[0];
 const wordsButton = (root: Root) => buttons(root, (l) => l.startsWith('Words'))[0];
-const rowLabels = (root: Root) => all(root.container, (n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.includes(' of 3 times')).map((n) => String(n.props.accessibilityLabel)).filter((l) => !l.startsWith('Met'));
+/** The rows of the Words sheet as VoiceOver says them: the word, its meaning, its song. Each has a Remove button beside it. */
+const rowLabels = (root: Root) =>
+  buttons(root, (l) => l.startsWith('Remove ') && l.endsWith(' from My words')).flatMap((b) =>
+    all(b.parent as TestInstance, (n) => n.props.accessible === true && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityRole !== 'button').map((n) => String(n.props.accessibilityLabel)),
+  );
 /** The line the Words sheet's play button goes to. */
 async function playedLine(root: Root, surface: string): Promise<string> {
   const before = dataOf(root).slice();
@@ -249,7 +253,7 @@ describeIfBuilt('reels from import to answer', () => {
     expect(open.choices.filter((c) => isRightChoice(open, c))).toEqual([]);
   });
 
-  it('a right first pick is one right row, a pip, and recognised after reopening', async () => {
+  it('a right first pick is one right row, one meet, and nothing about it on the screen', async () => {
     await learnClearWords();
     const root = await mount();
     const at = dataOf(root).findIndex((c) => c.type !== 'line');
@@ -261,11 +265,10 @@ describeIfBuilt('reels from import to answer', () => {
     expect(await practice()).toEqual([{ format: 'song', word_id: id, correct: 1 }]);
     expect(await quizRows()).toEqual([{ word_id: id, result: 'right' }]);
     expect(await meetRows()).toEqual([{ word_id: id, n: 1 }]);
-    await unmountAll();
-    expect((await boot(1)).recognised.has(id)).toBe(true);
+    expect(texts(root.container).join('\n')).not.toMatch(/\bMet\b|Recognised/);
   });
 
-  it('a wrong first pick stays a miss after the right retry, earns no pip and comes back', async () => {
+  it('a wrong first pick stays a miss after the right retry, counts no meet and comes back', async () => {
     await learnClearWords();
     const root = await mount();
     const at = dataOf(root).findIndex((c) => c.type !== 'line');
@@ -283,9 +286,6 @@ describeIfBuilt('reels from import to answer', () => {
     const gap = dataOf(root).indexOf(added[0]) - at;
     expect(gap).toBeGreaterThanOrEqual(5);
     expect(gap).toBeLessThanOrEqual(8);
-    await unmountAll();
-    const again = await boot(1);
-    expect(again.recognised.has(id)).toBe(false);
   });
 
   it('Save all takes the other new words of an open line, never a word in doubt', async () => {
@@ -493,7 +493,7 @@ describeIfBuilt('reels from import to answer', () => {
             count.chosen += places.length;
             gapsOk(Number(li), places);
           }
-          const { state } = startRound(song, knowledge, { mode: 'mix', level, seed, wait: true, hasVideo: false, nowMs: 0 });
+          const { state } = startRound(song, knowledge, { mode: 'mix', level, seed, wait: true, hasVideo: false });
           for (const [li, record] of Object.entries(state.lines)) {
             count.round += record.gaps.length;
             gapsOk(Number(li), record.gaps.map((g) => g.pi));

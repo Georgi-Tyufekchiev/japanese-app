@@ -17,7 +17,7 @@ Record the build, dictionary version, device, iOS version and anonymous profile 
 | Before choosing, try Save all on a line with a doubtful word, an eligible new word and a previously saved word. Then Undo. | The doubtful word stays out. Only newly added items are undone. |
 | Explicitly choose a meaning, save and reopen | Exactly the chosen ID appears in My words. With unchanged title and text, the Words sheet reopens the intended line. Record renamed or edited lines separately because the current lookup depends on both. |
 | Compare あとは任せた and 雨のあとは晴れ | The panel and Breakdown show “the rest” and “after” respectively, even with misleading English. |
-| Use two eligible words on separate questions | A first-try success earns Recognised. A miss followed by a retry remains a miss until a later first-try success. Check history after reopening. No practice write for an unresolved word. |
+| Use two eligible words on separate questions | A miss followed by a retry remains a miss until a later first-try success (nothing about it is shown). Check history after reopening. No practice write for an unresolved word. |
 | Turn EN on across translated, untranslated and known lines | Unavailable English dims in place and VoiceOver announces “No English for this line”. English returns where available. Check the known-line delay separately. |
 
 Repeat a tap, replay and sheet dismissal with Reduce Motion. Record actual and expected behavior for each failure. Stop upgrade testing on lost data and preserve the original copy for diagnosis.

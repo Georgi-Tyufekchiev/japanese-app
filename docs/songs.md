@@ -247,7 +247,8 @@ where this section and the prototype disagree, this section wins. C comes after 
   clip with furigana and the karaoke sweep; new words amber-underlined, saved ones dotted sage; tap a word → bubble
   (meaning, **Save**, **Hear it**); double-tap = save with the word flying into **Words**; the rail (Explain, Words,
   Save all, Replay, Timing, Sound); quizzes ("Which word did you hear?", "What does this mean?"); **Remember?** cards;
-  saved words' lines come back; 3 pips per saved word. Sound starts at 20.
+  saved words' lines come back. Sound started at 20; since 24 Dec 2026 every clip is at full volume (`CLIP_VOLUME`), so
+  the phone's buttons set it: the learner heard a question's clip very low until it was answered.
 - **Saved = the app's own data, nothing new to learn** (section 11.5 has the calls). Save does three things in one
   transaction: the word joins **My words** (so the "mine" flashcard deck takes it), the **list** "Artist · Title"
   (created on first save, so Practice and the Lists screen can take "this song"), and the line is kept as the word's
@@ -419,20 +420,25 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
 
 - **The line and its English** first. (An "In English order" part stood here for a day; the learner found it "confusing and out
   of place", 23 Dec 2026.)
-- **The phrases**: one row per phrase (a word with its particle, its ending and what leads it). Left the Japanese, right
-  what it says **in this line**, the particle's part in one colour on both sides. Under it what it belongs to ("→ 開ける, what
-  is opened"; "→ 舟, says which one") and the endings that make it so; a tap opens the grammar. Amber: past the learner's lesson.
-- **The chain (23 Dec 2026):** the learner liked the arrows and wanted more of it. A line beside the phrases (`utils/lineChain.ts`) runs
-  each into the one it belongs to and lands on the verb. は, adverbs and a clause that goes on (て, から, なら…) have only the
-  line, no words. Nothing is drawn past a mark, って, よ or ね: a missing line is better than a wrong one.
-- **A の B is one row**, in English order: 心の奥で "deep inside the heart", 今日の気持ち "today's feeling" (`joined`).
+- **The phrases, all drawn the same way (24 Dec 2026).** The learner: "still inconsistent so many different variations". Every row has the
+  same three parts and nothing else: the phrase (a word with its particle, its ending and what leads it), what it says **in this
+  line** beside it, and under that one small label for each particle and ending ("は topic", "に where", "ない not", "た past"); a tap on a
+  label opens its grammar. The endings are in one colour on both sides. The same thing always has the same label
+  (`utils/breakdownTags.ts`, with an entry for every step a word can be taken apart by, so a "not" is never left out).
+- **Gone with that:** the lines of words under a phrase ("→ 舟, says which one", "の: 奥 of 瞳"), amber for new grammar, and "as for" for は. The
+  chain says what belongs together.
+- **The chain (23 Dec 2026):** a line beside the phrases (`utils/lineChain.ts`, two lanes at most) runs each into the one it belongs to and
+  lands on the verb; 決して goes on to the verb with the "not". Nothing is drawn past a mark, って, よ or ね: a missing line is better than a
+  wrong one.
+- **A の B is one row**, in English order: 心の奥で "deep inside the heart", 今日の気持ち "today's feeling" (`joined`). Two nouns at most: a third
+  stands on its own row (瞳の奥の / 素直な心).
 - **A particle has one meaning here** (`utils/songParticles.ts`, from the noun before it and the verb after it), never the
-  dictionary's "at / by / with", and the row says what the phrase tells: says where, when, how, to whom. Not sure: no
+  dictionary's "at / by / with", and its label says what the phrase tells: where, when, how, to whom. Not sure: no
   meaning is claimed. 時 and せい after a verb are "when" and "because".
 - **English said by one word is not another's too** (`fitLineGlosses`): 奥 was "heart" because 心 is in the translation.
 - **No English pieces**, marks or sung sounds.
 - **"No matter" and "even" (23 Dec 2026):** the learner had to look up どんな私でも, which the sheet called "me too". A question word
-  that でも, だって, も or a verb in ても closes is "no matter what / who / when …" (`noMatter`), told in one row (どんな … でも); でも
+  that でも, だって, も or a verb in ても closes is "no matter what / who / when …" (`noMatter`), told in one label; でも
   after a noun is "even", and "or something" only in an offer (お茶でも飲もう).
 - **する is not always "do"** (`notDone`): 形をしている "have", 歌にする "make it", 恋をしてる "be in love", 気にしないで "don't mind".
 - **Copy (23 Dec 2026):** a copy button beside the line and its English, and a tap on a phrase copies it; the word panel has the
@@ -454,6 +460,14 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
   were still wrong or misleading: どうして "how" → "why", 着信 "arrival" → "incoming call", 炭酸 "carbonic acid" → "carbonated drink", the で
   of 見ないで "at / by / with" → "don't … / without …", その時まで じ → とき. A な-word before its noun has its describing meaning (自然な "natural",
   憂鬱な "gloomy"). Each rule was then tried on ordinary dictionary sentences, where a dozen went too far (ビート the vegetable, 誰一人).
+- **Every line read (24 Dec 2026, `LINES_FORMAT` 10):** all 1,708 different lines of the 74 songs, each phrase with its English and its arrow.
+  The mistakes were of a few kinds, and each kind has a pinned test:
+  - one ending cut in two: 〜なくていい "don't have to", 〜ていい "may", 〜ようとする "try to", しかない "nothing but", and helper verbs
+    (続ける, 合う, 出す, きる) in a row of their own;
+  - set phrases said word by word: 気を許す, 目が合う, 待ちに待った (`utils/songIdioms.ts`, whole phrases and nothing looser);
+  - a の that marks the subject called "of": 意味のない, 氷の溶けた;
+  - the wrong one of two meanings: そう "that's right" or "in that way", 胸 heart or chest, まで a place or a time, って after a past "even if".
+  What the dictionary cannot back shows no meaning. After a change here, break the songs down again and read every line that changed.
 - **The breakdown says** ように ("so that", "as if"), まま ("still", "just as"), だけ, よりも, and a state as a state (分かっている "understand").
 - **The card:** the line, its English, the song. The furigana stands on its own word and leaves no gap over the others, a word's
   tap area reaches down to the next line, English words are smaller. No chips, no credit (it is in the sheet).
@@ -494,28 +508,33 @@ Many everyday words are written alike in kana, and a quiz once marked お金が�
 
 ## 12. Phone build of C, the gap game (plan, 21 Dec 2026)
 
-The prototype (`prototypes/songs/c-game.*`, `c-gaps.js`, after the phone-polish round) is the spec for the look, the
-rules and the feel; where this section and the prototype disagree, this section wins. C stands on B's pieces: the same
+The prototype (`prototypes/songs/c-game.*`, `c-gaps.js`, after the phone-polish round) was the spec for the look, the
+rules and the feel; where this section and the prototype disagree, this section wins (the prototype's scoring is gone, 12.6). C stands on B's pieces: the same
 songs, breakdown, player, offset, furigana setting, saved pool and `saveSongWord`.
 
 ### 12.1 What the learner gets
 
 - **Gap game** (`app/gaps.tsx`, full-screen, dark like Reels): from **Songs** (a second button next to Play reels,
   and **Gap game** in a song's menu, which opens with that song picked).
-- **Start:** the songs as cards (thumbnail, title, best score), **Read / Meaning / Listen / Mix**, **One / All**, one
+- **Start:** the songs as cards (thumbnail, title, best as a percentage), **Read / Meaning / Listen / Mix**, **One / All**, one
   **Play** button, a gear for the settings sheet (Wait for me, Furigana, Sound effects, Video volume, Timing).
   Listen (and Mix's listen lines) only with a video.
 - **Play:** the video on top (16:9), under it the lyrics karaoke-style with the gaps, and under them four choices
   with furigana (Read: the word; Meaning: the gloss; Listen: the word, shown at the pause after the line was sung).
-  Replay line is free. Wait for me (on) pauses at the line's end. Score, combo, Fever at 10, the judgement pop
-  (Perfect / Great / Good), the word card after every answer (word, reading, gloss: every answer teaches), a missed
-  word comes back later in the round, Echo (+20) when an answered word is sung again. A countdown 3-2-1 at the start.
-  Without a video: text mode, a line at a time with Next.
-- **End:** a quick review of the missed and slow words (Meaning, 3 choices, no timer), then the seal
-  (よくできました / がんばりました), the rank, the score counting up, New best, max combo, accuracy, **Readable % before → after**, the
-  counts, **Play again**, **Retry my misses**, and **Words from this song** with **Keep** / **Keep all**.
-- **Sound:** short synthesised tones (hit, rising with the combo; miss; line clear; countdown), quiet, off with the
-  switch; haptics with them (light on a hit, an error buzz on a miss, success on the end).
+  Wait for me (on) pauses at the line's end (0.3 s after it). The word card after every answer (word, reading, gloss:
+  every answer teaches), a missed word comes back later in the round. A countdown 3-2-1 at the start. Without a video:
+  text mode, a line at a time with Next. The top bar says how many were right (`7 right`); there are no points (12.6).
+- **A solved line is heard again** (12.6): when everything asked on a line is answered, right or missed, the line is sung
+  once more from its start and the song plays on into the next line, with no pause. Answered at the pause, that starts
+  0.8 s later; answered while the line is still being sung, it is sung to its end first. The last asked line is heard
+  again before the round ends. With Wait for me off (and no line that always waits) nothing is replayed.
+- **Replay line:** with something still open, the line as a clip and then "Your turn"; on an answered line, back to its
+  start and on.
+- **End:** a quick review of the missed words (Meaning, 3 choices, no timer), then the seal
+  (よくできました / がんばりました), **10 of 12 right**, New best (only when it beats the song's saved best),
+  **Readable % before → after**, **Play again**, **Retry my misses**, and **Words from this song** with **Keep** / **Keep all**.
+- **Sound:** short synthesised tones (hit; miss; line clear; countdown), quiet, off with the switch; haptics with them
+  (light on a hit, an error buzz on a miss, success on a cleared line and on the end).
 
 ### 12.2 How C links to the app's data
 
@@ -523,23 +542,23 @@ songs, breakdown, player, offset, furigana setting, saved pool and `saveSongWord
 |---|---|---|
 | which words are gaps | `knowledgeSql` via the same knowledge map Reels uses | learning (My words, cards) first, then new: C practises what B saved |
 | Keep / Keep all | `saveSongWord` (My words + the song's list + the line as saved line), `undoSongWord` for Undo | **a right answer does not save a word** (the prototype's auto-save was a stand-in): saving is the learner's Keep |
-| pips | `bumpMeet` once per round for a saved word answered right | the same pips as Reels |
-| best scores | new device-local table `song_best (song_id, level, mode, score, rank, at)` in `services/db/songs.ts`, created on demand | not in backups or sync, like `songs` |
+| meets | `bumpMeet` once per round for a saved word answered right | counted for Reels; the game shows no pips |
+| bests | device-local table `song_best (song_id, level, mode, score, rank, at)` in `services/db/songs.ts`, created on demand; `score` is the percentage right under `mode` `percent` (older rows under other modes hold points and are not read) | not in backups or sync, like `songs` |
 | timing | `songs.offset_ms` + `effectiveOffsetMs`, the Timing sheet | one offset for both games |
 | furigana | `getReelsFurigana` / `setReelsFurigana` | one setting for both games |
 | reviews | none | the game logs no reviews and touches no FSRS state; Keep hands words to flashcards |
 
-Rules kept: no AI text, no coins or shops, vermilion only for a miss, Reduce Motion (no pops, flights, bursts or
-sweep; the score is set, not counted), `typeScaleGuard`, colours from the theme (the Reels palette).
+Rules kept: no AI text, no coins or shops, vermilion only for a miss, Reduce Motion (no
+flights or sweep), `typeScaleGuard`, colours from the theme (the Reels palette).
 
 ### 12.3 Pieces
 
 | Piece | File | Notes |
 |---|---|---|
-| Gap rules | `utils/gapGame.ts` | the port of `c-gaps.js` (gaps, choices, distractors, retry, line end, pause point, replay range, judge, scoring, rank, Mix types, Echo, wrap units, readable share), times in ms, on `FeedSong`; tests port `c-gaps.nodetest.js` with invented lines |
+| Gap rules | `utils/gapGame.ts` | the port of `c-gaps.js` (gaps, choices, distractors, retry, line end, pause point, replay range, share right, Mix types, wrap units, readable share), times in ms, on `FeedSong`; tests port `c-gaps.nodetest.js` with invented lines |
 | Round | `utils/gapRound.ts` | a pure reducer for one round (start, tick(lyricMs) → commands pause / seek / finish, answer, replay, leave line, text-mode next, retry plan, end summary, review): the screen only renders and sends commands to the player |
 | Sound | `scripts/make-sfx.js` → `assets/sfx/*.wav` (generated tones, committed), `services/sfx.ts` (expo-audio players, mixing with the video, volume low) | risk: the audio session against the web view's video; haptics stay if sound has to go |
-| Best scores | `services/db/songs.ts` | `getBest`, `recordBest` |
+| Bests | `services/db/songs.ts` | `getBests`, `recordBest` |
 | Screens | `app/gaps.tsx`, `components/songs/gaps/*`; the Songs button and menu row | reuses `YouTubePlayer`, `TimingSheet`, `Sheet`, `palette` |
 
 ### 12.4 Steps (Opus plans and audits, Sonnet builds; each step: tests, typecheck, lint, one commit)
@@ -561,13 +580,25 @@ differ from Reels.
   meaning**: pick its English out of three; only with a human translation of its own. The song always waits for a task,
   whatever Wait for me says. A missed one comes back in Retry my misses. Mix is the default; a mode already chosen stays.
   Since 23 Dec 2026 the other gaps ask by Read or Listen only; Meaning, one word by its English, is what Reels ask.
-- **Flow:** the song stops 0.3 s after the line (`GRACE_MS`) and goes on from 0.6 s before the next one (`RESUME_LEAD_MS`), so
-  its start is heard. After a right answer it goes on after about 0.8 s while the word card stays up.
+- **Flow:** the song stops 0.3 s after the line (`GRACE_MS`). It went on from 0.6 s before the next one; since 12.6 the
+  solved line is heard again instead. It goes on about 0.8 s after the answer while the word card stays up.
 - **Look:** the blurred song picture under a dark veil, no panel or ring round the line, the round's progress as a thin line under
   the video, larger words, furigana on every line and choice.
 
 **One game (22 Dec 2026):** the learner plays only Mix, so Read / Meaning / Listen / Mix and One / All are gone from the start
 screen: pick a song, Play. **More gaps** in the settings is what All was.
+
+### 12.6 No chop, no points (24 Dec 2026)
+
+The learner, after playing it: "When I solve a gap just replay that line again and move to the next that way it never
+chops and does not break the flow entirely. The combo score also does not make sense really just points accumulating."
+
+- **Why the chop:** the song went on by jumping into the middle of nowhere (just before the next line), and after a miss
+  it played a clip and paused again. Now the one jump is back to the start of the line just solved, and the song plays on.
+  `again` on the line's record keeps it to once; `hearing` keeps a report from before the seek from moving the round.
+- **Gone:** points, the multiplier, combo, Fever, Echo, Perfect / Great / Good, the rank, the sparks, the sounds that rose
+  with the combo, and the slow words in the review. In their place one number: how many were right.
+- **Best** is the percentage right (0-100) of a whole round; a retry round sets none.
 
 ## 13. B round 2, after the learner's first look (plan, 21 Dec 2026)
 
@@ -608,8 +639,8 @@ unanswered question can be tapped. The marks after an answer are gone (11.10).
 
 - "Remember this word?" with Not yet / Got it is gone. A saved word's card is a quiz on that word in one of its
   lines: with a video, the clip plays with the word hidden and three choices ("Which word did you hear?"); without a
-  video, its meaning from three. The word's pips show on the card.
-- Right fills a pip (three pips: settled, it comes back rarely); wrong shows the answer, replays, and comes back 5-8
+  video, its meaning from three.
+- Right counts one meet (not shown, 13.10); wrong shows the answer, replays, and comes back 5-8
   cards later. Then the card opens up like a quiz (13.2).
 - Saved words take turns: the one tested longest ago comes first, over sessions too, and a card shown has had its turn.
 
@@ -693,9 +724,8 @@ word not seen before in the session. The learner asked for this to be fixed.
   Counts persist per phone (`reelsCues` in `device_state`). With no valid counts, a saved learning word in the loaded songs or previous quiz history leaves only the ending cue eligible.
 - **The ending** is 〜たい, 〜ている or ない, and only when the phrase ends in it, has no other grammar and its English says just that:
   譲れない ("can't"), 似ている ("resemble") and 寒くない ("isn't cold") are left alone. Read over the 74 songs; most lines have none.
-- **"Met" and "Recognised":** the three pips only say how often a saved word came again, and now have the label "Met". **Recognised**
-  stands beside them in the word panel and My words when its last question was answered right at the first try; a miss takes it
-  back. It reads the quiz results Reels already keeps, and changes no scheduling. Not on the card itself (11.10).
+- **How often a word was met is counted, not shown (24 Dec 2026).** The three pips ("Met") and "Recognised" are gone from every card and
+  sheet: "I don't understand its purpose … just keep it backend". `bumpMeet` and `recordWordQuiz` go on as before.
 - Pinned by `utils/__tests__/reelsCues.test.ts`, `reelsScreen.test.tsx`, `songsTab.test.tsx`, `songBreakdown.integration.test.js`.
 
 ### 13.11 Reels without questions (23 Dec 2026)
@@ -731,6 +761,9 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
   human translation, so no ✦. This changes the learner's "no translation on the phone" rule for song lines only,
   at the learner's request (21 Dec 2026). A machine translation is only the backup below.
 - **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in the breakdown only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates.
+- **By itself (24 Dec 2026):** while Reels is open, a song with no translation at all gets Apple's, one song after another
+  (`fillMissingEnglish`, `useSongEnglish.ts`), and its cards show it with ✦ as soon as it is there. Nothing leaves the phone. Only where
+  Japanese and English are already downloaded; a stored translation is never touched. (A song neither site has showed a greyed EN.)
 - **Which of Apple's models (23 Dec 2026):** the learner found the machine lines poor. They are translated one by one, without the
   song around them, and until now without asking for a model. From iOS 26.4 Apple has two, and the module asks for `highFidelity` (Apple
   Intelligence) when Japanese and English are on the phone for it, otherwise the older ones (`model`: "fluent" / "standard"). Its lines are stored with the
