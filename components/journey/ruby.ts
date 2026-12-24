@@ -18,8 +18,8 @@ export const GIFT_RUBY: Record<Gift, string> = {
   toro: '|灯籠[とうろう]',
   yunomi: '|湯呑[ゆのみ]',
   maneki: '|招[まね]き|猫[ねこ]',
-  noren: '|有松絞[ありまつしぼ]り',
-  tanuki: '|信楽焼[しがらきやき]の|狸[たぬき]',
+  noren: '|有松[ありまつ]|絞[しぼ]り',
+  tanuki: '|信楽[しがらき]|焼[やき]の|狸[たぬき]',
   sensu: '|扇子[せんす]',
 };
 

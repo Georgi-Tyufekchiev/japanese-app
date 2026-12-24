@@ -254,7 +254,8 @@ export function GiftIcon({ gift, height, darumaEyes = 1 }: { gift: Gift; height:
       {gift === 'toro' ? <Toro p={p} lit={isDark} /> : null}
       {gift === 'tanuki' ? <Tanuki p={p} /> : null}
       {gift === 'furin' ? <Furin p={p} /> : null}
-      {gift === 'chochin' ? <Chochin p={p} lit={isDark} /> : null}
+      {/* Unlit: its faint halo turns into a brown disc on the indigo page. */}
+      {gift === 'chochin' ? <Chochin p={p} lit={false} /> : null}
       {gift === 'yosegi' ? <Yosegi p={p} /> : null}
       {gift === 'yunomi' ? <Yunomi p={p} /> : null}
       {gift === 'maneki' ? <Maneki p={p} /> : null}

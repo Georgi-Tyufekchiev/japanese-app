@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import { TodayCard } from '@/components/TodayCard';
-import { PrintBand } from '@/components/today/PrintBand';
+import { bandCrop, PrintBand } from '@/components/today/PrintBand';
 import type { JourneyData, TodayPlan } from '@/services/db';
 import { TOKAIDO } from '@/utils/tokaido';
 
@@ -107,5 +107,29 @@ describe('PrintBand', () => {
     expect(label).toBe(`${TOKAIDO[3].printTitleEnglish}, by Hiroshige`);
     expect(source).toBe(4);
     expect(opened).toEqual({ pathname: '/journey/postcard/[station]', params: { station: '3', road: 'tokaido', from: 'today' } });
+  });
+});
+
+describe('bandCrop', () => {
+  const ratio = 540 / 800;
+  it('never leaves a blank strip, on a phone or an iPad', () => {
+    for (const width of [200, 320, 390, 820, 1180]) {
+      for (const focus of [0, 0.1, 0.32, 0.5, 0.9, 1]) {
+        const crop = bandCrop(width, ratio, focus);
+        expect(crop.top).toBeLessThanOrEqual(0);
+        expect(crop.top + crop.height).toBeGreaterThanOrEqual(132 - 0.001);
+        expect(crop.left).toBeLessThanOrEqual(0);
+        expect(crop.left + crop.width).toBeGreaterThanOrEqual(width);
+        expect(crop.height / crop.width).toBeCloseTo(ratio);
+      }
+    }
+  });
+
+  it('looks above the middle for most prints and at the very top for a print whose peak reaches it', () => {
+    const usual = bandCrop(390, ratio, 0.5);
+    expect(-usual.top).toBeGreaterThan(0);
+    expect(-usual.top).toBeLessThan((usual.height - 132) / 1.5);
+    expect(-bandCrop(390, ratio, 0.1).top).toBe(0);
+    expect(-bandCrop(820, ratio, 0.1).top).toBe(0);
   });
 });

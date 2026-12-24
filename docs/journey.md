@@ -28,7 +28,7 @@ outfits, bought themes). Do not bring them back. The garden was derived, so noth
   settings. The same history gives the same journey and stamp book on iPhone, iPad and the PC.
 - **Kind**: nothing is lost, no penalties, no streak pressure, no notifications. A missed day only means Tama naps at home.
 - **No coins, shop or grinding.** Souvenirs come with the journey, never bought.
-- **Never in the way**: on Today, Tama is one row at the bottom of the Today card; the journey is its own screen;
+- **Never in the way**: on Today, Tama is the small scene beside the greeting; the journey is its own screen;
   sessions and drills don't change.
 - **Shared code first**: rules in pure `utils/` files under the lint rule (rules.md 2, 6.4 of pc-reader.md).
 - Tama is never given a pronoun, only the name.
@@ -90,17 +90,20 @@ run time yet; the house will (`docs/later.md` 2).
 "ただいま！", the print, a hanko with the station name, "Station N of the 53", and **a kanji from the trip**: one kanji from
 the station's name or print, with the learner's writing box for it ("Writing: Confident", or "Writing: New" when it has no
 `writing_progress` row, `getWritingBox`, `leitnerName`, never "Box N") and a tap to its kanji page, the souvenir if the station
-sent one, and the print's credit. Opened from the Today card's row (`from=today`), it has one button: **See Tama's journey**.
+sent one, and the print's credit. Opened from Today (`from=today`), it has one button: **See Tama's journey**.
 
 ### 4.3 The journey screen and the stamp book
 
-- **The journey screen** (`app/journey/index.tsx`): Tama's basket with Yuki beside it (`TamaWithYuki`), what Tama is up to,
-  where the road has got to, the next souvenir, and the way to the postcards and souvenirs. A Today row at the bottom of the
-  Today card (`TamaRow`) opens it.
-- **Postcards & souvenirs** (`app/journey/gifts.tsx`): one section per road Tama has started: reached stations show the
-  print thumbnail, the rest a dashed outline with the station's name; the Souvenirs tab lists the earned ones with their story
-  and the rest as an outline with the station that brings them. Tapping a reached station opens its postcard
-  (`/journey/postcard/[station]?road=…`).
+- **The journey screen** (`app/journey/index.tsx`): Tama's basket with Yuki beside it (`TamaWithYuki`), what Tama is up to
+  with the stations walked and the one thing to do about it (See the postcard, Study today), the road with the next
+  souvenir, then the three newest postcards and souvenirs, each with **All**. Today opens it from Tama's scene beside the
+  greeting (`components/today/GreetingRow.tsx`). Station and souvenir names carry furigana (`components/journey/ruby.ts`).
+- **Postcards & souvenirs** (`app/journey/gifts.tsx`, `tab=gifts` opens on the souvenirs): one grid per road Tama has
+  started: reached stations show the print (`PostcardTile`), the rest a dashed outline with the station's name. The
+  souvenirs are a three-column gallery (`Souvenirs.tsx`): an earned one opens its story in a sheet; one not brought home
+  is an empty outline with only the station that brings it, no drawing and no name. Tapping a reached station opens its
+  postcard (`/journey/postcard/[station]?road=…`): the print whole and edge to edge, the station with its reading and hanko,
+  what it shows, the kanji from the trip, the souvenir and the credit.
 - **Old links**: the `/garden` redirects were deleted in 2.17.0 (the widgets link to `/journey`).
 
 ### 4.4 Tama's notes
@@ -135,11 +138,12 @@ Database (`services/db/journey.ts`, reads `connection.ts`, runs on node:sqlite i
 
 Phone only:
 
-- `components/journey/`: `Tama` (`TamaBasket`, four poses), `TamaWithYuki`, `TamaRow` (the Today card's row), `Gifts` (each
+- `components/journey/`: `Tama` (`TamaBasket`, four poses), `TamaWithYuki`, `PostcardTile`, `Souvenirs`, `ruby.ts`, `Gifts` (each
   souvenir's drawing, `GiftIcon`), `Traveller` (Tama and Yuki on the road, for the widgets), `Hanko`.
 - Screens: `app/journey/index.tsx`, `app/journey/gifts.tsx`, `app/journey/postcard/[station].tsx`; the daruma (beside the streak on Today), the wind
   chime and fan decorate it once earned.
-- Theme: Tama's and the souvenirs' tokens, `gardenColors` in `constants/colors.ts` (light and dark; the name is kept until the
+- Theme: Tama's and the souvenirs' tokens, `journeyColors` (`constants/journeyColors.ts`: the shared `gardenColors` with
+  a few dark ones lifted off the indigo page), over `gardenColors` in `constants/colors.ts` (light and dark; the name is kept until the
   house renames it). Ink = `colors.text`, paper = `colors.surface`, so dark mode comes from the tokens. Tama is a white calico
   with an ink outline: it shows on both.
 
@@ -176,7 +180,7 @@ Onigi Reader (`reader/src/study/journey/`): `JourneyHome.tsx` (the page: map, Ta
 ## 8. Decisions (confirmed by the learner)
 
 - **26 October 2026**: any study day counts even if reviews were left; a postcard every study day (~2 months to Kyoto);
-  Tama's name fixed for now; no own tab (a row in the Today card plus the journey screen); round 4 accepted as the design.
+  Tama's name fixed for now; no own tab (Today's way in plus the journey screen); round 4 accepted as the design.
 - **13 November 2026**: remove the garden and the shop; keep Tama, Yuki and the exploration; Yuki sits beside Tama until the
   Japanese house exists; the souvenirs that lived on the shelf or in the yard wait for the house.
 

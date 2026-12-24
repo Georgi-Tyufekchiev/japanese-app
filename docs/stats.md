@@ -7,15 +7,16 @@ in the iPhone's bottom bar (rules.md 8). Code: `app/(tabs)/stats.tsx`, pieces in
 `utils/__tests__/statsPage.test.ts`, `statsAnswers.test.ts`, `components/__tests__/navPanel.test.ts`.
 
 The look follows `ui-standard-phone.md`: reading page, `Spacing.xl` between sections, a title with its `?` beside it (how a
-number is worked out is behind the `?`, never on the page). Ink only: bars and squares are the page's text colour; the
-only colours are the kinds' own (writing indigo, flashcards sage) in the forecast, and the amber word "slips". Nothing
-praises or scolds, and vermilion is not used.
+number is worked out is behind the `?`, never on the page). Chart ink: indigo for a quantity (calendar squares, the
+forecast's writing, flashcards a lighter indigo), mint for what is remembered (the rate bars), the amber streak and the
+amber word "slips". Nothing praises or scolds, and vermilion is not used. Before there is any review and nothing is
+scheduled, the page is one line, "No reviews yet", and **Go to Today**.
 
 ## The four sections
 
 | Section | Answers | Data | Minimum |
 |---|---|---|---|
-| **Keeping up** | "Studied 11 of the last 14 days" (+ "· 5 day streak" past one day), then 16 weeks × 7 days as squares | `getStudyDayCounts` (reviews and practice answers per local day), `getStudyDays` + `computeStreak`, `keepingUpAnswer` | none; "No reviews yet" before the first |
+| **Keeping up** | the days studied as a large count, "of the last 14 days studied", and "5 day streak" past one day, then 16 weeks × 7 days as squares | `getStudyDayCounts` (reviews and practice answers per local day), `getStudyDays` + `computeStreak`, `keepingUpAnswer` | none; "No reviews yet" before the first |
 | **Next 14 days** | "8–31 reviews a day · about 6 min"; a tap on a bar swaps the line for "Thu 12 · 18 reviews · about 4 min" | `getCardForecast`, `getWritingForecast` (tomorrow on), `getReviewTime` medians through `forecastMinutes`, `keepingUpAnswer.ahead` | minutes need 20 timed reviews of a kind (`REVIEW_TIME_MIN`); "Nothing scheduled yet" when empty |
 | **Is it sticking?** | per kind: the share remembered, a tick at the share the schedule expected, "As planned" / "Below plan" / "Above plan" | `getCalibration(kind, 90)` through `calibrationVerdict` (5 points) | 100 reviews of a kind (`MEASURED_RETENTION_MIN`); the rest: "Shown from 100 reviews" |
 | **Where it slips** | per kind (a control of the kinds that have 100 reviews): rate bars by memory age and by JLPT level, stroke count (kanji) or part of speech (words); groups 8 points under the rest are marked "slips" | `getLearningProfile(kind, 90)` through `slipsView` | kind 100 reviews, group 20 (`GROUP_MIN`, memory age too); a grouping needs two groups |
