@@ -36,6 +36,8 @@ interface DrillSummaryProps {
   accent?: string;
   /** Another round (outline, above Done). */
   onAgain?: () => void;
+  onRetry?: () => void;
+  onMenu?: () => void;
   onClose: () => void;
 }
 
@@ -49,6 +51,8 @@ export function DrillSummary({
   paddingBottom = 0,
   accent,
   onAgain,
+  onRetry,
+  onMenu,
   onClose,
 }: DrillSummaryProps) {
   const { colors } = useTheme();
@@ -111,6 +115,8 @@ export function DrillSummary({
         </View>
       ) : null}
       <View style={styles.actions}>
+        {onRetry && <FilledButton label="Retry missed questions" variant="outline" color={color} onPress={onRetry} />}
+        {onMenu && <FilledButton label="Choose another drill" variant="outline" color={color} onPress={onMenu} />}
         {onAgain && total > 0 ? <FilledButton label="Again" variant="outline" color={color} onPress={onAgain} /> : null}
         <FilledButton label="Done" color={color} onPress={onClose} />
       </View>

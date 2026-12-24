@@ -26,7 +26,6 @@ import {
 } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getLessonLines, getLessonPage, type LessonLine, type LessonPage } from '@/services/db';
-import { getGrammarDrillReady } from '@/services/db/grammarDrill';
 import { getSongPatternLines } from '@/services/db/songPatternLines';
 import { hasNativeInput } from '@/services/nativeInput';
 import type { Word } from '@/types/kanji';
@@ -73,8 +72,6 @@ export default function LessonPageScreen() {
   const [songSet, setSongSet] = useState<{ lesson: number; lines: SongPatternLine[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  // Whether the lesson has a grammar drill (Practise grammar), per lesson; unknown until checked.
-  const [drillReady, setDrillReady] = useState<{ lesson: number; ready: boolean } | null>(null);
   // The "Show all" of a line group the learner opened, keyed `lesson:what`, so ‹ › to another lesson starts from its
   // defaults; kept while the screen is open, not a setting.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
@@ -146,23 +143,6 @@ export default function LessonPageScreen() {
     };
   }, [valid, hasPage, part, lesson, songSet?.lesson]);
   const linesLoaded = lineSet?.lesson === viewLesson && songSet?.lesson === viewLesson;
-  // Once per lesson too: whether the drill has anything to ask.
-  useEffect(() => {
-    if (!valid || drillReady?.lesson === lesson) return;
-    let active = true;
-    getGrammarDrillReady(lesson, PRESET)
-      .then((ready) => {
-        if (active) setDrillReady({ lesson, ready });
-      })
-      .catch(() => {
-        if (active) setDrillReady({ lesson, ready: false });
-      });
-    return () => {
-      active = false;
-    };
-  }, [valid, lesson, drillReady?.lesson]);
-  const drillKnown = drillReady?.lesson === viewLesson;
-  const canDrill = drillKnown && drillReady.ready;
   const wordIds = useMemo(() => (view?.words ?? []).map((w) => w.word.id), [view]);
   // The words by kind, every group open. The word rows show "✓ known" from the word's own `knowledge`, and the
   // notes' example line under the word.
@@ -239,14 +219,10 @@ export default function LessonPageScreen() {
     ) : (
       <View style={styles.grammarPart}>
         <View style={styles.actionStack}>
-          {drillKnown && !canDrill ? (
-            <Text style={[styles.empty, { color: colors.textSecondary }]}>Nothing to practise here yet.</Text>
-          ) : null}
           <FilledButton
             label="Practise grammar"
             icon={TextCursorInput}
             color={colors.amber}
-            disabled={!canDrill}
             onPress={() => router.push({ pathname: '/grammar-drill', params: { lesson: String(viewLesson) } })}
           />
         </View>

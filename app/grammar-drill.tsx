@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,6 +7,8 @@ import { FeedbackBurst } from '@/components/Celebrate';
 import { DrillSummary, type SummaryMiss } from '@/components/DrillSummary';
 import { GrammarQuestion } from '@/components/drills/GrammarQuestion';
 import { PracticeHeader } from '@/components/drills/PracticeHeader';
+import { WorkbookMenu, type DrillMode } from '@/components/drills/WorkbookMenu';
+import { WorkbookQuestion } from '@/components/drills/WorkbookQuestion';
 import type { QuestionAnswer } from '@/components/drills/question';
 import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
@@ -14,64 +16,81 @@ import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useSessionAnswers } from '@/hooks/useSessionAnswers';
 import { useTheme } from '@/hooks/useTheme';
 import { recordPracticeAnswer } from '@/services/db';
-import { buildGrammarDrill } from '@/services/db/grammarDrill';
+import { buildGrammarDrill, getGrammarDrillReady } from '@/services/db/grammarDrill';
+import { getGrammarMisses } from '@/services/db/practiceLog';
+import { createRandom } from '@/utils/daily/seed';
 import { grammarDrillTitle, grammarMissChip } from '@/utils/grammarDrillView';
 import type { GrammarDrillItem } from '@/utils/grammarDrillSession';
+import { prepareExercise, skills, workbookRound, type WorkbookItem } from '@/utils/grammarWorkbook';
+import { workbook } from '@/utils/workbook';
 
-type Phase = 'loading' | 'error' | 'asking' | 'done';
+type Item = GrammarDrillItem | WorkbookItem;
+type Phase = 'menu' | 'loading' | 'error' | 'asking' | 'done';
 
-/** A fresh seed per session: Again asks other sentences, and the same lesson twice is not the same drill. */
+/** Shuffle questions and choices independently for each new round. */
 const newSeed = () => Math.floor(Math.random() * 0x7fffffff);
 
 /** Each answer is one grammar row in `practice_log`, for the item's pattern. */
-const saveGrammarAnswer = (item: GrammarDrillItem, answer: QuestionAnswer) =>
+const saveGrammarAnswer = (item: Item, answer: QuestionAnswer) =>
   recordPracticeAnswer({ format: 'grammar', wordId: null, patternId: item.patternId, correct: answer.correct });
 
-/**
- * The lesson grammar drill (docs/grammar-drill.md, UI), opened from a lesson page's Grammar part: up to ten sentences,
- * each with a particle or a form blanked, then the summary with the patterns missed. Every answer is saved as it is
- * given, so ✕ closes at once. Not a Practice format: it is reached only from the lesson page.
- */
 export default function GrammarDrillScreen() {
   const { lesson: lessonParam } = useLocalSearchParams<{ lesson?: string }>();
   const lesson = Number(lessonParam);
   const router = useRouter();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { answer, burst } = useSessionAnswers<GrammarDrillItem>(saveGrammarAnswer);
+  const { answer, burst } = useSessionAnswers<Item>(saveGrammarAnswer);
 
-  const [phase, setPhase] = useState<Phase>('loading');
+  const [phase, setPhase] = useState<Phase>('menu');
   const [error, setError] = useState<string | null>(null);
-  const [items, setItems] = useState<GrammarDrillItem[]>([]);
+  const [items, setItems] = useState<Item[]>([]);
   const [index, setIndex] = useState(0);
   const [right, setRight] = useState(0);
-  const [missed, setMissed] = useState<string[]>([]);
+  const [missed, setMissed] = useState<Item[]>([]);
   const [sheet, setSheet] = useState<string | null>(null);
-  const itemMissed = useRef(false);
-
-  const start = useCallback(
-    (exclude: readonly string[]) => {
-      const valid = Number.isInteger(lesson) && lesson >= 1;
-      (valid ? buildGrammarDrill(lesson, { seed: newSeed(), exclude }) : Promise.reject(new Error('This lesson could not be found.')))
-        .then((next) => {
-          setItems(next);
-          setIndex(0);
-          setRight(0);
-          setMissed([]);
-          itemMissed.current = false;
-          setPhase(next.length > 0 ? 'asking' : 'done');
-        })
-        .catch((e: unknown) => {
-          setError(e instanceof Error ? e.message : String(e));
-          setPhase('error');
-        });
-    },
-    [lesson],
-  );
+  const [classic, setClassic] = useState<boolean | null>(null);
+  const [mode, setMode] = useState<DrillMode>('mixed');
+  const graded = useRef(false);
+  const valid = Number.isInteger(lesson) && lesson >= 1 && lesson <= 50;
 
   useEffect(() => {
-    start([]);
-  }, [start]);
+    if (!valid) return;
+    let active = true;
+    getGrammarDrillReady(lesson).then((ready) => {
+      if (active) setClassic(ready);
+    }).catch(() => {
+      if (active) setClassic(false);
+    });
+    return () => { active = false; };
+  }, [lesson, valid]);
+
+  const begin = (next: Item[]) => {
+    setItems(next);
+    setIndex(0);
+    setRight(0);
+    setMissed([]);
+    graded.current = false;
+    setPhase(next.length ? 'asking' : 'done');
+  };
+
+  const start = async (choice: DrillMode, exclude: string[] = []) => {
+    setMode(choice);
+    setPhase('loading');
+    const seed = newSeed();
+    try {
+      if (choice === 'classic') begin(await buildGrammarDrill(lesson, { seed, exclude }));
+      else begin(workbookRound(workbook, lesson, choice, seed, await getGrammarMisses(), exclude));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setPhase('error');
+    }
+  };
+
+  const retry = () => {
+    const random = createRandom(newSeed());
+    begin(missed.map((q) => q.kind === 'workbook' ? prepareExercise(q, random) : { ...q, choices: random.shuffle(q.choices) }));
+  };
 
   const close = () => router.back();
   /** A pattern's page opens in the Lessons tab, the session closed first (everything in it is saved). */
@@ -80,31 +99,43 @@ export default function GrammarDrillScreen() {
     router.push({ pathname: '/lessons/grammar/[id]', params: { id } }, { withAnchor: true });
   };
 
-  const item = items[index] as GrammarDrillItem | undefined;
+  const item = items[index] as Item | undefined;
 
   const onAnswer = (given: QuestionAnswer) => {
-    if (!item) return;
+    if (!item || graded.current) return;
+    graded.current = true;
     answer(item, given);
-    if (given.correct) return;
-    itemMissed.current = true;
-    const id = item.patternId;
-    setMissed((list) => (list.includes(id) ? list : [...list, id]));
+    if (given.correct) setRight((n) => n + 1);
+    else setMissed((list) => [...list, item]);
   };
 
   const onNext = () => {
-    if (!itemMissed.current) setRight((n) => n + 1);
-    itemMissed.current = false;
+    if (!graded.current) return;
+    graded.current = false;
     if (index + 1 >= items.length) setPhase('done');
     else setIndex(index + 1);
   };
 
-  if (phase === 'loading' || phase === 'error') {
+  const frame = [styles.container, {
+    backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm,
+  }];
+
+  if (valid && phase === 'menu' && classic !== null) {
+    return (
+      <View style={frame}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <WorkbookMenu lesson={lesson} classic={classic} start={start} close={close} />
+      </View>
+    );
+  }
+
+  if (!valid || phase === 'menu' || phase === 'loading' || phase === 'error') {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <Stack.Screen options={{ headerShown: false }} />
-        {phase === 'error' ? (
+        {!valid || phase === 'error' ? (
           <>
-            <Text style={[styles.body, { color: colors.vermilionText }]}>{error}</Text>
+            <Text style={[styles.body, { color: colors.vermilionText }]}>{valid ? error : 'This lesson could not be found.'}</Text>
             <FilledButton label="Close" color={colors.amber} onPress={close} />
           </>
         ) : (
@@ -115,7 +146,7 @@ export default function GrammarDrillScreen() {
   }
 
   if (phase === 'done' || !item) {
-    const chips: SummaryMiss[] = missed.flatMap((id) => {
+    const chips: SummaryMiss[] = [...new Set(missed.map((q) => q.patternId))].flatMap((id) => {
       const chip = grammarMissChip(id);
       return chip ? [{ key: id, ...chip, onPress: () => openPattern(id) }] : [];
     });
@@ -128,33 +159,26 @@ export default function GrammarDrillScreen() {
         paddingTop={insets.top}
         paddingBottom={insets.bottom}
         accent={colors.amber}
-        onAgain={() => {
-          setPhase('loading');
-          start(items.map((i) => i.key));
-        }}
+        onAgain={() => void start(mode, items.map((i) => i.key))}
+        onRetry={missed.length ? retry : undefined}
+        onMenu={() => setPhase('menu')}
         onClose={close}
       />
     );
   }
 
+  const title = item.kind === 'workbook' ? skills[item.skill] : grammarDrillTitle(item);
+  const props = {
+    header: <PracticeHeader index={index} total={items.length} title={title} onClose={close} />,
+    last: index + 1 >= items.length,
+    onAnswer, onNext, onOpenPattern: setSheet,
+  };
   return (
-    <View
-      style={[
-        styles.container,
-        { backgroundColor: colors.background, paddingTop: insets.top, paddingBottom: insets.bottom + Spacing.sm },
-      ]}
-    >
+    <View style={frame}>
       <Stack.Screen options={{ headerShown: false }} />
-      <GrammarQuestion
-        // A key per item: each question starts fresh.
-        key={`${index}`}
-        item={item}
-        header={<PracticeHeader index={index} total={items.length} title={grammarDrillTitle(item)} onClose={close} />}
-        last={index + 1 >= items.length}
-        onAnswer={onAnswer}
-        onNext={onNext}
-        onOpenPattern={setSheet}
-      />
+      {item.kind === 'workbook'
+        ? <WorkbookQuestion key={index} item={item} {...props} />
+        : <GrammarQuestion key={index} item={item} {...props} />}
       <FeedbackBurst burst={burst} />
       <GrammarSheet patternId={sheet} onClose={() => setSheet(null)} onFullPage={openPattern} />
     </View>
