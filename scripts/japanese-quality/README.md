@@ -6,6 +6,8 @@
 node scripts/japanese-quality/report.mjs
 ```
 
+The [follow-up Reels audit](audit/reels-grading.md) includes an opt-in replay for polite negatives, kana boundaries and word identity.
+
 Everything below is the research kit for the PC side.
 
 # KanjiApp · PC preparation research kit
