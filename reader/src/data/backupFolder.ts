@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { createUserDataSnapshot } from '@/services/db/backup';
+import { createBackup } from '@/services/db/backup';
 import { setLastBackupAt } from '@/services/db/deviceState';
 import { localDateString } from '@/services/srs/dates';
 import { folderCopiesMissing, folderCopiesToPrune, folderCopyName, type FolderCopyKind } from '@/utils/folderCopies';
@@ -132,7 +132,7 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 async function makeTexts(missing: FolderCopyKind[]): Promise<Partial<Record<FolderCopyKind, string>>> {
   const texts: Partial<Record<FolderCopyKind, string>> = {};
   if (missing.includes('kanjiapp')) {
-    const snapshot = await createUserDataSnapshot();
+    const snapshot = await createBackup();
     texts.kanjiapp = backupFileText(snapshot);
     // A backup was made, as when the learner downloads one.
     await setLastBackupAt(snapshot.exportedAt);

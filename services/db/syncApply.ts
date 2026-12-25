@@ -4,6 +4,7 @@ import { createUserDataSnapshot, importUserDataSnapshot, readUserData } from './
 import type { BackupSnapshot } from './backupFormat';
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
+import { addPaidAnswers } from './explanations';
 import { rebuildFlashcardMemory, rebuildFlashcardMemoryIn, replayFlashcardsAfterSync, replayFlashcardsIn } from './flashcards';
 import { takeMemoriesToReplay } from './memoryReplay';
 import { addListWordsToMyWordsIn } from './myWords';
@@ -93,6 +94,8 @@ export async function mergeAndApplyWithLocal(
   remote: BackupSnapshot,
   { beforeApply, store = 'diff', fallback = true, now = new Date() }: MergeOptions = {},
 ): Promise<AppliedMerge> {
+  // Only a backup file has them; they are added also when it brings nothing else.
+  await addPaidAnswers(remote);
   const local = await createUserDataSnapshot();
   const merged = mergeSnapshots(local, remote);
   const cutoff = tombstoneCutoff(now);

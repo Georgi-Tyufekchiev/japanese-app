@@ -7,13 +7,13 @@ import { runInTransactionAsync } from './transaction';
 
 /**
  * AI explanations of lines, what asking for them has cost, and the songs waiting to be explained; made on demand like
- * `song_requests`. Device-local: no schema version, never in a backup, restore or sync, no tombstones. The spending limit
- * and its settings live here rather than in `settings`, so a restore or sync can never raise it.
+ * `song_requests`: no schema version, never in a sync. The explanations and follow-ups are in every backup (`createBackup`)
+ * and a restore only adds to them; nothing deletes one, so there are no tombstones. The rest stays on the device: the
+ * spending limit and its settings live here rather than in `settings`, so a restore or sync can never raise it.
  */
 
-export async function ensureExplainTables(): Promise<void> {
-  await getDatabase().execAsync(
-    `CREATE TABLE IF NOT EXISTS line_explanations (
+/** What was paid for. */
+const ANSWER_TABLES = `CREATE TABLE IF NOT EXISTS line_explanations (
        key        TEXT PRIMARY KEY,
        text       TEXT NOT NULL,
        points     TEXT NOT NULL,
@@ -29,7 +29,11 @@ export async function ensureExplainTables(): Promise<void> {
        model      TEXT NOT NULL,
        created_at TEXT NOT NULL,
        PRIMARY KEY (key, kind, about)
-     );
+     );`;
+
+export async function ensureExplainTables(): Promise<void> {
+  await getDatabase().execAsync(
+    `${ANSWER_TABLES}
      CREATE TABLE IF NOT EXISTS ai_usage (
        id       INTEGER PRIMARY KEY AUTOINCREMENT,
        at       TEXT NOT NULL,
@@ -89,6 +93,8 @@ function keptOf(points: string): Kept {
   return { body: value.body ?? [], compare: value.compare ?? [], remember: value.remember ?? '' };
 }
 
+const pointsOf = (e: Kept): string => JSON.stringify({ v: 2, body: e.body, compare: e.compare, remember: e.remember });
+
 function explanationOf(row: LineRow): LineExplanation | null {
   try {
     return { key: row.key, text: row.text, ...keptOf(row.points), unsure: row.unsure === 1, model: row.model, createdAt: row.created_at };
@@ -122,7 +128,7 @@ export async function saveExplanations(explanations: readonly LineExplanation[])
         'INSERT OR REPLACE INTO line_explanations (key, text, points, unsure, model, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         e.key,
         e.text,
-        JSON.stringify({ v: 2, body: e.body, compare: e.compare, remember: e.remember }),
+        pointsOf(e),
         e.unsure ? 1 : 0,
         e.model,
         e.createdAt,
@@ -145,7 +151,27 @@ export async function countExplanations(): Promise<number> {
 
 // ---- follow-up questions ----
 
-/** Asking the line again replaces its explanation; what was asked about it stays. */
+interface FollowRow {
+  key: string;
+  kind: string;
+  about: string;
+  answer: string;
+  model: string;
+  created_at: string;
+}
+
+const answerOf = (f: FollowUp): string => JSON.stringify({ body: f.body, lines: f.lines });
+
+function followUpOf(r: FollowRow): FollowUp | null {
+  try {
+    const answer = JSON.parse(r.answer) as Pick<FollowUp, 'body' | 'lines'>;
+    return { key: r.key, kind: r.kind as FollowKind, about: r.about, body: answer.body, lines: answer.lines, model: r.model, createdAt: r.created_at };
+  } catch {
+    return null;
+  }
+}
+
+/** Added to the line's other answers. Asking the line again replaces its explanation; what was asked about it stays. */
 export async function saveFollowUp(f: FollowUp): Promise<void> {
   await write((db) =>
     db.runAsync(
@@ -153,7 +179,7 @@ export async function saveFollowUp(f: FollowUp): Promise<void> {
       f.key,
       f.kind,
       f.about,
-      JSON.stringify({ body: f.body, lines: f.lines }),
+      answerOf(f),
       f.model,
       f.createdAt,
     ),
@@ -164,18 +190,58 @@ export async function saveFollowUp(f: FollowUp): Promise<void> {
 export async function getFollowUps(text: string, title: string | null): Promise<FollowUp[]> {
   const key = explainKey(text, title);
   if (!key) return [];
-  const rows = await (await database()).getAllAsync<{ kind: string; about: string; answer: string; model: string; created_at: string }>(
+  const rows = await (await database()).getAllAsync<FollowRow>(
     'SELECT * FROM line_followups WHERE key = ? ORDER BY created_at, rowid',
     key,
   );
-  return rows.flatMap((r) => {
-    try {
-      const answer = JSON.parse(r.answer) as Pick<FollowUp, 'body' | 'lines'>;
-      return [{ key, kind: r.kind as FollowKind, about: r.about, body: answer.body, lines: answer.lines, model: r.model, createdAt: r.created_at }];
-    } catch {
-      return [];
-    }
-  });
+  return rows.flatMap((row) => followUpOf(row) ?? []);
+}
+
+// ---- backup ----
+
+export interface PaidAnswers {
+  explanations: LineExplanation[];
+  followUps: FollowUp[];
+}
+
+/** Every explanation and follow-up, for a backup. */
+export async function allPaidAnswers(): Promise<PaidAnswers> {
+  const db = await database();
+  const lines = await db.getAllAsync<LineRow>('SELECT * FROM line_explanations ORDER BY key');
+  const asked = await db.getAllAsync<FollowRow>('SELECT * FROM line_followups ORDER BY key, created_at, rowid');
+  return { explanations: lines.flatMap((row) => explanationOf(row) ?? []), followUps: asked.flatMap((row) => followUpOf(row) ?? []) };
+}
+
+/**
+ * Adds a backup's answers to the ones here, in the caller's transaction. Nothing paid for is ever lost to a restore: what
+ * is only here stays, and of two for the same line or question the newer one does.
+ */
+export async function addPaidAnswersIn(db: Database, { explanations, followUps }: Partial<PaidAnswers>): Promise<void> {
+  if (!explanations?.length && !followUps?.length) return;
+  await db.execAsync(ANSWER_TABLES);
+  // `WHERE true`: without it SQLite reads ON as a join's.
+  if (explanations?.length) {
+    await db.runAsync(
+      `INSERT INTO line_explanations (key, text, points, unsure, model, created_at)
+       SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3, value ->> 4, value ->> 5 FROM json_each(?) WHERE true
+       ON CONFLICT (key) DO UPDATE SET text = excluded.text, points = excluded.points, unsure = excluded.unsure, model = excluded.model, created_at = excluded.created_at
+       WHERE excluded.created_at > created_at`,
+      JSON.stringify(explanations.map((e) => [e.key, e.text, pointsOf(e), e.unsure ? 1 : 0, e.model, e.createdAt])),
+    );
+  }
+  if (followUps?.length) {
+    await db.runAsync(
+      `INSERT INTO line_followups (key, kind, about, answer, model, created_at)
+       SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3, value ->> 4, value ->> 5 FROM json_each(?) WHERE true
+       ON CONFLICT (key, kind, about) DO UPDATE SET answer = excluded.answer, model = excluded.model, created_at = excluded.created_at
+       WHERE excluded.created_at > created_at`,
+      JSON.stringify(followUps.map((f) => [f.key, f.kind, f.about, answerOf(f), f.model, f.createdAt])),
+    );
+  }
+}
+
+export async function addPaidAnswers(answers: Partial<PaidAnswers>): Promise<void> {
+  if (answers.explanations?.length || answers.followUps?.length) await write((db) => addPaidAnswersIn(db, answers));
 }
 
 // ---- state and settings ----

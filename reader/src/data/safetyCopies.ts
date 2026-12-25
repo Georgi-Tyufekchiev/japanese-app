@@ -1,4 +1,4 @@
-import { createUserDataSnapshot } from '@/services/db/backup';
+import { createBackup } from '@/services/db/backup';
 import { dailyCopyDue, safetyCopiesToPrune, safetyCopyName, type SafetyReason } from '@/utils/safetyCopies';
 
 /**
@@ -22,7 +22,7 @@ async function names(dir: FileSystemDirectoryHandle): Promise<string[]> {
 
 /** Saves a copy of all user data now, then deletes the oldest beyond what is kept. */
 export async function saveSafetyCopy(reason: SafetyReason, now: Date = new Date()): Promise<void> {
-  const snapshot = await createUserDataSnapshot();
+  const snapshot = await createBackup();
   const dir = await folder();
   const file = await dir.getFileHandle(safetyCopyName(now, reason), { create: true });
   const writable = await file.createWritable();

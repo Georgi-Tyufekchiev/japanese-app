@@ -2,7 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
 import { parseBackupSnapshot, restoreWouldWipe, RESTORE_REFUSED_MESSAGE, type BackupSnapshot } from './backupFormat';
-import { createUserDataSnapshot, importUserDataSnapshot, type ImportResult } from './backup';
+import { createBackup, createUserDataSnapshot, importUserDataSnapshot, type ImportResult } from './backup';
 import { setLastBackupAt } from './deviceState';
 
 /**
@@ -19,7 +19,7 @@ export interface ExportResult {
 export async function exportUserDataToJson(): Promise<ExportResult> {
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
 
-  const snapshot = await createUserDataSnapshot();
+  const snapshot = await createBackup();
   const stamp = snapshot.exportedAt.slice(0, 19).replace(/[:T]/g, '-');
   const file = new File(Paths.cache, `kanjiapp-backup-${stamp}.json`);
   file.create({ overwrite: true });

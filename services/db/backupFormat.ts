@@ -1,6 +1,7 @@
 import { isLeitnerBox, type LeitnerBox, type ReviewMode } from '@/types/kanji';
 import { isDailyGame, isDailyLevel, type DailyResult } from '@/types/daily';
 import type { StoredCardKind } from '@/types/review';
+import type { ExplainPair, FollowKind, FollowUp, LineExplanation } from '@/utils/explain';
 import { isPracticeLogKind, type PracticeLogEntry } from '@/types/practice';
 import { isLessonNoteKind, type LessonNote } from '@/utils/lessonNotes';
 import { isSavedLineSource, type SavedLine } from '@/utils/savedLines';
@@ -11,7 +12,7 @@ import { upgradeTombstoneKey } from './tombstones';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. v1-v13 had no daily game results (`dailyResults`, KanjiApp 2.12.0); an older app would drop them on a restore or a sync, so it can't read v14. v1-v14 had no lesson notes (`lessonNotes`, KanjiApp 2.15.0: a course lesson's words and lines from the learner's own notes, merged in from a partial backup holding only them); an older app would drop them, so it can't read v15. v1-v15 had no practice log (`practiceLog`, docs/practice.md 5: Practice's answers in Readings, Listening, Fill the gap and Compounds, which count for the streak and the journey); an older app would drop the rows, so it can't read v16. v1-v16 had no grammar drill answers (practice log rows of format `grammar` with a `patternId`, docs/grammar-drill.md; other rows carry no `patternId`); an older app would refuse or drop them, so it can't read v17. v1-v17 had no words answered in songs (practice log rows of format `song`, docs/songs.md 13.7); an older app would refuse them, so it can't read v18. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review. So is a list's `namedAt` (user.db migration 23: when it got its name, by a rename; a file without it uses `createdAt`), and tombstone keys joined by NUL in older files are read with today's separator (services/db/tombstones.ts).
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. v1-v13 had no daily game results (`dailyResults`, KanjiApp 2.12.0); an older app would drop them on a restore or a sync, so it can't read v14. v1-v14 had no lesson notes (`lessonNotes`, KanjiApp 2.15.0: a course lesson's words and lines from the learner's own notes, merged in from a partial backup holding only them); an older app would drop them, so it can't read v15. v1-v15 had no practice log (`practiceLog`, docs/practice.md 5: Practice's answers in Readings, Listening, Fill the gap and Compounds, which count for the streak and the journey); an older app would drop the rows, so it can't read v16. v1-v16 had no grammar drill answers (practice log rows of format `grammar` with a `patternId`, docs/grammar-drill.md; other rows carry no `patternId`); an older app would refuse or drop them, so it can't read v17. v1-v17 had no words answered in songs (practice log rows of format `song`, docs/songs.md 13.7); an older app would refuse them, so it can't read v18. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review. So is a list's `namedAt` (user.db migration 23: when it got its name, by a rename; a file without it uses `createdAt`), and tombstone keys joined by NUL in older files are read with today's separator (services/db/tombstones.ts). So are `explanations` and `followUps` (25 Dec 2026): an app that doesn't know them leaves its own alone, and a new version would only have stopped the sync with Onigi Reader until both were updated.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
 export const BACKUP_VERSION = 18;
@@ -117,6 +118,12 @@ export interface BackupSnapshot {
   settingsUpdatedAt: Record<string, string>;
   /** What was deleted and when (v10+), so a sync doesn't bring it back (services/db/tombstones.ts). */
   tombstones: { entity: string; key: string; deletedAt: string }[];
+  /**
+   * What the learner paid an AI for (docs/ai-explanations.md): in a backup file and a safety copy (`createBackup`), never in
+   * a sync. Only ever added to what a device has. Absent where the file has none.
+   */
+  explanations?: LineExplanation[];
+  followUps?: FollowUp[];
 }
 
 type JsonObject = Record<string, unknown>;
@@ -429,7 +436,41 @@ export function parseBackupData(parsed: unknown): BackupSnapshot {
         deletedAt: requireString(entry, 'deletedAt', context),
       };
     }),
+    ...(root.explanations === undefined ? {} : { explanations: requireArray(root, 'explanations').flatMap(parseExplanation) }),
+    ...(root.followUps === undefined ? {} : { followUps: requireArray(root, 'followUps').flatMap(parseFollowUp) }),
   };
+}
+
+// An explanation that can't be read is left out: it must never keep the learner's own data from coming back.
+
+const FOLLOW_KINDS: readonly FollowKind[] = ['simpler', 'example', 'similar', 'particle', 'question'];
+
+const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+const pairsOf = (value: unknown): ExplainPair[] =>
+  (Array.isArray(value) ? value : []).flatMap((p: unknown) =>
+    isObject(p) && typeof p.japanese === 'string' && typeof p.says === 'string' ? [{ japanese: p.japanese, says: p.says }] : [],
+  );
+
+/** What both kinds have, or null. */
+function parseAnswer(item: unknown) {
+  if (!isObject(item)) return null;
+  const { key, model, createdAt } = item;
+  if (typeof key !== 'string' || !key || typeof model !== 'string' || typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null;
+  return { item, common: { key, body: strings(item.body), model, createdAt: normalizeTimestamp(createdAt) } };
+}
+
+function parseExplanation(value: unknown): LineExplanation[] {
+  const answer = parseAnswer(value);
+  if (!answer || typeof answer.item.text !== 'string') return [];
+  const { text, compare, remember, unsure } = answer.item;
+  return [{ ...answer.common, text, compare: pairsOf(compare), remember: typeof remember === 'string' ? remember : '', unsure: unsure === true }];
+}
+
+function parseFollowUp(value: unknown): FollowUp[] {
+  const answer = parseAnswer(value);
+  const kind = FOLLOW_KINDS.find((k) => k === answer?.item.kind);
+  if (!answer || !kind || typeof answer.item.about !== 'string') return [];
+  return [{ ...answer.common, kind, about: answer.item.about, lines: pairsOf(answer.item.lines) }];
 }
 
 /** A kanji literal or a word id: exactly one must be present (v1-v2 only had literals). */

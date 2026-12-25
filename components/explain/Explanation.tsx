@@ -191,7 +191,7 @@ export function Explanation({ explanation, followUps, particles, asking, busy, p
           title="Explanation"
           text={[
             'Asked only when you tap. The line, the lines around it, its English, its breakdown and your lesson are sent to the service you chose; a follow-up also sends the explanation and your question.',
-            'Kept on this phone, to read offline. The AI may be wrong.',
+            'Kept on this phone, to read offline, and in your backups. The AI may be wrong.',
             'Each request counts toward your limit.',
           ]}
         />

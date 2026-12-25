@@ -1,4 +1,4 @@
-import { createUserDataSnapshot } from '@/services/db/backup';
+import { createBackup, createUserDataSnapshot } from '@/services/db/backup';
 import { parseBackupSnapshot, type BackupSnapshot } from '@/services/db/backupFormat';
 import { setLastBackupAt } from '@/services/db/deviceState';
 import { mergeAndApply } from '@/services/db/syncApply';
@@ -24,7 +24,7 @@ export { downloadText };
 
 /** Saves all user data as a KanjiApp backup file, named as on the phone, through the browser's download. */
 export async function downloadBackup(): Promise<void> {
-  const snapshot = await createUserDataSnapshot();
+  const snapshot = await createBackup();
   downloadText(backupFileName(snapshot.exportedAt), backupFileText(snapshot));
   await setLastBackupAt(snapshot.exportedAt);
 }

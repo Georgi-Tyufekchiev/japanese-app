@@ -201,7 +201,7 @@ describeIfBuilt('explanations and their ledger', () => {
     expect(await month()).toBeCloseTo(0.5, 10);
   });
 
-  it('is in no backup, and a restore changes none of it', async () => {
+  it('is in no sync, a backup has only the answers, and a restore changes nothing of the money', async () => {
     await store.setAiSettings({ monthlyLimitUsd: 0.5 });
     await store.reserve(opus, 0.4, NOW);
     await store.enqueueSong(7, NOW);
@@ -210,12 +210,62 @@ describeIfBuilt('explanations and their ledger', () => {
     const tables = ['line_explanations', 'line_followups', 'ai_usage', 'ai_state', 'explain_queue'];
     const all = () => Promise.all(tables.map((t) => mockDb.getAllAsync(`SELECT * FROM ${t}`)));
     const before = await all();
-    const json = JSON.stringify(await backup.createUserDataSnapshot());
-    expect(json).not.toMatch(/line_explanations|line_followups|ai_usage|ai_state|explain_queue|monthlyLimit|invented-model/);
+    expect(JSON.stringify(await backup.createUserDataSnapshot())).not.toMatch(/explanations|followUps|invented-model/);
+    const json = JSON.stringify(await backup.createBackup());
+    expect(json).toContain('invented-model');
+    expect(json).not.toMatch(/ai_usage|ai_state|explain_queue|monthlyLimit|reserved/);
     const forged = { ...JSON.parse(json), ai_state: [{ key: 'settings', value: '{"monthlyLimitUsd":5}' }], ai_usage: [] };
     parseBackupSnapshot(JSON.stringify(forged));
     await backup.importUserDataFromJson(JSON.stringify(forged));
     expect(await all()).toEqual(before);
     expect(await mockDb.getAllAsync('SELECT * FROM sync_tombstones')).toEqual([]);
+  });
+
+  describe('in a backup', () => {
+    const { mergeAndApply } = require('../syncApply');
+    const TITLE = '架空 · 星の歌';
+    const line = (text, body, day) => ({ key: explainKey(text, TITLE), text, body: [body], compare: [{ japanese: '星が', says: 'a star' }, { japanese: '星は', says: 'as for a star' }], remember: 'One.', unsure: true, model: 'gpt-6.2-sol', createdAt: at(12, day).toISOString() });
+    const asked = (text, about, body, day) => ({ key: explainKey(text, TITLE), kind: 'question', about, body: [body], lines: [{ japanese: '星だ', says: 'it is a star' }], model: 'gpt-6.2-sol', createdAt: at(12, day).toISOString() });
+    const file = async () => JSON.stringify(await backup.createBackup());
+
+    it('comes back whole on a new phone, and the next backup is the same', async () => {
+      const explanation = line('星が出た', 'First "quoted".', 1);
+      const questions = [asked('星が出た', 'Why が?', 'So.', 2), asked('星が出た', 'And は?', 'Not so.', 3)];
+      await store.saveExplanations([explanation]);
+      for (const q of questions) await store.saveFollowUp(q);
+      const json = await file();
+      mockDb = createNodeDatabase();
+      await backup.importUserDataFromJson(json);
+      expect(await store.getExplanation('星が出た', TITLE)).toEqual(explanation);
+      expect(await store.getFollowUps('星が出た', TITLE)).toEqual(questions);
+      expect({ ...JSON.parse(await file()), exportedAt: '' }).toEqual({ ...JSON.parse(json), exportedAt: '' });
+    });
+
+    it.each([
+      ['a restore', (json) => backup.importUserDataFromJson(json)],
+      ['a merge', (json) => mergeAndApply(parseBackupSnapshot(json))],
+    ])('%s only adds: what is newer or only here stays', async (_name, bring) => {
+      await store.saveExplanations([line('星が出た', 'old', 1), line('月が出た', 'newer in the file', 9), line('空', 'only in the file', 2)]);
+      await store.saveFollowUp(asked('星が出た', 'from the file?', 'yes', 2));
+      const json = await file();
+      mockDb = createNodeDatabase();
+      await store.saveExplanations([line('星が出た', 'asked again', 5), line('月が出た', 'older here', 3), line('雨', 'only here', 4)]);
+      await store.saveFollowUp(asked('星が出た', 'from here?', 'yes', 4));
+      await bring(json);
+      const body = async (text) => (await store.getExplanation(text, TITLE)).body[0];
+      expect(await Promise.all(['星が出た', '月が出た', '空', '雨'].map(body))).toEqual(['asked again', 'newer in the file', 'only in the file', 'only here']);
+      expect((await store.getFollowUps('星が出た', TITLE)).map((f) => f.about)).toEqual(['from the file?', 'from here?']);
+    });
+
+    it('a file from before has none and takes none away; a broken answer never stops a restore', async () => {
+      await store.saveExplanations([line('星が出た', 'mine', 1)]);
+      const old = JSON.parse(JSON.stringify(await backup.createUserDataSnapshot()));
+      await backup.importUserDataFromJson(JSON.stringify(old));
+      const broken = [null, 5, { key: 'x' }, { ...line('空', 'x', 1), createdAt: 'never' }, { ...line('雨', 'kept', 1), body: ['kept', 7], compare: 'no', remember: null }];
+      await backup.importUserDataFromJson(JSON.stringify({ ...old, explanations: broken, followUps: [{ ...asked('空', 'a', 'b', 1), kind: 'other' }] }));
+      expect((await backup.createBackup()).explanations.map((e) => e.body)).toEqual(expect.arrayContaining([['mine'], ['kept']]));
+      expect(await store.countExplanations()).toBe(2);
+      expect(await store.getFollowUps('空', TITLE)).toEqual([]);
+    });
   });
 });

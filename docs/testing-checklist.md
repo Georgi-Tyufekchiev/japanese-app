@@ -292,6 +292,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] ⋯ → Open ChatGPT, Open Claude: the question is there. Does the app or the site open?
 - [ ] **Asking further**: More simply, Another example, Ask… → Why に? and My own question (the box opens over the sheet). Each answer appears where the buttons were;
       close and open the line: the answers are there, folded, also in flight mode, and This month doesn't grow.
+- [ ] **Explanations in a backup**: after explaining a line and asking one follow-up, save a backup. Restore an older one: the explanation and the answer are still there.
 - [ ] **Breakdown**: the sheet is about one screen long. The six buttons at the side fit, also over a line with a cover.
 - [ ] **Like** in Reels and the gap game: the heart fills, the line is in Saved lines (Songs → Reels or Words) with its English; again, or Undo, takes it back.
       Explaining a line puts it there too, under Explained. Its page: Open in Reels plays that moment; light and dark both look right.

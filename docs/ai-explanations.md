@@ -39,8 +39,17 @@ taught again. A follow-up also sends the explanation and the question.
 | Explanations, the ledger, the settings, the queue | `services/db/explanations.ts` |
 | What the screens call; the queue's runner | `services/explain.ts` |
 
-The tables (`line_explanations`, `line_followups`, `ai_usage`, `ai_state`, `explain_queue`) are made on demand and device-local: no schema version, never in a
-backup, a restore or a sync. An explanation is keyed by the song's name and the line as written (`explainKey`: only spacing, width and a last 。 are ignored), because a
+The tables (`line_explanations`, `line_followups`, `ai_usage`, `ai_state`, `explain_queue`) are made on demand, without a schema version, and are in no
+sync.
+
+**In every backup** (25 Dec 2026, the learner: "I don't want to lose the info I paid for"): the explanations and the follow-ups, in the backup file and the
+safety copies (`createBackup`), on the phone and in Onigi Reader. A restore or a merge only adds them (`addPaidAnswersIn`): what is only here stays, and of
+two for the same line the newer one does. What was spent, the limit, the songs waiting and the key are in none, so no restore can raise the limit.
+
+**One explanation a line, any number of follow-ups.** Ask again replaces the explanation (the learner's choice: no ten versions of one line), and only once a
+new one has come; a follow-up is added and never replaces another.
+
+An explanation is keyed by the song's name and the line as written (`explainKey`: only spacing, width and a last 。 are ignored), because a
 ？ or another song can change the answer. So a repeat in the song and the line saved from it share it; two songs don't. The English is not in
 the key: a translation found later doesn't hide what was paid for. Deleting a song or a saved line keeps it. An answer without a reason is
 kept (it was paid for) but isn't marked Explained. An answer of the first version (a reason for each particle) reads as paragraphs (`keptOf`).

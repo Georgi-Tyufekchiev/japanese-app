@@ -11,6 +11,7 @@ import { insertRowsInBulk } from './bulkInsert';
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
 import { setLastBackupAt } from './deviceState';
+import { addPaidAnswersIn, allPaidAnswers } from './explanations';
 import { rebuildFlashcardMemory, replayFlashcardsAfterSync } from './flashcards';
 import { MARK_MEMORIES_TO_REPLAY_SQL } from './memoryReplay';
 import { addListWordsToMyWordsIn } from './myWords';
@@ -43,6 +44,11 @@ export interface ImportResult {
 // ---------------------------------------------------------------------------
 // Export
 // ---------------------------------------------------------------------------
+
+/** What a backup file or a safety copy holds: the user data, and the AI's answers, which no sync carries. */
+export async function createBackup(): Promise<BackupSnapshot> {
+  return { ...(await createUserDataSnapshot()), ...(await allPaidAnswers()) };
+}
 
 /** Reads all user data. Kanji ids are code points, so literals are derived without touching the dictionary. */
 export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
@@ -348,7 +354,7 @@ function withNamedLists(settings: Record<string, unknown>, lists: readonly Named
 // ---------------------------------------------------------------------------
 
 /**
- * Replaces all user data with a backup, in one transaction: a backup that fails validation or insertion
+ * Replaces all user data with a backup (the AI's answers aside: they are added), in one transaction: a backup that fails validation or insertion
  * changes nothing. `fromSync` is for a merged snapshot from the other device
  * (services/sync.ts): memories are worked out afterwards from the merged log by the sync itself, and the
  * backup reminder keeps its date (a sync is not a backup). The settings that belong to this device
@@ -488,6 +494,8 @@ export async function importUserDataSnapshot(
     // Words in the lists join My words, as words put in a list do: a backup from before that rule (or a device that
     // hasn't run the backfill yet) has them only in their lists. One the learner took out stays out (its tombstone).
     await addListWordsToMyWordsIn(txn);
+    // Added to what is here, never in its place. A merge adds them itself (`mergeAndApplyWithLocal`).
+    if (!fromSync) await addPaidAnswersIn(txn, snapshot);
   });
 
   result.unknownLiterals = [...unknownLiterals];
