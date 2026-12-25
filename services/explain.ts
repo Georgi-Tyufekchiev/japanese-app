@@ -2,6 +2,7 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import * as db from '@/services/db/explanations';
+import { getExplainStyle } from '@/services/db/explainStyle';
 import { getGrammarSettings } from '@/services/db/grammarSettings';
 import { loadReelSong } from '@/services/db/songImport';
 import { withFittingGlosses } from '@/services/db/songGlosses';
@@ -133,8 +134,8 @@ function priced(model: AiModel, effort: Effort, lines: number, prompt: { system:
   return { call, worst: worstCaseUsd(model, call.body, maxOut) };
 }
 
-const linesCall = (model: AiModel, effort: Effort, lines: readonly ExplainLine[], title: string | null, lesson: number | null) =>
-  priced(model, effort, lines.length, explainPrompt(lines, title, lesson), EXPLAIN_SCHEMA, 'explanations');
+const linesCall = (model: AiModel, effort: Effort, lines: readonly ExplainLine[], title: string | null, lesson: number | null, style: string) =>
+  priced(model, effort, lines.length, explainPrompt(lines, title, lesson, style), EXPLAIN_SCHEMA, 'explanations');
 
 type Reply =
   /** The service answered 2xx. `usd`: what now counts toward the limit. */
@@ -190,8 +191,8 @@ type Asked =
 
 /** Explanations of `lines` in one request. */
 async function ask(lines: readonly ExplainLine[], title: string | null, timeoutMs: number, use: AiUse, mostUsd: number | null): Promise<Asked> {
-  const lesson = await lessonNow();
-  const reply = await request({ use, timeoutMs, mostUsd, build: (model, effort) => linesCall(model, effort, lines, title, lesson) });
+  const [lesson, style] = await Promise.all([lessonNow(), getExplainStyle()]);
+  const reply = await request({ use, timeoutMs, mostUsd, build: (model, effort) => linesCall(model, effort, lines, title, lesson, style) });
   if (!reply.answered) return reply;
   const { answer, model, usd } = reply;
   const read = answer.text === null ? new Map<number, never>() : readExplanations(answer.text, lines);
@@ -277,8 +278,8 @@ export function askFollowUp(line: ExplainLine, title: string | null, kind: Follo
     const explanation = await db.getExplanation(line.text, title);
     if (!explanation) return 'bad';
     if ((await db.getFollowUps(line.text, title)).some((f) => f.kind === kind && f.about === asked)) return null;
-    const lesson = await lessonNow();
-    const prompt = followPrompt(await withContext(line, title), title, lesson, explanation.body, kind, asked);
+    const [lesson, style] = await Promise.all([lessonNow(), getExplainStyle()]);
+    const prompt = followPrompt(await withContext(line, title), title, lesson, explanation.body, kind, asked, style);
     const reply = await request({
       use: 'line',
       least: 'medium',
@@ -332,14 +333,14 @@ async function songWork(songId: number): Promise<{ title: string; lines: Explain
   return { title, total: at.size, lines };
 }
 
-export async function prepareEstimate(songIds: readonly number[]): Promise<{ songs: number; requests: number; worstUsd: number }> {
+export async function prepareEstimate(songIds: readonly number[]): Promise<{ songs: number; lines: number; worstUsd: number }> {
   const model = await songsModel();
   if (!model) throw new Error('no key');
   const effort = (await db.getAiSettings()).efforts.songs;
-  const lesson = await lessonNow();
+  const [lesson, style] = await Promise.all([lessonNow(), getExplainStyle()]);
   const seen = new Set<string>();
   let songs = 0;
-  let requests = 0;
+  let asked = 0;
   let worstUsd = 0;
   for (const songId of songIds) {
     const work = await songWork(songId);
@@ -349,11 +350,11 @@ export async function prepareEstimate(songIds: readonly number[]): Promise<{ son
     songs += 1;
     for (const line of lines) seen.add(explainKey(line.text, work.title));
     for (let n = 0; n < lines.length; n += MAX_BATCH) {
-      requests += 1;
-      worstUsd += linesCall(model, effort, lines.slice(n, n + MAX_BATCH), work.title, lesson).worst;
+      worstUsd += linesCall(model, effort, lines.slice(n, n + MAX_BATCH), work.title, lesson, style).worst;
     }
+    asked += lines.length;
   }
-  return { songs, requests, worstUsd };
+  return { songs, lines: asked, worstUsd };
 }
 
 // ---- the queue ----

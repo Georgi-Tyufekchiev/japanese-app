@@ -1,11 +1,15 @@
 import { ChevronDown, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
-import { IconSize, PRESSED_OPACITY, Spacing, TextStyles, type ThemeColors } from '@/constants/theme';
+import { RubyNote } from '@/components/RubyNote';
+import type { ExplainText } from '@/components/explain/useExplainText';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type, type ThemeColors } from '@/constants/theme';
+import type { AroundLine } from '@/services/explainText';
 import { MAX_QUESTION, type ExplainPair, type FollowKind, type FollowUp, type LineExplanation } from '@/utils/explain';
+import { rubyLine } from '@/utils/explainText';
 import { MODELS } from '@/utils/explainModels';
 
 export interface Asked {
@@ -35,30 +39,64 @@ function Heading({ text, colors }: { text: string; colors: ThemeColors }) {
   );
 }
 
-function Paragraphs({ body, colors }: { body: readonly string[]; colors: ThemeColors }) {
-  return body.map((paragraph, n) => (
-    <Text key={n} style={[styles.body, { color: colors.text }]} selectable>
-      {paragraph}
-    </Text>
-  ));
+/** How an answer's text is drawn: with furigana, and a long-press copies it without. */
+interface Drawn {
+  ruby: (text: string) => string;
+  onCopy: (text: string) => void;
+  colors: ThemeColors;
+}
+
+interface SaidProps extends Drawn {
+  text: string;
+  style: TextStyle;
+  language?: string;
+}
+
+function Said({ text, style, language, ruby, onCopy, colors }: SaidProps) {
+  return (
+    <Pressable
+      onLongPress={() => onCopy(text)}
+      accessibilityRole="text"
+      accessibilityLabel={text}
+      accessibilityLanguage={language}
+      accessibilityActions={[{ name: 'copy', label: 'Copy' }]}
+      onAccessibilityAction={() => onCopy(text)}
+      style={({ pressed }) => ({ opacity: pressed ? PRESSED_OPACITY : 1 })}
+    >
+      <RubyNote text={ruby(text)} style={style} readingColor={colors.textSecondary} />
+    </Pressable>
+  );
+}
+
+function Paragraphs({ body, ...drawn }: Drawn & { body: readonly string[] }) {
+  return body.map((paragraph, n) => <Said key={n} {...drawn} text={paragraph} style={{ ...styles.body, color: drawn.colors.text }} />);
 }
 
 /** A Japanese sentence or expression, with what it says under it. */
-function Pairs({ pairs, colors }: { pairs: readonly ExplainPair[]; colors: ThemeColors }) {
+function Pairs({ pairs, ...drawn }: Drawn & { pairs: readonly ExplainPair[] }) {
   return pairs.map((pair, n) => (
     <View key={n} style={styles.pair}>
-      <Text style={[styles.japanese, { color: colors.text }]} accessibilityLanguage="ja-JP" selectable>
-        {pair.japanese}
-      </Text>
-      <Text style={[styles.says, { color: colors.textSecondary }]} selectable>
-        {pair.says}
-      </Text>
+      <Said {...drawn} text={pair.japanese} language="ja-JP" style={{ ...styles.japanese, color: drawn.colors.text }} />
+      <Said {...drawn} text={pair.says} style={{ ...styles.says, color: drawn.colors.textSecondary }} />
     </View>
   ));
 }
 
+/** A line around the explained one, which the explanation speaks of and the learner does not see. */
+function Around({ label, line, ...drawn }: Drawn & { label: string; line: AroundLine }) {
+  const { colors } = drawn;
+  return (
+    <View style={styles.pair}>
+      <Text style={[styles.meta, { color: colors.textSecondary }]}>{label}</Text>
+      <Said {...drawn} ruby={() => rubyLine(line.text, line.segments)} text={line.text} language="ja-JP" style={{ ...styles.around, color: colors.text }} />
+      {line.english ? <Said {...drawn} text={line.english} style={{ ...styles.says, color: colors.textSecondary }} /> : null}
+    </View>
+  );
+}
+
 /** An answer kept from before is one row; a tap opens it. */
-function Answer({ answer, open, onToggle, colors }: { answer: FollowUp; open: boolean; onToggle: () => void; colors: ThemeColors }) {
+function Answer({ answer, open, onToggle, ...drawn }: Drawn & { answer: FollowUp; open: boolean; onToggle: () => void }) {
+  const { colors } = drawn;
   const heading = HEADINGS[answer.kind](answer.about);
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
@@ -75,8 +113,8 @@ function Answer({ answer, open, onToggle, colors }: { answer: FollowUp; open: bo
       </Pressable>
       {open ? (
         <View style={styles.group}>
-          <Paragraphs body={answer.body} colors={colors} />
-          <Pairs pairs={answer.lines} colors={colors} />
+          <Paragraphs body={answer.body} {...drawn} />
+          <Pairs pairs={answer.lines} {...drawn} />
         </View>
       ) : null}
     </View>
@@ -94,11 +132,15 @@ interface ExplanationProps {
   busy: boolean;
   problem: string | null;
   onAsk: (kind: FollowKind, about?: string) => void;
+  /** Furigana, and the lines around that are spoken of. */
+  text: ExplainText;
+  onCopy: (text: string) => void;
   colors: ThemeColors;
 }
 
 /** The lesson about one line, what was asked about it since, and what can still be asked. Flat text, no boxes. */
-export function Explanation({ explanation, followUps, particles, asking, busy, problem, onAsk, colors }: ExplanationProps) {
+export function Explanation({ explanation, followUps, particles, asking, busy, problem, onAsk, text, onCopy, colors }: ExplanationProps) {
+  const drawn: Drawn = { ruby: text.ruby, onCopy, colors };
   const { body, compare, remember, unsure } = explanation;
   const model = MODELS.find((m) => m.id === explanation.model)?.name ?? explanation.model;
   const empty = body.length === 0 && compare.length === 0 && !remember;
@@ -148,27 +190,29 @@ export function Explanation({ explanation, followUps, particles, asking, busy, p
   const own = BUTTONS.find((kind) => kind === asking?.kind);
 
   return (
-    <View style={styles.all}>
+    <View style={[styles.all, !text.ready && styles.waiting]}>
+      {text.before ? <Around label="Line before" line={text.before} {...drawn} /> : null}
+      {text.after ? <Around label="Next line" line={text.after} {...drawn} /> : null}
       {empty ? <Text style={[styles.says, { color: colors.textSecondary }]}>No explanation returned.</Text> : null}
       {body.length > 0 ? (
         <View style={styles.group}>
-          <Paragraphs body={body} colors={colors} />
+          <Paragraphs body={body} {...drawn} />
         </View>
       ) : null}
       {compare.length > 0 ? (
         <View style={styles.group}>
           <Heading text="Notice the difference" colors={colors} />
-          <Pairs pairs={compare} colors={colors} />
+          <Pairs pairs={compare} {...drawn} />
         </View>
       ) : null}
       {remember ? (
         <View style={styles.group}>
           <Heading text="Remember" colors={colors} />
-          <Paragraphs body={[remember]} colors={colors} />
+          <Paragraphs body={[remember]} {...drawn} />
         </View>
       ) : null}
       {followUps.map((f) => (
-        <Answer key={idOf(f.kind, f.about)} answer={f} open={open.has(idOf(f.kind, f.about))} onToggle={() => toggle(idOf(f.kind, f.about))} colors={colors} />
+        <Answer key={idOf(f.kind, f.about)} answer={f} open={open.has(idOf(f.kind, f.about))} onToggle={() => toggle(idOf(f.kind, f.about))} {...drawn} />
       ))}
       {empty ? null : (
         <View style={styles.buttons}>
@@ -204,8 +248,16 @@ const styles = StyleSheet.create({
   all: {
     gap: Spacing.md,
   },
+  waiting: {
+    opacity: 0,
+  },
   group: {
     gap: Spacing.sm,
+  },
+  around: {
+    fontFamily: Fonts.kanji,
+    fontSize: Type.md,
+    lineHeight: 24,
   },
   heading: {
     ...TextStyles.sectionTitle,

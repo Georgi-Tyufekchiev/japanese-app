@@ -238,10 +238,12 @@ whole list, an empty one too. The tap on the phone is the only start without a c
 **AI explanations** (docs/ai-explanations.md; `services/explain.ts`, `services/explain/`, `services/db/explanations.ts`, `utils/explain*.ts`): on a tap
 or for songs the learner ticks, never by itself; ✦, never in grading, drills, grammar pages or evals. Every request, a follow-up too, goes through `request()`, which counts
 its highest cost before sending: no other caller of `send`, no automatic retry, no model without its price in `MODELS`, and the limit never
-moves to the `settings` table (a restore could raise it). The queue also stays under the amount the learner agreed to (`mostUsd`). Which model is
+moves to the `settings` table (a restore could raise it). The learner's wording of how to explain (`explainStyle.ts`) is a setting; the fixed rules and the JSON shape stay outside it, and the estimate builds the same prompt as the request. The queue also stays under the amount the learner agreed to (`mostUsd`). Which model is
 asked: `modelFor`. An explanation belongs to one song's line as written (`explainKey`). The key is in the keychain, read only by
 `withKey` in `send.ts`, in a header, over `expo/fetch` with redirects refused; a service's error text is never shown, kept or logged. Pinned by `aiKeyGuard.test.ts`,
 `explainModels.test.ts` and the two `expla*.integration.test.js`.
+
+**Liked and Saved lines** (docs/songs.md 19) are two libraries: the heart writes only `liked_lines` (device-local, in every backup, restores only add), an explanation asked by a tap only Saved lines.
 
 **Songs made again** (`loadReelSong`, `services/db/songImport.ts`): after a new dictionary or splitter each song's lines are made again when first asked
 for, one song at a time with a pause between (`inTurn`), one asked for again first. Never load many songs past this queue: it is what froze the app.

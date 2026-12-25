@@ -1,5 +1,5 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { Heart, Play, Shuffle } from 'lucide-react-native';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { Bookmark, Heart, Play, Shuffle } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -19,6 +19,7 @@ import { IconSize, PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/them
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getReelsSongOrder, setReelsSongOrder, type ReelsSongOrder } from '@/services/db/deviceState';
+import { countLikedLines } from '@/services/db/likedLines';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { getSavedLines } from '@/services/db/savedLines';
 import { loadReelSong } from '@/services/db/songImport';
@@ -79,6 +80,7 @@ export function ReelsHome() {
   const [error, setError] = useState<string | null>(null);
   const [albumsOpen, setAlbumsOpen] = useState(false);
   const [savedLines, setSavedLines] = useState(0);
+  const [likedLines, setLikedLines] = useState(0);
   const starter = useMemo(() => {
     try {
       return loadStarter();
@@ -127,10 +129,15 @@ export function ReelsHome() {
     };
   }, [refreshTranslated]);
   useFocusEffect(load);
-  // Read on each return: a line liked in Reels or the gap game counts at once.
+  // Read on each return: a line liked or saved in Reels or the gap game counts at once.
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      countLikedLines()
+        .then((count) => {
+          if (active) setLikedLines(count);
+        })
+        .catch(() => undefined);
       getSavedLines()
         .then((lines) => {
           if (active) setSavedLines(groupSavedLines(lines).length);
@@ -233,7 +240,12 @@ export function ReelsHome() {
         onPress={() => (single ? play(next) : router.push('/reels'))}
       />
       <Text style={[styles.facts, { color: colors.textSecondary }]}>{facts.join(' · ')}</Text>
-      {savedLines > 0 ? <ListRow icon={Heart} title="Saved lines" value={savedLines} onPress={() => router.push(routes.savedLines())} last /> : null}
+      {likedLines > 0 || savedLines > 0 ? (
+        <View>
+          {likedLines > 0 ? <ListRow icon={Heart} title="Liked" value={likedLines} onPress={() => router.push('/songs/liked' as Href)} last={savedLines === 0} /> : null}
+          {savedLines > 0 ? <ListRow icon={Bookmark} title="Saved lines" value={savedLines} onPress={() => router.push(routes.savedLines())} last /> : null}
+        </View>
+      ) : null}
     </View>
   );
 

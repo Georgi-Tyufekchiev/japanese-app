@@ -3,7 +3,10 @@ import { useMemo, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { LineExplain } from '@/components/explain/LineExplain';
+import { RubyNote } from '@/components/RubyNote';
 import { Fonts, IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
+import { segmentsOf } from '@/services/explainText';
+import { rubyLine } from '@/utils/explainText';
 import { lineBreakdown } from '@/utils/lineBreakdown';
 import type { SongPiece } from '@/utils/reelsFeed';
 
@@ -16,6 +19,9 @@ export interface TranslationCredit {
   label: string;
   url: string | null;
 }
+
+/** The line and its English stay above what scrolls, so large text must not let them fill the sheet. */
+const FIXED_MAX_SCALE = 1.3;
 
 interface BreakdownSheetProps {
   /** The card's line, as it is on the card. */
@@ -36,7 +42,7 @@ interface BreakdownSheetProps {
   explainEnglish: string | null;
   /** "Artist · Song". */
   songName: string | null;
-  /** Whether the line is in Saved lines (liked); null while that is read. */
+  /** Whether the line is liked; null while that is read. */
   liked: boolean | null;
   onLike: () => void;
   /** An explanation asked here has arrived. */
@@ -64,7 +70,7 @@ function NavButton({ label, Icon, onPress }: { label: string; Icon: LucideIcon; 
   );
 }
 
-/** The heart: the line is in Saved lines. Indigo, never vermilion, which is only a miss. */
+/** The heart: the line is liked. Indigo, never vermilion, which is only a miss. */
 function Like({ liked, onPress }: { liked: boolean | null; onPress: () => void }) {
   return (
     <Pressable
@@ -89,6 +95,7 @@ function Like({ liked, onPress }: { liked: boolean | null; onPress: () => void }
 export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion, explainEnglish, songName, liked, onLike, onExplained, title = 'Breakdown', closeLabel, nav, overlay }: BreakdownSheetProps) {
   const blocks = useMemo(() => lineBreakdown(pieces, glossFrom), [pieces, glossFrom]);
   const url = credit?.url;
+  const read = useMemo(() => rubyLine(text, segmentsOf(pieces)), [text, pieces]);
   return (
     <Sheet title={title} closeLabel={closeLabel} onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion} scrolls overlay={overlay}>
       {nav ? (
@@ -98,20 +105,20 @@ export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, 
           <NavButton label="Next line" Icon={ChevronRight} onPress={nav.onNext} />
         </View>
       ) : null}
+      <View style={styles.top}>
+        <RubyNote text={read} style={styles.line} readingColor={R.textSecondary} maxFontSizeMultiplier={FIXED_MAX_SCALE} />
+        <Pressable onPress={() => onCopy(text)} accessibilityRole="button" accessibilityLabel="Copy the line" style={({ pressed }) => [styles.copy, pressed && SHARED.pressed]}>
+          <Copy size={IconSize.md} color={R.textSecondary} />
+        </Pressable>
+      </View>
+      {translation ? (
+        <Text style={styles.translation} maxFontSizeMultiplier={FIXED_MAX_SCALE} selectable>
+          {machine ? <Text style={styles.machine}>✦ </Text> : null}
+          {translation}
+        </Text>
+      ) : null}
       {/* Each line from its own top, with nothing of the last one open. */}
       <ScrollView key={`${songName}\n${text}`} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Spacing.md + bottomInset }}>
-        <View style={styles.top}>
-          <Text style={styles.line}>{text}</Text>
-          <Pressable onPress={() => onCopy(text)} accessibilityRole="button" accessibilityLabel="Copy the line" style={({ pressed }) => [styles.copy, pressed && SHARED.pressed]}>
-            <Copy size={IconSize.md} color={R.textSecondary} />
-          </Pressable>
-        </View>
-        {translation ? (
-          <Text style={styles.translation} selectable>
-            {machine ? <Text style={styles.machine}>✦ </Text> : null}
-            {translation}
-          </Text>
-        ) : null}
         <LineExplain
           line={{ text, english: explainEnglish }}
           title={songName}

@@ -16,6 +16,7 @@ import { getPatternInSavedLines } from '@/services/db/grammar';
 import * as songs from '@/services/db/songs';
 import { setSongTranslation, type TranslationSource } from '@/services/db/songTranslations';
 import { askFollowUp, explainLine, useExplain } from '@/services/explain';
+import * as explainText from '@/services/explainText';
 import { createNodeDatabase, hasDictionary } from '@/services/db/__testSupport__/nodeDatabase';
 import { explainKey, MAX_QUESTION, type FollowKind, type FollowUp, type LineExplanation } from '@/utils/explain';
 import { GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
@@ -325,6 +326,24 @@ describeIfBuilt('saved lines on screen', () => {
       expect(textOf(later)).not.toContain('so が brings it in.');
       expect(explainLine).toHaveBeenCalledTimes(1);
       expect(asked()).not.toHaveBeenCalled();
+    });
+
+    it('reads the answer’s kanji, shows the line around it speaks of, and copies plain text', async () => {
+      const spy = jest.spyOn(explainText, 'lineContext').mockResolvedValue({
+        line: [],
+        before: [{ text: '海を見た', segments: [{ text: '海', reading: 'うみ' }, { text: 'を' }, { text: '見', reading: 'み' }, { text: 'た' }], english: 'I saw the sea' }],
+        after: [{ text: '風が来る', segments: [], english: null }],
+      });
+      keep(LINE.text, LINE.sourceTitle, { body: ['It goes on from 海を in the line before.'], compare: [], remember: '' });
+      const screen = await render(<SavedLineScreen />);
+      expect(textOf(screen)).toContain('Line before');
+      expect(textOf(screen)).toContain('I saw the sea');
+      expect(textOf(screen)).not.toContain('Next line');
+      expect(textOf(screen)).toContain('うみ');
+      const [paragraph] = all(screen, (n) => n.props.accessibilityLabel === 'It goes on from 海を in the line before.' && typeof n.props.onAccessibilityAction === 'function');
+      await act(async () => paragraph.props.onAccessibilityAction({ nativeEvent: { actionName: 'copy' } }));
+      expect(jest.requireMock('expo-clipboard').setStringAsync).toHaveBeenLastCalledWith('It goes on from 海を in the line before.');
+      spy.mockRestore();
     });
 
     /** Opens "Ask…" and gives its choices. */

@@ -4,7 +4,7 @@ import type { StoredCardKind } from '@/types/review';
 import type { ExplainPair, FollowKind, FollowUp, LineExplanation } from '@/utils/explain';
 import { isPracticeLogKind, type PracticeLogEntry } from '@/types/practice';
 import { isLessonNoteKind, type LessonNote } from '@/utils/lessonNotes';
-import { isSavedLineSource, type SavedLine } from '@/utils/savedLines';
+import { likedKey, isSavedLineSource, type SavedLine, type LikedLine } from '@/utils/savedLines';
 
 import { upgradeTombstoneKey } from './tombstones';
 
@@ -124,6 +124,8 @@ export interface BackupSnapshot {
    */
   explanations?: LineExplanation[];
   followUps?: FollowUp[];
+  /** Liked song lines, kept and added back as the AI's answers are. */
+  likedLines?: LikedLine[];
 }
 
 type JsonObject = Record<string, unknown>;
@@ -438,6 +440,7 @@ export function parseBackupData(parsed: unknown): BackupSnapshot {
     }),
     ...(root.explanations === undefined ? {} : { explanations: requireArray(root, 'explanations').flatMap(parseExplanation) }),
     ...(root.followUps === undefined ? {} : { followUps: requireArray(root, 'followUps').flatMap(parseFollowUp) }),
+    ...(root.likedLines === undefined ? {} : { likedLines: requireArray(root, 'likedLines').flatMap(parseLikedLine) }),
   };
 }
 
@@ -471,6 +474,25 @@ function parseFollowUp(value: unknown): FollowUp[] {
   const kind = FOLLOW_KINDS.find((k) => k === answer?.item.kind);
   if (!answer || !kind || typeof answer.item.about !== 'string') return [];
   return [{ ...answer.common, kind, about: answer.item.about, lines: pairsOf(answer.item.lines) }];
+}
+
+function parseLikedLine(value: unknown): LikedLine[] {
+  if (!isObject(value)) return [];
+  const { text, sourceKind, sourceRef, sourceTitle, startMs, endMs, likedAt } = value;
+  if (typeof text !== 'string' || !text || !isSavedLineSource(sourceKind) || typeof sourceRef !== 'string' || !sourceRef) return [];
+  if (typeof likedAt !== 'string' || Number.isNaN(Date.parse(likedAt))) return [];
+  return [
+    {
+      key: likedKey(sourceRef, text),
+      text,
+      sourceKind,
+      sourceRef,
+      sourceTitle: typeof sourceTitle === 'string' ? sourceTitle : '',
+      startMs: typeof startMs === 'number' ? startMs : null,
+      endMs: typeof endMs === 'number' ? endMs : null,
+      likedAt: normalizeTimestamp(likedAt),
+    },
+  ];
 }
 
 /** A kanji literal or a word id: exactly one must be present (v1-v2 only had literals). */

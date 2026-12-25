@@ -447,13 +447,43 @@ describeIfBuilt('explanations', () => {
     });
   });
 
+  describe('how the learner wants it explained', () => {
+    const style = () => require('../db/explainStyle');
+    const system = () => JSON.parse(posts().at(-1).body).system;
+    beforeEach(useClaude);
+
+    it('is sent with the next request, priced with it, and kept as null when it is the default', async () => {
+      const { DEFAULT_STYLE, MAX_STYLE } = require('../../utils/explain');
+      addSong(1, range(1, 3));
+      const before = (await service.prepareEstimate([1])).worstUsd;
+      expect(await style().getExplainStyle()).toBe(DEFAULT_STYLE);
+      expect(await service.explainLine(line(1), 'Invented')).toBeNull();
+      expect(JSON.stringify(system())).toContain('They help most.');
+
+      await style().setExplainStyle(' Say it like a pirate. ' + 'a'.repeat(MAX_STYLE));
+      expect((await style().getExplainStyle()).length).toBe(MAX_STYLE);
+      expect((await service.prepareEstimate([1])).worstUsd).toBeGreaterThan(before);
+      expect(await service.explainLine(line(2), 'Invented')).toBeNull();
+      expect(JSON.stringify(system())).toContain('Say it like a pirate.');
+      expect(await service.askFollowUp(line(2), 'Invented', 'simpler')).not.toBe('no-key');
+      expect(JSON.stringify(system())).toContain('Say it like a pirate.');
+
+      const stored = async () => (await mockDb.getFirstAsync("SELECT value FROM settings WHERE key = 'explain'")).value;
+      for (const same of [DEFAULT_STYLE, '  ', null]) {
+        await style().setExplainStyle(same);
+        expect(await stored()).toBe('{"style":null}');
+        expect(await style().getExplainStyle()).toBe(DEFAULT_STYLE);
+      }
+    });
+  });
+
   describe('songs', () => {
     it('asks in batches, one at a time, 5 seconds apart, a line in two songs for each', async () => {
       await useClaude();
       addSong(1, range(1, 30));
       addSong(2, range(28, 4));
       const estimate = await service.prepareEstimate([1, 2]);
-      expect(estimate).toMatchObject({ songs: 2, requests: 5 });
+      expect(estimate).toMatchObject({ songs: 2, lines: 34 });
       expect(estimate.worstUsd).toBeGreaterThan(0);
       await service.prepareSongs([1, 2], 10);
       await flush();
@@ -537,7 +567,8 @@ describeIfBuilt('explanations', () => {
       };
       await service.prepareSongs([1], estimate.worstUsd);
       await pass(60_000);
-      expect(posts()).toHaveLength(estimate.requests);
+      expect(estimate.lines).toBe(40);
+      expect(posts()).toHaveLength(5);
       expect(await rows()).toMatchObject([{ state: 'done', done: 40 }]);
     });
 

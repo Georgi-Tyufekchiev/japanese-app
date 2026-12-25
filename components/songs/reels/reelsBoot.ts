@@ -2,20 +2,23 @@ import { loadListed } from '@/components/songs/LoadState';
 import { getReelsCues, getReelsFurigana, getReelsTranslation, getSongSaveTo } from '@/services/db/deviceState';
 import { getGrammarSettings } from '@/services/db/grammarSettings';
 import { myWordIdsAmong } from '@/services/db/myWords';
+import { getLikedLines } from '@/services/db/likedLines';
 import { getCustomList } from '@/services/db/queries';
 import { getSongHints } from '@/services/db/songHints';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
-import { getGroupSeen, getRecentKeys, getWordQuiz, listSongs, type SaveDestination } from '@/services/db/songs';
+import { getGroupSeen, getRecentKeys, getWordQuiz, listSongs, type SaveDestination, type Song } from '@/services/db/songs';
 import { getWordCosts, withFittingGlosses } from '@/services/db/songGlosses';
 import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { correctStarterNames, loadStarter } from '@/services/songStarter';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { parseCues, type CueState } from '@/utils/reelsCues';
-import type { FeedSong, WordKnowledge } from '@/utils/reelsFeed';
+import type { FeedSong, LineCard, WordKnowledge } from '@/utils/reelsFeed';
 import { songPhrases } from '@/utils/reelsPhrases';
 import { startSession, type FeedSession } from '@/utils/reelsSession';
 import { startLineAt, startLineByIndex, startSessionOn } from '@/utils/reelsStart';
+import { savedLineIndex, songsOfSavedLine } from '@/utils/savedLineReels';
+import type { LikedLine } from '@/utils/savedLines';
 import { songArt } from '@/utils/songStarter';
 
 import type { TranslationCredit } from './BreakdownSheet';
@@ -31,6 +34,8 @@ export interface Boot {
   cues: CueState;
   furigana: boolean;
   session: FeedSession;
+  /** In the reels of the liked lines: all their cards, in the order they go round. */
+  liked?: readonly LineCard[];
   /** Each song's line translation (by the song's slug); songs without one are left out. */
   translations: ReadonlyMap<string, SongTranslation>;
   /** Each song's PC English by line (by slug), shown only (utils/songEnglish.ts): no question or phrase is made with it. */
@@ -121,11 +126,35 @@ const movingSlugs = (songs: readonly ReelSong[]): string[] => songs.filter((s) =
 
 const hasOtherSongs = async (songId: number): Promise<boolean> => (await listSongs()).some((s) => s.id !== songId);
 
+/** The line cards of the liked lines that can still be found, in the order given; a line is found as a saved one is. */
+function likedCards(liked: readonly LikedLine[], listed: readonly Song[], songs: readonly ReelSong[], phrases: readonly FeedSong[]): { likedKey: string; card: LineCard }[] {
+  return liked.flatMap((saved) => {
+    for (const { id } of songsOfSavedLine(saved, listed)) {
+      const n = songs.findIndex((s) => s.songId === id);
+      if (n < 0) continue;
+      const song = songs[n];
+      const own = phrases[n].lines;
+      const offset = song.videoId ? { baseMs: song.offsetMs ?? 0, marks: song.offsetMarks ?? [] } : null;
+      const i = savedLineIndex(saved, song.lines, own, offset);
+      const line = i === null ? null : startLineByIndex(own, i);
+      if (line) return [{ likedKey: saved.key, card: { type: 'line' as const, slug: song.slug, line, key: `${song.slug}:${line.firstIndex ?? line.i}` } }];
+    }
+    return [];
+  });
+}
+
 /** The songs (one, or all of them mixed), what the learner knows of their words, and the first cards. Throws when they cannot be read. */
-export async function loadBoot(songId: number | undefined, at?: number, line?: number): Promise<Loaded> {
+export async function loadBoot(songId: number | undefined, at?: number, line?: number, ofLiked?: { from?: string }): Promise<Loaded> {
   await correctStarterNames();
   let songs: ReelSong[];
-  if (songId !== undefined) {
+  let liked: LikedLine[] = [];
+  let listed: Song[] = [];
+  if (ofLiked) {
+    [liked, listed] = await Promise.all([getLikedLines(), listSongs()]);
+    const wanted = new Set(liked.flatMap((l) => songsOfSavedLine(l, listed).map((s) => s.id)));
+    songs = await loadListed(listed.filter((s) => wanted.has(s.id)));
+    if (songs.length === 0) return { status: 'noLines', others: listed.length > 0 };
+  } else if (songId !== undefined) {
     const one = await loadReelSong(songId);
     if (!one) return { status: (await hasOtherSongs(songId)) ? 'gone' : 'none' };
     songs = [one];
@@ -169,6 +198,13 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
   // The line number first (the saved time needs an offset that may only be known once the video plays), then the time.
   const start = !opened ? null : ((line !== undefined ? startLineByIndex(own, line) : null) ?? (at !== undefined ? startLineAt(own, at, opened.videoId ? { baseMs: opened.offsetMs ?? 0, marks: opened.offsetMarks ?? [] } : null) : null));
   if (opened && start) session = startSessionOn(session, opened.slug, start);
-  if (session.cards.length === 0) return { status: 'noLines', others: songId !== undefined && (await hasOtherSongs(songId)) };
-  return { status: 'ready', boot: { songs, phrases, knowledge, cues, furigana, session, translations, hints, showTranslation, lesson, saveTo } };
+  let round: LineCard[] | undefined;
+  if (ofLiked) {
+    const found = likedCards(liked, listed, songs, phrases);
+    round = found.map((f) => f.card);
+    const first = Math.max(0, found.findIndex((f) => f.likedKey === ofLiked.from));
+    session = { ...session, cards: round.slice(first) };
+  }
+  if (session.cards.length === 0) return { status: 'noLines', others: ofLiked ? true : songId !== undefined && (await hasOtherSongs(songId)) };
+  return { status: 'ready', boot: { songs, phrases, knowledge, cues, furigana, session, liked: round, translations, hints, showTranslation, lesson, saveTo } };
 }

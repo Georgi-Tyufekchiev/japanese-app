@@ -14,6 +14,8 @@ export interface ReelsScreenProps {
   at?: number;
   /** With `songId`: the song line (`SongLine.i`) to start on; tried before `at`. */
   line?: number;
+  /** The liked lines, going round, instead of the songs' reels; `from` is the key of the one to start on. */
+  liked?: { from?: string };
   /** False while another screen is over this one: the video pauses. */
   focused: boolean;
   /** Back to Songs. */
@@ -36,12 +38,14 @@ export function ReelsScreen(props: ReelsScreenProps) {
   );
 }
 
-function Reels({ songId, at, line, focused, onBack, onOpenPattern, onAddSongs, onPlayAll }: ReelsScreenProps) {
+function Reels({ songId, at, line, liked, focused, onBack, onOpenPattern, onAddSongs, onPlayAll }: ReelsScreenProps) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const ofLiked = !!liked;
+  const from = liked?.from;
   useEffect(() => {
     let alive = true;
-    loadBoot(songId, at, line)
+    loadBoot(songId, at, line, ofLiked ? { from } : undefined)
       .then((result) => {
         if (alive) setLoaded(result);
       })
@@ -51,7 +55,7 @@ function Reels({ songId, at, line, focused, onBack, onOpenPattern, onAddSongs, o
     return () => {
       alive = false;
     };
-  }, [songId, at, line, attempt]);
+  }, [songId, at, line, ofLiked, from, attempt]);
 
   if (loaded.status === 'ready') return <ReelsPlayer boot={loaded.boot} focused={focused} onBack={onBack} onOpenPattern={onOpenPattern} />;
 
@@ -67,7 +71,7 @@ function Reels({ songId, at, line, focused, onBack, onOpenPattern, onAddSongs, o
     none: { message: 'No songs yet', action: add },
     gone: { message: 'This song is no longer here', action: playAll },
     noLines: {
-      message: songId === undefined ? 'No lines to study in your songs' : 'No lines to study in this song',
+      message: ofLiked ? 'No liked lines here' : songId === undefined ? 'No lines to study in your songs' : 'No lines to study in this song',
       action: loaded.status === 'noLines' && loaded.others ? playAll : add,
     },
   }[loaded.status];

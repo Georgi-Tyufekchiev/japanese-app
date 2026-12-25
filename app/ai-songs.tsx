@@ -83,12 +83,12 @@ export default function AiSongsScreen() {
     try {
       const estimate = await prepareEstimate(ids);
       // Nothing to send: the songs are only marked as ready.
-      if (estimate.requests === 0) {
+      if (estimate.lines === 0) {
         start(0);
         return;
       }
       const { usage, settings: now } = useExplain.getState();
-      const about = `About ${estimate.requests} ${estimate.requests === 1 ? 'request' : 'requests'}`;
+      const about = `${estimate.lines} ${estimate.lines === 1 ? 'line' : 'lines'}`;
       const left = Math.max(0, now.monthlyLimitUsd - usage.monthUsd);
       const message =
         `${about}, at most ${usdUp(estimate.worstUsd)} with ${model.name}. ${usdDown(left)} is left this month.` +

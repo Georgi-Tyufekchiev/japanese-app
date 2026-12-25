@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Explanation } from '@/components/explain/Explanation';
 import { PhraseRows } from '@/components/explain/PhraseRows';
+import { useExplainText } from '@/components/explain/useExplainText';
 import { useLineExplain } from '@/components/explain/useLineExplain';
 import { FilledButton } from '@/components/FilledButton';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -44,6 +45,7 @@ export function LineExplain({ line, title, blocks, colors: own, lead, onGrammar,
   const sent = { ...line, blocks };
   const { explanation, canAsk, working, problem, explain, more, followUps, asked, followProblem, follow, tab, setTab } = useLineExplain(sent, title, { onNoKey, onExplained });
   const particles = useMemo(() => [...new Set(blocks.flatMap((b) => b.tags.map((t) => t.text)).filter(isParticle))], [blocks]);
+  const text = useExplainText(line.text, title, blocks, explanation, followUps);
   const rows = <PhraseRows blocks={blocks} colors={colors} onGrammar={onGrammar} onCopy={onCopy} />;
 
   return (
@@ -72,7 +74,7 @@ export function LineExplain({ line, title, blocks, colors: own, lead, onGrammar,
       {explanation ? <SegmentedControl segments={TABS} selected={tab} onSelect={setTab} accessibilityLabel="About this line" colors={colors} style={styles.under} /> : null}
       <View style={styles.under}>
         {explanation && tab === 'explanation' ? (
-          <Explanation explanation={explanation} followUps={followUps} particles={particles} asking={asked} busy={working} problem={followProblem} onAsk={follow} colors={colors} />
+          <Explanation explanation={explanation} followUps={followUps} particles={particles} asking={asked} busy={working} problem={followProblem} onAsk={follow} text={text} onCopy={onCopy} colors={colors} />
         ) : (
           rows
         )}

@@ -64,6 +64,7 @@ jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({ getReelsSongOrder: jest.fn(), setReelsSongOrder: jest.fn() }));
 jest.mock('@/services/db/savedLines', () => ({ getSavedLines: jest.fn() }));
+jest.mock('@/services/db/likedLines', () => ({ countLikedLines: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), songsWithGaps: jest.fn(() => Promise.resolve(new Set())), getSongTranslation: jest.fn() }));
 jest.mock('@/services/db/songHints', () => ({ songsWithHints: jest.fn(() => Promise.resolve(new Set())), getSongHints: jest.fn(() => Promise.resolve(null)) }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
@@ -78,6 +79,7 @@ const states = jest.requireMock('@/services/db/wordStates') as { getWordKnowledg
 const device = jest.requireMock('@/services/db/deviceState') as Record<'getReelsSongOrder' | 'setReelsSongOrder', jest.Mock>;
 const stored = jest.requireMock('@/services/db/songTranslations') as Record<'songsWithTranslation' | 'songsWithMachineTranslation', jest.Mock>;
 const savedLines = jest.requireMock('@/services/db/savedLines') as { getSavedLines: jest.Mock };
+const likedLines = jest.requireMock('@/services/db/likedLines') as { countLikedLines: jest.Mock };
 const batch = jest.requireMock('@/services/songBatch') as { findTranslations: jest.Mock; addSongs: jest.Mock };
 const starterModule = jest.requireMock('@/services/songStarter') as { loadStarter: jest.Mock };
 
@@ -167,6 +169,7 @@ beforeEach(() => {
   batch.findTranslations.mockReset();
   batch.addSongs.mockReset();
   savedLines.getSavedLines.mockReset().mockResolvedValue([]);
+  likedLines.countLikedLines.mockReset().mockResolvedValue(0);
   starterModule.loadStarter.mockReset().mockReturnValue(starter);
 });
 
@@ -196,6 +199,14 @@ describe('Songs tab', () => {
     await settle();
     await press(root, 'Saved lines, 2');
     expect(mockPush).toHaveBeenLastCalledWith('/over/saved-lines');
+  });
+
+  it('Reels: Liked is a row of its own, shown once a line is liked', async () => {
+    likedLines.countLikedLines.mockResolvedValue(3);
+    const root = await mount();
+    expect(texts(root)).not.toContain('Saved lines');
+    await press(root, 'Liked, 3');
+    expect(mockPush).toHaveBeenLastCalledWith('/songs/liked');
   });
 
   it('Reels: Mix all songs with the facts, and each song as a row', async () => {

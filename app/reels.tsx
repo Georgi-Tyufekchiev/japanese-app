@@ -12,10 +12,11 @@ const wholeParam = (value: string | undefined): number | undefined => {
 
 /**
  * Lyric reels (docs/songs.md 11): full screen, over the tabs. `songId` plays that song only, starting on line `line`
- * (`SongLine.i`) or else on the saved line at `at` ms; without `songId` all songs are mixed.
+ * (`SongLine.i`) or else on the saved line at `at` ms; without `songId` all songs are mixed. `liked=1` plays the liked
+ * lines instead, from the one with the key `from`.
  */
 export default function ReelsRoute() {
-  const { songId, at, line } = useLocalSearchParams<{ songId?: string; at?: string; line?: string }>();
+  const { songId, at, line, liked, from } = useLocalSearchParams<{ songId?: string; at?: string; line?: string; liked?: string; from?: string }>();
   const router = useRouter();
   const routes = useStackRoutes();
   const focused = useIsFocused();
@@ -26,6 +27,7 @@ export default function ReelsRoute() {
       songId={id !== undefined && id > 0 ? id : undefined}
       at={wholeParam(at)}
       line={wholeParam(line)}
+      liked={liked === '1' ? { from } : undefined}
       focused={focused}
       onBack={back}
       onAddSongs={() => {

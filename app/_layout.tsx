@@ -134,6 +134,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" options={{ ...pageHeader, title: 'Settings' }} />
           <Stack.Screen name="ai-help" options={{ ...pageHeader, title: 'AI help' }} />
+          <Stack.Screen name="ai-style" options={{ ...pageHeader, title: 'How it explains' }} />
           <Stack.Screen name="ai-songs" options={{ ...pageHeader, title: 'Prepare songs' }} />
           <Stack.Screen name="problem-log" options={{ ...pageHeader, title: 'Problem log' }} />
           <Stack.Screen name="reels" options={{ headerShown: false, contentStyle: { backgroundColor: Colors.dark.background } }} />

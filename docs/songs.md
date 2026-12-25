@@ -946,15 +946,19 @@ song's row in the Library then say how far it is, and the English comes in by it
   Other lyrics, no usable English or a Stop end it, until **Try again**.
 - **The one start without a click on the PC**: the tap on the phone. `noAutoStart.test.ts` names it and allows no other.
 
-## 19. Explain, and Like (25 Dec 2026)
+## 19. Explain, and Liked (25 Dec 2026)
 
 The learner, on the first version: "Long scroll, much information … simpler, not overlap, intuitive".
 
 - **One breakdown** in Reels, the gap game's pause and a saved line's page: the phrase rows of 11.10, and, once asked for, the AI's
   explanation behind a switch, never both at once (ai-explanations.md 1). The saved
   line's page lost its lists of words, grammar, structure and notes, which said the same things again.
-- **Like** (♥, indigo; the rail, the sheet, the gap game's foot; `components/songs/useLineLike.ts`) = the line is in Saved lines, with its moment in the
-  video (`saveSongLine`, `word_id` null). There is no second library. A line explained by a tap is kept the same way.
+- **Like** (♥, indigo; the rail, the sheet, the gap game's foot; `components/songs/useLineLike.ts`) puts the line in **Liked** (Songs → Reels), a library of
+  its own for lines the learner simply loves, explained or not. The page (`app/(tabs)/songs/liked.tsx`) lists them, newest first; **Play** or a tap
+  plays them as reels (`/reels?liked=1`): only those lines, no questions, round and round. Taken back with the same heart.
+- **Saved lines** (bookmark icon) is for study: a line explained by a tap goes there (`useLineKeep.ts`; Undo in the toast) and is not liked by it, and a
+  Like doesn't put a line there. Lines liked before the two were parted stay in Saved lines.
+- `liked_lines` (`services/db/likedLines.ts`) is made on demand and in no sync, like the songs; every backup has it, and a restore only adds.
 - **Asked first:** finding or replacing a stored translation, the PC again, the AI again.
 
 **Prepare songs** explains the songs the learner ticks. All of it, the spending limit and the key:

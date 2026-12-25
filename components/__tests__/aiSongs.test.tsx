@@ -19,7 +19,7 @@ jest.mock('@/services/explain', () => {
   return {
     useExplain: create(() => ({})),
     loadExplain: jest.fn(async () => undefined),
-    prepareEstimate: jest.fn(async () => ({ songs: 2, requests: 3, worstUsd: 0.415 })),
+    prepareEstimate: jest.fn(async () => ({ songs: 2, lines: 14, worstUsd: 0.415 })),
     prepareSongs: jest.fn(async () => undefined),
     pausePreparing: jest.fn(async () => undefined),
     continuePreparing: jest.fn(async () => undefined),
@@ -70,7 +70,7 @@ it('estimates before preparing, and sends nothing on Cancel', async () => {
   expect(button('Invented 1').props.accessibilityState.checked).toBe(true);
   expect(service.prepareEstimate).not.toHaveBeenCalled();
   await press('Prepare 2 songs');
-  expect(alert).toHaveBeenCalledWith('Prepare 2 songs?', 'About 3 requests, at most $0.42 with Claude Haiku. $0.80 is left this month.', expect.anything());
+  expect(alert).toHaveBeenCalledWith('Prepare 2 songs?', '14 lines, at most $0.42 with Claude Haiku. $0.80 is left this month.', expect.anything());
   await answer('Cancel');
   expect(service.prepareSongs).not.toHaveBeenCalled();
   await answer('Prepare');
@@ -78,10 +78,11 @@ it('estimates before preparing, and sends nothing on Cancel', async () => {
 });
 
 it('says when it would stop at the limit', async () => {
-  service.prepareEstimate.mockResolvedValueOnce({ songs: 1, requests: 1, worstUsd: 2 });
+  service.prepareEstimate.mockResolvedValueOnce({ songs: 1, lines: 1, worstUsd: 2 });
   await press('Invented 1');
   await press('Prepare 1 song');
   expect(alert.mock.calls[0][1]).toContain('It stops at your limit.');
+  expect(alert.mock.calls[0][1]).toContain('1 line, at most');
 });
 
 it('shows Stop while it runs, and Continue with the problem once paused', async () => {

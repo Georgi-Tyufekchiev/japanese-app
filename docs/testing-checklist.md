@@ -288,14 +288,18 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] The answers themselves: do they say why the line is said that way, and not only what each particle is? Is a line whose sentence runs over
       from the line before understood? ⋯ → Ask again names the model it goes to: is Claude better on difficult lines?
 - [ ] **The limit**: set $1.00, choose Claude Opus for Prepare songs, pick many songs, Prepare: it stops at the limit by itself and says so, and Explain refuses too.
-- [ ] **Prepare songs**: pick 2, Prepare: the question says the most it can cost. Stop, Continue: it asks again with a new amount; close and open the app: it waits for Continue.
+- [ ] **Prepare songs**: pick 2, Prepare: the question says how many lines and the most it can cost. Stop, Continue: it asks again with a new amount; close and open the app: it waits for Continue.
 - [ ] ⋯ → Open ChatGPT, Open Claude: the question is there. Does the app or the site open?
 - [ ] **Asking further**: More simply, Another example, Ask… → Why に? and My own question (the box opens over the sheet). Each answer appears where the buttons were;
       close and open the line: the answers are there, folded, also in flight mode, and This month doesn't grow.
 - [ ] **Explanations in a backup**: after explaining a line and asking one follow-up, save a backup. Restore an older one: the explanation and the answer are still there.
 - [ ] **Breakdown**: the sheet is about one screen long. The five buttons at the side fit (no Words), also over a line with a cover.
-- [ ] **Like** in Reels and the gap game: the heart fills, the line is in Saved lines (Songs → Reels or Words) with its English; again, or Undo, takes it back.
-      Explaining a line puts it there too, under Explained. Its page: Open in Reels plays that moment; light and dark both look right.
+- [ ] **Like** in Reels and the gap game: the heart fills and the line is in Songs → Reels → **Liked**, not in Saved lines; the heart again takes it back. Liked → Play
+      goes through those lines only, and round again; a tap on a line starts there.
+- [ ] Explaining a line puts it in **Saved lines**, under Explained, and leaves its heart empty. Its page: Open in Reels plays that moment; light and dark both look right.
+- [ ] **Reading an explanation**: the readings over its kanji are right and the text looks calm, also at large text. When it speaks of the line before or after, that line is
+      shown above it, and never one it doesn't speak of. In the Breakdown sheet the line stays at the top, whole, while the rest scrolls.
+- [ ] **AI help → How it explains**: change the text, Save, Ask again on a line: the answer follows it. The keyboard doesn't cover the text or Save. Use the default brings it back.
 - [ ] **Gap game**: no line is hidden any more; every gap shows its four choices from the line's start. Build the line and Line meaning are still there.
 - [ ] **Gap game → Pause**: the newest answered line, ‹ › through the earlier ones, never one not answered yet. Resume goes on at the same place: after an answer, while
       the word card shows, in the middle of a Replay, and after the phone was locked meanwhile.

@@ -177,6 +177,7 @@ const SCREEN_NAMES: Record<string, string> = {
   '/stats': 'Stats',
   '/settings': 'Settings',
   '/ai-help': 'AI help',
+  '/ai-style': 'How it explains',
   '/ai-songs': 'Prepare songs',
   '/problem-log': 'Problem log',
   '/session': 'Review session',

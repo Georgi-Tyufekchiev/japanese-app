@@ -65,7 +65,9 @@ jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), set
 jest.mock('@/services/db/queries', () => ({ getCustomList: jest.fn(async () => null), getCustomLists: jest.fn(async () => []), createCustomList: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 jest.mock('@/services/db/songHints', () => ({ getSongHints: jest.fn() }));
+jest.mock('@/services/db/likedLines', () => ({ isLiked: jest.fn(), likeLine: jest.fn(), unlikeLine: jest.fn(), getLikedLines: jest.fn() }));
 
+const liked = jest.requireMock('@/services/db/likedLines') as Record<'isLiked' | 'likeLine' | 'unlikeLine' | 'getLikedLines', jest.Mock>;
 const explain = jest.requireMock('@/services/explain') as { explainLine: jest.Mock };
 const Haptics = jest.requireMock('expo-haptics') as { impactAsync: jest.Mock; notificationAsync: jest.Mock };
 const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
@@ -217,6 +219,10 @@ beforeEach(() => {
   songs.getSongLineKey.mockResolvedValue(null);
   songs.saveSongLine.mockResolvedValue({ key: 'youtube:v:0:line:aa', created: true });
   songs.removeSongLine.mockResolvedValue(undefined);
+  liked.isLiked.mockReset().mockResolvedValue(false);
+  liked.likeLine.mockReset().mockResolvedValue(undefined);
+  liked.unlikeLine.mockReset().mockResolvedValue(undefined);
+  liked.getLikedLines.mockReset().mockResolvedValue([]);
   explain.explainLine.mockClear();
   mockPush.mockClear();
   deviceState.getReelsFurigana.mockResolvedValue(true);
@@ -2537,26 +2543,70 @@ describe('Reels Breakdown: Explain and Like', () => {
     expect(said(root)).not.toContain('Added to Saved lines');
   });
 
-  it('Like saves the line, and Liked or the toast takes it back', async () => {
+  it('Like keeps the line among the liked ones only, and Liked takes it back', async () => {
     const root = await openBreakdown();
     await sheetPress(root, 'Like line');
-    expect(songs.saveSongLine).toHaveBeenCalledWith(expect.objectContaining({ songId: 1, lineText: lines[0].text }));
-    expect(said(root)).toContain('Added to Saved lines');
-    await press(root, 'Undo');
-    expect(songs.removeSongLine).toHaveBeenCalledWith('youtube:v:0:line:aa');
-    await sheetPress(root, 'Like line');
+    expect(liked.likeLine).toHaveBeenCalledWith(expect.objectContaining({ songId: 1, lineText: lines[0].text }));
+    expect(songs.saveSongLine).not.toHaveBeenCalled();
+    expect(said(root)).toContain('Liked');
+    expect(texts(root)).not.toContain('Undo');
     await sheetPress(root, 'Liked, tap to take back');
-    expect(songs.removeSongLine).toHaveBeenCalledTimes(2);
+    expect(liked.unlikeLine).toHaveBeenCalledWith(1, lines[0].text);
     expect(said(root)).toContain('Taken back');
   });
 
-  it('the heart is on the card too, and a line saved earlier shows it filled', async () => {
-    songs.getSongLineKey.mockResolvedValue('youtube:v:5:line:aa');
+  it('an explained line is not liked', async () => {
+    explain.explainLine.mockResolvedValueOnce(null);
+    const root = await openBreakdown();
+    await press(root, 'Explain');
+    await flush();
+    expect(liked.likeLine).not.toHaveBeenCalled();
+    expect(hasButton(root, 'Like line')).toBe(true);
+  });
+
+  it('the heart is on the card too, and a line liked earlier shows it filled', async () => {
+    liked.isLiked.mockResolvedValue(true);
     const root = await mount();
     expect(hasButton(root, 'Liked, tap to take back')).toBe(true);
-    expect(songs.saveSongLine).not.toHaveBeenCalled();
     await press(root, 'Liked, tap to take back');
-    expect(songs.removeSongLine).toHaveBeenCalledWith('youtube:v:5:line:aa');
+    expect(liked.unlikeLine).toHaveBeenCalledWith(1, lines[0].text);
     expect(hasButton(root, 'Like line')).toBe(true);
+  });
+});
+
+describe('Reels of the liked lines', () => {
+  const likedLine = (n: number) => ({
+    key: `k${n}`,
+    // the feed joins そら and つき into one phrase
+    text: n === 0 ? lines[0].text : `${lines[1].text} ${lines[2].text}`,
+    sourceKind: 'youtube' as const,
+    sourceRef: VIDEO,
+    sourceTitle: 'Invented · Night',
+    startMs: lines[n].tMs,
+    endMs: null,
+    likedAt: '2026-12-25T00:00:00.000Z',
+  });
+  const boot = async (from?: string) => {
+    const loaded = await loadBoot(undefined, undefined, undefined, { from });
+    if (loaded.status !== 'ready') throw new Error(loaded.status);
+    return loaded.boot;
+  };
+
+  beforeEach(() => {
+    songs.listSongs.mockResolvedValue([{ id: 1, videoId: VIDEO, lrclibId: 9 }]);
+  });
+
+  it('are plain line cards in the order given, from the one asked for, going round all of them', async () => {
+    liked.getLikedLines.mockResolvedValue([likedLine(2), likedLine(0)]);
+    const all = await boot();
+    expect(all.session.cards.map((c) => [c.type, c.line.text])).toEqual([['line', 'そら つき'], ['line', lines[0].text]]);
+    const later = await boot('k0');
+    expect(later.session.cards.map((c) => c.line.text)).toEqual([lines[0].text]);
+    expect(later.liked?.map((c) => c.line.text)).toEqual(['そら つき', lines[0].text]);
+  });
+
+  it('with none that can be found, says so', async () => {
+    liked.getLikedLines.mockResolvedValue([{ ...likedLine(0), sourceRef: 'another-one' }]);
+    expect(await loadBoot(undefined, undefined, undefined, {})).toEqual({ status: 'noLines', others: true });
   });
 });

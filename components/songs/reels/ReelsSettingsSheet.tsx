@@ -17,7 +17,8 @@ interface ReelsSettingsSheetProps {
   furigana: boolean;
   onFurigana: (on: boolean) => void;
   questions: boolean;
-  onQuestions: (on: boolean) => void;
+  /** Left out where there are no questions to switch. */
+  onQuestions?: (on: boolean) => void;
   /** The offset in use ("+1.5 s"). */
   timing: string;
   onTiming: () => void;
@@ -47,7 +48,7 @@ export function ReelsSettingsSheet({ sound, onSound, furigana, onFurigana, quest
     <Sheet title="Settings" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion}>
       <SwitchRow label="Sound" value={sound} onChange={onSound} />
       <SwitchRow label="Furigana" value={furigana} onChange={onFurigana} />
-      <SwitchRow label="Questions" value={questions} onChange={onQuestions} />
+      {onQuestions ? <SwitchRow label="Questions" value={questions} onChange={onQuestions} /> : null}
       <ListRow title="Timing" value={timing} onPress={onTiming} accessibilityLabel={`Timing, ${timing}`} />
       <ListRow
         title="Underlines"

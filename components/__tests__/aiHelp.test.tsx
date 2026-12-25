@@ -1,9 +1,11 @@
 // AI help: the typed key stays in the field and goes at save, close and background.
 import { act } from 'react';
-import { AppState, type AppStateStatus } from 'react-native';
+import { Alert, AppState, type AppStateStatus } from 'react-native';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import AiHelpScreen from '@/app/ai-help';
+import AiStyleScreen from '@/app/ai-style';
+import { DEFAULT_STYLE } from '@/utils/explain';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_, name) => (name === '__esModule' ? true : String(name)) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
@@ -11,8 +13,9 @@ jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn(), notificationAsync:
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react') as typeof import('react');
-  return { useRouter: () => ({ push: jest.fn() }), useFocusEffect: (callback: () => void) => useEffect(callback, [callback]) };
+  return { useRouter: () => ({ push: jest.fn(), back: jest.fn() }), usePreventRemove: () => () => undefined, useFocusEffect: (callback: () => void) => useEffect(callback, [callback]) };
 });
+jest.mock('@/services/db/explainStyle', () => ({ getExplainStyle: jest.fn(), setExplainStyle: jest.fn(async () => undefined) }));
 jest.mock('@/components/BottomSheet', () => {
   const { View } = jest.requireActual('react-native') as typeof import('react-native');
   return { BottomSheet: ({ visible, children }: { visible: boolean; children: React.ReactNode }) => (visible ? <View>{children}</View> : null) };
@@ -34,6 +37,7 @@ const service = jest.requireMock('@/services/explain') as {
   saveAiKey: jest.Mock;
   setAiSettings: jest.Mock;
 };
+const styles = jest.requireMock('@/services/db/explainStyle') as { getExplainStyle: jest.Mock; setExplainStyle: jest.Mock };
 const clipboard = jest.requireMock('expo-clipboard') as { setStringAsync: jest.Mock };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,6 +63,7 @@ const state = (over: object = {}) => ({
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  styles.getExplainStyle.mockResolvedValue(DEFAULT_STYLE);
   service.useExplain.setState(state());
   root = createRoot();
   await act(async () => root.render(<AiHelpScreen />));
@@ -143,4 +148,30 @@ it('has no key field in a build that cannot keep one', async () => {
   expect(screen()).toContain('Needs a newer build of the app');
   expect(button('Claude')).toBeUndefined();
   expect(field()).toBeUndefined();
+});
+
+it('saves the learner’s wording of how to explain, and goes back to the default only when asked', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await act(async () => root.render(<AiStyleScreen />));
+  expect(field().props.value).toBe(DEFAULT_STYLE);
+  expect(button('Save').props.accessibilityState.disabled).toBe(true);
+  expect(button('Use the default')).toBeUndefined();
+
+  await type(' ');
+  expect(button('Save').props.accessibilityState.disabled).toBe(true);
+  await type('Very short.');
+  await press('Save');
+  expect(styles.setExplainStyle).toHaveBeenCalledWith('Very short.');
+
+  await press('Use the default');
+  expect(styles.setExplainStyle).toHaveBeenCalledTimes(1);
+  await act(async () => alert.mock.calls.at(-1)?.[2]?.find((b) => b.text === 'Use the default')?.onPress?.());
+  expect(styles.setExplainStyle).toHaveBeenLastCalledWith(null);
+  expect(field().props.value).toBe(DEFAULT_STYLE);
+  alert.mockRestore();
+});
+
+it('says whose wording is used', async () => {
+  await act(async () => service.useExplain.setState(state({ keys: { claude: true, openai: false } })));
+  expect(screen()).toContain('How it explainsDefault');
 });

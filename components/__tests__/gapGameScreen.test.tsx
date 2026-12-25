@@ -51,6 +51,7 @@ jest.mock('@/services/db/songs', () => ({
   removeSongLine: jest.fn(),
   songListName: (song: { artist: string; title: string }) => `${song.artist} · ${song.title}`,
 }));
+jest.mock('@/services/db/likedLines', () => ({ isLiked: jest.fn(async () => false), likeLine: jest.fn(async () => undefined), unlikeLine: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/practiceLog', () => ({ recordSongAnswer: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
@@ -674,16 +675,17 @@ describe('Gap game Like and Pause', () => {
     return root;
   };
 
-  it('Like keeps the line in play, with Undo, and takes it back', async () => {
+  it('Like keeps the line among the liked ones, and takes it back', async () => {
+    const liked = jest.requireMock('@/services/db/likedLines') as Record<'likeLine' | 'unlikeLine', jest.Mock>;
     const root = await textRound();
     await press(root, 'Like line');
     await wait(20);
-    expect(songsDb.saveSongLine).toHaveBeenCalledWith(expect.objectContaining({ songId: 1, lineText: lines[0].text }));
-    expect(texts(root)).toContain('Added to Saved lines');
-    expect(find(root, 'Liked, tap to take back')).toHaveLength(1);
-    await press(root, 'Undo');
+    expect(liked.likeLine).toHaveBeenCalledWith(expect.objectContaining({ songId: 1, lineText: lines[0].text }));
+    expect(songsDb.saveSongLine).not.toHaveBeenCalled();
+    expect(texts(root)).toContain('Liked');
+    await press(root, 'Liked, tap to take back');
     await wait(20);
-    expect(songsDb.removeSongLine).toHaveBeenCalledWith(`line:${lines[0].text}`);
+    expect(liked.unlikeLine).toHaveBeenCalledWith(1, lines[0].text);
     expect(find(root, 'Like line')).toHaveLength(1);
   });
 

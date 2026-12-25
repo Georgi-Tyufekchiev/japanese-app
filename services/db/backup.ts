@@ -12,6 +12,7 @@ import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
 import { setLastBackupAt } from './deviceState';
 import { addPaidAnswersIn, allPaidAnswers } from './explanations';
+import { addLikedLinesIn, getLikedLines } from './likedLines';
 import { rebuildFlashcardMemory, replayFlashcardsAfterSync } from './flashcards';
 import { MARK_MEMORIES_TO_REPLAY_SQL } from './memoryReplay';
 import { addListWordsToMyWordsIn } from './myWords';
@@ -45,9 +46,9 @@ export interface ImportResult {
 // Export
 // ---------------------------------------------------------------------------
 
-/** What a backup file or a safety copy holds: the user data, and the AI's answers, which no sync carries. */
+/** What a backup file or a safety copy holds: the user data, and what no sync carries (the AI's answers, liked lines). */
 export async function createBackup(): Promise<BackupSnapshot> {
-  return { ...(await createUserDataSnapshot()), ...(await allPaidAnswers()) };
+  return { ...(await createUserDataSnapshot()), ...(await allPaidAnswers()), likedLines: await getLikedLines() };
 }
 
 /** Reads all user data. Kanji ids are code points, so literals are derived without touching the dictionary. */
@@ -495,7 +496,10 @@ export async function importUserDataSnapshot(
     // hasn't run the backfill yet) has them only in their lists. One the learner took out stays out (its tombstone).
     await addListWordsToMyWordsIn(txn);
     // Added to what is here, never in its place. A merge adds them itself (`mergeAndApplyWithLocal`).
-    if (!fromSync) await addPaidAnswersIn(txn, snapshot);
+    if (!fromSync) {
+      await addPaidAnswersIn(txn, snapshot);
+      await addLikedLinesIn(txn, snapshot.likedLines);
+    }
   });
 
   result.unknownLiterals = [...unknownLiterals];

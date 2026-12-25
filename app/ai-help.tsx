@@ -14,8 +14,9 @@ import { Section } from '@/components/Section';
 import { TextField } from '@/components/TextField';
 import { IconSize, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { getExplainStyle } from '@/services/db/explainStyle';
 import { LIMIT_CHOICES, loadExplain, removeAiKey, saveAiKey, setAiSettings, useExplain } from '@/services/explain';
-import type { ProviderId } from '@/utils/explain';
+import { DEFAULT_STYLE, type ProviderId } from '@/utils/explain';
 import { centsText, usdUp, usualCostUsd } from '@/utils/explainCost';
 import { EFFORTS, MODELS, modelFor, type AiModel, type AiUse, type Effort } from '@/utils/explainModels';
 
@@ -47,12 +48,16 @@ export default function AiHelpScreen() {
   const [sheet, setSheet] = useState<{ service: Service; open: boolean } | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
   const [choice, setChoice] = useState<{ use: AiUse; open: boolean }>({ use: 'line', open: false });
+  const [style, setStyle] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       loadExplain()
         .catch(() => undefined)
         .finally(() => setLoaded(true));
+      getExplainStyle()
+        .then(setStyle)
+        .catch(() => undefined);
     }, []),
   );
 
@@ -68,7 +73,7 @@ export default function AiHelpScreen() {
           <InfoButton
             title="AI help"
             text={[
-              'An explanation sends the line, the two before and after it, its human English and the song’s name to the service you choose.',
+              'An explanation sends the line, the lines around it, its breakdown and human English, the song’s name and your lesson to the service you choose.',
               'Your key stays in the iPhone’s keychain, never in backups or sync.',
               'A Claude or ChatGPT subscription doesn’t include API use. The key is billed on its own.',
             ]}
@@ -95,9 +100,10 @@ export default function AiHelpScreen() {
           action={<InfoButton title="Models" text={['Explain is the first answer. Ask again is for a difficult line.', 'With more effort a model thinks longer and costs more.', 'With a key for one service only, that service does all three.']} />}
         >
           <View>
-            {USES.map(({ use, title }, n) => (
-              <ListRow key={use} title={title} value={`${modelFor(settings.models, use, keys)?.name} · ${EFFORT_NAMES[settings.efforts[use]]}`} onPress={() => setChoice({ use, open: true })} last={n === USES.length - 1} />
+            {USES.map(({ use, title }) => (
+              <ListRow key={use} title={title} value={`${modelFor(settings.models, use, keys)?.name} · ${EFFORT_NAMES[settings.efforts[use]]}`} onPress={() => setChoice({ use, open: true })} />
             ))}
+            <ListRow title="How it explains" value={style === null ? undefined : style === DEFAULT_STYLE ? 'Default' : 'Yours'} onPress={() => router.push('/ai-style' as Href)} last />
           </View>
         </Section>
       ) : null}

@@ -5,6 +5,7 @@ import { AppState, StyleSheet, Text, View, useWindowDimensions } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GrammarSheet } from '@/components/GrammarSheet';
+import { useLineKeep } from '@/components/songs/useLineKeep';
 import { useLineLike } from '@/components/songs/useLineLike';
 import type { PlayerState, YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { BreakdownSheet } from '@/components/songs/reels/BreakdownSheet';
@@ -366,7 +367,9 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const likeTarget = (li: number) => ({ songId: song.songId, text: song.lines[li].text, span: () => video.savedSpan(li) });
   // One heart for the foot and the sheet: the line the sheet shows, else the one being sung.
   const liking = shown >= 0 ? shown : round.cur;
-  const like = useLineLike(liking >= 0 ? likeTarget(liking) : null, showToast);
+  const target = liking >= 0 ? likeTarget(liking) : null;
+  const like = useLineLike(target, showToast);
+  const keepLine = useLineKeep(target, showToast);
 
   const openTiming = () => {
     setSheet('timing');
@@ -552,7 +555,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
           songName={songListName(song)}
           liked={like.liked}
           onLike={like.toggle}
-          onExplained={like.keep}
+          onExplained={keepLine}
           onGrammar={setGrammarId}
           onCopy={(text) => void copyText(text, showToast)}
           onClose={closePast}

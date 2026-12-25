@@ -50,6 +50,21 @@ export function savedLineKey(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 
   return [line.sourceKind, line.sourceRef, line.startMs ?? '', line.wordId ?? 'line', fnv1a(line.text)].join(':');
 }
 
+/** A line of a song the learner liked, a library of its own (services/db/likedLines.ts). */
+export interface LikedLine {
+  /** `likedKey`: no time, so a line has one heart however often it is sung. */
+  key: string;
+  text: string;
+  sourceKind: SavedLineSource;
+  sourceRef: string;
+  sourceTitle: string;
+  startMs: number | null;
+  endMs: number | null;
+  likedAt: string;
+}
+
+export const likedKey = (sourceRef: string, text: string): string => `${sourceRef}:${fnv1a(text.normalize('NFC').trim())}`;
+
 /** One entry in a list: the same line from the same source, however many words (or moments) it was saved for. */
 export interface SavedLineGroup {
   /** The newest record, with the English of the newest record that has one (a human one before an AI one). */

@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { useReducedMotion } from '@/components/Motion';
+import { useLineKeep } from '@/components/songs/useLineKeep';
 import { useLineLike } from '@/components/songs/useLineLike';
 import { YouTubePlayer, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { setReelsFurigana, setReelsTranslation, setSongSaveTo } from '@/services/db/deviceState';
@@ -538,7 +539,9 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const savedAllNow = !!currentSaved && currentSaved.every((r) => knowledgeOf(knowledge, r.wordId) === 'learning');
   const currentTiming = currentSong ? timing.shown(currentSong) : null;
   // A question not answered yet has no heart.
-  const like = useLineLike(current && currentSong && currentOpen ? { songId: currentSong.songId, text: current.line.text, span: () => video.savedSpan(index) } : null, showToast);
+  const likeTarget = current && currentSong && currentOpen ? { songId: currentSong.songId, text: current.line.text, span: () => video.savedSpan(index) } : null;
+  const like = useLineLike(likeTarget, showToast);
+  const keepLine = useLineKeep(likeTarget, showToast);
   /** What a card may show of its line in English: nothing on a question not answered yet, and no ✦ on a quiz or Remember card. */
   const englishOf = (card: FeedCard): CardEnglish | null => {
     const found = cardEnglish(card.line, english.get(card.slug), boot.hints.get(card.slug));
@@ -778,7 +781,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
             void setReelsFurigana(on).catch(() => undefined);
           }}
           questions={feed.questions}
-          onQuestions={setQuestions}
+          // the liked lines have no questions
+          onQuestions={boot.liked ? undefined : setQuestions}
           timing={formatOffset(currentTiming && current ? offsetAt(currentTiming.offset, current.line.tMs ?? 0) : 0)}
           onTiming={openTiming}
           onClose={() => setSheet(null)}
@@ -837,7 +841,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           songName={currentSong ? songListName(currentSong) : null}
           liked={like.liked}
           onLike={like.toggle}
-          onExplained={like.keep}
+          onExplained={keepLine}
           overlay={toastBar}
         />
       ) : null}

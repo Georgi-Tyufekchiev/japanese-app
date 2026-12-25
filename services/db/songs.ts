@@ -473,7 +473,7 @@ export async function undoSongWord(receipt: SongWordReceipt): Promise<void> {
 }
 
 /** Where a line of this song is saved from, as in `saveSongWord`. */
-const lineSource = (song: Song) => ({
+export const lineSource = (song: Pick<Song, 'videoId' | 'lrclibId'>) => ({
   sourceKind: song.videoId ? ('youtube' as const) : ('song' as const),
   sourceRef: song.videoId ?? `lrclib:${song.lrclibId}`,
 });

@@ -69,6 +69,11 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
     asking.current ? next : withoutQuestions(next, from, (card) => !!live.current.ui.get(card)?.open);
 
   const appendMore = () => {
+    // The liked lines go round: from the first again, as new cards.
+    if (boot.liked) {
+      keep({ ...session.current, cards: [...session.current.cards, ...boot.liked.map((card) => ({ ...card }))] });
+      return;
+    }
     const next = moreCards(session.current, { knowledge: words.knownNow(), video: videoSlugs(songs), hearing: NO_HEARING, savedFrom: words.savedFromNow() });
     if (next.cards.length === session.current.cards.length) return;
     keep(quieten(next, session.current.cards.length));

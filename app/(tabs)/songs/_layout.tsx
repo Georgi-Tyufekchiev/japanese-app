@@ -18,6 +18,7 @@ export default function SongsStackLayout() {
     >
       <Stack.Screen name="index" options={{ title: 'Songs', header: rootHeader }} />
       <Stack.Screen name="add" options={{ title: 'Add a song' }} />
+      <Stack.Screen name="liked" options={{ title: 'Liked' }} />
     </Stack>
   );
 }
