@@ -51,6 +51,11 @@ A word nothing around it settles (いるよ alone, 君とあった日) stays ope
 | 絵をかく beside "to draw" | A wrong choice that was right too. | "to write" beside "to eat" stays. |
 | 止まらない | Asked as "to stop". | 止まって, 止まった stay askable. |
 | 部屋に / 部屋で before some verbs | The grammar drill offered a particle that was also right. | 学校に行く with を offered. |
+| 食べません, 行きませんでした | Asked as "to eat", "to go": "Polite negative" was taken for "Polite". | 食べます, 行きました stay askable. |
+| 本を何冊かいましたか | か + いました, "to be". | 犬がいました; 猫が何匹かいました. |
+| ここまできた | ま + できた, "to be able to". | やっとできた. |
+| おれたちは友達だ | おれ read as the stem of 折れる, "to break". | A stem with no noun written the same. |
+| 犬 "dog familiaris)" | A note inside a note was cut in half. | "(public) park", "to make (a phone call)". |
 
 ## Song word boundaries
 

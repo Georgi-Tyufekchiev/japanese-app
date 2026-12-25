@@ -106,10 +106,14 @@ gap game and its review, cloze on a saved line, the example on a flashcard and t
 | `identity_unclear` | two dictionary words are written alike and nothing decides |
 | `sense_open` | several everyday meanings, none decided (section 3) |
 | `sense_missing`, `no_label` | no meaning, or none that stands alone in a few words ("look!", "to make" of something) |
-| `form_changes_meaning` | 止まらない is not "to stop" |
+| `form_changes_meaning` | 止まらない and 止まりません are not "to stop" |
 | `too_short` | a single kana |
 | `choices_missing`, `answer_not_single`, `choice_unclear`, `label_collision` | the set of choices: too few, no single right one, a choice unsure itself, or one that could be right too |
 
+- **A form is known by its whole name.** `KEEPS_MEANING` lists the steps after which the dictionary's meaning still holds: past, polite, て, ている, before a noun, if. Every other step, also one added later, is refused for
+  `meaning`: not, want, can, must, make, be done to. The word can still be heard, and a clue that says the form ("don't eat") stays.
+- **A settled meaning is no proof of the cut.** Only a neighbour that names the word is (かぎ before かける).
+- **Kana that two everyday words share** is `identity_unclear` when the other is at most twelve times rarer (買う beside 飼う), unless the sentence takes only one: 母がきました is no 着る.
 - **What is checked is what is shown.** `shortLabel` is the only place a meaning is shortened, for the choices, the clue and the caption. It never cuts at a comma
   ("no, thank you") or before a note that belongs to the meaning ("(public) park").
 - **A wrong choice must be wrong**: not the same label, not a near synonym (`utils/glossLikeness.ts`), not a word the dictionary gives one of the answer's meanings
@@ -130,19 +134,24 @@ Version 3.0 is in `scripts/japanese-quality/baseline-3.0.json`, measured with th
 
 `services/db/__tests__/gradedQuestions.integration.test.js` holds it in every test run: no known wrong key, at least nine in ten of the questions 3.0 asked, and fewer than one in ten of its right ones lost.
 
-Eight labelled sets, 737 lines, 24 December 2026:
+Eight labelled sets, 737 lines, 25 December 2026. "Before" is the first version of this policy (24 December):
 
 | Question | Version | Asked | Right | Wrong | Unknown |
 |---|---|---|---|---|---|
-| What does it mean? (Reels, Remember) | 3.0 | 1716 | 1318 | 77 | 321 |
-| | now | 1728 | 1394 | 0 | 334 |
+| What does it mean? (Reels, Remember) | 3.0 | 1716 | 1309 | 89 | 318 |
+| | before | 1728 | 1385 | 12 | 331 |
+| | now | 1692 | 1384 | 0 | 308 |
 | Which word was sung? (gap game) | 3.0 | 1855 | 1553 | 8 | 294 |
-| | now | 1859 | 1568 | 0 | 291 |
+| | before | 1859 | 1568 | 0 | 291 |
+| | now | 1854 | 1568 | 0 | 286 |
 | Which word means this? (gap review) | 3.0 | 1855 | 1488 | 73 | 294 |
-| | now | 1685 | 1432 | 0 | 253 |
+| | before | 1685 | 1432 | 0 | 253 |
+| | now | 1679 | 1431 | 0 | 248 |
 
-Of the 1318 meaning questions 3.0 asked rightly, 1291 are still asked. In whole Reels sessions the share of cards without a question stays the same (80% for a new learner, 68% with saved words).
+Of the 1309 meaning questions 3.0 asked rightly, 1281 are still asked; of the 1385 of the version before, 1384.
 
+- **The version before was first reported with no wrong key. It had 12**: the checker compared the word and not its form, so 食べません "to eat" passed. An independent review found them
+  (`scripts/japanese-quality/audit/reels-grading.md`). The checker now judges the form from the letters on the screen (`formLost`), not from the policy's own list, and every version above was measured again.
 - "Unknown" is a question the labels say nothing about. It is not counted as right.
 - These lines were chosen to go wrong and the rules were written with them in sight. **The share of wrong keys here is no forecast for real songs.** The one figure from unseen lines is `beginnerLinesFifth` at
   first try: 10 wrong of 114 questions in 3.0, 3 of 114 with the new checks (since fixed).
@@ -151,14 +160,17 @@ Of the 1318 meaning questions 3.0 asked rightly, 1291 are still asked. In whole 
 | Half | Version | Lines | Word found | Cut wrongly | Asked | Wrong |
 |---|---|---|---|---|---|---|
 | tuned on | 3.0 | 873 | 67% | 24% | 666 | 150 |
-| | now | 873 | 86% | 6% | 599 | 23 |
+| | before | 874 | 85% | 6% | 599 | 23 |
+| | now | 874 | 86% | 6% | 588 | 17 |
 | held out | 3.0 | 995 | 64% | 25% | 728 | 179 |
-| | now | 995 | 82% | 8% | 638 | 28 |
+| | before | 996 | 81% | 8% | 638 | 28 |
+| | now | 996 | 82% | 8% | 619 | 21 |
 
-**Kana is still where wrong keys remain**: 28 in 638 on the half nobody tuned on. A song written mostly in kana will show some.
+**Kana is still where wrong keys remain**: up to 21 in 619 on the half nobody tuned on (a set phrase that holds the word can count as wrong too). A song written mostly in kana will show some.
+Of the held-out half only the counts are looked at, never its lines.
 
-**A decision on coverage.** Two places ask less than 3.0. On the kana lines it is 10 to 12% fewer questions (8 to 9 for every hundred lines), about the ten points at which a drop needs a reason; the right ones rose from 1065 to 1186. The gap game's
-review asks 9% fewer: it gives a meaning as the clue, so it now needs a sure one, and 73 wrong clues went with it. Both are accepted. Nowhere else does practice shrink.
+**A decision on coverage.** Two places ask less than 3.0. On the kana lines it is 12 to 15% fewer questions, more than the ten points at which a drop needs a reason: most of what went was wrong, and the right ones rose from 1065 to 1169. The gap game's
+review asks 9% fewer: it gives a meaning as the clue, so it now needs a sure one, and 73 wrong clues went with it. Both are accepted. The fixes of 25 December took 36 meaning questions: the 12 wrong ones, one right one and 23 the labels say nothing about, mostly kana that two everyday verbs share (かいました).
 
 **Limits.** The labels were written by an AI, not by a fluent reader, and still need one. Four labels of the older sets, and a few of the two new ones, were widened
 while the report was built, because the meaning shown was right and the label too narrow (教室 "class", 二人 "two persons", 結構 "no, thank you"). Both versions are measured with the same labels. A question that passes is one no check could refuse, not one a person confirmed.

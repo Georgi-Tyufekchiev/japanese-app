@@ -1,5 +1,7 @@
 # Reels grading review · dda8caa3
 
+**Status, 25 December 2026: fixed.** All four checks below pass. The fixes are in docs/japanese-quality.md 5 and docs/breakdown.md 7.13, pinned by `services/db/__tests__/gradingAudit.integration.test.js`. The text below is the review as written.
+
 These cases reproduce on the bundled database. Keep grading sign-off pending until the shared policy handles both groups. The examples below are new probes. Leave the held-out corpus out of tuning.
 
 ## P1 · Polite negatives accept affirmative meanings

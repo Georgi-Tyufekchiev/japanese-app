@@ -481,6 +481,9 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
 - **What may be asked is decided in one place (24 Dec 2026, `LINES_FORMAT` 12):** a word in kana that could be cut another way is `contested` and not asked, the choices show
   whole meanings, and the words that share one of the answer's meanings are stored with it (`near`): [japanese-quality.md](japanese-quality.md), section 5.
 
+- **After an independent review (25 Dec 2026, `LINES_FORMAT` 13):** 何冊かいました, ここまできた and おれたち are cut rightly ([breakdown.md](breakdown.md) 7.13), a settled meaning no longer hides a doubtful
+  cut, and kana two everyday verbs share is not asked.
+
 ### 11.11 Which word it is, and words the line leaves open (23 Dec 2026)
 
 Many everyday words are written alike in kana, and a quiz once marked お金がいる as "to exist" right. So:
