@@ -77,7 +77,7 @@ describeIfBuilt('example sentences for the learner', () => {
     ['一月', 'ひとつき', 10192046, null], // いちがつ
     ['辛い', 'からい', 142853, null], // つらい
     ['南', 'みなみ', 10199585, 11329104], // 南下; 南アメリカ stays
-    ['女', 'おんな', 3596646, 3625005], // 女の子; 女の人 stays
+    ['女', 'おんな', 3596646, 124065], // 女の子; 女の医者 stays
     ['後', 'あと', 3024539, 163669], // 後ほど; 私の後に stays
     ['口', 'くち', null, 11287556], // 口にしない is the mouth's own idiom
   ])('%s (%s) is not taught by a sentence that has another word', async (word, reading, wrong, right) => {
