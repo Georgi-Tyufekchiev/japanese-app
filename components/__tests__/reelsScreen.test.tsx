@@ -34,6 +34,9 @@ jest.mock('@/services/db/songs', () => ({
   bumpMeet: jest.fn(),
   saveSongWord: jest.fn(),
   undoSongWord: jest.fn(),
+  getSongLineKey: jest.fn(),
+  saveSongLine: jest.fn(),
+  removeSongLine: jest.fn(),
   setSongOffset: jest.fn(),
   setSongOffsetMarks: jest.fn(),
   getRecentKeys: jest.fn(),
@@ -43,6 +46,16 @@ jest.mock('@/services/db/songs', () => ({
   recordWordQuiz: jest.fn(),
   setRecentKeys: jest.fn(),
 }));
+// The Breakdown's explanation: nothing kept, and no service until a test says so.
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useSegments: () => [] }));
+jest.mock('@/services/db/explanations', () => ({ getExplanation: jest.fn(async () => null) }));
+jest.mock('@/services/explain', () => ({
+  explainLine: jest.fn(async () => 'no-key'),
+  loadExplain: jest.fn(async () => undefined),
+  problemText: () => 'Problem.',
+  useExplain: (pick: (state: object) => unknown) => pick({ version: 0, settings: { provider: null }, busy: new Set() }),
+}));
 jest.mock('@/services/db/practiceLog', () => ({ recordSongAnswer: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn(), removalForgetsCard: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), markWordKnown: jest.fn(), restoreWordMark: jest.fn() }));
@@ -51,10 +64,11 @@ jest.mock('@/services/db/queries', () => ({ getCustomList: jest.fn(async () => n
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 jest.mock('@/services/db/songHints', () => ({ getSongHints: jest.fn() }));
 
+const explain = jest.requireMock('@/services/explain') as { explainLine: jest.Mock };
 const Haptics = jest.requireMock('expo-haptics') as { impactAsync: jest.Mock; notificationAsync: jest.Mock };
 const myWords = jest.requireMock('@/services/db/myWords') as Record<'myWordIdsAmong' | 'removeMyWord' | 'addMyWords' | 'removalForgetsCard', jest.Mock>;
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
-const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'setSongOffsetMarks' | 'getRecentKeys' | 'getGroupSeen' | 'getWordQuiz' | 'markGroupsSeen' | 'recordWordQuiz' | 'setRecentKeys', jest.Mock>;
+const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'getSongLineKey' | 'saveSongLine' | 'removeSongLine' | 'setSongOffset' | 'setSongOffsetMarks' | 'getRecentKeys' | 'getGroupSeen' | 'getWordQuiz' | 'markGroupsSeen' | 'recordWordQuiz' | 'setRecentKeys', jest.Mock>;
 const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'markWordKnown' | 'restoreWordMark', jest.Mock>;
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana' | 'getReelsTranslation' | 'setReelsTranslation' | 'getReelsCues' | 'setReelsCues', jest.Mock>;
 const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
@@ -198,6 +212,11 @@ beforeEach(() => {
   songs.setRecentKeys.mockResolvedValue(undefined);
   songs.saveSongWord.mockImplementation(async (s: { wordId: number }) => ({ songId: 1, wordId: s.wordId, listId: 7, addedToMyWords: true, addedToList: true, savedLineKey: `k${s.wordId}` }));
   songs.undoSongWord.mockResolvedValue(undefined);
+  songs.getSongLineKey.mockResolvedValue(null);
+  songs.saveSongLine.mockResolvedValue({ key: 'youtube:v:0:line:aa', created: true });
+  songs.removeSongLine.mockResolvedValue(undefined);
+  explain.explainLine.mockClear();
+  mockPush.mockClear();
   deviceState.getReelsFurigana.mockResolvedValue(true);
   deviceState.setReelsFurigana.mockResolvedValue(undefined);
   deviceState.getReelsTranslation.mockResolvedValue(true);
@@ -1565,7 +1584,7 @@ describe('Reels translation (EN)', () => {
     const root = await mount({ songId: 1 });
     await press(root, 'Breakdown');
     expect(texts(root)).toContain('Translation: pasted');
-    expect(all(root, (n) => n.props.accessibilityRole === 'link')).toHaveLength(0);
+    expect(all(root, (n) => n.props.accessibilityRole === 'link' && !String(n.props.accessibilityLabel).startsWith('Ask '))).toHaveLength(0);
   });
 
   it('a quiz not answered yet hides its line translation; the opened card shows it', async () => {
@@ -2171,7 +2190,7 @@ describe("Reels with the PC's English", () => {
     expect(button(root, 'English translation, on')).toBeDefined();
     await press(root, 'Breakdown');
     expect(texts(root)).toContain('Translation: Onigi Reader (AI)');
-    expect(all(root, (n) => n.props.accessibilityRole === 'link')).toHaveLength(0);
+    expect(all(root, (n) => n.props.accessibilityRole === 'link' && !String(n.props.accessibilityLabel).startsWith('Ask '))).toHaveLength(0);
   });
 
   it("beats Apple's, and loses to a person's", async () => {
@@ -2567,5 +2586,44 @@ describe('Reels without questions (listening)', () => {
     expect(speech.speakAutomatically).not.toHaveBeenCalled();
     await toggle(root, 'Questions', false);
     expect(speech.speakAutomatically).toHaveBeenCalledWith(card.line.text);
+  });
+});
+
+describe('Reels Breakdown: Explain and Save line', () => {
+  const openBreakdown = async () => {
+    const root = await mount();
+    await press(root, 'Breakdown');
+    return root;
+  };
+
+  it('asks for nothing on opening; without a key, Explain closes the sheet and opens AI help', async () => {
+    const root = await openBreakdown();
+    expect(explain.explainLine).not.toHaveBeenCalled();
+    await press(root, 'Explain');
+    expect(explain.explainLine).toHaveBeenCalledWith({ text: lines[0].text, english: null }, 'Invented · Night', { again: false });
+    expect(mockPush).toHaveBeenCalledWith('/ai-help');
+    await wait(260);
+    expect(hasButton(root, 'Explain')).toBe(false);
+    expect(hasButton(root, 'Breakdown')).toBe(true);
+  });
+
+  it('saves the line, and Saved or the toast takes it back', async () => {
+    const root = await openBreakdown();
+    await press(root, 'Save line');
+    expect(songs.saveSongLine).toHaveBeenCalledWith(expect.objectContaining({ songId: 1, lineText: lines[0].text }));
+    expect(said(root)).toContain('Line saved');
+    await press(root, 'Undo');
+    expect(songs.removeSongLine).toHaveBeenCalledWith('youtube:v:0:line:aa');
+    await press(root, 'Save line');
+    await press(root, 'Saved, tap to take back');
+    expect(songs.removeSongLine).toHaveBeenCalledTimes(2);
+    expect(said(root)).toContain('Taken back');
+  });
+
+  it('opens as saved for a line saved earlier', async () => {
+    songs.getSongLineKey.mockResolvedValue('youtube:v:5:line:aa');
+    const root = await openBreakdown();
+    expect(hasButton(root, 'Saved, tap to take back')).toBe(true);
+    expect(songs.saveSongLine).not.toHaveBeenCalled();
   });
 });

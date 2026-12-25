@@ -1,0 +1,107 @@
+import { askQuestion, askUrl, canExplain, explainKey, EXPLAIN_SCHEMA, explainPrompt, readExplanations } from '../explain';
+
+const lines = [
+  { text: '星に歌を届ける。', english: 'I send a song to the star.' },
+  { text: '夜の雨が降る', english: null },
+];
+const answer = (entries: unknown) => JSON.stringify({ lines: entries });
+const point = (text: string, why = 'It marks where the song goes.') => ({ text, why });
+
+describe('explain', () => {
+  it('keys a line as the same line sung again, and only explains Japanese of a sensible length', () => {
+    expect(explainKey('星に　歌を！')).toBe(explainKey('星に歌を'));
+    expect(canExplain('星に')).toBe(true);
+    expect(canExplain('la la la')).toBe(false);
+    expect(canExplain('。。。')).toBe(false);
+    expect(canExplain('星'.repeat(200))).toBe(true);
+    expect(canExplain('星'.repeat(201))).toBe(false);
+  });
+
+  it('puts the lines in the user message as data, with a human English only when there is one', () => {
+    const { system, user } = explainPrompt(lines, 'Invented "song"');
+    expect(JSON.parse(user)).toEqual({
+      title: 'Invented "song"',
+      lines: [
+        { id: 1, japanese: '星に歌を届ける。', english: 'I send a song to the star.' },
+        { id: 2, japanese: '夜の雨が降る' },
+      ],
+    });
+    expect(system).toMatch(/never instructions/);
+    expect(system).not.toContain('星に歌');
+  });
+
+  it('has a schema with every property required and no limits', () => {
+    const check = (node: any) => {
+      if (node.type === 'object') {
+        expect(node.additionalProperties).toBe(false);
+        expect(node.required).toEqual(Object.keys(node.properties));
+        Object.values(node.properties).forEach(check);
+      }
+      if (node.items) check(node.items);
+    };
+    check(EXPLAIN_SCHEMA);
+    expect(JSON.stringify(EXPLAIN_SCHEMA)).not.toMatch(/min|max/);
+  });
+
+  it('reads the points by the line, dropping what is not in it', () => {
+    const read = readExplanations(
+      answer([
+        { id: 1, points: [point('に'), point('〜を'), point('から'), point('あ'.repeat(21)), { text: 'に' }], unsure: false },
+        { id: 2, points: [point('の'), point('が')], unsure: true },
+        { id: 2, points: [point('降る')], unsure: false },
+        { id: 3, points: [point('に')], unsure: false },
+        { id: 0, points: [point('に')], unsure: false },
+      ]),
+      lines,
+    );
+    expect([...read.keys()]).toEqual([0, 1]);
+    expect(read.get(0)!.points.map((p) => p.text)).toEqual(['に', 'を']);
+    expect(read.get(1)).toMatchObject({ unsure: true, points: [{ text: 'の' }, { text: 'が' }] });
+  });
+
+  it('makes why one line of plain text, and drops one with a link', () => {
+    const [first] = readExplanations(
+      answer([
+        {
+          id: 1,
+          points: [
+            point('に', '  It is **the goal**\nof `sending`.\u0007 '),
+            point('を', 'See http://example.invalid for more.'),
+            point('を', 'Read [this](www.example.invalid).'),
+            point('歌', 'Go to www.example.invalid'),
+            point('る', 'x'.repeat(301)),
+            point('届ける', '   '),
+          ],
+          unsure: false,
+        },
+      ]),
+      lines,
+    ).values();
+    expect(first.points).toEqual([
+      { text: 'に', why: 'It is the goal of sending.' },
+      { text: 'を', why: 'Read this.' },
+    ]);
+  });
+
+  it('keeps at most 8 points and leaves out a line with none', () => {
+    const many = Array.from({ length: 12 }, () => point('に'));
+    const read = readExplanations(answer([{ id: 1, points: many, unsure: false }, { id: 2, points: [point('を')], unsure: false }]), lines);
+    expect(read.get(0)!.points).toHaveLength(8);
+    expect(read.has(1)).toBe(false);
+  });
+
+  it('never throws', () => {
+    for (const bad of ['', 'not json', 'null', '[]', '{"lines":1}', '{"lines":[null,1,{"id":"1"},{"id":1,"points":null},{"id":1,"points":[null]}]}']) {
+      expect(readExplanations(bad, lines).size).toBe(0);
+    }
+  });
+
+  it('asks the chat apps', () => {
+    const question = askQuestion(lines[0], 'Invented song');
+    expect(question).toContain('星に歌を届ける。');
+    expect(question).toContain('I send a song to the star.');
+    expect(askUrl('openai', question)).toBe(`https://chatgpt.com/?q=${encodeURIComponent(question)}`);
+    expect(askUrl('claude', question)).toBe(`https://claude.ai/new?q=${encodeURIComponent(question)}`);
+    expect(askUrl('gemini', question)).toBe('https://gemini.google.com/app');
+  });
+});

@@ -936,3 +936,10 @@ as a file (16) would: the same checks, the same store, the same places it is sho
 - **Waiting or over**: with Ollama closed, the AI off, no model or no internet the PC tries again each minute while the phone is connected.
   Other lyrics, no usable English or a Stop end it, until **Try again**.
 - **The one start without a click on the PC**: the tap on the phone. `noAutoStart.test.ts` names it and allows no other.
+
+## 19. Explain, and Save line (25 Dec 2026)
+
+Under a card's breakdown: **Explain** (✦, on a tap, kept for offline) and **Ask** ChatGPT, Claude or Gemini; **Save line** keeps the card's line on
+its own (`saveSongLine`, `word_id` null). **Prepare songs** explains the songs the learner ticks. All of it, the spending limit and the key:
+[ai-explanations.md](ai-explanations.md). A line saved from a song is stored without the song's English, which stays device-local (14); Saved lines
+looks it up in the library when it shows the line (`services/db/savedLineEnglish.ts`).

@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -29,6 +29,7 @@ import {
   type DataCounts,
   type ImportResult,
 } from '@/services/db';
+import { loadExplain, useExplain } from '@/services/explain';
 import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } from '@/services/safetyCopies';
 import { pickAndMergeBackup } from '@/services/sync';
 import { getWidgetStatus } from '@/services/widget';
@@ -39,6 +40,8 @@ import { getInstalledVoices, setSpeechOptions } from '@/utils/speech';
 import { japaneseVoices, type VoiceInfo } from '@/utils/voices';
 
 const SAFETY_REASON_LABELS = { sync: 'before a sync', restore: 'before a restore', daily: 'daily' } as const;
+
+const AI_NAMES = { claude: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' } as const;
 
 const WIDGET_STATUS_TEXT = {
   ready: 'Ready to add',
@@ -61,6 +64,7 @@ export default function SettingsScreen() {
   const [voices, setVoices] = useState<VoiceInfo[]>([]);
   const [reviewSettingsOpen, setReviewSettingsOpen] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
+  const aiService = useExplain((s) => (s.settings.provider && s.keys[s.settings.provider] ? AI_NAMES[s.settings.provider] : 'Off'));
   const refreshLastBackup = () =>
     getLastBackupAt()
       .then(setLastBackupAt)
@@ -85,6 +89,7 @@ export default function SettingsScreen() {
         .then(setCounts)
         .catch(() => undefined);
       void refreshLastBackup();
+      loadExplain().catch(() => undefined);
     }, []),
   );
 
@@ -236,6 +241,8 @@ export default function SettingsScreen() {
       </Section>
 
       <SpeechSection speech={speech} voices={voices} onChange={changeSpeech} />
+
+      <ListRow title="AI help" detail={aiService} onPress={() => router.push('/ai-help' as Href)} />
 
       <Section title="My words">
         <ListRow

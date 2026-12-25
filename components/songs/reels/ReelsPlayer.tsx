@@ -20,8 +20,8 @@ import { GrammarSheet } from '@/components/GrammarSheet';
 import { useReducedMotion } from '@/components/Motion';
 import { YouTubePlayer, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { setReelsFurigana, setReelsTranslation, setSongSaveTo } from '@/services/db/deviceState';
+import { getSongLineKey, removeSongLine, saveSongLine, type SongWordReceipt } from '@/services/db/songs';
 import { addMyWords, removalForgetsCard, removeMyWord } from '@/services/db/myWords';
-import type { SongWordReceipt } from '@/services/db/songs';
 import { markWordKnown, restoreWordMark } from '@/services/db/wordStates';
 import { loadStarter } from '@/services/songStarter';
 import { knowledgeOf, meetIds, poolWords, type FeedCard } from '@/utils/reelsFeed';
@@ -183,6 +183,9 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const [flights, setFlights] = useState<Flight[]>([]);
   const [wordsBump, setWordsBump] = useState(0);
   const [savedAll, setSavedAll] = useState<ReadonlyMap<FeedCard, SongWordReceipt[]>>(() => new Map());
+  /** Whether the line of the open Breakdown is saved on its own: its key, or null. */
+  const [savedLine, setSavedLine] = useState<{ card: FeedCard; key: string | null } | null>(null);
+  const savingLine = useRef(false);
 
   // The same, for code that runs after an await or a timer
   const pickedNow = useRef(picked);
@@ -303,6 +306,51 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     if (await saveWithToast([wordId], label)) cues.done('save');
   };
 
+  const readSavedLine = (card: FeedCard, songId: number) => {
+    setSavedLine(null);
+    void (async () => getSongLineKey(songId, card.line.text))()
+      .catch(() => null)
+      .then((key) => {
+        if (alive.current) setSavedLine({ card, key });
+      });
+  };
+
+  const takeBackLine = async (card: FeedCard, key: string) => {
+    try {
+      await removeSongLine(key);
+    } catch {
+      showToast('Could not remove');
+      return;
+    }
+    setSavedLine({ card, key: null });
+    showToast('Taken back');
+  };
+
+  /** Save line in the Breakdown; again takes it back. */
+  const toggleSavedLine = async () => {
+    const i = feed.indexNow();
+    const card = feed.cardAt(i);
+    const song = feed.songOf(i);
+    if (!card || !song || savedLine?.card !== card || savingLine.current) return;
+    savingLine.current = true;
+    try {
+      if (savedLine.key) {
+        void Haptics.selectionAsync().catch(() => undefined);
+        await takeBackLine(card, savedLine.key);
+        return;
+      }
+      const { startMs, endMs } = video.savedSpan(i);
+      const { key, created } = await saveSongLine({ songId: song.songId, lineText: card.line.text, startMs, endMs });
+      setSavedLine({ card, key });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+      showToast('Line saved', created ? () => void takeBackLine(card, key) : undefined);
+    } catch {
+      showToast('Could not save');
+    } finally {
+      savingLine.current = false;
+    }
+  };
+
   const nextActions: Actions = {
     clipEnded: async () => {
       const card = feed.cardAt(feed.indexNow());
@@ -420,6 +468,10 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     breakdown: () => {
       closeWord();
       cues.done('breakdown');
+      const i = feed.indexNow();
+      const card = feed.cardAt(i);
+      const song = feed.songOf(i);
+      if (card && song) readSavedLine(card, song.songId);
       setSheet('breakdown');
     },
     replay: () => {
@@ -940,12 +992,18 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           onClose={() => setSheet(null)}
           bottomInset={insets.bottom}
           reduceMotion={reduced}
+          // Only a human translation goes to the AI with the line.
+          explainEnglish={currentEnglish?.by === 'human' ? currentEnglish.text : null}
+          songName={currentSong ? [currentSong.artist, songTitleOnly(currentSong.artist, currentSong.title)].filter(Boolean).join(' · ') : null}
+          saved={savedLine?.card === current ? savedLine.key !== null : null}
+          onToggleSaved={() => void toggleSavedLine()}
+          overlay={toastBar}
         />
       ) : null}
       <GrammarSheet patternId={grammarId} onClose={() => setGrammarId(null)} onFullPage={onOpenPattern} />
 
-      {/* Last, so it lies over a sheet's scrim. The Words sheet is modal to VoiceOver, so it holds the toast itself: its Undo stays reachable. */}
-      {sheet === 'words' ? null : toastBar}
+      {/* Last, so it lies over a sheet's scrim. The Words and Breakdown sheets are modal to VoiceOver, so they hold the toast themselves: its Undo stays reachable. */}
+      {sheet === 'words' || sheet === 'breakdown' ? null : toastBar}
     </View>
   );
 }

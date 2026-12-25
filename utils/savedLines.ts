@@ -134,3 +134,47 @@ const SOURCE_NAMES: Record<SavedLineSource, string> = {
 export function savedLineSource(line: Pick<SavedLine, 'sourceKind' | 'sourceTitle' | 'startMs'>): string {
   return [line.sourceTitle, SOURCE_NAMES[line.sourceKind], hasLineTime(line.sourceKind) ? lineTime(line.startMs) : ''].filter(Boolean).join(' · ');
 }
+
+/** The lines of one video, song or page, as the list shows them. */
+export interface SavedLineSection {
+  id: string;
+  title: string;
+  kind: SavedLineSource;
+  data: SavedLineGroup[];
+}
+
+/** Entries by the source they come from, keeping their order: the source of the newest line first. */
+export function savedLineSections(entries: readonly SavedLineGroup[]): SavedLineSection[] {
+  const sections = new Map<string, SavedLineSection>();
+  for (const entry of entries) {
+    const { sourceKind: kind, sourceRef, sourceTitle } = entry.line;
+    const id = `${kind}:${sourceRef}`;
+    const section = sections.get(id) ?? { id, title: sourceTitle || sourceRef, kind, data: [] };
+    section.data.push(entry);
+    sections.set(id, section);
+  }
+  return [...sections.values()];
+}
+
+/** "1 line", "12 lines". */
+export const lineCount = (n: number): string => `${n} ${n === 1 ? 'line' : 'lines'}`;
+
+/** "Song · 12 lines". */
+export const savedLineSectionFact = (section: Pick<SavedLineSection, 'kind' | 'data'>): string =>
+  `${SOURCE_NAMES[section.kind]} · ${lineCount(section.data.length)}`;
+
+// Full-width letters and capitals match too.
+const forSearch = (text: string): string => text.normalize('NFKC').toLowerCase();
+
+/** Entries whose line, English, source title or saved words (`wordsOf`) hold the query; all of them for an empty one. */
+export function searchSavedLines(
+  entries: readonly SavedLineGroup[],
+  query: string,
+  wordsOf: (entry: SavedLineGroup) => readonly string[],
+): SavedLineGroup[] {
+  const wanted = forSearch(query).trim();
+  if (wanted === '') return [...entries];
+  return entries.filter((entry) =>
+    [entry.line.text, entry.line.translation, entry.line.sourceTitle, ...wordsOf(entry)].some((part) => forSearch(part).includes(wanted)),
+  );
+}

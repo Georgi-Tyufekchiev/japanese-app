@@ -4,11 +4,13 @@ import { cleanArtistName, correctedNames } from '@/utils/songStarter';
 import { getDatabase } from './connection';
 import { addMyWordsIn, removeMyWord } from './myWords';
 import { createCustomList, getCustomList, addWordsToListIn, setWordInList } from './queries';
-import { deleteSavedLine, saveLineIn } from './savedLines';
+import { deleteSavedLine, getMinedLineKeys, saveLine, saveLineIn } from './savedLines';
+import { removeFromQueue } from './explanations';
 import { deleteSongHints } from './songHints';
 import { deleteSongRequest } from './songRequests';
 import { deleteSongTranslation } from './songTranslations';
 import { runInTransactionAsync } from './transaction';
+import { fnv1a } from '@/utils/savedLines';
 
 /**
  * Songs (docs/songs.md 11): the songs the learner added for lyric reels, in two tables made on demand like
@@ -239,6 +241,7 @@ export async function deleteSong(id: number): Promise<void> {
   await deleteSongTranslation(id);
   await deleteSongHints(id);
   await deleteSongRequest(id);
+  await removeFromQueue(id);
   const prefix = `${id}:`;
   await db.runAsync('DELETE FROM reel_group_seen WHERE substr(group_key, 1, ?) = ?', prefix.length, prefix);
 }
@@ -468,3 +471,37 @@ export async function undoSongWord(receipt: SongWordReceipt): Promise<void> {
   if (receipt.addedToList && receipt.listId !== null) await setWordInList(receipt.listId, receipt.wordId, false);
   if (receipt.addedToMyWords) await removeMyWord(receipt.wordId);
 }
+
+/** Where a line of this song is saved from, as in `saveSongWord`. */
+const lineSource = (song: Song) => ({
+  sourceKind: song.videoId ? ('youtube' as const) : ('song' as const),
+  sourceRef: song.videoId ?? `lrclib:${song.lrclibId}`,
+});
+
+/** The key of the song's line saved on its own, whenever it was saved and however the timing has moved since; else null. */
+export async function getSongLineKey(songId: number, lineText: string): Promise<string | null> {
+  const song = await getSong(songId);
+  if (!song) return null;
+  const { sourceKind, sourceRef } = lineSource(song);
+  const ending = `:line:${fnv1a(lineText)}`;
+  return (await getMinedLineKeys(sourceKind, sourceRef)).find((key) => key.endsWith(ending)) ?? null;
+}
+
+/**
+ * A song's line saved on its own, with no word. No English: a song's translation stays on this device (docs/songs.md 13),
+ * and Saved lines looks it up itself. `created` is false for a line already saved, which an Undo must leave.
+ */
+export async function saveSongLine(save: { songId: number; lineText: string; startMs: number; endMs: number }, now: Date = new Date()): Promise<{ key: string; created: boolean }> {
+  await ensureSongTables();
+  const song = await getSong(save.songId);
+  if (!song) throw new Error(`Unknown song ${save.songId}`);
+  const saved = await getSongLineKey(save.songId, save.lineText);
+  if (saved) return { key: saved, created: false };
+  const line = await saveLine(
+    { text: save.lineText, translation: '', translationBy: null, card: null, wordId: null, ...lineSource(song), sourceTitle: songListName(song), startMs: save.startMs, endMs: save.endMs },
+    now,
+  );
+  return { key: line.key, created: line.created };
+}
+
+export const removeSongLine = (key: string): Promise<void> => deleteSavedLine(key);

@@ -108,7 +108,7 @@ Backup: JSON export/import via the Share Sheet (`backupFiles.ts`, snapshot `back
 
 ### 15. Known words and saved lines
 
-Known words (`services/db/wordStates.ts`): known = card stability ≥ `KNOWN_STABILITY` or marked by the learner; only marks are stored (`word_states`), the rest is derived in SQL (`knowledgeSql`). Undo of a mark restores what `markWordKnown` returned (`restoreWordMark`), never the opposite mark: “not known” is a mark too and hides the word's own progress. Saved lines (`mined_sentences`, `services/db/savedLines.ts`; docs/pc-reader.md 5.2): kept with a word or mined on their own (`word_id` null: a reading-list entry, no flashcard); each opens a line page (`app/(tabs)/words/saved-line/[key].tsx`: breakdown, card, the grammar it uses); come from Onigi Reader via merge, keyed by `savedLineKey`, never a row id; `translation_by` says who wrote the English (null = the video's track, `ai:<model>` = the PC's local AI), shown with an amber ✦ (`isAiTranslation`), never as a human translation. Lists show one entry per text + source (`groupSavedLines`, display only: the records stay, one per word); deleting an entry deletes all its records. A line of a song still in the library has **Open in Reels** on its page (`utils/savedLineReels.ts`).
+Known words (`services/db/wordStates.ts`): known = card stability ≥ `KNOWN_STABILITY` or marked by the learner; only marks are stored (`word_states`), the rest is derived in SQL (`knowledgeSql`). Undo of a mark restores what `markWordKnown` returned (`restoreWordMark`), never the opposite mark: “not known” is a mark too and hides the word's own progress. Saved lines (`mined_sentences`, `services/db/savedLines.ts`; docs/pc-reader.md 5.2): kept with a word or mined on their own (`word_id` null: a reading-list entry, no flashcard); each opens a line page (`app/(tabs)/words/saved-line/[key].tsx`: breakdown, card, the grammar it uses); come from Onigi Reader via merge, keyed by `savedLineKey`, never a row id; `translation_by` says who wrote the English (null = the video's track, `ai:<model>` = the PC's local AI), shown with an amber ✦ (`isAiTranslation`), never as a human translation. The list is one folding section per source (`savedLineSections`), a row only the line, its English and ✦ when explained; everything else is on the line's page. Lists show one entry per text + source (`groupSavedLines`, display only: the records stay, one per word); deleting an entry deletes all its records. A line of a song still in the library has **Open in Reels** on its page (`utils/savedLineReels.ts`).
 
 ### 16. Installed app only
 
@@ -234,6 +234,13 @@ Pinned by `components/__tests__/songsTab.test.tsx`, `songsScreen.test.tsx` (the 
 **Asked for from the phone** (docs/songs.md 18): `utils/songWire.ts` is the only message format, for both apps. A `songs` message goes only to
 a side whose `compat` says `songs` (an older app closes the connection on it), after the connection's first sync. The phone always sends its
 whole list, an empty one too. The tap on the phone is the only start without a click on the PC (`noAutoStart.test.ts`).
+
+**AI explanations** (docs/ai-explanations.md; `services/explain.ts`, `services/explain/`, `services/db/explanations.ts`, `utils/explain*.ts`): on a tap
+or for songs the learner ticks, never by itself; ✦, never in grading, drills, grammar pages or evals. Every request goes through `ask()`, which counts
+its highest cost before sending: no other caller of `send`, no automatic retry, no model without its price in `MODELS`, and the limit never
+moves to the `settings` table (a restore could raise it). The key is in the keychain, read only by `withKey` in `send.ts`, in a header, over
+`expo/fetch` with redirects refused; a service's error text is never shown, kept or logged. Pinned by `aiKeyGuard.test.ts`,
+`explainModels.test.ts` and the two `expla*.integration.test.js`.
 
 **The gap game** (docs/songs.md 12; `app/gaps.tsx`, `components/songs/gaps/`): the rules are `utils/gapGame.ts` (a port of the
 prototype's `c-gaps.js`) and the round is the pure reducer `utils/gapRound.ts`; the screens only render it and send its

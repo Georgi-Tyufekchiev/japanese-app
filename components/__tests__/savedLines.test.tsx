@@ -1,17 +1,23 @@
 /**
- * Saved lines on screen: one row for one lyric saved twice, deleting it, and the way back to Reels. Against the built
- * dict.db; skipped until `npm run db:build`. Invented lines only.
+ * Saved lines on screen: one row for one lyric saved twice, deleting it, the way back to Reels, the list's sections,
+ * search and filter, and the explanation on a line's page (the AI and its kept answers are faked: nothing is sent).
+ * Against the built dict.db; skipped until `npm run db:build`. Invented lines only.
  */
+import * as Clipboard from 'expo-clipboard';
 import { act } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import SavedLineScreen from '@/app/(tabs)/words/saved-line/[key]';
 import SavedLinesScreen from '@/app/(tabs)/words/saved-lines';
+import * as explanations from '@/services/db/explanations';
 import * as savedLines from '@/services/db/savedLines';
 import { getPatternInSavedLines } from '@/services/db/grammar';
 import * as songs from '@/services/db/songs';
+import { setSongTranslation, type TranslationSource } from '@/services/db/songTranslations';
+import { explainLine, useExplain } from '@/services/explain';
 import { createNodeDatabase, hasDictionary } from '@/services/db/__testSupport__/nodeDatabase';
+import { explainKey, type LineExplanation } from '@/utils/explain';
 import { GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 
 let mockDb: ReturnType<typeof createNodeDatabase>;
@@ -36,12 +42,44 @@ jest.mock('@/services/db', () => ({
 jest.mock('@/components/AudioButton', () => ({ AudioButton: () => null }));
 jest.mock('@/components/GrammarSheet', () => ({ GrammarSheet: () => null }));
 jest.mock('@/components/InfoButton', () => ({ InfoButton: () => null }));
+jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), selectionAsync: jest.fn(), ImpactFeedbackStyle: {} }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
+jest.mock('@/services/explain', () => {
+  const { create } = jest.requireActual<typeof import('zustand')>('zustand');
+  return {
+    useExplain: create(() => ({ version: 0, busy: new Set<string>(), settings: { provider: 'claude' } })),
+    loadExplain: jest.fn(async () => undefined),
+    explainLine: jest.fn(async () => null),
+    problemText: (problem: string) => `Problem: ${problem}`,
+  };
+});
+jest.mock('@/services/db/explanations', () => {
+  const { explainKey: keyOf } = jest.requireActual<typeof import('@/utils/explain')>('@/utils/explain');
+  const kept = new Map<string, unknown>();
+  return {
+    ...jest.requireActual<object>('@/services/db/explanations'),
+    kept,
+    getExplanation: jest.fn(async (text: string) => kept.get(keyOf(text)) ?? null),
+    listExplainedKeys: jest.fn(async () => new Set(kept.keys())),
+  };
+});
+
+const kept = (explanations as unknown as { kept: Map<string, LineExplanation> }).kept;
+/** As a tap on Explain leaves it: the answer on the phone, and the store saying so. */
+function keep(text: string) {
+  const key = explainKey(text);
+  kept.set(key, { key, text, points: [{ text: 'が', why: 'It marks what came out.' }], unsure: true, model: 'claude-haiku-5-5', createdAt: '2026-12-01T10:00:00.000Z' });
+  useExplain.setState((s) => ({ version: s.version + 1 }));
+}
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+const roots: ReturnType<typeof createRoot>[] = [];
+afterEach(() => act(async () => roots.splice(0).forEach((root) => root.unmount())));
 async function render(element: React.ReactElement) {
   const root = createRoot({ textComponentTypes: ['Text'] });
+  roots.push(root);
   await act(async () => root.render(element));
   await settle();
   return root.container;
@@ -52,6 +90,17 @@ const links = (from: TestInstance) => all(from, (n) => n.props.accessibilityRole
 const withText = (nodes: TestInstance[], text: string) => nodes.filter((n) => textOf(n) === text);
 const press = async (node: TestInstance, event = 'onClick') => {
   await act(async () => node.props[event]({ nativeEvent: {}, persist: () => undefined }));
+  await settle();
+};
+
+const labelled = (from: TestInstance, label: string) => all(from, (n) => n.props.accessibilityLabel === label && typeof n.props.onClick === 'function');
+const row = (from: TestInstance, text: string) =>
+  all(from, (n) => Boolean(n.props.accessibilityHint?.includes('Long-press')) && n.props.accessibilityLabel.startsWith(text))[0];
+const rows = (from: TestInstance) => all(from, (n) => Boolean(n.props.accessibilityHint?.includes('Long-press'))).map((n) => n.props.accessibilityLabel as string);
+const header = (from: TestInstance, title: string) => all(from, (n) => Boolean(n.props.accessibilityLabel?.startsWith(`${title}, `)))[0];
+const type = async (from: TestInstance, text: string) => {
+  const [input] = all(from, (n) => n.props.accessibilityLabel === 'Search saved lines' && typeof n.props.onChangeText === 'function');
+  await act(async () => input.props.onChangeText(text));
   await settle();
 };
 
@@ -75,23 +124,25 @@ describeIfBuilt('saved lines on screen', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    kept.clear();
     mockDb = createNodeDatabase();
     words = await mockDb.getAllAsync("SELECT id, word FROM words WHERE word IN ('月', '出る') GROUP BY word ORDER BY word = '出る'");
   });
 
-  it('shows one row for a lyric saved for two words, both still linked, and counts it once', async () => {
+  it('shows one quiet row for a lyric saved for two words, and counts it once', async () => {
     await save(0);
     await save(1);
     const screen = await render(<SavedLinesScreen />);
     expect(all(screen, (n) => n.type === 'Text' && textOf(n) === LINE.text)).toHaveLength(1);
-    expect(textOf(screen)).toContain('1 line,');
+    expect(textOf(screen)).toContain('1 line');
     expect(await savedLines.countSavedLines()).toBe(1);
-    for (const word of words) {
-      const chip = links(screen).filter((n) => n.props.accessibilityLabel === `Open ${word.word}`);
-      expect(chip).toHaveLength(1);
-      await press(chip[0]);
-      expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/words/[id]', params: { id: String(word.id) } });
-    }
+    expect(withText(all(screen, (n) => n.type === 'Text'), `${words[1].word} · ${words[0].word}`)).toHaveLength(1);
+    // Nothing else on the row: the source is the section's, the links are on the line's page.
+    expect(links(screen)).toHaveLength(0);
+    expect(textOf(screen)).toContain('Song · 1 line');
+    expect(textOf(screen)).not.toContain('✦');
+    await press(row(screen, LINE.text));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/words/saved-line/[key]', params: { key: expect.any(String) } });
   });
 
   it('deletes every record of the row, each with its tombstone, and names the words first', async () => {
@@ -99,9 +150,9 @@ describeIfBuilt('saved lines on screen', () => {
     await save(1);
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const screen = await render(<SavedLinesScreen />);
-    const row = all(screen, (n) => n.props.accessibilityHint?.includes('Long-press'))[0];
+    const held = row(screen, LINE.text);
     // Held down past React Native's long-press delay.
-    await act(async () => row.props.onResponderGrant({ nativeEvent: {}, persist: () => undefined }));
+    await act(async () => held.props.onResponderGrant({ nativeEvent: {}, persist: () => undefined }));
     await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 700))));
     expect(alert).toHaveBeenCalled();
     const [, message, buttons] = alert.mock.calls[0];
@@ -117,7 +168,11 @@ describeIfBuilt('saved lines on screen', () => {
     await save(0);
     mockKey = (await save(1)).key;
     const screen = await render(<SavedLineScreen />);
-    for (const word of words) expect(withText(links(screen), `Saved for ${word.word}`)).toHaveLength(1);
+    for (const word of words) {
+      const [link] = withText(links(screen), `Saved for ${word.word}`);
+      await press(link);
+      expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/words/[id]', params: { id: String(word.id) } });
+    }
     const [open] = withText(links(screen), 'Open in Reels');
     await press(open);
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: String(songId), line: '1' } });
@@ -132,6 +187,177 @@ describeIfBuilt('saved lines on screen', () => {
     const screen = await render(<SavedLineScreen />);
     expect(textOf(screen)).toContain(LINE.text);
     expect(withText(links(screen), 'Open in Reels')).toHaveLength(0);
+  });
+
+  /** Three songs of three lines each: Song C's are the newest. */
+  async function saveSongs() {
+    let day = 0;
+    for (const [ref, title, lines] of [
+      ['lrclib:1', 'Song A', ['空が青い', '海が広い', '山が高い']],
+      ['lrclib:2', 'Song B', ['犬が走る', '猫が寝る', '鳥が飛ぶ']],
+      ['lrclib:3', 'Song C', ['雨が降る', '風が吹く', '雪が舞う']],
+    ] as const) {
+      for (const text of lines) await savedLines.saveLine({ ...LINE, text, sourceRef: ref, sourceTitle: title, wordId: null }, at((day += 1)));
+    }
+  }
+
+  it('folds by source, the newest open, and a tap on a header opens it', async () => {
+    await saveSongs();
+    const screen = await render(<SavedLinesScreen />);
+    expect(rows(screen)).toEqual(['雪が舞う', '風が吹く', '雨が降る']);
+    expect(header(screen, 'Song C').props.accessibilityState.expanded).toBe(true);
+    expect(header(screen, 'Song B').props.accessibilityState.expanded).toBe(false);
+    await press(header(screen, 'Song C'));
+    await press(header(screen, 'Song B'));
+    expect(rows(screen)).toEqual(['鳥が飛ぶ', '猫が寝る', '犬が走る']);
+  });
+
+  it('opens both sections when there are only two, with no search or filter over a few lines', async () => {
+    await savedLines.saveLine({ ...LINE, text: '空が青い', wordId: null }, at(1));
+    await savedLines.saveLine({ ...LINE, text: '犬が走る', sourceRef: 'lrclib:2', wordId: null }, at(2));
+    const screen = await render(<SavedLinesScreen />);
+    expect(rows(screen)).toEqual(['犬が走る', '空が青い']);
+    expect(all(screen, (n) => n.props.accessibilityLabel === 'Search saved lines')).toHaveLength(0);
+    expect(labelled(screen, 'Explained')).toHaveLength(0);
+  });
+
+  it('searches closed sections too, and says when nothing matches', async () => {
+    await saveSongs();
+    const screen = await render(<SavedLinesScreen />);
+    await type(screen, '海');
+    expect(rows(screen)).toEqual(['海が広い']);
+    await type(screen, 'song b');
+    expect(rows(screen)).toEqual(['鳥が飛ぶ', '猫が寝る', '犬が走る']);
+    await type(screen, 'zzz');
+    expect(rows(screen)).toEqual([]);
+    expect(textOf(screen)).toContain('No lines match.');
+  });
+
+  it('marks explained lines and can show only those', async () => {
+    await saveSongs();
+    keep('海が広い');
+    const screen = await render(<SavedLinesScreen />);
+    await press(labelled(screen, 'Explained')[0]);
+    expect(rows(screen)).toEqual(['海が広い, explained']);
+    expect(withText(all(screen, (n) => n.type === 'Text'), '✦')).toHaveLength(1);
+    await press(labelled(screen, 'All')[0]);
+    expect(rows(screen)).toHaveLength(3);
+  });
+
+  describe('the explanation on a line’s page', () => {
+    beforeEach(async () => {
+      mockKey = (await savedLines.saveLine({ ...LINE, translation: 'The moon came out', wordId: null }, at(1))).key;
+    });
+    const line = { text: LINE.text, english: 'The moon came out' };
+
+    it('asks only on a tap, shows the answer, and still has it offline', async () => {
+      (explainLine as jest.Mock).mockImplementationOnce(async () => {
+        keep(LINE.text);
+        return null;
+      });
+      const screen = await render(<SavedLineScreen />);
+      expect(explainLine).not.toHaveBeenCalled();
+      await press(labelled(screen, 'Explain')[0]);
+      expect(explainLine).toHaveBeenCalledWith(line, LINE.sourceTitle, { again: false });
+      expect(textOf(screen)).toContain('It marks what came out.');
+      expect(textOf(screen)).toContain('Claude Haiku');
+      expect(textOf(screen)).toContain('Not certain');
+
+      (explainLine as jest.Mock).mockImplementationOnce(async () => 'offline');
+      const later = await render(<SavedLineScreen />);
+      expect(textOf(later)).toContain('It marks what came out.');
+      expect(labelled(later, 'Explain')).toHaveLength(0);
+      expect(explainLine).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks again only after a confirmation', async () => {
+      keep(LINE.text);
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const screen = await render(<SavedLineScreen />);
+      await press(labelled(screen, 'Ask again')[0]);
+      expect(explainLine).not.toHaveBeenCalled();
+      await act(async () => alert.mock.calls[0][2]![1].onPress!());
+      await settle();
+      expect(explainLine).toHaveBeenCalledWith(line, LINE.sourceTitle, { again: true });
+    });
+
+    it('says a problem in one line and keeps the button', async () => {
+      (explainLine as jest.Mock).mockImplementationOnce(async () => 'busy');
+      const screen = await render(<SavedLineScreen />);
+      await press(labelled(screen, 'Explain')[0]);
+      expect(textOf(screen)).toContain('Problem: busy');
+      expect(labelled(screen, 'Explain')).toHaveLength(1);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('opens AI help when there is no key', async () => {
+      (explainLine as jest.Mock).mockImplementationOnce(async () => 'no-key');
+      const screen = await render(<SavedLineScreen />);
+      await press(labelled(screen, 'Explain')[0]);
+      expect(mockPush).toHaveBeenLastCalledWith('/ai-help');
+      expect(textOf(screen)).not.toContain('Problem');
+    });
+
+    it('copies the question before it opens a service, and says so for Gemini', async () => {
+      const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      const copy = Clipboard.setStringAsync as jest.Mock;
+      const screen = await render(<SavedLineScreen />);
+      await press(labelled(screen, 'Ask ChatGPT')[0]);
+      expect(copy.mock.calls[0][0]).toContain(LINE.text);
+      expect(open).toHaveBeenLastCalledWith(expect.stringContaining('https://chatgpt.com/?q='));
+      expect(copy.mock.invocationCallOrder[0]).toBeLessThan(open.mock.invocationCallOrder[0]);
+      expect(textOf(screen)).not.toContain('Question copied');
+      await press(labelled(screen, 'Ask Gemini')[0]);
+      expect(open).toHaveBeenLastCalledWith('https://gemini.google.com/app');
+      expect(textOf(screen)).toContain('Question copied');
+      expect(explainLine).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the English of a line saved in Reels', () => {
+    const PAGE = 'https://example.com/invented';
+    const stored = () => mockDb.getAllAsync('SELECT translation FROM mined_sentences');
+    async function saveFromReels(source: TranslationSource = 'lyricstranslate') {
+      const songId = await songs.addSong({ lrclibId: 4242, artist: 'Test Band', title: 'Blue Moon Road', durationSec: 200, synced: true, lrc: '[00:05.00]月が出た' });
+      await setSongTranslation({ songId, source, url: PAGE, lines: { 0: 'The moon came out' }, matched: 1, total: 1 });
+      mockKey = (await savedLines.saveLine({ ...LINE, wordId: null }, at(1))).key;
+      return songId;
+    }
+
+    it('shows on the list and the page, credited, and writes it nowhere', async () => {
+      await saveFromReels();
+      expect(rows(await render(<SavedLinesScreen />))).toEqual([`${LINE.text}, The moon came out`]);
+      const screen = await render(<SavedLineScreen />);
+      expect(textOf(screen)).toContain('The moon came out');
+      const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      await press(withText(links(screen), 'Translation: LyricsTranslate')[0]);
+      expect(open).toHaveBeenCalledWith(PAGE);
+      await press(labelled(screen, 'Explain')[0]);
+      expect(explainLine).toHaveBeenCalledWith({ text: LINE.text, english: 'The moon came out' }, LINE.sourceTitle, { again: false });
+      expect(await stored()).toEqual([{ translation: '' }]);
+    });
+
+    it('is looked up when its folded section is opened', async () => {
+      await saveFromReels();
+      for (const [n, ref] of ['lrclib:1', 'lrclib:2'].entries()) await savedLines.saveLine({ ...LINE, text: '空が青い', sourceRef: ref, sourceTitle: ref, wordId: null }, at(n + 2));
+      const screen = await render(<SavedLinesScreen />);
+      expect(textOf(screen)).not.toContain('The moon came out');
+      await press(header(screen, LINE.sourceTitle));
+      expect(textOf(screen)).toContain('The moon came out');
+    });
+
+    it('is gone with the song', async () => {
+      await songs.deleteSong(await saveFromReels());
+      const screen = await render(<SavedLineScreen />);
+      expect(textOf(screen)).toContain(LINE.text);
+      expect(textOf(screen)).not.toContain('The moon came out');
+    });
+
+    it('is never a machine translation', async () => {
+      await saveFromReels('machine');
+      expect(rows(await render(<SavedLinesScreen />))).toEqual([LINE.text]);
+      expect(textOf(await render(<SavedLineScreen />))).not.toContain('The moon came out');
+    });
   });
 
   it('gives a pattern page the lyric once', async () => {

@@ -1,7 +1,9 @@
-import { Copy } from 'lucide-react-native';
-import { useMemo } from 'react';
+import { Bookmark, Copy } from 'lucide-react-native';
+import { useMemo, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { ExplainSection } from '@/components/explain/ExplainSection';
+import { FilledButton } from '@/components/FilledButton';
 import { Fonts, IconSize, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import type { Tag } from '@/utils/breakdownTags';
 import { lineBreakdown, phraseUnits, type Bit, type BlockPart, type LineBlock } from '@/utils/lineBreakdown';
@@ -33,6 +35,15 @@ interface BreakdownSheetProps {
   onClose: () => void;
   bottomInset: number;
   reduceMotion: boolean;
+  /** The human English that may go to the AI with the line. */
+  explainEnglish: string | null;
+  /** "Artist · Song". */
+  songName: string | null;
+  /** Whether the line is in Saved lines; null while that is read. */
+  saved: boolean | null;
+  onToggleSaved: () => void;
+  /** The screen's toast, over the sheet. */
+  overlay?: ReactNode;
 }
 
 /** A phrase with its readings over it; its particle or ending in the grammar's colour. */
@@ -165,12 +176,12 @@ function CopyButton({ label, onPress }: { label: string; onPress: () => void }) 
  * label for each particle and ending. What a word means is a tap on the line away, so it is not here. The line, its
  * English and each phrase (a tap) can be copied.
  */
-export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion }: BreakdownSheetProps) {
+export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion, explainEnglish, songName, saved, onToggleSaved, overlay }: BreakdownSheetProps) {
   const blocks = useMemo(() => lineBreakdown(pieces, glossFrom), [pieces, glossFrom]);
   const chain = useMemo(() => chainOf(blocks.map((b) => b.to)), [blocks]);
   const url = credit?.url;
   return (
-    <Sheet title="Breakdown" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion} scrolls>
+    <Sheet title="Breakdown" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion} scrolls overlay={overlay}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Spacing.md + bottomInset }}>
         <View style={styles.top}>
           <Text style={styles.line}>{text}</Text>
@@ -185,6 +196,15 @@ export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, 
             <CopyButton label="Copy the translation" onPress={() => onCopy(translation)} />
           </View>
         ) : null}
+        <FilledButton
+          label={saved ? 'Saved' : 'Save line'}
+          accessibilityLabel={saved ? 'Saved, tap to take back' : 'Save line'}
+          icon={Bookmark}
+          variant="plain"
+          disabled={saved === null}
+          onPress={onToggleSaved}
+          style={styles.save}
+        />
         <View style={styles.blocks}>
           {blocks.map((block, n) => (
             <Block key={n} block={block} cells={chain[n]} onGrammar={onGrammar} onCopy={onCopy} />
@@ -205,6 +225,9 @@ export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, 
             </View>
           )
         ) : null}
+        <View style={styles.explain}>
+          <ExplainSection line={{ text, english: explainEnglish }} title={songName} colors={R} onNoKey={onClose} />
+        </View>
       </ScrollView>
     </Sheet>
   );
@@ -233,6 +256,14 @@ const styles = StyleSheet.create({
     flex: 1,
     ...TextStyles.body,
     color: R.textSecondary,
+  },
+  // Its label on the sheet's edge, not the button's padding.
+  save: {
+    alignSelf: 'flex-start',
+    marginLeft: -Spacing.sm,
+  },
+  explain: {
+    marginTop: Spacing.lg,
   },
   blocks: {
     marginTop: Spacing.sm,

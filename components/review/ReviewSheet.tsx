@@ -38,7 +38,7 @@ export function ReviewSheet({ visible, title, onClose, onDismiss, children }: Re
             <Text style={[styles.done, { color: colors.indigoText }]}>Done</Text>
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       </View>
     </Modal>
   );

@@ -9,6 +9,7 @@ import { PhoneToast } from '@/components/PhoneToast';
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
+import { loadExplain } from '@/services/explain';
 import { saveDailySafetyCopy } from '@/services/safetyCopies';
 import { initLink } from '@/services/link';
 import { loadSongRequests } from '@/services/songRequests';
@@ -94,6 +95,7 @@ export default function RootLayout() {
     initSync();
     initLink();
     void loadSongRequests().catch(() => undefined);
+    void loadExplain().catch(() => undefined);
   }, []);
 
   // Leaving the app is when the Home and Lock Screen widgets become visible: bring them up to date. Back in front, the
@@ -114,6 +116,8 @@ export default function RootLayout() {
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" options={{ ...pageHeader, title: 'Settings' }} />
+          <Stack.Screen name="ai-help" options={{ ...pageHeader, title: 'AI help' }} />
+          <Stack.Screen name="ai-songs" options={{ ...pageHeader, title: 'Prepare songs' }} />
           <Stack.Screen name="video-test" options={{ ...pageHeader, title: 'Video test' }} />
           <Stack.Screen name="reels" options={{ headerShown: false, contentStyle: { backgroundColor: Colors.dark.background } }} />
           <Stack.Screen name="gaps" options={{ headerShown: false, contentStyle: { backgroundColor: Colors.dark.background } }} />

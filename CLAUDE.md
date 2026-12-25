@@ -38,6 +38,8 @@ code is, and the rules the code doesn't make obvious); feature detail is in `doc
 - AI-written sentences and translations are always marked with an amber ✦, never shown as human; AI sentences never in
   drills, games, grammar or evals. Exception: a pattern's own example may stand in, marked ✦, at most one per grammar
   drill session. Lesson-notes lines are allowed in that drill.
+- AI explanations (docs/ai-explanations.md) only on a tap or for songs the learner ticks, marked ✦, always under the spending limit; the API key
+  only in the keychain.
 - Grammar text: every claim backed by the learner's sources (`.private/` register), furigana on every kanji (rules.md 12).
 
 ## UI (phone: `docs/ui-standard-phone.md`; reader: `docs/ui-standard-pc.md`)

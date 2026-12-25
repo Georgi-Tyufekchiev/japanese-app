@@ -38,6 +38,7 @@ jest.mock('@/services/safetyCopies', () => ({
   saveSafetyCopy: jest.fn(),
 }));
 jest.mock('@/services/sync', () => ({ pickAndMergeBackup: jest.fn(async () => null) }));
+jest.mock('@/services/explain', () => ({ loadExplain: jest.fn(async () => undefined), useExplain: (pick: (s: object) => unknown) => pick({ settings: { provider: null }, keys: {} }) }));
 jest.mock('@/services/voice', () => ({ voiceAvailability: () => ({ recognize: false }) }));
 jest.mock('@/services/widget', () => ({ getWidgetStatus: () => 'unavailable' }));
 jest.mock('@/utils/speech', () => ({

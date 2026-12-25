@@ -6,6 +6,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 import { AudioButton } from '@/components/AudioButton';
 import { BilingualRow } from '@/components/BilingualRow';
 import { confirmDeleteSavedLine } from '@/components/confirmDeleteSavedLine';
+import { ExplainSection } from '@/components/explain/ExplainSection';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { Section } from '@/components/Section';
 import { SentenceCard } from '@/components/SentenceCard';
@@ -14,6 +15,7 @@ import { ErrorView, LoadingView } from '@/components/StateView';
 import { IconSize, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { breakDownTexts, getSavedLines, getSavedLineWord, type SentenceBreakdown } from '@/services/db';
+import { savedLineEnglish, type SavedEnglish } from '@/services/db/savedLineEnglish';
 import { findReelsTarget, type ReelsTarget } from '@/services/db/savedLineReels';
 import type { Word } from '@/types/kanji';
 import { patternsInLine } from '@/utils/grammarPatterns';
@@ -29,12 +31,14 @@ interface Loaded {
   entry: SavedLineGroup | null;
   breakdown: SentenceBreakdown | null;
   words: Word[];
+  /** The song's English for a line saved without its own (`savedLineEnglish`); shown only. */
+  song: SavedEnglish | null;
 }
 
 /**
  * One saved line (from a video or song in Onigi Reader), laid out as the breakdown: the line with furigana and sound,
- * its English, where it is from, its words (a tap opens the word), the grammar it uses (a tap opens the refresher)
- * and how it is built.
+ * its English, its explanation, where it is from, its words (a tap opens the word), the grammar it uses (a tap opens
+ * the refresher) and how it is built.
  */
 export default function SavedLineScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
@@ -51,7 +55,8 @@ export default function SavedLineScreen() {
       const entry = groupSavedLines(await getSavedLines()).find((g) => g.records.some((r) => r.key === key)) ?? null;
       const [breakdown] = entry ? await breakDownTexts([entry.line.text]) : [null];
       const words = await Promise.all((entry?.wordIds ?? []).map(getSavedLineWord));
-      if (active) setLoaded({ key, entry, breakdown: breakdown ?? null, words: words.filter((w) => w !== null) });
+      const song = entry ? ((await savedLineEnglish([entry.line]).catch(() => null))?.get(entry.line.key) ?? null) : null;
+      if (active) setLoaded({ key, entry, breakdown: breakdown ?? null, words: words.filter((w) => w !== null), song });
     })().catch(() => active && setFailed(true));
     return () => {
       active = false;
@@ -90,7 +95,7 @@ export default function SavedLineScreen() {
     );
   }
   if (!loaded || loaded.key !== key) return <LoadingView />;
-  const { entry, words: savedFor } = loaded;
+  const { entry, words: savedFor, song } = loaded;
   if (!entry) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
@@ -101,6 +106,9 @@ export default function SavedLineScreen() {
 
   const { line, records } = entry;
   const url = savedLineUrl(line);
+  const english = line.translation || (song?.english ?? '');
+  const ai = isAiTranslation(line.translationBy);
+  const creditUrl = song?.url;
   const openWord = (id: number) => router.push({ pathname: '/words/[id]', params: { id: String(id) } });
   const openPiece = (piece: Piece) => piece.kind === 'word' && openWord(piece.match.word.id);
   const words = pieces.filter((p) => p.kind === 'word');
@@ -118,49 +126,66 @@ export default function SavedLineScreen() {
           </View>
           <AudioButton text={line.text} size={IconSize.lg} label="Read the line aloud" box={44} />
         </View>
-        {line.translation ? (
+        {english ? (
           <Text
             style={[styles.english, { color: colors.textSecondary }]}
-            accessibilityLabel={isAiTranslation(line.translationBy) ? `Translated by the AI on the PC, it may be wrong: ${line.translation}` : undefined}
+            accessibilityLabel={ai ? `Translated by the AI on the PC, it may be wrong: ${english}` : undefined}
           >
-            {isAiTranslation(line.translationBy) ? <Text style={{ color: colors.amberText }}>✦ </Text> : null}
-            {line.translation}
+            {ai ? <Text style={{ color: colors.amberText }}>✦ </Text> : null}
+            {english}
           </Text>
         ) : null}
-        <View>
-          {url ? (
-            <Pressable
-              onPress={() => void Linking.openURL(url)}
-              style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-              accessibilityRole="link"
-            >
-              <ExternalLink color={colors.indigoText} size={IconSize.sm} />
-              <Text style={[styles.sourceText, { color: colors.indigoText }]}>{savedLineSource(line)}</Text>
-            </Pressable>
-          ) : (
-            <Text style={[styles.sourceText, { color: colors.textSecondary }]}>{savedLineSource(line)}</Text>
-          )}
-          {reels?.key === key ? (
-            <Pressable
-              onPress={() => router.push({ pathname: '/reels', params: { songId: String(reels.target.songId), line: String(reels.target.line) } })}
-              style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-              accessibilityRole="link"
-            >
-              <Play color={colors.indigoText} size={IconSize.sm} />
-              <Text style={[styles.sourceText, { color: colors.indigoText }]}>Open in Reels</Text>
-            </Pressable>
-          ) : null}
-          {savedFor.map((word) => (
-            <Pressable
-              key={word.id}
-              onPress={() => openWord(word.id)}
-              style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-              accessibilityRole="link"
-            >
-              <Text style={[styles.sourceText, { color: colors.indigoText }]}>Saved for {word.word}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {song && creditUrl ? (
+          <Pressable
+            onPress={() => void Linking.openURL(creditUrl)}
+            style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            accessibilityRole="link"
+          >
+            <Text style={[styles.credit, { color: colors.indigoText }]}>{song.credit}</Text>
+          </Pressable>
+        ) : song ? (
+          <Text style={[styles.credit, { color: colors.textSecondary }]}>{song.credit}</Text>
+        ) : null}
+      </View>
+
+      <ExplainSection
+        line={{ text: line.text, english: english && !ai ? english : null }}
+        title={line.sourceTitle || null}
+      />
+
+      <View>
+        {url ? (
+          <Pressable
+            onPress={() => void Linking.openURL(url)}
+            style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            accessibilityRole="link"
+          >
+            <ExternalLink color={colors.indigoText} size={IconSize.sm} />
+            <Text style={[styles.sourceText, { color: colors.indigoText }]}>{savedLineSource(line)}</Text>
+          </Pressable>
+        ) : (
+          <Text style={[styles.sourceText, { color: colors.textSecondary }]}>{savedLineSource(line)}</Text>
+        )}
+        {reels?.key === key ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/reels', params: { songId: String(reels.target.songId), line: String(reels.target.line) } })}
+            style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            accessibilityRole="link"
+          >
+            <Play color={colors.indigoText} size={IconSize.sm} />
+            <Text style={[styles.sourceText, { color: colors.indigoText }]}>Open in Reels</Text>
+          </Pressable>
+        ) : null}
+        {savedFor.map((word) => (
+          <Pressable
+            key={word.id}
+            onPress={() => openWord(word.id)}
+            style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
+            accessibilityRole="link"
+          >
+            <Text style={[styles.sourceText, { color: colors.indigoText }]}>Saved for {word.word}</Text>
+          </Pressable>
+        ))}
       </View>
 
       {words.length > 0 ? (
@@ -230,7 +255,7 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
     paddingBottom: Spacing.xl,
   },
-  // The line, its English and where it is from: closer together than the sections below.
+  // The line and its English: closer together than the sections below.
   top: {
     gap: Spacing.sm,
   },
@@ -259,6 +284,9 @@ const styles = StyleSheet.create({
   sourceText: {
     ...TextStyles.rowDetail,
     flexShrink: 1,
+  },
+  credit: {
+    ...TextStyles.meta,
   },
   empty: {
     ...TextStyles.rowDetail,

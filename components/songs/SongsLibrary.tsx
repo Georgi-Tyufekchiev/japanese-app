@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Ellipsis, Gamepad2, Languages, Link, Plus, Trash } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -7,7 +7,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '@/components/BottomSheet';
 import { ListRow } from '@/components/ListRow';
 import { LoadingView } from '@/components/StateView';
-import { FindTranslations, useFindTranslations } from '@/components/songs/FindTranslations';
+import { FindTranslations, TextAction, useFindTranslations } from '@/components/songs/FindTranslations';
 import { NoSongs } from '@/components/songs/NoSongs';
 import { SongLead } from '@/components/songs/SongLead';
 import { SongSections, type RowPlace } from '@/components/songs/SongSections';
@@ -169,7 +169,12 @@ export function SongsLibrary() {
           header={header}
           searchFirst
           action={toAdd > 0 ? { label: 'Add albums', accessibilityLabel: `Add albums, ${toAdd} not added`, onPress: () => setStarterOpen(true) } : undefined}
-          tools={<FindTranslations songs={toLookUp} finder={finder} />}
+          tools={
+            <>
+              <FindTranslations songs={toLookUp} finder={finder} />
+              <TextAction label="Prepare songs" fact="Offline" onPress={() => router.push('/ai-songs' as Href)} />
+            </>
+          }
           renderSong={(song, place) => (
             <SongRow
               song={song}

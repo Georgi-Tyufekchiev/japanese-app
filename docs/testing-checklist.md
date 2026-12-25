@@ -277,6 +277,16 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **Add a song by link** (songs.md 17): paste a YouTube link in Add a song and Search. The right version is first, marked Best match; a tap adds
       it with its video. Try an official video, a "Topic" one and a link shared from the YouTube app.
 - [ ] A long phrase in a Breakdown breaks between words, never inside one (喜び), and を stays with its word.
+- [ ] **AI help** (ai-explanations.md; the first build with the keychain): Settings → AI help → Claude or ChatGPT → paste the key → Save key. It says Key saved
+      and never shows it again, also after closing the app. iOS doesn't offer to save it as a password. A wrong key is refused.
+- [ ] Reels → a line's Breakdown → Explain: particles with their reasons, ✦ and the model's name. AI help → This month went up a little. The same line in
+      flight mode, after closing the app: still there. A line without one in flight mode: "Can’t reach …", and This month did not change.
+- [ ] The answers themselves: are the reasons right and clear for lines you know? Try the same line with the other model (Ask again).
+- [ ] **The limit**: set $0.50, pick many songs with the strong model, Prepare: it stops at the limit by itself and says so, and Explain refuses too.
+- [ ] **Prepare songs**: pick 2, Prepare: the question says the most it can cost. Stop, Continue; close and open the app: it waits for Continue.
+- [ ] Ask ChatGPT, Claude, Gemini: the question is there (pasted by hand in Gemini). Does the app or the site open?
+- [ ] Breakdown → Save line: it is in Words → Saved lines under its song, with its English and explanation; Undo takes it back.
+- [ ] **Saved lines**: sections fold, the newest is open; search and Explained find the right lines; a big library scrolls well; at 320 wide and large text nothing is cut.
 - [ ] Empty library shows Add a song. When starter albums exist, Add albums opens the picker and cancel returns to the empty state.
 - [ ] On a fresh profile each cue stops on completion or after three displays and leaves the line tappable. Also run the [returning profile and cue checks](reels-phone-plan.md).
 - [ ] VoiceOver reads the rows of "Which word?" as a choice, with the meaning.

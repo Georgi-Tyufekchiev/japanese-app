@@ -1,47 +1,58 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { confirmDeleteSavedLine } from '@/components/confirmDeleteSavedLine';
 import { InfoButton } from '@/components/InfoButton';
-import { SavedLineRow } from '@/components/SavedLineRow';
-import { SectionTitle } from '@/components/SectionTitle';
+import { LineRow } from '@/components/savedLines/LineRow';
+import { SourceHeader } from '@/components/savedLines/SourceHeader';
+import { SearchField } from '@/components/SearchField';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getSavedLines, getSavedLineWords } from '@/services/db';
+import { listExplainedKeys } from '@/services/db/explanations';
+import { savedLineEnglish, type SavedEnglish } from '@/services/db/savedLineEnglish';
+import { useExplain } from '@/services/explain';
 import type { Word } from '@/types/kanji';
-import { groupSavedLines, type SavedLine, type SavedLineGroup } from '@/utils/savedLines';
+import { explainKey } from '@/utils/explain';
+import {
+  groupSavedLines,
+  lineCount,
+  savedLineSectionFact,
+  savedLineSections,
+  searchSavedLines,
+  type SavedLine,
+  type SavedLineGroup,
+} from '@/utils/savedLines';
 
 interface Loaded {
   lines: SavedLine[];
   words: Map<number, Word>;
 }
 
-/** Lines grouped by the video they come from, the group of the newest line first. */
-function bySource(entries: readonly SavedLineGroup[]): { title: string; data: SavedLineGroup[] }[] {
-  const groups = new Map<string, { title: string; data: SavedLineGroup[] }>();
-  for (const entry of entries) {
-    const { line } = entry;
-    const id = `${line.sourceKind}:${line.sourceRef}`;
-    const group = groups.get(id) ?? { title: line.sourceTitle || line.sourceRef, data: [] };
-    group.data.push(entry);
-    groups.set(id, group);
-  }
-  return [...groups.values()];
-}
+/** Fewer lines than this fit on a screen or two, so there is nothing to search. */
+const SEARCH_FROM = 9;
 
 /**
- * Saved lines (docs/pc-reader.md 5.2): lines saved in Onigi Reader on the PC, with a word or on their own, newest
- * first, grouped by video, the same line once (`groupSavedLines`). A tap opens the line's page (its words and
- * grammar); a word chip opens the word, its source the video at that second; long-press to delete one.
+ * Saved lines (docs/pc-reader.md 5.2): lines saved in Onigi Reader on the PC or in Reels, the same line once
+ * (`groupSavedLines`), in a folding section per video or song, the source of the newest line first. A row shows the
+ * line and its English only; a tap opens the line's page, long-press deletes it.
  */
 export default function SavedLinesScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-
   const [failed, setFailed] = useState(false);
+  const [explained, setExplained] = useState<ReadonlySet<string>>(new Set());
+  const [english, setEnglish] = useState<ReadonlyMap<string, SavedEnglish>>(new Map());
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'explained'>('all');
+  // Only the sections the learner has folded or unfolded; the rest keep their first state.
+  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
+  // A song being prepared adds explanations while the list is open.
+  const version = useExplain((s) => s.version);
 
   const load = useCallback(() => {
     let active = true;
@@ -62,6 +73,73 @@ export default function SavedLinesScreen() {
   }, []);
   useFocusEffect(load);
 
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      // Only the ✦ marks and their filter depend on this, so the list shows without it.
+      listExplainedKeys()
+        .then((keys) => active && setExplained(keys))
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` asks for the keys again
+    }, [version]),
+  );
+
+  // With the song's English filled in where a line has none, as far as it has been looked up: shown and searched only.
+  const entries = groupSavedLines(loaded?.lines ?? []).map((entry) => {
+    const found = entry.line.translation ? undefined : english.get(entry.line.key);
+    return found ? { ...entry, line: { ...entry.line, translation: found.english } } : entry;
+  });
+
+  const wordsOf = (entry: SavedLineGroup) => entry.wordIds.flatMap((id) => loaded?.words.get(id) ?? []);
+  const isExplained = (entry: SavedLineGroup) => explained.has(explainKey(entry.line.text));
+
+  const searchable = entries.length >= SEARCH_FROM;
+  const anyExplained = entries.some(isExplained);
+  const searching = searchable && query.trim() !== '';
+  const onlyExplained = anyExplained && filter === 'explained';
+  const filtering = searching || onlyExplained;
+
+  const found = searchSavedLines(onlyExplained ? entries.filter(isExplained) : entries, searching ? query : '', (entry) =>
+    wordsOf(entry).flatMap((w) => [w.word, w.reading]),
+  );
+  // Counted over all sections, so filtering doesn't change which start open.
+  const all = savedLineSections(entries);
+  const openFirst = (id: string) => all.length <= 2 || id === all[0]?.id;
+  const sections = savedLineSections(found).map((section) => {
+    // While filtering, what was found is shown: a folded section would hide it.
+    const open = filtering || (folds.get(section.id) ?? openFirst(section.id));
+    return { ...section, open, fact: savedLineSectionFact(section), data: open ? section.data : [] };
+  });
+
+  // Only for the lines of open sections, so a big library doesn't slow the screen. A new load (each focus) asks again.
+  const asked = useRef<{ of: Loaded | null; keys: Set<string> }>({ of: null, keys: new Set() });
+  useEffect(() => {
+    if (!loaded) return;
+    if (asked.current.of !== loaded) asked.current = { of: loaded, keys: new Set() };
+    const { keys } = asked.current;
+    const wanted = sections.flatMap((s) => s.data.map((entry) => entry.line)).filter((line) => !keys.has(line.key));
+    if (wanted.length === 0) return;
+    for (const line of wanted) keys.add(line.key);
+    // A line that was filled in before is looked up by its stored text, which has no English of its own.
+    const stored = new Map(groupSavedLines(loaded.lines).map((entry) => [entry.line.key, entry.line]));
+    savedLineEnglish(wanted.flatMap((line) => stored.get(line.key) ?? []))
+      .then((found) =>
+        setEnglish((known) => {
+          const next = new Map(known);
+          for (const { key } of wanted) {
+            const own = found.get(key);
+            if (own) next.set(key, own);
+            else next.delete(key);
+          }
+          return next;
+        }),
+      )
+      .catch(() => undefined);
+  });
+
   if (!loaded) {
     return failed ? (
       <ErrorView
@@ -76,50 +154,69 @@ export default function SavedLinesScreen() {
     );
   }
 
-  const entries = groupSavedLines(loaded.lines);
-  const count = entries.length;
   const about = (
     <InfoButton
       title="Saved lines"
       text={[
-        'Save lines in Onigi Reader on your PC, then merge a backup or link the PC to bring them here.',
-        'A saved word’s flashcard shows its line on the back. Long-press a line to delete it.',
+        'Lines come from Reels on this phone and from Onigi Reader on your PC.',
+        'Long-press a line to delete it. ✦ marks a line with an explanation.',
       ]}
     />
   );
 
-  if (count === 0) return <EmptyView text="No saved lines yet." art={about} />;
+  if (entries.length === 0) return <EmptyView text="No saved lines yet." art={about} />;
 
   return (
     <SectionList
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={styles.content}
-      sections={bySource(entries)}
+      sections={sections}
       keyExtractor={(entry) => entry.line.key}
       stickySectionHeadersEnabled={false}
-      renderSectionHeader={({ section }) => <SectionTitle style={styles.sectionTitle}>{section.title}</SectionTitle>}
-      renderItem={({ item: { line, records, wordIds } }) => {
-        const words = wordIds.flatMap((id) => loaded.words.get(id) ?? []);
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      renderSectionHeader={({ section }) => (
+        <SourceHeader
+          title={section.title}
+          fact={section.fact}
+          open={section.open}
+          onToggle={filtering ? undefined : () => setFolds(new Map(folds).set(section.id, !section.open))}
+        />
+      )}
+      renderItem={({ item: entry }) => {
+        const words = wordsOf(entry).map((word) => word.word);
         return (
-          <SavedLineRow
-            line={line}
-            words={words.map((word) => ({
-              id: word.id,
-              word: word.word,
-              onOpen: () => router.push({ pathname: '/words/[id]', params: { id: String(word.id) } }),
-            }))}
-            onPress={() => router.push({ pathname: '/words/saved-line/[key]', params: { key: line.key } })}
-            onLongPress={() => confirmDeleteSavedLine(records, words.map((word) => word.word), load)}
+          <LineRow
+            line={entry.line}
+            words={words}
+            explained={isExplained(entry)}
+            onPress={() => router.push({ pathname: '/words/saved-line/[key]', params: { key: entry.line.key } })}
+            onLongPress={() => confirmDeleteSavedLine(entry.records, words, load)}
           />
         );
       }}
       ListHeaderComponent={
-        <View style={styles.headerRow}>
-          <Text style={[styles.count, { color: colors.textSecondary }]}>
-            {count} {count === 1 ? 'line' : 'lines'}, newest first
-          </Text>
-          {about}
+        <View style={styles.top}>
+          {searchable ? <SearchField value={query} onChangeText={setQuery} placeholder="Search lines" label="Search saved lines" /> : null}
+          {anyExplained ? (
+            <SegmentedControl
+              segments={[
+                { key: 'all', label: 'All' },
+                { key: 'explained', label: 'Explained' },
+              ]}
+              selected={filter}
+              onSelect={setFilter}
+              accessibilityLabel="Which lines"
+            />
+          ) : null}
+          <View style={styles.countRow}>
+            <Text style={[styles.count, { color: colors.textSecondary }]}>{lineCount(entries.length)}</Text>
+            {about}
+          </View>
         </View>
+      }
+      ListFooterComponent={
+        sections.length === 0 ? <Text style={[styles.none, { color: colors.textSecondary }]}>No lines match.</Text> : undefined
       }
     />
   );
@@ -132,10 +229,10 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.ms,
     paddingBottom: Spacing.xl,
   },
-  sectionTitle: {
-    marginTop: Spacing.lg,
+  top: {
+    gap: Spacing.ms,
   },
-  headerRow: {
+  countRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -143,5 +240,11 @@ const styles = StyleSheet.create({
   },
   count: {
     ...TextStyles.meta,
+    fontVariant: ['tabular-nums'],
+  },
+  none: {
+    ...TextStyles.body,
+    paddingTop: Spacing.lg,
+    textAlign: 'center',
   },
 });
