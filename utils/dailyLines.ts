@@ -1,6 +1,7 @@
 import { songLinesFromLrc } from './songLines';
 import { normaliseForMatch } from './lyricTranslation';
 import type { Piece } from './sentence';
+import { videoAt, type SongOffset } from './songTiming';
 import { dailyRotation } from './today';
 import { mostlyEnglish, PHRASE_LINES, phraseTranslation } from './reelsPhrases';
 
@@ -217,6 +218,16 @@ export function lineTranslation(
   const best = nearestPhrase(songLines, text, startMs, (found) => found.every((l) => (translation.lines[l.i] ?? '').trim() !== ''));
   const english = best ? phraseTranslation({ i: best[0].i, until: best[best.length - 1].i }, translation.lines) : null;
   return english ? { text: english, by } : null;
+}
+
+/**
+ * The lines with their times on the clock saved times are on: the video's for a song with a video (moved by the song's
+ * timing), else the lyrics'. Without it a long intro makes another repeat of the line look nearer.
+ */
+export function onSavedClock(lines: readonly MatchLine[], song: { videoId: string | null; offsetMs: number | null; offsetMarks: SongOffset['marks'] }): MatchLine[] {
+  if (!song.videoId) return [...lines];
+  const offset: SongOffset = { baseMs: song.offsetMs ?? 0, marks: song.offsetMarks };
+  return lines.map((l) => (l.tMs === null ? l : { ...l, tMs: videoAt(offset, l.tMs) }));
 }
 
 /** The song's lines a saved line is made of (one, or a Reels phrase of two or three); of repeats the ones nearest `startMs`. */

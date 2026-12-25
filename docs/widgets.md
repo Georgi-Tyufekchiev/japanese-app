@@ -129,7 +129,7 @@ extension, no new slot).
   the song's title and artist, and the line's **human** translation when the song has one (LyricsTranslate / Color
   Coded Lyrics, matched by the line's text; never the machine ✦ one), credited by site. Tap: Reels on that song,
   starting at that line: `/reels?songId=N&line=<i>`, the song line with the saved text (of repeats, the one nearest
-  the saved time). `&at=<ms>` only when no line matches: a saved time is on the video clock and needs the song's
+  the saved time, both on the video's clock), and Reels opens that repeat. `&at=<ms>` only when no line matches: a saved time is on the video clock and needs the song's
   offset, which may only be known once the video plays (`effectiveOffsetMs`). No saved song line: the widget shows the
   sentence of the day instead, the Today row is not shown.
 - Lyrics stay device-local: the snapshot lives in the App Group container, never in a backup or sync.

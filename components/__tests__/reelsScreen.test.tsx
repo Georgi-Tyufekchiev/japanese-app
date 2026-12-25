@@ -138,6 +138,7 @@ const roots: { unmount: () => void }[] = [];
 
 interface MountProps {
   songId?: number;
+  line?: number;
   onBack?: () => void;
   focused?: boolean;
   onAddSongs?: () => void;
@@ -145,7 +146,7 @@ interface MountProps {
 }
 const tree = (props: MountProps) => (
   <SafeAreaProvider initialMetrics={METRICS}>
-    <ReelsScreen songId={props.songId} focused={props.focused ?? true} onBack={props.onBack ?? (() => undefined)} onOpenPattern={() => undefined} onAddSongs={props.onAddSongs ?? (() => undefined)} onPlayAll={props.onPlayAll ?? (() => undefined)} />
+    <ReelsScreen songId={props.songId} line={props.line} focused={props.focused ?? true} onBack={props.onBack ?? (() => undefined)} onOpenPattern={() => undefined} onAddSongs={props.onAddSongs ?? (() => undefined)} onPlayAll={props.onPlayAll ?? (() => undefined)} />
   </SafeAreaProvider>
 );
 
@@ -2241,6 +2242,49 @@ describe("Reels with the PC's English", () => {
     expect(withHints.phrases).toEqual(without.phrases);
     expect(withHints.session.cards).toEqual(without.session.cards);
     expect(withHints.songs).toEqual(without.songs);
+  });
+
+  describe('a line sung twice, each time with its own English', () => {
+    // lines 3 and 12 are the same words; the PC read each beside its neighbours
+    const twice = (): ReelSong => ({ ...bigSong(VIDEO), offsetMs: 2000, lines: bigLines.map((l) => (l.i === 12 ? { ...bigLines[3], i: 12, tMs: l.tMs } : l)) });
+    const opened = async (at?: number, line?: number) => {
+      const loaded = await loadBoot(1, at, line);
+      if (loaded.status !== 'ready') throw new Error('expected a Reels session');
+      return loaded.boot.session.cards[0];
+    };
+    beforeEach(() => {
+      songImport.loadReelSong.mockResolvedValue(twice());
+      pc.getSongHints.mockResolvedValue(hintsOf(bigLines.map((l) => l.i)));
+    });
+
+    it('opens the one asked for, by its number and by its saved time', async () => {
+      for (const i of [3, 12]) {
+        const saved = (bigLines[i].tMs as number) + 2000 - 600;
+        for (const card of [await opened(undefined, i), await opened(saved)]) expect(card).toMatchObject({ type: 'line', key: '1:3', line: { i, tMs: bigLines[i].tMs } });
+      }
+    });
+
+    it('shows its own English, on the card and in the breakdown', async () => {
+      const root = await mount({ songId: 1, line: 12 });
+      expect(texts(root)).toContain('Invented PC line 12');
+      expect(texts(root)).not.toContain('Invented PC line 3');
+      await press(root, 'Breakdown');
+      expect(texts(root).filter((t) => t === 'Invented PC line 12').length).toBeGreaterThan(1);
+    });
+  });
+
+  it("asks for Apple's only where the PC's leaves a Japanese line out", async () => {
+    const fill = jest.spyOn(songTranslation, 'fillMissingEnglish').mockResolvedValue(undefined);
+    pc.getSongHints.mockResolvedValue(hintsOf([0, 1, 2]));
+    await mount({ songId: 1 });
+    expect(fill).toHaveBeenLastCalledWith([], expect.anything());
+    pc.getSongHints.mockResolvedValue(hintsOf([0, 2]));
+    await mount({ songId: 1 });
+    expect(fill).toHaveBeenLastCalledWith([1], expect.anything());
+    pc.getSongHints.mockResolvedValue(null); // Remove PC English
+    await mount({ songId: 1 });
+    expect(fill).toHaveBeenLastCalledWith([1], expect.anything());
+    fill.mockRestore();
   });
 
   it("chooses no particle's meaning in the breakdown", async () => {

@@ -395,7 +395,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         <PcSummary count={pcFile.lines} />
         <Text style={[styles.credit, { color: colors.textSecondary }]}>{pcFile.file.profile.model}</Text>
         {current && !current.stale && isHumanTranslation(current) ? (
-          <Text style={[styles.note, { color: colors.textSecondary }]}>Lines with a translation keep it</Text>
+          <Text style={[styles.note, { color: colors.textSecondary }]}>The translation stays. This fills the cards it doesn’t fully cover</Text>
         ) : null}
         {note}
         <FilledButton label="Add" disabled={busy !== null} onPress={addPcFile} />

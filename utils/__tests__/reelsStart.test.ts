@@ -33,8 +33,14 @@ describe('startLineAt', () => {
   it('allows a little slack when the offset has moved a tenth of a second', () => {
     expect(startLineAt(lines, 17_800, null)?.i).toBe(2);
   });
-  it('skips a repeat (a line that is not the first of its group has no card of its own)', () => {
-    expect(startLineAt(lines, 22_000, null)?.i).toBe(2);
+  it('finds a repeat where it is sung, on the lyric clock and on the video clock', () => {
+    expect(startLineAt(lines, 22_000, null)?.i).toBe(3);
+    expect(startLineAt(lines, 14_000, null)?.i).toBe(1);
+    const moved = { baseMs: 1500, marks: [{ fromMs: 20_000, offsetMs: 9000 }] };
+    for (const i of [1, 2, 3, 4]) expect(startLineAt(lines, savedStartMs(lines, i, moved) as number, moved)?.i).toBe(i);
+  });
+  it('passes over a line without Japanese', () => {
+    expect(startLineAt([line(0, 1000), line(1, 5000, { jp: false })], 5000, null)?.i).toBe(0);
   });
   it('is null when every line is after it, or none has a time', () => {
     expect(startLineAt(lines, 5000, null)).toBeNull();
@@ -60,12 +66,25 @@ describe('startSessionOn', () => {
     expect(on.cards[0]).toBe(first);
     expect(on.cards).toHaveLength(session.cards.length);
   });
+  it('opens the repeat asked for, not the card of the first time the words are sung', () => {
+    const first = session.cards.find((c) => c.type === 'line');
+    if (!first) throw new Error('no line card');
+    const again: FeedLine = { ...first.line, i: 40, tMs: 160_000 };
+    const on = startSessionOn(session, '7', again);
+    expect(on.cards[0]).toEqual({ type: 'line', slug: '7', line: again, key: first.key });
+    expect(on.cards.slice(1).some((c) => c.type === 'line' && c.key === first.key)).toBe(false);
+    expect(on.state).toBe(session.state);
+  });
 });
 
 describe('startLineByIndex', () => {
-  it('finds the line by its number, or the first line of its group', () => {
+  it('finds the line by its number, a repeat too', () => {
     expect(startLineByIndex(lines, 2)?.i).toBe(2);
-    expect(startLineByIndex(lines, 3)?.i).toBe(1);
+    expect(startLineByIndex(lines, 3)?.i).toBe(3);
+  });
+  it('finds the phrase a line is in, whole', () => {
+    const phrase = line(5, 30_000, { until: 6, firstIndex: 1 });
+    expect(startLineByIndex([...lines, phrase], 6)).toBe(phrase);
   });
   it('is null for a number the song does not have or a line without Japanese', () => {
     expect(startLineByIndex(lines, 9)).toBeNull();

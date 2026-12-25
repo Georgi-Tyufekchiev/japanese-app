@@ -479,7 +479,7 @@ describe('Songs: PC English', () => {
     await pressAsync(root, 'Open a PC file');
     expect(summary(root)).toBe(true);
     expect(texts(root)).toContain('invented-model:26b');
-    expect(texts(root)).not.toContain('Lines with a translation keep it');
+    expect(texts(root)).not.toContain('The translation stays. This fills the cards it doesn’t fully cover');
     await press(root, 'Back');
     expect(pc.importSongHints).not.toHaveBeenCalled();
     expect(texts(root)).toContain('No translation');
@@ -496,7 +496,7 @@ describe('Songs: PC English', () => {
     picker.pickHintFile.mockResolvedValue(file);
     expect(texts(root)).not.toContain('Remove PC English');
     await pressAsync(root, 'Open a PC file');
-    expect(texts(root)).toContain('Lines with a translation keep it');
+    expect(texts(root)).toContain('The translation stays. This fills the cards it doesn’t fully cover');
     pc.importSongHints.mockImplementation(async () => {
       pc.getSongHints.mockResolvedValue(hints);
       pc.songsWithHints.mockResolvedValue(new Set([1]));

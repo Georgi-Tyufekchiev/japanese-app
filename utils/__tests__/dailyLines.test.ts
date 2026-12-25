@@ -5,6 +5,7 @@ import {
   lineTranslation,
   lyricCandidates,
   lyricLink,
+  onSavedClock,
   lyricPool,
   markedPieceIndexes,
   markFromPieces,
@@ -133,6 +134,22 @@ describe('translation of a saved line', () => {
     expect(lyricLink(3, 61_500)).toBe('/reels?songId=3&at=61500');
     expect(lyricLink(3, null)).toBe('/reels?songId=3');
     expect(lyricLink(3, 61_500, 12)).toBe('/reels?songId=3&line=12');
+  });
+
+  it('compares a saved time on the clock of the video: a long intro is no other repeat', () => {
+    const songLines = [
+      { i: 0, tMs: 1000, text: 'ひとつ' },
+      { i: 1, tMs: null, text: 'ふたつ' },
+      { i: 2, tMs: 40_000, text: 'ひとつ' },
+    ];
+    // the first ひとつ, saved from a video whose song starts 30 s in
+    const video = { videoId: 'abcDEF12345', offsetMs: 30_000, offsetMarks: [] };
+    const saved = 31_000 - 600;
+    expect(lineIndexOf(songLines, 'ひとつ', saved)).toBe(2);
+    expect(lineIndexOf(onSavedClock(songLines, video), 'ひとつ', saved)).toBe(0);
+    expect(onSavedClock(songLines, { ...video, offsetMarks: [{ fromMs: 20_000, offsetMs: 45_000 }] }).map((l) => l.tMs)).toEqual([31_000, null, 85_000]);
+    expect(onSavedClock(songLines, { ...video, offsetMs: null })).toEqual(songLines);
+    expect(onSavedClock(songLines, { ...video, videoId: null })).toEqual(songLines);
   });
 
   it('finds the song line a saved line is, the nearest of repeats', () => {

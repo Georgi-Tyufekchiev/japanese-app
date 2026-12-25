@@ -268,6 +268,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **English from the PC** (songs.md 16): on the PC, Prepare song → Save for phone. On the phone, Songs → Library → the song's menu → Translation →
       Open a PC file: it says how many lines, and nothing changes before Add. In Reels the lines have ✦ English, a repeated chorus on each of its
       lines; a question, answered or not, never shows it. A song with a human translation keeps it.
+- [ ] A lesson's song line, or a saved line, that is a later repeat in its song: Reels opens at that repeat, not at the first one.
 - [ ] The same in flight mode after closing the app: the English is still there. Remove PC English: the song is as before. The file of another
       song says "This file is for other lyrics".
 - [ ] Empty library shows Add a song. When starter albums exist, Add albums opens the picker and cancel returns to the empty state.

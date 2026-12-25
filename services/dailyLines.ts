@@ -14,6 +14,7 @@ import {
   lyricLink,
   markFromPieces,
   markWord,
+  onSavedClock,
   sentenceWordCandidates,
   songMatchLines,
   type DailyLyric,
@@ -85,7 +86,7 @@ export async function getLyricOfTheDay(at: Date = new Date()): Promise<DailyLyri
     if (!song || line.wordId === null) continue;
     const [word] = await getWordsByIds([line.wordId]);
     if (!word) continue;
-    const songLines = songMatchLines(song);
+    const songLines = onSavedClock(songMatchLines(song), song);
     const translation = lineTranslation(songLines, await getSongTranslation(song.id).catch(() => null), line.text, line.startMs);
     const [broken] = await breakDownTexts([line.text]);
     return {

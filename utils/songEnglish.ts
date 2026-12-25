@@ -2,6 +2,11 @@ import { isHumanTranslation } from './learningEvidence';
 import type { FeedLine } from './reelsFeed';
 import { phraseTranslation } from './reelsPhrases';
 
+/** Does the PC's English have every Japanese line of the song? Then there is nothing left for Apple's to fill. */
+export function hintsCoverSong(lines: readonly Pick<FeedLine, 'i' | 'jp'>[], hints: Readonly<Record<number, string>> | undefined): boolean {
+  return !!hints && lines.every((l) => !l.jp || !!hints[l.i]?.trim());
+}
+
 /** Which English a line shows: a person's, the PC's AI one (utils/songHints.ts) or Apple's. The last two carry ✦. */
 export interface CardEnglish {
   text: string;

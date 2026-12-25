@@ -150,7 +150,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const loop = !reduced && focused && picked === null && sheet === null && grammarId === null;
   const video = useClipPlayer({ player, initialVideoId, feed, timing, alive, reduced, loop, showToast, onClipEnd: () => void actions.current?.clipEnded(), onUnfit: () => readCard(feed.indexNow()) });
   const { knowledge, mine } = words;
-  const english = useSongEnglish({ songs, stored: boot.translations, alive });
+  const english = useSongEnglish({ songs, stored: boot.translations, hints: boot.hints, alive });
   const { cards, index, ui } = feed;
   const { userPaused, revealed, failed } = video;
 

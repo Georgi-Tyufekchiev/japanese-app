@@ -784,7 +784,7 @@ robots.txt allows general use (only AI training is refused); the terms claim cop
 - **Machine backup (21 Dec 2026):** for a song with no human translation (not when a site was unreachable), Apple's on-device Translation (`modules/kanji-translate`, iOS 26, ja to en, free and offline once both languages are downloaded; `services/songTranslation.ts`) translates its distinct Japanese lines and stores `source: 'machine'`, title "Apple Translation". It is machine text: an amber ✦ (EN ✦ on Songs, "Machine translation ✦" in the sheet, ✦ before the line in Reels), shown on Reels line cards and in the breakdown only, never on a quiz or Remember card (even opened) and never in the gap game (`GapGameScreen` leaves it out). A human one found later (Find, Find translations for all) replaces it, never the other way. Not downloaded: one amber line says to download Japanese and English in Settings › Apps › Translate. The Swift side only translates.
 - **By itself (24 Dec 2026):** while Reels is open, a song with no translation at all gets Apple's, one song after another
   (`fillMissingEnglish`, `useSongEnglish.ts`), and its cards show it with ✦ as soon as it is there. Nothing leaves the phone. Only where
-  Japanese and English are already downloaded; a stored translation is never touched. (A song neither site has showed a greyed EN.)
+  Japanese and English are already downloaded; a stored translation is never touched. A song whose every Japanese line has the PC's English (16) is left out. (A song neither site has showed a greyed EN.)
 - **Which of Apple's models (23 Dec 2026):** the learner found the machine lines poor. They are translated one by one, without the
   song around them, and until now without asking for a model. From iOS 26.4 Apple has two, and the module asks for `highFidelity` (Apple
   Intelligence) when Japanese and English are on the phone for it, otherwise the older ones (`model`: "fluent" / "standard"). Its lines are stored with the
@@ -890,5 +890,10 @@ writes a small file; on the phone **Open a PC file**, in the song's Translation 
   (`utils/songEnglish.ts`), a card's from one source only. **Never** on a quiz or Remember card, even answered; nor in the gap game,
   the daily lines, a saved line, word meanings, or how lines are grouped into phrases. The breakdown's choice of a particle's meaning
   doesn't read it either. A test lists the files that may import the store.
+- **A line sung twice may have two meanings**: the PC reads each beside its neighbours. A link to one of them (a lesson's song line, a
+  saved line, the Lyric of the day) opens that one, with its own clip and English, not the first time it is sung (`utils/reelsStart.ts`).
+  In the feed the repeats are still one group, one card (13.1).
+- **A card of two or three lines** shows a human translation only when it has all of them; else the PC's, when that has. The human
+  lines stay stored.
 - **Not as in the plan** (`local-japanese-quality.md` 6): no earlier version is kept (the older file can be opened again); a dictionary rebuild
   refuses nothing, as English does not depend on it; a file that vetoes questions is refused as newer, since no reader makes one yet.

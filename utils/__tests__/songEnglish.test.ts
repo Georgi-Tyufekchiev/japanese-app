@@ -1,7 +1,17 @@
-import { cardEnglish } from '../songEnglish';
+import { cardEnglish, hintsCoverSong } from '../songEnglish';
 
 const human = { source: 'ccl', lines: { 0: 'Human zero' } };
 const apple = { source: 'machine', lines: { 0: 'Apple zero', 1: 'Apple one' } };
+
+describe('hintsCoverSong', () => {
+  const lines = [{ i: 0, jp: false }, { i: 1, jp: true }, { i: 2, jp: true }];
+  it('needs every Japanese line', () => {
+    expect(hintsCoverSong(lines, { 1: 'One', 2: 'Two' })).toBe(true);
+    expect(hintsCoverSong(lines, { 0: 'Credit', 1: 'One' })).toBe(false);
+    expect(hintsCoverSong(lines, { 1: 'One', 2: ' ' })).toBe(false);
+    expect(hintsCoverSong(lines, undefined)).toBe(false);
+  });
+});
 
 describe('cardEnglish', () => {
   const line = { i: 0 };
