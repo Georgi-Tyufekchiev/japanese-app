@@ -42,9 +42,32 @@ export function companionsOf(pieces: readonly Piece[], i: number): string[] {
 
 const ODD = new Map(Object.entries(odd as Readonly<Record<string, string>>).map(([id, words]) => [Number(id), new Set(words.split(' '))]));
 
+/**
+ * A part of the body said with one of these is as often a saying as the body itself: 顔が広い knows many people, 頭が固い is
+ * stubborn, 口が軽い tells secrets. Neither word is then asked by itself. (Sayings the dictionary has whole are `setPhrases`.)
+ */
+const SAYINGS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries(
+  Object.entries({
+    顔: '広い 利く 売れる 立つ 潰れる',
+    頭: '固い 堅い 硬い 柔らかい 切れる 古い',
+    口: '軽い 重い 堅い 固い 硬い 悪い 上手い うまい 滑る',
+    腰: '低い 重い 軽い',
+    目: '高い 無い 肥える 利く',
+    鼻: '高い 利く',
+    耳: '早い 痛い 遠い',
+    腹: '黒い 立つ 据わる',
+    足: '早い 出る 重い',
+    手: '早い 長い 込む',
+    心: '広い 狭い',
+    胸: '一杯 痛む',
+  }).map(([body, said]) => [body, new Set(said.split(' '))]),
+);
+const inSaying = (word: string, companion: string): boolean => (Object.hasOwn(SAYINGS, word) && SAYINGS[word].has(companion)) || (Object.hasOwn(SAYINGS, companion) && SAYINGS[companion].has(word));
+
 /** Said with one of the words that take its everyday meaning away. */
 export function oddlyUsed(pieces: readonly Piece[], i: number): boolean {
   const piece = pieces[i];
+  if (isWord(piece) && companionsOf(pieces, i).some((w) => inSaying(piece.match.word.word, w))) return true;
   const with_ = isWord(piece) ? ODD.get(piece.match.word.id) : undefined;
   return !!with_ && companionsOf(pieces, i).some((w) => with_.has(w));
 }

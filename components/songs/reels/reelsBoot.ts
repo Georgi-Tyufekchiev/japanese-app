@@ -10,6 +10,7 @@ import { getWordCosts, withFittingGlosses } from '@/services/db/songGlosses';
 import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
 import { correctStarterNames, loadStarter } from '@/services/songStarter';
+import { isHumanTranslation } from '@/utils/learningEvidence';
 import { parseCues, type CueState } from '@/utils/reelsCues';
 import type { FeedSong, WordKnowledge } from '@/utils/reelsFeed';
 import { songPhrases } from '@/utils/reelsPhrases';
@@ -168,7 +169,7 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
   // Only human translations can guide word meanings or identify a sentence across lines.
   const humanLines = (song: ReelSong) => {
     const translation = translations.get(song.slug);
-    return translation?.source !== 'machine' ? translation?.lines : undefined;
+    return isHumanTranslation(translation) ? translation?.lines : undefined;
   };
   songs = await withFittingGlosses(songs, humanLines);
   const phrases = songs.map((song) => ({ slug: song.slug, lines: songPhrases(song.lines, humanLines(song)) }));

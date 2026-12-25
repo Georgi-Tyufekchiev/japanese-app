@@ -36,7 +36,7 @@ import { rankSentences } from './examples';
 import { getFlashcardPracticeQueue, getProductionPracticeQueue } from './flashcards';
 import { getNamedLists, isOwnSource, sourceWordsSql, usablePracticeSource } from './practiceSource';
 import { KANJI_WITH_PROGRESS, MISSED_REVIEW_SQL, toKanji, toWord } from './queries';
-import { getSavedLines } from './savedLines';
+import { savedLinesOf } from './savedLineEvidence';
 import { intSetting, readSettingObject, writeSettingObject } from './settings';
 
 const SETTINGS_KEY = 'drills';
@@ -384,7 +384,7 @@ const CLOZE_BEST = 10;
 
 /**
  * The sentence for a cloze question about `word` with `literal` hidden (docs/example-sentences.md 5): a line the
- * learner saved for the word when its written form is in it, else one of the word's stored sentences that holds the
+ * learner saved for the word when the word is really in it (`savedLinesOf`) with that kanji, else one of the word's stored sentences that holds the
  * kanji in its surface, is short enough and has only allowed kanji, ranked by the shared rule (the length band, the
  * fewest unknown words and unstarted kanji, quality) and picked at random among the best ten.
  */
@@ -395,16 +395,18 @@ async function chooseClozeSentence(
   allowedKanji: ReadonlySet<string> | null,
 ): Promise<{ japanese: string; english: string; surface: string; englishAi?: boolean } | null> {
   const allowed = (text: string) => !allowedKanji || extractKanji(text).every((k) => allowedKanji.has(k));
-  const saved = (await getSavedLines({ wordId: word.id })).find(
-    (line) =>
+  const held = (await savedLinesOf(word.id)).find(
+    ({ line, says, piece }) =>
+      says === 'says' &&
       line.text.length <= maxLength &&
-      line.text.includes(word.word) &&
-      word.word.includes(literal) &&
+      (piece?.text ?? word.word).includes(literal) &&
+      line.text.includes(piece?.text ?? word.word) &&
       !/[[\]]/.test(line.text) &&
       allowed(line.text),
   );
-  if (saved) {
-    return { japanese: saved.text, english: saved.translation, surface: word.word, englishAi: isAiTranslation(saved.translationBy) };
+  if (held) {
+    const { line: saved, piece } = held;
+    return { japanese: saved.text, english: saved.translation, surface: piece?.text ?? word.word, englishAi: isAiTranslation(saved.translationBy) };
   }
 
   const rows = await getDatabase().getAllAsync<ExampleSentence>(
@@ -426,6 +428,20 @@ async function chooseClozeSentence(
   const { ranked } = await rankSentences(readable, { wordId: word.id, bandMax: Math.min(EXAMPLE_BAND.max, maxLength) });
   const [pick] = shuffle(ranked.slice(0, CLOZE_BEST));
   return pick ? pick.sentence : null;
+}
+
+/** Those of the spellings that the dictionary has for a word read so. */
+async function spellingsOf(reading: string, spellings: readonly string[]): Promise<Set<string>> {
+  const list = JSON.stringify(spellings);
+  const rows = await getDatabase().getAllAsync<{ spelling: string }>(
+    `SELECT word AS spelling FROM words WHERE word IN (SELECT value FROM json_each(?)) AND reading = ?
+     UNION SELECT f.form FROM word_forms f JOIN words w ON w.id = f.word_id WHERE f.form IN (SELECT value FROM json_each(?)) AND w.reading = ?`,
+    list,
+    reading,
+    list,
+    reading,
+  );
+  return new Set(rows.map((row) => row.spelling));
 }
 
 /** A cloze question's word and hidden kanji, with that kanji's writing box. */
@@ -539,7 +555,7 @@ async function clozeItems(picked: readonly ClozePair[]): Promise<ClozeItem[]> {
             `SELECT literal FROM kanji
               WHERE id <> ?
               ORDER BY (radical = ?) DESC, (jlpt IS ?) DESC, random()
-              LIMIT 6`,
+              LIMIT 12`,
             target.id,
             target.radical,
             target.jlpt,
@@ -548,12 +564,16 @@ async function clozeItems(picked: readonly ClozePair[]): Promise<ClozeItem[]> {
             `SELECT k.literal FROM ${KANJI_WITH_PROGRESS}
               WHERE k.id <> ? AND k.radical <> ? AND k.id NOT IN (SELECT value FROM json_each(?))
               ORDER BY (wp.kanji_id IS NOT NULL) DESC, (k.jlpt IS ?) DESC, random()
-              LIMIT 6`,
+              LIMIT 12`,
             target.id,
             target.radical,
             JSON.stringify(target.lookalikeIds),
             target.jlpt,
           );
+    // 充分 is 十分 as well: a kanji that spells the same word another way is no wrong answer
+    const options = [...lookalikes, ...fillers.map((f) => f.literal)];
+    const alsoRight = await spellingsOf(word.reading, options.map((o) => word.word.split(target.literal).join(o)));
+    const wrong = (option: string): boolean => !alsoRight.has(word.word.split(target.literal).join(option));
     const rule = SENTENCES[level];
     const sentence = await chooseClozeSentence(word, target.literal, rule.maxLength, allowedBy[rule.kanji]);
     const masked = sentence ? maskInSentence(sentence.japanese, sentence.surface, target.literal) : null;
@@ -561,7 +581,7 @@ async function clozeItems(picked: readonly ClozePair[]): Promise<ClozeItem[]> {
       word,
       target,
       sentence: masked && sentence ? { masked, english: sentence.english, englishAi: sentence.englishAi === true } : null,
-      choices: buildChoices(target.literal, lookalikes, fillers.map((f) => f.literal)),
+      choices: buildChoices(target.literal, lookalikes.filter(wrong), fillers.map((f) => f.literal).filter(wrong)),
       level,
     });
   }

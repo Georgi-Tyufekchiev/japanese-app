@@ -39,7 +39,11 @@ it('counts the meanings the translations say', async () => {
         if (p.kind !== 'word' || p.settled || p.match.word.senses.length < 2) return;
         const fits = of(p.match.word).map((glosses) => glosses.some((g) => g.every((s) => english.has(s))));
         const count = (counts[p.match.word.id] ??= { word: p.match.word.word, listed: isListedPlain(p.match.word), n: 0, usual: 0, first: 0, other: 0, with: {} });
-        const said = fits[0] ? 0 : fits.indexOf(true);
+        // "front desk" says the second meaning of フロント, though "front" is in it: a longer gloss that holds the first one's words
+        const longest = (sense) => Math.max(0, ...of(p.match.word)[sense].filter((g) => g.every((s) => english.has(s))).map((g) => g.length));
+        const inside = fits.findIndex((fit, sense) => fit && !first(p.match.word)[sense] && of(p.match.word)[sense].some((g) => g.length > longest(0) && g.every((s) => english.has(s)) && of(p.match.word)[0].some((f) => f.length === longest(0) && f.every((s) => g.includes(s)))));
+        if (fits[0] && inside > 0) fits[0] = false;
+        const said = fits[0] ? 0 : inside > 0 ? inside : fits.indexOf(true);
         if (said === 0) count.first += 1;
         else if (said > 0) count.other += 1;
         const usual = fits.some((fit, sense) => fit && first(p.match.word)[sense]);

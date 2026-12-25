@@ -631,6 +631,8 @@ export function matchesConjugation(type: string | null, code: string | null): bo
   if (type === 'exp') return code === null;
   if (code === null || type === 'te' || type === 'final') return false;
   if (type === code) return true;
+  // って is the て-form of 行く alone: なって is no 泣く, きって no 聞いて. (The うて of 問う is Kansai for every う-verb: 言うて.)
+  if (type === 'v5k-s') return false;
   if (/^v5./.test(type) && code.startsWith(type.slice(0, 3))) return true; // v5k ~ v5k-s, v5r ~ v5r-i / v5aru
   if (type === 'v5r' && code === 'v5aru') return true;
   if (type === 'v1' && code === 'v1-s') return true;

@@ -103,6 +103,8 @@ const EVERYDAY: Readonly<Record<string, number | readonly [number, string]>> = {
   '防ぐ|ふせぐ': 1,
   '文章|ぶんしょう': 1,
   'しまう|しまう': 2,
+  'フロント|フロント': 1,
+  'バイキング|バイキング': 1,
 };
 
 /**

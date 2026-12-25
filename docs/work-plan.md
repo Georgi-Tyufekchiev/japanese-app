@@ -265,7 +265,10 @@ In order. Each line names its model and effort.
 - [x] **Batch 2 · Japanese accuracy in Reels and breakdowns** (24 December 2026, the learner's top priority): the root causes behind seven
   wrong beginner sentences, six hand-written test sets, no graded question on an unsure meaning, imported songs made again
   ([japanese-quality.md](japanese-quality.md)). **Open:** a fluent reader has not checked the expected answers and the tables; the owner's next
-  dictionary build needs `npm run tatoeba:link` first (link rules 6).
+  dictionary build needs `npm run tatoeba:link` first (link rules 7).
+- [x] **Batch 3 · what may be graded** (24 December 2026; batches A and B of [local-japanese-quality.md](local-japanese-quality.md)): one policy for every
+  exercise (`utils/learningEvidence.ts`), a report of wrong keys and coverage against 3.0, the audit's three wrong answers fixed as kinds of error
+  ([japanese-quality.md](japanese-quality.md), section 5). **Open:** a fluent reader for the labels; batches C to F (the PC's local AI and its transfer) are for Codex.
 - [x] **Saved lines**: one row per line with every word it was saved for; **Open in Reels** on a song's line.
 
 ### N5 Reels

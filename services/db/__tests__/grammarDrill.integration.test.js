@@ -32,6 +32,33 @@ const AMBIGUOUS = [
   // Flagged in the eval (30 Nov 2026): NのN is always grammatical, and より can follow almost any noun.
   ['私は学生じゃありません。', 'は', ['の', 'が', 'も']],
   ['昨日は曇りだった。', 'は', ['より', 'が', 'も']],
+  // December 2026: right answers marked wrong.
+  ['ここから一番近い駅はどこですか。', 'から', ['に', 'を']],
+  ['その靴下はどこで買ったの？', 'で', ['から']],
+  ['切手はどこで売っていますか。', 'で', ['が', 'から']],
+  ['授業は八時に始まります。', 'に', ['から', 'へ', 'まで', 'と']],
+  ['友達に本を借りました。', 'に', ['から']],
+  ['庭に花が咲いています。', 'に', ['で']],
+  ['冬は雪が多い。', 'は', ['に', 'で']],
+];
+
+/** [sentence, the piece, the pattern it is not]: the same letters, another point. */
+const NOT_THIS_POINT = [
+  ['風邪を引かないでね。', 'で', 'de-place'],
+  ['映画を見に行きます。', 'に', 'ni-target'],
+  ['日本で一番高い山はどれですか。', 'で', 'de-place'],
+];
+/** What must still be asked, right beside it. */
+const STILL_THIS_POINT = [
+  ['図書館で勉強します。', 'で', 'de-place'],
+  ['七時に起きます。', 'に', 'ni-target'],
+  ['遅くまで起きていた。', 'まで', 'kara-made'],
+];
+
+/** [sentence, English, what is right as well and never offered]; no question at all when the English does not say it is over. */
+const FORMS_BY_ENGLISH = [
+  ['あなたを彼に紹介しよう。', "I'll introduce you to him.", ['紹介する']],
+  ['窓を開けましょう。', "I'll open the window.", ['開けます']],
 ];
 
 /** [sentence, a pattern it must be detected with]: what puts it at its real lesson (the pool's maxMnn). */
@@ -71,7 +98,7 @@ describeIfBuilt('grammar drill rules on real breakdowns', () => {
   let breakdowns;
   beforeAll(async () => {
     mockDb = createNodeDatabase();
-    const texts = [...AMBIGUOUS, ...FORMS, ...CLAUSE_GA, ...LEVELS, ...NO_FORM].map(([text]) => text);
+    const texts = [...AMBIGUOUS, ...FORMS, ...CLAUSE_GA, ...LEVELS, ...NO_FORM, ...NOT_THIS_POINT, ...STILL_THIS_POINT, ...FORMS_BY_ENGLISH].map(([text]) => text);
     const made = await breakDownCorpus(texts.map((japanese, i) => ({ id: 900000000 + i, japanese })), { kanjiBoxes: false });
     breakdowns = new Map(texts.map((text, i) => [text, made[i]]));
   });
@@ -83,11 +110,36 @@ describeIfBuilt('grammar drill rules on real breakdowns', () => {
     for (const fromNotes of [false, true]) {
       for (const seed of SEEDS) {
         const nounAfter = drill.followedByNoun(pieces, blank.index);
-        const result = drill.buildParticleChoices({ answer, upTo: 12, rng: createRandom(seed), fromNotes, nounAfter });
+        const result = drill.buildParticleChoices({ answer, upTo: 12, rng: createRandom(seed), fromNotes, nounAfter, attested: (p) => drill.alsoRightBefore(pieces, blank.index, answer).includes(p) });
         expect(result).not.toBeNull();
         for (const particle of never) expect(result.choices).not.toContain(particle);
       }
     }
+  });
+
+  it.each(NOT_THIS_POINT)('%s: %s is not asked as %s', (text, particle, id) => {
+    expect(drill.particleBlanks(breakdowns.get(text).pieces, 50).filter((b) => b.answer === particle && b.patternId === id)).toEqual([]);
+  });
+
+  it.each(STILL_THIS_POINT)('%s: %s is still asked as %s', (text, particle, id) => {
+    expect(drill.particleBlanks(breakdowns.get(text).pieces, 50).filter((b) => b.answer === particle && b.patternId === id)).toHaveLength(1);
+  });
+
+  it.each(FORMS_BY_ENGLISH)('%s (%s) never offers %j', (text, english, never) => {
+    const { pieces } = breakdowns.get(text);
+    const blank = drill.formBlank(pieces, english);
+    for (const seed of SEEDS) {
+      const result = drill.buildFormChoices(blank, 50, createRandom(seed), english);
+      expect(result).not.toBeNull();
+      for (const form of never) expect(result.choices).not.toContain(form);
+    }
+  });
+
+  it('asks a past form only when the English says it is over', async () => {
+    const [made] = await breakDownCorpus([{ id: 900000999, japanese: 'はい、わかりました。' }], { kanjiBoxes: false });
+    const ask = (english) => drill.buildFormChoices(drill.formBlank(made.pieces, english), 50, createRandom(1), english);
+    expect(ask('Yes, I understand.')).toBeNull();
+    expect(ask('Yes, I understood.')).not.toBeNull();
   });
 
   it.each(LEVELS)('%s is detected with %s', (text, id) => {

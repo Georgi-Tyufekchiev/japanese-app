@@ -130,7 +130,7 @@ export function FlashcardFront({
     let active = true;
     getCardExample([], card.refId)
       .then((example) => {
-        if (active && example?.saved) {
+        if (active && example?.saved && example.proven) {
           const parts = contextParts(example.saved.text, example.pieces, card.refId, [card.label, card.written ?? null, card.reading]);
           setContext({ refId: card.refId, parts, source: savedLineSource(example.saved), clip: savedLineClip(example.saved) });
         }

@@ -654,6 +654,17 @@ test('the best is the percentage right: saved when higher, new only when it beat
   expect(bestResult({ ...end, right: 0 }, null)).toEqual({ percent: 0, save: false, isNew: false });
 });
 
+test('a missed word whose meaning the line leaves open is not in the review, which gives meanings as clues', () => {
+  const openWords = new Set([8, 9, 10, 11]);
+  const lines = song.lines.map((l) => ({ ...l, pieces: l.pieces.map((p) => (openWords.has(p.wordId ?? 0) ? { ...p, open: true as const } : p)) }));
+  const d = new Driver(startRound({ ...song, lines }, knowing({}), base()).state);
+  playVideo(d, (s) => s.active?.li !== 3 && s.active?.li !== 5);
+  const end = d.state.end as NonNullable<RoundState['end']>;
+  expect(end.words.filter((x) => !x.got && openWords.has(x.wordId))).toHaveLength(2); // still asked by ear, still a miss
+  expect(d.state.phase).toBe('ended');
+  expect(d.state.review).toBeNull();
+});
+
 test('a round with misses: the review asks those words, Meaning style, 3 choices, then the end', () => {
   const d = new Driver(startRound(song, knowing({}), base()).state);
   // right at the pause, except lines 3 and 5 wrong

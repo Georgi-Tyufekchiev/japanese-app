@@ -1,3 +1,15 @@
+# Japanese quality tools
+
+**The report** measures the questions KanjiApp grades: wrong answer keys, and how much is left to practise, beside version 3.0. It needs the full checkout and reads only the bundled dictionary. What it says and its limits: [Japanese quality](../../docs/japanese-quality.md), section 5.
+
+```bash
+node scripts/japanese-quality/report.mjs
+```
+
+The [follow-up Reels audit](audit/reels-grading.md) includes an opt-in replay for polite negatives, kana boundaries and word identity.
+
+Everything below is the research kit for the PC side.
+
 # KanjiApp · PC preparation research kit
 
 Use Node 22 or newer and Ollama on Windows. The pilot makes no downloads and uses only local Ollama on 127.0.0.1. It reads no Japanese app or Chrome data. It writes JSON in the folder where you run the command. No npm install is needed. The phone integration is a plan and a reference validator, not installed software.
@@ -29,4 +41,4 @@ A complete pilot report has a summary and a matching final model digest. An inte
 - **invalid** means at least one choice response could not be used. Invalid English is counted separately.
 - **correct** covers only a small, deliberately familiar set of choices. English quality and segmentation need separate checks. No report can approve quiz content.
 
-The optional [historical regression test](audit/README.md) requires the full app checkout. It is expected to fail on version 3.0. Keep it separate from the six kit tests.
+The [audit test](audit/README.md) is part of the app's test suite now. It fails on version 3.0. It is separate from the six kit tests.

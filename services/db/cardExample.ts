@@ -2,9 +2,8 @@ import type { ExampleSentence } from '@/types/kanji';
 import type { SavedLine } from '@/utils/savedLines';
 import type { Piece } from '@/utils/sentence';
 
-import { breakDownText } from './breakdown';
 import { chooseCardSentence } from './examples';
-import { getSavedLines } from './savedLines';
+import { savedLinesOf } from './savedLineEvidence';
 
 export interface CardExample {
   sentence: ExampleSentence;
@@ -12,10 +11,13 @@ export interface CardExample {
   pieces: Piece[];
   /** The line the learner saved for this word from a video, when the example is one (docs/pc-reader.md 5.2). */
   saved?: SavedLine;
+  /** The saved line says this very word: only then may the card ask the word from it. */
+  proven?: boolean;
 }
 
 /**
- * The example sentence for a word card's back: a line the learner saved for the word from a video (the newest), else
+ * The example sentence for a word card's back: the newest line the learner saved for the word from a video that
+ * holds it (`savedLinesOf`: not one saved for a word that is not there), else
  * the best of the word's sentences by the shared rule (`utils/exampleRanking.ts`, docs/example-sentences.md 5): in the
  * length band, the fewest hurdles (other words the learner can't read yet, grammar beyond their lesson), the fewest
  * unstarted kanji, the higher quality.
@@ -28,10 +30,11 @@ export async function getCardExample(
   now: Date = new Date(),
 ): Promise<CardExample | null> {
   if (wordId !== undefined) {
-    const [saved] = await getSavedLines({ wordId, limit: 1 });
-    if (saved) {
-      const { pieces } = await breakDownText(saved.text);
-      return { sentence: { id: -1, japanese: saved.text, english: saved.translation, surface: '' }, pieces, saved };
+    const lines = await savedLinesOf(wordId);
+    const best = lines.find((l) => l.says === 'says') ?? lines.find((l) => l.says === 'may');
+    if (best) {
+      const { line: saved, pieces } = best;
+      return { sentence: { id: -1, japanese: saved.text, english: saved.translation, surface: '' }, pieces, saved, proven: best.says === 'says' };
     }
   }
   const chosen = await chooseCardSentence(sentences, wordId, now);

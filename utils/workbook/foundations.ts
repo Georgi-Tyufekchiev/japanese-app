@@ -105,7 +105,7 @@ export const foundations = [
   invite('tomorrow', 'masenka', 'あした、いっしょに京都[きょうと]へ行[い]き{ませんか/ましたか}。\nあしたですか。あしたは{ちょっと/どうぞ}……。\nそうですか。\nすみません。', 'An invitation ends in ませんか. A trailing ちょっと signals hesitation or a soft refusal.', { instruction: 'Invite a friend, then politely decline.', cue: 'あした' }),
   assemble('newspaper', 'wo-object', 'わたしは駅[えき]で{新聞[しんぶん]+を+買[か]います}。', 'Put を between the thing you buy and the verb.'),
   assemble('break', 'masenka', '{ちょっと+休[やす]み+ましょう}。', 'Attach ましょう to the same stem as ます.', { instruction: 'Build “Let’s take a short break”.', cue: '休[やす]みます' }),
-  tools('email', 'de-place', 'メール{で/に/から}レポート{を/へ/で}送[おく]りました。', 'で marks the means of sending it. を marks what you sent.'),
+  tools('email', 'de-place', 'メール{で/に/を}レポート{を/へ/で}送[おく]りました。', 'で marks the means of sending it. を marks what you sent.'),
   tools('english', 'go-de-nan', '「さようなら」は英語[えいご]{で/へ/を}何[なん]ですか。', 'Use the language followed by で to ask how to say something in it.'),
   tools('letter', 'ni-target', 'わたしはきのう彼女[かのじょ]{に=へ/で/を}手紙[てがみ]{を/に/で}書[か]きました。', 'Both に and へ can mark the addressee. を marks what you wrote.', { instruction: 'You wrote a letter to her yesterday.' }),
   tools('souvenir', 'giving', 'わたしは友達[ともだち]{に=から/で/を}お土産[みやげ]{を/に/へ}もらいました。', 'With もらいました the giver can take に or から. The gift takes を.'),

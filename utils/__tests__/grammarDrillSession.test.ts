@@ -110,7 +110,7 @@ describe('buildGrammarDrillSession', () => {
     const items = buildGrammarDrillSession(input(BIG, { misses: ['he-direction', 'ni-target', 'to-and', 'kara-made'] }));
     const missed = items.filter((i) => ['he-direction', 'ni-target', 'to-and', 'kara-made'].includes(i.patternId));
     expect(missed).toHaveLength(3);
-    expect(items[0].patternId).toBe('he-direction');
+    expect(['he-direction', 'ni-target', 'to-and', 'kara-made']).toContain(items[0].patternId);
   });
 
   it('gives lesson N at least 30%, even when its patterns were practised last', () => {

@@ -1109,3 +1109,19 @@ To try by hand: one Netflix episode, one YouTube video and one Apple Music song.
 - Use "Show the whole sentence" on a split cue and on a lyric.
 - Look for the marked sense in a popup.
 - Download the unread lines after watching.
+
+### 7.11 Common words written in kana
+
+A reading match used to count 0.3 of a spelling, so the scraps the same kana hold could win: あした as あ + した ("to do"), こころ as こ + ころ. A common word (20 uses or more in the corpus) of three or more kana
+now counts 0.65 to 0.7 as it stands and 0.4 to 0.5 inflected (`kanaWordWeight`). One of five kana or more counts 0.7 however rare. Two kana stay at 0.3: they can be anything.
+
+- **It gives way to a particle** (`swallowsParticle`): 目に|あう is no 似合う, 時は|やる no 流行る, そう|さ no 操作, when the word behind the particle is said far more often.
+- **って is the て-form of 行く alone** (`matchesConjugation`). 医者に**なって** could be read as 泣く "to cry" before, in 3.0 too.
+- **あれ** is "that", not the command of ある, except after a kanji at the end of a line (光あれ).
+
+The weights were chosen on half of a set of corpus sentences with one word put in kana, and checked on the other half; the result is in docs/japanese-quality.md 5.
+
+### 7.12 Cuts that could be another
+
+`contestedCuts` (`utils/sentence.ts`) looks at the second best way to cut a line. A word in kana is `contested` when another common word overlaps it and that way of cutting scores nearly as well (`SURE_CUT`), as with 日本 and に + 本. It is shown as before and is not
+graded (`boundary_conflict`, docs/japanese-quality.md 5). A particle or form next to it is not blanked in the grammar drill either.

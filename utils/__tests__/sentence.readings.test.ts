@@ -196,10 +196,10 @@ describe('a kana form and its homographs', () => {
     expect(read('やる気がない')[0]).toBe('やる気=やる気');
   });
 
-  it('keeps a kana word beside a rarely used kanji one (the leader needs enough uses)', () => {
+  it('takes a common word in kana whole, its kanji hardly ever left out or not', () => {
     expect(read('なまけもの')).toHaveLength(1);
-    // Not split into はな + まけ + もの when the word's kanji spelling is hardly written in kana (怠け者, 2 uses).
-    expect(read('ジョンはなまけものだ')).toContain('なまけもの=なまけもの');
+    // Not split into はな + まけ + もの, though 怠け者 is hardly written in kana (2 of 43 uses): John is lazy, no sloth.
+    expect(read('ジョンはなまけものだ')).toContain('なまけもの=怠け者');
     expect(read('いじめ')).toEqual(['いじめ=苛め']);
   });
 

@@ -371,7 +371,9 @@ test('retryGaps: a missed word without a gloss is not brought back, and the inpu
 
 test('shortGlossMax: first sense, cut with an ellipsis', () => {
   expect(shortGlossMax('light; ray', 16)).toBe('light');
-  expect(shortGlossMax('to go (somewhere), to move', 16)).toBe('to go');
+  expect(shortGlossMax('to go (somewhere), to move about', 16)).toBe('to go');
+  expect(shortGlossMax('10,000; myriad', 16)).toBe('10,000');
+  expect(shortGlossMax('(public) park', 16)).toBe('(public) park');
   expect(shortGlossMax('a very long meaning indeed', 10)).toBe('a very lo\u2026');
   expect(shortGlossMax(null, 10)).toBe('');
   expect(shortGlossMax('', 10)).toBe('');

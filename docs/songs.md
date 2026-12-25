@@ -478,6 +478,9 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
 - **Everyday sentences right too (24 Dec 2026, `LINES_FORMAT` 11):** which word and meaning is now decided for every screen, not for songs alone, and
   a meaning the line does not settle is not asked ([japanese-quality.md](japanese-quality.md), with the figures).
 
+- **What may be asked is decided in one place (24 Dec 2026, `LINES_FORMAT` 12):** a word in kana that could be cut another way is `contested` and not asked, the choices show
+  whole meanings, and the words that share one of the answer's meanings are stored with it (`near`): [japanese-quality.md](japanese-quality.md), section 5.
+
 ### 11.11 Which word it is, and words the line leaves open (23 Dec 2026)
 
 Many everyday words are written alike in kana, and a quiz once marked お金がいる as "to exist" right. So:
@@ -488,7 +491,7 @@ Many everyday words are written alike in kana, and a quiz once marked お金が�
 - **Numbers** (`utils/songNumbers.ts`, entries from `services/db/songWords.ts`): 一日 after a month is ついたち, 十分かかる is ten minutes and
   もう十分だ is enough, 三日後 is ご, a number and its counter are read together (ひゃっかい, さんびき).
 - **`uncertain`**: the line does not say which word, or the database has no fitting meaning. Such a word is shown with its
-  likeliest meaning and is **never** asked, blanked, a wrong choice, counted as met, logged, or brought back; `options`
+  likeliest meaning and is **never** asked, blanked, a wrong meaning, counted as met, logged, or brought back (it may be a wrong word to hear); `options`
   lists the words it may be. The same word standing clear in another line is still asked.
 - In the 74 songs only two words are left open, so this costs next to no questions. A rule that would leave many open is
   too careful: measure it on the songs.

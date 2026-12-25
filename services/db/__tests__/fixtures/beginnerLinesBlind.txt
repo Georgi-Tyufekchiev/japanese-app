@@ -61,7 +61,7 @@
 明日は早く起きなければなりません。 ; 明日(あした|あす)=tomorrow 早く(はやく)=early 起き~(おき)=get up|wake
 父は毎晩ビールを飲みながら新聞を読む。 ; 父(ちち)=father 毎晩(まいばん)=every (?:night|evening) ビール=beer 飲み~(のみ)=drink 新聞(しんぶん)=newspaper 読む(よむ)=read
 一人で旅行したことがありますか。 ; 一人で(ひとりで)~=alone|by oneself 旅行し~(りょこうし)=trip|travel
-二人で歩いた帰り道 ; 二人(ふたり)=two people|couple|pair 歩いた(あるいた)=walk 帰り道(かえりみち)=way (?:home|back)|return
+二人で歩いた帰り道 ; 二人(ふたり)=two (?:people|persons)|couple|pair 歩いた(あるいた)=walk 帰り道(かえりみち)=way (?:home|back)|return
 手をつないで走り出そう ; 手(て)=hand つないで=hold|join|connect|tie 走り出そう(はしりだそう)=run|start
 涙が止まらない夜もある ; 涙(なみだ)=tear 止まらない(とまらない)=stop 夜(よる)=night
 まぶしい朝日に目を閉じた ; まぶしい=dazzl|bright 朝日(あさひ)=morning sun 目(め)=eye 閉じた(とじた)=close|shut

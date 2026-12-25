@@ -142,12 +142,8 @@ export function newWordIds(line: FeedLine, knowledge: Knowledge): number[] {
   return out;
 }
 
-/** The first part of a gloss: up to the first ; , or ( . */
-export function glossLabel(gloss: string | null | undefined): string {
-  return String(gloss ?? '')
-    .split(/[;,(]/)[0]
-    .trim();
-}
+/** A meaning as a choice or a caption shows it. */
+export { shortLabel as glossLabel } from './learningEvidence';
 
 export interface LineStatus {
   newWords: number;

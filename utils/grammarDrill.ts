@@ -42,10 +42,30 @@ export const ANSWER_ONLY: readonly string[] = ['より'];
 export const CONFUSABLE_GROUPS: readonly (readonly string[])[] = [
   ['は', 'が', 'も', 'だけ', 'を'],
   ['に', 'へ', 'まで'],
-  ['と', 'や'],
+  ['と', 'や', 'に'], // に lists too: ビールに枝豆
   ['の', 'が'],
-  ['に', 'と'],
   ['から', 'を'],
+  ['が', 'で'], // who does it is often where it is done: どこで売っていますか, どこが売っていますか
+  ['は', 'に'], // a time or a place as the topic: 冬は / 冬に雪が多い
+  ['は', 'で'],
+];
+
+/** Without English nothing says which way: 駅から歩きます, 駅まで歩きます. */
+const DIRECTIONS: readonly string[] = ['に', 'へ', 'から', 'まで'];
+
+/** Particles that can stand in each other's slot before some words only, by the dictionary form of the verb or adjective. */
+const CONFUSABLE_BEFORE: readonly { pair: readonly [string, string]; verbs: ReadonlySet<string> }[] = [
+  // where it is, and where it happens: 庭に / 庭で咲いている; 5時に / 5時で終わる
+  { pair: ['に', 'で'], verbs: new Set(['咲く', '立つ', '座る', '止まる', '停まる', '泊まる', '泊る', '寝る', '眠る', '集まる', '生まれる', '降る', '倒れる', '並ぶ', '浮かぶ', '書く', '勤める', '終わる', '閉まる', '分かれる', '見つける', '見つかる']) },
+  // near it, from whom, from when: ここに / ここから近い, 友達に / 友達から借りる, 8時に / 8時から始まる
+  { pair: ['に', 'から'], verbs: new Set(['近い', '遠い', '貰う', 'もらう', '頂く', 'いただく', '借りる', '習う', '教わる', '聞く', '届く', '来る', '始まる', '始める', '開く']) },
+  // where it is got or seen: どこで / どこから買う
+  { pair: ['から', 'で'], verbs: new Set(['買う', '売る', '借りる', '入る', '入れる', '取る', '見る', '見える', '聞く', '始まる', '始める']) },
+  // the way gone, and where: 川を / 川で泳ぐ
+  { pair: ['を', 'で'], verbs: new Set(['泳ぐ', '歩く', '走る', '飛ぶ', '散歩', '旅行', '滑る', '遊ぶ']) },
+  { pair: ['を', 'に'], verbs: new Set(['登る', '上る', '触る', '触れる', '向く', '頼る', '頼む']) },
+  // who can: 彼に / 彼ができる
+  { pair: ['に', 'が'], verbs: new Set(['できる', '出来る', '分かる', '見える', '聞こえる']) },
 ];
 
 /** The only distractors of a lesson-notes line (it has no English to narrow it down). */
@@ -78,6 +98,9 @@ function isNominal(piece: Piece | undefined): boolean {
   return group === null || group === 'suru-noun' || group === 'no-adjective' || group === 'na-adjective';
 }
 
+/** The particle patterns that may follow a predicate: 行くか, 行くより, 行くだけ. */
+const AFTER_ANYTHING: ReadonlySet<string> = new Set(['ka-question', 'yori-comparison', 'dake']);
+
 /** Only punctuation after piece `index`. */
 const endsSentence = (pieces: readonly Piece[], index: number): boolean => pieces.slice(index + 1).every((p) => p.kind === 'punctuation');
 
@@ -93,6 +116,13 @@ export function isParticleBlank(pieces: readonly Piece[], index: number, pattern
   if (!entry || !pattern || !piece || piece.kind !== 'grammar' || !entry.particles.includes(piece.text)) return false;
   const before = pieces[index - 1];
   if (!before || before.kind === 'punctuation') return false;
+  // Every one of these but か, より and だけ is taught after a noun: the で of 忘れないで is no place, the に of 見に行く no
+  // destination. 遅くまで, 美しさは and 始めから are nouns made of an adjective or a verb.
+  const made = before.kind === 'word' ? before.match.steps.join() : '';
+  const noun = made === 'Adverb (く)' || made.startsWith('さ: ') || (made === 'ます-stem' && patternId !== 'ni-target');
+  if (!AFTER_ANYTHING.has(patternId) && isPredicate(before) && !noun) return false;
+  // 肉の中で一番: the で of the superlative, a later lesson with its own page.
+  if (patternId === 'de-place' && pieces.slice(index + 1).some((p) => p.kind === 'word' && /^(?:一番|いちばん|最も|もっとも)$/.test(p.text))) return false;
   if (patternId === 'ga-subject' && isPredicate(before)) return false;
   // の of "of" links two nouns: after a verb or an adjective it makes a noun of it (見るのも, 大変なのは), a later lesson.
   if (patternId === 'no-possessive' && !isNominal(before)) return false;
@@ -136,7 +166,28 @@ export function particleDistractorCandidates(answer: string, upTo: number, fromN
       !NEVER_DISTRACTORS.includes(p) &&
       !ANSWER_ONLY.includes(p) &&
       !confusable(p, answer) &&
-      (!fromNotes || NOTES_DISTRACTORS.includes(p)),
+      (!fromNotes || (NOTES_DISTRACTORS.includes(p) && !(DIRECTIONS.includes(p) && DIRECTIONS.includes(answer)))),
+  );
+}
+
+/** The verb the noun of a particle at `index` goes with: the next one, up to the end of its clause. */
+function verbAfter(pieces: readonly Piece[], index: number): Piece | null {
+  for (const piece of pieces.slice(index + 1)) {
+    if (piece.kind === 'punctuation') return null;
+    if (piece.kind !== 'word') continue;
+    const group = wordGroup(piece.match.word.conjugation);
+    if (piece.match.steps.length > 0 || (group !== null && !isNominal(piece)) || piece.match.word.conjugation === 'vs') return piece;
+  }
+  return null;
+}
+
+/** The particles that would be as right as `answer` before this verb. */
+export function alsoRightBefore(pieces: readonly Piece[], index: number, answer: string): string[] {
+  const verb = verbAfter(pieces, index);
+  if (verb?.kind !== 'word') return [];
+  const can = verb.match.steps.some((step) => step.startsWith('Potential'));
+  return CONFUSABLE_BEFORE.filter(({ pair, verbs }) => pair.includes(answer) && (verbs.has(verb.match.word.word) || verbs.has(verb.match.word.reading) || (can && pair.includes('が')))).map(
+    ({ pair }) => (pair[0] === answer ? pair[1] : pair[0]),
   );
 }
 
@@ -529,12 +580,31 @@ export function formBlank(pieces: readonly Piece[], english: string | null | und
   return null;
 }
 
+/** What will be done, said or offered: 行く, 行こう. */
+const isPlan = (s: FormShape): boolean => s.tense === 'present' && s.polarity === 'positive' && s.mood !== 'desire';
+const INVITES = /\blet['’]?s\b|\blet us\b|\bshall we\b|\bwhy don['’]t we\b/i;
+
+const PAST_WORDS = new Set(
+  ('was were did had went came saw said made took got gave told found left bought read put knew thought became ate met lost broke fell began wrote ran ' +
+    'spoke slept caught sat won kept spent taught built cut hit set let could would heard brought sent paid stood felt held forgot drank drove grew hurt ' +
+    'rose sold sang shook threw wore woke understood chose drew flew hid rang stole swam tore bit blew led lent lay meant quit shut sank spread stuck ' +
+    'struck swept hung bent burst shot rode crept undertook shone fought sought froze bore beat bred dug dealt fed fled laid overcame overslept shrank ' +
+    'slid spun sprang stank strode swore swung wept withdrew wound been gone done used').split(' '),
+);
+/** Does the English say it is over? A past tense or a perfect anywhere in it. */
+export const saysPast = (english: string): boolean =>
+  (english.toLowerCase().match(/[a-z]+/g) ?? []).some((w) => PAST_WORDS.has(w) || /[a-z]{2}ed$/.test(w)) || /\b(?:have|has|haven|hasn|didn|wasn|weren|couldn|wouldn|hadn)\b|['’]ve\b/i.test(english);
+
 /**
  * The choices for a form blank at lesson `upTo`, or null when fewer than 3 can be offered or the answer's form isn't
  * taught yet: other forms of the same word in the answer's register and spelling style, each with its own tense,
  * polarity and mood, each taught by lesson `upTo`; no たい, ましょう or volitional for a verb of state.
  */
-export function buildFormChoices(blank: FormBlank, upTo: number, rng: Random): Choices | null {
+export function buildFormChoices(blank: FormBlank, upTo: number, rng: Random, english: string | null = null): Choices | null {
+  const answerShape = FORM_SHAPES[blank.form];
+  // わかりました is "I understand" and 感動した "I admire": the English does not say it is past, so わかります is as right.
+  if (answerShape.tense === 'past' && english !== null && !saysPast(english)) return null;
+  const invites = english !== null && INVITES.test(english);
   const taughtAt = formTaughtAt(blank.form);
   if (taughtAt === null || taughtAt > upTo) return null;
   const stative = blank.form.startsWith('verb:') && STATIVE_VERBS.includes(blank.lemma.reading);
@@ -550,6 +620,8 @@ export function buildFormChoices(blank: FormBlank, upTo: number, rng: Random): C
     const at = formTaughtAt(f.id);
     if (at === null || at > upTo || (stative && NOT_FOR_STATIVES.includes(f.id))) continue;
     if (seen.has(signature(f.id)) || texts.has(text)) continue;
+    // "I'll introduce you" is 紹介しよう and 紹介する; only "let's" tells them apart.
+    if (!invites && isPlan(answerShape) && isPlan(FORM_SHAPES[f.id])) continue;
     seen.add(signature(f.id));
     texts.add(text);
     pool.push(text);

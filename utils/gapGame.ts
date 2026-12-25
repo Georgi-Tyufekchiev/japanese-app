@@ -10,6 +10,7 @@ import {
   type Knowledge,
   type SongPiece,
 } from './reelsFeed';
+import { mayAsk, sharesMeaning, shortLabel, soundOf } from './learningEvidence';
 
 /**
  * The rules of the gap game (docs/songs.md 12): which words become gaps, the choices for a gap, a missed word coming
@@ -115,14 +116,14 @@ function pickFrom(tier: number[], line: FeedLine, rand: () => number): number {
 function clearCandidates(line: FeedLine, knowledge: Knowledge): number[] {
   const out: number[] = [];
   line.pieces.forEach((piece, p) => {
-    if (piece.kind === 'word' && !piece.uncertain && piece.wordId != null && piece.gloss && pieceState(piece, knowledge) === 'clear') out.push(p);
+    if (piece.kind === 'word' && piece.wordId != null && piece.gloss && pieceState(piece, knowledge) === 'clear') out.push(p);
   });
   return out;
 }
 
 function chooseForLine(line: FeedLine, knowledge: Knowledge, level: GapLevel, rand: () => number): number[] {
   const st = lineState(line, knowledge);
-  const ok = (p: number): boolean => !isTiny(line.pieces[p].surface) && !line.pieces[p].uncertain;
+  const ok = (p: number): boolean => !isTiny(line.pieces[p].surface) && mayAsk(line.pieces[p], 'hearing');
   if (level === 'all') return st.learning.concat(st.barred).filter(ok).sort((a, b) => a - b);
   const tiers = [
     st.learning.filter(ok),
@@ -187,6 +188,8 @@ export interface Choice {
  */
 function pool(song: FeedSong, answer: SongPiece): SongPiece[] {
   const seenSurface = new Set<string>([answer.surface]);
+  // 延びた is heard as 伸びた is
+  const heard = new Set<string>([soundOf(answer)]);
   const seenId = new Set<number>();
   if (answer.wordId != null) seenId.add(answer.wordId);
   const tinyOk = isTiny(answer.surface);
@@ -195,9 +198,10 @@ function pool(song: FeedSong, answer: SongPiece): SongPiece[] {
     if (line.jp === false) continue;
     for (const piece of line.pieces ?? []) {
       if (piece.kind !== 'word' || piece.wordId == null || !String(piece.surface || '').trim()) continue;
-      if (seenSurface.has(piece.surface) || seenId.has(piece.wordId)) continue;
+      if (seenSurface.has(piece.surface) || seenId.has(piece.wordId) || heard.has(soundOf(piece))) continue;
       if (isTiny(piece.surface) && (!tinyOk || len(piece.surface) < 2)) continue;
       seenSurface.add(piece.surface);
+      heard.add(soundOf(piece));
       seenId.add(piece.wordId);
       out.push(piece);
     }
@@ -207,9 +211,10 @@ function pool(song: FeedSong, answer: SongPiece): SongPiece[] {
 
 /**
  * Up to `count` (3) other word pieces of the song, the likest first: the same script mix (kanji / katakana / hiragana),
- * then the nearest length; a seeded shuffle breaks ties. Never a word printed elsewhere in `line` (it would give itself away).
+ * then the nearest length; a seeded shuffle breaks ties. Never a word printed elsewhere in `line` (it would give itself away),
+ * nor, where the word is asked `byMeaning`, one that may mean the same.
  */
-export function distractorPieces(song: FeedSong, piece: SongPiece, seed: Seed, count?: number, line?: FeedLine | null): SongPiece[] {
+export function distractorPieces(song: FeedSong, piece: SongPiece, seed: Seed, count?: number, line?: FeedLine | null, byMeaning = false): SongPiece[] {
   const rand = rng(`d:${seed}:${piece.wordId}:${piece.surface}`);
   const script = scriptOf(piece.surface);
   const size = len(piece.surface);
@@ -218,7 +223,7 @@ export function distractorPieces(song: FeedSong, piece: SongPiece, seed: Seed, c
     if (p !== piece) shown.add(p.surface);
   }
   const ranked = shuffle(
-    pool(song, piece).filter((p) => !shown.has(p.surface)),
+    pool(song, piece).filter((p) => !shown.has(p.surface) && !(byMeaning && sharesMeaning(piece, p))),
     rand,
   ).map((p, order) => ({ p, miss: scriptOf(p.surface) === script ? 0 : 1, gap: Math.abs(len(p.surface) - size), order }));
   ranked.sort((a, b) => a.miss - b.miss || a.gap - b.gap || a.order - b.order);
@@ -230,9 +235,9 @@ export function distractors(song: FeedSong, piece: SongPiece, seed: Seed): strin
 }
 
 /** The answer and its distractors, shuffled (`size` choices at most, 4 by default). */
-export function choicesFor(song: FeedSong, piece: SongPiece, seed: Seed, size?: number, line?: FeedLine | null): Choice[] {
+export function choicesFor(song: FeedSong, piece: SongPiece, seed: Seed, size?: number, line?: FeedLine | null, byMeaning = false): Choice[] {
   const rand = rng(`c:${seed}:${piece.wordId}:${piece.surface}`);
-  const all = [piece].concat(distractorPieces(song, piece, seed, (size == null ? 4 : size) - 1, line));
+  const all = [piece].concat(distractorPieces(song, piece, seed, (size == null ? 4 : size) - 1, line, byMeaning));
   return shuffle(all, rand).map((p) => ({
     surface: p.surface,
     reading: p.reading ?? null,
@@ -265,7 +270,7 @@ export function retryGaps(
   const set = new Set<string>((Array.isArray(missed) ? (missed as readonly number[]) : Object.keys(missed)).map(String));
   const cands: number[] = [];
   line.pieces.forEach((piece, p) => {
-    if (piece.kind === 'word' && !piece.uncertain && piece.wordId != null && piece.gloss && set.has(String(piece.wordId)) && !isTiny(piece.surface)) cands.push(p);
+    if (piece.kind === 'word' && mayAsk(piece, 'hearing') && piece.wordId != null && piece.gloss && set.has(String(piece.wordId)) && !isTiny(piece.surface)) cands.push(p);
   });
   if (!cands.length) return base;
   if (level === 'all') {
@@ -284,14 +289,13 @@ export function retryGaps(
 // ---- learning helpers ----
 
 /**
- * A short gloss for under a word: the first sense (up to ; , / or a bracket), at most `max` characters (an ellipsis
- * when cut). Not `shortGloss` of reelsFeed: that one has no limit and keeps a slash.
+ * A short gloss for under a word: `shortLabel`, at most `max` characters: without its notes when it is longer, then with an
+ * ellipsis.
  */
 export function shortGlossMax(gloss: string | null | undefined, max?: number): string {
   const limit = max || 16;
-  const first = String(gloss ?? '')
-    .split(/[;,/(]/)[0]
-    .trim();
+  const label = shortLabel(gloss).split('/')[0].trim();
+  const first = label.length > limit ? label.split(/[,(]/)[0].trim() || label : label;
   if (!first) return '';
   const chars = Array.from(first);
   return chars.length <= limit ? first : `${chars.slice(0, limit - 1).join('').trim()}\u2026`;

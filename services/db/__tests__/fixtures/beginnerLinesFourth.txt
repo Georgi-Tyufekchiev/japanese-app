@@ -1,0 +1,106 @@
+# The risk set (docs/local-japanese-quality.md 7): kinds of phrase that go wrong, not everyday lines. Written on 24 December 2026
+# before any rule of that day's change, and measured once before and once after it (docs/japanese-quality.md 4).
+# Same form as beginnerLines.txt, and "word=?": nothing here says which word or meaning it is, so no quiz may ask it.
+## boundaries: a word in kana that shorter words also cut up
+あしたも早く起きます。 ; あした=tomorrow 早く(はやく)=early|quick|fast 起きます(おきます)=get up|wake|rise
+あしたの朝は寒いです。 ; あした=tomorrow 朝(あさ)=morning 寒い(さむい)~=cold
+わたしのかばんはどこですか。 ; わたし=^I\b|me かばん=bag どこ=where
+あなたのはなしをききたい。 ; あなた=you はなし=talk|story|speech
+おとうとはまだ小学生です。 ; おとうと=younger brother まだ=still 小学生(しょうがくせい)~=elementary|primary|school
+いもうとにてがみをかいた。 ; いもうと=younger sister てがみ=letter
+きのうはつかれました。 ; きのう=yesterday つかれました=tired
+となりのへやでねています。 ; となり=next|neighbo|beside へや=room ねています=sleep|bed|lie
+ここからみえるやまはきれいだ。 ; みえる=seen|visible|see やま=mountain きれい~=pretty|beautiful|clean
+おさらをあらってください。 ; さら=plate|dish
+こどもたちがそとであそんでいる。 ; こども~=child そと=outside|outdoor あそんで~=play
+ゆうべはよくねむれた。 ; ゆうべ=last night|yesterday evening
+むかしここにはしがあった。 ; むかし=old|long ago|former はし=bridge|\?
+おととい友達に会った。 ; おととい=day before yesterday 友達(ともだち)=friend 会った(あった)=meet
+いつかまたあいたい。 ; いつか=some ?day|sometime また=again
+## the same spelling, a count or something else
+あなたは何人ですか。 ; 何人(なにじん|なんにん)=?
+彼女は何人ですか。 ; 何人(なにじん|なんにん)=nationality|what country|which country|\?
+教室に学生が何人いますか。 ; 教室(きょうしつ)=classroom 学生(がくせい)=student 何人(なんにん)=how many
+兄弟は何人ですか。 ; 兄弟(きょうだい)=brother|sibling 何人(なんにん)=how many
+外に何人も並んでいる。 ; 外(そと)=outside|outdoor 何人(なんにん)~=many|number|several
+バスはもういっぱいだった。 ; バス=bus いっぱい~=full|\?
+会場は人でいっぱいです。 ; 会場(かいじょう)=venue|hall|place|site|ground いっぱい~=full
+かばんの中は本でいっぱいだ。 ; 本(ほん)=book いっぱい~=full
+コーヒーをもういっぱい飲みたい。 ; コーヒー=coffee いっぱい=cup|glass 飲みたい(のみたい)=drink
+ごはんをもういっぱいどうぞ。 ; ごはん=rice|meal いっぱい=cup|glass|bowl
+もうおなかがいっぱいで食べられない。 ; おなか=stomach|belly いっぱい~=full
+予約はもういっぱいです。 ; 予約(よやく)=reserv|book|appointment いっぱい~=full
+駐車場がもういっぱいで入れない。 ; 駐車場(ちゅうしゃじょう)=park いっぱい~=full
+写真を一枚だけ撮った。 ; 写真(しゃしん)=photo|picture 撮った(とった)=take|photo
+一番好きな季節は春です。 ; 一番(いちばん)=most|best|first 季節(きせつ)=season 春(はる)=spring
+三日前に着いた。 ; 三日(みっか)=three days 前(まえ)=ago|before 着いた(ついた)=arrive|reach
+来月の三日に結婚します。 ; 来月(らいげつ)=next month 三日(みっか)=third day|3rd 結婚(けっこん)~=marr
+一週間に二日休みます。 ; 二日(ふつか)=two days|2 days
+二人で一つのケーキを食べた。 ; 二人(ふたり)=two (?:people|persons)|pair|couple 一つ(ひとつ)=\bone ケーキ=cake
+## politeness, offers and refusals
+コーヒーはいかがですか。 ; いかが=how about|would you like|how is
+いいえ、いいです。 ; いいです=no,? thank|fine|\?
+もうけっこうです。ありがとう。 ; けっこう=no,? thank|enough
+この席は空いていますか。 ; 席(せき)=seat 空いて~(あいて)=vacant|empty|free|available|unoccupied
+ちょっと手伝いましょうか。 ; 手伝いましょう~(てつだいましょう)=help
+お名前を教えていただけますか。 ; 名前(なまえ)=name 教えて~(おしえて)=tell|inform|teach
+社長はもうお帰りになりました。 ; 社長(しゃちょう)=president|director
+先生は何とおっしゃいましたか。 ; 先生(せんせい)=teacher おっしゃいました=say
+明日うかがってもよろしいですか。 ; 明日(あした|あす)=tomorrow うかがって~=visit|ask|call
+ご飯ができましたよ。 ; ご飯(ごはん)=rice|meal
+お茶を入れましょう。 ; お茶(おちゃ)=tea 入れましょう(いれましょう)=make|brew|\?
+## a common word in another meaning
+新しい店ができた。 ; 新しい(あたらしい)=new 店(みせ)=shop|store できた=built|made|come into existence|\?
+熱が下がった。 ; 熱(ねつ)=fever|temperature 下がった(さがった)=go down|fall|drop|come down|lower
+彼は顔が広い。 ; 顔(かお)=? 広い(ひろい)=?
+腹が立って眠れなかった。 ; 腹(はら)=? 立って(たって)=?
+父は頭が固い。 ; 父(ちち)=father 固い(かたい)=stubborn|\?
+この道は車が多い。 ; 道(みち)=road|street|way 車(くるま)=car 多い(おおい)=many|numerous|a lot
+彼女は口が軽い。 ; 口(くち)=? 軽い(かるい)=?
+薬が効いてきた。 ; 薬(くすり)=medicine 効いて~(きいて)=effect|work
+今日は暇だから付き合うよ。 ; 暇(ひま)~=free|spare|leisure 付き合う(つきあう)=?
+犬の世話をする。 ; 犬(いぬ)=dog 世話(せわ)=care|look
+ドアにかぎをかけて出かけた。 ; ドア=door かぎ=lock|key 出かけた(でかけた)=go out|leave
+仕事が見つかってよかった。 ; 仕事(しごと)=work|job 見つかって(みつかって)=found|discover
+風が強くて傘がさせない。 ; 風(かぜ)=wind 強くて(つよくて)=strong 傘(かさ)=umbrella
+席を立って窓を開けた。 ; 窓(まど)=window 開けた(あけた)=open
+空が暗くなってきた。 ; 空(そら)=sky 暗く~(くらく)=dark
+席を詰めてください。 ; 席(せき)=seat 詰めて~(つめて)=move|squeeze|make room|\?
+時間を守ってください。 ; 時間(じかん)=time 守って~(まもって)=keep|obey|observe|abide|\?
+約束を破ってしまった。 ; 約束(やくそく)=promise|appointment 破って~(やぶって)=break
+## endings: the state after it, not doing it, and slang
+窓が開いている。 ; 窓(まど)=window 開いて~(あいて|ひらいて)=open
+あの人を知っていますか。 ; あの人(あのひと)=\bhe\b|she|that person 知って~(しって)=know
+もう結婚しています。 ; 結婚(けっこん)~=marr
+今、東京に住んでいます。 ; 今(いま)=now 東京(とうきょう)=Tokyo 住んで~(すんで)=live|reside
+まだ食べていない。 ; まだ=still|yet|not
+何も言わないで。 ; 何(なに)=anything|nothing
+行きたくなかったけど行った。 ; 行った(いった)=go
+全部食べちゃった。 ; 全部(ぜんぶ)=all|entire|whole 食べちゃった(たべちゃった)=eat
+マジで疲れた。 ; 疲れた(つかれた)=tired
+めっちゃ楽しかったね。 ; 楽しかった(たのしかった)=enjoy|fun|pleasant
+あたし、もう帰るね。 ; 帰る(かえる)=return|go home|come home
+ラーメン食べたい。 ; ラーメン=ramen 食べたい(たべたい)=eat
+バイト終わった？ ; バイト=part-time|job|work 終わった(おわった)=end|finish
+電話、出ないね。 ; 電話(でんわ)=phone|call 出ない(でない)=answer|\?
+## loanwords
+マンションの三階に住んでいる。 ; マンション=apartment|condominium|flat
+スマートな人ですね。 ; スマート~=slim|slender|stylish|\?
+テストの点が悪かった。 ; テスト=test|exam 点(てん)=mark|score|point|grade 悪かった(わるかった)=bad
+ホテルのフロントで聞いた。 ; ホテル=hotel フロント=reception|front desk
+バイキングで食べすぎた。 ; バイキング=buffet|smorgasbord|\?
+カンニングはだめです。 ; カンニング=cheat
+クレームが来た。 ; クレーム=complaint|claim
+## as in lyrics, invented
+きみのこえがきこえる ; きみ=you こえ=voice きこえる=heard|hear|audible
+ゆめのなかであえたら ; ゆめ=dream なか=inside|in|middle
+もうなにもいらない ; いらない=need|want
+そばにいてほしい ; そば=near|beside|side
+かぜにふかれてあるく ; かぜ=wind|\? ふかれて=blow あるく=walk
+なみだがとまらない夜 ; なみだ=tear 夜(よる)=night|evening
+てをつないで歩こう ; 歩こう(あるこう)=walk
+ひとりじゃないから ; ひとり~=alone|one person|by oneself|single
+いちばんたいせつなひと ; いちばん=most|best|first たいせつ~=important|precious|dear ひと=person|people|human
+星がきれいなよるだった ; 星(ほし)=star きれい~=pretty|beautiful|clean
+あの日にかえりたい ; 日(ひ)=day かえりたい=return|go back|go home
+こころのドアをあけて ; こころ=heart|mind|spirit ドア=door あけて=open

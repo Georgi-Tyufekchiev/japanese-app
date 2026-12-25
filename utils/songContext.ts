@@ -1,4 +1,5 @@
 import { shortGloss } from './fittingGloss';
+import { meansAlike } from './glossLikeness';
 import type { Piece, WordMatch } from './sentence';
 import { decideNumber, settleNumbers, type Decision } from './songNumbers';
 import { helpsVerb, pickedByReading, taking } from './songReadings';
@@ -388,9 +389,9 @@ function rivalled(pieces: readonly Piece[], i: number, piece: WordPiece): { doub
   const none = { doubt: false, options: [] };
   if (piece.settled || !KANA.test(piece.text) || NEVER.has(piece.text) || helps(pieces, i) || pickedByReading(piece) || sungMeaning(pieces, i)?.settled) return none;
   const now = piece.match;
-  const rivals = piece.alternatives.filter(
-    (m) => m.word.id !== now.word.id && m.word.common !== false && m.steps.length === now.steps.length && m.word.usage >= ENOUGH && m.word.usage * TIMES >= now.word.usage,
-  );
+  // つき as the stem of 付く is no surer than 月 as it stands; 帰り and 帰る come to the same
+  const asSimple = (m: WordMatch): boolean => m.steps.length === now.steps.length || (m.steps.length < now.steps.length && !meansAlike(m.word.meaning, now.word.meaning));
+  const rivals = piece.alternatives.filter((m) => m.word.id !== now.word.id && m.word.common !== false && asSimple(m) && m.word.usage >= ENOUGH && m.word.usage * TIMES >= now.word.usage);
   return rivals.length > 0 ? { doubt: true, options: [now, ...rivals] } : none;
 }
 

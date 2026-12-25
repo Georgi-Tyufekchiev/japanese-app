@@ -399,6 +399,12 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] iPad: ☰ hides and shows the column and it stays so after a restart; deeper pages keep Back beside ☰; a word opened
       from the Kanji tab is a full page; grids and lists fill the width sensibly.
 
+**What may be graded (24 December 2026)**
+- [ ] Open a song imported before this build: it opens as before (made again once), with its timing, saved words and saved lines.
+- [ ] Reels: meaning choices are whole ("no, thank you"), fit their buttons, and no card shows an empty choice.
+- [ ] Remember and the gap game's review still ask words; a word that is not asked is just shown.
+- [ ] A flashcard whose saved line does not hold the word shows the dictionary's example; the saved line is still in its list.
+
 ## Onigi Reader
 
 After `npm run reader:build`, press ↻ on Onigi Reader at `chrome://extensions` and open a new tab (the extension only

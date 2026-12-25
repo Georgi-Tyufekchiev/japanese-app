@@ -1,4 +1,5 @@
-import { meetIds, shortGloss, type FeedCard, type Knowledge, type LearnEntry, type LineCard, type QuizCard, type RememberCard, type SongPiece } from './reelsFeed';
+import { choicesFault, refusals, type ChoiceFault, type Refusal } from './learningEvidence';
+import { meetIds, type FeedCard, type Knowledge, type LearnEntry, type LineCard, type QuizCard, type RememberCard, type SongPiece } from './reelsFeed';
 
 /**
  * The state behind the quiz and Remember cards of the lyric reels (docs/songs.md 11, 13): the picks (a wrong one is
@@ -76,21 +77,18 @@ export function quizMeets(card: FeedCard, ui: CardUi, knowledge: Knowledge, opts
   return meetIds(card, knowledge, { kind: 'quiz', right: ui.result === 'right', skip: opts.skip, done: opts.done });
 }
 
-/** The key that tells two choices apart: the word for "which word", the short gloss for "what does it mean". */
-const choiceKey = (card: QuestionCard, p: SongPiece): string => (card.kind === 'hear' ? p.surface : shortGloss(p.gloss).toLowerCase());
-
-/** A quiz needs exactly three distinct choices, one of them the answer. */
-export function quizUsable(card: QuestionCard): boolean {
-  if (card.choices.length !== 3 || card.answerPiece.uncertain) return false;
-  if (card.kind === 'meaning' && card.choices.some((c) => c.uncertain || c.open)) return false;
-  if (new Set(card.choices.map((c) => choiceKey(card, c))).size !== 3) return false;
-  if (card.kind === 'meaning' && card.choices.some((c) => !shortGloss(c.gloss))) return false;
-  return card.choices.filter((c) => isRightChoice(card, c)).length === 1;
+/** Why a question cannot be asked as it stands, null when it can: its word, then its choices (`utils/learningEvidence.ts`). */
+export function quizFault(card: QuestionCard): Refusal | ChoiceFault | null {
+  const exercise = card.kind === 'hear' ? 'hearing' : 'meaning';
+  return refusals(card.answerPiece, exercise)[0] ?? choicesFault(card.answerPiece, card.choices, exercise, (c) => isRightChoice(card, c));
 }
 
-/** A quiz that cannot be played as one comes as the plain line instead. */
+/** Checked where a card is made, before it comes back and before an answer is written down, wherever the card came from. */
+export const quizUsable = (card: QuestionCard): boolean => quizFault(card) === null;
+
+/** A question that cannot be asked comes as the plain line instead, a saved word's too. */
 export function playable(card: FeedCard): FeedCard {
-  if (card.type !== 'quiz' || quizUsable(card)) return card;
+  if (card.type === 'line' || quizUsable(card)) return card;
   const line: LineCard = { type: 'line', slug: card.slug, line: card.line, key: card.key };
   return line;
 }

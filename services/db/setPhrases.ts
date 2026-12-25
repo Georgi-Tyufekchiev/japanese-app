@@ -82,6 +82,14 @@ function mayBeOne(a: Piece, b: Piece | undefined): boolean {
 /** おんなじ cut as おん + な + じ: kana words (not a particle first: も + おん + な is no もおんな) in a row with a single letter among them, long enough to be sure of. */
 const inPieces = (run: readonly Piece[]): boolean =>
   run.length === 3 && run[0].kind === 'word' && run.every((p) => p.kind !== 'punctuation' && !KANJI.test(p.text)) && run.some((p) => p.kind === 'word' && p.text.length === 1) && run.reduce((n, p) => n + p.text.length, 0) >= 4;
+/** The same cut as おんな + じ: a longer kana word with a stray letter after it. */
+const withStray = (a: Piece, b: Piece | undefined): boolean =>
+  a.kind === 'word' && a.text.length >= 3 && !KANJI.test(a.text) && a.match.steps.length === 0 && !!b && b.kind !== 'punctuation' && b.kind !== 'grammar' && /^[ぁ-ゖ]$/.test(b.text);
+/** 出してください cut as だ + してください: する never follows だ. */
+const doneAfterIs = (a: Piece, b: Piece | undefined): boolean => a.kind === 'grammar' && a.text === 'だ' && b?.kind === 'word' && b.match.word.reading === 'する' && b.text.startsWith('し');
+/** どうやって asks how it is done, not what is done (どう + やって). */
+const howDone = (a: Piece, b: Piece | undefined): boolean => a.text + b?.text === HOW;
+const HOW = 'どうやって';
 /** コワ + い: katakana the breakdown does not know, with the い of an adjective. */
 const katakanaI = (a: Piece, b: Piece | undefined): boolean => a.kind === 'unknown' && /^[ァ-ヶー]{2,}$/.test(a.text) && b?.text === 'い';
 /** How a word's letters may be read: 振り is ぶり or ふり. */
@@ -127,18 +135,19 @@ export async function withWholeWords(lines: readonly (readonly Piece[])[]): Prom
   const pairs = cut.map((pieces) =>
     pieces.flatMap((a, at) => {
       const run = pieces.slice(at, at + 3);
-      if (inPieces(run)) {
-        const text = run.map((p) => p.text).join('');
-        return [{ at, size: 3, text, spelled: deinflect(text), kana: [{ term: text }] }];
-      }
       const b = pieces[at + 1];
+      if (inPieces(run) || withStray(a, b) || doneAfterIs(a, b) || howDone(a, b)) {
+        const parts = inPieces(run) ? run : run.slice(0, 2);
+        const text = parts.map((p) => p.text).join('');
+        return [{ at, size: parts.length, text, spelled: deinflect(text), kana: doneAfterIs(a, b) ? deinflect(text) : [{ term: text }], allKana: true }];
+      }
       if (katakanaI(a, b)) {
         const text = a.text + b.text;
         const kana = deinflect(katakanaToHiragana(text));
-        return [{ at, size: 2, text, spelled: kana, kana }];
+        return [{ at, size: 2, text, spelled: kana, kana, allKana: false }];
       }
       if (!isNoneCut(a, b) && !mayBeOne(a, b)) return [];
-      return [{ at, size: 2, text: a.text + b.text, spelled: deinflect(a.text + b.text), kana: readingsOf(a).flatMap((r) => deinflect(r + b.text)) }];
+      return [{ at, size: 2, text: a.text + b.text, spelled: deinflect(a.text + b.text), kana: readingsOf(a).flatMap((r) => deinflect(r + b.text)), allKana: false }];
     }),
   );
   const all = pairs.flat();
@@ -150,22 +159,25 @@ export async function withWholeWords(lines: readonly (readonly Piece[])[]): Prom
     terms,
     readings,
   );
-  const other = all.filter((p) => p.size === 3).map((p) => p.text);
+  const other = all.filter((p) => p.allKana).map((p) => p.text);
   // おんなじ is only a second spelling of 同じ.
   const forms = other.length === 0 ? [] : await getDatabase().getAllAsync<WordRow & { form: string }>(
     'SELECT w.*, f.form AS form FROM word_forms f JOIN words w ON w.id = f.word_id WHERE f.form IN (SELECT value FROM json_each(?))',
     JSON.stringify([...new Set(other)]),
   );
-  const words = [...rows.map(toWord), ...forms.map((row) => ({ ...toWord(row), word: row.form, furigana: [{ text: row.form, reading: '' }] }))].filter((w) => !w.senses[0]?.pos.includes('exp'));
+  const words = [...rows.map(toWord), ...forms.map((row) => ({ ...toWord(row), word: row.form, furigana: [{ text: row.form, reading: '' }] }))].filter((w) => w.word === HOW || !w.senses[0]?.pos.includes('exp'));
   return cut.map((pieces, n) => {
     const out: Piece[] = [];
     for (let i = 0; i < pieces.length; i++) {
       const pair = pairs[n].find((p) => p.at === i);
+      // 何度 + も is one word; 何人 + も is not the law's なにびとも
+      const asRead = (w: Word): boolean => pieces[i + 1]?.text !== 'も' || w.reading === `${kanaOf(pieces[i])}も`;
       const hit = pair?.spelled
         .flatMap((r) =>
           words
+            .filter(asRead)
             .filter((w) => matchesConjugation(r.type, w.conjugation))
-            .flatMap((w) => (w.word === r.term || (w.reading === r.term && (pair.size === 3 || (w.common !== false && w.usage >= COMMON))) || spelledSo(pair, r.term, w) ? [w] : kanaMixedIn(r.term, w) ? [{ ...w, word: r.term, furigana: spellingFurigana(r.term, w.reading) }] : []))
+            .flatMap((w) => (w.word === r.term || (w.reading === r.term && (pair.allKana || (w.common !== false && w.usage >= COMMON))) || spelledSo(pair, r.term, w) ? [w] : kanaMixedIn(r.term, w) ? [{ ...w, word: r.term, furigana: spellingFurigana(r.term, w.reading) }] : []))
             .map((word) => ({ word, steps: r.steps })),
         )
         .sort((a, b) => a.steps.length - b.steps.length || b.word.usage - a.word.usage)[0];

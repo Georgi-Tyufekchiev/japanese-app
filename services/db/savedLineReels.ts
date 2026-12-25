@@ -1,3 +1,4 @@
+import { isHumanTranslation } from '@/utils/learningEvidence';
 import { songPhrases } from '@/utils/reelsPhrases';
 import { savedLineIndex, songsOfSavedLine } from '@/utils/savedLineReels';
 import type { SavedLine } from '@/utils/savedLines';
@@ -18,7 +19,7 @@ export async function findReelsTarget(saved: SavedLine): Promise<ReelsTarget | n
     const song = await loadReelSong(id);
     if (!song) continue;
     const translation = await getSongTranslation(id).catch(() => null);
-    const phrases = songPhrases(song.lines, translation && translation.source !== 'machine' ? translation.lines : undefined);
+    const phrases = songPhrases(song.lines, translation && isHumanTranslation(translation) ? translation.lines : undefined);
     const offset = song.videoId ? { baseMs: song.offsetMs ?? 0, marks: song.offsetMarks ?? [] } : null;
     const line = savedLineIndex(saved, song.lines, phrases, offset);
     if (line !== null) return { songId: id, line };

@@ -61,6 +61,7 @@ const TABLE = `
 降りる おりる|to alight|で|駅 ここ そこ どこ バス停 空港 次
 降りる おりる|to descend|を|階段 山 坂 滑り台 エスカレーター
 降りる おりる|to descend|に|下 一階 地下
+要る いる|to be needed|が|お金 おかね 金 時間 助け 手伝い 許可 ビザ パスポート 予約 傘 勇気 理由 返事 心配 言葉 説明 袋 レシート
 降る ふる|to fall|が|雨 あめ 雪 ゆき みぞれ あられ ひょう 大雨 小雨 大雪
 浴びる あびる|to take (e.g. shower)|を|シャワー お風呂 風呂
 浴びる あびる|=to bask in (sunlight)|を|日光 太陽 光 日差し
@@ -162,7 +163,7 @@ const TABLE = `
 掛かる かかる|to take (a resource|が|時間 お金 費用
 掛かる かかる|=to be locked (with 鍵が)|が|鍵 かぎ カギ
 早い はやい|fast|が|電車 バス 車 足 新幹線 飛行機 地下鉄 スピード 話 流れ 話すの 食べるの 歩くの
-貼る はる|to stick|を|切手 ポスター 写真 シール 紙
+貼る はる|to stick|を|切手 きって ポスター 写真 シール 紙
 弾む はずむ|to get lively|が|話 会話
 渡る わたる|to cross over|を|橋 道 川 海 横断歩道 道路 通り
 出来る できる|to come into existence|が|店 お店 駅 ビル 道 建物 橋 公園 学校 病院 ホテル スーパー コンビニ レストラン 工場 会社 デパート 図書館 町 街 穴 傷 虹 影 列 差 時間 隙間
@@ -188,7 +189,10 @@ const TABLE = `
 進む すすむ|to make progress|が|仕事 工事 準備 勉強 研究 計画 話
 進む すすむ|to advance|に|前 右 左 先
 明るい あかるい|light|が|部屋 空 外 月 電気 教室 星
+詰める つめる|=to move closer together (to make room)|を|席 間 間隔 列
 明るい あかるい|cheerful|が|性格 人 彼女 彼 声
+暗い くらい|=gloomy; not cheerful|が|性格 人 彼 彼女
+暗い くらい|dark|が|部屋 空 外 夜 道 教室 家 場所 所 ところ 森
 近い ちかい|near|が|駅 家 学校 会社 うち 海 店
 近い ちかい|near|から|駅 家 学校 会社 うち ここ そこ 海 空港
 近い ちかい|near|に|駅 家 学校 会社 うち ここ 海
