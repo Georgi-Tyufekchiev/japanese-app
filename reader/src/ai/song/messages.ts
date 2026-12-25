@@ -12,6 +12,8 @@ export const SONG_PREP_PORT = 'onigi-song-prep';
 export const SONG_PREP_STATUS_MESSAGE = 'onigi-reader:song-prep-status';
 export const SONG_PREP_REMOVE_MESSAGE = 'onigi-reader:song-prep-remove';
 export const SONG_PREP_CLEANUP_MESSAGE = 'onigi-reader:song-prep-cleanup';
+/** Answers the phone file's text, or null. */
+export const SONG_PREP_EXPORT_MESSAGE = 'onigi-reader:song-prep-export';
 
 export type SongPrepMode = 'start' | 'resume' | 'retry';
 

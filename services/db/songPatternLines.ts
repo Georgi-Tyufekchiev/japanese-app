@@ -5,6 +5,7 @@ import { pickSongPatternLines, type PatternSong, type SongPatternLine } from '@/
 import { getDatabase } from './connection';
 import { currentDictVersion, loadReelSong } from './songImport';
 import { getWordCosts } from './songGlosses';
+import { getSongHints } from './songHints';
 import { listSongs } from './songs';
 import { getSongTranslation } from './songTranslations';
 import { getWordKnowledge } from './wordStates';
@@ -36,12 +37,14 @@ export async function getSongPatternLines(patternIds: readonly string[], lesson:
     const song = await loadReelSong(id);
     if (!song) continue;
     const translation = await getSongTranslation(id).catch(() => null);
+    const hints = await getSongHints(id).catch(() => null);
     songs.push({
       slug: song.slug,
       lines: song.lines,
       artist: song.artist,
       title: songTitleOnly(song.artist, song.title),
-      ...(translation ? { translation: { lines: translation.lines, machine: translation.source === 'machine' } } : {}),
+      ...(translation ? { translation: { lines: translation.lines, source: translation.source } } : {}),
+      ...(hints ? { hints: hints.lines } : {}),
     });
   }
   const words = [...new Set(songs.flatMap((s) => s.lines.flatMap((l) => l.pieces.flatMap((p) => (p.wordId == null ? [] : [p.wordId])))))];

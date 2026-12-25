@@ -110,11 +110,11 @@ describe('Prepare song in the lyrics panel', () => {
 
   it('ready: Show English only while English is off, Prepare again only for another model', () => {
     expect(state(render({ status: ready }))).toBe('Ready');
-    expect(buttons(render({ status: ready }))).toEqual(['Remove prepared English']);
-    expect(buttons(render({ status: ready, englishShown: false }))).toEqual(['Show English', 'Remove prepared English']);
+    expect(buttons(render({ status: ready }))).toEqual(['Save for phone', 'Remove prepared English']);
+    expect(buttons(render({ status: ready, englishShown: false }))).toEqual(['Show English', 'Save for phone', 'Remove prepared English']);
     const other = render({ status: { ...ready, model: 'gemma4:e4b' } });
     expect(entry(other)).toContain('Prepared with Gemma 4 E4B<');
-    expect(buttons(other)).toEqual(['Prepare again', 'Remove prepared English']);
+    expect(buttons(other)).toEqual(['Prepare again', 'Save for phone', 'Remove prepared English']);
   });
 
   it('Translate lines counts only the lines without prepared English, and leaves once the song is ready', () => {
@@ -122,6 +122,15 @@ describe('Prepare song in the lyrics panel', () => {
     expect(render()).toContain('No English for 2 lines');
     expect(render({ status: { ...ready, state: 'partial', done: 1, rows: [rows[1]] } })).toContain('No English for 1 line ');
     expect(render({ status: ready })).not.toContain('No English for');
+  });
+
+  it('offers the phone file whenever there is English to send and no run', () => {
+    const offered = (status: Partial<SongPrepStatus>, running = false) => buttons(render({ status: { rows, done: 2, ...status }, running })).includes('Save for phone');
+    for (const state of ['ready', 'partial', 'interrupted', 'cancelled', 'failed', 'stale', 'busy'] as const) expect(offered({ state }), state).toBe(true);
+    expect(offered({ state: 'running' }, true)).toBe(false);
+    expect(offered({ state: 'running' })).toBe(false);
+    expect(offered({ state: 'off' })).toBe(false);
+    for (const state of ['ready', 'partial', 'interrupted'] as const) expect(offered({ state, rows: [] }), state).toBe(false);
   });
 
   it('says when every line has English', () => {

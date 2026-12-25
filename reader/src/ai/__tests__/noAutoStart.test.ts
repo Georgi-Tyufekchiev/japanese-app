@@ -58,6 +58,16 @@ describe('nothing asks the model without a click', () => {
     expect(text('src/ai/song/usePrepared.ts')).not.toContain('startPreparation');
   });
 
+  it('a song’s phone file is made and saved only from a click', () => {
+    expect(using('exportPrepared(')).toEqual(['src/ai/song/PrepareSong.tsx', 'src/ai/song/client.ts']);
+    const view = text('src/ai/song/PrepareSong.tsx');
+    // Asked and downloaded inside `save`, which only the button calls.
+    expect([...view.matchAll(/exportPrepared\(|downloadText\(/g)]).toHaveLength(2);
+    expect([...view.matchAll(/phone\.save\(/g)]).toHaveLength(1);
+    expect(view).toContain('onClick={() => void phone.save()}');
+    for (const effect of view.match(/useEffect\([\s\S]*?\n {2}\}, \[/g) ?? []) expect(effect).not.toContain('save(');
+  });
+
   it('there is no warm-up request any more', () => {
     expect(using('ai-warm')).toEqual([]);
     expect(using('AI_WARM_MESSAGE')).toEqual([]);

@@ -8,6 +8,7 @@ import {
   readPortMessage,
   readSongRequest,
   SONG_PREP_CLEANUP_MESSAGE,
+  SONG_PREP_EXPORT_MESSAGE,
   SONG_PREP_PORT,
   SONG_PREP_REMOVE_MESSAGE,
   SONG_PREP_STATUS_MESSAGE,
@@ -92,10 +93,12 @@ export function watchSongPort(): void {
 /** The one-shot messages: storage only. Null when the message isn't one of them. */
 export function answerSongMessage(message: unknown, sender: Sender): Promise<unknown> | null {
   const type = (message as { type?: unknown } | null)?.type;
-  if (type !== SONG_PREP_STATUS_MESSAGE && type !== SONG_PREP_REMOVE_MESSAGE && type !== SONG_PREP_CLEANUP_MESSAGE) return null;
+  const known = [SONG_PREP_STATUS_MESSAGE, SONG_PREP_REMOVE_MESSAGE, SONG_PREP_CLEANUP_MESSAGE, SONG_PREP_EXPORT_MESSAGE] as const;
+  if (!known.some((k) => k === type)) return null;
   if (!fromSongPage(sender)) return Promise.resolve(null);
   if (type === SONG_PREP_CLEANUP_MESSAGE) return jobs().cleanup();
   const request = readSongRequest(message);
   if (!request) return Promise.resolve(null);
+  if (type === SONG_PREP_EXPORT_MESSAGE) return jobs().exportFile(request);
   return type === SONG_PREP_STATUS_MESSAGE ? jobs().status(request) : jobs().remove(request);
 }

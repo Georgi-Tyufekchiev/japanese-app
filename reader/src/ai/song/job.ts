@@ -1,3 +1,5 @@
+import { writeHintFile } from '@/utils/songHints';
+
 import type { Ollama } from '../ollama';
 import type { AiSettings } from '../translate';
 import { sha256Json } from './keys';
@@ -143,6 +145,25 @@ export function createSongJobs(deps: SongJobDeps) {
       return statusOf(plan, request.rows, await store.read(plan.songKey), enabled, current?.token ?? null);
     } catch (error) {
       return { ...statusOf(plan, request.rows, NOTHING, enabled, null), state: enabled ? 'failed' : 'off', reason: storageReason(error) };
+    }
+  }
+
+  /**
+   * The file that takes the shown English to the phone (utils/songHints.ts): exactly a status read's rows, with the
+   * profile of the revision they come from. Reads only. Null: nothing to send, or it can't be read.
+   */
+  async function exportFile(request: SongRequest): Promise<string | null> {
+    try {
+      const plan = await planSong(request.source, request.rows);
+      if (!(await deps.loadSettings()).enabled) return null;
+      const stored = await store.read(plan.songKey);
+      const { rows } = statusOf(plan, request.rows, stored, true, null);
+      if (!rows.length || !stored.revision) return null;
+      const profile = await store.profile(stored.revision.profile);
+      if (!profile) return null;
+      return writeHintFile(request.source, request.rows.map((r) => r.text), { ...profile, think: false }, rows);
+    } catch {
+      return null;
     }
   }
 
@@ -339,6 +360,7 @@ export function createSongJobs(deps: SongJobDeps) {
 
   return {
     status,
+    exportFile,
     /** Null when another run holds the slot. The slot is taken before anything is awaited. */
     run(request: SongRequest, mode: SongPrepMode, page: SongPage): SongRun | null {
       if (current && !current.stopped) return null;

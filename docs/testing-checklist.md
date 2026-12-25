@@ -265,6 +265,11 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Songs → Reels: Easier first lists the songs you know most words of first. Do the top ones feel easier? Close and reopen the app: the choice is kept.
       The control and its `?` in light and dark, and at the largest text size.
 - [ ] Reels → Settings → Questions off, on a question: it turns into its line and the clip goes on. Scroll about 40 cards: no question. On again: they come back.
+- [ ] **English from the PC** (songs.md 16): on the PC, Prepare song → Save for phone. On the phone, Songs → Library → the song's menu → Translation →
+      Open a PC file: it says how many lines, and nothing changes before Add. In Reels the lines have ✦ English, a repeated chorus on each of its
+      lines; a question, answered or not, never shows it. A song with a human translation keeps it.
+- [ ] The same in flight mode after closing the app: the English is still there. Remove PC English: the song is as before. The file of another
+      song says "This file is for other lyrics".
 - [ ] Empty library shows Add a song. When starter albums exist, Add albums opens the picker and cancel returns to the empty state.
 - [ ] On a fresh profile each cue stops on completion or after three displays and leaves the line tappable. Also run the [returning profile and cue checks](reels-phone-plan.md).
 - [ ] VoiceOver reads the rows of "Which word?" as a choice, with the meaning.
@@ -429,6 +434,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       English with an amber ✦, a repeated chorus too, and nothing shows under the line beside it.
 - [ ] Close Ollama, reload the page: the English is still there. Turn the AI off in Settings: it goes. Turn it on, then
       Remove prepared English: the panel is as before.
+- [ ] Save for phone downloads `onigi-english-<title>.json`, on YouTube and on Apple Music, once per click.
 - [ ] A long song: note whether it says Stopped by itself (Chrome stopping the background script).
 
 **Daily**

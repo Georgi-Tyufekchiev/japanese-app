@@ -333,7 +333,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
           )}
         </div>
       )}
-      <PrepareSong preparation={preparation} from={song.source} />
+      <PrepareSong preparation={preparation} from={song.source} title={song.title} />
       {canFind && (
         <details className="panel-new lyrics-wrong" lang="en">
           <summary>Wrong or missing lyrics?</summary>

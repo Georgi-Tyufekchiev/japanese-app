@@ -49,7 +49,7 @@ describe('pickSongPatternLines', () => {
     [3, 3],
   ] as const);
   const mo = (i: number, a: number, b: number): FeedLine => line(i, [w(`花${a}`, a), g('も', 'mo-also'), w(`風${b}`, b)]);
-  const song = (slug: string, lines: FeedLine[], english?: Record<number, string>, machine = false): PatternSong => ({ slug, title: `Song ${slug}`, artist: 'Invented', lines, ...(english ? { translation: { lines: english, machine } } : {}) });
+  const song = (slug: string, lines: FeedLine[], english?: Record<number, string>, machine = false): PatternSong => ({ slug, title: `Song ${slug}`, artist: 'Invented', lines, ...(english ? { translation: { lines: english, source: machine ? 'machine' : 'paste' } } : {}) });
   const pick = (songs: PatternSong[], ids = ['mo-also']) => pickSongPatternLines(songs, ids, new Map(), { costs, lesson: 1 });
 
   it('the nearest line first, with its mark and where to play it', () => {
@@ -65,6 +65,22 @@ describe('pickSongPatternLines', () => {
       ['1', false],
     ]);
   });
+  it("the PC's English: marked, over Apple's, under a person's, and no part of the phrases", () => {
+    const at = (i: number) => mo(i, 1, 2);
+    const hinted = (own?: Record<number, string>, machine = false): PatternSong => ({ ...song('1', [at(0)], own, machine), hints: { 0: 'PC line' } });
+    expect(pick([hinted()])[0]).toMatchObject({ english: 'PC line', machine: true });
+    expect(pick([hinted({ 0: 'Apple line' }, true)])[0]).toMatchObject({ english: 'PC line', machine: true });
+    expect(pick([hinted({ 0: 'Human line' })])[0]).toMatchObject({ english: 'Human line', machine: false });
+    // a person's line comes before the PC's, a line with the PC's before one without
+    const other = (slug: string, english?: Record<number, string>): PatternSong => ({ ...song(slug, [line(0, [w(`雪${slug}`, 1), g('も', 'mo-also'), w('空', 2)])], english) });
+    expect(pick([hinted(), other('2', { 0: 'Snow too' }), other('3')]).map((l) => l.slug)).toEqual(['2', '1', '3']);
+    // one English over two lines joins them only when a person wrote it
+    const two = [line(0, [w('花', 1), g('も', 'mo-also'), w('空', 2)]), line(1, [w('風', 1), g('も', 'mo-also'), w('鳥', 2)])];
+    const same = { 0: 'One sentence', 1: 'One sentence' };
+    expect(pick([{ ...song('1', two), hints: same }])).toHaveLength(pick([song('1', two)]).length);
+    expect(pick([song('1', two, same)]).length).toBeLessThan(pick([song('1', two)]).length);
+  });
+
   it('patterns take turns and no line comes twice', () => {
     const both = line(0, [w('犬', 1), g('と', 'to-and'), w('猫', 2), g('も', 'mo-also'), w('鳥', 2)]);
     const got = pick([song('1', [both, mo(1, 1, 2)]), song('2', [both])], ['mo-also', 'to-and']);

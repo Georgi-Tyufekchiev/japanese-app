@@ -125,6 +125,8 @@ type Get = (name: StoreName) => IDBObjectStore;
 
 export interface SongStore {
   read(songKey: string): Promise<StoredSong>;
+  /** The profile stored under a key, or null. */
+  profile(key: string): Promise<Profile | null>;
   /** A result that may be reused: confirmed, or one a published song already holds. */
   generation(key: string): Promise<Generation | null>;
   /** Starts a job: its token is from now on the only one that may write this song. */
@@ -235,6 +237,7 @@ export function createSongStore(factory: IDBFactory = indexedDB): SongStore {
         }
         return { song, revision, english };
       }),
+    profile: (key) => transact('readonly', (store) => get<Profile>(store('profiles'), key)),
     generation: (key) =>
       transact('readonly', async (store) => {
         const found = await get<Generation>(store('generations'), key);

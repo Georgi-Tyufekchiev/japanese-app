@@ -159,8 +159,8 @@ export function SongsLibrary() {
               song={song}
               place={place}
               newWords={newWords.get(song.id)}
-              translated={translated.all.has(song.id)}
-              machine={translated.machine.has(song.id)}
+              translated={translated.all.has(song.id) || translated.hints.has(song.id)}
+              machine={translated.machine.has(song.id) || (translated.hints.has(song.id) && !translated.all.has(song.id))}
               onPlay={() => router.push({ pathname: '/reels', params: { songId: String(song.id) } })}
               onMenu={() => openMenu(song)}
             />
@@ -225,7 +225,7 @@ function SongRow({
   place: RowPlace;
   newWords: number | undefined;
   translated: boolean;
-  /** The translation is a machine one: EN carries the amber ✦. */
+  /** The English is a machine's (Apple's or the PC's) with no human one: EN carries the amber ✦. */
   machine: boolean;
   onPlay: () => void;
   onMenu: () => void;

@@ -16,7 +16,7 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 | [n5-word-review.md](n5-word-review.md) | Review of 27 N5 word flags |
 | [reels-n5-plan.md](reels-n5-plan.md) | KanjiApp action plan for N5 learners, implementation steps and reproducible quiz examples |
 | [japanese-quality.md](japanese-quality.md) | **Read before touching the breakdown, meanings or quizzes**: which word and meaning a sentence uses, what may be asked, how accuracy is measured |
-| [Batch C · PC song preparation](batch-c-song-translation.md) | Next Reader task, translation benchmark and offline acceptance tests · [full roadmap](local-japanese-quality.md) |
+| [Batch C · PC song preparation](batch-c-song-translation.md) | Built: how the reader prepares a song's English, the translation benchmark and the acceptance tests · [full roadmap](local-japanese-quality.md) |
 | [japanese-mistakes.md](japanese-mistakes.md) | Japanese errors, contrasting meanings and regression checks for future builds |
 | [lesson-and-speaking.md](lesson-and-speaking.md) | The lesson page and lesson notes (2.15.0, built) |
 | [speaking.md](speaking.md) | Cards answered aloud, the one speaking feature (the rest removed in 2.19.0) |

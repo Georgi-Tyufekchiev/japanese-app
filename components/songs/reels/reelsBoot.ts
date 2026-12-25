@@ -4,6 +4,7 @@ import { getGrammarSettings } from '@/services/db/grammarSettings';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { getCustomList } from '@/services/db/queries';
 import { getSongSavedWords } from '@/services/db/savedLines';
+import { getSongHints } from '@/services/db/songHints';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
 import { getGroupSeen, getRecentKeys, getWordQuiz, listSongs, songListName, type SaveDestination } from '@/services/db/songs';
 import { getWordCosts, withFittingGlosses } from '@/services/db/songGlosses';
@@ -37,6 +38,8 @@ export interface Boot {
   session: FeedSession;
   /** Each song's line translation (by the song's slug); songs without one are left out. */
   translations: ReadonlyMap<string, SongTranslation>;
+  /** Each song's PC English by line (by slug), shown only (utils/songEnglish.ts): no question or phrase is made with it. */
+  hints: ReadonlyMap<string, Readonly<Record<number, string>>>;
   /** The rail's EN switch as the learner left it. */
   showTranslation: boolean;
   /** The lesson of the learner's course (Lessons): grammar past it is new. */
@@ -73,6 +76,17 @@ async function loadTranslations(songs: readonly ReelSong[]): Promise<Map<string,
   songs.forEach((s, n) => {
     const t = found[n];
     if (t && Object.keys(t.lines).length > 0) map.set(s.slug, t);
+  });
+  return map;
+}
+
+/** The songs' PC English, read the same way. */
+async function loadHints(songs: readonly ReelSong[]): Promise<Map<string, Readonly<Record<number, string>>>> {
+  const found = await Promise.all(songs.map((s) => getSongHints(s.songId).catch(() => null)));
+  const map = new Map<string, Readonly<Record<number, string>>>();
+  songs.forEach((s, n) => {
+    const hints = found[n];
+    if (hints) map.set(s.slug, hints.lines);
   });
   return map;
 }
@@ -145,10 +159,11 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
     songs = await loadListed(await listSongs());
     if (songs.length === 0) return { status: 'none' };
   }
-  const [knowledge, furigana, translations, showTranslation, lesson, saveTo] = await Promise.all([
+  const [knowledge, furigana, translations, hints, showTranslation, lesson, saveTo] = await Promise.all([
     getWordKnowledge(wordIdsOf(songs)),
     getReelsFurigana(),
     loadTranslations(songs),
+    loadHints(songs),
     getReelsTranslation().catch(() => true),
     getGrammarSettings().then(
       (s) => s.lesson,
@@ -182,5 +197,5 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
   if (opened && start) session = startSessionOn(session, opened.slug, start);
   if (session.cards.length === 0) return { status: 'noLines', others: songId !== undefined && (await hasOtherSongs(songId)) };
   const savedLineKeys = await loadSavedLineKeys(songs, phrases);
-  return { status: 'ready', boot: { songs, phrases, knowledge, cues, mine, furigana, savedLineKeys, session, translations, showTranslation, lesson, saveTo } };
+  return { status: 'ready', boot: { songs, phrases, knowledge, cues, mine, furigana, savedLineKeys, session, translations, hints, showTranslation, lesson, saveTo } };
 }

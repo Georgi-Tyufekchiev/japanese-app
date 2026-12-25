@@ -2,13 +2,14 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { ClipboardPaste } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { ListRow } from '@/components/ListRow';
 import { Fonts, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { machineTranslationAvailability, type MachineAvailability } from '../../modules/kanji-translate/src';
+import { checkSongHints, deleteSongHints, getSongHints, importSongHints, type SongHints } from '@/services/db/songHints';
 import { deleteSongTranslation, getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { BUSY_MESSAGE, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
 import {
@@ -20,6 +21,9 @@ import {
   type TranslationOptions,
   type TranslationResult,
 } from '@/services/songTranslation';
+import { pickHintFile } from '@/services/songHintFile';
+import { isHumanTranslation } from '@/utils/learningEvidence';
+import { HintFileError, type HintFile, type HintFileProblem } from '@/utils/songHints';
 
 /** One line for a translation step that did not end in a translation: the cause, and what to do next. */
 export function translationErrorMessage(status: Exclude<TranslationResult['status'], 'ok'>): string {
@@ -56,8 +60,28 @@ export function translationSummary(t: Pick<SongTranslation, 'source' | 'matched'
   return `${SOURCE_NAME[t.source]} · ${t.matched} / ${t.total} lines`;
 }
 
-type Pane = 'main' | 'versions' | 'paste' | 'link';
-type Busy = 'find' | 'versions' | 'pick' | 'save' | null;
+/** Why a PC file was not taken. */
+const HINT_PROBLEM: Record<HintFileProblem | 'no-fit' | 'no-song', string> = {
+  'not-hints': 'Not an Onigi Reader file',
+  newer: 'Made by a newer Onigi Reader. Update KanjiApp',
+  damaged: 'The file is damaged. Save it again on the PC',
+  'too-large': 'The file is too large',
+  'no-fit': 'This file is for other lyrics',
+  'no-song': 'Song not found',
+};
+
+/** "Onigi Reader ✦ · 29 lines": the PC's AI English. */
+function PcSummary({ count }: { count: number }) {
+  const { colors } = useTheme();
+  return (
+    <Text style={[styles.current, { color: colors.text }]}>
+      Onigi Reader <Text style={{ color: colors.amberText }}>✦</Text> · {count} {count === 1 ? 'line' : 'lines'}
+    </Text>
+  );
+}
+
+type Pane = 'main' | 'versions' | 'paste' | 'link' | 'pc';
+type Busy = 'find' | 'versions' | 'pick' | 'save' | 'pc' | null;
 
 interface PanelProps {
   songId: number;
@@ -65,10 +89,13 @@ interface PanelProps {
   onChanged: () => void;
 }
 
-/** The Translation sheet's body (docs/songs.md 14): the song's translation, and Find, Other versions, Paste, Remove. */
+/** The Translation sheet's body (docs/songs.md 14): the song's translation, and Find, Other versions, Paste, a PC file, Remove. */
 export function TranslationPanel({ songId, onChanged }: PanelProps) {
   const { colors } = useTheme();
   const [current, setCurrent] = useState<SongTranslation | null | undefined>(undefined);
+  const [hints, setHints] = useState<SongHints | null>(null);
+  /** A PC file that fits the song, shown before it is added. */
+  const [pcFile, setPcFile] = useState<{ file: HintFile; lines: number } | null>(null);
   const [view, setView] = useState<Pane>('main');
   const [busy, setBusy] = useState<Busy>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -98,27 +125,32 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
     };
   }, []);
 
+  /** The stored translation and the PC's English, read together: "No translation" never flashes beside the latter. */
+  const read = useCallback(
+    () =>
+      Promise.all([
+        getSongTranslation(songId, { includeStale: true }).catch(() => null),
+        getSongHints(songId).catch(() => null),
+      ]),
+    [songId],
+  );
   const reload = useCallback(async () => {
-    try {
-      const row = await getSongTranslation(songId, { includeStale: true });
-      if (alive.current) setCurrent(row);
-    } catch {
-      if (alive.current) setCurrent(null);
-    }
-  }, [songId]);
+    const [row, pc] = await read();
+    if (!alive.current) return;
+    setHints(pc);
+    setCurrent(row);
+  }, [read]);
   useEffect(() => {
     let active = true;
-    getSongTranslation(songId, { includeStale: true })
-      .then((row) => {
-        if (active) setCurrent(row);
-      })
-      .catch(() => {
-        if (active) setCurrent(null);
-      });
+    void read().then(([row, pc]) => {
+      if (!active) return;
+      setHints(pc);
+      setCurrent(row);
+    });
     return () => {
       active = false;
     };
-  }, [songId]);
+  }, [read]);
 
   const finish = async (result: TranslationResult) => {
     if (!alive.current) return;
@@ -186,6 +218,75 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
     Alert.alert('Remove translation?', current?.source === 'paste' ? 'The pasted text is deleted.' : undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: forget },
+    ]);
+  };
+
+  const openPcFile = () => {
+    if (busy) return;
+    setBusy('pc');
+    setMessage(null);
+    pickHintFile()
+      .then(async (file) => {
+        const checked = file ? await checkSongHints(songId, file) : null;
+        if (!alive.current) return;
+        setBusy(null);
+        if (!file || !checked) return;
+        if (checked.status !== 'ok') {
+          setMessage(HINT_PROBLEM[checked.status]);
+          return;
+        }
+        setPcFile({ file, lines: checked.lines });
+        setView('pc');
+      })
+      .catch((error: unknown) => {
+        if (!alive.current) return;
+        setBusy(null);
+        setMessage(error instanceof HintFileError ? HINT_PROBLEM[error.code] : 'Could not read the file');
+      });
+  };
+
+  const addPcFile = () => {
+    if (busy || !pcFile) return;
+    setBusy('pc');
+    setMessage(null);
+    importSongHints(songId, pcFile.file)
+      .then(async (result) => {
+        if (!alive.current) return;
+        setBusy(null);
+        if (result.status !== 'ok') {
+          setMessage(HINT_PROBLEM[result.status]);
+          return;
+        }
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setView('main');
+        await reload();
+        onChanged();
+      })
+      .catch(() => {
+        if (!alive.current) return;
+        setBusy(null);
+        setMessage('Could not save it');
+      });
+  };
+
+  const forgetPc = () => {
+    deleteSongHints(songId)
+      .then(async () => {
+        if (!alive.current) return;
+        setMessage(null);
+        await reload();
+        onChanged();
+      })
+      .catch(() => {
+        if (alive.current) setMessage('Could not remove it');
+      });
+  };
+
+  const removePc = () => {
+    if (busy) return;
+    Alert.alert('Remove PC English?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: forgetPc },
     ]);
   };
 
@@ -288,14 +389,38 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
     );
   }
 
+  if (view === 'pc' && pcFile) {
+    return (
+      <View style={styles.body}>
+        <PcSummary count={pcFile.lines} />
+        <Text style={[styles.credit, { color: colors.textSecondary }]}>{pcFile.file.profile.model}</Text>
+        {current && !current.stale && isHumanTranslation(current) ? (
+          <Text style={[styles.note, { color: colors.textSecondary }]}>Lines with a translation keep it</Text>
+        ) : null}
+        {note}
+        <FilledButton label="Add" disabled={busy !== null} onPress={addPcFile} />
+        <FilledButton
+          label="Back"
+          variant="outline"
+          disabled={busy !== null}
+          onPress={() => {
+            setMessage(null);
+            setView('main');
+          }}
+        />
+      </View>
+    );
+  }
+
   const open = () => {
     if (current?.url) void Linking.openURL(current.url).catch(() => undefined);
   };
   const translator = current && current.source === 'lyricstranslate' && current.title && current.title !== 'LyricsTranslate' ? current.title : null;
   const page = current && current.source === 'ccl' && current.title ? current.title : null;
 
+  // Scrolls: with every button and a long message it can pass the sheet's height on a small phone.
   return (
-    <View style={styles.body}>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
       {current === undefined ? (
         <ActivityIndicator color={colors.indigo} accessibilityLabel="Loading" />
       ) : current ? (
@@ -318,9 +443,10 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
             </Text>
           ) : null}
         </Pressable>
-      ) : (
+      ) : hints ? null : (
         <Text style={[styles.current, { color: colors.textSecondary }]}>No translation</Text>
       )}
+      {current !== undefined && hints ? <PcSummary count={hints.count} /> : null}
       {busy === 'find' || (busy === 'pick' && view === 'main') ? (
         <View style={styles.finding} accessibilityLiveRegion="polite">
           <ActivityIndicator color={colors.indigo} accessibilityLabel="Finding" />
@@ -352,11 +478,16 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         }}
       />
       {current ? <FilledButton label="Remove" variant="outline" disabled={busy !== null} onPress={remove} /> : null}
-    </View>
+      <FilledButton label="Open a PC file" variant="outline" disabled={busy !== null} onPress={openPcFile} />
+      {hints ? <FilledButton label="Remove PC English" variant="outline" disabled={busy !== null} onPress={removePc} /> : null}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  scroll: {
+    flexGrow: 0,
+  },
   body: {
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,

@@ -63,6 +63,7 @@ jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({ getReelsSongOrder: jest.fn(), setReelsSongOrder: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), songsWithGaps: jest.fn(() => Promise.resolve(new Set())), getSongTranslation: jest.fn() }));
+jest.mock('@/services/db/songHints', () => ({ songsWithHints: jest.fn(() => Promise.resolve(new Set())), getSongHints: jest.fn(() => Promise.resolve(null)) }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
 jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn(), listTranslationOptions: jest.fn(), pasteTranslationForSong: jest.fn() }));
 jest.mock('@/services/songBatch', () => ({ ...jest.requireActual('@/services/songBatch'), findTranslations: jest.fn(), addSongs: jest.fn() }));

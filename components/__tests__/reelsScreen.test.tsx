@@ -10,6 +10,7 @@ import type { ReelSong } from '@/services/db/songImport';
 import type { SongTranslation } from '@/services/db/songTranslations';
 import * as songTranslation from '@/services/songTranslation';
 import { Colors } from '@/constants/theme';
+import * as lineBreakdownModule from '@/utils/lineBreakdown';
 import type { FeedCard, FeedLine, QuizCard, SongPiece } from '@/utils/reelsFeed';
 import { pieceChars, reelClip } from '@/utils/reelsPlay';
 import { answerQuiz, FRESH_UI, isRightChoice } from '@/utils/reelsQuiz';
@@ -48,6 +49,7 @@ jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), mark
 jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn(), getReelsTranslation: jest.fn(), setReelsTranslation: jest.fn(), getReelsCues: jest.fn(), setReelsCues: jest.fn(), getSongSaveTo: jest.fn(async () => 'song'), setSongSaveTo: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/queries', () => ({ getCustomList: jest.fn(async () => null), getCustomLists: jest.fn(async () => []), createCustomList: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
+jest.mock('@/services/db/songHints', () => ({ getSongHints: jest.fn() }));
 
 const Haptics = jest.requireMock('expo-haptics') as { impactAsync: jest.Mock; notificationAsync: jest.Mock };
 const myWords = jest.requireMock('@/services/db/myWords') as Record<'myWordIdsAmong' | 'removeMyWord' | 'addMyWords' | 'removalForgetsCard', jest.Mock>;
@@ -56,6 +58,7 @@ const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'b
 const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'markWordKnown' | 'restoreWordMark', jest.Mock>;
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<'getReelsFurigana' | 'setReelsFurigana' | 'getReelsTranslation' | 'setReelsTranslation' | 'getReelsCues' | 'setReelsCues', jest.Mock>;
 const translations = jest.requireMock('@/services/db/songTranslations') as { getSongTranslation: jest.Mock };
+const pc = jest.requireMock('@/services/db/songHints') as { getSongHints: jest.Mock };
 const speech = jest.requireMock('@/utils/speech') as { speakJapanese: jest.Mock; speakAutomatically: jest.Mock; stopSpeaking: jest.Mock; isSpeaking: jest.Mock };
 const injectJavaScript = (globalThis as unknown as { __webViewInject: jest.Mock }).__webViewInject;
 
@@ -201,6 +204,7 @@ beforeEach(() => {
   deviceState.getReelsCues.mockResolvedValue(null);
   deviceState.setReelsCues.mockResolvedValue(undefined);
   translations.getSongTranslation.mockReset().mockResolvedValue(null);
+  pc.getSongHints.mockReset().mockResolvedValue(null);
   const knowledge = new Map<number, string>([
     [1, 'new'],
     [2, 'learning'],
@@ -2137,6 +2141,122 @@ describe('Reels loading states', () => {
     expect(stateLine(await mount(), FAILED)).toHaveLength(1);
     songImport.loadReelSong.mockResolvedValue(null);
     expect(stateLine(await mount(), FAILED)).toHaveLength(1);
+  });
+});
+
+describe("Reels with the PC's English", () => {
+  const hintsOf = (indexes: number[], text = (i: number) => `Invented PC line ${i}`) => ({
+    songId: 1,
+    model: 'invented-model',
+    lines: Object.fromEntries(indexes.map((i) => [i, text(i)])),
+    count: indexes.length,
+    importedAt: '2026-12-25T00:00:00.000Z',
+  });
+  const stored = (source: 'lyricstranslate' | 'machine', indexes: number[]) => ({
+    songId: 1,
+    source,
+    url: null,
+    title: 'Invented',
+    lines: Object.fromEntries(indexes.map((i) => [i, `Invented stored line ${i}`])),
+    matched: indexes.length,
+    total: indexes.length,
+    fetchedAt: '2026-12-21T00:00:00.000Z',
+  });
+
+  it('shows it with ✦ on a line card, has an EN switch, and credits the reader without a link', async () => {
+    pc.getSongHints.mockResolvedValue(hintsOf([0, 1, 2]));
+    const root = await mount({ songId: 1 });
+    expect(texts(root)).toEqual(expect.arrayContaining(['✦ ', 'Invented PC line 0']));
+    expect(button(root, 'English translation, on')).toBeDefined();
+    await press(root, 'Breakdown');
+    expect(texts(root)).toContain('Translation: Onigi Reader (AI)');
+    expect(all(root, (n) => n.props.accessibilityRole === 'link')).toHaveLength(0);
+  });
+
+  it("beats Apple's, and loses to a person's", async () => {
+    pc.getSongHints.mockResolvedValue(hintsOf([0, 1, 2]));
+    translations.getSongTranslation.mockResolvedValue(stored('machine', [0, 1, 2]));
+    const machine = await mount({ songId: 1 });
+    expect(texts(machine)).toContain('Invented PC line 0');
+    expect(texts(machine)).not.toContain('Invented stored line 0');
+    translations.getSongTranslation.mockResolvedValue(stored('lyricstranslate', [0, 1, 2]));
+    const human = await mount({ songId: 1 });
+    expect(texts(human)).toContain('Invented stored line 0');
+    expect(texts(human)).not.toContain('Invented PC line 0');
+    expect(texts(human)).not.toContain('✦ ');
+    await press(human, 'Breakdown');
+    expect(texts(human)).toContain('Translation: LyricsTranslate');
+    expect(texts(human)).not.toContain('Translation: Onigi Reader (AI)');
+  });
+
+  it('is never on a quiz card, unanswered or opened', async () => {
+    const song = bigSong(VIDEO);
+    songImport.loadReelSong.mockResolvedValue(song);
+    pc.getSongHints.mockResolvedValue(hintsOf(bigLines.map((l) => l.i)));
+    const feed = feedOf(song, new Map(), true);
+    const at = feed.findIndex((c) => c.type === 'quiz');
+    const card = feed[at] as QuizCard;
+    const root = await mount({ songId: 1 });
+    await scrollTo(root, at);
+    const line = `Invented PC line ${card.line.i}`;
+    expect(texts(root)).not.toContain(line);
+    await pickRight(root, card);
+    expect(texts(root)).not.toContain(line);
+    expect(said(root)).not.toContain(line);
+    await press(root, 'Breakdown');
+    expect(texts(root)).not.toContain(line);
+  });
+
+  it('is never on a Remember card, answered or not', async () => {
+    setKnowledge(bigIds.map((id) => [id, 'learning']));
+    songImport.loadReelSong.mockResolvedValue(bigSong(VIDEO));
+    pc.getSongHints.mockResolvedValue(hintsOf(bigLines.map((l) => l.i)));
+    const root = await mount({ songId: 1 });
+    await act(async () => web(root)?.props.onLoadEnd?.());
+    await scrollTo(root, 6);
+    const card = dataOf(root)[6];
+    if (card.type !== 'remember') throw new Error('not a Remember card');
+    const line = `Invented PC line ${card.line.i}`;
+    expect(texts(root)).not.toContain(line);
+    await pickRight(root, card as unknown as QuizCard);
+    expect(texts(root)).not.toContain(line);
+    expect(said(root)).not.toContain(line);
+  });
+
+  it('asks the same questions and makes the same cards with it as without', async () => {
+    const song = bigSong(VIDEO);
+    songImport.loadReelSong.mockResolvedValue(song);
+    setKnowledge(bigIds.map((id) => [id, 'learning']));
+    const load = async () => {
+      const loaded = await loadBoot(1);
+      if (loaded.status !== 'ready') throw new Error('expected a Reels session');
+      return loaded.boot;
+    };
+    const without = await load();
+    // one English over each pair of lines, which a person's translation would join
+    pc.getSongHints.mockResolvedValue(hintsOf(bigLines.map((l) => l.i), (i) => `Invented pair ${Math.floor(i / 2)}`));
+    const withHints = await load();
+    expect(withHints.hints.get('1')).toBeDefined();
+    expect(without.session.cards.some((c) => c.type === 'quiz')).toBe(true);
+    expect(withHints.phrases).toEqual(without.phrases);
+    expect(withHints.session.cards).toEqual(without.session.cards);
+    expect(withHints.songs).toEqual(without.songs);
+  });
+
+  it("chooses no particle's meaning in the breakdown", async () => {
+    const breakdown = jest.spyOn(lineBreakdownModule, 'lineBreakdown');
+    pc.getSongHints.mockResolvedValue(hintsOf([0, 1, 2]));
+    const root = await mount({ songId: 1 });
+    await press(root, 'Breakdown');
+    expect(texts(root)).toContain('Invented PC line 0');
+    expect(breakdown).toHaveBeenCalled();
+    expect(breakdown.mock.calls.every(([, translation]) => translation === null)).toBe(true);
+    breakdown.mockClear();
+    translations.getSongTranslation.mockResolvedValue(stored('machine', [0, 1, 2]));
+    const apple = await mount({ songId: 1 });
+    await press(apple, 'Breakdown');
+    expect(texts(apple)).toContain('Invented PC line 0');
+    expect(breakdown.mock.calls.at(-1)?.[1]).toBe('Invented stored line 0');
   });
 });
 

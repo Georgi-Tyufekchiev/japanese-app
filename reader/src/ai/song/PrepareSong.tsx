@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { downloadText } from '../../data/download';
 import { useLyricsActions } from '../../lyrics/actions';
 import type { SongInfo } from '../../lyrics/store';
 import { useOverlay } from '../../overlay/store';
 import { AI_MODELS } from '../translate';
-import { freeSongSpace, leavePreparation, refreshPreparation, removePrepared, startPreparation, stopPreparation, usePrepared } from './client';
+import { exportPrepared, freeSongSpace, leavePreparation, refreshPreparation, removePrepared, startPreparation, stopPreparation, usePrepared } from './client';
+import { songFileName } from './fileName';
 import type { SongPrepStatus } from './messages';
 import type { SongPreparation } from './usePrepared';
 
@@ -83,7 +85,28 @@ function Unsupported({ source }: { source: SongInfo['source'] }) {
   );
 }
 
-function Body({ status: s, me }: { status: SongPrepStatus; me: symbol }) {
+/** "Save for phone": one file per click. */
+function useSaveForPhone(title: string) {
+  const [note, setNote] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  // A second click can come before the button is drawn disabled.
+  const busy = useRef(false);
+  const save = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setNote(null);
+    const text = await exportPrepared();
+    if (text !== null) downloadText(songFileName(title), text);
+    setNote(text === null ? 'Couldn’t make the file' : 'Saved. Open it on the phone: Songs › Translation');
+    setSaving(false);
+    busy.current = false;
+  };
+  return { note, saving, save };
+}
+
+function Body({ status: s, me, title }: { status: SongPrepStatus; me: symbol; title: string }) {
+  const phone = useSaveForPhone(title);
   const running = usePrepared((p) => p.running);
   const model = usePrepared((p) => p.model);
   const englishShown = useOverlay((o) => o.englishShown);
@@ -91,6 +114,7 @@ function Body({ status: s, me }: { status: SongPrepStatus; me: symbol }) {
 
   const active = s.state === 'running';
   const off = s.state === 'off';
+  const canSave = !active && !off && s.rows.length > 0;
   const otherModel = s.model !== null && s.model !== model && s.rows.length > 0;
   // A run that failed after the model may only have the publishing left; with no usable English there is nothing to resume.
   const resume = s.state === 'interrupted' || s.state === 'cancelled' || (s.state === 'failed' && s.reason !== 'no-english');
@@ -108,6 +132,7 @@ function Body({ status: s, me }: { status: SongPrepStatus; me: symbol }) {
         {reason && !active && !off && <p className="panel-hint">{reason}</p>}
         {!active && !off && s.unresolved > 0 && <p className="panel-hint">{lineCount(s.unresolved)} withheld: the English looked wrong</p>}
         {!active && !off && s.failed > 0 && <p className="panel-hint">{lineCount(s.failed)} failed</p>}
+        {canSave && phone.note && <p className="panel-hint">{phone.note}</p>}
       </div>
       <p className="lyrics-prepare-buttons">
         {active && running && (
@@ -145,6 +170,11 @@ function Body({ status: s, me }: { status: SongPrepStatus; me: symbol }) {
             Free space
           </button>
         )}
+        {canSave && (
+          <button className="button small outline" disabled={phone.saving} onClick={() => void phone.save()}>
+            Save for phone
+          </button>
+        )}
         {isStored(s) && (
           <button className="button small quiet" onClick={() => void removePrepared()}>
             Remove prepared English
@@ -155,7 +185,14 @@ function Body({ status: s, me }: { status: SongPrepStatus; me: symbol }) {
   );
 }
 
-export function PrepareSong({ preparation: { source, status }, from }: { preparation: SongPreparation; from: SongInfo['source'] }) {
+interface Props {
+  preparation: SongPreparation;
+  from: SongInfo['source'];
+  /** Names the saved file. */
+  title: string;
+}
+
+export function PrepareSong({ preparation: { source, status }, from, title }: Props) {
   // Closing the panel that started a run stops it.
   const me = useRef(Symbol('panel'));
   // Kept here, as the entry is taken away for a moment while a looked-up song's stored state is read.
@@ -182,7 +219,7 @@ export function PrepareSong({ preparation: { source, status }, from }: { prepara
           {status ? stateText(status) : ''}
         </span>
       </summary>
-      {status && source ? <Body status={status} me={me.current} /> : <Unsupported source={from} />}
+      {status && source ? <Body key={source} status={status} me={me.current} title={title} /> : <Unsupported source={from} />}
     </details>
   );
 }

@@ -871,3 +871,24 @@ only the tab shown is mounted, and the last one shown is kept while the app runs
   - The control appears once the words are read and at least one word in the songs is known; until then the list is by album.
 - Settings → Video test stays where it is. Pinned by `utils/__tests__/songReach.test.ts`, `components/__tests__/songsTab.test.tsx`, `songsScreen.test.tsx`
   (the Library), `songsAddScreen.test.tsx`, `gapGameScreen.test.tsx`.
+
+## 16. English prepared on the PC (25 Dec 2026)
+
+Onigi Reader makes better AI English than the phone can (`batch-c-song-translation.md`). **Save for phone** in its Prepare song entry
+writes a small file; on the phone **Open a PC file**, in the song's Translation sheet, reads it. No network, nothing by itself.
+
+- **The file** (`utils/songHints.ts`, both apps): line numbers, hashes, the English and what made it. Never a lyric line, a human
+  translation, a title (only the file's own name has it, on the PC) or anything about the learner. It is taken whole or refused: over
+  512 KiB, over 1,000 lines, a key given twice, text that is not plain English, a changed letter. `utils/sha256.ts` is there because
+  Hermes has no `crypto.subtle`.
+- **It fits by the words**: the same lines in the same order, each beside the same neighbours. The LRCLIB number may differ (the same
+  lyrics stand under several); one other line and the file is refused. Never by title.
+- **Kept apart** in the device-local `song_hints` (`services/db/songHints.ts`), never in `song_translations`, a backup or a sync, so every
+  check of a translation's `source` stays right as it is. Each read compares the song's lyrics again; changed lyrics show nothing. The
+  phone numbers lines its own way (`SongLine.i`): the file's numbers are `parseLrc`'s and are mapped on reading.
+- **Shown** with ✦ on Reels line cards, in the breakdown and on a lesson's song lines: human English first, then the PC's, then Apple's
+  (`utils/songEnglish.ts`), a card's from one source only. **Never** on a quiz or Remember card, even answered; nor in the gap game,
+  the daily lines, a saved line, word meanings, or how lines are grouped into phrases. The breakdown's choice of a particle's meaning
+  doesn't read it either. A test lists the files that may import the store.
+- **Not as in the plan** (`local-japanese-quality.md` 6): no earlier version is kept (the older file can be opened again); a dictionary rebuild
+  refuses nothing, as English does not depend on it; a file that vetoes questions is refused as newer, since no reader makes one yet.

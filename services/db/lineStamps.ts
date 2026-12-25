@@ -1,4 +1,5 @@
 import { getDatabase } from './connection';
+import { ensureSongHintsTable } from './songHints';
 import { ensureSongTables } from './songs';
 import { ensureSongTranslationTable } from './songTranslations';
 
@@ -12,7 +13,7 @@ import { ensureSongTranslationTable } from './songTranslations';
 export interface LineStamps {
   /** Saved lines and lesson notes: `getLessonLines`. */
   saved: string;
-  /** Songs, their stored lines and translations: `getSongPatternLines`. */
+  /** Songs, their stored lines, translations and PC English: `getSongPatternLines`. */
   songs: string;
 }
 
@@ -23,6 +24,7 @@ const WATCHED: readonly { table: string; stamp: keyof LineStamps; columns?: stri
   // Not the video or its timing, which Reels sets while it plays: the lesson's lines show neither.
   { table: 'songs', stamp: 'songs', columns: 'artist, title, lrc, lines_json, dict_version' },
   { table: 'song_translations', stamp: 'songs' },
+  { table: 'song_hints', stamp: 'songs' },
 ];
 
 const SETUP = [
@@ -41,6 +43,7 @@ export async function getLineStamps(): Promise<LineStamps> {
   // The song tables are made on demand, and a trigger needs its table.
   await ensureSongTables();
   await ensureSongTranslationTable();
+  await ensureSongHintsTable();
   await getDatabase().execAsync(SETUP);
   const row = await getDatabase().getFirstAsync<{ nonce: number; saved: number; songs: number }>(
     'SELECT nonce, saved, songs FROM temp.line_stamp WHERE id = 1',

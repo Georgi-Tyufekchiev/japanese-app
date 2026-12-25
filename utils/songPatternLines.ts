@@ -1,8 +1,10 @@
 import { clearFinds } from './clearPatterns';
 import { getPattern, patternTitleParts } from './grammarPatterns';
 import { costOf, newCount, type FeedLine, type FeedSong, type Knowledge, type Reach } from './reelsFeed';
-import { phraseTranslation, songPhrases } from './reelsPhrases';
+import { isHumanTranslation } from './learningEvidence';
+import { songPhrases } from './reelsPhrases';
 import { stripRuby } from './ruby';
+import { cardEnglish, type CardEnglish } from './songEnglish';
 import { normaliseRepeat } from './songLines';
 
 /**
@@ -13,8 +15,10 @@ import { normaliseRepeat } from './songLines';
 export interface PatternSong extends FeedSong {
   title: string;
   artist: string;
-  /** The line translation, by line number; `machine`: Apple's, shown with ✦. */
-  translation?: { lines: Readonly<Record<number, string>>; machine: boolean };
+  /** The stored line translation, by line number (`source` 'machine': Apple's, shown with ✦). */
+  translation?: { lines: Readonly<Record<number, string>>; source: string };
+  /** The PC's AI English by line number: shown with ✦ where no person's is, never used to make the phrases. */
+  hints?: Readonly<Record<number, string>>;
 }
 
 export interface SongPatternLine {
@@ -44,7 +48,7 @@ const NO_ENGLISH = 2;
 interface Found {
   song: PatternSong;
   line: FeedLine;
-  english: string | null;
+  english: CardEnglish | null;
   cost: number;
   nNew: number;
 }
@@ -80,8 +84,8 @@ function shown({ song, line, english }: Found, patternId: string): SongPatternLi
     text: line.text,
     segments,
     marks,
-    english,
-    machine: !!english && !!song.translation?.machine,
+    english: english?.text ?? null,
+    machine: !!english && english.by !== 'human',
   };
 }
 
@@ -90,17 +94,17 @@ export function pickSongPatternLines(songs: readonly PatternSong[], patternIds: 
   const found = new Map<string, Found[]>(patternIds.map((id) => [id, []]));
   for (const song of songs) {
     const own = song.translation;
-    for (const line of songPhrases(song.lines, own && !own.machine ? own.lines : undefined)) {
+    for (const line of songPhrases(song.lines, isHumanTranslation(own) ? own?.lines : undefined)) {
       if (!line.jp || line.weak || Array.from(line.text).length > MAX_CHARS) continue;
       const tagged = new Set(line.pieces.flatMap((p) => p.patterns ?? []).filter((id) => found.has(id)));
       const ids = [...tagged].filter((id) => clearFinds(id, line.pieces).length > 0);
       if (ids.length === 0) continue;
-      const english = phraseTranslation(line, own?.lines);
+      const english = cardEnglish(line, own, song.hints);
       const entry: Found = { song, line, english, cost: costOf(line, knowledge, reach) + (english ? 0 : NO_ENGLISH), nNew: newCount(line, knowledge) };
       for (const id of ids) found.get(id)?.push(entry);
     }
   }
-  const rank = (f: Found): number => (f.english ? (f.song.translation?.machine ? 1 : 0) : 2);
+  const rank = (f: Found): number => (f.english ? (f.english.by === 'human' ? 0 : 1) : 2);
   for (const list of found.values()) list.sort((a, b) => a.cost - b.cost || rank(a) - rank(b) || a.nNew - b.nNew || a.line.text.length - b.line.text.length);
   const out: SongPatternLine[] = [];
   const texts = new Set<string>();

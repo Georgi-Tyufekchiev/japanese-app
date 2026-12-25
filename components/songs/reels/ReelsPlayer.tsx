@@ -37,6 +37,7 @@ import { lineBreakdown } from '@/utils/lineBreakdown';
 import { wordEnding } from '@/utils/songEndings';
 import { pieceGrammar } from '@/utils/reelsGrammar';
 import { phraseTranslation } from '@/utils/reelsPhrases';
+import { cardEnglish, type CardEnglish } from '@/utils/songEnglish';
 import { songArt } from '@/utils/songStarter';
 import { offsetAt, videoAt, type SongOffset, type TimingScope } from '@/utils/songTiming';
 import { isSpeaking, speakAutomatically, speakJapanese, speakableReading, stopSpeaking } from '@/utils/speech';
@@ -90,6 +91,8 @@ const ID_NONE = -1;
 const TIMING_LEAD_MS = 2000;
 /** How long the right choice shows before the question opens as a line. */
 const ANSWER_MS = 650;
+/** The breakdown's credit for the PC's English: a model's, with no page to link. */
+const PC_CREDIT = { label: 'Translation: Onigi Reader (AI)', url: null };
 
 /** What the screen does, read through a ref so every handler sees the latest state. */
 interface Actions {
@@ -617,11 +620,17 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const savedAllNow = !!currentSaved && currentSaved.every((r) => knowledgeOf(knowledge, r.wordId) === 'learning');
   const currentTiming = currentSong ? timing.shown(currentSong) : null;
   /** What a card may show of its line in English: nothing on a question not answered yet, and no ✦ on a quiz or Remember card. */
-  const englishOf = (card: FeedCard): string | null => {
+  const englishOf = (card: FeedCard): CardEnglish | null => {
+    const found = cardEnglish(card.line, english.get(card.slug), boot.hints.get(card.slug));
+    return card.type === 'line' || (!!ui.get(card)?.open && found?.by === 'human') ? found : null;
+  };
+  /** The stored translation's text, which may choose what a particle means in the breakdown; the PC's never does. */
+  const storedEnglishOf = (card: FeedCard): string | null => {
     const own = english.get(card.slug);
     if (card.type !== 'line' && (!ui.get(card)?.open || (own && !isHumanTranslation(own)))) return null;
     return phraseTranslation(card.line, own?.lines);
   };
+  const currentEnglish = current ? englishOf(current) : null;
   // The player keeps the size it always had (a large one is given a sharper video, and its own bars stay small) and is
   // drawn smaller, in the band where the card's poster stands.
   const band = videoBand(box, insets.top + HEADER_HEIGHT, currentOpen ? 'line' : 'question');
@@ -649,12 +658,12 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     // A question not answered yet never shows its line's translation (it would give the answer away).
     const opened = item.type === 'line' || (!!ui.get(item)?.open && answering !== item);
     const clip = clipOf(i);
-    const own = english.get(item.slug);
     const reel = feed.songBySlug.get(item.slug);
     /** No clip that surely holds the line: the still stays, and the line is read aloud. */
     const quiet = !song.videoId || failed.includes(song.videoId) || (!!reel && timing.shown(reel).unsure);
-    const machine = own?.source === 'machine';
-    const translated = showEn && opened ? englishOf(item) : null;
+    const found = englishOf(item);
+    const machine = !!found && found.by !== 'human';
+    const translated = showEn && opened ? (found?.text ?? null) : null;
     return (
       <ReelCard
         card={item}
@@ -784,9 +793,9 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         hidden={!!picked?.open}
         bottomInset={insets.bottom}
         onBreakdown={() => actions.current?.breakdown()}
-        hasTranslation={english.size > 0}
+        hasTranslation={english.size > 0 || boot.hints.size > 0}
         translation={showEn}
-        translationHere={!!current && englishOf(current) !== null}
+        translationHere={currentEnglish !== null}
         onTranslation={() => {
           const next = !showEn;
           setShowEn(next);
@@ -922,9 +931,10 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         <BreakdownSheet
           pieces={current.line.pieces}
           text={current.line.text}
-          translation={englishOf(current)}
-          machine={english.get(current.slug)?.source === 'machine'}
-          credit={credits.get(current.slug) ?? null}
+          translation={currentEnglish?.text ?? null}
+          glossFrom={storedEnglishOf(current)}
+          machine={!!currentEnglish && currentEnglish.by !== 'human'}
+          credit={currentEnglish?.by === 'pc' ? PC_CREDIT : (credits.get(current.slug) ?? null)}
           onGrammar={setGrammarId}
           onCopy={(text) => void copyText(text, showToast)}
           onClose={() => setSheet(null)}

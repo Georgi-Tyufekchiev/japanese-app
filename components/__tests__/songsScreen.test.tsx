@@ -4,6 +4,7 @@ import { createRoot, type TestInstance } from 'test-renderer';
 import { SongsLibrary } from '@/components/songs/SongsLibrary';
 import type { Song } from '@/services/db/songs';
 import { resetTranslationThrottle } from '@/services/songBatch';
+import { HintFileError } from '@/utils/songHints';
 import { Colors } from '@/constants/theme';
 import type { StarterList } from '@/utils/songStarter';
 
@@ -51,6 +52,8 @@ jest.mock('@/services/db/songImport', () => ({
 }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), songsWithGaps: jest.fn(() => Promise.resolve(new Set())), getSongTranslation: jest.fn(), deleteSongTranslation: jest.fn() }));
+jest.mock('@/services/db/songHints', () => ({ songsWithHints: jest.fn(), getSongHints: jest.fn(), checkSongHints: jest.fn(), importSongHints: jest.fn(), deleteSongHints: jest.fn() }));
+jest.mock('@/services/songHintFile', () => ({ pickHintFile: jest.fn() }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
 jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn(), listTranslationOptions: jest.fn(), pasteTranslationForSong: jest.fn() }));
 jest.mock('@/services/songStarter', () => ({ loadStarter: jest.fn(), correctStarterNames: jest.fn(() => Promise.resolve()) }));
@@ -58,6 +61,8 @@ jest.mock('@/services/songStarter', () => ({ loadStarter: jest.fn(), correctStar
 const songs = jest.requireMock('@/services/db/songs') as { listSongs: jest.Mock; deleteSong: jest.Mock; setSongVideo: jest.Mock };
 const imports = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock; importSong: jest.Mock; SongImportError: new () => Error };
 const stored = jest.requireMock('@/services/db/songTranslations') as Record<'songsWithTranslation' | 'songsWithMachineTranslation' | 'getSongTranslation' | 'deleteSongTranslation', jest.Mock>;
+const pc = jest.requireMock('@/services/db/songHints') as Record<'songsWithHints' | 'getSongHints' | 'checkSongHints' | 'importSongHints' | 'deleteSongHints', jest.Mock>;
+const picker = jest.requireMock('@/services/songHintFile') as { pickHintFile: jest.Mock };
 const machine = jest.requireMock('../../modules/kanji-translate/src') as { machineTranslationAvailability: jest.Mock };
 const translation = jest.requireMock('@/services/songTranslation') as Record<'fetchTranslationForSong' | 'listTranslationOptions' | 'pasteTranslationForSong', jest.Mock>;
 const starterModule = jest.requireMock('@/services/songStarter') as { loadStarter: jest.Mock };
@@ -131,6 +136,12 @@ beforeEach(() => {
   states.getWordKnowledge.mockReset().mockResolvedValue(new Map());
   stored.songsWithTranslation.mockReset().mockResolvedValue(new Set());
   stored.songsWithMachineTranslation.mockReset().mockResolvedValue(new Set());
+  pc.songsWithHints.mockReset().mockResolvedValue(new Set());
+  pc.getSongHints.mockReset().mockResolvedValue(null);
+  pc.checkSongHints.mockReset().mockResolvedValue({ status: 'ok', lines: 29 });
+  pc.importSongHints.mockReset().mockResolvedValue({ status: 'ok', lines: 29 });
+  pc.deleteSongHints.mockReset().mockResolvedValue(undefined);
+  picker.pickHintFile.mockReset().mockResolvedValue(null);
   machine.machineTranslationAvailability.mockReset().mockResolvedValue('unsupported');
   stored.getSongTranslation.mockReset().mockResolvedValue(null);
   stored.deleteSongTranslation.mockReset().mockResolvedValue(undefined);
@@ -396,6 +407,130 @@ describe('Songs: the Translation sheet', () => {
     await pressAsync(root, 'Save');
     expect(texts(root)).toContain('No English translation found');
     expect(input(root, 'Translation text').props.value).toBe('nothing');
+  });
+});
+
+describe('Songs: PC English', () => {
+  const file = { source: 'lrclib:10', profile: { model: 'invented-model:26b' } };
+  const hints = { songId: 1, model: 'invented-model:26b', lines: { 0: 'Invented' }, count: 29, importedAt: '2026-12-25T00:00:00.000Z' };
+  async function openSheet() {
+    songs.listSongs.mockResolvedValue([song({})]);
+    const root = await mount();
+    await press(root, 'Candy Pop menu');
+    await press(root, 'Translation');
+    return root;
+  }
+  const summary = (root: Root) => texts(root).join('').includes('Onigi Reader ✦ · 29 lines');
+
+  it('a song with only PC English shows EN with ✦ and is still looked up', async () => {
+    songs.listSongs.mockResolvedValue([song({})]);
+    pc.songsWithHints.mockResolvedValue(new Set([1]));
+    const root = await mount();
+    expect(texts(root)).toEqual(expect.arrayContaining(['0 new words · EN', ' ✦']));
+    expect(button(root, 'Candy Pop, TWICE, 0 new words, English machine translation')).toBeDefined();
+    expect(button(root, 'Find translations, 1 song')).toBeDefined();
+  });
+
+  it('beside a human translation EN has no ✦', async () => {
+    songs.listSongs.mockResolvedValue([song({})]);
+    stored.songsWithTranslation.mockResolvedValue(new Set([1]));
+    pc.songsWithHints.mockResolvedValue(new Set([1]));
+    const root = await mount();
+    expect(button(root, 'Candy Pop, TWICE, 0 new words, English translation')).toBeDefined();
+    expect(texts(root)).not.toContain(' ✦');
+  });
+
+  it('Cancel in the picker shows nothing', async () => {
+    const root = await openSheet();
+    await pressAsync(root, 'Open a PC file');
+    expect(picker.pickHintFile).toHaveBeenCalled();
+    expect(pc.checkSongHints).not.toHaveBeenCalled();
+    expect(all(root, (n) => n.props.accessibilityLiveRegion === 'polite')).toHaveLength(0);
+    expect(button(root, 'Open a PC file').props.accessibilityState).toEqual({ disabled: false });
+  });
+
+  it.each([
+    [new HintFileError('not-hints'), 'Not an Onigi Reader file'],
+    [new HintFileError('newer'), 'Made by a newer Onigi Reader. Update KanjiApp'],
+    [new HintFileError('damaged'), 'The file is damaged. Save it again on the PC'],
+    [new HintFileError('too-large'), 'The file is too large'],
+    [new Error('no'), 'Could not read the file'],
+  ])('says why a file is not taken (%s)', async (error, message) => {
+    const root = await openSheet();
+    picker.pickHintFile.mockRejectedValue(error);
+    await pressAsync(root, 'Open a PC file');
+    const note = all(root, (n) => n.props.accessibilityLiveRegion === 'polite' && texts(n).includes(message))[0];
+    expect(JSON.stringify(note.props.style)).toMatch(AMBER);
+    expect(pc.importSongHints).not.toHaveBeenCalled();
+  });
+
+  it('a file for other lyrics says so', async () => {
+    const root = await openSheet();
+    picker.pickHintFile.mockResolvedValue(file);
+    pc.checkSongHints.mockResolvedValue({ status: 'no-fit' });
+    await pressAsync(root, 'Open a PC file');
+    expect(texts(root)).toContain('This file is for other lyrics');
+    expect(pc.checkSongHints).toHaveBeenCalledWith(1, file);
+  });
+
+  it('asks before adding; Back writes nothing; a failed save says so', async () => {
+    const root = await openSheet();
+    picker.pickHintFile.mockResolvedValue(file);
+    await pressAsync(root, 'Open a PC file');
+    expect(summary(root)).toBe(true);
+    expect(texts(root)).toContain('invented-model:26b');
+    expect(texts(root)).not.toContain('Lines with a translation keep it');
+    await press(root, 'Back');
+    expect(pc.importSongHints).not.toHaveBeenCalled();
+    expect(texts(root)).toContain('No translation');
+    await pressAsync(root, 'Open a PC file');
+    pc.importSongHints.mockRejectedValueOnce(new Error('full'));
+    await pressAsync(root, 'Add');
+    expect(texts(root)).toContain('Could not save it');
+  });
+
+  it('adds it, shows it, and removes it after asking', async () => {
+    const haptics = jest.requireMock('expo-haptics') as { notificationAsync: jest.Mock };
+    stored.getSongTranslation.mockResolvedValue(row(3, 4));
+    const root = await openSheet();
+    picker.pickHintFile.mockResolvedValue(file);
+    expect(texts(root)).not.toContain('Remove PC English');
+    await pressAsync(root, 'Open a PC file');
+    expect(texts(root)).toContain('Lines with a translation keep it');
+    pc.importSongHints.mockImplementation(async () => {
+      pc.getSongHints.mockResolvedValue(hints);
+      pc.songsWithHints.mockResolvedValue(new Set([1]));
+      return { status: 'ok', lines: 29 };
+    });
+    haptics.notificationAsync.mockClear();
+    await pressAsync(root, 'Add');
+    expect(pc.importSongHints).toHaveBeenCalledWith(1, file);
+    expect(haptics.notificationAsync).toHaveBeenCalledWith('success');
+    expect(summary(root)).toBe(true);
+    expect(texts(root)).toEqual(expect.arrayContaining(['LyricsTranslate · 3 / 4 lines', 'Open a PC file', 'Remove PC English']));
+
+    pc.deleteSongHints.mockImplementation(async () => {
+      pc.getSongHints.mockResolvedValue(null);
+    });
+    const alert = jest.spyOn((jest.requireActual('react-native') as typeof import('react-native')).Alert, 'alert').mockImplementation(() => undefined);
+    alert.mockClear();
+    await pressAsync(root, 'Remove PC English');
+    expect(alert).toHaveBeenCalledWith('Remove PC English?', undefined, expect.anything());
+    expect(pc.deleteSongHints).not.toHaveBeenCalled();
+    await act(async () => {
+      alert.mock.calls[0][2]![1].onPress!();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(pc.deleteSongHints).toHaveBeenCalledWith(1);
+    expect(stored.deleteSongTranslation).not.toHaveBeenCalled();
+    expect(summary(root)).toBe(false);
+  });
+
+  it('with only PC English there is no "No translation"', async () => {
+    pc.getSongHints.mockResolvedValue(hints);
+    const root = await openSheet();
+    expect(summary(root)).toBe(true);
+    expect(texts(root)).not.toContain('No translation');
   });
 });
 

@@ -3,24 +3,30 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { PRESSED_OPACITY, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { songsWithHints } from '@/services/db/songHints';
 import type { Song } from '@/services/db/songs';
 import { songsWithGaps, songsWithMachineTranslation, songsWithTranslation } from '@/services/db/songTranslations';
 import { BUSY_MESSAGE, findTranslations, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
 
-/** The songs that have a translation, which of those have only a machine one, and which miss lines a new look may find. */
+/**
+ * The songs that have a translation, which of those have only a machine one, and which miss lines a new look may find.
+ * `hints`: the ones with PC English, which is no translation: they are still looked up.
+ */
 export interface Translated {
   all: ReadonlySet<number>;
   machine: ReadonlySet<number>;
   gaps: ReadonlySet<number>;
+  hints: ReadonlySet<number>;
 }
 
-const NONE: Translated = { all: new Set(), machine: new Set(), gaps: new Set() };
+const NONE: Translated = { all: new Set(), machine: new Set(), gaps: new Set(), hints: new Set() };
 
 async function readTranslated(): Promise<Translated> {
   const all = await songsWithTranslation();
   const machine = await songsWithMachineTranslation().catch(() => new Set<number>());
   const gaps = await songsWithGaps().catch(() => new Set<number>());
-  return { all, machine, gaps };
+  const hints = await songsWithHints().catch(() => new Set<number>());
+  return { all, machine, gaps, hints };
 }
 
 /** Finding the songs' translations, one after another, from a tap (docs/songs.md 14): Reels and Library share it. */

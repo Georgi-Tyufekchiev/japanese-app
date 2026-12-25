@@ -1,5 +1,6 @@
 import { LyricsError } from '../lyricTypes';
-import { hasJapanese, normaliseRepeat, songLinesFromLrc, songLinesFromParsed } from '../songLines';
+import { parseLrc } from '../lrc';
+import { hasJapanese, normaliseRepeat, rawSongLines, songLinesFromLrc, songLinesFromParsed } from '../songLines';
 
 // Invented lines only, never real lyrics.
 
@@ -103,5 +104,26 @@ describe('helpers', () => {
 
   it('puts the real letter for a look-alike some files have', () => {
     expect(songLinesFromLrc('[00:01.00]\u2f8f\u304f\u6bcf\u65e5')[0].text).toBe('\u884c\u304f\u6bce\u65e5'); // 行く毎日
+  });
+});
+
+describe('rawSongLines', () => {
+  const sources = [
+    ['credits, ♪ rows, singer tags, repeats and an offset tag', '[offset:500]\n[00:00.50]作詞 : Invented\n[00:01.00]♪\n[00:02.00][ジ/ミ] あおい そら\n[00:03.00]...\n[00:04.00][00:09.00]ひかり\n[00:05.00]\n[00:06.00]Hello  sky\n'],
+    ['plain lyrics', 'あおい そら\n\n♪\n[ミ] ひかり\nHello sky\n'],
+  ] as const;
+
+  it.each(sources)('%s: each kept line maps to its SongLine', (_name, source) => {
+    const { texts, kept } = rawSongLines(source);
+    const lines = songLinesFromLrc(source, 60_000);
+    expect(texts).toEqual(parseLrc(source, undefined, { ignoreOffset: true }).lines.map((l) => l.text));
+    expect([...kept.values()]).toEqual(lines.map((l) => l.i));
+    for (const [raw, i] of kept) expect(texts[raw].replace(/\s+/g, ' ')).toContain(lines[i].text);
+  });
+
+  it('numbers the dropped lines too', () => {
+    const { texts, kept } = rawSongLines(sources[0][1]);
+    expect(texts).toEqual(['作詞 : Invented', '♪', '[ジ/ミ] あおい そら', '...', 'ひかり', 'Hello  sky', 'ひかり']);
+    expect([...kept]).toEqual([[0, 0], [2, 1], [4, 2], [5, 3], [6, 4]]);
   });
 });

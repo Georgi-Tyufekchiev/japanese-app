@@ -3,6 +3,7 @@ import { parseBackupSnapshot, type BackupSnapshot } from '@/services/db/backupFo
 import { setLastBackupAt } from '@/services/db/deviceState';
 import { mergeAndApply } from '@/services/db/syncApply';
 
+import { downloadText } from './download';
 import { saveSafetyCopy } from './safetyCopies';
 
 /**
@@ -19,16 +20,7 @@ export const backupFileName = (exportedAt: string): string => `kanjiapp-backup-$
 /** The backup file's text. */
 export const backupFileText = (snapshot: BackupSnapshot): string => JSON.stringify(snapshot, null, 2);
 
-/** Hands a text to the browser's download. */
-export function downloadText(name: string, text: string, type = 'application/json'): void {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  // The download reads the blob after click() returns.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+export { downloadText };
 
 /** Saves all user data as a KanjiApp backup file, named as on the phone, through the browser's download. */
 export async function downloadBackup(): Promise<void> {

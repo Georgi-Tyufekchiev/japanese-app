@@ -5,6 +5,7 @@ import { getDatabase } from './connection';
 import { addMyWordsIn, removeMyWord } from './myWords';
 import { createCustomList, getCustomList, addWordsToListIn, setWordInList } from './queries';
 import { deleteSavedLine, saveLineIn } from './savedLines';
+import { deleteSongHints } from './songHints';
 import { deleteSongTranslation } from './songTranslations';
 import { runInTransactionAsync } from './transaction';
 
@@ -235,6 +236,7 @@ export async function deleteSong(id: number): Promise<void> {
   await db.runAsync('DELETE FROM songs WHERE id = ?', id);
   await db.runAsync('DELETE FROM song_best WHERE song_id = ?', id);
   await deleteSongTranslation(id);
+  await deleteSongHints(id);
   const prefix = `${id}:`;
   await db.runAsync('DELETE FROM reel_group_seen WHERE substr(group_key, 1, ?) = ?', prefix.length, prefix);
 }

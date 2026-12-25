@@ -23,7 +23,9 @@ interface BreakdownSheetProps {
   pieces: readonly SongPiece[];
   text: string;
   translation: string | null;
-  /** The translation is Apple's (✦). */
+  /** The English that may choose a particle's meaning: the song's stored translation, never the PC's. */
+  glossFrom: string | null;
+  /** The translation is a machine's (✦). */
   machine: boolean;
   credit: TranslationCredit | null;
   onGrammar: (id: string) => void;
@@ -159,8 +161,8 @@ function CopyButton({ label, onPress }: { label: string; onPress: () => void }) 
  * label for each particle and ending. What a word means is a tap on the line away, so it is not here. The line, its
  * English and each phrase (a tap) can be copied.
  */
-export function BreakdownSheet({ pieces, text, translation, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion }: BreakdownSheetProps) {
-  const blocks = useMemo(() => lineBreakdown(pieces, translation), [pieces, translation]);
+export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion }: BreakdownSheetProps) {
+  const blocks = useMemo(() => lineBreakdown(pieces, glossFrom), [pieces, glossFrom]);
   const chain = useMemo(() => chainOf(blocks.map((b) => b.to)), [blocks]);
   const url = credit?.url;
   return (

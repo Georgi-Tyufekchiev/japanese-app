@@ -160,9 +160,11 @@ Include any tests for shared modules changed. Test the built extension with one 
 - 12 lines ready, 2 withheld as `placeholder`: one answer, "Three more [stops/steps/miles]…", for a repeated window. An earlier run showed it as ready, which is why that check exists.
 - The model was unloaded afterwards.
 
-Not done: the built extension in Chrome with a real song.
+**In the learner's Chrome** (25 December 2026), two real songs of 33 and 56 lines, all 85 lines with Japanese ready, none withheld. Look it up again, Stop, a page reload and Resume worked. Three lines were clearly wrong when read (who sees whom, "you two" for "we two", どこか as a place). No check can see that kind.
 
 ## For Batch D
+
+**Built (25 December 2026):** Save for phone (`exportFile` in `job.ts`, the message `onigi-reader:song-prep-export`, storage only) and the phone's import, in [songs.md 16](songs.md). What follows is what it was built from.
 
 - **What to export.** Only the active revision, and only the rows a status read would show. Not the stored English as it is.
 - **The model.** A result is stored only after the model is confirmed. One thing can't be seen: a tag switched away and back during one single request.

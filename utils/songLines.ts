@@ -41,6 +41,16 @@ export function normaliseRepeat(text: string): string {
   return text.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu, '');
 }
 
+/** The parsed lines that are lyrics, cleaned, each with its place among all of them. */
+function keptLines(raws: readonly { text: string }[]): { at: number; text: string }[] {
+  const kept: { at: number; text: string }[] = [];
+  raws.forEach((raw, at) => {
+    const text = cleanLetters(raw.text).replace(/\s+/g, ' ').trim().replace(SINGER, '');
+    if (text && HAS_TEXT.test(text)) kept.push({ at, text });
+  });
+  return kept;
+}
+
 /**
  * Song lines from parsed lyrics. Lines without lyric text are dropped; synced lyrics keep their times, plain lyrics
  * (timing 'None') have `tMs: null`.
@@ -48,12 +58,10 @@ export function normaliseRepeat(text: string): string {
 export function songLinesFromParsed(parsed: ParsedLyrics): SongLine[] {
   const synced = parsed.timing !== 'None';
   const lines: SongLine[] = [];
-  for (const raw of parsed.lines) {
-    const text = cleanLetters(raw.text).replace(/\s+/g, ' ').trim().replace(SINGER, '');
-    if (!text || !HAS_TEXT.test(text)) continue;
+  for (const { at, text } of keptLines(parsed.lines)) {
     const i = lines.length;
     const credit = CREDIT.test(text) && CREDIT_ROLE.test(text);
-    lines.push({ i, tMs: synced ? raw.startMs : null, text, jp: !credit && hasJapanese(text), repeat: 1, firstIndex: i });
+    lines.push({ i, tMs: synced ? parsed.lines[at].startMs : null, text, jp: !credit && hasJapanese(text), repeat: 1, firstIndex: i });
   }
   const groups = new Map<string, number[]>();
   lines.forEach((line, n) => {
@@ -79,4 +87,13 @@ export function songLinesFromParsed(parsed: ParsedLyrics): SongLine[] {
  */
 export function songLinesFromLrc(source: string, durationMs?: number): SongLine[] {
   return songLinesFromParsed(parseLrc(source, durationMs, { ignoreOffset: true }));
+}
+
+/**
+ * All the lines of LRC or plain lyrics as `parseLrc` gives them (the numbering of a PC file, utils/songHints.ts), and for
+ * each one `songLinesFromLrc` keeps, its place there to the line's `SongLine.i`. Throws as `songLinesFromLrc` does.
+ */
+export function rawSongLines(source: string): { texts: string[]; kept: Map<number, number> } {
+  const { lines } = parseLrc(source, undefined, { ignoreOffset: true });
+  return { texts: lines.map((l) => l.text), kept: new Map(keptLines(lines).map((k, i) => [k.at, i])) };
 }

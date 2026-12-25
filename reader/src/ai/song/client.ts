@@ -5,6 +5,7 @@ import type { LyricLine } from '../../lyrics/types';
 import { AI_SETTINGS_KEY, DEFAULT_AI_SETTINGS, readAiSettings } from '../translate';
 import {
   SONG_PREP_CLEANUP_MESSAGE,
+  SONG_PREP_EXPORT_MESSAGE,
   SONG_PREP_PORT,
   SONG_PREP_REMOVE_MESSAGE,
   SONG_PREP_STATUS_MESSAGE,
@@ -200,6 +201,15 @@ export function leavePreparation(by: symbol): void {
 export async function removePrepared(): Promise<void> {
   const stopped = closeRun();
   await send(SONG_PREP_REMOVE_MESSAGE, stopped);
+}
+
+/** The learner's click: the phone file of this song. Null when there is none, or another song came on screen meanwhile. */
+export async function exportPrepared(): Promise<string | null> {
+  const { input } = usePrepared.getState();
+  if (!input) return null;
+  const message = { type: SONG_PREP_EXPORT_MESSAGE, source: input.source, rows: input.rows };
+  const text = await (browser.runtime.sendMessage(message) as Promise<string | null>).catch(() => null);
+  return usePrepared.getState().lyrics === input.lyrics ? (text ?? null) : null;
 }
 
 export async function freeSongSpace(): Promise<void> {
