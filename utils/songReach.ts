@@ -14,6 +14,9 @@ export interface SongWords {
 
 const MIN_LINES = 5;
 
+/** What makes two lines of a song the same one: the text, however it is spaced. */
+export const lineKey = (text: string): string => text.replace(/\s+/gu, '');
+
 /** A word, or Japanese the breakdown could not identify (never counted as known). */
 const isVocabulary = (piece: SongPiece): boolean => piece.kind === 'word' || (piece.kind === 'unknown' && hasJapanese(piece.surface));
 
@@ -23,7 +26,7 @@ export function countSongWords(lines: readonly FeedLine[], knowledge: ReadonlyMa
   const seen = new Set<string>();
   for (const line of lines) {
     if (!line.jp) continue;
-    const text = line.text.replace(/\s+/gu, '');
+    const text = lineKey(line.text);
     if (seen.has(text)) continue;
     seen.add(text);
     const words = line.pieces.filter(isVocabulary);

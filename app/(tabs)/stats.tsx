@@ -5,7 +5,9 @@ import { TamaBasket } from '@/components/journey/Tama';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { ForecastSection } from '@/components/stats/ForecastSection';
 import { KeepingUpSection } from '@/components/stats/KeepingUpSection';
+import { PracticeSection } from '@/components/stats/PracticeSection';
 import { SlipsSection } from '@/components/stats/SlipsSection';
+import { SongsSection } from '@/components/stats/SongsSection';
 import { StickingSection } from '@/components/stats/StickingSection';
 import { ReadingColumn, Spacing } from '@/constants/theme';
 import { useStatsPage } from '@/hooks/useStatsPage';
@@ -13,9 +15,9 @@ import { useTheme } from '@/hooks/useTheme';
 import { useDataRevision } from '@/store/dataRevision';
 
 /**
- * Stats (docs/stats.md): is this working. A reading page of four sections, each one question: am I keeping up (the
- * study calendar, first), what is coming (the next 14 days), is it sticking (remembered against the schedule's plan),
- * where does it slip. In the side panel only, not the iPhone's bottom bar. Nothing here praises: a chart says what is.
+ * Stats (docs/stats.md): is this working. A reading page of sections, each one question: am I keeping up (the
+ * study calendar, first), what my songs are made of, what is coming (the next 14 days), is it sticking (remembered against the schedule's plan),
+ * what do I miss in practice, where does it slip. In the side panel only, not the iPhone's bottom bar. Nothing here praises: a chart says what is.
  * Before there is anything to show it is one line and the way to start.
  */
 export default function StatsScreen() {
@@ -39,8 +41,10 @@ export default function StatsScreen() {
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <KeepingUpSection data={data} />
+      <SongsSection revision={revision} />
       <ForecastSection data={data} />
       <StickingSection data={data} />
+      <PracticeSection data={data} />
       <SlipsSection data={data} />
     </ScrollView>
   );

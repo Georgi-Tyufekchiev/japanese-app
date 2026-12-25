@@ -6,11 +6,14 @@ import {
   CALENDAR_WEEKS,
   FORECAST_DAYS,
   forecastBars,
+  PRACTICE_DAYS,
+  practiceView,
   slipKinds,
   slipsView,
   stickingRows,
   type CalendarGrid,
   type ForecastBar,
+  type PracticeView,
   type SlipsView,
   type StickingRow,
 } from '@/utils/statsPage';
@@ -24,6 +27,7 @@ import {
   getReviewTime,
   getWritingForecast,
 } from './stats';
+import { getPracticeCounts } from './practiceLog';
 import { getStudyDayCounts, getStudyDays } from './today';
 
 /** Everything the phone's Stats page shows (docs/stats.md), read in one go. */
@@ -34,6 +38,7 @@ export interface StatsPageData {
   sticking: StickingRow[];
   /** Per kind with enough reviews, in the PC's order. */
   slips: SlipsView[];
+  practice: PracticeView;
 }
 
 /** The reviews a kind needs before Stats speaks for it: the same 100 as measured retention and the PC. */
@@ -43,7 +48,7 @@ export async function loadStatsPage(now: Date = new Date()): Promise<StatsPageDa
   const today = localDateString(now);
   const sinceMonday = (now.getDay() + 6) % 7;
   const [y, m, d] = addLocalDays(now, -(sinceMonday + (CALENDAR_WEEKS - 1) * 7)).split('-').map(Number);
-  const [counts, studyDays, cards, writing, writingTime, kanjiTime, wordTime, calibrations] = await Promise.all([
+  const [counts, studyDays, cards, writing, writingTime, kanjiTime, wordTime, calibrations, practice] = await Promise.all([
     getStudyDayCounts(new Date(y, m - 1, d)),
     getStudyDays(),
     getCardForecast(FORECAST_DAYS, now),
@@ -52,6 +57,7 @@ export async function loadStatsPage(now: Date = new Date()): Promise<StatsPageDa
     getReviewTime('kanji', 14, now),
     getReviewTime('word', 14, now),
     Promise.all(KINDS.map((kind) => getCalibration(kind, 90, now))),
+    getPracticeCounts(PRACTICE_DAYS, now),
   ]);
   const calibration = Object.fromEntries(KINDS.map((kind, i) => [kind, calibrations[i]])) as Record<RetentionKind, Calibration>;
   const time = { writing: writingTime, kanji: kanjiTime, word: wordTime };
@@ -85,5 +91,6 @@ export async function loadStatsPage(now: Date = new Date()): Promise<StatsPageDa
     forecast,
     sticking: stickingRows(calibration, STATS_MIN),
     slips,
+    practice: practiceView(practice),
   };
 }

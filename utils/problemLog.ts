@@ -175,6 +175,7 @@ const SCREEN_NAMES: Record<string, string> = {
   '/words/saved-line/[key]': 'Saved line',
   '/review': 'Review',
   '/stats': 'Stats',
+  '/most-met': 'Most met',
   '/settings': 'Settings',
   '/ai-help': 'AI help',
   '/ai-style': 'How it explains',

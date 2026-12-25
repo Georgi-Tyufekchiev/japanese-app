@@ -33,6 +33,18 @@ jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
     expect((await practiceLog.getPracticeMisses(new Date(2026, 11, 25))).reading).toEqual([]);
   });
 
+  it('counts the last 90 days by kind and, for grammar, by pattern', async () => {
+    await answer('reading', 1, true, at(10));
+    await answer('reading', 2, false, at(11));
+    await answer('reading', 3, true, new Date(2026, 6, 1));
+    await practiceLog.recordPracticeAnswer({ format: 'grammar', wordId: null, patternId: 'ga-subject', correct: false }, at(12));
+    const counts = await practiceLog.getPracticeCounts(90, at(20));
+    expect(counts.sort((a, b) => a.format.localeCompare(b.format))).toEqual([
+      { format: 'grammar', patternId: 'ga-subject', total: 1, right: 0 },
+      { format: 'reading', patternId: null, total: 2, right: 1 },
+    ]);
+  });
+
   it('keeps a compound missed while any of its kanji was last missed', async () => {
     await answer('compounds', 10, false, at(10, 9, 0), id('学'));
     await answer('compounds', 10, true, at(10, 9, 1), id('生'));

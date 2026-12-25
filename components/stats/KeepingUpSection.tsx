@@ -1,11 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { MaxScale, Spacing, TextStyles } from '@/constants/theme';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { StatsPageData } from '@/services/db/statsPage';
 import { KEEPING_UP_DAYS } from '@/utils/statsAnswers';
 import { keepingUpLine } from '@/utils/statsPage';
 
+import { BigCount } from './BigCount';
 import { StatsSection } from './StatsSection';
 import { StudyCalendar } from './StudyCalendar';
 
@@ -27,12 +28,7 @@ export function KeepingUpSection({ data }: { data: StatsPageData }) {
         <Text style={[styles.line, { color: colors.textSecondary }]}>{keepingUpLine(keeping)}</Text>
       ) : (
         <View style={styles.head} accessible accessibilityLabel={keepingUpLine(keeping)}>
-          <View style={styles.count}>
-            <Text style={[styles.numeral, { color: colors.text }]} maxFontSizeMultiplier={MaxScale.display}>
-              {keeping.days}
-            </Text>
-            <Text style={[styles.of, { color: colors.text }]}>{`of the last ${keeping.of} days studied`}</Text>
-          </View>
+          <BigCount value={keeping.days} text={`of the last ${keeping.of} days studied`} />
           {keeping.streak > 1 ? (
             <Text style={[styles.streak, { color: colors.amberText }]}>{`${keeping.streak} day streak`}</Text>
           ) : null}
@@ -46,19 +42,6 @@ export function KeepingUpSection({ data }: { data: StatsPageData }) {
 const styles = StyleSheet.create({
   head: {
     marginBottom: Spacing.sm,
-  },
-  count: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    flexWrap: 'wrap',
-    columnGap: Spacing.sm,
-  },
-  numeral: {
-    ...TextStyles.numeral,
-  },
-  of: {
-    ...TextStyles.rowTitle,
-    flexShrink: 1,
   },
   streak: {
     ...TextStyles.rowDetail,

@@ -310,6 +310,11 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] VoiceOver reads the rows of "Which word?" as a choice, with the meaning.
 - [ ] A saved line from a song (Apple Music) opens the song on music.apple.com.
 
+**Stats**
+- [ ] **In your songs**: the page can be scrolled while it says Reading your songs…; how long is that the first time, and the second? Kanji, Words and Grammar change the number, the bar and the five rows; a row opens its page.
+- [ ] **See all → Most met**: the order makes sense, known ones have a check, Hide known leaves the rest. Light, dark and large text.
+- [ ] **In practice**: the bars match how it feels; a pattern under Grammar missed most opens its page.
+
 **My words, known words, lists, import**
 - [ ] A word page: **★ Add to My words** and **I know this** toggle; the Review tab's Words queue counts the word's card.
 - [ ] Words → Lists → **Import words** → a Shirabe Jisho TSV: words found, list created, My words filled.

@@ -26,7 +26,7 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 | [tatoeba.md](tatoeba.md) | The switch of the stored sentences from the Tanaka file to Tatoeba: sources, linking, the store, attribution, AI-written lines (T1-T6) |
 | [example-words.md](example-words.md) | As built: a word score for a kanji's example words and new word cards (`learn_rank`), the reading-match fixes, word JLPT levels from Waller's lists |
 | [db-performance.md](db-performance.md) | Planned: faster Today, Journey, sync and restore (local days as ranges, work done once, replays and imports in bulk), steps D0–D6 |
-| [stats.md](stats.md) | The phone's Stats page (2.25.0): keeping up (study calendar), next 14 days, is it sticking, where it slips; what is shared with the PC and what stays there |
+| [stats.md](stats.md) | The phone's Stats page (2.25.0): keeping up (study calendar), in your songs (what is met most and known), next 14 days, is it sticking, in practice, where it slips; what is shared with the PC and what stays there |
 | [number-listening.md](number-listening.md) | Number listening (2.23.0): hear a number, price, time, date or counted thing and type it, from Counters & numbers in both apps; the generator and its seeded randomness |
 | [grammar-drill.md](grammar-drill.md) | The lesson grammar drill as built (2.21.0): particles and forms from the lesson page, an offline sentence pool, `practice_log` v24, backup v17, noun and adjective forms |
 | [songs.md](songs.md) | Songs: lyric reels (built, section 11) and the gap game (built, section 12), from songs the learner adds, in the Songs tab (15); the PC prototypes (section 9) and the decisions after them (10) |

@@ -1,7 +1,9 @@
 import type { RetentionKind } from '@/services/db/fsrsParameters';
 import { calibrationVerdict, type Calibration } from '@/services/srs/calibration';
 import { addLocalDays, localDateString } from '@/services/srs/dates';
-import { GROUP_MIN, type OutcomeGroup } from '@/services/srs/outcomes';
+import { GROUP_MIN, weakest, type OutcomeGroup } from '@/services/srs/outcomes';
+import type { PracticeLogKind } from '@/types/practice';
+import { PRACTICE_FORMAT_LABELS } from '@/types/review';
 import type { ForecastDay } from '@/types/review';
 
 import {
@@ -14,6 +16,7 @@ import {
   type KeepingUpAnswer,
   type StickingKind,
 } from './statsAnswers';
+import { canonicalPatternId } from './grammarPatterns';
 
 /**
  * What the phone's Stats page shows, as plain data (docs/stats.md): the study calendar, the next days' bars, the
@@ -251,6 +254,78 @@ export function slipsView(kind: RetentionKind, profile: ProfileInput, minimum: n
     if (rows.length > 1) sections.push({ title, rows });
   }
   return { kind, name: KIND_NAMES[kind], overall: profile.overall, counted: profile.counted, sections };
+}
+
+/** Days of practice answers "In practice" looks at. */
+export const PRACTICE_DAYS = 90;
+/** The answers a kind of question needs before it has a bar. */
+export const PRACTICE_MIN = 20;
+/** "Grammar missed most": the answers and misses a pattern needs, and how many are named. */
+const MISSED_ANSWERS = 4;
+const MISSED_MISSES = 2;
+const MISSED_SHOWN = 5;
+
+/** The kinds of question, in the order shown, by the names Practice gives them. */
+const PRACTICE_KINDS: readonly [PracticeLogKind, string][] = [
+  ['reading', PRACTICE_FORMAT_LABELS.reading],
+  ['listening', PRACTICE_FORMAT_LABELS.listening],
+  ['cloze', PRACTICE_FORMAT_LABELS.cloze],
+  ['compounds', PRACTICE_FORMAT_LABELS.compounds],
+  ['grammar', 'Grammar'],
+  ['song', 'Songs'],
+];
+
+/** The answers of one kind of question (and, for grammar, one pattern). */
+export interface PracticeCount {
+  format: PracticeLogKind;
+  patternId: string | null;
+  total: number;
+  right: number;
+}
+
+export interface MissedPattern {
+  id: string;
+  right: number;
+  total: number;
+}
+
+export interface PracticeView {
+  rows: SlipRow[];
+  missed: MissedPattern[];
+}
+
+/**
+ * Practice, the grammar drill and the songs: the share right per kind of question, a kind slipping when it is 8 points
+ * under the rest of the answers (the rule of `slipsView`), and the grammar patterns missed most.
+ */
+export function practiceView(counts: readonly PracticeCount[]): PracticeView {
+  const all = counts.reduce((sum, c) => ({ total: sum.total + c.total, right: sum.right + c.right }), { total: 0, right: 0 });
+  const rows = PRACTICE_KINDS.flatMap(([format, label]): SlipRow[] => {
+    let total = 0;
+    let right = 0;
+    for (const c of counts) {
+      if (c.format !== format) continue;
+      total += c.total;
+      right += c.right;
+    }
+    if (total < PRACTICE_MIN) return [];
+    const group = { label, count: total, rate: right / total };
+    const rest = all.total - total;
+    return [{ ...group, slips: rest > 0 && weakest([group], (all.right - right) / rest).length > 0 }];
+  });
+
+  const patterns = new Map<string, MissedPattern>();
+  for (const c of counts) {
+    if (c.patternId === null) continue;
+    const id = canonicalPatternId(c.patternId);
+    const pattern = patterns.get(id) ?? { id, right: 0, total: 0 };
+    patterns.set(id, { id, right: pattern.right + c.right, total: pattern.total + c.total });
+  }
+  const missed = [...patterns.values()]
+    .filter((p) => p.total >= MISSED_ANSWERS && p.total - p.right >= MISSED_MISSES)
+    .sort((a, b) => a.right * b.total - b.right * a.total || b.total - a.total || (a.id < b.id ? -1 : 1))
+    .slice(0, MISSED_SHOWN);
+  return { rows, missed };
 }
 
 /** The kinds the "where it slips" control offers: those with enough reviews, in the PC's order. */

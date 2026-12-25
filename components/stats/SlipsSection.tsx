@@ -2,14 +2,13 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { SegmentedControl, type Segment } from '@/components/SegmentedControl';
-import { Fonts, MaxScale, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { RetentionKind } from '@/services/db/fsrsParameters';
 import { STATS_MIN, type StatsPageData } from '@/services/db/statsPage';
 import { percentOf } from '@/utils/statsAnswers';
-import type { SlipRow } from '@/utils/statsPage';
 
-import { RateTrack } from './RateTrack';
+import { RateRow } from './RateRow';
 import { StatsSection } from './StatsSection';
 import { useGrow } from './useGrow';
 
@@ -25,9 +24,6 @@ const SEGMENT_NAMES: Record<RetentionKind, string> = {
   word: 'Words',
   production: 'English',
 };
-
-const LABEL_WIDTH = 120;
-const VALUE_WIDTH = 44;
 
 /** Where it slips: a kind from the control, then rate bars by memory age and by what the items are. */
 export function SlipsSection({ data }: { data: StatsPageData }) {
@@ -58,38 +54,18 @@ export function SlipsSection({ data }: { data: StatsPageData }) {
             {section.title}
           </Text>
           {section.rows.map((row) => (
-            <RateRow key={row.label} row={row} grow={grow} />
+            <RateRow
+              key={row.label}
+              label={row.label}
+              rate={row.rate}
+              slips={row.slips}
+              grow={grow}
+              accessibilityLabel={`${row.label}: ${percentOf(row.rate)} remembered, ${row.count} reviews${row.slips ? ', slips' : ''}`}
+            />
           ))}
         </View>
       ))}
     </StatsSection>
-  );
-}
-
-function RateRow({ row, grow }: { row: SlipRow; grow: ReturnType<typeof useGrow> }) {
-  const { colors } = useTheme();
-  const rate = percentOf(row.rate);
-  return (
-    <View
-      style={styles.row}
-      accessible
-      accessibilityLabel={`${row.label}: ${rate} remembered, ${row.count} reviews${row.slips ? ', slips' : ''}`}
-    >
-      <View style={styles.labelBox}>
-        <Text maxFontSizeMultiplier={MaxScale.label} style={[styles.label, { color: colors.text }]}>
-          {row.label}
-        </Text>
-        {row.slips && (
-          <Text maxFontSizeMultiplier={MaxScale.label} style={[styles.slips, { color: colors.amberText }]}>
-            slips
-          </Text>
-        )}
-      </View>
-      <RateTrack value={row.rate} grow={grow} />
-      <Text maxFontSizeMultiplier={MaxScale.label} style={[styles.value, { color: colors.text }]}>
-        {rate}
-      </Text>
-    </View>
   );
 }
 
@@ -108,30 +84,5 @@ const styles = StyleSheet.create({
   groupTitle: {
     ...TextStyles.meta,
     fontWeight: '600',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    minHeight: 32,
-  },
-  labelBox: {
-    width: LABEL_WIDTH,
-  },
-  label: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-  },
-  slips: {
-    fontFamily: Fonts.latin,
-    fontSize: Type.xs,
-    fontWeight: '600',
-  },
-  value: {
-    width: VALUE_WIDTH,
-    textAlign: 'right',
-    fontFamily: Fonts.latin,
-    fontSize: Type.sm,
-    fontVariant: ['tabular-nums'],
   },
 });

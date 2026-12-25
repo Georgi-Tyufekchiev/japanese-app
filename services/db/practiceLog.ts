@@ -2,6 +2,7 @@ import { inLocalDay, localDateString } from '@/services/srs/dates';
 import { literalFromKanjiId } from '@/types/kanji';
 import { PRACTICE_LOG_FORMATS, type PracticeLogEntry, type PracticeLogFormat, type PracticeLogKind } from '@/types/practice';
 import { canonicalPatternId } from '@/utils/grammarPatterns';
+import type { PracticeCount } from '@/utils/statsPage';
 
 import { getDatabase } from './connection';
 
@@ -15,7 +16,7 @@ import { getDatabase } from './connection';
  * pattern (`pattern_id`) instead of a word or kanji: they count for the streak, the journey and Today in the same way,
  * and have their own misses (`getGrammarMisses`), never Practice's.
  *
- * Words answered in Reels and the gap game are `'song'` rows (`recordSongAnswer`): the day counts, nothing else reads them.
+ * Words answered in Reels and the gap game are `'song'` rows (`recordSongAnswer`): the day counts, and Stats shows the share right.
  */
 
 /** How far back a miss still comes first (`getPracticeMisses`). */
@@ -133,6 +134,16 @@ export function practiceAnswersOnDaySql(today: string): string {
 export async function getPracticeAnswersToday(now: Date = new Date()): Promise<number> {
   const row = await getDatabase().getFirstAsync<{ count: number }>(practiceAnswersOnDaySql(localDateString(now)));
   return row?.count ?? 0;
+}
+
+/** The answers since `days` ago, counted by kind of question and, for grammar, by pattern (Stats, "In practice"). */
+export async function getPracticeCounts(days: number, now: Date = new Date()): Promise<PracticeCount[]> {
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+  return getDatabase().getAllAsync<PracticeCount>(
+    `SELECT format, pattern_id AS patternId, COUNT(*) AS total, SUM(correct) AS right
+       FROM practice_log WHERE answered_at >= ? GROUP BY format, pattern_id`,
+    since,
+  );
 }
 
 /** A practice_log row as backups carry it (kanji by literal). */

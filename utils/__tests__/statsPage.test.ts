@@ -6,12 +6,14 @@ import {
   forecastBars,
   forecastDayLine,
   keepingUpLine,
+  practiceView,
   slipKinds,
   slipsView,
   stickingPending,
   stickingRows,
   stickingValue,
   weekdayInitial,
+  type PracticeCount,
 } from '@/utils/statsPage';
 import { keepingUpAnswer, type KeepingUpAnswer } from '@/utils/statsAnswers';
 
@@ -206,5 +208,41 @@ describe('slipsView', () => {
 
   it('offers the kinds with enough reviews in the PC’s order', () => {
     expect(slipKinds({ writing: 120, kanji: 10, word: 400, production: 100 }, 100)).toEqual(['writing', 'word', 'production']);
+  });
+});
+
+describe('practiceView', () => {
+  const count = (format: PracticeCount['format'], total: number, right: number, patternId: string | null = null): PracticeCount => ({
+    format,
+    patternId,
+    total,
+    right,
+  });
+
+  it('shows a kind from 20 answers, slipping when 8 points under the rest', () => {
+    const view = practiceView([count('song', 19, 18), count('reading', 40, 36), count('cloze', 20, 14), count('listening', 25, 22)]);
+    expect(view.rows.map((r) => [r.label, r.count, r.slips])).toEqual([
+      ['Readings', 40, false],
+      ['Listening', 25, false],
+      ['Fill the gap', 20, true],
+    ]);
+    expect(practiceView([count('grammar', 20, 1, 'wa-topic')]).rows).toMatchObject([{ label: 'Grammar', slips: false }]);
+    expect(practiceView([count('song', 19, 0)])).toEqual({ rows: [], missed: [] });
+  });
+
+  it('names at most five patterns missed most, a merged id with the one it became', () => {
+    const view = practiceView([
+      count('grammar', 2, 1, 'doko-ka'),
+      count('grammar', 2, 0, 'qword-ka'),
+      count('grammar', 7, 3, 'b'),
+      count('grammar', 3, 0, 'too-few'),
+      count('grammar', 4, 3, 'one-miss'),
+      ...['c', 'd', 'e', 'f'].map((id) => count('grammar', 4, 2, id)),
+    ]);
+    expect(view.missed).toHaveLength(5);
+    expect(view.missed.slice(0, 2)).toEqual([
+      { id: 'qword-ka', right: 1, total: 4 },
+      { id: 'b', right: 3, total: 7 },
+    ]);
   });
 });

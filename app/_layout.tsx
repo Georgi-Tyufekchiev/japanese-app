@@ -132,6 +132,7 @@ export default function RootLayout() {
       <DatabaseProvider onSettled={onDatabaseSettled}>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="most-met" options={{ ...pageHeader, title: 'Most met' }} />
           <Stack.Screen name="settings" options={{ ...pageHeader, title: 'Settings' }} />
           <Stack.Screen name="ai-help" options={{ ...pageHeader, title: 'AI help' }} />
           <Stack.Screen name="ai-style" options={{ ...pageHeader, title: 'How it explains' }} />
