@@ -339,6 +339,31 @@ describe('Songs: the Translation sheet', () => {
     expect(texts(root)).toContain('No translation');
   });
 
+  it('asks before a stored translation is looked for or written over again', async () => {
+    stored.getSongTranslation.mockResolvedValue(row(46, 56, { title: 'Invented Translator' }));
+    const alert = jest.spyOn((jest.requireActual('react-native') as typeof import('react-native')).Alert, 'alert').mockImplementation(() => undefined);
+    alert.mockClear();
+    translation.fetchTranslationForSong.mockClear().mockResolvedValue(ok(46, 56));
+    translation.pasteTranslationForSong.mockClear();
+    const root = await openSheet();
+    await pressAsync(root, 'Find');
+    expect(alert).toHaveBeenLastCalledWith('Find it again?', 'It replaces the translation you have.', expect.anything());
+    expect(alert.mock.calls[0][2]!.map((b) => b.text)).toEqual(['Cancel', 'Find again']);
+    expect(translation.fetchTranslationForSong).not.toHaveBeenCalled();
+    await act(async () => {
+      alert.mock.calls[0][2]![1].onPress!();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledWith(1);
+
+    await pressAsync(root, 'Paste a translation');
+    await act(async () => input(root, 'Translation text').props.onChangeText('invented'));
+    await pressAsync(root, 'Save');
+    expect(alert).toHaveBeenLastCalledWith('Replace the translation?', 'It replaces the translation you have.', expect.anything());
+    expect(alert.mock.calls[alert.mock.calls.length - 1][2]!.map((b) => b.text)).toEqual(['Cancel', 'Replace']);
+    expect(translation.pasteTranslationForSong).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['offline', 'No connection. Try again when you’re online.'],
     ['bad-response', 'LyricsTranslate is busy — try again later'],

@@ -11,12 +11,14 @@ grammar pages or evals.
 
 ## 1. What there is
 
-- **Explain**, under a line's breakdown in Reels and on a saved line's page (`components/explain/ExplainSection.tsx`): why each particle and
-  ending is there, for that one line. Kept on the phone, so it is there offline and is paid for once.
-- **Ask** ChatGPT or Claude: opens the chat app or site with the question and copies it too. No key, no cost to the app.
+- **Explain** (`components/explain/LineExplain.tsx`: the breakdown sheet in Reels and the gap game, a saved line's page): why each particle and
+  ending is there, for that one line. The reasons are inside the phrase rows, closed: **✦ Why** opens one, one at a time (`placePoints` finds
+  the row; what no row holds is under **✦ More**). Kept on the phone, so it is there offline and is paid for once.
+- **⋯** beside it: Ask again (its question names the model and the limit, so the menu is the confirmation too), Open ChatGPT, Open Claude (the chat app or site, with
+  the question, which is copied too; no key, no cost to the app).
   The filled-in links are not documented by either service.
 - **Prepare songs** (`/ai-songs`, from AI help or the Library): the songs the learner ticks, for offline. There is no "all".
-- **Save line** in the breakdown keeps the line on its own in Saved lines, where its explanation shows too.
+- **A line explained by a tap goes to Saved lines** (Undo in the toast), so Saved lines → Explained is the history. Prepare songs adds none.
 - **AI help** (`/ai-help`, Settings): the keys, the model for each use, the limit, what was spent.
 
 **Nothing is sent without a tap on Explain or a song ticked in Prepare songs.** Sent: the line, the two lines before and after
@@ -81,8 +83,9 @@ and low, medium or high effort (AI help → Models). High gets twice the room fo
 
 ## 5. The services
 
-Shapes and prices were read in the official docs on 25 Dec 2026; nothing has been sent to a real one yet.
+Shapes and prices were read in the official docs on 25 Dec 2026; since then lines were explained by GPT Sol on the learner's phone; Claude has not been tried.
 
 - **Claude** (`claude-opus-5-6`, `claude-haiku-5-5`), **ChatGPT** (`gpt-6.2-sol`, `gpt-6-luna`), with a JSON schema. A chat subscription doesn't include API use.
 - After a restart, songs that were being prepared wait for **Continue**. So they do when a new or removed key changes who prepares them.
-- **Explain · ChatGPT**, **Ask again · Claude**: the button names the service that is asked, apart from the Ask links under "Ask in another app".
+- The prompt (25 Dec 2026, after the learner's first answers from Sol): one point per particle, also when it comes twice; whole endings only (っているよ was one
+  point); one sentence of at most 20 words that names the words it ties together, and never only the label the learner already sees.

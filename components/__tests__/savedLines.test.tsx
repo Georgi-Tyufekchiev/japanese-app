@@ -1,6 +1,6 @@
 /**
  * Saved lines on screen: one row for one lyric saved twice, deleting it, the way back to Reels, the list's sections,
- * search and filter, and the explanation on a line's page (the AI and its kept answers are faked: nothing is sent).
+ * search and filter, and the breakdown and explanation on a line's page (the AI and its kept answers are faked: nothing is sent).
  * Against the built dict.db; skipped until `npm run db:build`. Invented lines only.
  */
 import * as Clipboard from 'expo-clipboard';
@@ -30,6 +30,7 @@ let mockKey = '';
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: jest.fn() }),
   useLocalSearchParams: () => ({ key: mockKey }),
+  useSegments: () => ['(tabs)', 'words', 'saved-lines'],
   useFocusEffect: (effect: () => void) => {
     const { useEffect } = jest.requireActual<typeof import('react')>('react');
     useEffect(() => effect(), [effect]);
@@ -37,12 +38,12 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/services/db', () => ({
   ...jest.requireActual<object>('@/services/db/savedLines'),
-  breakDownTexts: jest.fn(async () => [{ pieces: [] }]),
+  breakDownTexts: jest.requireActual<typeof import('@/services/db/breakdown')>('@/services/db/breakdown').breakDownTexts,
 }));
 jest.mock('@/components/AudioButton', () => ({ AudioButton: () => null }));
 jest.mock('@/components/GrammarSheet', () => ({ GrammarSheet: () => null }));
 jest.mock('@/components/InfoButton', () => ({ InfoButton: () => null }));
-jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), selectionAsync: jest.fn(), ImpactFeedbackStyle: {} }));
+jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), selectionAsync: jest.fn(async () => undefined), ImpactFeedbackStyle: {} }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('@/services/explain', () => {
   const { create } = jest.requireActual<typeof import('zustand')>('zustand');
@@ -88,6 +89,7 @@ async function render(element: React.ReactElement) {
 const textOf = (node: TestInstance | string): string => (typeof node === 'string' ? node : node.children.map(textOf).join(''));
 const all = (from: TestInstance, test: (node: TestInstance) => boolean) => from.queryAll(test, { includeSelf: true });
 const links = (from: TestInstance) => all(from, (n) => n.props.accessibilityRole === 'link' && typeof n.props.onClick === 'function');
+const buttons = (from: TestInstance) => all(from, (n) => n.props.accessibilityRole === 'button' && typeof n.props.onClick === 'function');
 const withText = (nodes: TestInstance[], text: string) => nodes.filter((n) => textOf(n) === text);
 const press = async (node: TestInstance, event = 'onClick') => {
   await act(async () => node.props[event]({ nativeEvent: {}, persist: () => undefined }));
@@ -174,7 +176,7 @@ describeIfBuilt('saved lines on screen', () => {
       await press(link);
       expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/words/[id]', params: { id: String(word.id) } });
     }
-    const [open] = withText(links(screen), 'Open in Reels');
+    const [open] = withText(buttons(screen), 'Open in Reels');
     await press(open);
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: String(songId), line: '1' } });
   });
@@ -183,11 +185,12 @@ describeIfBuilt('saved lines on screen', () => {
     const songId = await songs.addSong({ lrclibId: 4242, artist: 'Test Band', title: 'Blue Moon Road', durationSec: 200, synced: true, lrc: '[00:01.00]月が出た' });
     await songs.addSong({ lrclibId: 77, artist: 'Other', title: 'Song', durationSec: 200, synced: true, lrc: '[00:01.00]月が出た' });
     mockKey = (await save(0)).key;
-    expect(withText(links(await render(<SavedLineScreen />)), 'Open in Reels')).toHaveLength(1);
+    expect(withText(buttons(await render(<SavedLineScreen />)), 'Open in Reels')).toHaveLength(1);
     await songs.deleteSong(songId);
     const screen = await render(<SavedLineScreen />);
-    expect(textOf(screen)).toContain(LINE.text);
-    expect(withText(links(screen), 'Open in Reels')).toHaveLength(0);
+    expect(textOf(screen)).toContain('Delete saved line');
+    expect(buttons(screen).map((n) => n.props.accessibilityLabel)).toContain('More for this line');
+    expect(withText(buttons(screen), 'Open in Reels')).toHaveLength(0);
   });
 
   /** Three songs of three lines each: Song C's are the newest. */
@@ -250,6 +253,18 @@ describeIfBuilt('saved lines on screen', () => {
       mockKey = (await savedLines.saveLine({ ...LINE, translation: 'The moon came out', wordId: null }, at(1))).key;
     });
     const line = { text: LINE.text, english: 'The moon came out' };
+    /** Opens the "⋯" menu; the buttons of the alert it shows. */
+    async function menu(screen: TestInstance) {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      await press(labelled(screen, 'More for this line')[0]);
+      const [title, message, choices] = alert.mock.calls.at(-1)!;
+      const choose = async (text: string) => {
+        await act(async () => choices!.find((c) => c.text === text)!.onPress!());
+        await settle();
+      };
+      return { title, message, names: choices!.map((c) => c.text), choose };
+    }
+    const why = (screen: TestInstance) => all(screen, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Why, ') && typeof n.props.onClick === 'function');
 
     it('asks only on a tap, shows the answer, and still has it offline', async () => {
       (explainLine as jest.Mock).mockImplementationOnce(async () => {
@@ -260,26 +275,44 @@ describeIfBuilt('saved lines on screen', () => {
       expect(explainLine).not.toHaveBeenCalled();
       await press(labelled(screen, 'Explain')[0]);
       expect(explainLine).toHaveBeenCalledWith(line, LINE.sourceTitle, { again: false });
+      // The first reason opens by itself when it has just arrived.
       expect(textOf(screen)).toContain('It marks what came out.');
-      expect(textOf(screen)).toContain('Claude Haiku · Saved offline');
-      expect(textOf(screen)).toContain('Not certain');
+      expect(textOf(screen)).toContain('✦ Claude Haiku · not certain');
+      expect(labelled(screen, 'Explain')).toHaveLength(0);
 
       (explainLine as jest.Mock).mockImplementationOnce(async () => 'offline');
       const later = await render(<SavedLineScreen />);
+      // Closed on a later visit, and a tap opens and closes it.
+      expect(textOf(later)).not.toContain('It marks what came out.');
+      await press(why(later)[0]);
       expect(textOf(later)).toContain('It marks what came out.');
+      await press(why(later)[0]);
+      expect(textOf(later)).not.toContain('It marks what came out.');
       expect(labelled(later, 'Explain')).toHaveLength(0);
       expect(explainLine).toHaveBeenCalledTimes(1);
     });
 
-    it('asks again only after a confirmation', async () => {
-      keep(LINE.text, LINE.sourceTitle);
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    it('puts a reason no phrase holds in one last row', async () => {
+      const key = explainKey(LINE.text, LINE.sourceTitle);
+      kept.set(key, { key, text: LINE.text, points: [{ text: 'よ', why: 'An invented reason.' }], unsure: false, model: 'claude-haiku-5-5', createdAt: '' });
       const screen = await render(<SavedLineScreen />);
-      await press(labelled(screen, 'Ask again')[0]);
+      expect(why(screen)).toHaveLength(0);
+      await press(labelled(screen, 'More reasons')[0]);
+      expect(textOf(screen)).toContain('An invented reason.');
+    });
+
+    it('asks again only from the menu, which says what it costs', async () => {
+      keep(LINE.text, LINE.sourceTitle);
+      await act(async () => useExplain.setState({ keys: { claude: true, openai: true } }));
+      const screen = await render(<SavedLineScreen />);
+      const asked = await menu(screen);
+      expect(asked.title).toBe('Ask about this line');
+      expect(asked.message).toBe('Asking again goes to Claude Opus and counts toward your limit.');
+      expect(asked.names).toEqual(['Ask again', 'Open ChatGPT', 'Open Claude', 'Cancel']);
       expect(explainLine).not.toHaveBeenCalled();
-      await act(async () => alert.mock.calls[0][2]![1].onPress!());
-      await settle();
+      await asked.choose('Ask again');
       expect(explainLine).toHaveBeenCalledWith(line, LINE.sourceTitle, { again: true });
+      await act(async () => useExplain.setState({ keys: { claude: false, openai: false } }));
     });
 
     it('says a problem in one line and keeps the button', async () => {
@@ -291,17 +324,12 @@ describeIfBuilt('saved lines on screen', () => {
       expect(mockPush).not.toHaveBeenCalled();
     });
 
-    it('names the service that is asked, and never calls an empty answer a rule', async () => {
-      useExplain.setState({ keys: { claude: true, openai: true } });
-      const screen = await render(<SavedLineScreen />);
-      expect(labelled(screen, 'Explain with ChatGPT')).toHaveLength(1);
+    it('never calls an empty answer a rule', async () => {
       const key = explainKey(LINE.text, LINE.sourceTitle);
       kept.set(key, { key, text: LINE.text, points: [], unsure: false, model: 'claude-haiku-5-5', createdAt: '' });
-      await act(async () => useExplain.setState((s) => ({ version: s.version + 1, keys: { claude: true, openai: true } })));
-      await settle();
+      const screen = await render(<SavedLineScreen />);
       expect(textOf(screen)).toContain('No explanation returned.');
-      expect(labelled(screen, 'Ask again with Claude')).toHaveLength(1);
-      useExplain.setState({ keys: { claude: false, openai: false } });
+      expect(labelled(screen, 'Explain')).toHaveLength(0);
     });
 
     it('opens AI help when there is no key', async () => {
@@ -316,11 +344,14 @@ describeIfBuilt('saved lines on screen', () => {
       const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
       const copy = Clipboard.setStringAsync as jest.Mock;
       const screen = await render(<SavedLineScreen />);
-      await press(labelled(screen, 'Ask ChatGPT')[0]);
+      const asked = await menu(screen);
+      expect(asked.message).toBeUndefined();
+      expect(asked.names).toEqual(['Open ChatGPT', 'Open Claude', 'Cancel']);
+      await asked.choose('Open ChatGPT');
       expect(copy.mock.calls[0][0]).toContain(LINE.text);
       expect(open).toHaveBeenLastCalledWith(expect.stringContaining('https://chatgpt.com/?q='));
       expect(copy.mock.invocationCallOrder[0]).toBeLessThan(open.mock.invocationCallOrder[0]);
-      await press(labelled(screen, 'Ask Claude')[0]);
+      await asked.choose('Open Claude');
       expect(open).toHaveBeenLastCalledWith(expect.stringContaining('https://claude.ai/new?q='));
       expect(explainLine).not.toHaveBeenCalled();
     });
@@ -372,7 +403,8 @@ describeIfBuilt('saved lines on screen', () => {
     it('is gone with the song', async () => {
       await songs.deleteSong(await saveFromReels());
       const screen = await render(<SavedLineScreen />);
-      expect(textOf(screen)).toContain(LINE.text);
+      expect(textOf(screen)).toContain('Delete saved line');
+    expect(buttons(screen).map((n) => n.props.accessibilityLabel)).toContain('More for this line');
       expect(textOf(screen)).not.toContain('The moon came out');
     });
 

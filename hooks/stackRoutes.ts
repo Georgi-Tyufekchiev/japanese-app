@@ -79,6 +79,9 @@ export function stackRoutes(stack: StackName) {
     },
     importWords: (): Href => (inWords ? '/words/import' : '/over/import'),
     myWords: (): Href => (inWords ? '/words/my-words' : '/over/my-words'),
+    savedLines: (): Href => (inWords ? '/words/saved-lines' : '/over/saved-lines'),
+    savedLine: (key: string): Href =>
+      inWords ? { pathname: '/words/saved-line/[key]', params: { key } } : { pathname: '/over/saved-line/[key]', params: { key } },
     tricky: (): Href => (stack === 'kanji' ? '/kanji/trouble' : '/over/trouble'),
     /** Stats opened from another page; from the side panel it is a tab. */
     stats: (): Href => '/over/stats',

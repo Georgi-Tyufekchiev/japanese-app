@@ -1,5 +1,5 @@
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { Bookmark, List, ListFilter, ScanText, SquareCheck, Star, X } from 'lucide-react-native';
+import { Heart, List, ListFilter, ScanText, SquareCheck, Star, X } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -195,7 +195,7 @@ export default function WordsBrowserScreen() {
           <ListRow icon={Star} title="My words" value={myWords ?? undefined} onPress={() => router.push('/words/my-words')} />
           <ListRow icon={List} title="Lists" onPress={() => router.push('/words/lists')} />
           {savedLines > 0 ? (
-            <ListRow icon={Bookmark} title="Saved lines" value={savedLines} onPress={() => router.push('/words/saved-lines')} />
+            <ListRow icon={Heart} title="Saved lines" value={savedLines} onPress={() => router.push('/words/saved-lines')} />
           ) : null}
           {preview ? (
             <>

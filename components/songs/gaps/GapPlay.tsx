@@ -1,9 +1,13 @@
+import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { GrammarSheet } from '@/components/GrammarSheet';
+import { useLineLike } from '@/components/songs/useLineLike';
 import type { PlayerState, YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
+import { BreakdownSheet } from '@/components/songs/reels/BreakdownSheet';
 import { copyText } from '@/components/songs/reels/copy';
 import { TimingSheet } from '@/components/songs/reels/TimingSheet';
 import { Toast } from '@/components/songs/reels/Toast';
@@ -13,9 +17,11 @@ import { useToast } from '@/components/songs/reels/useToast';
 import { FilledButton } from '@/components/FilledButton';
 import { EmptyView } from '@/components/StateView';
 import { Spacing, TextStyles } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { AlwaysDark } from '@/hooks/useTheme';
 import { recordSongAnswer } from '@/services/db/practiceLog';
 import type { ReelSong } from '@/services/db/songImport';
+import { songListName } from '@/services/db/songs';
 import { lineEnd, type GapLevel } from '@/utils/gapGame';
 import {
   answer,
@@ -23,6 +29,7 @@ import {
   finish,
   finishWait,
   nextLine,
+  pastLines,
   pickSense,
   placeTile,
   replay,
@@ -99,6 +106,8 @@ const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
 export function GapPlay({ song, translation = null, knowledge, refreshKnowledge, mode, level, settings, focused, reduceMotion, onExit, onOffset }: PlayProps) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
+  const router = useRouter();
+  const routes = useStackRoutes();
   const videoCapable = playsWithVideo(song);
 
   // ---- the round ----
@@ -122,7 +131,10 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   // ---- what the screen shows besides the round ----
   const [ready, setReady] = useState(false);
   const [away, setAway] = useState(false);
-  const [sheet, setSheet] = useState<'settings' | 'timing' | null>(null);
+  const [sheet, setSheet] = useState<'settings' | 'timing' | 'past' | null>(null);
+  /** The line the Paused sheet shows. */
+  const [pastAt, setPastAt] = useState(-1);
+  const [grammarId, setGrammarId] = useState<string | null>(null);
   const [startVolume] = useState(settings.volume);
   const paused = sheet !== null || away;
 
@@ -141,7 +153,13 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const kept = useRef(new Set<number>());
   const sweep = useLyricSweep();
   const countdown = useCountdown(() => api.current?.run(begin));
-  const fx = useGapFx({ song, translation, reduceMotion, later, onGoOn: () => api.current?.run(finishWait) });
+  /** The word card was done while the screen was held: the round goes on when the hold ends. */
+  const goOnAfterHold = useRef(false);
+  const goOn = () => {
+    if (live.current.paused) goOnAfterHold.current = true;
+    else api.current?.run(finishWait);
+  };
+  const fx = useGapFx({ song, translation, reduceMotion, later, onGoOn: goOn });
   const video = useRoundVideo({ player, roundNow: roundRef, song, hasVideo, paused, later, onRangeEnd: () => api.current?.run(replayDone), onOffset });
 
   // ---- applying a step of the round ----
@@ -191,6 +209,9 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     countdown.reset();
     video.reset();
     fx.clearAll();
+    goOnAfterHold.current = false;
+    // the video can fail behind the Paused sheet: the new round has no line to show there
+    setSheet((open) => (open === 'past' ? null : open));
     kept.current.clear();
     sweep.stop(true);
     const step = startRound(song, known, {
@@ -287,6 +308,10 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     if (!hasVideo) return;
     if (!paused) {
       video.release();
+      if (goOnAfterHold.current) {
+        goOnAfterHold.current = false;
+        api.current?.run(finishWait);
+      }
       return;
     }
     if (!video.hold()) return;
@@ -324,6 +349,28 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     const s = roundRef.current;
     if (s && s.phase === 'running' && s.waiting && !s.replaying && !waitOn(s)) commit(resumePlay(s));
   };
+
+  // ---- Pause: the lines already answered, to look back at ----
+
+  const past = pastLines(round);
+  const openPast = () => {
+    setPastAt(past[past.length - 1]);
+    setSheet('past');
+  };
+  /** With no line to show yet it is the plain Paused cover. */
+  const pause = () => (past.length ? openPast() : setAway(true));
+  const closePast = () => {
+    setAway(false);
+    closeSheet();
+  };
+  const shownAt = past.includes(pastAt) ? past.indexOf(pastAt) : past.length - 1;
+  const shown = sheet === 'past' && shownAt >= 0 ? past[shownAt] : -1;
+  const shownLine = shown >= 0 ? song.lines[shown] : null;
+  const english = shownLine ? (translation?.[shownLine.i] ?? null) : null;
+  const likeTarget = (li: number) => ({ songId: song.songId, text: song.lines[li].text, span: () => video.savedSpan(li) });
+  // One heart for the foot and the sheet: the line the sheet shows, else the one being sung.
+  const liking = shown >= 0 ? shown : round.cur;
+  const like = useLineLike(liking >= 0 ? likeTarget(liking) : null, showToast);
 
   const openTiming = () => {
     setSheet('timing');
@@ -414,6 +461,9 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
             onSkip={() => run(skipLine)}
             onNext={doNext}
             onReplay={() => run(replay)}
+            liked={like.liked}
+            onLike={like.toggle}
+            onPause={pause}
           />
         ) : (
           <GapEnd
@@ -440,6 +490,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
               Paused
             </Text>
             <FilledButton label="Resume" onPress={() => setAway(false)} style={styles.resume} />
+            {past.length ? <FilledButton label="Past lines" variant="plain" onPress={openPast} /> : null}
           </View>
         ) : null}
         <Text style={styles.sr} accessibilityLiveRegion="polite">
@@ -486,7 +537,38 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
           reduceMotion={reduceMotion}
         />
       ) : null}
-      <Toast toast={toast} topInset={insets.top} reduceMotion={reduceMotion} />
+      {shownLine ? (
+        <BreakdownSheet
+          title="Paused"
+          closeLabel="Resume"
+          nav={{
+            label: `${shownAt + 1} of ${past.length}`,
+            onPrev: shownAt > 0 ? () => setPastAt(past[shownAt - 1]) : null,
+            onNext: shownAt < past.length - 1 ? () => setPastAt(past[shownAt + 1]) : null,
+          }}
+          pieces={shownLine.pieces}
+          text={shownLine.text}
+          translation={english}
+          glossFrom={english}
+          machine={false}
+          credit={null}
+          explainEnglish={english}
+          songName={songListName(song)}
+          liked={like.liked}
+          onLike={like.toggle}
+          onExplained={like.keep}
+          onGrammar={setGrammarId}
+          onCopy={(text) => void copyText(text, showToast)}
+          onClose={closePast}
+          bottomInset={insets.bottom}
+          reduceMotion={reduceMotion}
+          // inside the sheet, which is all VoiceOver reads while it is up: the toast's Undo stays in reach
+          overlay={<Toast toast={toast} topInset={insets.top} reduceMotion={reduceMotion} />}
+        />
+      ) : (
+        <Toast toast={toast} topInset={insets.top} reduceMotion={reduceMotion} />
+      )}
+      <GrammarSheet patternId={grammarId} onClose={() => setGrammarId(null)} onFullPage={(id) => router.push(routes.pattern(id))} />
     </View>
     </AlwaysDark>
   );

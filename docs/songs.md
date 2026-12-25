@@ -442,7 +442,7 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
   that でも, だって, も or a verb in ても closes is "no matter what / who / when …" (`noMatter`), told in one label; でも
   after a noun is "even", and "or something" only in an offer (お茶でも飲もう).
 - **する is not always "do"** (`notDone`): 形をしている "have", 歌にする "make it", 恋をしてる "be in love", 気にしないで "don't mind".
-- **Copy (23 Dec 2026):** a copy button beside the line and its English, and a tap on a phrase copies it; the word panel has the
+- **Copy (23 Dec 2026):** a copy button beside the line, its English can be selected, and a phrase held down is copied (a tap opens its ✦ Why, 19); the word panel has the
   button too. On the card a word or the English held down is copied, in the gap game the word card and the end screen's words.
   Always the text as it is sung, with a "Copied" toast (`components/songs/reels/copy.ts`).
 - **Where the words come from:** glosses are the dictionary's, forms `utils/formEnglish.ts`, grammar the pattern table. The
@@ -621,6 +621,16 @@ chops and does not break the flow entirely. The combo score also does not make s
 - **Gone:** points, the multiplier, combo, Fever, Echo, Perfect / Great / Good, the rank, the sparks, the sounds that rose
   with the combo, and the slow words in the review. In their place one number: how many were right.
 - **Best** is the percentage right (0-100) of a whole round; a retry round sets none.
+
+### 12.7 Pause, and the lines already answered (25 Dec 2026)
+
+The learner: "i should be able to pause at a certain line … go back previous line go next lines, (which have been solved)".
+
+- **The foot:** Like, Replay (or Skip / Next line), Pause.
+- **Pause** holds the round as an open sheet does and shows the Breakdown sheet (11.10) on the newest line, with ‹ 4 of 9 › through the earlier ones, Like
+  and Explain; **Resume** goes on where the round stood. Before the first line it is the plain Paused cover, which has **Past lines** after coming back to the app.
+- **Which lines** (`pastLines`): up to the current one, never one with something still open, nor a chorus that reads the same: it would give the answer away.
+- While the screen is held no timer moves the round on, and a replay stopped midway plays on after it.
 
 ## 13. B round 2, after the learner's first look (plan, 21 Dec 2026)
 
@@ -853,6 +863,7 @@ only the tab shown is mounted, and the last one shown is kept while the app runs
   button, every song's reels mixed) with "N songs · N saved words" (My words that occur in the songs) under it. With one song there
   is nothing to mix: the song up front is not a button and the filled button is **Play this song**. Then the songs by album with **Add albums** beside the heading and **Find translations** while a
   song has none; a row plays that song (`/reels?songId=`). No songs: Tama, "No songs yet", **Add albums** and **Add a song** (13.10).
+- **Saved lines** (25 Dec 2026), a row under the Mix button once there is one: the same page as under Words.
 - **Gap game** (`GapGameScreen` with `embedded`): the start screen inline (**Chosen song** with its cover, artist and gaps, the settings
   gear beside the heading, then the songs by album with bests; Play stays in reach). **Play** pushes the full-screen `/gaps` with
   `songId`, `level` and `play=1`, which starts the round at once; leaving the round goes back to the tab. `/reels` and `/gaps` stay
@@ -937,9 +948,16 @@ song's row in the Library then say how far it is, and the English comes in by it
   Other lyrics, no usable English or a Stop end it, until **Try again**.
 - **The one start without a click on the PC**: the tap on the phone. `noAutoStart.test.ts` names it and allows no other.
 
-## 19. Explain, and Save line (25 Dec 2026)
+## 19. Explain, and Like (25 Dec 2026)
 
-Under a card's breakdown: **Explain** (✦, on a tap, kept for offline) and **Ask** ChatGPT or Claude; **Save line** keeps the card's line on
-its own (`saveSongLine`, `word_id` null). **Prepare songs** explains the songs the learner ticks. All of it, the spending limit and the key:
+The learner, on the first version: "Long scroll, much information … simpler, not overlap, intuitive".
+
+- **One breakdown** in Reels, the gap game's pause and a saved line's page: the phrase rows of 11.10, with the AI's reason inside its row (**✦ Why**). The saved
+  line's page lost its lists of words, grammar, structure and notes, which said the same things again.
+- **Like** (♥, indigo; the rail, the sheet, the gap game's foot; `components/songs/useLineLike.ts`) = the line is in Saved lines, with its moment in the
+  video (`saveSongLine`, `word_id` null). There is no second library. A line explained by a tap is kept the same way.
+- **Asked first:** finding or replacing a stored translation, the PC again, the AI again.
+
+**Prepare songs** explains the songs the learner ticks. All of it, the spending limit and the key:
 [ai-explanations.md](ai-explanations.md). A line saved from a song is stored without the song's English, which stays device-local (14); Saved lines
 looks it up in the library when it shows the line (`services/db/savedLineEnglish.ts`).

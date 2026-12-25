@@ -49,8 +49,8 @@ export const LYRIC_SHADOW = {
 /** The top row (Back, the gear) under the status bar. */
 export const HEADER_HEIGHT = 52;
 
-/** The rail with all five buttons (52 each, 8 apart): an album cover ends above it. */
-export const RAIL_HEIGHT = 5 * 52 + 4 * 8;
+/** The rail with all six buttons (52 each, 8 apart): an album cover ends above it. */
+export const RAIL_HEIGHT = 6 * 52 + 5 * 8;
 
 /**
  * The tints behind a highlighted word (a quiz's word, a Remember card's word), the one indigo of what is chosen, and

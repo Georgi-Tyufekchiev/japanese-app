@@ -1,8 +1,9 @@
-import { RotateCcw } from 'lucide-react-native';
-import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Heart, Pause, RotateCcw } from 'lucide-react-native';
+import type { ReactNode } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
-import { Fonts, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { choicesVisible, hasOpen, modeOf, type RoundState } from '@/utils/gapRound';
 import { lyricFontSize } from '@/utils/reelsView';
 
@@ -39,14 +40,18 @@ interface StageProps {
   onSkip: () => void;
   onNext: () => void;
   onReplay: () => void;
+  /** Whether the current line is in Saved lines; null: no line, or still being read. */
+  liked: boolean | null;
+  onLike: () => void;
+  onPause: () => void;
 }
 
 /**
  * The gaps being played: the current line between its dim neighbours, under it the choices or the word card, and at the
- * foot Replay (or Skip / Next line). The choices stand on the foot and the line before has its own room, so neither
+ * foot Like, Replay (or Skip / Next line) and Pause. The choices stand on the foot and the line before has its own room, so neither
  * moves from one turn to the next, or while the video loads.
  */
-export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, reveal, card, reduceMotion, wrongTile, onPick, onTile, onSense, onCardGone, onCopy, onSkip, onNext, onReplay }: StageProps) {
+export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, reveal, card, reduceMotion, wrongTile, onPick, onTile, onSense, onCardGone, onCopy, onSkip, onNext, onReplay, liked, onLike, onPause }: StageProps) {
   const window = useWindowDimensions();
   const curChars = round.cur >= 0 ? Array.from(round.song.lines[round.cur]?.text ?? '').length : 0;
   // a long line gets smaller letters and no dim neighbours, so it still fits above the buttons
@@ -119,27 +124,54 @@ export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, revea
       </ScrollView>
       {round.phase === 'running' || round.phase === 'ready' ? (
         <View style={[styles.foot, short && styles.footShort]}>
-          {round.phase !== 'running' ? null : !hasVideo ? (
-            hasOpen(round, cur) ? (
-              <FilledButton label="Skip line" variant="outline" size={short ? 'small' : 'regular'} onPress={onSkip} style={styles.action} />
-            ) : (
-              <FilledButton label="Next line" size={short ? 'small' : 'regular'} onPress={onNext} style={styles.action} />
-            )
-          ) : cur >= 0 ? (
-            <FilledButton
-              label="Replay"
-              icon={RotateCcw}
-              variant="outline"
-              size={short ? 'small' : 'regular'}
-              onPress={onReplay}
-              disabled={round.replaying}
-              accessibilityLabel="Replay line"
-              style={styles.action}
-            />
-          ) : null}
+          {round.phase !== 'running' ? null : (
+            <>
+              <IconButton label={liked ? 'Liked, tap to take back' : 'Like line'} onPress={onLike} disabled={cur < 0}>
+                <Heart size={IconSize.lg} color={liked ? R.indigo : R.text} fill={liked ? R.indigo : 'none'} />
+              </IconButton>
+              <View style={styles.middle}>
+                {!hasVideo ? (
+                  hasOpen(round, cur) ? (
+                    <FilledButton label="Skip line" variant="outline" size={short ? 'small' : 'regular'} onPress={onSkip} style={styles.action} />
+                  ) : (
+                    <FilledButton label="Next line" size={short ? 'small' : 'regular'} onPress={onNext} style={styles.action} />
+                  )
+                ) : cur >= 0 ? (
+                  <FilledButton
+                    label="Replay"
+                    icon={RotateCcw}
+                    variant="outline"
+                    size={short ? 'small' : 'regular'}
+                    onPress={onReplay}
+                    disabled={round.replaying}
+                    accessibilityLabel="Replay line"
+                    style={styles.action}
+                  />
+                ) : null}
+              </View>
+              <IconButton label="Pause" onPress={onPause}>
+                <Pause size={IconSize.lg} color={R.indigo} />
+              </IconButton>
+            </>
+          )}
         </View>
       ) : null}
     </>
+  );
+}
+
+function IconButton({ label, onPress, disabled, children }: { label: string; onPress: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, disabled && styles.off]}
+    >
+      {children}
+    </Pressable>
   );
 }
 
@@ -224,13 +256,32 @@ const styles = StyleSheet.create({
   foot: {
     minHeight: 52,
     marginTop: Spacing.sm,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.md,
   },
   footShort: {
     minHeight: 44,
   },
+  middle: {
+    minWidth: 160,
+    alignItems: 'center',
+  },
   action: {
     minWidth: 160,
+  },
+  iconButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.md,
+  },
+  pressed: {
+    opacity: PRESSED_OPACITY,
+  },
+  off: {
+    opacity: 0.4,
   },
 });

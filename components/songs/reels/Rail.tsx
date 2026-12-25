@@ -1,4 +1,4 @@
-import { BookMarked, Captions, ListPlus, ListTree, RotateCcw, type LucideIcon } from 'lucide-react-native';
+import { BookMarked, Captions, Heart, ListPlus, ListTree, RotateCcw, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ElementRef, type Ref } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -24,9 +24,11 @@ interface RailButtonProps {
   accessibilityLabel?: string;
   buttonRef?: Ref<PressableNode>;
   tint?: string;
+  /** The icon filled with its colour: what is on. */
+  filled?: boolean;
 }
 
-function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, reduceMotion, accessibilityLabel, buttonRef, tint }: RailButtonProps) {
+function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, reduceMotion, accessibilityLabel, buttonRef, tint, filled }: RailButtonProps) {
   const [scale] = useState(() => new Animated.Value(1));
   const first = useRef(true);
   useEffect(() => {
@@ -54,7 +56,7 @@ function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, re
       style={({ pressed }) => [styles.button, disabled ? styles.off : pressed && styles.pressed]}
     >
       <View style={SHARED.iconShadow}>
-        <Icon size={IconSize.lg} color={color} strokeWidth={2} />
+        <Icon size={IconSize.lg} color={color} strokeWidth={2} fill={filled ? color : 'none'} />
       </View>
       <Text style={[styles.label, { color }]} maxFontSizeMultiplier={1.2}>
         {label}
@@ -77,6 +79,9 @@ interface RailProps {
   hidden: boolean;
   bottomInset: number;
   onBreakdown: () => void;
+  /** The line is in Saved lines; null while that is read. */
+  liked: boolean | null;
+  onLike: () => void;
   /** Some song has a translation: the EN switch shows. */
   hasTranslation: boolean;
   /** The EN switch is on: lines show their translation. */
@@ -107,6 +112,15 @@ export function Rail(props: RailProps) {
     >
       {props.mode !== 'quiz' ? (
         <>
+          <RailButton
+            Icon={Heart}
+            label={props.liked ? 'Liked' : 'Like'}
+            onPress={props.onLike}
+            disabled={props.liked === null}
+            active={!!props.liked}
+            filled={!!props.liked}
+            accessibilityLabel={props.liked ? 'Liked, tap to take back' : 'Like line'}
+          />
           <RailButton
             Icon={BookMarked}
             label="Words"

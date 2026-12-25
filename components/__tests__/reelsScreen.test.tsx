@@ -1571,10 +1571,10 @@ describe('Reels translation (EN)', () => {
     await press(root, 'Breakdown');
     await press(root, 'Copy the line');
     expect(setStringAsync).toHaveBeenLastCalledWith(line.text);
-    await press(root, 'Copy the translation');
-    expect(setStringAsync).toHaveBeenLastCalledWith('Invented English line 0');
-    const phrase = all(root, (n) => label(n).endsWith(', copy') && typeof n.props.onClick === 'function')[0];
-    await act(async () => phrase.props.onClick(CLICK));
+    // The English is selectable text, with no button of its own.
+    expect(hasButton(root, 'Copy the translation')).toBe(false);
+    const phrase = all(root, (n) => n.props.accessibilityHint === 'Long-press to copy' && typeof n.props.onAccessibilityAction === 'function')[0];
+    await act(async () => phrase.props.onAccessibilityAction({ nativeEvent: { actionName: 'copy' } }));
     expect(line.text).toContain(setStringAsync.mock.lastCall?.[0]);
     setStringAsync.mockRejectedValueOnce(new Error('no'));
     await press(root, 'Copy the line');
@@ -2591,11 +2591,17 @@ describe('Reels without questions (listening)', () => {
   });
 });
 
-describe('Reels Breakdown: Explain and Save line', () => {
+describe('Reels Breakdown: Explain and Like', () => {
   const openBreakdown = async () => {
     const root = await mount();
     await press(root, 'Breakdown');
     return root;
+  };
+  /** The sheet's heart, not the rail's under it. */
+  const sheetPress = async (root: Awaited<ReturnType<typeof mount>>, name: string) => {
+    const nodes = all(root, (n) => n.props.accessibilityLabel === name && typeof n.props.onClick === 'function');
+    await act(async () => nodes[nodes.length - 1].props.onClick(CLICK));
+    await flush();
   };
 
   it('asks for nothing on opening; without a key, Explain closes the sheet and opens AI help', async () => {
@@ -2607,25 +2613,49 @@ describe('Reels Breakdown: Explain and Save line', () => {
     await wait(260);
     expect(hasButton(root, 'Explain')).toBe(false);
     expect(hasButton(root, 'Breakdown')).toBe(true);
+    expect(songs.saveSongLine).not.toHaveBeenCalled();
   });
 
-  it('saves the line, and Saved or the toast takes it back', async () => {
+  it('an explained line is kept in Saved lines, with Undo', async () => {
+    explain.explainLine.mockResolvedValueOnce(null);
     const root = await openBreakdown();
-    await press(root, 'Save line');
+    await press(root, 'Explain');
+    await flush();
     expect(songs.saveSongLine).toHaveBeenCalledWith(expect.objectContaining({ songId: 1, lineText: lines[0].text }));
-    expect(said(root)).toContain('Line saved');
+    expect(said(root)).toContain('Added to Saved lines');
     await press(root, 'Undo');
     expect(songs.removeSongLine).toHaveBeenCalledWith('youtube:v:0:line:aa');
-    await press(root, 'Save line');
-    await press(root, 'Saved, tap to take back');
+  });
+
+  it('a line already saved is explained without a word about it', async () => {
+    explain.explainLine.mockResolvedValueOnce(null);
+    songs.saveSongLine.mockResolvedValue({ key: 'youtube:v:0:line:aa', created: false });
+    const root = await openBreakdown();
+    await press(root, 'Explain');
+    await flush();
+    expect(said(root)).not.toContain('Added to Saved lines');
+  });
+
+  it('Like saves the line, and Liked or the toast takes it back', async () => {
+    const root = await openBreakdown();
+    await sheetPress(root, 'Like line');
+    expect(songs.saveSongLine).toHaveBeenCalledWith(expect.objectContaining({ songId: 1, lineText: lines[0].text }));
+    expect(said(root)).toContain('Added to Saved lines');
+    await press(root, 'Undo');
+    expect(songs.removeSongLine).toHaveBeenCalledWith('youtube:v:0:line:aa');
+    await sheetPress(root, 'Like line');
+    await sheetPress(root, 'Liked, tap to take back');
     expect(songs.removeSongLine).toHaveBeenCalledTimes(2);
     expect(said(root)).toContain('Taken back');
   });
 
-  it('opens as saved for a line saved earlier', async () => {
+  it('the heart is on the card too, and a line saved earlier shows it filled', async () => {
     songs.getSongLineKey.mockResolvedValue('youtube:v:5:line:aa');
-    const root = await openBreakdown();
-    expect(hasButton(root, 'Saved, tap to take back')).toBe(true);
+    const root = await mount();
+    expect(hasButton(root, 'Liked, tap to take back')).toBe(true);
     expect(songs.saveSongLine).not.toHaveBeenCalled();
+    await press(root, 'Liked, tap to take back');
+    expect(songs.removeSongLine).toHaveBeenCalledWith('youtube:v:5:line:aa');
+    expect(hasButton(root, 'Like line')).toBe(true);
   });
 });

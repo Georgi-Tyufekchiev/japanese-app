@@ -26,6 +26,7 @@ jest.mock('expo-router', () => {
     useRouter: () => ({ push: mockPush, back: jest.fn() }),
     useNavigation: () => mockNavigation,
     useIsFocused: () => true,
+    useSegments: () => ['(tabs)', 'songs'],
     useFocusEffect: (callback: () => void | (() => void)) => {
       mockFocus.add(callback);
       useEffect(callback, [callback]);
@@ -62,6 +63,7 @@ jest.mock('@/services/db/songImport', () => ({ loadReelSong: jest.fn(), importSo
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({ getReelsSongOrder: jest.fn(), setReelsSongOrder: jest.fn() }));
+jest.mock('@/services/db/savedLines', () => ({ getSavedLines: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ songsWithTranslation: jest.fn(), songsWithMachineTranslation: jest.fn(), songsWithGaps: jest.fn(() => Promise.resolve(new Set())), getSongTranslation: jest.fn() }));
 jest.mock('@/services/db/songHints', () => ({ songsWithHints: jest.fn(() => Promise.resolve(new Set())), getSongHints: jest.fn(() => Promise.resolve(null)) }));
 jest.mock('../../modules/kanji-translate/src', () => ({ machineTranslationAvailability: jest.fn() }));
@@ -75,6 +77,7 @@ const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: j
 const states = jest.requireMock('@/services/db/wordStates') as { getWordKnowledge: jest.Mock };
 const device = jest.requireMock('@/services/db/deviceState') as Record<'getReelsSongOrder' | 'setReelsSongOrder', jest.Mock>;
 const stored = jest.requireMock('@/services/db/songTranslations') as Record<'songsWithTranslation' | 'songsWithMachineTranslation', jest.Mock>;
+const savedLines = jest.requireMock('@/services/db/savedLines') as { getSavedLines: jest.Mock };
 const batch = jest.requireMock('@/services/songBatch') as { findTranslations: jest.Mock; addSongs: jest.Mock };
 const starterModule = jest.requireMock('@/services/songStarter') as { loadStarter: jest.Mock };
 
@@ -163,6 +166,7 @@ beforeEach(() => {
   stored.songsWithMachineTranslation.mockReset().mockResolvedValue(new Set());
   batch.findTranslations.mockReset();
   batch.addSongs.mockReset();
+  savedLines.getSavedLines.mockReset().mockResolvedValue([]);
   starterModule.loadStarter.mockReset().mockReturnValue(starter);
 });
 
@@ -181,6 +185,17 @@ describe('Songs tab', () => {
     await press(root, 'Library');
     await settle();
     expect(texts(root)).toContain('Add a song');
+  });
+
+  it('Reels: Saved lines shows only once a line is kept, with how many, and is read again on return', async () => {
+    const root = await mount();
+    expect(texts(root)).not.toContain('Saved lines');
+    const line = (key: string, text: string) => ({ key, text, translation: '', translationBy: null, card: null, wordId: null, sourceKind: 'song', sourceRef: '1', sourceTitle: 'Invented', startMs: 0, endMs: 1, createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' });
+    savedLines.getSavedLines.mockResolvedValue([line('a', '星が鳴る'), line('b', '風が鳴る')]);
+    await act(async () => mockFocus.forEach((focus) => void focus()));
+    await settle();
+    await press(root, 'Saved lines, 2');
+    expect(mockPush).toHaveBeenLastCalledWith('/over/saved-lines');
   });
 
   it('Reels: Mix all songs with the facts, and each song as a row', async () => {

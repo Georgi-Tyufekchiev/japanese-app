@@ -39,6 +39,8 @@ const OVER_PAGES = [
   ['lists/index', 'Lists'],
   ['lists/[id]', ''],
   ['my-words', 'My words'],
+  ['saved-lines', 'Saved lines'],
+  ['saved-line/[key]', 'Saved line'],
   ['trouble', 'Tricky kanji'],
   ['stats', 'Stats'],
 ] as const;

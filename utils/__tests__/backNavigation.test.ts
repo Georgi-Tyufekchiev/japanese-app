@@ -56,6 +56,8 @@ function targets(stack: StackName): string[] {
     r.photoWords(),
     r.importWords(),
     r.myWords(),
+    r.savedLines(),
+    r.savedLine('k'),
     r.tricky(),
     r.stats(),
   ].map(pathOf);

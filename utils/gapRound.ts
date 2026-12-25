@@ -21,6 +21,7 @@ import {
 import { lineTask, mixTasks, ORDER_MISTAKES, taskRight, tileFits, type LineTask, type TaskKind } from './gapTasks';
 import { mayAsk } from './learningEvidence';
 import { lineAt, type FeedSong, type Knowledge, type SongPiece } from './reelsFeed';
+import { hasJapanese, normaliseRepeat } from './songLines';
 
 /**
  * One round of the gap game as a pure reducer (docs/songs.md 12.3): a port of the state machine of
@@ -313,6 +314,24 @@ export function lineOpen(state: RoundState, li: number): boolean {
 
 export function canStart(state: RoundState): boolean {
   return state.total > 0;
+}
+
+/**
+ * The lines up to where the round is that may be looked at again while it is held: never one with a gap or a task not
+ * answered (seen or passed by), nor one that reads the same as such a line (a chorus), which would give the answer away.
+ */
+export function pastLines(state: RoundState): number[] {
+  if (state.phase !== 'running' || state.cur < 0) return [];
+  const { lines } = state.song;
+  const hidden = new Set<string>();
+  for (let li = 0; li <= state.cur; li++) if (lineOpen(state, li)) hidden.add(normaliseRepeat(lines[li].text));
+  const past: number[] = [];
+  for (let li = 0; li <= state.cur; li++) {
+    const line = lines[li];
+    if (hidden.has(normaliseRepeat(line.text)) || !line.pieces.some((piece) => hasJapanese(piece.surface))) continue;
+    past.push(li);
+  }
+  return past;
 }
 
 /** The gaps missed (wrong or let go) in this round, for `startRound({ retry })`; null when nothing was missed. */

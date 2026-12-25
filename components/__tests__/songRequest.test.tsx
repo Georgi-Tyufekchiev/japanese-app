@@ -245,6 +245,21 @@ describe('Translate on the PC', () => {
     expect(link.setLinkEnabled).not.toHaveBeenCalled();
   });
 
+  it('asks first when a translation is already here, and not for a first request', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    alert.mockClear();
+    stored.getSongTranslation.mockResolvedValue({ source: 'machine', lines: {}, matched: 1, total: 1, stale: false });
+    const root = await openSheet();
+    await press(root, 'Translate on the PC');
+    expect(alert.mock.calls[0][0]).toBe('Ask the PC again?');
+    expect(alert.mock.calls[0][2]!.map((b) => b.text)).toEqual(['Cancel', 'Ask']);
+    expect(table.askSong).not.toHaveBeenCalled();
+    await act(async () => void alert.mock.calls[0][2]![1].onPress!());
+    await flush();
+    expect(table.askSong).toHaveBeenCalledWith(1);
+    alert.mockRestore();
+  });
+
   it('follows the PC: next, running with a count outside the live region, and what blocks it', async () => {
     const root = await openSheet();
     await press(root, 'Translate on the PC');

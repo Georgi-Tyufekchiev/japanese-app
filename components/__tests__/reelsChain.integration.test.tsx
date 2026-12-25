@@ -414,8 +414,8 @@ describeIfBuilt('reels from import to answer', () => {
     const inPanel = panel(root).includes(gloss) ? shortLabel(gloss) : panel(root).join(' ');
     await press(root, 'Close word');
     await press(root, 'Breakdown');
-    const copy = buttons(root, (l) => l.includes('あと') && l.endsWith(', copy'))[0];
-    const inSheet = texts(copy.parent as TestInstance).join(' ');
+    const phrase = all(root.container, (n) => n.props.accessibilityHint === 'Long-press to copy' && String(n.props.accessibilityLabel).includes('あと'))[0];
+    const inSheet = texts(phrase.parent as TestInstance).join(' ');
     await unmountAll();
     return { panel: inPanel, sheet: inSheet, choice: label(right) };
   }

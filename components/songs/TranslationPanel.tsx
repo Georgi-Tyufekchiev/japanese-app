@@ -262,10 +262,24 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       .catch(() => finish({ status: 'bad-response' }));
   };
 
-  const find = () => run('find', () => fetchTranslationForSong(songId));
-  const pick = (choice: TranslationChoice) => run('pick', () => fetchTranslationForSong(songId, choice));
-  const save = () => run('save', () => pasteTranslationForSong(songId, text));
-  const useLink = () => run('save', () => linkTranslationForSong(songId, link));
+  /** What a new one would take the place of: asked first. An out-of-date one is no loss. */
+  const guarded = (title: string, button: string, go: () => void) => {
+    if (busy) return;
+    if (!current || current.stale) {
+      go();
+      return;
+    }
+    Alert.alert(title, current.source === 'paste' ? 'It replaces the text you pasted.' : 'It replaces the translation you have.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: button, onPress: go },
+    ]);
+  };
+  const replace = (go: () => void) => guarded('Replace the translation?', 'Replace', go);
+
+  const find = () => guarded('Find it again?', 'Find again', () => run('find', () => fetchTranslationForSong(songId)));
+  const pick = (choice: TranslationChoice) => replace(() => run('pick', () => fetchTranslationForSong(songId, choice)));
+  const save = () => replace(() => run('save', () => pasteTranslationForSong(songId, text)));
+  const useLink = () => replace(() => run('save', () => linkTranslationForSong(songId, link)));
 
   const showVersions = () => {
     if (busy) return;
@@ -407,6 +421,18 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       .catch(() => {
         if (alive.current) setMessage('Could not ask the PC');
       });
+  };
+
+  /** With a translation here (the machine's, or out of date) this asks the PC to do it over. */
+  const askAgain = () => {
+    if (!current) {
+      ask();
+      return;
+    }
+    Alert.alert('Ask the PC again?', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Ask', onPress: ask },
+    ]);
   };
 
   const cancel = () => {
@@ -604,9 +630,9 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       />
       {current ? <FilledButton label="Remove" variant="outline" disabled={busy !== null} onPress={remove} /> : null}
       {request ? (
-        <PcRequest request={request} onRetry={ask} onCancel={cancel} />
+        <PcRequest request={request} onRetry={askAgain} onCancel={cancel} />
       ) : canLink && askable && !hints && current !== undefined && (!current || current.stale || !isHumanTranslation(current)) ? (
-        <FilledButton label="Translate on the PC" variant="outline" disabled={busy !== null} onPress={ask} />
+        <FilledButton label="Translate on the PC" variant="outline" disabled={busy !== null} onPress={askAgain} />
       ) : null}
       <FilledButton label="Open a PC file" variant="outline" disabled={busy !== null} onPress={openPcFile} />
       {hints ? <FilledButton label="Remove PC English" variant="outline" disabled={busy !== null} onPress={removePc} /> : null}

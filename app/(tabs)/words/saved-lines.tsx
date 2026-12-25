@@ -10,6 +10,7 @@ import { SearchField } from '@/components/SearchField';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getSavedLines, getSavedLineWords } from '@/services/db';
 import { listExplainedKeys } from '@/services/db/explanations';
@@ -44,6 +45,7 @@ const SEARCH_FROM = 9;
  */
 export default function SavedLinesScreen() {
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -164,7 +166,7 @@ export default function SavedLinesScreen() {
     <InfoButton
       title="Saved lines"
       text={[
-        'Lines come from Reels on this phone and from Onigi Reader on your PC.',
+        'Lines you like or explain in Reels and the gap game, and lines from Onigi Reader on your PC.',
         'Long-press a line to delete it. ✦ marks a line with an explanation.',
       ]}
     />
@@ -196,7 +198,7 @@ export default function SavedLinesScreen() {
             line={entry.line}
             words={words}
             explained={isExplained(entry)}
-            onPress={() => router.push({ pathname: '/words/saved-line/[key]', params: { key: entry.line.key } })}
+            onPress={() => router.push(routes.savedLine(entry.line.key))}
             onLongPress={() => confirmDeleteSavedLine(entry.records, words, load)}
           />
         );

@@ -18,9 +18,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { useReducedMotion } from '@/components/Motion';
+import { useLineLike } from '@/components/songs/useLineLike';
 import { YouTubePlayer, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { setReelsFurigana, setReelsTranslation, setSongSaveTo } from '@/services/db/deviceState';
-import { getSongLineKey, removeSongLine, saveSongLine, songListName, type SongWordReceipt } from '@/services/db/songs';
+import { songListName, type SongWordReceipt } from '@/services/db/songs';
 import { addMyWords, removalForgetsCard, removeMyWord } from '@/services/db/myWords';
 import { markWordKnown, restoreWordMark } from '@/services/db/wordStates';
 import { loadStarter } from '@/services/songStarter';
@@ -183,10 +184,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const [flights, setFlights] = useState<Flight[]>([]);
   const [wordsBump, setWordsBump] = useState(0);
   const [savedAll, setSavedAll] = useState<ReadonlyMap<FeedCard, SongWordReceipt[]>>(() => new Map());
-  /** Whether the line of the open Breakdown is saved on its own: its key, or null. */
-  const [savedLine, setSavedLine] = useState<{ card: FeedCard; key: string | null } | null>(null);
-  const savingLine = useRef(false);
-
   // The same, for code that runs after an await or a timer
   const pickedNow = useRef(picked);
   useEffect(() => {
@@ -306,51 +303,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     if (await saveWithToast([wordId], label)) cues.done('save');
   };
 
-  const readSavedLine = (card: FeedCard, songId: number) => {
-    setSavedLine(null);
-    void (async () => getSongLineKey(songId, card.line.text))()
-      .catch(() => null)
-      .then((key) => {
-        if (alive.current) setSavedLine({ card, key });
-      });
-  };
-
-  const takeBackLine = async (card: FeedCard, key: string) => {
-    try {
-      await removeSongLine(key);
-    } catch {
-      showToast('Could not remove');
-      return;
-    }
-    setSavedLine({ card, key: null });
-    showToast('Taken back');
-  };
-
-  /** Save line in the Breakdown; again takes it back. */
-  const toggleSavedLine = async () => {
-    const i = feed.indexNow();
-    const card = feed.cardAt(i);
-    const song = feed.songOf(i);
-    if (!card || !song || savedLine?.card !== card || savingLine.current) return;
-    savingLine.current = true;
-    try {
-      if (savedLine.key) {
-        void Haptics.selectionAsync().catch(() => undefined);
-        await takeBackLine(card, savedLine.key);
-        return;
-      }
-      const { startMs, endMs } = video.savedSpan(i);
-      const { key, created } = await saveSongLine({ songId: song.songId, lineText: card.line.text, startMs, endMs });
-      setSavedLine({ card, key });
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-      showToast('Line saved', created ? () => void takeBackLine(card, key) : undefined);
-    } catch {
-      showToast('Could not save');
-    } finally {
-      savingLine.current = false;
-    }
-  };
-
   const nextActions: Actions = {
     clipEnded: async () => {
       const card = feed.cardAt(feed.indexNow());
@@ -468,10 +420,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     breakdown: () => {
       closeWord();
       cues.done('breakdown');
-      const i = feed.indexNow();
-      const card = feed.cardAt(i);
-      const song = feed.songOf(i);
-      if (card && song) readSavedLine(card, song.songId);
       setSheet('breakdown');
     },
     replay: () => {
@@ -671,6 +619,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const currentSaved = current ? savedAll.get(current) : undefined;
   const savedAllNow = !!currentSaved && currentSaved.every((r) => knowledgeOf(knowledge, r.wordId) === 'learning');
   const currentTiming = currentSong ? timing.shown(currentSong) : null;
+  // A question not answered yet has no heart.
+  const like = useLineLike(current && currentSong && currentOpen ? { songId: currentSong.songId, text: current.line.text, span: () => video.savedSpan(index) } : null, showToast);
   /** What a card may show of its line in English: nothing on a question not answered yet, and no ✦ on a quiz or Remember card. */
   const englishOf = (card: FeedCard): CardEnglish | null => {
     const found = cardEnglish(card.line, english.get(card.slug), boot.hints.get(card.slug));
@@ -845,6 +795,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         hidden={!!picked?.open}
         bottomInset={insets.bottom}
         onBreakdown={() => actions.current?.breakdown()}
+        liked={like.liked}
+        onLike={like.toggle}
         hasTranslation={english.size > 0 || boot.hints.size > 0}
         translation={showEn}
         translationHere={currentEnglish !== null}
@@ -995,8 +947,9 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           // Only a human translation goes to the AI with the line.
           explainEnglish={currentEnglish?.by === 'human' ? currentEnglish.text : null}
           songName={currentSong ? songListName(currentSong) : null}
-          saved={savedLine?.card === current ? savedLine.key !== null : null}
-          onToggleSaved={() => void toggleSavedLine()}
+          liked={like.liked}
+          onLike={like.toggle}
+          onExplained={like.keep}
           overlay={toastBar}
         />
       ) : null}

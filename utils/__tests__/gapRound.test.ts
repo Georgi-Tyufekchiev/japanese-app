@@ -13,6 +13,7 @@ import {
   finishWait,
   modeOf,
   nextLine,
+  pastLines,
   replay,
   replayDone,
   resumePlay,
@@ -742,4 +743,32 @@ test("a doubtful word is no gap of a round, so neither a word of the end's revie
   const round = startRound(unsure, () => 'new', base({ level: 'all', hasVideo: false })).state;
   expect(Object.values(round.lines).flatMap((l) => l.gaps).length).toBeGreaterThan(0);
   for (const [li, l] of Object.entries(round.lines)) for (const g of l.gaps) expect(unsure.lines[Number(li)].pieces[g.pi].uncertain).toBeUndefined();
+});
+
+describe('the lines to look back at', () => {
+  it('never holds a line that is not answered, nor one that reads the same', () => {
+    const d = new Driver(startRound(song, knowing({}), base({ hasVideo: false })).state);
+    expect(pastLines({ ...d.state, cur: -1 })).toEqual([]);
+    const first = d.state.cur;
+    // The line in play has its gap open: it is left out.
+    expect(pastLines(d.state)).not.toContain(first);
+    d.apply(answer(d.state, pick(d.state, true), d.now));
+    expect(pastLines(d.state)).toContain(first);
+    d.apply(nextLine(d.state));
+    const cur = d.state.cur;
+    expect(pastLines(d.state)).toContain(first);
+    expect(pastLines(d.state)).not.toContain(cur);
+    // The same words as the open line, earlier in the song (a chorus).
+    const lines = d.state.song.lines.map((l) => (l.i === first ? { ...d.state.song.lines[cur], i: first } : l));
+    expect(pastLines({ ...d.state, song: { ...d.state.song, lines } })).not.toContain(first);
+  });
+
+  it('leaves out lines without Japanese, and lines passed without being answered', () => {
+    const lines = [line(0, 1000, [other('unknown', 'la la')]), ...song.lines.slice(1).map((l) => ({ ...l }))];
+    const s = startRound({ ...song, lines }, knowing({}), base({ hasVideo: false })).state;
+    const last = s.order[s.order.length - 1];
+    const past = pastLines({ ...s, cur: last });
+    expect(past).not.toContain(0);
+    for (const li of s.order) expect(past).not.toContain(li);
+  });
 });

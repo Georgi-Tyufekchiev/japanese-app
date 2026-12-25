@@ -95,7 +95,8 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
   };
   const endRangeLater = (token: number, ms: number) =>
     later(() => {
-      if (range.current && range.current.token === token) endRange();
+      // a clip held in the middle is not over: `release` times it again
+      if (range.current && range.current.token === token && !heldBefore.current) endRange();
     }, ms);
 
   const execute = (command: PlayerCommand) => {
@@ -161,7 +162,7 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
     if (r) {
       if (!r.armed) {
         if (lyric < r.toMs - RANGE_ARM_MS) range.current = { ...r, armed: true };
-      } else if (lyric >= r.toMs) {
+      } else if (lyric >= r.toMs && !heldBefore.current) {
         endRange();
         return null;
       } else if (r.toMs - lyric <= RANGE_TIMER_WINDOW_MS) {
@@ -230,7 +231,15 @@ export function useRoundVideo({ player, roundNow, song, hasVideo, paused, later,
     const clip = pendingRange.current;
     pendingRange.current = null;
     if (clip) execute(clip);
-    else if (expectsPlaying(roundNow.current)) player.current?.play();
+    else {
+      const r = range.current;
+      if (r) {
+        rangeToken.current += 1;
+        range.current = { ...r, token: rangeToken.current };
+        endRangeLater(rangeToken.current, Math.max(0, r.toMs - lyricAt(live.current.offset, time.current.videoMs)) + RANGE_SLACK_MS);
+      }
+      if (expectsPlaying(roundNow.current)) player.current?.play();
+    }
   };
 
   /** The gaps are over: no replay clip is left to end. */

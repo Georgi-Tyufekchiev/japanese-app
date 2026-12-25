@@ -283,11 +283,17 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Reels → a line's Breakdown → Explain: particles with their reasons, ✦ and the model's name. AI help → This month went up a little. The same line in
       flight mode, after closing the app: still there. A line without one in flight mode: "Can’t reach …", and This month did not change.
 - [ ] The answers themselves: are the reasons right and clear for lines you know? Is a line whose sentence runs over
-      from the line before understood? With both keys the button says Explain · ChatGPT, then Ask again · Claude: is the second better on difficult lines?
+      from the line before understood? ⋯ → Ask again names the model it goes to: is Claude better on difficult lines?
 - [ ] **The limit**: set $1.00, choose Claude Opus for Prepare songs, pick many songs, Prepare: it stops at the limit by itself and says so, and Explain refuses too.
 - [ ] **Prepare songs**: pick 2, Prepare: the question says the most it can cost. Stop, Continue: it asks again with a new amount; close and open the app: it waits for Continue.
-- [ ] Ask ChatGPT, Claude: the question is there. Does the app or the site open?
-- [ ] Breakdown → Save line: it is in Words → Saved lines under its song, with its English and explanation; Undo takes it back.
+- [ ] ⋯ → Open ChatGPT, Open Claude: the question is there. Does the app or the site open?
+- [ ] **Breakdown**: ✦ Why opens the reason under its phrase, one at a time, and each reason is at the right phrase, also when a particle comes twice. The sheet is
+      about one screen long. The six buttons at the side fit, also over a line with a cover.
+- [ ] **Like** in Reels and the gap game: the heart fills, the line is in Saved lines (Songs → Reels or Words) with its English; again, or Undo, takes it back.
+      Explaining a line puts it there too, under Explained. Its page: Open in Reels plays that moment; light and dark both look right.
+- [ ] **Gap game → Pause**: the newest answered line, ‹ › through the earlier ones, never one not answered yet. Resume goes on at the same place: after an answer, while
+      the word card shows, in the middle of a Replay, and after the phone was locked meanwhile.
+- [ ] A song with a translation → Find, another version, a pasted text: each asks before it replaces the one there.
 - [ ] **Saved lines**: sections fold, the newest is open; search (also by English, in sections never opened) and Explained find the right lines; a big library scrolls well; at 320 wide and large text nothing is cut.
 - [ ] Empty library shows Add a song. When starter albums exist, Add albums opens the picker and cancel returns to the empty state.
 - [ ] On a fresh profile each cue stops on completion or after three displays and leaves the line tappable. Also run the [returning profile and cue checks](reels-phone-plan.md).

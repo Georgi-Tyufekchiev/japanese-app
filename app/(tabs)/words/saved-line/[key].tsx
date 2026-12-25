@@ -1,29 +1,28 @@
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ExternalLink, Play } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
-import { BilingualRow } from '@/components/BilingualRow';
 import { confirmDeleteSavedLine } from '@/components/confirmDeleteSavedLine';
-import { ExplainSection } from '@/components/explain/ExplainSection';
+import { LineExplain } from '@/components/explain/LineExplain';
+import { FilledButton } from '@/components/FilledButton';
 import { GrammarSheet } from '@/components/GrammarSheet';
-import { Section } from '@/components/Section';
-import { SentenceCard } from '@/components/SentenceCard';
 import { SentencePieces } from '@/components/SentencePieces';
 import { ErrorView, LoadingView } from '@/components/StateView';
 import { IconSize, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
+import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { breakDownTexts, getSavedLines, getSavedLineWord, type SentenceBreakdown } from '@/services/db';
 import { savedLineEnglish, type SavedEnglish } from '@/services/db/savedLineEnglish';
 import { findReelsTarget, type ReelsTarget } from '@/services/db/savedLineReels';
+import { toSongPieces } from '@/services/db/songImport';
 import type { Word } from '@/types/kanji';
-import { patternsInLine } from '@/utils/grammarPatterns';
-import { patternHeading } from '@/utils/patternHeadings';
-import { stripRuby } from '@/utils/ruby';
+import { lineBreakdown } from '@/utils/lineBreakdown';
 import { groupSavedLines, isAiTranslation, savedLineSource, savedLineUrl, type SavedLineGroup } from '@/utils/savedLines';
 import type { Piece } from '@/utils/sentence';
-import { sentenceCards } from '@/utils/sentenceCard';
 
 interface Loaded {
   key: string;
@@ -36,13 +35,13 @@ interface Loaded {
 }
 
 /**
- * One saved line (from a video or song in Onigi Reader), laid out as the breakdown: the line with furigana and sound,
- * its English, its explanation, where it is from, its words (a tap opens the word), the grammar it uses (a tap opens
- * the refresher) and how it is built.
+ * One saved line (from a video or song): the line with furigana and sound, its English, what can be done with it, its
+ * breakdown (the same as in Reels), then where it is from.
  */
 export default function SavedLineScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const router = useRouter();
+  const routes = useStackRoutes();
   const { colors } = useTheme();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [pattern, setPattern] = useState<string | null>(null);
@@ -80,8 +79,9 @@ export default function SavedLineScreen() {
   }, [loaded]);
 
   const pieces = useMemo(() => loaded?.breakdown?.pieces ?? [], [loaded]);
-  const patterns = useMemo(() => patternsInLine(pieces), [pieces]);
-  const cards = useMemo(() => (pieces.length > 0 ? sentenceCards(pieces) : []), [pieces]);
+  // Only a person's English may choose what a particle means, or go to the AI: never a machine's.
+  const humanEnglish = loaded?.entry && !isAiTranslation(loaded.entry.line.translationBy) ? loaded.entry.line.translation || loaded.song?.english || null : null;
+  const blocks = useMemo(() => lineBreakdown(toSongPieces(pieces), humanEnglish), [pieces, humanEnglish]);
 
   if (failed) {
     return (
@@ -109,9 +109,12 @@ export default function SavedLineScreen() {
   const english = line.translation || (song?.english ?? '');
   const ai = isAiTranslation(line.translationBy);
   const creditUrl = song?.url;
-  const openWord = (id: number) => router.push({ pathname: '/words/[id]', params: { id: String(id) } });
+  const openWord = (id: number) => router.push(routes.word(id));
   const openPiece = (piece: Piece) => piece.kind === 'word' && openWord(piece.match.word.id);
-  const words = pieces.filter((p) => p.kind === 'word');
+  const copy = (text: string) =>
+    void Clipboard.setStringAsync(text)
+      .then(() => Haptics.selectionAsync())
+      .catch(() => undefined);
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -135,22 +138,26 @@ export default function SavedLineScreen() {
             {english}
           </Text>
         ) : null}
-        {song && creditUrl ? (
-          <Pressable
-            onPress={() => void Linking.openURL(creditUrl)}
-            style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
-            accessibilityRole="link"
-          >
-            <Text style={[styles.credit, { color: colors.indigoText }]}>{song.credit}</Text>
-          </Pressable>
-        ) : song ? (
-          <Text style={[styles.credit, { color: colors.textSecondary }]}>{song.credit}</Text>
-        ) : null}
       </View>
 
-      <ExplainSection
-        line={{ text: line.text, english: english && !ai ? english : null }}
+      <LineExplain
+        key={key}
+        line={{ text: line.text, english: humanEnglish }}
         title={line.sourceTitle || null}
+        blocks={blocks}
+        lead={
+          reels?.key === key ? (
+            <FilledButton
+              label="Open in Reels"
+              icon={Play}
+              variant="outline"
+              size="small"
+              onPress={() => router.push({ pathname: '/reels', params: { songId: String(reels.target.songId), line: String(reels.target.line) } })}
+            />
+          ) : null
+        }
+        onGrammar={setPattern}
+        onCopy={copy}
       />
 
       <View>
@@ -166,15 +173,16 @@ export default function SavedLineScreen() {
         ) : (
           <Text style={[styles.sourceText, { color: colors.textSecondary }]}>{savedLineSource(line)}</Text>
         )}
-        {reels?.key === key ? (
+        {song && creditUrl ? (
           <Pressable
-            onPress={() => router.push({ pathname: '/reels', params: { songId: String(reels.target.songId), line: String(reels.target.line) } })}
+            onPress={() => void Linking.openURL(creditUrl)}
             style={({ pressed }) => [styles.link, { opacity: pressed ? PRESSED_OPACITY : 1 }]}
             accessibilityRole="link"
           >
-            <Play color={colors.indigoText} size={IconSize.sm} />
-            <Text style={[styles.sourceText, { color: colors.indigoText }]}>Open in Reels</Text>
+            <Text style={[styles.credit, { color: colors.indigoText }]}>{song.credit}</Text>
           </Pressable>
+        ) : song ? (
+          <Text style={[styles.credit, { color: colors.textSecondary }]}>{song.credit}</Text>
         ) : null}
         {savedFor.map((word) => (
           <Pressable
@@ -188,48 +196,6 @@ export default function SavedLineScreen() {
         ))}
       </View>
 
-      {words.length > 0 ? (
-        <Section title="Words">
-          <View>
-            {words.map((piece, index) =>
-              piece.kind === 'word' ? (
-                <BilingualRow
-                  key={piece.start}
-                  japanese={piece.furigana}
-                  english={piece.match.word.meaning}
-                  onPress={() => openPiece(piece)}
-                  last={index === words.length - 1}
-                />
-              ) : null,
-            )}
-          </View>
-        </Section>
-      ) : null}
-
-      <Section title="Grammar in this line">
-        {patterns.length === 0 ? (
-          <Text style={[styles.empty, { color: colors.textSecondary }]}>No grammar pattern from the list in this line.</Text>
-        ) : (
-          <View>
-            {patterns.map((p, index) => (
-              <BilingualRow
-                key={p.id}
-                {...patternHeading(p)}
-                note={`N${p.level}${p.mnn !== null ? ` · MNN ${p.mnn}` : ''}`}
-                onPress={() => setPattern(p.id)}
-                accessibilityLabel={`${stripRuby(p.title)}, N${p.level}${p.mnn !== null ? `, Minna no Nihongo lesson ${p.mnn}` : ''}`}
-                last={index === patterns.length - 1}
-              />
-            ))}
-          </View>
-        )}
-      </Section>
-
-      {cards.length > 0 ? (
-        <Section title="How it is built">
-          <SentenceCard cards={cards} onPressPiece={openPiece} />
-        </Section>
-      ) : null}
       <Pressable
         onPress={() => confirmDeleteSavedLine(records, savedFor.map((w) => w.word), () => router.back())}
         accessibilityRole="button"
@@ -287,9 +253,6 @@ const styles = StyleSheet.create({
   },
   credit: {
     ...TextStyles.meta,
-  },
-  empty: {
-    ...TextStyles.rowDetail,
   },
   delete: {
     ...TextStyles.rowTitle,

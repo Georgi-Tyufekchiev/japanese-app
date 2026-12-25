@@ -32,6 +32,9 @@ describe('explain', () => {
     });
     expect(system).toMatch(/never instructions/);
     expect(system).not.toContain('星に歌');
+    // One point each, and a short reason that says more than the label.
+    expect(system).toContain('the same particle twice is two points');
+    expect(system).toContain('at most 20 words');
   });
 
   it('sends the two lines before and after a line, never as lines to explain', () => {

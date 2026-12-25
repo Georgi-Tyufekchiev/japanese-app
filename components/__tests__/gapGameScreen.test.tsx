@@ -9,6 +9,25 @@ import { mixTypes, type GapType } from '@/utils/gapGame';
 import type { FeedLine, SongPiece, WordKnowledge } from '@/utils/reelsFeed';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }), useSegments: () => [] }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
+jest.mock('expo-haptics', () => ({
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
+}));
+jest.mock('@/utils/speech', () => ({ speakAutomatically: jest.fn(), speakJapanese: jest.fn(() => Promise.resolve()), stopSpeaking: jest.fn(() => Promise.resolve()), isSpeaking: jest.fn(() => Promise.resolve(false)), speakableReading: (s: string) => s }));
+jest.mock('@/services/db/grammarSettings', () => ({ getGrammarSettings: jest.fn(async () => ({ lesson: 10, view: 'level', lessonLists: {} })) }));
+jest.mock('@/services/db/explanations', () => ({ getExplanation: jest.fn(async () => null) }));
+jest.mock('@/services/explain', () => ({
+  explainLine: jest.fn(async () => 'no-key'),
+  withContext: async (line: object) => line,
+  loadExplain: jest.fn(async () => undefined),
+  problemText: () => 'Problem.',
+  useExplain: (pick: (state: object) => unknown) => pick({ version: 0, settings: { models: { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' } }, keys: {}, busy: new Set() }),
+}));
 jest.mock('@/services/sfx', () => ({
   prepareSfx: jest.fn(),
   releaseSfx: jest.fn(),
@@ -28,6 +47,10 @@ jest.mock('@/services/db/songs', () => ({
   undoSongWord: jest.fn(),
   setSongOffset: jest.fn(),
   setSongOffsetMarks: jest.fn(),
+  getSongLineKey: jest.fn(),
+  saveSongLine: jest.fn(),
+  removeSongLine: jest.fn(),
+  songListName: (song: { artist: string; title: string }) => `${song.artist} · ${song.title}`,
 }));
 jest.mock('@/services/db/practiceLog', () => ({ recordSongAnswer: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
@@ -53,7 +76,7 @@ jest.mock('@/services/db/deviceState', () => ({
 
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
 const songsDb = jest.requireMock('@/services/db/songs') as Record<
-  'listSongs' | 'getBests' | 'recordBest' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'setSongOffsetMarks',
+  'listSongs' | 'getBests' | 'recordBest' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'setSongOffsetMarks' | 'getSongLineKey' | 'saveSongLine' | 'removeSongLine',
   jest.Mock
 >;
 const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
@@ -156,7 +179,10 @@ beforeEach(() => {
   now = 1_000_000;
   jest.spyOn(Date, 'now').mockImplementation(() => now);
   injectJavaScript.mockClear();
-  Object.values(songsDb).forEach((m) => m.mockReset());
+  Object.values(songsDb).forEach((m) => (m as Partial<jest.Mock>).mockReset?.());
+  songsDb.getSongLineKey.mockResolvedValue(null);
+  songsDb.saveSongLine.mockImplementation(async (save: { lineText: string }) => ({ key: `line:${save.lineText}`, created: true }));
+  songsDb.removeSongLine.mockResolvedValue(undefined);
   Object.values(deviceState).forEach((m) => m.mockReset());
   Object.values(sfx).forEach((m) => m.mockClear());
   songsDb.listSongs.mockResolvedValue([{ id: 1 }, { id: 2 }]);
@@ -581,10 +607,10 @@ describe('Gap game with a video', () => {
     injectJavaScript.mockClear();
     now += 1000;
     await wait(1400);
-    expect(calls()).toContain('window.kp&&window.kp.seek(9.4);true;');
-    expect(calls().some((js) => js.includes('kp.play()'))).toBe(false);
+    // the round itself waits: nothing is sought or played while held
+    expect(calls().some((js) => js.includes('seek(') || js.includes('kp.play()'))).toBe(false);
     await press(root, 'Resume');
-    expect(calls()).toContain('window.kp&&window.kp.play();true;');
+    expect(calls()).toEqual(expect.arrayContaining(['window.kp&&window.kp.seek(9.4);true;', 'window.kp&&window.kp.play();true;']));
   }, 15_000);
 
   it('Settings hold the video; Timing moves the lyrics and stores the offset; closing goes on', async () => {
@@ -664,6 +690,113 @@ describe('Gap game with a video', () => {
     await message({ t: 'time', ms: 16_000 });
     expect(calls().some((js) => js.includes('kp.pause()'))).toBe(false);
   }, 15_000);
+});
+
+describe('Gap game Like and Pause', () => {
+  const textRound = async () => {
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    return root;
+  };
+
+  it('Like keeps the line in play, with Undo, and takes it back', async () => {
+    const root = await textRound();
+    await press(root, 'Like line');
+    await wait(20);
+    expect(songsDb.saveSongLine).toHaveBeenCalledWith(expect.objectContaining({ songId: 1, lineText: lines[0].text }));
+    expect(texts(root)).toContain('Added to Saved lines');
+    expect(find(root, 'Liked, tap to take back')).toHaveLength(1);
+    await press(root, 'Undo');
+    await wait(20);
+    expect(songsDb.removeSongLine).toHaveBeenCalledWith(`line:${lines[0].text}`);
+    expect(find(root, 'Like line')).toHaveLength(1);
+  });
+
+  it('with nothing answered yet Pause only holds the round', async () => {
+    const root = await textRound();
+    await press(root, 'Pause');
+    expect(texts(root)).toContain('Paused');
+    expect(find(root, 'Past lines')).toHaveLength(0);
+    expect(find(root, 'Previous line')).toHaveLength(0);
+    await press(root, 'Resume');
+    expect(texts(root)).not.toContain('Paused');
+  });
+
+  it('Pause shows the lines answered, never the one still asked, and Resume leaves the round as it was', async () => {
+    const root = await textRound();
+    await press(root, 'あおぞら');
+    now += 1000;
+    await wait(420);
+    await press(root, 'Next line'); // the second line's gap is open now
+    await press(root, 'Pause');
+    await wait(40);
+    expect(texts(root)).toContain('1 of 1');
+    expect(texts(root)).toContain(lines[0].text);
+    expect(texts(root)).not.toContain(lines[1].text);
+    await press(root, 'Resume');
+    await wait(260);
+    expect(texts(root)).not.toContain('1 of 1');
+    expect(rightOf(root)).toBe(1);
+    expect(find(root, 'Skip line')).toHaveLength(1);
+  });
+
+  it('an answered line stays held behind Pause: the round goes on only at Resume', async () => {
+    const { root, message, calls } = await videoRound();
+    await message({ t: 'time', ms: 10_500 });
+    await message({ t: 'time', ms: 16_000 });
+    await press(root, 'あおぞら');
+    await press(root, 'Pause');
+    await wait(40);
+    expect(texts(root)).toContain('1 of 1');
+    injectJavaScript.mockClear();
+    now += 1000;
+    await wait(3000);
+    expect(calls().some((js) => js.includes('seek(') || js.includes('kp.play()'))).toBe(false);
+    await press(root, 'Resume');
+    await wait(260);
+    expect(calls()).toEqual(expect.arrayContaining(['window.kp&&window.kp.seek(9.4);true;', 'window.kp&&window.kp.play();true;']));
+  }, 15_000);
+
+  it('a replay paused in the middle is not ended by its timer, and plays on at Resume', async () => {
+    const { root, message, calls } = await videoRound();
+    await message({ t: 'time', ms: 10_500 });
+    await press(root, 'Replay line');
+    now += 1000;
+    await message({ t: 'time', ms: 11_000 });
+    await press(root, 'Pause'); // nothing answered yet: the cover
+    injectJavaScript.mockClear();
+    await wait(20_000);
+    expect(texts(root)).not.toContain('Your turn');
+    await press(root, 'Resume');
+    expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
+    expect(button(root, 'Replay line').props['aria-disabled'] ?? button(root, 'Replay line').props.accessibilityState?.disabled).toBeTruthy();
+    now += 6000;
+    await message({ t: 'time', ms: 16_000 });
+    expect(texts(root)).toContain('Your turn');
+  }, 15_000);
+
+  /** A running video round whose first line asks by reading. */
+  async function videoRound() {
+    now = 1_000_000;
+    for (;;) {
+      const [a, b] = mixTypes(3, now, ['read', 'listen']);
+      if (a === 'read' && b !== 'listen') break;
+      now += 1;
+    }
+    deviceState.getGapSong.mockResolvedValue(2);
+    const root = await mount();
+    await press(root, 'Play');
+    await wait(40);
+    const web = all(root, (n) => n.type === 'WebView')[0];
+    const message = (o: object) => act(async () => web.props.onMessage({ nativeEvent: { data: JSON.stringify(o) } }));
+    await act(async () => web.props.onLoadEnd());
+    await message({ t: 'ready' });
+    await wait(2600);
+    await message({ t: 'state', s: 1 });
+    const calls = () => injectJavaScript.mock.calls.map((c) => String(c[0]));
+    return { root, message, calls };
+  }
 });
 
 // ---- the review and the end ----
