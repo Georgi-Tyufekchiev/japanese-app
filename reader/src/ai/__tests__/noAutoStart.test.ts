@@ -58,6 +58,35 @@ describe('nothing asks the model without a click', () => {
     expect(text('src/ai/song/usePrepared.ts')).not.toContain('startPreparation');
   });
 
+  // The one exception the learner allows (25 December 2026): their tap on the phone, which reaches the PC as a `want`.
+  it('the only run without a click on the PC is for a song asked for on the phone', () => {
+    const runs = files.flatMap((f) => [...f.text.matchAll(/jobs\(\)\s*\.run\(/g)].map(() => f.name)).sort();
+    expect(runs).toEqual(['src/ai/song/background.ts', 'src/ai/song/phonePort.ts']);
+
+    // In the background: only past the `start` check of the port's message listener, on our offscreen document's port.
+    const port = text('src/ai/song/phonePort.ts');
+    const calls = [...port.matchAll(/(?<!function )translate\(/g)];
+    expect(calls).toHaveLength(1);
+    const before = port.slice(0, calls[0].index);
+    expect(before.lastIndexOf("message?.type !== 'start'")).toBeGreaterThan(before.lastIndexOf('port.onMessage.addListener'));
+    expect(before).toContain('!fromOffscreen(port.sender)');
+
+    // The port is opened only by the offscreen document's queue.
+    expect(using('SONG_PHONE_PORT')).toEqual(['entrypoints/offscreen/main.ts', 'src/ai/song/phoneMessages.ts', 'src/ai/song/phonePort.ts']);
+    expect(text('entrypoints/offscreen/main.ts')).toContain('createPhoneQueue({ connect: () => browser.runtime.connect({ name: SONG_PHONE_PORT }) })');
+    expect(using('createPhoneQueue(')).toEqual(['entrypoints/offscreen/main.ts', 'src/ai/song/phoneQueue.ts']);
+
+    // The queue holds only what a `want` gave it, and that comes only from the link's read of the phone's message.
+    const queue = text('src/ai/song/phoneQueue.ts');
+    expect([...queue.matchAll(/\bwanted = /g)]).toHaveLength(1);
+    expect(queue.indexOf('wanted = songs')).toBeGreaterThan(queue.indexOf('message({ songs }: SongsFromPhone)'));
+    expect(using('songs?.message(')).toEqual(['src/link/client.ts']);
+    expect(text('src/link/client.ts')).toContain('readFromPhone(message.songs)');
+
+    // Nothing at start-up, install or an alarm.
+    for (const wiring of [port, queue]) expect(wiring).not.toMatch(/onInstalled|onStartup|alarms/);
+  });
+
   it('a song’s phone file is made and saved only from a click', () => {
     expect(using('exportPrepared(')).toEqual(['src/ai/song/PrepareSong.tsx', 'src/ai/song/client.ts']);
     const view = text('src/ai/song/PrepareSong.tsx');

@@ -5,11 +5,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { InfoButton } from '@/components/InfoButton';
 import { ListRow } from '@/components/ListRow';
 import { Fonts, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { machineTranslationAvailability, type MachineAvailability } from '../../modules/kanji-translate/src';
 import { checkSongHints, deleteSongHints, getSongHints, importSongHints, type SongHints } from '@/services/db/songHints';
+import { canAskSong } from '@/services/db/songRequests';
 import { deleteSongTranslation, getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { BUSY_MESSAGE, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
 import {
@@ -21,9 +23,13 @@ import {
   type TranslationOptions,
   type TranslationResult,
 } from '@/services/songTranslation';
+import { canLink, useLinkStore } from '@/services/link';
 import { pickHintFile } from '@/services/songHintFile';
+import { askPc, cancelAsk, loadSongRequests, useSongRequests, type SongRequestView } from '@/services/songRequests';
 import { isHumanTranslation } from '@/utils/learningEvidence';
+import { LINK_PORT } from '@/utils/link';
 import { HintFileError, type HintFile, type HintFileProblem } from '@/utils/songHints';
+import { MAX_ASKED, type SongReason } from '@/utils/songWire';
 
 /** One line for a translation step that did not end in a translation: the cause, and what to do next. */
 export function translationErrorMessage(status: Exclude<TranslationResult['status'], 'ok'>): string {
@@ -70,6 +76,68 @@ const HINT_PROBLEM: Record<HintFileProblem | 'no-fit' | 'no-song', string> = {
   'no-song': 'Song not found',
 };
 
+const BLOCKED: Partial<Record<SongReason, string>> = {
+  off: 'Turn on the AI in Onigi Reader',
+  ollama: 'Open Ollama on the PC',
+  setup: 'Set up the AI in Onigi Reader',
+  model: 'The PC has no AI model yet',
+  offline: 'The PC is offline',
+};
+
+const FAILED: Partial<Record<SongReason, string>> = {
+  lyrics: 'The PC has other lyrics for this song',
+  'no-english': 'The AI gave no usable English',
+  stopped: 'Stopped on the PC',
+  storage: 'The PC’s storage is full',
+};
+
+/** Where an asked song stands, without the line count. */
+function requestStatus({ state, reason }: SongRequestView): string {
+  if (state === 'queued') return 'Next on the PC';
+  if (state === 'running') return 'Translating on the PC';
+  if (state === 'blocked') return (reason && BLOCKED[reason]) || 'Waiting for the PC';
+  if (state === 'failed') return (reason && FAILED[reason]) || 'The PC couldn’t translate it';
+  return 'Waiting for the PC';
+}
+
+/** In place of "Translate on the PC" while asked. */
+function PcRequest({ request, onRetry, onCancel }: { request: SongRequestView; onRetry: () => void; onCancel: () => void }) {
+  const { colors } = useTheme();
+  const address = useLinkStore((s) => s.addresses[0]);
+  const problem = request.state === 'blocked' || request.state === 'failed';
+  const color = problem ? colors.amberText : colors.textSecondary;
+  return (
+    <>
+      {/* 44 high, so the ?'s target stays off Cancel. */}
+      <View style={[styles.finding, styles.request]}>
+        {request.state === 'queued' || request.state === 'running' ? <ActivityIndicator color={colors.indigo} accessibilityLabel="Translating" /> : null}
+        <View style={styles.status}>
+          {/* The count is outside the live region: only a change of state is read out, not every line. */}
+          <Text accessibilityLiveRegion="polite" style={[styles.statusText, { color }]}>
+            {requestStatus(request)}
+          </Text>
+          {request.state === 'running' && request.total > 0 ? (
+            <Text style={[styles.statusText, { color }]}>
+              · {request.done} / {request.total}
+            </Text>
+          ) : null}
+        </View>
+        {request.state === 'waiting' ? (
+          <InfoButton
+            title="Translate on the PC"
+            text={[
+              'On the PC, open Chrome and Ollama, on the same Wi-Fi. Keep KanjiApp open.',
+              `Once, in Onigi Reader: Study → Data → Link with KanjiApp, and type ${address ? `${address}:${LINK_PORT}` : 'the address from Settings → Sync & backups'}.`,
+            ]}
+          />
+        ) : null}
+      </View>
+      {request.state === 'failed' ? <FilledButton label="Try again" variant="outline" onPress={onRetry} /> : null}
+      <FilledButton label="Cancel" variant="outline" onPress={onCancel} />
+    </>
+  );
+}
+
 /** "Onigi Reader ✦ · 29 lines": the PC's AI English. */
 function PcSummary({ count }: { count: number }) {
   const { colors } = useTheme();
@@ -89,13 +157,18 @@ interface PanelProps {
   onChanged: () => void;
 }
 
-/** The Translation sheet's body (docs/songs.md 14): the song's translation, and Find, Other versions, Paste, a PC file, Remove. */
+/** The Translation sheet's body (docs/songs.md 14): the song's translation, and Find, Other versions, Paste, the PC, Remove. */
 export function TranslationPanel({ songId, onChanged }: PanelProps) {
   const { colors } = useTheme();
   const [current, setCurrent] = useState<SongTranslation | null | undefined>(undefined);
   const [hints, setHints] = useState<SongHints | null>(null);
   /** A PC file that fits the song, shown before it is added. */
   const [pcFile, setPcFile] = useState<{ file: HintFile; lines: number } | null>(null);
+  /** Whether the song has lyrics the PC could translate. */
+  const [askable, setAskable] = useState(false);
+  const request = useSongRequests((s) => s.songs.get(songId));
+  const version = useSongRequests((s) => s.version);
+  const seen = useRef(version);
   const [view, setView] = useState<Pane>('main');
   const [busy, setBusy] = useState<Busy>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -131,28 +204,39 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       Promise.all([
         getSongTranslation(songId, { includeStale: true }).catch(() => null),
         getSongHints(songId).catch(() => null),
+        canAskSong(songId).catch(() => false),
       ]),
     [songId],
   );
   const reload = useCallback(async () => {
-    const [row, pc] = await read();
+    const [row, pc, lyrics] = await read();
     if (!alive.current) return;
+    setAskable(lyrics);
     setHints(pc);
     setCurrent(row);
   }, [read]);
   useEffect(() => {
     let active = true;
-    void read().then(([row, pc]) => {
+    void read().then(([row, pc, lyrics]) => {
       if (!active) return;
+      setAskable(lyrics);
       setHints(pc);
       setCurrent(row);
     });
     return () => {
       active = false;
     };
-  }, [read]);
+    // `version`: the PC's English came in while the sheet was open.
+  }, [read, version]);
+  useEffect(() => {
+    if (version === seen.current) return;
+    seen.current = version;
+    if (useSongRequests.getState().arrived === songId) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  }, [version, songId]);
 
   const finish = async (result: TranslationResult) => {
+    // A human translation: the PC need not make one.
+    if (result.status === 'ok') void loadSongRequests().catch(() => undefined);
     if (!alive.current) return;
     setBusy(null);
     if (result.status === 'ok') {
@@ -259,6 +343,8 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         }
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setView('main');
+        // The English is here: nothing left to ask the PC for.
+        if (request) await cancelAsk(songId).catch(() => undefined);
         await reload();
         onChanged();
       })
@@ -288,6 +374,24 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: forgetPc },
     ]);
+  };
+
+  const ask = () => {
+    setMessage(null);
+    askPc(songId)
+      .then((result) => {
+        if (!alive.current || result === 'ok') return;
+        setMessage(result === 'full' ? `${MAX_ASKED} songs are already waiting` : 'No lyrics to translate');
+      })
+      .catch(() => {
+        if (alive.current) setMessage('Could not ask the PC');
+      });
+  };
+
+  const cancel = () => {
+    cancelAsk(songId).catch(() => {
+      if (alive.current) setMessage('Could not cancel it');
+    });
   };
 
   const paste = async (into: (value: string) => void = setText) => {
@@ -478,6 +582,11 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         }}
       />
       {current ? <FilledButton label="Remove" variant="outline" disabled={busy !== null} onPress={remove} /> : null}
+      {request ? (
+        <PcRequest request={request} onRetry={ask} onCancel={cancel} />
+      ) : canLink && askable && !hints && current !== undefined && (!current || current.stale || !isHumanTranslation(current)) ? (
+        <FilledButton label="Translate on the PC" variant="outline" disabled={busy !== null} onPress={ask} />
+      ) : null}
       <FilledButton label="Open a PC file" variant="outline" disabled={busy !== null} onPress={openPcFile} />
       {hints ? <FilledButton label="Remove PC English" variant="outline" disabled={busy !== null} onPress={removePc} /> : null}
     </ScrollView>
@@ -507,6 +616,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+  },
+  request: {
+    minHeight: 44,
+  },
+  status: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: Spacing.xs,
+  },
+  statusText: {
+    ...TextStyles.rowDetail,
+    flexShrink: 1,
+    fontVariant: ['tabular-nums'],
   },
   input: {
     minHeight: 140,

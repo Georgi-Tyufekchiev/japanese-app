@@ -15,6 +15,7 @@ const ALLOWED = [
   'services/db/lineStamps.ts',
   'services/db/songPatternLines.ts',
   'services/db/songs.ts',
+  'services/songRequests.ts',
 ];
 const NEVER = /gaps|dailyLines|savedLine|songGlosses|backup|sync|widget/i;
 

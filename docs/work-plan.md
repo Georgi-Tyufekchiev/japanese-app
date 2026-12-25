@@ -302,7 +302,7 @@ In order. Each line names its model and effort.
 - **Offline Japanese, Batch C** — Done (25 December 2026). Onigi Reader prepares a song's missing English on this PC, with Stop and Resume, and keeps it (`batch-c-song-translation.md`). Checked in the learner's Chrome on two real songs. **Open:** the same song with Ollama closed.
 - **Offline Japanese, Batch D** — Built (25 December 2026). Save for phone on the PC, Open a PC file in a song's Translation sheet on the phone (`songs.md` 16). Tried on the phone with one song. **Open:** flight mode, a file for another song, Remove (`testing-checklist.md`).
 - **Add a song by YouTube link** — Built (25 December 2026) at the learner's request: the phone takes the same lyrics as the PC (`songs.md` 17). **Open:** the phone.
-- **Offline Japanese, Batch E** — Next, not started. The learner's own flow: ask from the phone, the PC translates, the phone shows progress, the model is freed (`local-japanese-quality.md`, "What the learner wants from E").
+- **Offline Japanese, Batch E** — Built (25 December 2026). Translate on the PC in a song's Translation sheet: the phone asks over the home link, the PC translates and frees the model, the phone shows how far it is (`songs.md` 18). **Open:** the phone with a real PC (testing-checklist).
 - **U3** — Choose one of the [four experiment plans](reels-roadmap.md) after phone feedback. Options cover bookmarks, song selection, listening-only sessions and speaking practice.
 
 ## 4. Not yet checked by hand

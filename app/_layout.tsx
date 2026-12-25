@@ -11,6 +11,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
 import { saveDailySafetyCopy } from '@/services/safetyCopies';
 import { initLink } from '@/services/link';
+import { loadSongRequests } from '@/services/songRequests';
 import { initSync } from '@/services/sync';
 import { refreshWidgets } from '@/services/widget';
 import { useCanvasStore } from '@/store/canvasStore';
@@ -92,6 +93,7 @@ export default function RootLayout() {
     void saveDailySafetyCopy();
     initSync();
     initLink();
+    void loadSongRequests().catch(() => undefined);
   }, []);
 
   // Leaving the app is when the Home and Lock Screen widgets become visible: bring them up to date. Back in front, the

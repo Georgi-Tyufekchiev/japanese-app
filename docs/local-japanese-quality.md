@@ -267,9 +267,12 @@ The PC queue can proceed independently of grading fixes. D and E can use synthet
 4. The phone shows where it is: Waiting for the PC, Translating 12 / 56, Ready, or why not (the PC is off, Ollama is closed, other lyrics), with Cancel. iOS stops an app in the background, so the PC goes on alone and the English arrives the next time KanjiApp is open.
 5. What arrives goes through `readHintFile` and `importSongHints` like a file. The file stays as the way without Wi-Fi.
 
+**E is built (25 December 2026)**: `songs.md` 18 says how. Not as in the plan above it: no feature flag (it runs only on the learner's tap), no
+chunks (a file is at most 512 KiB, one message) and nothing kept on the PC but Batch C's own store (the phone says its whole list again).
+
 **Claude handoff**
 
-C and D are built. D was tried on the phone (25 December 2026): a song added, its file opened, ✦ and the credit shown, a human translation found later shown instead. E is next, at the learner's word. The original A and B instruction follows for reference.
+C and D are built. D was tried on the phone (25 December 2026): a song added, its file opened, ✦ and the credit shown, a human translation found later shown instead. E is built and waits for its first try on the phone; F has not been started. The original A and B instruction follows for reference.
 
 > Start from the latest main. Read sections 1, 2, 7 and 8. Implement A then B in small independently tested changes. Use the supplied audit test as a reproducer. Fix the grading path before any model integration. Never label an item safe from model confidence, do not teach an ambiguous alternative as wrong, and report how much practice remains. Preserve source evidence, temporary failures, learning history and device-local data. Keep the PC experiment outside the production path until the gates are met.
 

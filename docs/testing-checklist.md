@@ -267,11 +267,16 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Reels → Settings → Questions off, on a question: it turns into its line and the clip goes on. Scroll about 40 cards: no question. On again: they come back.
 - [ ] **English from the PC** (songs.md 16): on the PC, Prepare song → Save for phone. On the phone, Songs → Library → the song's menu → Translation →
       Open a PC file: it says how many lines, and nothing changes before Add. In Reels the lines have ✦ English; a question, answered or not, never shows it. A song with a human translation keeps it.
+- [ ] The same in flight mode after closing the app: the English is still there. Remove PC English: the song is as before. The file of another
+      song says "This file is for other lyrics".
+- [ ] **Translate on the PC** (songs.md 18), with Chrome and Ollama open: a song without a translation → Translation → Translate on the PC. It
+      counts the lines, then the English is there by itself, and Ollama gives its memory back within seconds (Task Manager).
+- [ ] The same, but lock the phone half-way: the PC goes on (Study → Data shows the count), and the English comes when KanjiApp is opened again.
+- [ ] Cancel on the phone and Stop in Study → Data both end it and free the memory. With Ollama closed the phone says so, and goes on by itself
+      about a minute after it is opened.
 - [ ] **Add a song by link** (songs.md 17): paste a YouTube link in Add a song and Search. The right version is first, marked Best match; a tap adds
       it with its video. Try an official video, a "Topic" one and a link shared from the YouTube app.
 - [ ] A long phrase in a Breakdown breaks between words, never inside one (喜び), and を stays with its word.
-- [ ] The same in flight mode after closing the app: the English is still there. Remove PC English: the song is as before. The file of another
-      song says "This file is for other lyrics".
 - [ ] Empty library shows Add a song. When starter albums exist, Add albums opens the picker and cancel returns to the empty state.
 - [ ] On a fresh profile each cue stops on completion or after three displays and leaves the line tappable. Also run the [returning profile and cue checks](reels-phone-plan.md).
 - [ ] VoiceOver reads the rows of "Which word?" as a choice, with the meaning.

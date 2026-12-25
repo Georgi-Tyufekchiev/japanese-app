@@ -11,17 +11,20 @@ import {
   encodeLinkMessage,
   localCompat,
   parseLinkSnapshot,
+  takesSongs,
   type LinkMessage,
   type ReceivedLinkMessage,
 } from '@/services/db/syncCompat';
 import { applyIncoming, getSyncSettings, syncAfterSessions, updateSyncSettings } from '@/services/sync';
 import { decodeFrame, encodeFrame, isPrivateAddress, LINK_PORT } from '@/utils/link';
+import { readFromPc, type SongAsk, type SongsFromPc } from '@/utils/songWire';
 
 /**
  * The home Wi-Fi link with Onigi Reader on the PC (docs/pc-reader.md 5.4, 10.4). While the app is in front and the
  * link is on, the native module listens on `LINK_PORT`; the reader connects (a browser can't listen) from the
  * home network and sends its data as a `snapshot`. No pairing: it is the learner's own network. This side merges it like an iPad's sync
- * (`applyIncoming`: held during a review, a safety copy first) and sends the result back. Native code only moves
+ * (`applyIncoming`: held during a review, a safety copy first) and sends the result back. The same link carries the
+ * `songs` messages (services/songRequests.ts knows what is in them). Native code only moves
  * bytes; frames are UTF-8 JSON `LinkMessage`s (utils/link.ts, services/db/syncCompat.ts), as in the reader.
  */
 
@@ -73,8 +76,15 @@ export const useLinkStore = create<LinkState>()((set) => ({
 // Connections
 // ---------------------------------------------------------------------------
 
+interface Connection {
+  /** The reader said it takes `songs` messages: an older one closes the connection on them. */
+  takesSongs: boolean;
+  /** Its first sync has finished without error. */
+  synced: boolean;
+}
+
 /** Open connections from the reader, by the native module's id. */
-const connections = new Set<string>();
+const connections = new Map<string, Connection>();
 let listening = false;
 let listeners: { remove(): void }[] = [];
 /** Native events are handled one at a time, in order: a merge takes a moment. */
@@ -101,8 +111,50 @@ async function sendMessage(id: string, message: LinkMessage): Promise<void> {
 }
 
 function close(id: string): void {
+  const had = connections.get(id)?.takesSongs;
   connections.delete(id);
   native?.linkClose(id);
+  if (had && ![...connections.values()].some((c) => c.takesSongs)) songs?.lost();
+}
+
+// ---------------------------------------------------------------------------
+// Songs' English (services/songRequests.ts)
+// ---------------------------------------------------------------------------
+
+export interface LinkSongs {
+  /** Every song wanted now, in order. */
+  want: () => Promise<SongAsk[]>;
+  /** What the PC sent, already read. */
+  take: (message: SongsFromPc) => Promise<void>;
+  /** No connection to a reader that takes songs any more. */
+  lost: () => void;
+}
+
+let songs: LinkSongs | null = null;
+export function linkSongs(handler: LinkSongs): void {
+  songs = handler;
+}
+
+/** One `want` at a time, so an older list never arrives after a newer one. */
+let wants: Promise<void> = Promise.resolve();
+
+/**
+ * Tells every reader that takes songs, and has synced, what is wanted now. An empty list is said too: a cancel made while
+ * away must still stop the PC, and it only forgets a failed song once a list comes without it.
+ */
+export function sendWant(): Promise<void> {
+  wants = wants
+    .then(async () => {
+      const ready = () => [...connections].filter(([, c]) => c.takesSongs && c.synced).map(([id]) => id);
+      if (!songs || ready().length === 0) return;
+      const list = await songs.want();
+      for (const id of ready()) {
+        await sendMessage(id, { type: 'songs', device: deviceName(), compat: compat(), songs: { op: 'want', songs: list } });
+      }
+    })
+    // A song never costs the connection or the sync's status.
+    .catch(() => undefined);
+  return wants;
 }
 
 function onOpen(id: string, address: string): void {
@@ -111,7 +163,7 @@ function onOpen(id: string, address: string): void {
     native?.linkClose(id);
     return;
   }
-  connections.add(id);
+  connections.set(id, { takesSongs: false, synced: false });
   // The message stays: a refusal explained there would otherwise flicker away on every retry.
   useLinkStore.getState().set({ status: 'connected' });
 }
@@ -137,6 +189,13 @@ async function onFrame(id: string, path: string): Promise<void> {
     }
     return;
   }
+  const connection = connections.get(id);
+  if (connection) connection.takesSongs = takesSongs(message.compat);
+  if (message.type === 'songs') {
+    const received = readFromPc(message.songs);
+    if (received) await songs?.take(received).catch(() => undefined);
+    return;
+  }
   if (message.type === 'refused' || !message.snapshot) return;
   let snapshot;
   try {
@@ -151,12 +210,18 @@ async function onFrame(id: string, path: string): Promise<void> {
     device: READER,
     snapshot,
     reply: (merged) => sendMessage(id, { type: 'merged', device: deviceName(), compat: compat(), snapshot: merged }),
-    done: (error) =>
+    done: (error) => {
       useLinkStore.getState().set(
         error
           ? { status: 'error', message: error instanceof Error ? error.message : String(error) }
           : { status: idleStatus(), message: result.note },
-      ),
+      );
+      // The same connection still: after a review, this can run when it has long closed.
+      const now = connections.get(id);
+      if (error || !now || now.synced) return;
+      now.synced = true;
+      void sendWant();
+    },
   });
 }
 
@@ -164,7 +229,7 @@ async function onFrame(id: string, path: string): Promise<void> {
 export async function linkSyncNow(): Promise<void> {
   if (connections.size === 0) return;
   const snapshot = await createUserDataSnapshot();
-  for (const id of [...connections]) {
+  for (const id of [...connections.keys()]) {
     await sendMessage(id, { type: 'snapshot', device: deviceName(), compat: compat(), snapshot });
   }
 }
@@ -174,7 +239,7 @@ export async function linkSyncNow(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function stopListening(): Promise<void> {
-  for (const id of [...connections]) close(id);
+  for (const id of [...connections.keys()]) close(id);
   if (listening) await native?.linkStop();
   listening = false;
 }

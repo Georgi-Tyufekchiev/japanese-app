@@ -4,10 +4,12 @@ import {
   decodeLinkMessage,
   encodeLinkMessage,
   parseLinkSnapshot,
+  takesSongs,
   type LinkMessage,
   type SyncCompat,
 } from '@/services/db/syncCompat';
 import { decodeFrame, encodeFrame, isPrivateHost, LINK_PORT } from '@/utils/link';
+import { readFromPhone, type SongsFromPc, type SongsFromPhone } from '@/utils/songWire';
 
 /**
  * Onigi Reader's side of the home Wi-Fi link (docs/pc-reader.md 5.4): connects to KanjiApp, which listens while it
@@ -39,6 +41,15 @@ export interface LinkDeps {
   apply(remote: BackupSnapshot): Promise<BackupSnapshot>;
   /** Called after data was applied, so open pages load again. */
   applied?(): void;
+  /** Songs the phone wants in English (docs/songs.md 18). */
+  songs?: LinkSongs;
+}
+
+export interface LinkSongs {
+  /** Once per connection, after its first sync, and only for a phone that understands. */
+  open(send: (message: SongsFromPc) => void): void;
+  message(message: SongsFromPhone): void;
+  closed(): void;
 }
 
 /** How a connection ended. */
@@ -75,12 +86,14 @@ export function runLinkConnection(
     let opened = false;
     let outcome: LinkOutcome | null = null;
     let finished = false;
+    let songsOpen = false;
     let work: Promise<void> = Promise.resolve();
 
     const finish = (result: LinkOutcome) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
+      if (songsOpen) aboutSongs(() => deps.songs?.closed());
       try {
         socket.close();
       } catch {
@@ -91,6 +104,17 @@ export function runLinkConnection(
     const timer = setTimeout(() => finish({ kind: 'unreachable' }), CONNECT_TIMEOUT_MS);
     signal?.addEventListener('abort', () => finish(outcome ?? { kind: 'unreachable' }));
     const send = (message: LinkMessage) => socket.send(encodeFrame(encodeLinkMessage(message)));
+    /** Songs are beside the sync: nothing about them ends the connection or changes how it went. */
+    const aboutSongs = (act: () => void) => {
+      try {
+        act();
+      } catch {
+        // The next `want` says it all again.
+      }
+    };
+    const sendSongs = (songs: SongsFromPc) => {
+      if (!finished) aboutSongs(() => send({ type: 'songs', device: DEVICE, compat: deps.compat, songs }));
+    };
 
     const onMessage = async (text: string) => {
       const message = decodeLinkMessage(text);
@@ -99,6 +123,11 @@ export function runLinkConnection(
         if (message.type !== 'refused') send({ type: 'refused', device: DEVICE, compat: deps.compat });
         return finish({ kind: 'refused', message: result.message });
       }
+      if (message.type === 'songs') {
+        const songs = songsOpen ? readFromPhone(message.songs) : null;
+        if (songs) aboutSongs(() => deps.songs?.message(songs));
+        return;
+      }
       if (message.type === 'refused' || !message.snapshot) return;
       // Parsed only after the compat check: a newer format must be refused with its message, not fail to parse.
       const merged = await deps.apply(parseLinkSnapshot(message));
@@ -106,6 +135,10 @@ export function runLinkConnection(
       if (message.type === 'snapshot') send({ type: 'merged', device: DEVICE, compat: deps.compat, snapshot: merged });
       outcome = { kind: 'synced', at: new Date().toISOString(), note: result.note };
       onSynced?.(outcome);
+      if (deps.songs && !songsOpen && !finished && takesSongs(message.compat)) {
+        songsOpen = true;
+        aboutSongs(() => deps.songs?.open(sendSongs));
+      }
     };
 
     socket.onopen = () => {

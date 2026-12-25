@@ -5,6 +5,7 @@ import { parseBackupSnapshot, type BackupSnapshot } from '@/services/db/backupFo
 import { mergeSnapshots } from '@/services/db/syncMerge';
 import { checkCompat, decodeLinkMessage, encodeLinkMessage, localCompat, parseLinkSnapshot, type LinkMessage } from '@/services/db/syncCompat';
 import { decodeFrame, encodeFrame } from '@/utils/link';
+import type { SongsFromPc } from '@/utils/songWire';
 
 import { linkUrl, runLinkConnection, type LinkDeps, type LinkSocket } from '../client';
 
@@ -170,5 +171,109 @@ describe('runLinkConnection', () => {
     servers.length = 0;
     const { deps } = pc();
     expect((await runLinkConnection(`ws://127.0.0.1:${port}`, deps)).kind).toBe('unreachable');
+  });
+});
+
+describe('songs over the link', () => {
+  const ask = { source: 'lrclib:7', song: 'b'.repeat(64) };
+  const state: SongsFromPc = { op: 'state', songs: [] };
+  const wait = () => new Promise((r) => setTimeout(r, 50));
+  const songsFrame = (songs: unknown, theirs = compat) => encodeFrame(JSON.stringify({ type: 'songs', device: 'iPhone', compat: theirs, songs }));
+
+  /** A connection with a `songs` side that records what it was told. */
+  function linked(phone: FakePhone) {
+    const log: unknown[] = [];
+    let send: ((m: SongsFromPc) => void) | null = null;
+    const { deps } = pc();
+    const controller = new AbortController();
+    deps.songs = {
+      open: (to) => {
+        send = to;
+        log.push('open');
+      },
+      message: (m) => log.push(m),
+      closed: () => log.push('closed'),
+    };
+    const done = runLinkConnection(`ws://127.0.0.1:${phone.port}`, deps, undefined, controller.signal);
+    return { log, deps, done, send: (m: SongsFromPc) => send!(m), stop: () => controller.abort() };
+  }
+
+  /** Every message the phone got, by type. */
+  function hear(phone: FakePhone) {
+    const got: LinkMessage['type'][] = [];
+    const timer = setInterval(() => {
+      const socket = phone.sockets[0];
+      if (!socket) return;
+      clearInterval(timer);
+      socket.on('message', (data: Buffer) => got.push(decodeLinkMessage(decodeFrame(new Uint8Array(data))).type));
+    }, 1);
+    return got;
+  }
+
+  it('opens once after the first sync, passes a want on and sends back', async () => {
+    const phone = await fakePhone();
+    const got = hear(phone);
+    const link = linked(phone);
+    await wait();
+    phone.syncNow();
+    phone.sockets[0].send(songsFrame({ op: 'want', songs: [ask] }));
+    phone.sockets[0].send(songsFrame({ op: 'later-thing' }));
+    phone.sockets[0].send(songsFrame('rubbish'));
+    await wait();
+    expect(link.log).toEqual(['open', { op: 'want', songs: [ask] }]);
+    link.send(state);
+    await wait();
+    expect(got.at(-1)).toBe('songs');
+    link.stop();
+    expect((await link.done).kind).toBe('synced');
+    expect(link.log.at(-1)).toBe('closed');
+    // After the end nothing is sent, and nothing is thrown.
+    expect(() => link.send(state)).not.toThrow();
+  });
+
+  it('never opens for an app that does not say it takes songs', async () => {
+    const old = { ...compat, songs: undefined };
+    const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+    await new Promise<void>((resolve) => server.once('listening', () => resolve()));
+    const types: string[] = [];
+    server.on('connection', (socket) => {
+      socket.on('message', (data: Buffer) => {
+        const message = decodeLinkMessage(decodeFrame(new Uint8Array(data)));
+        types.push(message.type);
+        if (message.type !== 'snapshot') return;
+        socket.send(encodeFrame(encodeLinkMessage({ type: 'merged', device: 'iPhone', compat: old, snapshot: snapshot('Old phone', '雨') })));
+        socket.send(songsFrame({ op: 'want', songs: [ask] }, old));
+        setTimeout(() => socket.close(), 40);
+      });
+    });
+    const link = linked({ port: (server.address() as { port: number }).port } as FakePhone);
+    expect((await link.done).kind).toBe('synced');
+    expect(link.log).toEqual([]);
+    expect(types).toEqual(['snapshot']);
+    server.close();
+  });
+
+  it('does not open when the sync failed, and a want before it is ignored', async () => {
+    const phone = await fakePhone();
+    const link = linked(phone);
+    link.deps.apply = async () => {
+      throw new Error('disk');
+    };
+    expect((await link.done).kind).toBe('failed');
+    expect(link.log).toEqual([]);
+  });
+
+  it('keeps a good sync good when the songs side throws', async () => {
+    const phone = await fakePhone();
+    const link = linked(phone);
+    const fail = () => {
+      throw new Error('songs');
+    };
+    link.deps.songs = { open: fail, message: fail, closed: fail };
+    await wait();
+    phone.sockets[0].send(songsFrame({ op: 'want', songs: [ask] }));
+    await wait();
+    link.stop();
+    expect((await link.done).kind).toBe('synced');
   });
 });

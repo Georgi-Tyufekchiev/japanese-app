@@ -3,6 +3,7 @@ import { browser } from 'wxt/browser';
 
 import { linkUrl } from '../link/client';
 import { InfoButton } from '../ui/InfoButton';
+import { SONG_PHONE_KEY, SONG_PHONE_STOP_MESSAGE } from '../link/phoneSong';
 import { LINK_STATUS_KEY, readLinkSettings, readLinkStatus, writeLinkSettings, type LinkSettings, type LinkStatus } from '../link/loop';
 
 const STATE_TEXT: Record<LinkStatus['state'], string> = {
@@ -50,6 +51,34 @@ function ago(iso: string | null): string {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   return hours < 24 ? `${hours} h ago` : new Date(iso).toLocaleDateString();
+}
+
+/** A song the phone asked for, while it takes the PC's memory: how far, and Stop. */
+function PhoneSong() {
+  const [song, setSong] = useState<{ done: number; total: number } | null>(null);
+  useEffect(() => {
+    let changed = false;
+    const onChange = (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => {
+      if (area !== 'local' || !(SONG_PHONE_KEY in changes)) return;
+      changed = true;
+      setSong((changes[SONG_PHONE_KEY].newValue as { done: number; total: number } | undefined) ?? null);
+    };
+    browser.storage.onChanged.addListener(onChange);
+    void browser.storage.local.get(SONG_PHONE_KEY).then((stored) => {
+      if (!changed) setSong((stored[SONG_PHONE_KEY] as { done: number; total: number } | undefined) ?? null);
+    });
+    return () => browser.storage.onChanged.removeListener(onChange);
+  }, []);
+
+  if (!song) return null;
+  return (
+    <p>
+      Translating a song for the phone · {song.done} / {song.total}{' '}
+      <button className="button small outline" onClick={() => void browser.runtime.sendMessage({ type: SONG_PHONE_STOP_MESSAGE })}>
+        Stop
+      </button>
+    </p>
+  );
 }
 
 /**
@@ -152,6 +181,7 @@ export function LinkSection() {
           <p className="muted">Last synced {ago(status.lastSyncAt)}.</p>
         </>
       )}
+      <PhoneSong />
     </section>
   );
 }

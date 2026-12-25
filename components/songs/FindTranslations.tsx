@@ -7,6 +7,7 @@ import { songsWithHints } from '@/services/db/songHints';
 import type { Song } from '@/services/db/songs';
 import { songsWithGaps, songsWithMachineTranslation, songsWithTranslation } from '@/services/db/songTranslations';
 import { BUSY_MESSAGE, findTranslations, MACHINE_DOWNLOAD_MESSAGE } from '@/services/songBatch';
+import { loadSongRequests } from '@/services/songRequests';
 
 /**
  * The songs that have a translation, which of those have only a machine one, and which miss lines a new look may find.
@@ -74,6 +75,8 @@ export function useFindTranslations() {
       },
     )
       .then((report) => {
+        // A song with a human translation now need not be made on the PC.
+        if (report.found > 0) void loadSongRequests().catch(() => undefined);
         if (!alive.current) return;
         setFinding(null);
         setNote(

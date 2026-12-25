@@ -8,6 +8,8 @@ import { loadStructure, prepareMorphAnalysis } from '@/services/db/morph';
 import { mergeAndApply } from '@/services/db/syncApply';
 import { localCompat } from '@/services/db/syncCompat';
 
+import { SONG_PHONE_PORT } from '../../src/ai/song/phoneMessages';
+import { createPhoneQueue } from '../../src/ai/song/phoneQueue';
 import { saveSafetyCopy } from '../../src/data/safetyCopies';
 import { runApi } from '../../src/db/api';
 import { CLOSE_DB, proxyDatabase } from '../../src/db/client';
@@ -38,6 +40,9 @@ const toWorker = (message: ToWorker) => worker.postMessage(message);
 /** Answers from the worker, by client: a port, or this document's own services. */
 const listeners = new Map<string, (response: Response) => void>();
 const SELF = 'offscreen';
+
+/** Songs the phone asked for; each one runs in the background script, over its own port. */
+const songs = createPhoneQueue({ connect: () => browser.runtime.connect({ name: SONG_PHONE_PORT }) });
 
 /** The learner's data changed outside Study (a link sync, the overlay): open Study pages load again. */
 const announceDataChanged = () => void browser.runtime.sendMessage({ type: DATA_CHANGED_MESSAGE }).catch(() => undefined);
@@ -75,6 +80,7 @@ void ready.then((status) => {
       return mergeAndApply(remote, { beforeApply: () => saveSafetyCopy('sync') });
     },
     applied: announceDataChanged,
+    songs,
   });
 });
 
@@ -87,7 +93,7 @@ const IDLE_CHECK_MS = 60_000;
 let pages = 0;
 let lastActivity = Date.now();
 setInterval(() => {
-  if (linkBusy()) lastActivity = Date.now();
+  if (linkBusy() || songs.busy()) lastActivity = Date.now();
   if (pages === 0 && Date.now() - lastActivity >= IDLE_MS) void browser.runtime.sendMessage({ type: CLOSE_DB }).catch(() => undefined);
 }, IDLE_CHECK_MS);
 

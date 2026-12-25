@@ -63,6 +63,7 @@ export const PC_STORAGE: readonly StoredKey[] = [
 
   // Caches and transient state
   chrome('linkStatus', 'transient', 'the link’s state, written every few seconds'),
+  chrome('onigi-reader:song-phone', 'transient', 'how far a song the phone asked for is, while it runs'),
   chrome('onigi-reader:lrclib', 'cache', 'lyrics found at LRCLIB'),
   chrome('onigi-reader:unread', 'cache', 'subtitle lines the breakdown could not read, per source, for the list on the Data page'),
   chrome('onigi-reader:ai:', 'cache', 'translations by the local AI, per model and prompt version', true),

@@ -912,3 +912,27 @@ also takes a YouTube link (words around it are fine).
 - The record that fits is first and says **Best match**; the others follow, nearest in length first. With none in that length there is no
   mark. A pick adds the song with that video and goes back: no Video step, unless the song was there with another video.
 - Eleven letters alone are a song's name here, never a video id.
+
+## 18. Translate on the PC, asked from the phone (25 Dec 2026)
+
+The learner: "I like a song, I add it in the phone, I have an option to click to connect to the PC, the PC translates if no other is
+available, [...] with a status tracker [...] and on the PC when the translation is ready it stops the model to not eat my RAM."
+
+**Translate on the PC**, in a song's Translation sheet, is offered while the song has no human translation and no PC English. It also turns the
+link with Onigi Reader on. The sheet and the song's row in the Library then say how far it is, and the English comes in by itself, exactly
+as a file (16) would: the same checks, the same store, the same places it is shown. **Open a PC file** stays, for no Wi-Fi.
+
+- **The conversation** goes over the home link (pc-reader.md 5.4), beside the sync and never part of it (`utils/songWire.ts`, both apps). The
+  phone says `want`: all songs it still wants, the LRCLIB number and the lyrics' hash, no lyric, title or translation. The PC says `state`
+  (waiting, 12 / 56, why not) and sends the `file`. The phone stops wanting a song once it is stored, so anything lost is simply said again.
+  Each side says in its `compat` that it understands (`songs`); an older app is never sent one.
+- **The phone** keeps its requests in the device-local `song_requests` (`services/db/songRequests.ts`, `services/songRequests.ts`): never in a
+  backup or a sync, gone with the song, when its lyrics change or when a human translation is found. It takes a file only for a song it asked for.
+- **The PC** (`reader/src/ai/song/phoneQueue.ts` in the offscreen document, `phonePort.ts` in the background script) fetches the lyrics from LRCLIB
+  itself and goes on only if their hash is the phone's. One song at a time through the job of `batch-c-song-translation.md`; a song made
+  before is sent without starting the model. After the last song, a Stop or a failure the model is unloaded within seconds.
+- **The phone leaving stops nothing**: iOS suspends the app when it is not in front. Cancel does stop it, and so does **Stop** in the PC's
+  Data → Link with KanjiApp, which shows the count while a song is made.
+- **Waiting or over**: with Ollama closed, the AI off, no model or no internet the PC tries again each minute while the phone is connected.
+  Other lyrics, no usable English or a Stop end it, until **Try again**.
+- **The one start without a click on the PC**: the tap on the phone. `noAutoStart.test.ts` names it and allows no other.

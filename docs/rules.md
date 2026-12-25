@@ -231,6 +231,9 @@ Pinned by `components/__tests__/songsTab.test.tsx`, `songsScreen.test.tsx` (the 
 **English from the PC** (docs/songs.md 16): a file from Onigi Reader (`utils/songHints.ts`) is kept in the device-local `song_hints`
 (`services/db/songHints.ts`), shown with ✦ after human English and before Apple's (`utils/songEnglish.ts`). Display only: never make it a
 `TranslationSource`, and never read it for a question, a meaning, a phrase or a saved line (`songHints` guard test).
+**Asked for from the phone** (docs/songs.md 18): `utils/songWire.ts` is the only message format, for both apps. A `songs` message goes only to
+a side whose `compat` says `songs` (an older app closes the connection on it), after the connection's first sync. The phone always sends its
+whole list, an empty one too. The tap on the phone is the only start without a click on the PC (`noAutoStart.test.ts`).
 
 **The gap game** (docs/songs.md 12; `app/gaps.tsx`, `components/songs/gaps/`): the rules are `utils/gapGame.ts` (a port of the
 prototype's `c-gaps.js`) and the round is the pure reducer `utils/gapRound.ts`; the screens only render it and send its

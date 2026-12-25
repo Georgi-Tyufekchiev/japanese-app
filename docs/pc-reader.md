@@ -680,7 +680,8 @@ CREATE INDEX idx_mined_sentences_word ON mined_sentences (word_id);
   merges it like an iPad's sync (`applyIncoming` in `services/sync.ts`: held during a review, a safety copy first)
   and replies `merged`, which the reader applies after its own safety copy. The connection stays open while the
   phone app is in front, and the phone's Sync now sends a `snapshot` the other way. Messages:
-  `LinkMessage` in `services/db/syncCompat.ts`.
+  `LinkMessage` in `services/db/syncCompat.ts`. Songs the phone wants translated go over the same connection, after its
+  first sync (songs.md 18).
 - **Open pages follow**: once data is applied, the offscreen document broadcasts `DATA_CHANGED_MESSAGE`
   (`db/protocol.ts`), as it does after the overlay's writing api calls; Study loads the page on screen again once the
   writes settle, or a hidden tab when it is next shown (`study/dataChanges.ts`). Otherwise a page loads again on return
@@ -818,7 +819,8 @@ off (they would scan KanjiApp's `components/`), and `webExt` is off (branded Chr
   This folder is the one copy that survives removing the extension. A `clips` folder inside it also gets the audio
   clips (`reader/src/clips/clipFolder.ts`): each clip once, under its hashed name, nothing taken away.
 - **Prepared songs** (`reader/src/ai/song/store.ts`): IndexedDB `onigi-reader-song-prep`, a cache in `pcStorage.ts`: the
-  AI's English, hashes of the lines and the run's state, no lyrics. Never in the PC file, the backup, the link or a sync.
+  AI's English, hashes of the lines and the run's state, no lyrics. Never in the PC file, the backup or a sync; over the link only
+  as the file of a song the phone asked for (songs.md 18).
 - **Audio clips** (`reader/src/clips/`; pc-sources.md V12): one WebM / Opus file per saved line in the extension's file
   system, `clips/<16 hex digits>.webm`, the digits a hash of the line's `savedLineKey`. Registered in `pcStorage.ts`
   (area `opfs`, kind `recording`): never in the PC file, the KanjiApp backup, the link or a sync, so a clip exists on

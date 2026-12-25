@@ -1,3 +1,5 @@
+import { SONG_WIRE, type SongsFromPc, type SongsFromPhone } from '@/utils/songWire';
+
 import { BACKUP_VERSION, parseBackupData, type BackupSnapshot } from './backupFormat';
 import { MEMORY_RULE } from './memoryRule';
 import { USER_SCHEMA_VERSION } from './userSchema';
@@ -18,10 +20,15 @@ export interface SyncCompat {
    * app older than this field: unknown, allowed.
    */
   memoryRule?: number;
+  /**
+   * `SONG_WIRE`: this side understands `songs` messages (docs/songs.md 18). Absent from an older app, which must never be sent
+   * one. It decides nothing about merging.
+   */
+  songs?: number;
 }
 
 export function localCompat(dictionary: string): SyncCompat {
-  return { backup: BACKUP_VERSION, schema: USER_SCHEMA_VERSION, dictionary, memoryRule: MEMORY_RULE };
+  return { backup: BACKUP_VERSION, schema: USER_SCHEMA_VERSION, dictionary, memoryRule: MEMORY_RULE, songs: SONG_WIRE };
 }
 
 export function isSyncCompat(value: unknown): value is SyncCompat {
@@ -31,7 +38,8 @@ export function isSyncCompat(value: unknown): value is SyncCompat {
     Number.isInteger(c.backup) &&
     Number.isInteger(c.schema) &&
     typeof c.dictionary === 'string' &&
-    (c.memoryRule === undefined || Number.isInteger(c.memoryRule))
+    (c.memoryRule === undefined || Number.isInteger(c.memoryRule)) &&
+    (c.songs === undefined || Number.isInteger(c.songs))
   );
 }
 
@@ -67,15 +75,20 @@ export function checkCompat(
 
 /**
  * `snapshot`: here is my data, merge it and send the result; `merged`: the result, apply it; `refused`: the
- * compat rule failed (each side words its own message from the other's `compat`).
+ * compat rule failed (each side words its own message from the other's `compat`); `songs`: about songs' English, only to a
+ * side that said it understands (`takesSongs`), and only after the first sync of the connection.
  */
 export interface LinkMessage {
-  type: 'snapshot' | 'merged' | 'refused';
+  type: 'snapshot' | 'merged' | 'refused' | 'songs';
   /** "Onigi Reader", "iPhone", "iPad". */
   device: string;
   compat: SyncCompat;
   snapshot?: BackupSnapshot;
+  songs?: SongsFromPhone | SongsFromPc;
 }
+
+/** Whether the other side may be sent `songs` messages. */
+export const takesSongs = (theirs: SyncCompat): boolean => (theirs.songs ?? 0) >= 1;
 
 export function encodeLinkMessage(message: LinkMessage): string {
   return JSON.stringify(message);
@@ -88,16 +101,18 @@ export interface ReceivedLinkMessage {
   device: string;
   compat: SyncCompat;
   snapshot: unknown;
+  /** Not read yet: `readFromPhone` / `readFromPc` (utils/songWire.ts). */
+  songs: unknown;
 }
 
 /** Checks a received message's envelope; throws if it isn't one. */
 export function decodeLinkMessage(text: string): ReceivedLinkMessage {
   const raw = JSON.parse(text) as Partial<Record<keyof LinkMessage, unknown>> | null;
-  if (!raw || (raw.type !== 'snapshot' && raw.type !== 'merged' && raw.type !== 'refused')) {
+  if (!raw || (raw.type !== 'snapshot' && raw.type !== 'merged' && raw.type !== 'refused' && raw.type !== 'songs')) {
     throw new Error('Not a link message.');
   }
   if (typeof raw.device !== 'string' || !isSyncCompat(raw.compat)) throw new Error('Not a link message.');
-  return { type: raw.type, device: raw.device.slice(0, 40), compat: raw.compat, snapshot: raw.snapshot };
+  return { type: raw.type, device: raw.device.slice(0, 40), compat: raw.compat, snapshot: raw.snapshot, songs: raw.songs };
 }
 
 /**

@@ -22,7 +22,8 @@ import { createSongStore } from './store';
  */
 
 let made: SongJobs | null = null;
-const jobs = () =>
+/** The one instance, shared with the phone's songs (`phonePort.ts`). */
+export const jobs = () =>
   (made ??= createSongJobs({
     store: createSongStore(),
     ollama,

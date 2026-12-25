@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 
-import { cacheKey, lookupLyrics, remember, type CacheEntries, type LrclibLyrics, type LrclibRequest } from './lrclib';
+import { cacheKey, LRCLIB_ORIGIN, lookupLyrics, remember, type CacheEntries, type LrclibLyrics, type LrclibRequest } from './lrclib';
 
 /** Pages whose content scripts may ask for lyrics (pc-reader.md 10.3: a site we don't run on can't use the lookup). */
 const SENDER_PREFIXES = ['https://music.apple.com/', 'https://www.youtube.com/'];
@@ -16,6 +16,22 @@ async function getJson(url: string): Promise<unknown> {
     return response.ok ? await response.json() : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * The record with that number, for a song the phone asked for. Not cached: the phone's key says whether it is the one.
+ * `offline`: LRCLIB can't be asked now. `lyrics`: it has nothing under the number.
+ */
+export async function lyricsById(id: number): Promise<{ synced: string; plain: string } | 'offline' | 'lyrics'> {
+  try {
+    const response = await fetch(`${LRCLIB_ORIGIN}/api/get/${id}`, { signal: AbortSignal.timeout(TIMEOUT_MS), credentials: 'omit' });
+    if (!response.ok) return response.status === 429 || response.status >= 500 ? 'offline' : 'lyrics';
+    const body = (await response.json()) as { syncedLyrics?: unknown; plainLyrics?: unknown } | null;
+    const text = (value: unknown) => (typeof value === 'string' ? value : '');
+    return { synced: text(body?.syncedLyrics), plain: text(body?.plainLyrics) };
+  } catch {
+    return 'offline';
   }
 }
 

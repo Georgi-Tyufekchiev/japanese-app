@@ -23,9 +23,10 @@ const IMPORTS = /from '[^']*(?:\/song\/|ai\/song)[^']*'|import\('[^']*\/song\/[^
 const AI_SONG = /ai\/song|onigi-reader-song-prep|SongPrep|usePrepared/;
 
 describe('prepared English stays in its layer', () => {
-  it('only the lyrics panel and the background script import src/ai/song', () => {
+  // The offscreen document holds the queue of the songs the phone asked for; it only passes their files on.
+  it('only the lyrics panel, the background script and the phone’s queue import src/ai/song', () => {
     const outside = files.filter((f) => !f.name.startsWith('src/ai/song/') && IMPORTS.test(f.text) && /ai\/song|\.\/song\//.test(f.text));
-    expect(outside.map((f) => f.name).sort()).toEqual(['entrypoints/background.ts', 'src/lyrics/LyricsPanel.tsx']);
+    expect(outside.map((f) => f.name).sort()).toEqual(['entrypoints/background.ts', 'entrypoints/offscreen/main.ts', 'src/lyrics/LyricsPanel.tsx']);
   });
 
   it('nothing that grades, saves, syncs or writes the PC file refers to it', () => {

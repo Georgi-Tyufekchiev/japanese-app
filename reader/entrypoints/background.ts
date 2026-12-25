@@ -3,6 +3,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 
 import { cancelAi, readSentence, testOllama, translateLine, writeExample } from '../src/ai/background';
 import { answerSongMessage, watchSongPort } from '../src/ai/song/background';
+import { answerPhoneSongStop, watchPhoneSongPort } from '../src/ai/song/phonePort';
 import { AI_EXAMPLE_MESSAGE, AI_READS_MESSAGE, readExampleRequest, readReadsRequest } from '../src/ai/tasks';
 import { AI_CANCEL_MESSAGE, AI_TEST_MESSAGE, AI_TRANSLATE_MESSAGE, readAiRequest } from '../src/ai/translate';
 import { INJECT_MESSAGE } from '../src/anypage/messages';
@@ -29,6 +30,8 @@ export default defineBackground(() => {
   forwardLinkChanges();
   // Preparing a song (docs/batch-c-song-translation.md): only listens; a run starts from the learner's click.
   watchSongPort();
+  // A song asked for on the phone (docs/songs.md 18): only listens; the offscreen document's queue starts a run.
+  watchPhoneSongPort();
   // "Any page" (pc-reader.md 4.8): its bootstrap script is registered while the optional permission is granted.
   watchAnyPage();
   // The toolbar button opens Study, or brings its tab to the front (no popup menu: everything is in Study).
@@ -48,6 +51,8 @@ export default defineBackground(() => {
     if (link) return link;
     const song = answerSongMessage(message, sender);
     if (song) return song;
+    const stop = answerPhoneSongStop(message, sender);
+    if (stop) return stop;
     // The local AI (pc-reader.md 10.6): our own pages, and our content scripts on the sites we run on.
     if (type === AI_TRANSLATE_MESSAGE || type === AI_CANCEL_MESSAGE || type === AI_TEST_MESSAGE) {
       const ownPage = sender.id === browser.runtime.id && !!sender.url?.startsWith(browser.runtime.getURL('/'));
