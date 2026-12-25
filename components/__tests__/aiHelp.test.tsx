@@ -1,6 +1,6 @@
-// AI help: the typed key stays in the field and goes at save, close and background; the free switch asks first.
+// AI help: the typed key stays in the field and goes at save, close and background.
 import { act } from 'react';
-import { Alert, AppState, type AppStateStatus } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import AiHelpScreen from '@/app/ai-help';
@@ -41,7 +41,6 @@ const clipboard = jest.requireMock('expo-clipboard') as { setStringAsync: jest.M
 const KEY = 'sk-' + 'ant-' + 'x'.repeat(20);
 let root: ReturnType<typeof createRoot>;
 let background: (state: AppStateStatus) => void;
-const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 const listeners: ((state: AppStateStatus) => void)[] = [];
 jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
   listeners.push(listener);
@@ -50,9 +49,9 @@ jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
 background = (state) => listeners.forEach((l) => l(state));
 
 const state = (over: object = {}) => ({
-  settings: { provider: null, model: { gemini: 'gemini-4-hydrogen', claude: 'claude-opus-5-6', openai: 'gpt-6.2-sol' }, songModel: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5', openai: 'gpt-6-luna' }, monthlyLimitUsd: 1, geminiFree: false },
+  settings: { models: { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' }, monthlyLimitUsd: 1 },
   usage: { monthUsd: 0.12, limitUsd: 1, today: { 'claude-opus-5-6': 3 } },
-  keys: { claude: false, openai: false, gemini: false },
+  keys: { claude: false, openai: false },
   storeOk: true,
   queue: new Map([[1, { state: 'done', done: 3, total: 3, problem: null }]]),
   ...over,
@@ -75,7 +74,6 @@ const screen = () => textOf(root.container);
 const press = async (label: string) => act(async () => button(label).props.onClick?.({}) ?? button(label).props.onPress?.());
 const field = () => all((n) => typeof n.props.onChangeText === 'function')[0];
 const type = async (text: string) => act(async () => field().props.onChangeText(text));
-const answer = async (text: string) => act(async () => alert.mock.calls.at(-1)?.[2]?.find((b) => b.text === text)?.onPress?.());
 
 it('shows the limit, the month and the requests', () => {
   expect(screen()).toContain('$0.12 of $1.00');
@@ -124,27 +122,18 @@ it('offers the limits', async () => {
   expect(service.setAiSettings).toHaveBeenCalledWith({ monthlyLimitUsd: 2 });
 });
 
-it('has a model for one line and one for whole songs', async () => {
-  await act(async () => service.useExplain.setState({ keys: { claude: true, openai: false, gemini: false } }));
-  await press('Claude');
+it('has a model for each use, of the services with a key', async () => {
+  expect(screen()).not.toContain('Ask again');
+  await act(async () => service.useExplain.setState({ keys: { claude: true, openai: false } }));
+  expect(screen()).toContain('ExplainClaude Opus');
+  await act(async () => service.useExplain.setState({ keys: { claude: true, openai: true } }));
+  expect(screen()).toContain('ExplainGPT Sol');
+  expect(screen()).toContain('Ask againClaude Opus');
+  expect(screen()).toContain('Prepare songsGPT Luna');
+  await press('Ask again');
   expect(screen()).toContain('about 2.2¢ a line');
-  expect(screen()).toContain('about 0.4¢ a song');
-  const opus = all((n) => n.props.accessibilityRole === 'radio' && String(n.props.accessibilityLabel ?? '').includes('Claude Opus') && typeof n.props.onClick === 'function');
-  expect(opus.map((n) => n.props.accessibilityState?.checked)).toEqual([true, false]);
-  await act(async () => opus[1].props.onClick({ stopPropagation: () => undefined }));
-  expect(service.setAiSettings).toHaveBeenCalledWith({ songModel: { claude: 'claude-opus-5-6' } });
-});
-
-it('has the free switch off, and asks before turning it on', async () => {
-  await act(async () => service.useExplain.setState({ keys: { claude: false, openai: false, gemini: true } }));
-  await press('Gemini');
-  const toggle = () => all((n) => n.props.accessibilityLabel === 'No billing' && typeof n.props.onChange === 'function')[0];
-  expect(toggle().props.value).toBe(false);
-  await act(async () => toggle().props.onChange({ nativeEvent: { value: true } }));
-  expect(alert.mock.calls[0][0]).toBe('Does this project have no billing?');
-  expect(service.setAiSettings).not.toHaveBeenCalled();
-  await answer('No billing');
-  expect(service.setAiSettings).toHaveBeenCalledWith({ geminiFree: true });
+  await press('GPT Sol');
+  expect(service.setAiSettings).toHaveBeenCalledWith({ models: { again: 'gpt-6.2-sol' } });
 });
 
 it('has no key field in a build that cannot keep one', async () => {

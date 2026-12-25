@@ -16,9 +16,8 @@ import { useTheme } from '@/hooks/useTheme';
 import { listSongs, type Song } from '@/services/db/songs';
 import { continuePreparing, loadExplain, pausePreparing, prepareEstimate, prepareSongs, problemText, useExplain, type QueueView } from '@/services/explain';
 import { usdDown, usdUp } from '@/utils/explainCost';
-import { MODELS } from '@/utils/explainModels';
+import { modelFor } from '@/utils/explainModels';
 
-const NAMES = { gemini: 'Gemini', claude: 'Claude', openai: 'ChatGPT' } as const;
 /** A longer list gets a search box. */
 const SHORT_LIST = 8;
 
@@ -51,8 +50,8 @@ export default function AiSongsScreen() {
   }, []);
   useFocusEffect(load);
 
-  const provider = settings.provider;
-  const ready = provider !== null && keys[provider];
+  const model = modelFor(settings.models, 'songs', keys);
+  const ready = model !== null;
   const rows = [...queue.values()];
   const going = rows.filter((r) => r.state === 'waiting' || r.state === 'running');
   const stopped = rows.filter((r) => r.state === 'paused' || r.state === 'failed');
@@ -89,12 +88,10 @@ export default function AiSongsScreen() {
         return;
       }
       const { usage, settings: now } = useExplain.getState();
-      const model = MODELS.find((m) => m.id === now.songModel[provider])?.name ?? NAMES[provider];
       const about = `About ${estimate.requests} ${estimate.requests === 1 ? 'request' : 'requests'}`;
       const left = Math.max(0, now.monthlyLimitUsd - usage.monthUsd);
-      const message = estimate.free
-        ? `${about} with ${model}.`
-        : `${about}, at most ${usdUp(estimate.worstUsd)} with ${model}. ${usdDown(left)} is left this month.` +
+      const message =
+        `${about}, at most ${usdUp(estimate.worstUsd)} with ${model.name}. ${usdDown(left)} is left this month.` +
           (estimate.worstUsd > left ? ' It stops at your limit.' : '');
       Alert.alert(`${verb} ${verb === 'Prepare' ? '' : 'with '}${songsText(estimate.songs)}?`, message, [
         { text: 'Cancel', style: 'cancel' },
@@ -165,9 +162,9 @@ export default function AiSongsScreen() {
           );
         }}
       />
-      {problem && provider ? (
+      {problem && model ? (
         <Text style={[styles.problem, { color: colors.text }]} accessibilityLiveRegion="polite">
-          {problemText(problem, provider)}
+          {problemText(problem, model.provider)}
         </Text>
       ) : null}
       <ActionBar>{action()}</ActionBar>

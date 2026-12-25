@@ -119,6 +119,5 @@ describe('explain', () => {
     expect(question).toContain('I send a song to the star.');
     expect(askUrl('openai', question)).toBe(`https://chatgpt.com/?q=${encodeURIComponent(question)}`);
     expect(askUrl('claude', question)).toBe(`https://claude.ai/new?q=${encodeURIComponent(question)}`);
-    expect(askUrl('gemini', question)).toBe('https://gemini.google.com/app');
   });
 });

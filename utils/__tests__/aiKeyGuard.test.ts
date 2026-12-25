@@ -44,9 +44,9 @@ it('keeps the keychain in keys.ts and the key itself in send.ts', () => {
   expect(sources.filter((f) => /\bwithKey\b/.test(read(f))).sort()).toEqual(['services/explain/keys.ts', 'services/explain/send.ts']);
 });
 
-it('sends to the three services only', () => {
+it('sends to the two services only', () => {
   const hosts = new Set<string>();
   for (const file of [...PHONE, 'utils/explainModels.ts']) for (const [, host] of read(file).matchAll(/\b(?:https?|wss?):\/\/([^/'"`\s)]+)/g)) hosts.add(host);
-  expect([...hosts].sort()).toEqual(['api.anthropic.com', 'api.openai.com', 'generativelanguage.googleapis.com']);
+  expect([...hosts].sort()).toEqual(['api.anthropic.com', 'api.openai.com',]);
   expect(PHONE.concat('utils/explainModels.ts').filter((f) => /http:\/\//.test(read(f)))).toEqual([]);
 });

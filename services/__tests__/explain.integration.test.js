@@ -46,7 +46,7 @@ jest.mock('../db/songTranslations', () => ({
 const describeIfBuilt = hasDictionary ? describe : describe.skip;
 
 const KEY = 'sk-' + 'ant-' + 'x'.repeat(20);
-const GEMINI_KEY = 'g'.repeat(30);
+const OPENAI_KEY = 'sk-' + 'proj-' + 'y'.repeat(20);
 const word = (surface, wordId) => ({ surface, reading: null, kind: 'word', wordId, gloss: 'thing', furigana: [] });
 const textOf = (n) => `星に歌を届ける${n}。`;
 const songLine = (n, i) => ({
@@ -71,10 +71,10 @@ const claudeAnswer = (request, skip = []) => {
     usage: { input_tokens: 100, output_tokens: 50 },
   };
 };
-const geminiAnswer = (request) => {
-  const asked = JSON.parse(JSON.parse(request.body).contents[0].parts[0].text).lines;
+const openaiAnswer = (request) => {
+  const asked = JSON.parse(JSON.parse(request.body).input[1].content).lines;
   const lines = asked.map((l) => ({ id: l.id, points: [{ text: 'を', why: 'The object.' }], unsure: false }));
-  return { candidates: [{ content: { parts: [{ text: JSON.stringify({ lines }) }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50 } };
+  return { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify({ lines }) }] }], usage: { input_tokens: 100, output_tokens: 50 } };
 };
 const reply = (status, json, extra = {}) => ({ status, redirected: false, json: async () => json, ...extra });
 
@@ -86,7 +86,7 @@ describeIfBuilt('explanations', () => {
   /** Answers a request that carries a key (POST) or a check; the root probe answers by itself. */
   let answer;
   const posts = () => calls.filter((c) => c.method === 'POST');
-  const ledger = () => mockDb.getAllAsync('SELECT free, reserved, used FROM ai_usage ORDER BY id');
+  const ledger = () => mockDb.getAllAsync('SELECT reserved, used FROM ai_usage ORDER BY id');
   const rows = () => store.listQueue();
   const flush = () => jest.advanceTimersByTimeAsync(0);
   const pass = (ms) => jest.advanceTimersByTimeAsync(ms);
@@ -108,9 +108,8 @@ describeIfBuilt('explanations', () => {
     expect(await service.saveAiKey('claude', KEY)).toBe('ok');
     calls = [];
   };
-  const useGemini = async (free) => {
-    expect(await service.saveAiKey('gemini', GEMINI_KEY)).toBe('ok');
-    await service.setAiSettings({ geminiFree: free });
+  const useOpenAi = async () => {
+    expect(await service.saveAiKey('openai', OPENAI_KEY)).toBe('ok');
     calls = [];
   };
 
@@ -121,7 +120,7 @@ describeIfBuilt('explanations', () => {
     mockKeychain = { items: new Map(), options: [] };
     mockSongs = new Map();
     calls = [];
-    answer = (url, request) => reply(200, request.method === 'GET' ? {} : url.includes('anthropic') ? claudeAnswer(request) : geminiAnswer(request));
+    answer = (url, request) => reply(200, request.method === 'GET' ? {} : url.includes('anthropic') ? claudeAnswer(request) : openaiAnswer(request));
     mockFetch = async (url, request) => {
       calls.push({ url, ...request });
       if (new URL(url).pathname === '/') return reply(404, {});
@@ -135,7 +134,7 @@ describeIfBuilt('explanations', () => {
 
   describe('keys', () => {
     it('deletes what an earlier install left, once', async () => {
-      mockKeychain.items.set('ai-key-claude', KEY).set('ai-key-openai', KEY).set('ai-key-gemini', GEMINI_KEY);
+      mockKeychain.items.set('ai-key-claude', KEY).set('ai-key-openai', KEY);
       expect(await keys.hasKey('claude')).toBe(false);
       expect(mockKeychain.items.size).toBe(0);
       await keys.saveKey('claude', KEY);
@@ -156,7 +155,6 @@ describeIfBuilt('explanations', () => {
       expect(await keys.hasKey('claude')).toBe(false);
       await service.loadExplain();
       expect(state().storeOk).toBe(false);
-      await service.setAiSettings({ provider: 'claude' });
       expect(await service.explainLine(line(1), null)).toBe('no-store');
       expect(posts()).toEqual([]);
     });
@@ -172,7 +170,6 @@ describeIfBuilt('explanations', () => {
       answer = () => reply(403, {});
       expect(await service.saveAiKey('claude', KEY)).toBe('unknown');
       expect(state().keys.claude).toBe(true);
-      expect(state().settings.provider).toBe('claude');
       expect(JSON.stringify(state())).not.toContain(KEY);
       expect(await keys.hasKey('claude')).toBe(true);
     });
@@ -202,6 +199,20 @@ describeIfBuilt('explanations', () => {
       // Of a song that is not there, the line alone.
       expect(await service.explainLine(line(3), 'Test Band · Gone')).toBeNull();
       expect(sent()).toEqual([{ id: 1, japanese: textOf(3) }]);
+    });
+
+    it('asks Sol, fast, first, and Opus when asked again', async () => {
+      await useClaude();
+      await useOpenAi();
+      const asked = () => posts().map((p) => JSON.parse(p.body)).map((b) => [b.model, (b.reasoning ?? b.output_config).effort]);
+      expect(await service.explainLine(line(1), 'Invented')).toBeNull();
+      expect(asked()).toEqual([['gpt-6.2-sol', 'low']]);
+      expect((await store.getExplanation(textOf(1), 'Invented')).model).toBe('gpt-6.2-sol');
+      expect(await service.explainLine(line(1), 'Invented', { again: true })).toBeNull();
+      expect(asked()).toEqual([['gpt-6.2-sol', 'low'], ['claude-opus-5-6', 'medium']]);
+      expect((await store.getExplanation(textOf(1), 'Invented')).model).toBe('claude-opus-5-6');
+      // Each request takes only its own service's key.
+      expect(posts().map((p) => JSON.stringify(p.headers).includes(KEY))).toEqual([false, true]);
     });
 
     it('asks the strong model for a line and the light one for songs', async () => {
@@ -321,7 +332,7 @@ describeIfBuilt('explanations', () => {
       addSong(1, range(1, 30));
       addSong(2, range(28, 4));
       const estimate = await service.prepareEstimate([1, 2]);
-      expect(estimate).toMatchObject({ songs: 2, requests: 3, free: false });
+      expect(estimate).toMatchObject({ songs: 2, requests: 3 });
       expect(estimate.worstUsd).toBeGreaterThan(0);
       await service.prepareSongs([1, 2], 10);
       await flush();
@@ -518,7 +529,7 @@ describeIfBuilt('explanations', () => {
       addSong(1, range(1, 60));
       await service.prepareSongs([1], 10);
       await flush();
-      await service.setAiSettings({ songModel: { claude: 'claude-opus-5-6' } });
+      await service.setAiSettings({ models: { songs: 'claude-opus-5-6' } });
       await pass(60_000);
       expect(posts()).toHaveLength(1);
       expect(await rows()).toMatchObject([{ state: 'paused' }]);
@@ -553,71 +564,16 @@ describeIfBuilt('explanations', () => {
       expect(posts()).toHaveLength(2);
     });
 
-    it('free Gemini goes on by itself after a restart, and costs nothing', async () => {
-      await useGemini(true);
-      addSong(1, range(1, 30));
+    it('a key that changes who prepares the songs stops them', async () => {
+      await useClaude();
+      addSong(1, range(1, 60));
       await service.prepareSongs([1], 10);
       await flush();
-      await foreground('background');
-      restart();
-      await service.loadExplain();
+      // Claude did them only because there was no other key.
+      expect(await service.saveAiKey('openai', OPENAI_KEY)).toBe('ok');
       await pass(60_000);
-      expect(posts()).toHaveLength(2);
-      expect(state().queue.get(1).state).toBe('done');
-      expect((await ledger()).map((r) => [r.free, r.reserved, r.used])).toEqual([
-        [1, 0, 0],
-        [1, 0, 0],
-      ]);
-      expect(state().usage.monthUsd).toBe(0);
-    });
-
-    it('a new Gemini key counts money until it is said to be free again', async () => {
-      await useGemini(true);
-      await service.removeAiKey('gemini');
-      expect(state().settings.geminiFree).toBe(false);
-      await service.setAiSettings({ geminiFree: true });
-      expect(await service.saveAiKey('gemini', 'b'.repeat(30))).toBe('ok');
-      expect(await service.explainLine(line(1), 'Invented')).toBeNull();
-      const [row] = await ledger();
-      expect(row.free).toBe(0);
-      expect(row.used).toBeGreaterThan(0);
-    });
-
-    it('Gemini counts money unless the key was said to be free', async () => {
-      await useGemini(false);
-      addSong(1, range(1, 3));
-      await service.prepareSongs([1], 10);
-      await flush();
-      expect((await ledger())[0]).toMatchObject({ free: 0 });
-      expect(state().usage.monthUsd).toBeGreaterThan(0);
-    });
-
-    it('free Gemini busy twice waits for Google’s next day', async () => {
-      await useGemini(true);
-      addSong(1, range(1, 3));
-      answer = () => reply(429, {});
-      expect(await service.explainLine(line(99), null)).toBe('busy');
-      expect(await store.getAiState('gemini_blocked_until')).toBeNull();
-      calls = [];
-      await service.prepareSongs([1], 10);
-      await flush();
       expect(posts()).toHaveLength(1);
-      await pass(64_000);
-      expect(posts()).toHaveLength(1);
-      await pass(1000);
-      expect(posts()).toHaveLength(2);
-      expect(await rows()).toMatchObject([{ state: 'paused', problem: 'today' }]);
-      expect(Number(await store.getAiState('gemini_blocked_until'))).toBeGreaterThan(Date.now());
-      answer = (_url, request) => reply(200, geminiAnswer(request));
-      await service.continuePreparing(10);
-      await pass(60_000);
-      expect(posts()).toHaveLength(2);
-      restart();
-      await pass(2 * 86_400_000);
-      await service.loadExplain();
-      await pass(10_000);
-      expect(posts()).toHaveLength(3);
-      expect(state().queue.get(1).state).toBe('done');
+      expect(await rows()).toMatchObject([{ state: 'paused' }]);
     });
 
     it('a deleted song leaves the queue, also midway', async () => {

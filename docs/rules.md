@@ -238,8 +238,8 @@ whole list, an empty one too. The tap on the phone is the only start without a c
 **AI explanations** (docs/ai-explanations.md; `services/explain.ts`, `services/explain/`, `services/db/explanations.ts`, `utils/explain*.ts`): on a tap
 or for songs the learner ticks, never by itself; ✦, never in grading, drills, grammar pages or evals. Every request goes through `ask()`, which counts
 its highest cost before sending: no other caller of `send`, no automatic retry, no model without its price in `MODELS`, and the limit never
-moves to the `settings` table (a restore could raise it). The queue also stays under the amount the learner agreed to (`mostUsd`), and a new
-Gemini key starts as paid. An explanation belongs to one song's line as written (`explainKey`). The key is in the keychain, read only by
+moves to the `settings` table (a restore could raise it). The queue also stays under the amount the learner agreed to (`mostUsd`). Which model is
+asked: `modelFor`. An explanation belongs to one song's line as written (`explainKey`). The key is in the keychain, read only by
 `withKey` in `send.ts`, in a header, over `expo/fetch` with redirects refused; a service's error text is never shown, kept or logged. Pinned by `aiKeyGuard.test.ts`,
 `explainModels.test.ts` and the two `expla*.integration.test.js`.
 

@@ -1,12 +1,11 @@
-import type { AiModel } from './explainModels';
+import type { AiModel, AiUse } from './explainModels';
 
 /** Prices of AI explanations as the screens word them. Pure. */
 
 const costUsd = (model: AiModel, input: number, output: number): number => (input * model.inPerM + output * model.outPerM) / 1_000_000;
 
-/** What is typical, reckoned and not yet measured, at the list price: a line asked on its own, and a song of 30 lines. */
-export const lineCostUsd = (model: AiModel): number => costUsd(model, 1100, 900);
-export const songCostUsd = (model: AiModel): number => costUsd(model, 4500, 8000);
+/** What is typical, reckoned and not yet measured, at the list price: of one line, or of a song of 30 lines. */
+export const usualCostUsd = (model: AiModel, use: AiUse): number => (use === 'songs' ? costUsd(model, 4500, 8000) : costUsd(model, 1100, use === 'line' ? 600 : 900));
 
 /** "0.3¢", "5.6¢", "11¢". */
 export function centsText(usd: number): string {

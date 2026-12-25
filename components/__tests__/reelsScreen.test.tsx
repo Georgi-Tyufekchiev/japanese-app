@@ -56,7 +56,7 @@ jest.mock('@/services/explain', () => ({
   withContext: async (line: object) => line,
   loadExplain: jest.fn(async () => undefined),
   problemText: () => 'Problem.',
-  useExplain: (pick: (state: object) => unknown) => pick({ version: 0, settings: { provider: null }, busy: new Set() }),
+  useExplain: (pick: (state: object) => unknown) => pick({ version: 0, settings: { models: { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' } }, keys: {}, busy: new Set() }),
 }));
 jest.mock('@/services/db/practiceLog', () => ({ recordSongAnswer: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn(), removalForgetsCard: jest.fn() }));

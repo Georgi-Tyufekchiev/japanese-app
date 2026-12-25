@@ -1,9 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
-import { Check } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, AppState, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
@@ -11,27 +10,25 @@ import { ListRow } from '@/components/ListRow';
 import { OptionSheet } from '@/components/OptionSheet';
 import { ReviewSheet } from '@/components/review/ReviewSheet';
 import { Section } from '@/components/Section';
-import { SettingRow } from '@/components/SettingRow';
 import { TextField } from '@/components/TextField';
-import { IconSize, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
+import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LIMIT_CHOICES, loadExplain, removeAiKey, saveAiKey, setAiSettings, useExplain } from '@/services/explain';
 import type { ProviderId } from '@/utils/explain';
-import { centsText, lineCostUsd, songCostUsd, usdUp } from '@/utils/explainCost';
-import { MODELS, type AiModel } from '@/utils/explainModels';
+import { centsText, usdUp, usualCostUsd } from '@/utils/explainCost';
+import { MODELS, modelFor, type AiModel, type AiUse } from '@/utils/explainModels';
 
 const SERVICES: readonly { id: ProviderId; name: string; keyUrl: string }[] = [
-  { id: 'claude', name: 'Claude', keyUrl: 'https://platform.claude.com/settings/keys' },
   { id: 'openai', name: 'ChatGPT', keyUrl: 'https://platform.openai.com/api-keys' },
-  { id: 'gemini', name: 'Gemini', keyUrl: 'https://aistudio.google.com/apikey' },
+  { id: 'claude', name: 'Claude', keyUrl: 'https://platform.claude.com/settings/keys' },
 ];
 type Service = (typeof SERVICES)[number];
 
-/** One line on a tap and whole songs each have their own model. */
-const USES = [
-  { setting: 'model', title: 'Explain', cost: (model: AiModel) => `about ${centsText(lineCostUsd(model))} a line` },
-  { setting: 'songModel', title: 'Prepare songs', cost: (model: AiModel) => `about ${centsText(songCostUsd(model))} a song` },
-] as const;
+const USES: readonly { use: AiUse; title: string }[] = [
+  { use: 'line', title: 'Explain' },
+  { use: 'again', title: 'Ask again' },
+  { use: 'songs', title: 'Prepare songs' },
+];
 
 const money = (usd: number): string => `$${usd.toFixed(2)}`;
 const save = (task: Promise<unknown>) => void task.catch(() => Alert.alert('Could not save'));
@@ -46,6 +43,7 @@ export default function AiHelpScreen() {
   // Kept while the sheet slides away, so its title and content stay.
   const [sheet, setSheet] = useState<{ service: Service; open: boolean } | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
+  const [choice, setChoice] = useState<{ use: AiUse; open: boolean }>({ use: 'line', open: false });
 
   useFocusEffect(
     useCallback(() => {
@@ -58,6 +56,7 @@ export default function AiHelpScreen() {
   const prepared = [...queue.values()].filter((s) => s.state === 'done').length;
   const today = Object.values(usage.today).reduce((sum, n) => sum + n, 0);
   const noStore = loaded && !storeOk;
+  const costOf = (model: AiModel, use: AiUse): string => `about ${centsText(usualCostUsd(model, use))} a ${use === 'songs' ? 'song' : 'line'}`;
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -80,13 +79,26 @@ export default function AiHelpScreen() {
             <ListRow
               key={service.id}
               title={service.name}
-              value={!keys[service.id] ? undefined : settings.provider === service.id ? 'In use' : 'Key saved'}
+              value={keys[service.id] ? 'Key saved' : undefined}
               onPress={noStore || !loaded ? undefined : () => setSheet({ service, open: true })}
               last={n === SERVICES.length - 1}
             />
           ))}
         </View>
       </Section>
+
+      {modelFor(settings.models, 'line', keys) ? (
+        <Section
+          title="Models"
+          action={<InfoButton title="Models" text={['Explain gives a fast answer. Ask again is for a difficult line: it thinks longer and costs more.', 'With a key for one service only, that service does all three.']} />}
+        >
+          <View>
+            {USES.map(({ use, title }, n) => (
+              <ListRow key={use} title={title} value={modelFor(settings.models, use, keys)?.name} onPress={() => setChoice({ use, open: true })} last={n === USES.length - 1} />
+            ))}
+          </View>
+        </Section>
+      ) : null}
 
       <Section
         title="Limit"
@@ -120,6 +132,14 @@ export default function AiHelpScreen() {
         onSelect={(usd) => save(setAiSettings({ monthlyLimitUsd: usd }))}
         onClose={() => setLimitOpen(false)}
       />
+      <OptionSheet<string>
+        visible={choice.open}
+        title={USES.find(({ use }) => use === choice.use)!.title}
+        options={MODELS.filter((m) => keys[m.provider]).map((m) => ({ value: m.id, label: m.name, detail: costOf(m, choice.use) }))}
+        selected={modelFor(settings.models, choice.use, keys)?.id ?? ''}
+        onSelect={(id) => save(setAiSettings({ models: { [choice.use]: id } }))}
+        onClose={() => setChoice({ ...choice, open: false })}
+      />
       {sheet ? <ServiceSheet service={sheet.service} visible={sheet.open} onClose={() => setSheet({ ...sheet, open: false })} /> : null}
     </ScrollView>
   );
@@ -137,7 +157,7 @@ const RESULTS = {
 
 function ServiceSheet({ service, visible, onClose }: { service: Service; visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
-  const { settings, keys } = useExplain();
+  const { keys } = useExplain();
   // The typed key lives here and nowhere else, until it is saved or the sheet or the app is left.
   const [key, setKey] = useState('');
   const [saving, setSaving] = useState(false);
@@ -185,63 +205,10 @@ function ServiceSheet({ service, visible, onClose }: { service: Service; visible
       },
     ]);
 
-  const setFree = (on: boolean) => {
-    void Haptics.selectionAsync();
-    if (!on) {
-      save(setAiSettings({ geminiFree: false }));
-      return;
-    }
-    Alert.alert('Does this project have no billing?', 'Its requests then don’t count toward your limit.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'No billing', onPress: () => save(setAiSettings({ geminiFree: true })) },
-    ]);
-  };
-
-  const isFree = service.id === 'gemini' && settings.geminiFree;
-
   return (
     <ReviewSheet visible={visible} title={service.name} onClose={onClose}>
       {hasKey ? (
-        <>
-          <Text style={[styles.fact, { color: colors.text }]}>{settings.provider === service.id ? 'Key saved · In use' : 'Key saved'}</Text>
-          {settings.provider === service.id ? null : <FilledButton label="Use this" onPress={() => save(setAiSettings({ provider: service.id }))} />}
-          {USES.map(({ setting, title, cost }) => (
-            <Section key={setting} title={title}>
-              <View>
-                {MODELS.filter((m) => m.provider === service.id).map((model, n, own) => {
-                  const chosen = settings[setting][service.id] === model.id;
-                  return (
-                    <ListRow
-                      key={model.id}
-                      title={model.name}
-                      detail={isFree ? `free, ${model.freePerDay} requests a day` : cost(model)}
-                      accessibilityRole="radio"
-                      checked={chosen}
-                      chevron={false}
-                      trailing={chosen ? <Check color={colors.indigo} size={IconSize.md} /> : null}
-                      onPress={() => {
-                        void Haptics.selectionAsync();
-                        save(setAiSettings({ [setting]: { [service.id]: model.id } }));
-                      }}
-                      last={n === own.length - 1}
-                    />
-                  );
-                })}
-              </View>
-            </Section>
-          ))}
-          {service.id === 'gemini' ? (
-            <SettingRow
-              name="No billing"
-              info={[
-                'Only for a Google project without billing. Google then stops requests by itself, and they don’t count toward the monthly limit.',
-                'In the EEA, Switzerland and the UK, Google’s terms allow only the paid service for apps offered to people there.',
-              ]}
-            >
-              <Switch value={settings.geminiFree} onValueChange={setFree} trackColor={{ true: colors.indigo }} />
-            </SettingRow>
-          ) : null}
-        </>
+        <Text style={[styles.fact, { color: colors.text }]}>Key saved</Text>
       ) : (
         <>
           <TextField

@@ -5,7 +5,7 @@ import { hasJapanese, normaliseRepeat } from './songLines';
  * links that ask a chat app instead. Pure. An explanation is only ever shown: nothing is graded or broken down with it.
  */
 
-export type ProviderId = 'gemini' | 'claude' | 'openai';
+export type ProviderId = 'openai' | 'claude';
 
 export interface ExplainPoint {
   /** The particle or ending, as in the line. */
@@ -176,8 +176,5 @@ export function askQuestion(line: ExplainLine, title: string | null): string {
 }
 
 export function askUrl(p: ProviderId, question: string): string {
-  if (p === 'openai') return `https://chatgpt.com/?q=${encodeURIComponent(question)}`;
-  if (p === 'claude') return `https://claude.ai/new?q=${encodeURIComponent(question)}`;
-  // Gemini's page takes no question in its address.
-  return 'https://gemini.google.com/app';
+  return `${p === 'openai' ? 'https://chatgpt.com/' : 'https://claude.ai/new'}?q=${encodeURIComponent(question)}`;
 }

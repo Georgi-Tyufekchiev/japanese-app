@@ -939,7 +939,7 @@ song's row in the Library then say how far it is, and the English comes in by it
 
 ## 19. Explain, and Save line (25 Dec 2026)
 
-Under a card's breakdown: **Explain** (✦, on a tap, kept for offline) and **Ask** ChatGPT, Claude or Gemini; **Save line** keeps the card's line on
+Under a card's breakdown: **Explain** (✦, on a tap, kept for offline) and **Ask** ChatGPT or Claude; **Save line** keeps the card's line on
 its own (`saveSongLine`, `word_id` null). **Prepare songs** explains the songs the learner ticks. All of it, the spending limit and the key:
 [ai-explanations.md](ai-explanations.md). A line saved from a song is stored without the song's English, which stays device-local (14); Saved lines
 looks it up in the library when it shows the line (`services/db/savedLineEnglish.ts`).

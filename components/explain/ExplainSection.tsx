@@ -12,9 +12,9 @@ import { useTheme } from '@/hooks/useTheme';
 import { getExplanation } from '@/services/db/explanations';
 import { explainLine, loadExplain, problemText, useExplain } from '@/services/explain';
 import { canExplain, explainKey, type ExplainLine, type LineExplanation, type ProviderId } from '@/utils/explain';
-import type { AiProblem } from '@/utils/explainModels';
+import { modelFor, type AiProblem } from '@/utils/explainModels';
 
-const SERVICE_NAMES: Record<ProviderId, string> = { claude: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
+const SERVICE_NAMES: Record<ProviderId, string> = { claude: 'Claude', openai: 'ChatGPT' };
 
 /**
  * The "Explanation" of one line: the kept one, or the button that asks for it (only ever on a tap), then Ask. A kept
@@ -25,15 +25,15 @@ export function ExplainSection({ line, title, colors: own, onNoKey }: { line: Ex
   const colors = own ?? theme.colors;
   const router = useRouter();
   const version = useExplain((s) => s.version);
-  const provider = useExplain((s) => s.settings.provider) ?? 'gemini';
-  const service = useExplain((s) => (s.settings.provider && s.keys[s.settings.provider] ? SERVICE_NAMES[s.settings.provider] : null));
+  const first = useExplain((s) => modelFor(s.settings.models, 'line', s.keys));
+  const second = useExplain((s) => modelFor(s.settings.models, 'again', s.keys));
   const key = explainKey(line.text, title);
   const busy = useExplain((s) => s.busy.has(key));
 
   // Each kept with the line it belongs to, so another line never shows it.
   const [kept, setKept] = useState<{ key: string; explanation: LineExplanation | null } | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
-  const [problem, setProblem] = useState<{ key: string; problem: AiProblem } | null>(null);
+  const [problem, setProblem] = useState<{ key: string; problem: AiProblem; provider: ProviderId } | null>(null);
 
   const read = useCallback(
     () =>
@@ -58,13 +58,13 @@ export function ExplainSection({ line, title, colors: own, onNoKey }: { line: Ex
       // What the section lies in (a sheet) closes first.
       onNoKey?.();
       router.push('/ai-help' as Href);
-    } else if (result) setProblem({ key, problem: result });
+    } else if (result) setProblem({ key, problem: result, provider: (again ? second : first)?.provider ?? 'openai' });
     await read();
     setAsking(null);
   };
 
   const askAgain = () =>
-    Alert.alert('Ask again?', 'It sends the line again and counts toward your limit.', [
+    Alert.alert('Ask again?', `It ${second ? `goes to ${second.name}` : 'sends the line again'} and counts toward your limit.`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Ask again', onPress: () => void ask(true) },
     ]);
@@ -72,6 +72,9 @@ export function ExplainSection({ line, title, colors: own, onNoKey }: { line: Ex
   const loaded = kept?.key === key;
   const explanation = loaded ? kept.explanation : null;
   const working = busy || asking === key;
+  const model = explanation ? second : first;
+  const service = model ? SERVICE_NAMES[model.provider] : null;
+  const verb = explanation ? 'Ask again' : 'Explain';
 
   return (
     <View style={styles.section}>
@@ -88,8 +91,8 @@ export function ExplainSection({ line, title, colors: own, onNoKey }: { line: Ex
       {explanation ? <Explanation explanation={explanation} colors={colors} /> : null}
       {loaded && canExplain(line.text) ? (
         <FilledButton
-          label={working ? 'Explaining…' : explanation ? 'Ask again' : service ? `✦ Explain · ${service}` : '✦ Explain'}
-          accessibilityLabel={working ? 'Explaining' : explanation ? 'Ask again' : service ? `Explain with ${service}` : 'Explain'}
+          label={working ? 'Explaining…' : `${explanation ? '' : '✦ '}${verb}${service ? ` · ${service}` : ''}`}
+          accessibilityLabel={working ? 'Explaining' : `${verb}${service ? ` with ${service}` : ''}`}
           variant={explanation ? 'plain' : 'outline'}
           disabled={working}
           onPress={explanation ? askAgain : () => void ask(false)}
@@ -98,7 +101,7 @@ export function ExplainSection({ line, title, colors: own, onNoKey }: { line: Ex
       ) : null}
       {problem?.key === key ? (
         <Text style={[styles.problem, { color: colors.text }]} accessibilityLiveRegion="polite">
-          {problemText(problem.problem, provider)}
+          {problemText(problem.problem, problem.provider)}
         </Text>
       ) : null}
       <AskRow line={line} title={title} colors={colors} />

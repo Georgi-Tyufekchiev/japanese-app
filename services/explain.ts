@@ -9,7 +9,7 @@ import { getSongTranslation } from '@/services/db/songTranslations';
 import { checkKey, reachable, send } from '@/services/explain/send';
 import * as keyStore from '@/services/explain/keys';
 import { canExplain, explainKey, explainPrompt, linesAround, MAX_BATCH, readExplanations, type ExplainLine, type LineExplanation, type ProviderId } from '@/utils/explain';
-import { buildCall, chargesNothing, keyLooksWrong, maxOutput, MODELS, readAnswer, usedUsd, worstCaseUsd, type AiModel, type AiProblem } from '@/utils/explainModels';
+import { buildCall, chargesNothing, EFFORT, keyLooksWrong, maxOutput, modelFor, readAnswer, usedUsd, worstCaseUsd, type AiModel, type AiProblem, type AiUse } from '@/utils/explainModels';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { phraseTranslation, songPhrases } from '@/utils/reelsPhrases';
 
@@ -47,7 +47,7 @@ interface ExplainState {
 export const useExplain = create<ExplainState>()(() => ({
   settings: db.DEFAULT_SETTINGS,
   usage: { monthUsd: 0, limitUsd: db.DEFAULT_LIMIT_USD, today: {} },
-  keys: { gemini: false, claude: false, openai: false },
+  keys: { openai: false, claude: false },
   storeOk: false,
   busy: new Set(),
   version: 0,
@@ -55,16 +55,18 @@ export const useExplain = create<ExplainState>()(() => ({
   running: false,
 }));
 
-const PROVIDERS: readonly ProviderId[] = ['gemini', 'claude', 'openai'];
 const ONE_LINE_MS = 60_000;
 const BATCH_MS = 150_000;
 /** Between two requests of the queue. */
 const PACE_MS = 5000;
-/** A busy free Gemini is asked once more after this; busy again means its day is used up. */
-const BUSY_MS = 65_000;
 
-const modelFor = (settings: db.AiSettings, p: ProviderId, what: 'line' | 'songs'): AiModel => MODELS.find((m) => m.id === (what === 'line' ? settings.model : settings.songModel)[p])!;
-const isFree = (settings: db.AiSettings): boolean => settings.provider === 'gemini' && settings.geminiFree;
+async function keysNow(): Promise<Record<ProviderId, boolean>> {
+  const [openai, claude] = await Promise.all([keyStore.hasKey('openai'), keyStore.hasKey('claude')]);
+  return { openai, claude };
+}
+
+/** Who the queue asks. */
+const songsModel = async (): Promise<AiModel | null> => modelFor((await db.getAiSettings()).models, 'songs', await keysNow());
 
 async function refreshUsage(): Promise<void> {
   useExplain.setState({ usage: await db.getAiUsage() });
@@ -77,9 +79,9 @@ async function refreshQueue(): Promise<void> {
 
 async function refresh(): Promise<void> {
   const settings = await db.getAiSettings();
-  const [gemini, claude, openai] = await Promise.all(PROVIDERS.map((p) => keyStore.hasKey(p)));
+  const keys = await keysNow();
   const storeOk = await keyStore.canStoreKeys();
-  useExplain.setState({ settings, keys: { gemini, claude, openai }, storeOk });
+  useExplain.setState({ settings, keys, storeOk });
   await refreshUsage();
   await refreshQueue();
 }
@@ -92,20 +94,18 @@ type Asked =
   | { answered: false; problem: AiProblem; usd: number };
 
 /** `mostUsd`: what the learner still agreed to for the queue; null for a tap. */
-async function ask(lines: readonly ExplainLine[], title: string | null, timeoutMs: number, mostUsd: number | null): Promise<Asked> {
+async function ask(lines: readonly ExplainLine[], title: string | null, timeoutMs: number, use: AiUse, mostUsd: number | null): Promise<Asked> {
   const no = (problem: AiProblem, usd = 0): Asked => ({ answered: false, problem, usd });
   const settings = await db.getAiSettings();
-  const provider = settings.provider;
-  if (!provider) return no('no-key');
-  if (!(await keyStore.hasKey(provider))) return no((await keyStore.canStoreKeys()) ? 'no-key' : 'no-store');
-  const model = modelFor(settings, provider, mostUsd === null ? 'line' : 'songs');
+  const model = modelFor(settings.models, use, await keysNow());
+  if (!model) return no((await keyStore.canStoreKeys()) ? 'no-key' : 'no-store');
+  const provider = model.provider;
   const maxOut = maxOutput(lines.length);
-  const call = buildCall(model, explainPrompt(lines, title), maxOut);
-  const free = isFree(settings);
-  const worst = free ? 0 : worstCaseUsd(model, call.body, maxOut);
+  const call = buildCall(model, explainPrompt(lines, title), maxOut, EFFORT[use]);
+  const worst = worstCaseUsd(model, call.body, maxOut);
   if (mostUsd !== null && worst > mostUsd + 1e-9) return no('approved');
   if (!(await reachable(provider))) return no('offline');
-  const reserved = await db.reserve(model, free, worst);
+  const reserved = await db.reserve(model, worst);
   if (!reserved.ok) return no(reserved.problem);
   // What the ledger holds for this request, as it is corrected.
   let usd = worst;
@@ -120,7 +120,7 @@ async function ask(lines: readonly ExplainLine[], title: string | null, timeoutM
     if (sent.problem) return no(sent.problem, usd);
     const answer = readAnswer(provider, sent.json);
     // Without a count of what was used, the reservation stays in full.
-    if (answer.usage) await settle(free ? 0 : usedUsd(model, answer.usage));
+    if (answer.usage) await settle(usedUsd(model, answer.usage));
     const read = answer.text === null ? new Map<number, never>() : readExplanations(answer.text, lines);
     const createdAt = new Date().toISOString();
     const found = [...read].map(([n, r]): LineExplanation => ({ key: explainKey(lines[n].text, title), text: lines[n].text, ...r, model: model.id, createdAt }));
@@ -158,7 +158,7 @@ export async function withContext(line: ExplainLine, title: string | null): Prom
   return line;
 }
 
-/** Null when the line has its explanation now. `again` asks anew for a line that has one. */
+/** Null when the line has its explanation now. `again` asks anew for a line that has one, and the model for difficult lines. */
 export function explainLine(line: ExplainLine, title: string | null, opts?: { again?: boolean }): Promise<AiProblem | null> {
   const key = explainKey(line.text, title);
   if (!canExplain(line.text)) return Promise.resolve('bad');
@@ -167,7 +167,7 @@ export function explainLine(line: ExplainLine, title: string | null, opts?: { ag
   const task = (async (): Promise<AiProblem | null> => {
     try {
       if (!opts?.again && (await db.getExplanation(line.text, title))) return null;
-      const asked = await ask([await withContext(line, title)], title, ONE_LINE_MS, null);
+      const asked = await ask([await withContext(line, title)], title, ONE_LINE_MS, opts?.again ? 'again' : 'line', null);
       if (!asked.answered) return asked.problem;
       await keep(asked.found);
       return asked.found.length > 0 ? null : (asked.problem ?? 'bad');
@@ -212,10 +212,9 @@ async function songWork(songId: number): Promise<{ title: string; lines: Explain
   return { title, total: lines.size, lines: [...lines].filter(([key]) => !explained.has(key)).map(([, line]) => line) };
 }
 
-export async function prepareEstimate(songIds: readonly number[]): Promise<{ songs: number; requests: number; worstUsd: number; free: boolean }> {
-  const settings = await db.getAiSettings();
-  const model = modelFor(settings, settings.provider ?? 'gemini', 'songs');
-  const free = isFree(settings);
+export async function prepareEstimate(songIds: readonly number[]): Promise<{ songs: number; requests: number; worstUsd: number }> {
+  const model = await songsModel();
+  if (!model) throw new Error('no key');
   const seen = new Set<string>();
   let songs = 0;
   let requests = 0;
@@ -231,10 +230,10 @@ export async function prepareEstimate(songIds: readonly number[]): Promise<{ son
       const batch = lines.slice(n, n + MAX_BATCH);
       const maxOut = maxOutput(batch.length);
       requests += 1;
-      if (!free) worstUsd += worstCaseUsd(model, buildCall(model, explainPrompt(batch, work.title), maxOut).body, maxOut);
+      worstUsd += worstCaseUsd(model, buildCall(model, explainPrompt(batch, work.title), maxOut, EFFORT.songs).body, maxOut);
     }
   }
-  return { songs, requests, worstUsd, free };
+  return { songs, requests, worstUsd };
 }
 
 // ---- the queue ----
@@ -245,12 +244,10 @@ const missed = new Map<number, Map<string, number>>();
 const RETRY_BATCH = 5;
 /**
  * What is left of the amount the learner agreed to for this run. Once a request could pass it the queue stops and asks
- * again: answers cut short and lines asked twice are not in the estimate. In memory, as a paid queue never survives a restart.
+ * again: answers cut short and lines asked twice are not in the estimate. In memory, as a queue never survives a restart.
  */
 let approvedUsd = 0;
 let lastRequest = 0;
-let notBefore = 0;
-let busyOnce = false;
 let looping = false;
 /** Asked to run while already running: the loop looks once more before it ends. */
 let again = false;
@@ -268,21 +265,6 @@ function sleep(ms: number): Promise<void> {
   });
 }
 
-/** Midnight in Los Angeles, where Google's free day turns; a day from now if the phone cannot say. */
-function nextPacificMidnight(now: number): number {
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(now);
-    const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-    const gone = (part('hour') % 24) * 3600 + part('minute') * 60 + part('second');
-    if (Number.isFinite(gone)) return now + (86_400 - gone) * 1000;
-  } catch {
-    // no time zones
-  }
-  return now + 86_400_000;
-}
-
-const blockedUntil = async (): Promise<number> => Number(await db.getAiState('gemini_blocked_until')) || 0;
-
 async function pauseAll(problem: AiProblem | null): Promise<void> {
   await db.moveQueue(['waiting', 'running'], 'paused', problem);
 }
@@ -292,11 +274,6 @@ async function step(): Promise<boolean> {
   if (AppState.currentState !== 'active') return false;
   const row = (await db.listQueue()).find((r) => r.state === 'running' || r.state === 'waiting');
   if (!row) return false;
-  const settings = await db.getAiSettings();
-  if (isFree(settings) && (await blockedUntil()) > Date.now()) {
-    await pauseAll('today');
-    return false;
-  }
   let work: Awaited<ReturnType<typeof songWork>>;
   try {
     work = await songWork(row.songId);
@@ -324,7 +301,7 @@ async function step(): Promise<boolean> {
     missed.delete(row.songId);
     return true;
   }
-  const wait = Math.max(notBefore, lastRequest + PACE_MS) - Date.now();
+  const wait = lastRequest + PACE_MS - Date.now();
   if (wait > 0) {
     await refreshQueue();
     await sleep(wait);
@@ -360,7 +337,7 @@ async function step(): Promise<boolean> {
       asked = { answered: true, problem: null, found: [...had.values()], usd: 0 };
       return true;
     }
-    asked = await ask(sent, title, BATCH_MS, approvedUsd);
+    asked = await ask(sent, title, BATCH_MS, 'songs', approvedUsd);
     approvedUsd = Math.max(0, approvedUsd - asked.usd);
     if (asked.answered) await keep(asked.found);
   } finally {
@@ -370,21 +347,9 @@ async function step(): Promise<boolean> {
   }
   lastRequest = Date.now();
   if (!asked.answered) {
-    if (asked.problem === 'busy' && isFree(settings)) {
-      if (!busyOnce) {
-        busyOnce = true;
-        notBefore = Date.now() + BUSY_MS;
-        return true;
-      }
-      await db.setAiState('gemini_blocked_until', String(nextPacificMidnight(Date.now())));
-      await pauseAll('today');
-    } else {
-      await pauseAll(asked.problem);
-    }
-    busyOnce = false;
+    await pauseAll(asked.problem);
     return false;
   }
-  busyOnce = false;
   const found = new Set(asked.found.map((e) => e.key));
   for (const line of sent) if (!found.has(keyOf(line))) misses.set(keyOf(line), times(line) + 1);
   // A song removed while its request was out has no row left to write to.
@@ -414,31 +379,15 @@ async function run(): Promise<void> {
   }
 }
 
-/** Free Gemini goes on by itself: what stopped by itself waits again, once a used-up day has passed. */
-async function reviveFree(): Promise<void> {
-  if (!isFree(await db.getAiSettings()) || (await blockedUntil()) > Date.now()) return;
-  for (const row of await db.listQueue()) {
-    if (row.state === 'paused' && ['today', 'offline', 'timeout', 'server', 'busy'].includes(row.problem ?? '')) await db.moveQueue(['paused'], 'waiting', null, row.songId);
-  }
-}
-
 let started: Promise<void> | null = null;
 
-/** Once a run of the app: what a closed app left in the queue. A paid service waits for Continue. */
+/** Once a run of the app: what a closed app left in the queue. It waits for Continue. */
 function start(): Promise<void> {
   started ??= (async () => {
-    const settings = await db.getAiSettings();
-    if (isFree(settings)) await db.moveQueue(['running'], 'waiting');
-    else await db.moveQueue(['waiting', 'running'], 'paused');
-    await reviveFree();
+    await db.moveQueue(['waiting', 'running'], 'paused');
     AppState.addEventListener('change', (state) => {
-      if (state !== 'active') {
-        wake?.();
-        return;
-      }
-      void reviveFree()
-        .then(run)
-        .catch(() => undefined);
+      if (state === 'active') void run();
+      else wake?.();
     });
   })().catch((error: unknown) => {
     started = null;
@@ -480,7 +429,6 @@ export async function continuePreparing(mostUsd: number): Promise<void> {
   await start();
   approvedUsd = mostUsd;
   missed.clear();
-  notBefore = 0;
   await db.moveQueue(['paused', 'failed'], 'waiting');
   await refreshQueue();
   void run();
@@ -513,25 +461,22 @@ export async function saveAiKey(p: ProviderId, key: string): Promise<'ok' | 'wro
   if (!(await keyStore.canStoreKeys())) return 'no-store';
   const checked = await checkKey(p, key.trim());
   if (checked === 'wrong') return 'wrong';
-  // "No billing" was said of the project of the key before.
-  if (p === 'gemini') await setAiSettings({ geminiFree: false });
+  const before = await songsModel();
   if (!(await keyStore.saveKey(p, key))) return 'no-store';
-  const settings = await db.getAiSettings();
-  // The first key saved is the one in use; so is a new one when the chosen service has none.
-  if (!settings.provider || !(await keyStore.hasKey(settings.provider))) await setAiSettings({ provider: p });
-  else await refresh();
+  // Another service for the songs has another price: the queue goes on only when the learner says.
+  if ((await songsModel()) !== before) await db.moveQueue(['waiting', 'running', 'paused'], 'paused');
+  await refresh();
   return checked;
 }
 
 export async function removeAiKey(p: ProviderId): Promise<void> {
   await start();
-  if ((await db.getAiSettings()).provider === p) await db.moveQueue(['waiting', 'running', 'paused'], 'paused');
-  if (p === 'gemini') await db.setAiSettings({ geminiFree: false });
+  if ((await songsModel())?.provider === p) await db.moveQueue(['waiting', 'running', 'paused'], 'paused');
   await keyStore.removeKey(p);
   await refresh();
 }
 
-const NAMES: Record<ProviderId, string> = { gemini: 'Gemini', claude: 'Claude', openai: 'ChatGPT' };
+const NAMES: Record<ProviderId, string> = { claude: 'Claude', openai: 'ChatGPT' };
 
 export function problemText(p: AiProblem, provider: ProviderId): string {
   const name = NAMES[provider];

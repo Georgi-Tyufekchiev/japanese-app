@@ -11,7 +11,7 @@ import type { ProviderId } from '@/utils/explain';
 
 type Store = typeof SecureStore;
 
-const PROVIDERS: readonly ProviderId[] = ['gemini', 'claude', 'openai'];
+const PROVIDERS: readonly ProviderId[] = ['openai', 'claude'];
 const nameOf = (p: ProviderId): string => `ai-key-${p}`;
 const options = (s: Store) => ({ keychainAccessible: s.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
 

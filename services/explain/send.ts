@@ -84,8 +84,7 @@ export async function checkKey(p: ProviderId, key: string): Promise<'ok' | 'wron
     );
     if (response.redirected) return 'unknown';
     if (response.status >= 200 && response.status < 300) return 'ok';
-    // Gemini answers 400 to a key that is not one.
-    return response.status === 401 || (p === 'gemini' && response.status === 400) ? 'wrong' : 'unknown';
+    return response.status === 401 ? 'wrong' : 'unknown';
   } catch {
     return 'unknown';
   }

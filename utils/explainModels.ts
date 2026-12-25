@@ -1,7 +1,7 @@
 import { EXPLAIN_SCHEMA, type ProviderId } from './explain';
 
 /**
- * The three services an explanation can come from: their models and prices, the request each one takes and how its answer
+ * The two services an explanation can come from: their models and prices, the request each one takes and how its answer
  * reads. Pure; the request itself, and the key, are services/explain/.
  */
 
@@ -12,18 +12,32 @@ export interface AiModel {
   strong: boolean;
   inPerM: number;
   outPerM: number;
-  freePerDay: number | null;
 }
 
 /** Prices checked 25 Dec 2026, USD per million tokens. */
 export const MODELS: readonly AiModel[] = [
-  { id: 'gemini-4-hydrogen', provider: 'gemini', name: 'Gemini Hydrogen', strong: true, inPerM: 1.5, outPerM: 7.5, freePerDay: 20 },
-  { id: 'gemini-3.5-flash-lite', provider: 'gemini', name: 'Gemini Flash-Lite', strong: false, inPerM: 0.3, outPerM: 2.5, freePerDay: 50 },
-  { id: 'claude-opus-5-6', provider: 'claude', name: 'Claude Opus', strong: true, inPerM: 4, outPerM: 20, freePerDay: null },
-  { id: 'claude-haiku-5-5', provider: 'claude', name: 'Claude Haiku', strong: false, inPerM: 0.1, outPerM: 0.5, freePerDay: null },
-  { id: 'gpt-6.2-sol', provider: 'openai', name: 'GPT Sol', strong: true, inPerM: 2, outPerM: 10, freePerDay: null },
-  { id: 'gpt-6-luna', provider: 'openai', name: 'GPT Luna', strong: false, inPerM: 0.1, outPerM: 0.5, freePerDay: null },
+  { id: 'claude-opus-5-6', provider: 'claude', name: 'Claude Opus', strong: true, inPerM: 4, outPerM: 20 },
+  { id: 'claude-haiku-5-5', provider: 'claude', name: 'Claude Haiku', strong: false, inPerM: 0.1, outPerM: 0.5 },
+  { id: 'gpt-6.2-sol', provider: 'openai', name: 'GPT Sol', strong: true, inPerM: 2, outPerM: 10 },
+  { id: 'gpt-6-luna', provider: 'openai', name: 'GPT Luna', strong: false, inPerM: 0.1, outPerM: 0.5 },
 ];
+
+/** What a model is asked for: a line at first, a line that was still unclear, whole songs. */
+export type AiUse = 'line' | 'again' | 'songs';
+
+/** The learner's choice (25 Dec 2026): GPT Sol, fast, and Claude Opus for the difficult ones. Songs are many lines, so a light one. */
+export const DEFAULT_MODELS: Record<AiUse, string> = { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' };
+
+export type Effort = 'low' | 'medium';
+/** Low is the least GPT Sol takes: it refuses `none`. */
+export const EFFORT: Record<AiUse, Effort> = { line: 'low', again: 'medium', songs: 'medium' };
+
+/** The model chosen for the use; without a key for its service, the one as strong from the other. Null: no key at all. */
+export function modelFor(models: Record<AiUse, string>, use: AiUse, keys: Partial<Record<ProviderId, boolean>>): AiModel | null {
+  const chosen = MODELS.find((m) => m.id === models[use]) ?? MODELS.find((m) => m.id === DEFAULT_MODELS[use])!;
+  if (keys[chosen.provider]) return chosen;
+  return MODELS.find((m) => keys[m.provider] && m.strong === chosen.strong) ?? null;
+}
 
 /** Room for six points a line and the thinking: an answer cut short is paid for and lost. */
 export const maxOutput = (lines: number): number => Math.min(3400 + 600 * lines, 12000);
@@ -51,7 +65,6 @@ export const worstCaseUsd = (model: AiModel, body: string, maxOut: number): numb
 const HOSTS: Record<ProviderId, string> = {
   claude: 'https://api.anthropic.com',
   openai: 'https://api.openai.com',
-  gemini: 'https://generativelanguage.googleapis.com',
 };
 
 export const hostUrl = (provider: ProviderId): string => `${HOSTS[provider]}/`;
@@ -66,7 +79,7 @@ export interface HttpCall {
   body: string;
 }
 
-export function buildCall(model: AiModel, prompt: { system: string; user: string }, maxOut: number): HttpCall {
+export function buildCall(model: AiModel, prompt: { system: string; user: string }, maxOut: number, effort: Effort): HttpCall {
   const headers = { ...versionHeaders(model.provider), 'content-type': 'application/json' };
   const host = HOSTS[model.provider];
   if (model.provider === 'claude') {
@@ -79,53 +92,34 @@ export function buildCall(model: AiModel, prompt: { system: string; user: string
         max_tokens: maxOut,
         system: prompt.system,
         messages: [{ role: 'user', content: prompt.user }],
-        output_config: { effort: 'medium', format: { type: 'json_schema', schema: EXPLAIN_SCHEMA } },
-      }),
-    };
-  }
-  if (model.provider === 'openai') {
-    return {
-      url: `${host}/v1/responses`,
-      headers,
-      body: JSON.stringify({
-        model: model.id,
-        input: [
-          { role: 'system', content: prompt.system },
-          { role: 'user', content: prompt.user },
-        ],
-        reasoning: { effort: 'medium' },
-        text: { format: { type: 'json_schema', name: 'explanations', schema: EXPLAIN_SCHEMA, strict: true } },
-        max_output_tokens: maxOut,
-        store: false,
+        output_config: { effort, format: { type: 'json_schema', schema: EXPLAIN_SCHEMA } },
       }),
     };
   }
   return {
-    url: `${host}/v1beta/models/${model.id}:generateContent`,
+    url: `${host}/v1/responses`,
     headers,
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: prompt.system }] },
-      contents: [{ role: 'user', parts: [{ text: prompt.user }] }],
-      generationConfig: {
-        maxOutputTokens: maxOut,
-        responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: EXPLAIN_SCHEMA } },
-        thinkingConfig: { thinkingLevel: 'MEDIUM' },
-      },
+      model: model.id,
+      input: [
+        { role: 'system', content: prompt.system },
+        { role: 'user', content: prompt.user },
+      ],
+      reasoning: { effort },
+      text: { format: { type: 'json_schema', name: 'explanations', schema: EXPLAIN_SCHEMA, strict: true } },
+      max_output_tokens: maxOut,
+      store: false,
     }),
   };
 }
 
 export function keyHeader(provider: ProviderId, key: string): Record<string, string> {
-  if (provider === 'claude') return { 'x-api-key': key };
-  if (provider === 'openai') return { Authorization: `Bearer ${key}` };
-  return { 'x-goog-api-key': key };
+  return provider === 'claude' ? { 'x-api-key': key } : { Authorization: `Bearer ${key}` };
 }
 
 /** The free list of models, asked (GET) to check a key. */
 export function checkCall(provider: ProviderId): string {
-  if (provider === 'claude') return `${HOSTS.claude}/v1/models?limit=1`;
-  if (provider === 'openai') return `${HOSTS.openai}/v1/models`;
-  return `${HOSTS.gemini}/v1beta/models?pageSize=1`;
+  return provider === 'claude' ? `${HOSTS.claude}/v1/models?limit=1` : `${HOSTS.openai}/v1/models`;
 }
 
 export type AiProblem =
@@ -161,7 +155,6 @@ export function problemOfError(provider: ProviderId, status: number, body: unkno
   const error = (body as { error?: Loose } | null)?.error;
   if (provider === 'openai' && (error?.code === 'insufficient_quota' || error?.type === 'insufficient_quota')) return 'quota';
   if (provider === 'claude' && status === 400 && typeof error?.message === 'string' && /credit balance/i.test(error.message)) return 'quota';
-  if (provider === 'gemini' && status === 400 && objects(error?.details).some((d) => d.reason === 'API_KEY_INVALID')) return 'key';
   return problemOfStatus(provider, status);
 }
 
@@ -200,24 +193,9 @@ function readOpenAi(json: Loose): AiAnswer {
   return done(text, problem, usage);
 }
 
-const GEMINI_REFUSALS: ReadonlySet<unknown> = new Set(['SAFETY', 'RECITATION', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII']);
-
-function readGemini(json: Loose): AiAnswer {
-  const u = json.usageMetadata;
-  const out = u && (isCount(u.candidatesTokenCount) || isCount(u.thoughtsTokenCount)) ? (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) : null;
-  const usage = usageOf(u?.promptTokenCount, out);
-  const first = objects(json.candidates)[0];
-  const text = objects(first?.content?.parts)
-    .map((p) => (p.thought !== true && typeof p.text === 'string' ? p.text : ''))
-    .join('');
-  const finish = first?.finishReason;
-  const problem = json.promptFeedback?.blockReason || GEMINI_REFUSALS.has(finish) ? 'refused' : finish === 'STOP' ? null : finish === 'MAX_TOKENS' ? 'cut' : 'bad';
-  return done(text, problem, usage);
-}
-
 export function readAnswer(provider: ProviderId, json: unknown): AiAnswer {
   if (json === null || typeof json !== 'object') return { text: null, usage: null, problem: 'bad' };
-  return provider === 'claude' ? readClaude(json) : provider === 'openai' ? readOpenAi(json) : readGemini(json);
+  return provider === 'claude' ? readClaude(json) : readOpenAi(json);
 }
 
 /** What is wrong with a key as typed, before anything is sent: another service's, an admin key, or not a key at all. */
@@ -226,6 +204,5 @@ export function keyLooksWrong(provider: ProviderId, key: string): 'other' | 'adm
   if (k.length < 20 || k.length > 300 || !/^[\x21-\x7e]+$/.test(k)) return 'shape';
   if (k.startsWith('sk-ant-admin') || k.startsWith('sk-admin-')) return 'admin';
   if (provider === 'claude') return k.startsWith('sk-ant-') ? null : 'other';
-  if (provider === 'openai') return k.startsWith('sk-') && !k.startsWith('sk-ant-') ? null : 'other';
-  return k.startsWith('sk-') ? 'other' : null;
+  return k.startsWith('sk-') && !k.startsWith('sk-ant-') ? null : 'other';
 }

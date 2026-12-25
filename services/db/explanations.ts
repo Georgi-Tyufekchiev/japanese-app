@@ -1,5 +1,5 @@
-import { explainKey, type ExplainPoint, type LineExplanation, type ProviderId } from '@/utils/explain';
-import { MODELS, type AiModel } from '@/utils/explainModels';
+import { explainKey, type ExplainPoint, type LineExplanation } from '@/utils/explain';
+import { DEFAULT_MODELS, MODELS, type AiModel, type AiUse } from '@/utils/explainModels';
 
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
@@ -28,7 +28,7 @@ export async function ensureExplainTables(): Promise<void> {
        month    TEXT NOT NULL,
        provider TEXT NOT NULL,
        model    TEXT NOT NULL,
-       free     INTEGER NOT NULL,
+       free     INTEGER NOT NULL, -- always 0; a table made by an earlier build needs it
        reserved REAL NOT NULL,
        used     REAL
      );
@@ -133,14 +133,9 @@ export async function setAiState(key: string, value: string): Promise<void> {
 }
 
 export interface AiSettings {
-  provider: ProviderId | null;
-  /** Asked for one line on a tap. */
-  model: Record<ProviderId, string>;
-  /** Asked for whole songs. */
-  songModel: Record<ProviderId, string>;
+  /** The model chosen for each use; which one is asked also depends on the keys (`modelFor`). */
+  models: Record<AiUse, string>;
   monthlyLimitUsd: number;
-  /** The learner said the Gemini key is a free one: its requests count as 0 dollars. */
-  geminiFree: boolean;
 }
 
 export const LIMIT_CHOICES = [0.5, 1, 2, 5] as const;
@@ -149,31 +144,16 @@ export const DEFAULT_LIMIT_USD = 1;
 export const HARD_MAX_USD = 5;
 export const PAID_PER_DAY = 150;
 
-const PROVIDERS: readonly ProviderId[] = ['gemini', 'claude', 'openai'];
-
 const limitOf = (value: unknown): number => (typeof value === 'number' && value >= 0 ? Math.min(value, HARD_MAX_USD) : DEFAULT_LIMIT_USD);
 
-type Models = Record<ProviderId, string>;
-
-/** The model chosen for each service, or its strong or light one. */
-function modelsOf(chosen: Partial<Record<ProviderId, unknown>> | undefined, strong: boolean): Models {
-  const of = (provider: ProviderId): string => {
-    const own = MODELS.filter((m) => m.provider === provider);
-    return (own.find((m) => m.id === chosen?.[provider]) ?? own.find((m) => m.strong === strong)!).id;
-  };
-  return { gemini: of('gemini'), claude: of('claude'), openai: of('openai') };
-}
+const modelOf = (use: AiUse, id: unknown): string => MODELS.find((m) => m.id === id)?.id ?? DEFAULT_MODELS[use];
 
 /** Whatever is stored or asked for, as settings that hold. */
 function settingsOf(raw: unknown): AiSettings {
-  const s = (raw !== null && typeof raw === 'object' ? raw : {}) as { provider?: unknown; model?: Partial<Record<ProviderId, unknown>>; songModel?: Partial<Record<ProviderId, unknown>>; monthlyLimitUsd?: unknown; geminiFree?: unknown };
+  const s = (raw !== null && typeof raw === 'object' ? raw : {}) as { models?: Partial<Record<AiUse, unknown>>; monthlyLimitUsd?: unknown };
   return {
-    provider: PROVIDERS.find((p) => p === s.provider) ?? null,
-    // One line is asked where something is unclear; songs are many lines, where the strong model would use up the limit.
-    model: modelsOf(s.model, true),
-    songModel: modelsOf(s.songModel, false),
+    models: { line: modelOf('line', s.models?.line), again: modelOf('again', s.models?.again), songs: modelOf('songs', s.models?.songs) },
     monthlyLimitUsd: limitOf(s.monthlyLimitUsd),
-    geminiFree: s.geminiFree === true,
   };
 }
 
@@ -188,11 +168,11 @@ export async function getAiSettings(): Promise<AiSettings> {
   }
 }
 
-export type AiSettingsChange = Partial<Omit<AiSettings, 'model' | 'songModel'>> & { model?: Partial<Models>; songModel?: Partial<Models> };
+export type AiSettingsChange = Partial<Omit<AiSettings, 'models'>> & { models?: Partial<AiSettings['models']> };
 
 export async function setAiSettings(changes: AiSettingsChange): Promise<AiSettings> {
   const now = await getAiSettings();
-  const next = settingsOf({ ...now, ...changes, model: { ...now.model, ...changes.model }, songModel: { ...now.songModel, ...changes.songModel } });
+  const next = settingsOf({ ...now, ...changes, models: { ...now.models, ...changes.models } });
   await setAiState('settings', JSON.stringify(next));
   return next;
 }
@@ -207,36 +187,31 @@ const dayOf = (d: Date): string => `${monthOf(d)}-${two(d.getDate())}`;
 /** A clock moved back does not open an old month or day again: the latest one the ledger has seen holds. */
 const MONTH = 'max(?, COALESCE((SELECT max(month) FROM ai_usage), ?))';
 const DAY = 'max(?, COALESCE((SELECT max(day) FROM ai_usage), ?))';
-const SPENT = `(SELECT COALESCE(sum(COALESCE(used, reserved)), 0) FROM ai_usage WHERE free = 0 AND month >= ${MONTH})`;
+const SPENT = `(SELECT COALESCE(sum(COALESCE(used, reserved)), 0) FROM ai_usage WHERE month >= ${MONTH})`;
 
 export type Reserved = { ok: true; id: number } | { ok: false; problem: 'budget' | 'today' };
 
 /**
  * Counts a request against the limit before it is sent, at the most it can cost. The check and the count are one statement,
- * so two requests at once cannot both pass it. Paid requests of every service share the daily cap; free ones count per model.
+ * so two requests at once cannot both pass it. Both services share the daily cap.
  */
-export async function reserve(model: AiModel, free: boolean, usd: number, now: Date = new Date()): Promise<Reserved> {
-  const isFree = free && model.provider === 'gemini' && model.freePerDay !== null;
-  const amount = isFree ? 0 : usd;
+export async function reserve(model: AiModel, usd: number, now: Date = new Date()): Promise<Reserved> {
   // Nothing that is not a positive amount is counted: it would lower the month's sum.
-  if (!Number.isFinite(amount) || amount < 0 || (!isFree && amount === 0)) return { ok: false, problem: 'budget' };
+  if (!Number.isFinite(usd) || usd <= 0) return { ok: false, problem: 'budget' };
   const { monthlyLimitUsd } = await getAiSettings();
   const day = dayOf(now);
   const month = monthOf(now);
-  const cap = isFree ? model.freePerDay! : PAID_PER_DAY;
-  const scope = isFree ? 'free = 1 AND model = ?' : 'free = 0';
-  const scoped = isFree ? [model.id] : [];
-  const count = `(SELECT count(*) FROM ai_usage WHERE day >= ${DAY} AND ${scope})`;
+  const count = `(SELECT count(*) FROM ai_usage WHERE day >= ${DAY})`;
   return write(async (db) => {
     const { changes, lastInsertRowId } = await db.runAsync(
       `INSERT INTO ai_usage (at, day, month, provider, model, free, reserved, used)
-       SELECT ?, ${DAY}, ${MONTH}, ?, ?, ?, ?, NULL
-       WHERE ${count} < ? AND (? = 1 OR ${SPENT} + ? <= ?)`,
-      [now.toISOString(), day, day, month, month, model.provider, model.id, isFree ? 1 : 0, amount, day, day, ...scoped, cap, isFree ? 1 : 0, month, month, amount, monthlyLimitUsd],
+       SELECT ?, ${DAY}, ${MONTH}, ?, ?, 0, ?, NULL
+       WHERE ${count} < ? AND ${SPENT} + ? <= ?`,
+      [now.toISOString(), day, day, month, month, model.provider, model.id, usd, day, day, PAID_PER_DAY, month, month, usd, monthlyLimitUsd],
     );
     if (changes === 1) return { ok: true, id: lastInsertRowId };
-    const today = await db.getFirstAsync<{ n: number }>(`SELECT ${count} AS n`, [day, day, ...scoped]);
-    return { ok: false, problem: (today?.n ?? 0) >= cap ? 'today' : 'budget' };
+    const today = await db.getFirstAsync<{ n: number }>(`SELECT ${count} AS n`, [day, day]);
+    return { ok: false, problem: (today?.n ?? 0) >= PAID_PER_DAY ? 'today' : 'budget' };
   });
 }
 

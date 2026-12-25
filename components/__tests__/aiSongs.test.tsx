@@ -19,7 +19,7 @@ jest.mock('@/services/explain', () => {
   return {
     useExplain: create(() => ({})),
     loadExplain: jest.fn(async () => undefined),
-    prepareEstimate: jest.fn(async () => ({ songs: 2, requests: 3, worstUsd: 0.415, free: false })),
+    prepareEstimate: jest.fn(async () => ({ songs: 2, requests: 3, worstUsd: 0.415 })),
     prepareSongs: jest.fn(async () => undefined),
     pausePreparing: jest.fn(async () => undefined),
     continuePreparing: jest.fn(async () => undefined),
@@ -40,7 +40,7 @@ const service = jest.requireMock('@/services/explain') as {
 let root: ReturnType<typeof createRoot>;
 const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 const state = (queue: [number, object][] = [], over: object = {}) => ({
-  settings: { provider: 'claude', songModel: { claude: 'claude-haiku-5-5' }, monthlyLimitUsd: 1 },
+  settings: { models: { songs: 'gpt-6-luna' }, monthlyLimitUsd: 1 },
   usage: { monthUsd: 0.2 },
   keys: { claude: true },
   queue: new Map(queue),
@@ -77,7 +77,7 @@ it('estimates before preparing, and sends nothing on Cancel', async () => {
 });
 
 it('says when it would stop at the limit', async () => {
-  service.prepareEstimate.mockResolvedValueOnce({ songs: 1, requests: 1, worstUsd: 2, free: false });
+  service.prepareEstimate.mockResolvedValueOnce({ songs: 1, requests: 1, worstUsd: 2 });
   await press('Invented 1');
   await press('Prepare 1 song');
   expect(alert.mock.calls[0][1]).toContain('It stops at your limit.');

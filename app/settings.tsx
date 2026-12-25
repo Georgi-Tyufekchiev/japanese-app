@@ -41,7 +41,10 @@ import { japaneseVoices, type VoiceInfo } from '@/utils/voices';
 
 const SAFETY_REASON_LABELS = { sync: 'before a sync', restore: 'before a restore', daily: 'daily' } as const;
 
-const AI_NAMES = { claude: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' } as const;
+const AI_SERVICES = [
+  { id: 'openai', name: 'ChatGPT' },
+  { id: 'claude', name: 'Claude' },
+] as const;
 
 const WIDGET_STATUS_TEXT = {
   ready: 'Ready to add',
@@ -64,7 +67,7 @@ export default function SettingsScreen() {
   const [voices, setVoices] = useState<VoiceInfo[]>([]);
   const [reviewSettingsOpen, setReviewSettingsOpen] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
-  const aiService = useExplain((s) => (s.settings.provider && s.keys[s.settings.provider] ? AI_NAMES[s.settings.provider] : 'Off'));
+  const aiService = useExplain((s) => AI_SERVICES.filter(({ id }) => s.keys[id]).map(({ name }) => name).join(', ') || 'Off');
   const refreshLastBackup = () =>
     getLastBackupAt()
       .then(setLastBackupAt)

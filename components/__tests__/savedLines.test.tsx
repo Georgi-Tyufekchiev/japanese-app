@@ -47,7 +47,7 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock('@/services/explain', () => {
   const { create } = jest.requireActual<typeof import('zustand')>('zustand');
   return {
-    useExplain: create(() => ({ version: 0, busy: new Set<string>(), settings: { provider: 'claude' }, keys: {} })),
+    useExplain: create(() => ({ version: 0, busy: new Set<string>(), settings: { models: { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' } }, keys: {} })),
     loadExplain: jest.fn(async () => undefined),
     explainLine: jest.fn(async () => null),
     withContext: async (line: object) => line,
@@ -292,15 +292,16 @@ describeIfBuilt('saved lines on screen', () => {
     });
 
     it('names the service that is asked, and never calls an empty answer a rule', async () => {
-      useExplain.setState({ keys: { claude: true, openai: false, gemini: false } });
+      useExplain.setState({ keys: { claude: true, openai: true } });
       const screen = await render(<SavedLineScreen />);
-      expect(labelled(screen, 'Explain with Claude')).toHaveLength(1);
+      expect(labelled(screen, 'Explain with ChatGPT')).toHaveLength(1);
       const key = explainKey(LINE.text, LINE.sourceTitle);
       kept.set(key, { key, text: LINE.text, points: [], unsure: false, model: 'claude-haiku-5-5', createdAt: '' });
-      await act(async () => useExplain.setState((s) => ({ version: s.version + 1, keys: { claude: false, openai: false, gemini: false } })));
+      await act(async () => useExplain.setState((s) => ({ version: s.version + 1, keys: { claude: true, openai: true } })));
       await settle();
       expect(textOf(screen)).toContain('No explanation returned.');
-      expect(labelled(screen, 'Ask again')).toHaveLength(1);
+      expect(labelled(screen, 'Ask again with Claude')).toHaveLength(1);
+      useExplain.setState({ keys: { claude: false, openai: false } });
     });
 
     it('opens AI help when there is no key', async () => {
@@ -311,7 +312,7 @@ describeIfBuilt('saved lines on screen', () => {
       expect(textOf(screen)).not.toContain('Problem');
     });
 
-    it('copies the question before it opens a service, and says so for Gemini', async () => {
+    it('copies the question before it opens a service', async () => {
       const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
       const copy = Clipboard.setStringAsync as jest.Mock;
       const screen = await render(<SavedLineScreen />);
@@ -319,10 +320,8 @@ describeIfBuilt('saved lines on screen', () => {
       expect(copy.mock.calls[0][0]).toContain(LINE.text);
       expect(open).toHaveBeenLastCalledWith(expect.stringContaining('https://chatgpt.com/?q='));
       expect(copy.mock.invocationCallOrder[0]).toBeLessThan(open.mock.invocationCallOrder[0]);
-      expect(textOf(screen)).not.toContain('Question copied');
-      await press(labelled(screen, 'Ask Gemini')[0]);
-      expect(open).toHaveBeenLastCalledWith('https://gemini.google.com/app');
-      expect(textOf(screen)).toContain('Question copied');
+      await press(labelled(screen, 'Ask Claude')[0]);
+      expect(open).toHaveBeenLastCalledWith(expect.stringContaining('https://claude.ai/new?q='));
       expect(explainLine).not.toHaveBeenCalled();
     });
   });

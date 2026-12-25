@@ -1,16 +1,15 @@
 import { EXPLAIN_SCHEMA } from '../explain';
-import { buildCall, chargesNothing, checkCall, keyHeader, keyLooksWrong, maxOutput, MODELS, problemOfError, problemOfStatus, readAnswer, usedUsd, worstCaseUsd } from '../explainModels';
+import { buildCall, chargesNothing, checkCall, DEFAULT_MODELS, EFFORT, keyHeader, keyLooksWrong, maxOutput, modelFor, MODELS, problemOfError, problemOfStatus, readAnswer, usedUsd, worstCaseUsd } from '../explainModels';
 
 const model = (id: string) => MODELS.find((m) => m.id === id)!;
 const prompt = { system: 'S', user: 'U' };
 // Built from parts, so a scan of the repo finds no key.
 const claudeKey = 'sk-' + 'ant-' + 'x'.repeat(20);
 const openaiKey = 'sk-' + 'y'.repeat(30);
-const geminiKey = 'z'.repeat(30);
 
 describe('requests', () => {
   it('claude', () => {
-    const call = buildCall(model('claude-opus-5-6'), prompt, 2250);
+    const call = buildCall(model('claude-opus-5-6'), prompt, 2250, 'medium');
     expect(call.url).toBe('https://api.anthropic.com/v1/messages');
     expect(call.headers).toEqual({ 'anthropic-version': '2026-10-21', 'content-type': 'application/json' });
     expect(JSON.parse(call.body)).toEqual({
@@ -24,7 +23,7 @@ describe('requests', () => {
   });
 
   it('openai', () => {
-    const call = buildCall(model('gpt-6.2-sol'), prompt, 2250);
+    const call = buildCall(model('gpt-6.2-sol'), prompt, 2250, 'low');
     expect(call.url).toBe('https://api.openai.com/v1/responses');
     expect(call.headers).toEqual({ 'content-type': 'application/json' });
     expect(JSON.parse(call.body)).toEqual({
@@ -33,7 +32,7 @@ describe('requests', () => {
         { role: 'system', content: 'S' },
         { role: 'user', content: 'U' },
       ],
-      reasoning: { effort: 'medium' },
+      reasoning: { effort: 'low' },
       text: { format: { type: 'json_schema', name: 'explanations', schema: EXPLAIN_SCHEMA, strict: true } },
       max_output_tokens: 2250,
       store: false,
@@ -41,26 +40,21 @@ describe('requests', () => {
     expect(keyHeader('openai', openaiKey)).toEqual({ Authorization: `Bearer ${openaiKey}` });
   });
 
-  it('gemini', () => {
-    const call = buildCall(model('gemini-4-hydrogen'), prompt, 2250);
-    expect(call.url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent');
-    expect(call.headers).toEqual({ 'content-type': 'application/json' });
-    expect(JSON.parse(call.body)).toEqual({
-      systemInstruction: { parts: [{ text: 'S' }] },
-      contents: [{ role: 'user', parts: [{ text: 'U' }] }],
-      generationConfig: {
-        maxOutputTokens: 2250,
-        responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: EXPLAIN_SCHEMA } },
-        thinkingConfig: { thinkingLevel: 'MEDIUM' },
-      },
-    });
-    expect(keyHeader('gemini', geminiKey)).toEqual({ 'x-goog-api-key': geminiKey });
-  });
-
   it('checks a key on the free list', () => {
     expect(checkCall('claude')).toBe('https://api.anthropic.com/v1/models?limit=1');
     expect(checkCall('openai')).toBe('https://api.openai.com/v1/models');
-    expect(checkCall('gemini')).toBe('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1');
+  });
+});
+
+describe('who is asked', () => {
+  const ask = (keys: object) => (['line', 'again', 'songs'] as const).map((use) => modelFor(DEFAULT_MODELS, use, keys)?.id ?? null);
+
+  it('Sol, Opus and Luna, or the one service there is a key for', () => {
+    expect(ask({ openai: true, claude: true })).toEqual(['gpt-6.2-sol', 'claude-opus-5-6', 'gpt-6-luna']);
+    expect(ask({ openai: true })).toEqual(['gpt-6.2-sol', 'gpt-6.2-sol', 'gpt-6-luna']);
+    expect(ask({ claude: true })).toEqual(['claude-opus-5-6', 'claude-opus-5-6', 'claude-haiku-5-5']);
+    expect(ask({})).toEqual([null, null, null]);
+    expect(EFFORT).toEqual({ line: 'low', again: 'medium', songs: 'medium' });
   });
 });
 
@@ -81,7 +75,6 @@ describe('money', () => {
     expect(problemOfError('openai', 429, { error: { code: 'rate_limit_exceeded' } })).toBe('busy');
     expect(problemOfError('claude', 400, { error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } })).toBe('quota');
     expect(problemOfError('claude', 400, { error: { message: 'other' } })).toBe('bad');
-    expect(problemOfError('gemini', 400, { error: { details: [{ reason: 'API_KEY_INVALID' }] } })).toBe('key');
     for (const body of [null, 'text', {}, { error: null }, { error: 'x' }]) expect(problemOfError('openai', 429, body)).toBe('busy');
   });
 
@@ -117,20 +110,8 @@ describe('answers', () => {
     expect(readAnswer('openai', { status: 'completed', output: [] })).toEqual({ text: null, usage: null, problem: 'bad' });
   });
 
-  it('gemini', () => {
-    const json = (finishReason: string) => ({
-      candidates: [{ content: { parts: [{ text: 'thinking', thought: true }, { text: '{"a":' }, { text: '1}' }] }, finishReason }],
-      usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 5, thoughtsTokenCount: 4 },
-    });
-    expect(readAnswer('gemini', json('STOP'))).toEqual({ text: '{"a":1}', usage: { input: 20, output: 9 }, problem: null });
-    expect(readAnswer('gemini', json('MAX_TOKENS'))).toMatchObject({ problem: 'cut' });
-    for (const reason of ['SAFETY', 'RECITATION', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII']) expect(readAnswer('gemini', json(reason))).toMatchObject({ problem: 'refused' });
-    expect(readAnswer('gemini', { promptFeedback: { blockReason: 'OTHER' }, usageMetadata: { promptTokenCount: 3 } })).toEqual({ text: null, usage: null, problem: 'refused' });
-    expect(readAnswer('gemini', {})).toEqual({ text: null, usage: null, problem: 'bad' });
-  });
-
   it('garbage', () => {
-    for (const provider of ['claude', 'openai', 'gemini'] as const) {
+    for (const provider of ['claude', 'openai'] as const) {
       for (const json of [null, 'x', 4, [], { content: 'x', output: 1, candidates: 'y' }, { content: [null], output: [null], candidates: [null] }]) {
         expect(readAnswer(provider, json)).toMatchObject({ text: null, usage: null, problem: 'bad' });
       }
@@ -146,16 +127,13 @@ describe('a key as typed', () => {
   it('is refused when it is another service’s, an admin key or no key', () => {
     expect(keyLooksWrong('claude', `  ${claudeKey}  `)).toBeNull();
     expect(keyLooksWrong('openai', openaiKey)).toBeNull();
-    expect(keyLooksWrong('gemini', geminiKey)).toBeNull();
     expect(keyLooksWrong('claude', openaiKey)).toBe('other');
     expect(keyLooksWrong('openai', claudeKey)).toBe('other');
-    expect(keyLooksWrong('gemini', openaiKey)).toBe('other');
-    expect(keyLooksWrong('gemini', claudeKey)).toBe('other');
     expect(keyLooksWrong('claude', 'sk-' + 'ant-admin' + 'x'.repeat(20))).toBe('admin');
     expect(keyLooksWrong('openai', 'sk-' + 'admin-' + 'x'.repeat(20))).toBe('admin');
-    expect(keyLooksWrong('gemini', 'short')).toBe('shape');
-    expect(keyLooksWrong('gemini', 'z'.repeat(301))).toBe('shape');
-    expect(keyLooksWrong('gemini', `${'z'.repeat(15)} ${'z'.repeat(15)}`)).toBe('shape');
-    expect(keyLooksWrong('gemini', 'ｚ'.repeat(30))).toBe('shape');
+    expect(keyLooksWrong('openai', 'short')).toBe('shape');
+    expect(keyLooksWrong('openai', 'z'.repeat(301))).toBe('shape');
+    expect(keyLooksWrong('openai', `${'z'.repeat(15)} ${'z'.repeat(15)}`)).toBe('shape');
+    expect(keyLooksWrong('openai', 'ｚ'.repeat(30))).toBe('shape');
   });
 });
