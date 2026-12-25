@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_AI_SETTINGS } from '../../translate';
+import { sha256Json } from '../keys';
 import { generationKey, songChatBody, songContent } from '../request';
 
 describe('the song request', () => {
@@ -46,5 +47,7 @@ describe('the song request', () => {
     expect(await generationKey('p', banknote)).not.toBe(await generationKey('p', castle));
     expect(await generationKey('p', banknote)).toBe(await generationKey('p', banknote));
     expect(await generationKey('p', banknote)).not.toBe(await generationKey('q', banknote));
+    // Keys already on the learner's disk end in 1: a change of the checks must not lose them.
+    expect(await generationKey('p', banknote)).toBe(await sha256Json(['jp-generation-v1', 'p', banknote, 1]));
   });
 });

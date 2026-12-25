@@ -122,14 +122,20 @@ Include any tests for shared modules changed. Test the built extension with one 
 | `keys.ts` | SHA-256 identities, `lrclib:<id>` |
 | `plan.ts` | occurrences, windows, skip reasons, coverage |
 | `request.ts` | the versioned request (`SONG_PROMPT_VERSION` 1) |
-| `validate.ts` | reply checks and the cross-row check (`CHECKS_VERSION` 1) |
+| `validate.ts` | reply checks and the cross-row check (`CHECKS_VERSION` 2) |
 | `store.ts` | IndexedDB `onigi-reader-song-prep`: profiles, generations, revisions, songs |
-| `profile.ts` | the installed model's digest, template and Ollama version |
+| `profile.ts` | the installed model's digest, template and Ollama version, and whether they still hold |
 | `job.ts` | the run: one at a time, stored item by item, published in one transaction |
 | `messages.ts`, `background.ts` | the port `onigi-song-prep` and three storage-only messages |
 | `client.ts`, `usePrepared.ts`, `PrepareSong.tsx` | the page side and "✦ Prepare song" in the lyrics panel |
 
-**Identities.** `songKey` and `contextKey` are those of `offline-policy.mjs`. The generation key covers the profile, the exact request input and the check version. The revision key covers the song, the profile, the English the source already has, and the alignment and check versions.
+**Identities.** `songKey` and `contextKey` are those of `offline-policy.mjs`. The generation key covers the profile and the exact request input, not the check version. The revision key covers the song, the profile, the English the source already has, and the alignment and check versions.
+
+**Checks on a line.** Amounts in yen, percentages and clock hours must agree when both sides have them. Other numbers are withheld only when both sides are left with one the other lacks. Amounts written as words or with 万, 千 and the like are not compared, nor are era years, decades and 割.
+
+**When a result is stored.** After each reply the installed tag, digest and Ollama version are read again. A changed model stores nothing from that reply and ends the run as Changed. If they can't be read, the run fails and Resume asks again. A stored result is reused if it was confirmed this way, or a published song already holds it. Stored English is checked again with the current checks before reuse. A refused one is not asked again and its record is left as it was. A refusal made by older checks is asked again.
+
+**What is hidden on reading.** Each published row is checked again, with no Ollama and no writes. It is shown only if its lines are unchanged, it has no English of its own, it passes the current checks and the cross-row check, and the latest run over the same source English did not refuse it. A hidden row counts as withheld. A lost connection or a stopped run hides nothing.
 
 **States in the panel.** None, running ("12 / 34"), Ready, partial ("31 of 34"), Stopped (cancelled or interrupted), Not finished, Changed, Busy, AI off, every line has English, and can't be prepared.
 
@@ -158,6 +164,8 @@ Not done: the built extension in Chrome with a real song.
 
 ## For Batch D
 
+- **What to export.** Only the active revision, and only the rows a status read would show. Not the stored English as it is.
+- **The model.** A result is stored only after the model is confirmed. One thing can't be seen: a tag switched away and back during one single request.
 - **Occurrence manifest.** `index` is the row of `parseLrc`, as the Reader shows it. The phone's `SongLine.i` differs: it drops rows and renumbers (pinned in `__tests__/parse.test.ts`). Each row also has its context hash.
 - **Hash vectors.** `scripts/japanese-quality/offline-vectors.json`.
 - **A stored revision** holds the revision key, song key, source, profile key, model, coverage, alignment and check versions, parse version, dates, and per row the index, context hash, status, generation key and reason. The English is in the generation. No lyrics are stored.

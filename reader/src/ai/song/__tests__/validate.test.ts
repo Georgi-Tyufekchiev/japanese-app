@@ -78,6 +78,47 @@ describe('the contradiction checks', () => {
     expect(checked('5 万円だ', "It's 50,000 yen.")).toMatchObject({ status: 'ready', checks: { amount: 'not-run' } });
   });
 
+  it.each([
+    ['切符は2枚で500円です。', '2 tickets cost 900 yen.'],
+    ['500円と900円', '500 yen and 800 yen'],
+    ['500円と500円', '500 yen'],
+    ['￥500です', "It's ¥900."],
+    ['２枚で３人', '2 tickets for 4 people'],
+    ['15時に会う', 'We meet at 4 p.m.'],
+    ['5%引き', '8 percent off'],
+    ['5分待って', 'Wait 10 minutes.'],
+    ['1,000円だ', "It's 10,000 yen."],
+  ])('withholds %s as %j', (target, english) => {
+    expect(checked(target, english)).toMatchObject({ status: 'unresolved', reason: 'amount' });
+  });
+
+  it.each([
+    ['500円と900円', '900 yen and 500 yen', 'passed'],
+    ['１２，０００円', '12,000 yen', 'passed'],
+    ['￥500です', "It's 500 yen.", 'passed'],
+    ['15時に会う', 'We meet at 3 p.m.', 'passed'],
+    ['午後3時', 'At 15:00.', 'passed'],
+    ['24時だ', "It's 12 a.m.", 'passed'],
+    ['7時30分', 'At 7:30.', 'passed'],
+    ['3時から5時', 'From 3 to 5 p.m.', 'passed'],
+    ['500円と600円', '500 and 600 yen', 'passed'],
+    ['500から600円', '500 to 600 yen', 'passed'],
+    ['500円と500円', '500 yen each', 'passed'],
+    ['2枚で500円', 'Two tickets cost 500 yen', 'passed'],
+    ['2時間30分', '2.5 hours', 'not-run'],
+    ['90分', '1.5 hours', 'not-run'],
+    ['1万円', '10,000 yen', 'not-run'],
+    ['1万円で3枚', '3 tickets for 10,000 yen', 'passed'],
+    ['五百円', '500 yen', 'not-run'],
+    ['500円', '5 hundred yen', 'not-run'],
+    ['3万人', '30,000 people', 'not-run'],
+    ['昭和64年', 'In 1989.', 'not-run'],
+    ['1990年代', 'the 90s', 'not-run'],
+    ['3割引き', '30% off', 'not-run'],
+  ])('takes %s as %j', (target, english, amount) => {
+    expect(checked(target, english)).toMatchObject({ status: 'ready', checks: { amount } });
+  });
+
   it('wants a negative for a ません ending', () => {
     expect(checked('行きません。', 'I will go.')).toMatchObject({ status: 'unresolved', reason: 'negation' });
     expect(checked('行きませんでした', "I didn't go.")).toMatchObject({ status: 'ready', checks: { negation: 'passed' } });

@@ -3,10 +3,10 @@ import type { AiSettings } from '../translate';
 import { sha256Json } from './keys';
 import type { SongPrepMode, SongPrepStatus, SongRequest } from './messages';
 import { ALIGNMENT_VERSION, planSong, type SongPlan, type SongWindow } from './plan';
-import { resolveProfile } from './profile';
+import { resolveProfile, stillPinned } from './profile';
 import { generationKey, songChatBody, songContent } from './request';
 import { StoreError, Superseded, type Generation, type Job, type JobItem, type JobState, type Revision, type SongStore, type StoredSong } from './store';
-import { CHECKS_VERSION, leakedRows, plainEnglish, readReply, type LeakItem, type Reply } from './validate';
+import { CHECKS_VERSION, checkEnglish, leakedRows, readReply, type LeakItem, type Reply } from './validate';
 
 /**
  * Preparing one song (docs/batch-c-song-translation.md C3): one run at a time, only when asked. Each result is stored
@@ -57,20 +57,49 @@ interface End {
 const NOTHING: StoredSong = { song: null, revision: null, english: new Map() };
 const storageReason = (error: unknown) => (error instanceof StoreError && error.kind === 'full' ? 'storage-full' : 'storage');
 
-/** The page's view: the counts for its rows now, and the published English that still belongs to them. */
-function statusOf(plan: SongPlan, stored: StoredSong, enabled: boolean, liveToken: string | null): SongPrepStatus {
-  const wanted = new Map(plan.occurrences.filter((o) => o.skip === null).map((o) => [o.index, o.context]));
-  const current = <T extends { index: number; context: string }>(items: readonly T[]) => items.filter((i) => wanted.get(i.index) === i.context);
-  const published = current(stored.revision?.rows ?? []);
-  const rows = published.flatMap((row) => {
-    const english = row.status === 'ready' && row.generation ? stored.english.get(row.generation) : null;
-    return typeof english === 'string' && plainEnglish(english) === null ? [{ index: row.index, english }] : [];
+/** What the cross-row check compares: the source's own English, and the generated English by row. */
+function leakItems(plan: SongPlan, rows: SongRequest['rows'], made: ReadonlyMap<number, string>): LeakItem[] {
+  return plan.occurrences.flatMap((o): LeakItem[] => {
+    const human = rows[o.index].english?.trim();
+    if (o.skip === 'covered' && human) return [{ index: o.index, target: o.window.target, english: human, human: true }];
+    const english = made.get(o.index);
+    return english === undefined ? [] : [{ index: o.index, target: o.window.target, english }];
   });
+}
+
+const resultOf = (item: { index: number; generation: string | null }) => `${item.index} ${item.generation}`;
+
+/** The page's view: the counts for its rows now, and the published English that still holds for them. */
+function statusOf(plan: SongPlan, request: SongRequest['rows'], stored: StoredSong, enabled: boolean, liveToken: string | null): SongPrepStatus {
+  const wanted = new Map(plan.occurrences.filter((o) => o.skip === null).map((o) => [o.index, o]));
+  const current = <T extends { index: number; context: string }>(items: readonly T[]) => items.filter((i) => wanted.get(i.index)?.context === i.context);
+  const published = current(stored.revision?.rows ?? []);
   const job = stored.song?.job ?? null;
+
+  // Stored English is held to today's checks and today's lines, whatever was true when it was published.
+  const passing = new Map<number, string>();
+  for (const row of published) {
+    const english = row.status === 'ready' && row.generation ? stored.english.get(row.generation) : null;
+    if (typeof english === 'string' && checkEnglish(english, wanted.get(row.index)!.window).status === 'ready') passing.set(row.index, english);
+  }
+  const leaked = leakedRows(leakItems(plan, request, passing));
+  // The latest run's verdict on the very same result, if it was reached over the same source English.
+  const judged = job && job.coverage === plan.coverage ? job.items : [];
+  const refused = new Set(judged.filter((i) => i.status === 'unresolved' || i.status === 'failed').map(resultOf));
+  const rows: SongPrepStatus['rows'] = [];
+  const withheld = new Set<string>();
+  for (const row of published) {
+    if (row.status !== 'ready') continue;
+    const english = passing.get(row.index);
+    if (english === undefined || leaked.has(row.index) || refused.has(resultOf(row))) withheld.add(resultOf(row));
+    else rows.push({ index: row.index, english });
+  }
   const running = job !== null && job.token === liveToken;
   // Until the job has published, its own items say how far it got.
-  const counted: readonly { status: string }[] = job && job.state !== 'ready' ? current(job.items) : published;
-  const count = (status: string) => counted.filter((i) => i.status === status).length;
+  const counted = (job && job.state !== 'ready' ? current(job.items) : published).map((i) =>
+    i.status === 'ready' && withheld.has(resultOf(i)) ? 'unresolved' : i.status,
+  );
+  const count = (status: string) => counted.filter((s) => s === status).length;
   const base = {
     missing: wanted.size,
     covered: plan.occurrences.filter((o) => o.skip === 'covered').length,
@@ -111,9 +140,9 @@ export function createSongJobs(deps: SongJobDeps) {
     const plan = await planSong(request.source, request.rows);
     const enabled = (await deps.loadSettings()).enabled;
     try {
-      return statusOf(plan, await store.read(plan.songKey), enabled, current?.token ?? null);
+      return statusOf(plan, request.rows, await store.read(plan.songKey), enabled, current?.token ?? null);
     } catch (error) {
-      return { ...statusOf(plan, NOTHING, enabled, null), state: enabled ? 'failed' : 'off', reason: storageReason(error) };
+      return { ...statusOf(plan, request.rows, NOTHING, enabled, null), state: enabled ? 'failed' : 'off', reason: storageReason(error) };
     }
   }
 
@@ -156,7 +185,7 @@ export function createSongJobs(deps: SongJobDeps) {
     /** The status now, with how the run ended laid over it when there was one. */
     const report = (end?: End): SongPrepStatus => {
       const song = job ? { songKey: plan.songKey, source: run.source, active: stored.song?.active ?? null, job } : stored.song;
-      const now = statusOf(plan, { ...stored, song }, settings.enabled && end?.state !== 'off', end ? null : run.token);
+      const now = statusOf(plan, request.rows, { ...stored, song }, settings.enabled && end?.state !== 'off', end ? null : run.token);
       return end && end.state !== 'off' ? { ...now, ...end } : now;
     };
 
@@ -203,8 +232,12 @@ export function createSongJobs(deps: SongJobDeps) {
         if (!live(run)) return await finish('cancelled', null);
         const kept = await store.generation(key);
         let result: Generation;
-        if (kept && (kept.status !== 'failed' || mode !== 'retry')) {
+        // Ready English is checked again below; a refusal by other checks may no longer hold, so it is asked again.
+        if (kept && (kept.status === 'ready' || (kept.checksVersion === CHECKS_VERSION && (kept.status !== 'failed' || mode !== 'retry')))) {
           result = kept;
+          const again = kept.status === 'ready' && kept.english !== null ? checkEnglish(kept.english, window) : null;
+          // Refused now: for this job only. The stored record stays as it was.
+          if (again && again.status !== 'ready') result = { ...kept, status: again.status, english: null, reason: again.reason };
           mark(key, result.status, result.reason);
           await store.updateJob(plan.songKey, job);
         } else {
@@ -217,6 +250,11 @@ export function createSongJobs(deps: SongJobDeps) {
             const off = reply.problem === 'off';
             return await finish(off || reply.problem === 'cancelled' ? 'cancelled' : 'failed', reply.problem === 'cancelled' ? null : reply.problem);
           }
+          // Nothing of a reply is kept until the model that gave it is confirmed.
+          const pinned = await stillPinned(profile, ollama);
+          if (!live(run)) return await finish('cancelled', null);
+          if (pinned === 'changed') return await finish('stale', 'profile');
+          if (pinned !== 'ok') return await finish('failed', pinned.problem);
           result = {
             key,
             profile: profile.key,
@@ -226,6 +264,7 @@ export function createSongJobs(deps: SongJobDeps) {
             checks: reply.status === 'failed' ? {} : reply.checks,
             checksVersion: CHECKS_VERSION,
             createdAt: deps.now(),
+            verified: true,
           };
           mark(key, result.status, result.reason);
           await store.commitItem(plan.songKey, job, result);
@@ -237,13 +276,8 @@ export function createSongJobs(deps: SongJobDeps) {
 
       // Across rows: English that looks like the line beside it is withheld.
       const byIndex = new Map(job.items.map((i) => [i.index, i]));
-      const compared = plan.occurrences.flatMap((o): LeakItem[] => {
-        const human = request.rows[o.index].english?.trim();
-        if (o.skip === 'covered' && human) return [{ index: o.index, target: o.window.target, english: human, human: true }];
-        const made = english.get(byIndex.get(o.index)?.generation ?? '');
-        return made === undefined ? [] : [{ index: o.index, target: o.window.target, english: made }];
-      });
-      const leaked = leakedRows(compared);
+      const made = new Map(job.items.flatMap((i): [number, string][] => (english.has(i.generation ?? '') ? [[i.index, english.get(i.generation!)!]] : [])));
+      const leaked = leakedRows(leakItems(plan, request.rows, made));
       job = { ...job, items: job.items.map((i) => (leaked.has(i.index) ? { ...i, status: 'unresolved', reason: 'neighbour-english' } : i)) };
       if (!job.items.some((i) => i.status === 'ready')) {
         return await finish(job.items.some((i) => i.status === 'failed') ? 'failed' : 'unresolved', 'no-english');
@@ -289,7 +323,7 @@ export function createSongJobs(deps: SongJobDeps) {
       await store.publish(plan.songKey, change('ready'), deps.now());
       job = null;
       stored = await store.read(plan.songKey);
-      return statusOf(plan, stored, true, null);
+      return statusOf(plan, request.rows, stored, true, null);
     } catch (error) {
       ollama.cancel(run.owner);
       if (error instanceof Superseded) {

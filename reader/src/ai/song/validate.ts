@@ -8,7 +8,7 @@ import type { SongWindow } from './plan';
  * and a few plain contradictions. Passing them never certifies that the English means what the line means: it stays
  * marked as AI, and nothing is graded with it.
  */
-export const CHECKS_VERSION = 1;
+export const CHECKS_VERSION = 2;
 
 export type CheckName = 'amount' | 'negation' | 'neighbour-text' | 'placeholder';
 /** The checks that found nothing: `not-run` when there was nothing to compare. A check that failed is the reason. */
@@ -52,24 +52,162 @@ export function plainEnglish(text: string): FailReason | null {
 
 // ── Contradictions ───────────────────────────────────────────────────────────────────────────────────────────
 
-/** Arabic numbers, thousands commas removed. In Japanese, one before 百千万億 is only part of a number and is left out. */
-function numbers(text: string, japanese = false): Set<number> {
-  const normal = text.normalize('NFKC');
-  const found = new Set<number>();
-  for (const match of normal.matchAll(/\d+(?:,\d{3})*(?:\.\d+)?/g)) {
-    if (japanese && /^\s*[万億千百]/.test(normal.slice(match.index + match[0].length))) continue;
-    found.add(Number(match[0].replace(/,/g, '')));
-  }
-  return found;
-}
+const NUMBER = /\d+(?:,\d{3})*(?:\.\d+)?/g;
+const valueOf = (digits: string) => Number(digits.replace(/,/g, ''));
+const numbers = (text: string): number[] => (text.normalize('NFKC').match(NUMBER) ?? []).map(valueOf);
 
 type Result = 'passed' | 'not-run' | 'failed';
 
+/** The kinds that must agree value for value when both sides have them. */
+const STRICT = ['yen', 'percent', 'clock'] as const;
+type Strict = (typeof STRICT)[number];
+type Span = 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';
+type Kind = Strict | Span | 'plain';
+
+interface Amount {
+  kind: Kind;
+  value: number;
+}
+
+interface Amounts {
+  found: Amount[];
+  /** Kinds with an amount that can't be read as a number (1万円, five hundred). `plain`: any other such amount. */
+  unsure: Set<Strict | 'plain'>;
+}
+
+/** What follows a number in Japanese. 時間 stands before 時. */
+const JP_UNITS: [RegExp, Kind][] = [
+  [/^\s*円/, 'yen'],
+  [/^\s*(?:%|パーセント)/, 'percent'],
+  [/^\s*時間/, 'hour'],
+  [/^\s*時/, 'clock'],
+  [/^\s*秒/, 'second'],
+  [/^\s*分(?!の)/, 'minute'],
+  [/^\s*日/, 'day'],
+  [/^\s*週間/, 'week'],
+  [/^\s*[かカヵヶケ]月/, 'month'],
+  [/^\s*年/, 'year'],
+];
+const JP_MULTIPLIED = /^\s*[百千万億][〇零一二三四五六七八九十百千万億]*/;
+const JP_KANJI_AMOUNT = /[〇零一二三四五六七八九十百千万億]\s*(円|%|パーセント)/g;
+const ERA = /(?:明治|大正|昭和|平成|令和)\s*$/;
+const EN_MULTIPLIED = /^(?:[\s-]*(?:hundred|thousand|million|billion)\b|k(?![a-z]))/i;
+const EN_SPAN = /^[\s-]*(second|minute|hour|day|week|month|year)s?\b/i;
+
+const jpUnit = (after: string): Kind => JP_UNITS.find(([unit]) => unit.test(after))?.[1] ?? 'plain';
+
+function enUnit(before: string, after: string): Kind {
+  if (/(?:¥|\bJPY)\s*$/i.test(before) || /^[\s-]*(?:yen\b|¥|JPY\b)/i.test(after)) return 'yen';
+  if (/^\s*(?:%|per ?cent\b)/i.test(after)) return 'percent';
+  // The minutes of 3:30 are a plain number.
+  if (/\d:$/.test(before)) return 'plain';
+  if (/^(?::[0-5]\d(?!\d)|\s*(?:[ap]\.m\.|[ap]m(?![a-z])|o['’]clock))/i.test(after)) return 'clock';
+  return (EN_SPAN.exec(after)?.[1].toLowerCase() as Span | undefined) ?? 'plain';
+}
+
+const strictOr = (kind: Kind) => STRICT.find((k) => k === kind) ?? 'plain';
+
+/** "500から600円", "3 to 5 p.m.": a bare number joined to the next one is of its kind. */
+function joinRanges(text: string, spots: { start: number; end: number; amount: Amount }[], joint: RegExp): void {
+  for (let i = spots.length - 2; i >= 0; i--) {
+    const [spot, next] = [spots[i], spots[i + 1]];
+    const kind = next.amount.kind;
+    if (spot.amount.kind === 'plain' && STRICT.some((k) => k === kind) && joint.test(text.slice(spot.end, next.start))) spot.amount.kind = kind;
+  }
+}
+
+function japaneseAmounts(japanese: string): Amounts {
+  const text = japanese.normalize('NFKC');
+  const unsure: Amounts['unsure'] = new Set();
+  for (const match of text.matchAll(JP_KANJI_AMOUNT)) unsure.add(match[1] === '円' ? 'yen' : 'percent');
+  const spots = [...text.matchAll(NUMBER)].flatMap((match) => {
+    const [start, end] = [match.index, match.index + match[0].length];
+    const before = text.slice(0, start);
+    const after = text.slice(end);
+    const yen = /¥\s*$/.test(before);
+    const multiplied = JP_MULTIPLIED.exec(after);
+    if (multiplied) unsure.add(yen ? 'yen' : strictOr(jpUnit(after.slice(multiplied[0].length))));
+    // Tenths, decades and an era's year are written as other numbers in English.
+    else if (/^\s*割/.test(after)) unsure.add('percent');
+    else if (/^\s*年代/.test(after) || (ERA.test(before) && /^\s*年/.test(after))) unsure.add('plain');
+    else return [{ start, end, amount: { kind: yen ? 'yen' : jpUnit(after), value: valueOf(match[0]) } as Amount }];
+    return [];
+  });
+  joinRanges(text, spots, /^\s*(?:から|か|〜|~|-)\s*$/);
+  return { found: spots.map((s) => s.amount), unsure };
+}
+
+function englishAmounts(text: string): Amounts {
+  const unsure: Amounts['unsure'] = new Set();
+  const spots = [...text.matchAll(NUMBER)].flatMap((match) => {
+    const [start, end] = [match.index, match.index + match[0].length];
+    const before = text.slice(0, start);
+    const after = text.slice(end);
+    const multiplied = EN_MULTIPLIED.exec(after);
+    if (multiplied) {
+      unsure.add(strictOr(enUnit(before, after.slice(multiplied[0].length))));
+      return [];
+    }
+    return [{ start, end, amount: { kind: enUnit(before, after), value: valueOf(match[0]) } }];
+  });
+  joinRanges(text, spots, /^\s*(?:to|or|and|-|–|—)\s*$/i);
+  return { found: spots.map((s) => s.amount), unsure };
+}
+
+function agree(kind: Strict, wanted: number[], given: number[], shared: boolean): boolean {
+  const sorted = (values: number[]) => {
+    // A clock is read on twelve hours; only yen are counted, unless the English shares one price out.
+    const read = kind === 'clock' ? values.map((v) => v % 12) : values;
+    return (kind === 'yen' && !shared ? [...read] : [...new Set(read)]).sort((a, b) => a - b).join();
+  };
+  return sorted(wanted) === sorted(given);
+}
+
+const sameValue = (a: Amount, b: Amount) => a.value === b.value;
+const sameHour = (a: Amount, b: Amount) => (a.kind === 'clock' || b.kind === 'clock') && a.value <= 24 && b.value <= 24 && a.value % 12 === b.value % 12;
+
+/** 90分 as 1.5 hours: only times are left, in units that differ. */
+function converted(left: Amount[], right: Amount[]): boolean {
+  if ([...left, ...right].some((a) => a.kind === 'plain' || STRICT.some((k) => k === a.kind))) return false;
+  const units = (amounts: Amount[]) => [...new Set(amounts.map((a) => a.kind))].sort().join();
+  return units(left) !== units(right);
+}
+
+/** Yen, percentages and clock hours must agree; other numbers only contradict when both sides are left with one. */
 function amount(target: string, english: string): Result {
-  const wanted = numbers(target, true);
-  const given = numbers(english);
-  if (!wanted.size || !given.size) return 'not-run';
-  return [...wanted].some((n) => given.has(n)) ? 'passed' : 'failed';
+  const japanese = japaneseAmounts(target);
+  const given = englishAmounts(english.normalize('NFKC'));
+  const unsure = new Set([...japanese.unsure, ...given.unsure]);
+  const shared = /\b(?:each|both|apiece|per(?! ?cent))\b/i.test(english);
+  let left = japanese.found;
+  let right = given.found;
+  let compared = false;
+  for (const kind of STRICT) {
+    const of = (amounts: Amount[]) => amounts.filter((a) => a.kind === kind).map((a) => a.value);
+    const [wanted, got] = [of(left), of(right)];
+    if (!unsure.has(kind)) {
+      if (!wanted.length || !got.length) continue;
+      if (!agree(kind, wanted, got, shared)) return 'failed';
+      compared = true;
+    }
+    left = left.filter((a) => a.kind !== kind);
+    right = right.filter((a) => a.kind !== kind);
+  }
+  // Pair off what is equal, whatever it counts.
+  const spare = [...right];
+  let unpaired = left;
+  for (const same of [sameValue, sameHour]) {
+    unpaired = unpaired.filter((a) => {
+      const at = spare.findIndex((b) => same(a, b));
+      if (at < 0) return true;
+      spare.splice(at, 1);
+      compared = true;
+      return false;
+    });
+  }
+  // Left on one side only, a number may have been spelled out in the other.
+  if (!unsure.has('plain') && unpaired.length && spare.length && !converted(unpaired, spare)) return 'failed';
+  return compared ? 'passed' : 'not-run';
 }
 
 const CLOSING = /[\s。．.！!？?…、,，」』）)】\]"'”’♪♫~〜～]+$/u;
@@ -106,10 +244,10 @@ function neighbourText({ previous, target, next }: SongWindow, english: string):
   const pairs = beside.flatMap(latinPairs).filter((pair) => !hasRun(targetWords, pair));
   // A number only counts when the target has none of its own, in digits or in kanji.
   const ownNumber = /[\d一二三四五六七八九十百千万]/.test(target.normalize('NFKC'));
-  const nearby = ownNumber ? [] : beside.flatMap((t) => [...numbers(t)]);
+  const nearby = ownNumber ? [] : beside.flatMap(numbers);
   if (!pairs.length && !nearby.length) return 'not-run';
   const outputNumbers = numbers(english);
-  return pairs.some((pair) => hasRun(given, pair)) || nearby.some((n) => outputNumbers.has(n)) ? 'failed' : 'passed';
+  return pairs.some((pair) => hasRun(given, pair)) || nearby.some((n) => outputNumbers.includes(n)) ? 'failed' : 'passed';
 }
 
 /** "Three more [stops/miles]": the model's own guesses in brackets the line doesn't have. It hasn't settled the meaning. */
@@ -144,7 +282,11 @@ export function readReply(json: unknown, window: SongWindow): Reply {
   const translation = (parsed as { translation?: unknown } | null)?.translation;
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.keys(parsed).join() !== 'translation' || typeof translation !== 'string')
     return failed('bad-shape', true);
-  const english = translation.trim();
+  return checkEnglish(translation.trim(), window);
+}
+
+/** What an English line must pass against its window, asked of a new reply and again of a stored one. */
+export function checkEnglish(english: string, window: SongWindow): Reply {
   const problem = plainEnglish(english);
   if (problem) return failed(problem);
 

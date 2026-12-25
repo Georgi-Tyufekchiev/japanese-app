@@ -39,6 +39,8 @@ export interface Generation {
   checks: Checks;
   checksVersion: number;
   createdAt: number;
+  /** The model was confirmed after the reply. Missing on records of the first version. */
+  verified?: boolean;
 }
 
 export interface RevisionRow {
@@ -123,6 +125,7 @@ type Get = (name: StoreName) => IDBObjectStore;
 
 export interface SongStore {
   read(songKey: string): Promise<StoredSong>;
+  /** A result that may be reused: confirmed, or one a published song already holds. */
   generation(key: string): Promise<Generation | null>;
   /** Starts a job: its token is from now on the only one that may write this song. */
   claim(songKey: string, source: string, job: Job, profile: Profile): Promise<void>;
@@ -232,7 +235,13 @@ export function createSongStore(factory: IDBFactory = indexedDB): SongStore {
         }
         return { song, revision, english };
       }),
-    generation: (key) => transact('readonly', (store) => get<Generation>(store('generations'), key)),
+    generation: (key) =>
+      transact('readonly', async (store) => {
+        const found = await get<Generation>(store('generations'), key);
+        if (!found || found.verified) return found;
+        const revisions = await all<Revision>(store('revisions'));
+        return revisions.some((r) => r.state === 'ready' && r.rows.some((row) => row.generation === key)) ? found : null;
+      }),
     claim: (songKey, source, job, profile) =>
       transact('readwrite', async (store) => {
         const song = await get<SongRecord>(store('songs'), songKey);

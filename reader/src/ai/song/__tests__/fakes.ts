@@ -131,5 +131,19 @@ export async function dump(factory: IDBFactory): Promise<string> {
   return JSON.stringify(records);
 }
 
+/** Writes a record straight into the database, as an earlier version of the reader would have left it. */
+export async function put(factory: IDBFactory, name: string, record: Record<string, unknown>): Promise<void> {
+  const db = await new Promise<IDBDatabase>((resolve) => {
+    const open = factory.open('onigi-reader-song-prep');
+    open.onsuccess = () => resolve(open.result);
+  });
+  await new Promise<void>((resolve) => {
+    const tx = db.transaction(name, 'readwrite');
+    tx.objectStore(name).put(record);
+    tx.oncomplete = () => resolve();
+  });
+  db.close();
+}
+
 export const records = async (factory: IDBFactory, name: string): Promise<Record<string, unknown>[]> =>
   (JSON.parse(await dump(factory)) as { name: string; records: Record<string, unknown>[] }[]).find((s) => s.name === name)!.records;

@@ -94,6 +94,7 @@ describe('Prepare song in the lyrics panel', () => {
     ['lyrics changed', { status: { state: 'stale', reason: 'source' } }, 'Changed', 'The lyrics changed', ['Start', 'Remove prepared English']],
     ['model changed', { status: { state: 'stale', reason: 'profile' } }, 'Changed', 'The model changed', ['Start', 'Remove prepared English']],
     ['busy', { status: { state: 'busy' } }, '', 'Another song is being prepared', ['Start']],
+    ['one withheld', { status: { state: 'partial', done: 2, unresolved: 1 } }, '2 of 3', '1 line withheld: the English looked wrong', ['Remove prepared English']],
     ['partial', { status: { state: 'partial', done: 1, unresolved: 2 } }, '1 of 3', '2 lines withheld: the English looked wrong', ['Remove prepared English']],
     ['partial, one failed', { status: { state: 'partial', done: 2, failed: 1 } }, '2 of 3', '1 line failed', ['Retry failed', 'Remove prepared English']],
     ['partial, lines never tried', { status: { state: 'partial', done: 1 } }, '1 of 3', null, ['Start', 'Remove prepared English']],

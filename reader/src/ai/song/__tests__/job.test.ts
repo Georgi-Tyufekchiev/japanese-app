@@ -1,7 +1,7 @@
 import { IDBObjectStore as ObjectStore } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { dump, ENGLISH, LINES, prepare, records, row, song, start, world } from './fakes';
+import { DIGEST, dump, ENGLISH, LINES, prepare, put, records, row, song, start, world } from './fakes';
 import type { SongRequest } from '../messages';
 
 afterEach(async () => {
@@ -305,5 +305,160 @@ describe('preparing a song', () => {
     await w.boot().status(song(LINES, 'lrclib:99'));
     expect(put).not.toHaveBeenCalled();
     expect(del).not.toHaveBeenCalled();
+  });
+});
+
+const OTHER = 'b'.repeat(64);
+const TICKET = '切符は2枚で500円です。';
+const offline = () =>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new TypeError('failed to fetch');
+    }),
+  );
+
+/** A published song as the first version left it, with a wrong price its checks let through. */
+async function oldRevision(w: ReturnType<typeof world>) {
+  const request = song([TICKET, ...LINES.slice(0, 2)]);
+  w.server.answer = (t) => ENGLISH[t] ?? '2 tickets cost 500 yen.';
+  await prepare(w.jobs, request);
+  for (const generation of await records(w.factory, 'generations')) {
+    delete generation.verified;
+    const wrong = generation.english === '2 tickets cost 500 yen.';
+    await put(w.factory, 'generations', { ...generation, checksVersion: 1, english: wrong ? '2 tickets cost 900 yen.' : generation.english });
+  }
+  const [revision] = await records(w.factory, 'revisions');
+  await put(w.factory, 'revisions', { ...revision, checksVersion: 1 });
+  w.server.asked.length = 0;
+  return request;
+}
+
+describe('what is shown of a published song', () => {
+  it('hides what today’s checks refuse, with Ollama closed, and leaves the neighbours', async () => {
+    const w = world();
+    const request = await oldRevision(w);
+    const before = await dump(w.factory);
+    offline();
+    const status = await w.boot().status(request);
+    expect(status).toMatchObject({ state: 'partial', done: 2, unresolved: 1, missing: 3 });
+    expect(status.rows.map((r) => r.index)).toEqual([1, 2]);
+    expect(await dump(w.factory)).toBe(before);
+  });
+
+  it('the next run withholds it without asking, and keeps the stored result', async () => {
+    const w = world();
+    const request = await oldRevision(w);
+    const before = await records(w.factory, 'generations');
+    const status = await prepare(w.boot(), request);
+    expect(status).toMatchObject({ state: 'partial', unresolved: 1 });
+    expect(status.rows.map((r) => r.index)).toEqual([1, 2]);
+    expect(w.server.asked).toEqual([]);
+    expect(await records(w.factory, 'generations')).toEqual(before);
+  });
+
+  it('shows a row again when the source’s English that exposed it goes', async () => {
+    const w = world();
+    w.server.answer = (t) => (t === LINES[0] ? 'I was watching white clouds. The bird flies.' : 'The sky was cloudy.');
+    const request = song(LINES.slice(0, 2));
+    await prepare(w.jobs, request);
+    const given = { ...request, rows: [request.rows[0], row(LINES[1], ENGLISH[LINES[1]])] };
+    expect((await w.jobs.status(given)).rows).toEqual([]);
+    expect((await w.jobs.status(request)).rows).toHaveLength(2);
+  });
+
+  it('hides a result the latest run refused, though it published nothing', async () => {
+    const w = world();
+    const request = song(LINES.slice(0, 2));
+    w.server.answer = (t) => (t === LINES[0] ? 'I was watching white clouds. The bird flies.' : { content: 'not json' });
+    await prepare(w.jobs, request);
+    w.server.answer = () => ENGLISH[LINES[1]];
+    await start(w.jobs, request, 'retry', () => null).run.done;
+    expect(await w.jobs.status(request)).toMatchObject({ state: 'cancelled', unresolved: 1, rows: [] });
+  });
+
+  it('a lost connection hides nothing', async () => {
+    const w = world();
+    w.server.answer = (t) => (t === LINES[1] ? { content: 'not json' } : ENGLISH[t]);
+    await prepare(w.jobs, song());
+    w.server.answer = () => 'offline';
+    const status = await prepare(w.jobs, song(), 'retry');
+    expect(status).toMatchObject({ state: 'failed', reason: 'unreachable' });
+    expect(status.rows.map((r) => r.index)).toEqual([0, 2, 3]);
+  });
+});
+
+describe('which model made a result', () => {
+  const lines = LINES.slice(0, 3);
+
+  it('a tag switched mid-run keeps only the confirmed lines, for this song and any other', async () => {
+    const w = world();
+    w.server.answer = (t) => {
+      if (t === lines[1]) w.server.digest = OTHER;
+      return ENGLISH[t];
+    };
+    expect(await prepare(w.jobs, song(lines))).toMatchObject({ state: 'stale', reason: 'profile', done: 1 });
+    expect(await records(w.factory, 'generations')).toHaveLength(1);
+    w.server.digest = DIGEST;
+    w.server.answer = (t) => ENGLISH[t];
+    w.server.asked.length = 0;
+    // The same three lines in another song: the first window's result is shared, the suspect one is not there.
+    expect((await prepare(w.jobs, song(lines, 'lrclib:8'))).state).toBe('ready');
+    expect(w.server.asked).toEqual(lines.slice(1));
+    w.server.asked.length = 0;
+    expect((await prepare(w.boot(), song(lines))).state).toBe('ready');
+    expect(w.server.asked).toEqual([]);
+  });
+
+  it('switched, then stopped or the worker restarted, then restored: the suspect window is asked again', async () => {
+    for (const end of ['stop', 'restart'] as const) {
+      const w = world();
+      w.server.answer = (t) => (t === lines[1] ? 'hang' : ENGLISH[t]);
+      const first = start(w.jobs, song(lines));
+      await asked(w, 2);
+      w.server.digest = OTHER;
+      if (end === 'stop') {
+        first.run.stop();
+        await first.run.done;
+      } else w.ollama.cancel();
+      w.server.digest = DIGEST;
+      w.server.answer = (t) => ENGLISH[t];
+      w.server.asked.length = 0;
+      expect((await prepare(w.boot(), song(lines), 'resume')).state).toBe('ready');
+      expect(w.server.asked).toEqual(lines.slice(1));
+      await settle();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('an unconfirmed leftover of the first version is asked again, a published one is not', async () => {
+    for (const published of [false, true]) {
+      const w = world();
+      await start(w.jobs, song(), 'start', () => (published ? song() : null)).run.done;
+      for (const generation of await records(w.factory, 'generations')) {
+        delete generation.verified;
+        await put(w.factory, 'generations', generation);
+      }
+      w.server.asked.length = 0;
+      expect((await prepare(w.jobs, song())).state).toBe('ready');
+      expect(w.server.asked).toHaveLength(published ? 0 : LINES.length);
+      await settle();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('the model not being readable after a reply fails the run and keeps the earlier lines', async () => {
+    const w = world();
+    w.server.answer = (t) => {
+      if (t === lines[1]) w.server.installed = false;
+      return ENGLISH[t];
+    };
+    expect(await prepare(w.jobs, song(lines))).toMatchObject({ state: 'failed', reason: 'no-model', done: 1 });
+    expect(await records(w.factory, 'generations')).toHaveLength(1);
+    w.server.installed = true;
+    w.server.answer = (t) => ENGLISH[t];
+    w.server.asked.length = 0;
+    expect((await prepare(w.jobs, song(lines), 'resume')).state).toBe('ready');
+    expect(w.server.asked).toEqual(lines.slice(1));
   });
 });

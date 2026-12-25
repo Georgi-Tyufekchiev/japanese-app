@@ -1,7 +1,6 @@
 import { KEEP_ALIVE, modelOptions, SCHEMA, type AiSettings } from '../translate';
 import { sha256Json } from './keys';
 import type { SongWindow } from './plan';
-import { CHECKS_VERSION } from './validate';
 
 /**
  * The song request (docs/batch-c-song-translation.md C2): the message the model comparison was run with, and nothing
@@ -34,8 +33,8 @@ export function songChatBody(settings: AiSettings, window: SongWindow) {
   };
 }
 
-/**
- * Equal windows under one profile share one translation. `content` is `songContent`'s string. The checks' version is part
- * of it: an answer read by newer checks is kept beside the older one, which a published song may still point at.
- */
-export const generationKey = (profileKey: string, content: string) => sha256Json(['jp-generation-v1', profileKey, content, CHECKS_VERSION]);
+/** Not the checks' version (stored English is checked again instead): the 1 that keys already kept were made with. */
+const GENERATION_VERSION = 1;
+
+/** Equal windows under one profile share one translation. `content` is `songContent`'s string. */
+export const generationKey = (profileKey: string, content: string) => sha256Json(['jp-generation-v1', profileKey, content, GENERATION_VERSION]);
