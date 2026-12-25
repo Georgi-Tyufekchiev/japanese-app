@@ -417,7 +417,8 @@ Built in steps S1–S6 (this track's own numbering; S1 was the spike, 4.6.1; S6 
 - **Prepare song** (`reader/src/ai/song/`; `batch-c-song-translation.md`): for LRCLIB lyrics, "✦ Prepare song" under the
   timing row translates the lines without English on this PC, one song at a time, with Stop and Resume, and keeps them.
   The English shows under its line with an amber ✦ while English is on and the AI is on, also with Ollama closed. It
-  starts only on a click, and is never shown on the video, saved with a line or used in grading.
+  starts only on a click, and is never shown on the video, saved with a line or used in grading. "✦ Translate lines"
+  counts only what is left, and leaves once the song is Ready.
 - **Not built**: Apple's DOM lyrics as a third fallback (`nolyrics` goes straight to LRCLIB), word-by-word timing for
   LRCLIB's plain lines, a pick list when LRCLIB has several versions, keys A/S/D/R on Apple Music (they would fight its
   own shortcuts).

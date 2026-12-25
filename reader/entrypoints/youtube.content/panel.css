@@ -27,6 +27,8 @@
   border-radius: var(--radius-md, 12px);
   background: var(--panel-bg);
   color: var(--panel-text);
+  /* Inherited by every list inside: the page's own scrollbar is white on a dark panel. */
+  scrollbar-color: var(--panel-muted) transparent;
   font-family: 'Yu Gothic UI', 'Yu Gothic', Meiryo, 'Roboto', sans-serif;
   font-size: var(--ov-body);
   line-height: 1.5;

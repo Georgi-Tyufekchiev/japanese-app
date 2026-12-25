@@ -238,6 +238,11 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
   const hasRomaji = useMemo(() => lyrics.some((l) => romajiOf(l)), [lyrics]);
   const preparation = useSongPreparation(song, lyrics, english, lines, status.kind);
   const hasEnglish = useMemo(() => english.some(Boolean), [english]) || preparation.prepared.size > 0;
+  // "Translate lines" offers only what Prepare song hasn't covered, and leaves once the song is ready.
+  const englishOrPrepared = useMemo(
+    () => (preparation.prepared.size > 0 ? english.map((e, i) => e || (preparation.prepared.get(i) ?? null)) : english),
+    [english, preparation.prepared],
+  );
 
   // The line being sung stays in view, unless the learner has just scrolled or is reading a line's card.
   useEffect(() => {
@@ -301,7 +306,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
             On the video: {lineOnVideo ? 'on' : 'off'}
           </button>
         )}
-        <TranslateLinesButton lines={lines} english={english} />
+        {preparation.status?.state !== 'ready' && <TranslateLinesButton lines={lines} english={englishOrPrepared} />}
         <span className="lyrics-legend" lang="en" title="Underline: how well you know the word">
           <span className="lyrics-legend-new">new</span>
           <span className="lyrics-legend-learning">learning</span>

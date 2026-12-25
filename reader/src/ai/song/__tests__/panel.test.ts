@@ -117,6 +117,13 @@ describe('Prepare song in the lyrics panel', () => {
     expect(buttons(other)).toEqual(['Prepare again', 'Remove prepared English']);
   });
 
+  it('Translate lines counts only the lines without prepared English, and leaves once the song is ready', () => {
+    // The AI's setting is read after the first render, so the count stands in the "off" note. A repeated line counts once.
+    expect(render()).toContain('No English for 2 lines');
+    expect(render({ status: { ...ready, state: 'partial', done: 1, rows: [rows[1]] } })).toContain('No English for 1 line ');
+    expect(render({ status: ready })).not.toContain('No English for');
+  });
+
   it('says when every line has English', () => {
     const html = render({ status: { state: 'covered', missing: 0, covered: 4 } });
     expect(entry(html)).toContain('Every line has English');

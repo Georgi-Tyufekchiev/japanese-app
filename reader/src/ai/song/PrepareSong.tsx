@@ -158,6 +158,8 @@ function Body({ status: s, me }: { status: SongPrepStatus; me: symbol }) {
 export function PrepareSong({ preparation: { source, status }, from }: { preparation: SongPreparation; from: SongInfo['source'] }) {
   // Closing the panel that started a run stops it.
   const me = useRef(Symbol('panel'));
+  // Kept here, as the entry is taken away for a moment while a looked-up song's stored state is read.
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     const id = me.current;
     return () => leavePreparation(id);
@@ -165,11 +167,12 @@ export function PrepareSong({ preparation: { source, status }, from }: { prepara
   // Nothing to say until the stored state is known.
   if (source && !status) return null;
   // Another tab's run doesn't report here: opening the entry asks how far it is (storage only).
-  const look = () => {
+  const look = (shown: boolean) => {
+    setOpen(shown);
     if (status?.state === 'running' && !usePrepared.getState().running) void refreshPreparation();
   };
   return (
-    <details className="panel-new lyrics-prepare" lang="en" onToggle={look}>
+    <details className="panel-new lyrics-prepare" lang="en" open={open} onToggle={(e) => look(e.currentTarget.open)}>
       <summary>
         <span className="line-card-ai-mark" aria-hidden="true">
           ✦
