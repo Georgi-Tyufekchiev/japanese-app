@@ -15,6 +15,7 @@ import {
   type LinkMessage,
   type ReceivedLinkMessage,
 } from '@/services/db/syncCompat';
+import { trace } from '@/services/problemLog';
 import { applyIncoming, getSyncSettings, syncAfterSessions, updateSyncSettings } from '@/services/sync';
 import { decodeFrame, encodeFrame, isPrivateAddress, LINK_PORT } from '@/utils/link';
 import { readFromPc, type SongAsk, type SongsFromPc } from '@/utils/songWire';
@@ -279,7 +280,10 @@ async function updateListening(): Promise<void> {
       }),
     ];
   }
-  if (!listening) await native.linkStart(LINK_PORT);
+  if (!listening) {
+    trace('link start');
+    await native.linkStart(LINK_PORT);
+  }
   listening = true;
   useLinkStore.getState().set({ status: idleStatus(), addresses: native.linkAddresses() });
 }

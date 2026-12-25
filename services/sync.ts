@@ -14,6 +14,7 @@ import {
   writeSettingObject,
 } from '@/services/db';
 import type { BackupSnapshot } from '@/services/db';
+import { trace } from '@/services/problemLog';
 import { saveSafetyCopy } from '@/services/safetyCopies';
 import { refreshWidgets } from '@/services/widget';
 import { notifyDataChanged } from '@/store/dataRevision';
@@ -272,6 +273,7 @@ export async function applyIncoming(incoming: IncomingSync): Promise<void> {
     return;
   }
   busy = true;
+  trace('sync started');
   useSyncStore.getState().set({ status: 'syncing', message: null });
   let failure: unknown = null;
   try {
@@ -299,6 +301,7 @@ export async function applyIncoming(incoming: IncomingSync): Promise<void> {
   } finally {
     busy = false;
   }
+  trace(failure ? 'sync failed' : 'sync ended');
   incoming.done?.(failure);
   await applyPending();
 }

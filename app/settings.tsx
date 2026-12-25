@@ -30,6 +30,7 @@ import {
   type ImportResult,
 } from '@/services/db';
 import { loadExplain, useExplain } from '@/services/explain';
+import { readProblems } from '@/services/problemLog';
 import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } from '@/services/safetyCopies';
 import { pickAndMergeBackup } from '@/services/sync';
 import { getWidgetStatus } from '@/services/widget';
@@ -68,6 +69,7 @@ export default function SettingsScreen() {
   const [reviewSettingsOpen, setReviewSettingsOpen] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<string | null | undefined>(undefined);
   const aiService = useExplain((s) => AI_SERVICES.filter(({ id }) => s.keys[id]).map(({ name }) => name).join(', ') || 'Off');
+  const [problems, setProblems] = useState(0);
   const refreshLastBackup = () =>
     getLastBackupAt()
       .then(setLastBackupAt)
@@ -93,6 +95,7 @@ export default function SettingsScreen() {
         .catch(() => undefined);
       void refreshLastBackup();
       loadExplain().catch(() => undefined);
+      setProblems(readProblems().length);
     }, []),
   );
 
@@ -297,6 +300,8 @@ export default function SettingsScreen() {
 
       <YourData counts={counts} />
       <DictionaryData counts={counts} info={info} />
+
+      <ListRow title="Problem log" value={problems || 'None'} onPress={() => router.push('/problem-log' as Href)} />
 
       <OptionSheet<string>
         visible={copies !== null}

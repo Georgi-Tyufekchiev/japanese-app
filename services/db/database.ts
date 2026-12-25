@@ -5,6 +5,8 @@ import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import bundledDictionary from '@/assets/dict.db';
 import bundledDictionaryVersion from '@/assets/dict-version.json';
 
+import { trace, watchDatabase } from '../problemLog';
+
 import { setDatabase } from './connection';
 import { copyLegacyProgressAsync } from './legacyImport';
 import { checkDictionarySchemaAsync, migrateUserDatabaseAsync } from './prepare';
@@ -81,6 +83,7 @@ async function importLegacyDatabaseAsync(db: SQLiteDatabase, directory: Director
 }
 
 async function initializeAsync(): Promise<SQLiteDatabase> {
+  trace('database opening');
   const directory = sqliteDirectory();
   if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
   const dictionary = await ensureDictionaryInstalledAsync(directory);
@@ -98,7 +101,9 @@ async function initializeAsync(): Promise<SQLiteDatabase> {
     throw error;
   }
 
-  setDatabase(db);
+  // Every service's calls go through the watch, which notes the slow ones.
+  setDatabase(watchDatabase(db));
+  trace('database open');
   return db;
 }
 

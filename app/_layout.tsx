@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { LucideProvider } from 'lucide-react-native';
 import { useCallback, useEffect } from 'react';
@@ -10,6 +10,7 @@ import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
 import { loadExplain } from '@/services/explain';
+import { initProblemLog, setScreen } from '@/services/problemLog';
 import { saveDailySafetyCopy } from '@/services/safetyCopies';
 import { initLink } from '@/services/link';
 import { loadSongRequests } from '@/services/songRequests';
@@ -18,7 +19,14 @@ import { refreshWidgets } from '@/services/widget';
 import { useCanvasStore } from '@/store/canvasStore';
 import { notifyDataChanged } from '@/store/dataRevision';
 import { useDisplayStore } from '@/store/displayStore';
+import { routeOf } from '@/utils/problemLog';
 import { prepareSpeech, setSpeechOptions } from '@/utils/speech';
+
+// What is shown in place of the app when drawing it fails.
+export { CrashView as ErrorBoundary } from '@/components/CrashView';
+
+// Before the database opens: a freeze or a death while opening it is logged too.
+initProblemLog();
 
 // A link from a widget straight into the journey or a postcard still opens over the tabs, so Back leads into the app.
 export const unstable_settings = { anchor: '(tabs)' };
@@ -54,6 +62,13 @@ const OVER_SHEETS = [
   ['photo-words', 0.7],
   ['import', 0.7],
 ] as const;
+
+/** Tells the problem log which screen is up: the route's pattern, never its params. */
+function ScreenWatch() {
+  const route = routeOf(useSegments());
+  useEffect(() => setScreen(route), [route]);
+  return null;
+}
 
 export default function RootLayout() {
   const { isDark } = useTheme();
@@ -120,6 +135,7 @@ export default function RootLayout() {
           <Stack.Screen name="settings" options={{ ...pageHeader, title: 'Settings' }} />
           <Stack.Screen name="ai-help" options={{ ...pageHeader, title: 'AI help' }} />
           <Stack.Screen name="ai-songs" options={{ ...pageHeader, title: 'Prepare songs' }} />
+          <Stack.Screen name="problem-log" options={{ ...pageHeader, title: 'Problem log' }} />
           <Stack.Screen name="reels" options={{ headerShown: false, contentStyle: { backgroundColor: Colors.dark.background } }} />
           <Stack.Screen name="gaps" options={{ headerShown: false, contentStyle: { backgroundColor: Colors.dark.background } }} />
           <Stack.Screen name="journey/index" options={{ ...pageHeader, title: 'Tama’s journey' }} />
@@ -152,6 +168,7 @@ export default function RootLayout() {
         <PhoneToast />
       </DatabaseProvider>
       </LucideProvider>
+      <ScreenWatch />
       <StatusBar style={isDark ? 'light' : 'dark'} />
     </ThemeProvider>
   );

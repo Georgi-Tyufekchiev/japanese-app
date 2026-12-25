@@ -7,6 +7,7 @@ import {
   getUiSettings,
   getUsableWritingSource,
 } from '@/services/db';
+import { trace } from '@/services/problemLog';
 import { getLyricOfTheDay, getSentenceOfTheDay } from '@/services/dailyLines';
 import { localDateString } from '@/services/srs/dates';
 import { WIDGET_DAYS, WIDGET_SNAPSHOT_VERSION, widgetDay, type WidgetSnapshot } from '@/utils/widgetSnapshot';
@@ -58,6 +59,7 @@ let pending: Promise<void> | null = null;
 /** Rewrites the widgets' snapshot and reloads them; a no-op without the module. Never throws. */
 export function refreshWidgets(): Promise<void> {
   if (!native || getWidgetStatus() !== 'ready') return Promise.resolve();
+  if (!pending) trace('widgets refresh');
   pending ??= buildWidgetSnapshot()
     .then((snapshot) => native.writeSnapshot(JSON.stringify(snapshot)))
     .then(() => undefined)

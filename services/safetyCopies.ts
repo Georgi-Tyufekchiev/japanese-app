@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { createUserDataSnapshot, importUserDataFromJson, type ImportResult } from '@/services/db';
+import { trace } from '@/services/problemLog';
 import {
   dailyCopyDue,
   safetyCopiesToPrune,
@@ -31,6 +32,7 @@ function names(): string[] {
 
 /** Saves a copy of all user data now, then deletes the oldest beyond what is kept. */
 export async function saveSafetyCopy(reason: SafetyReason, now: Date = new Date()): Promise<void> {
+  trace(`safety copy (${reason})`);
   const snapshot = await createUserDataSnapshot();
   const file = new File(folder(), safetyCopyName(now, reason));
   file.create({ overwrite: true });
