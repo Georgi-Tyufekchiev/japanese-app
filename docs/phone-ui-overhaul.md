@@ -186,7 +186,6 @@ The player can use the artwork’s colours while the navigation, controls, typog
 - `songs/add`, library, list import, link forms, translation and album sheets: search with an explicit result state. Show the actual artist, album and version before adding. Preserve duplicate handling, unavailable media, timing, manual edits and translation provenance. Disable repeated submission while busy.
 - `reels`, `components/songs/reels/`: keep video or cover behind a legibility layer. Reserve a stable lyric area with room for ruby and an optional translation. Keep replay, save and breakdown in thumb reach. Preserve vertical swipe, tap a word, double-tap save, one-time cues and question spacing. Restyle the word panel, word list, settings, save destination, timing editor, breakdown, quiz cards and toast together. Keep **Met** distinct from **Recognised**. A save is never a quiz answer. No extra permanent teaching overlay.
 - `gaps`, `components/songs/gaps/`: keep the player, lyric, gap, choices and timing indicator stable between turns. Use the shared feedback and summary vocabulary. Preserve countdown, audio/video fallback, pause, replay, review, sound and mode settings. Never move a choice under a finger as the video loads.
-- `video-test`: maintain as a diagnostic page using shared form, playback and result controls. Keep strategy selection and trial output available without promoting it into main navigation.
 
 **Exit check** — try no songs, a populated library, a song without video, one long ruby lyric, a timing correction, listening-only Reels, a saved word, a quiz miss and a completed gap round. Verify playback pauses or resumes exactly as before when opening sheets, switching tabs and backgrounding.
 
@@ -235,7 +234,7 @@ Cover these paths with navigation tests and keep the shared implementations. Pas
 
 ```sh
 npx jest --runInBand 'colorContrast|typeScaleGuard|navPanel|lessonPage|grammarFurigana|grammarWorkbook|grammarDrill'
-npx jest --runInBand 'reelsScreen|reelsChain|songsScreen|songsTab|songsAddScreen|gapGameScreen|videoTestScreen'
+npx jest --runInBand 'reelsScreen|reelsChain|songsScreen|songsTab|songsAddScreen|gapGameScreen'
 npm run typecheck
 npx expo lint --max-warnings 0
 bash scripts/check.sh

@@ -70,7 +70,7 @@ export interface YouTubePlayerHandle {
 interface YouTubePlayerProps {
   /** The video the page is built with. A new id or strategy reloads the page; to change video in place use `cue` / `load`. */
   videoId: string;
-  /** How the page is loaded (see `EmbedStrategy`). Without it, the one chosen in the Video test (stored on this phone). */
+  /** How the page is loaded (see `EmbedStrategy`). Without it, the one stored on this phone, or the default. */
   strategy?: EmbedStrategy;
   /** Volume set when the player is ready; null leaves YouTube's own. Default 20. */
   startVolume?: number | null;

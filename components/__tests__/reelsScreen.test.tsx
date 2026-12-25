@@ -1625,7 +1625,7 @@ describe('Reels translation (EN)', () => {
 });
 
 describe('Reels without a playable video', () => {
-  const NOTE = "Video can't play here. Settings › Video test";
+  const NOTE = "Video can't play here";
   /** Some word of the card's line is on screen (a quiz hides only the blank). */
   const shows = (root: { container: TestInstance }, card: FeedCard) => card.line.pieces.some((p) => texts(root).includes(p.surface));
 

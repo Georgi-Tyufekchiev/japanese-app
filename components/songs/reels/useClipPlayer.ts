@@ -295,7 +295,7 @@ export function useClipPlayer({ player, initialVideoId, feed, timing, alive, red
     else if (!videoNote.current) {
       // the cards go on without the video (a line is read aloud, a quiz is a meaning quiz); said once
       videoNote.current = true;
-      showToast("Video can't play here. Settings › Video test", undefined, 'amber');
+      showToast("Video can't play here", undefined, 'amber');
     }
   };
   const onDuration = (sec: number) => {

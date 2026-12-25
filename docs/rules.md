@@ -144,8 +144,8 @@ what the learner opens) are broken down at import (`services/db/songImport.ts`) 
 means no hearing question in Reels, for cards already made too (docs/songs.md 13), and no clip: the line is read aloud until
 the timing is set. LRCLIB's length is not trusted; compare a video only with `timedLengthSec` (docs/songs.md 11.6). Cards are
 whole phrases of one to three lines (`utils/reelsPhrases.ts`, 11.7), so a saved line may be several of the song's. The music is the official video in a web view
-(`components/songs/YouTubePlayer.tsx`, `react-native-webview`; bridge `utils/youtubeBridge.ts`; Settings → Video test
-tries the embed strategies). `songs` and `song_meets` are device-local (created on demand, never in a backup or sync):
+(`components/songs/YouTubePlayer.tsx`, `react-native-webview`; bridge `utils/youtubeBridge.ts`, which has
+the embed strategies). `songs` and `song_meets` are device-local (created on demand, never in a backup or sync):
 lyrics are fetched again, never bundled or committed; tests use invented lines only. Saving a word is the app's own data,
 never a copy: My words + the list "Artist · Title" + a saved line (`saveSongWord`, one transaction; Undo by receipt takes
 back only what it added; a saved line's source is `youtube` + video id, or `song` + `lrclib:<id>`, never bare digits).

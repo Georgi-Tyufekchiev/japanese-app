@@ -50,7 +50,7 @@ export function parseEmbedStrategy(value: unknown, hostedUrl: string = HOSTED_PL
   return availableStrategies(hostedUrl).find((s) => s === value) ?? null;
 }
 
-/** The strategy the screens use until the learner picks another in the Video test: the one that played on their phone. */
+/** The strategy the screens use unless this phone has another one stored: the one that played on their phone. */
 export const DEFAULT_EMBED_STRATEGY: EmbedStrategy = 'html-local';
 
 export interface EmbedConfig {

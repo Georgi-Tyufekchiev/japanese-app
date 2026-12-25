@@ -197,16 +197,11 @@ export async function setGapSong(songId: number): Promise<void> {
 
 const VIDEO_STRATEGY_KEY = 'videoStrategy';
 
-/** How Reels and the gap game embed the YouTube video on this phone (the Video test's "Use this one"); the default until chosen. */
+/** How Reels and the gap game embed the YouTube video on this phone; the default unless one was stored by the old Video test. */
 export async function getVideoStrategy(): Promise<EmbedStrategy> {
   await ensureTable();
   const row = await getDatabase().getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', VIDEO_STRATEGY_KEY);
   return parseEmbedStrategy(row?.value) ?? DEFAULT_EMBED_STRATEGY;
-}
-
-export async function setVideoStrategy(strategy: EmbedStrategy): Promise<void> {
-  await ensureTable();
-  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', VIDEO_STRATEGY_KEY, strategy);
 }
 
 const REELS_CUES_KEY = 'reelsCues';

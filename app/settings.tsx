@@ -298,8 +298,6 @@ export default function SettingsScreen() {
       <YourData counts={counts} />
       <DictionaryData counts={counts} info={info} />
 
-      <ListRow title="Video test" detail="Check YouTube playback" onPress={() => router.navigate('/video-test')} />
-
       <OptionSheet<string>
         visible={copies !== null}
         title="Safety copies"

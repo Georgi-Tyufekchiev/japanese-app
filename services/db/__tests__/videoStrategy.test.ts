@@ -1,4 +1,4 @@
-import { getVideoStrategy, setVideoStrategy } from '../deviceState';
+import { getVideoStrategy } from '../deviceState';
 
 const mockRows = new Map<string, string>();
 const mockDb = {
@@ -17,9 +17,8 @@ describe('the stored video strategy (device_state)', () => {
     expect(await getVideoStrategy()).toBe('html-local');
   });
 
-  it('keeps the chosen strategy', async () => {
-    await setVideoStrategy('embed-top');
-    expect(mockRows.get('videoStrategy')).toBe('embed-top');
+  it('keeps one chosen earlier', async () => {
+    mockRows.set('videoStrategy', 'embed-top');
     expect(await getVideoStrategy()).toBe('embed-top');
   });
 
