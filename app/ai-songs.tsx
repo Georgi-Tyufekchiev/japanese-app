@@ -69,22 +69,22 @@ export default function AiSongsScreen() {
   };
 
   const failedToStart = () => Alert.alert('Could not prepare');
-  const start = (ids: readonly number[]) => {
-    setPicked(new Set());
-    prepareSongs(ids).catch(failedToStart);
-  };
-
-  const prepare = async () => {
+  /** Asks for the highest cost first: of the picked songs, or of the ones a run was stopped in. */
+  const prepare = async (ids: readonly number[], begin: (mostUsd: number) => Promise<void>, verb: 'Prepare' | 'Continue') => {
+    const start = (mostUsd: number) => {
+      setPicked(new Set());
+      begin(mostUsd).catch(failedToStart);
+    };
     if (!ready) {
       router.push('/ai-help' as Href);
       return;
     }
     setCounting(true);
     try {
-      const estimate = await prepareEstimate(chosen);
+      const estimate = await prepareEstimate(ids);
       // Nothing to send: the songs are only marked as ready.
       if (estimate.requests === 0) {
-        start(chosen);
+        start(0);
         return;
       }
       const about = `About ${estimate.requests} ${estimate.requests === 1 ? 'request' : 'requests'}`;
@@ -94,9 +94,9 @@ export default function AiSongsScreen() {
         ? `${about} with ${NAMES[provider]}.`
         : `${about}, at most ${usdUp(estimate.worstUsd)} with ${NAMES[provider]}. ${usdDown(left)} is left this month.` +
           (estimate.worstUsd > left ? ' It stops at your limit.' : '');
-      Alert.alert(`Prepare ${songsText(estimate.songs)}?`, message, [
+      Alert.alert(`${verb} ${verb === 'Prepare' ? '' : 'with '}${songsText(estimate.songs)}?`, message, [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Prepare', onPress: () => start(chosen) },
+        { text: verb, onPress: () => start(estimate.worstUsd) },
       ]);
     } catch {
       failedToStart();
@@ -111,9 +111,12 @@ export default function AiSongsScreen() {
       const total = going.reduce((sum, r) => sum + r.total, 0);
       return <FilledButton label={total > 0 ? `Stop · ${done} / ${total}` : 'Stop'} onPress={() => void pausePreparing().catch(failedToStart)} />;
     }
-    if (stopped.length > 0 && chosen.length === 0 && ready) return <FilledButton label="Continue" onPress={() => void continuePreparing().catch(failedToStart)} />;
+    if (stopped.length > 0 && chosen.length === 0 && ready) {
+      const ids = [...queue].filter(([, r]) => r.state === 'paused' || r.state === 'failed').map(([id]) => id);
+      return <FilledButton label={counting ? 'Counting…' : 'Continue'} disabled={counting} onPress={() => void prepare(ids, continuePreparing, 'Continue')} />;
+    }
     const label = counting ? 'Counting…' : chosen.length > 0 ? `Prepare ${songsText(chosen.length)}` : 'Prepare songs';
-    return <FilledButton label={label} disabled={counting || (ready && chosen.length === 0)} onPress={() => void prepare()} />;
+    return <FilledButton label={label} disabled={counting || (ready && chosen.length === 0)} onPress={() => void prepare(chosen, (mostUsd) => prepareSongs(chosen, mostUsd), 'Prepare')} />;
   };
 
   if (failed) return <ErrorView text="Could not load your songs" onRetry={load} />;

@@ -4,6 +4,7 @@
  *
  * @jest-environment node
  */
+const { explainKey } = require('../../../utils/explain');
 const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
 
 let mockDb;
@@ -146,13 +147,18 @@ describeIfBuilt('explanations and their ledger', () => {
   });
 
   it('keeps an explanation by the line’s key', async () => {
-    const e = { key: '星に歌を', text: '星に　歌を。', points: [{ text: 'に', why: 'The goal.' }], unsure: true, model: 'claude-opus-5-6', createdAt: NOW.toISOString() };
+    const e = { key: explainKey('星に　歌を。', 'Song'), text: '星に　歌を。', points: [{ text: 'に', why: 'The goal.' }], unsure: true, model: 'claude-opus-5-6', createdAt: NOW.toISOString() };
     await store.saveExplanations([e]);
-    expect(await store.getExplanation('星に歌を！')).toEqual(e);
-    expect(await store.getExplanation('海へ')).toBeNull();
+    expect(await store.getExplanation('星に 歌を', 'Song')).toEqual(e);
+    expect(await store.getExplanation('星に 歌を！', 'Song')).toBeNull();
+    expect(await store.getExplanation('海へ', 'Song')).toBeNull();
     expect([...(await store.getExplanations([e.key, 'x'])).keys()]).toEqual([e.key]);
     expect([...(await store.listExplainedKeys())]).toEqual([e.key]);
     expect(await store.countExplanations()).toBe(1);
+    // An answer with nothing in it is kept, not shown as an explanation.
+    await store.saveExplanations([{ ...e, points: [] }]);
+    expect((await store.listExplainedKeys()).size).toBe(0);
+    expect((await store.getExplanation('星に 歌を', 'Song')).points).toEqual([]);
   });
 
   it('keeps a reservation when another transaction rolls back', async () => {

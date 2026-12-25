@@ -73,7 +73,7 @@ it('estimates before preparing, and sends nothing on Cancel', async () => {
   await answer('Cancel');
   expect(service.prepareSongs).not.toHaveBeenCalled();
   await answer('Prepare');
-  expect(service.prepareSongs).toHaveBeenCalledWith([1, 2]);
+  expect(service.prepareSongs).toHaveBeenCalledWith([1, 2], 0.415);
 });
 
 it('says when it would stop at the limit', async () => {
@@ -91,7 +91,11 @@ it('shows Stop while it runs, and Continue with the problem once paused', async 
   await act(async () => service.useExplain.setState(state([[1, { state: 'paused', done: 12, total: 40, problem: 'today' }]])));
   expect(textOf(root.container)).toContain('Today’s limit is reached.');
   await press('Continue');
-  expect(service.continuePreparing).toHaveBeenCalled();
+  expect(service.prepareEstimate).toHaveBeenCalledWith([1]);
+  expect(service.continuePreparing).not.toHaveBeenCalled();
+  expect(alert.mock.calls[0][0]).toBe('Continue with 2 songs?');
+  await answer('Continue');
+  expect(service.continuePreparing).toHaveBeenCalledWith(0.415);
 });
 
 it('opens AI help without a key', async () => {

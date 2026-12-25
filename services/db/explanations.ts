@@ -87,9 +87,9 @@ export async function getExplanations(keys: readonly string[]): Promise<Map<stri
   return found;
 }
 
-/** The explanation of a line, or of the same line written with other spacing or punctuation. */
-export async function getExplanation(text: string): Promise<LineExplanation | null> {
-  const key = explainKey(text);
+/** The explanation of a line of the song or video named `title` (`explainKey`). */
+export async function getExplanation(text: string, title: string | null): Promise<LineExplanation | null> {
+  const key = explainKey(text, title);
   return key ? ((await getExplanations([key])).get(key) ?? null) : null;
 }
 
@@ -110,8 +110,9 @@ export async function saveExplanations(explanations: readonly LineExplanation[])
   });
 }
 
+/** The lines that have something to show: an empty answer is kept, so it isn't paid for twice, but explains nothing. */
 export async function listExplainedKeys(): Promise<Set<string>> {
-  const rows = await (await database()).getAllAsync<{ key: string }>('SELECT key FROM line_explanations');
+  const rows = await (await database()).getAllAsync<{ key: string }>("SELECT key FROM line_explanations WHERE points <> '[]'");
   return new Set(rows.map((r) => r.key));
 }
 

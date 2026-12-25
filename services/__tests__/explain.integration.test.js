@@ -190,13 +190,25 @@ describeIfBuilt('explanations', () => {
   describe('one line', () => {
     beforeEach(useClaude);
 
+    it('does not give a question’s explanation to a statement, or one song’s to another', async () => {
+      await useClaude();
+      answer = () =>
+        reply(200, { content: [{ type: 'text', text: JSON.stringify({ lines: [{ id: 1, points: [{ text: 'の', why: 'It makes this a question.' }], unsure: false }] }) }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } });
+      expect(await service.explainLine({ text: '行くの？', english: 'Are you going?' }, 'A')).toBeNull();
+      expect(await store.getExplanation('行くの。', 'A')).toBeNull();
+      expect(await store.getExplanation('行くの？', 'B')).toBeNull();
+      expect(await store.getExplanation('行くの？', 'A')).not.toBeNull();
+      await service.explainLine({ text: '行くの。', english: 'I’m going.' }, 'A');
+      expect(posts()).toHaveLength(2);
+    });
+
     it('is asked once, kept, and charged what it used', async () => {
       const both = [service.explainLine(line(1), 'Invented'), service.explainLine(line(1), 'Invented')];
       expect(state().busy.size).toBe(1);
       expect(await Promise.all(both)).toEqual([null, null]);
       expect(state().busy.size).toBe(0);
       expect(posts()).toHaveLength(1);
-      expect(await store.getExplanation(textOf(1))).toMatchObject({ model: 'claude-opus-5-6', points: [{ text: 'に' }] });
+      expect(await store.getExplanation(textOf(1), 'Invented')).toMatchObject({ model: 'claude-opus-5-6', points: [{ text: 'に' }] });
       expect(state().version).toBe(1);
       const [row] = await ledger();
       expect(row.used).toBeCloseTo((125 * 4 + 55 * 20) / 1e6, 12);
@@ -280,14 +292,14 @@ describeIfBuilt('explanations', () => {
   });
 
   describe('songs', () => {
-    it('asks in batches, one at a time, 5 seconds apart, a shared line once', async () => {
+    it('asks in batches, one at a time, 5 seconds apart, a line in two songs for each', async () => {
       await useClaude();
       addSong(1, range(1, 30));
       addSong(2, range(28, 4));
       const estimate = await service.prepareEstimate([1, 2]);
       expect(estimate).toMatchObject({ songs: 2, requests: 3, free: false });
       expect(estimate.worstUsd).toBeGreaterThan(0);
-      await service.prepareSongs([1, 2]);
+      await service.prepareSongs([1, 2], 10);
       await flush();
       expect(posts()).toHaveLength(1);
       await pass(4999);
@@ -298,10 +310,10 @@ describeIfBuilt('explanations', () => {
       expect(posts()).toHaveLength(3);
       expect(await rows()).toMatchObject([
         { songId: 1, state: 'done', done: 30, total: 30 },
-        { songId: 2, state: 'done', total: 4 },
+        { songId: 2, state: 'done', done: 4, total: 4 },
       ]);
-      expect(await store.countExplanations()).toBe(31);
-      expect(JSON.parse(JSON.parse(posts()[2].body).messages[0].content).lines).toHaveLength(1);
+      expect(await store.countExplanations()).toBe(34);
+      expect(JSON.parse(JSON.parse(posts()[2].body).messages[0].content).lines).toHaveLength(4);
       expect(state().running).toBe(false);
     });
 
@@ -309,7 +321,7 @@ describeIfBuilt('explanations', () => {
       await useClaude();
       addSong(1, range(1, 3));
       answer = (_url, request) => reply(200, claudeAnswer(request, [textOf(2)]));
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await pass(30_000);
       expect(posts()).toHaveLength(2);
       expect(await rows()).toMatchObject([{ state: 'done', done: 2, total: 3 }]);
@@ -321,7 +333,7 @@ describeIfBuilt('explanations', () => {
       const asked = (request) => JSON.parse(JSON.parse(request.body).messages[0].content).lines.length;
       answer = (_url, request) =>
         reply(200, asked(request) > 5 ? { content: [{ type: 'text', text: '{"lines":[' }], stop_reason: 'max_tokens', usage: { input_tokens: 100, output_tokens: 9500 } } : claudeAnswer(request));
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await pass(60_000);
       expect(posts().map(asked)).toEqual([15, 5, 5, 5]);
       expect(await rows()).toMatchObject([{ state: 'done', done: 15 }]);
@@ -334,18 +346,109 @@ describeIfBuilt('explanations', () => {
         const lines = JSON.parse(JSON.parse(request.body).messages[0].content).lines.map((l) => ({ id: l.id, points: [], unsure: false }));
         return reply(200, { content: [{ type: 'text', text: JSON.stringify({ lines }) }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } });
       };
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await pass(30_000);
       expect(posts()).toHaveLength(1);
       expect(await rows()).toMatchObject([{ state: 'done', done: 2 }]);
-      expect((await service.getExplanation(textOf(1))).points).toEqual([]);
+      expect((await service.getExplanation(textOf(1), 'Test Band · Invented 1')).points).toEqual([]);
+    });
+
+    it('stops before passing the amount agreed to, and goes on for a new one', async () => {
+      await useClaude();
+      addSong(1, range(1, 15));
+      const estimate = await service.prepareEstimate([1]);
+      answer = (_url, request) =>
+        reply(200, { content: [{ type: 'text', text: '{"lines":[' }], stop_reason: 'max_tokens', usage: { input_tokens: 1000, output_tokens: JSON.parse(request.body).max_tokens } });
+      await service.prepareSongs([1], estimate.worstUsd);
+      await pass(60_000);
+      const used = (await ledger()).reduce((sum, r) => sum + r.used, 0);
+      expect(posts()).toHaveLength(1);
+      expect(used).toBeLessThanOrEqual(estimate.worstUsd);
+      expect(await rows()).toMatchObject([{ state: 'paused', problem: 'approved' }]);
+      answer = (_url, request) => reply(200, claudeAnswer(request));
+      await service.continuePreparing((await service.prepareEstimate([1])).worstUsd);
+      await pass(60_000);
+      expect(await rows()).toMatchObject([{ state: 'done', done: 15 }]);
+    });
+
+    it('agrees to exactly what a good run needs', async () => {
+      await useClaude();
+      addSong(1, range(1, 40));
+      const estimate = await service.prepareEstimate([1]);
+      answer = (_url, request) => {
+        const good = claudeAnswer(request);
+        return reply(200, { ...good, usage: undefined }); // counted in full, the most a run can take
+      };
+      await service.prepareSongs([1], estimate.worstUsd);
+      await pass(60_000);
+      expect(posts()).toHaveLength(estimate.requests);
+      expect(await rows()).toMatchObject([{ state: 'done', done: 40 }]);
+    });
+
+    describe('a line asked by a tap and the queue at once', () => {
+      let release;
+      const held = (make) => {
+        const wait = new Promise((resolve) => (release = resolve));
+        answer = async (_url, request) => {
+          await wait;
+          return make(request);
+        };
+      };
+
+      it('is paid for once when the queue was first', async () => {
+        await useClaude();
+        addSong(1, [1]);
+        held((request) => reply(200, claudeAnswer(request)));
+        await service.prepareSongs([1], 10);
+        await flush();
+        expect(posts()).toHaveLength(1);
+        expect(state().busy.size).toBe(1);
+        const tap = service.explainLine(line(1), 'Test Band · Invented 1');
+        await flush();
+        release();
+        expect(await tap).toBeNull();
+        await pass(30_000);
+        expect(posts()).toHaveLength(1);
+        expect(state().busy.size).toBe(0);
+        expect(await rows()).toMatchObject([{ state: 'done', done: 1 }]);
+      });
+
+      it('is paid for once when the tap was first, and the queue asks the others', async () => {
+        await useClaude();
+        addSong(1, [1, 2]);
+        held((request) => reply(200, claudeAnswer(request)));
+        const tap = service.explainLine(line(1), 'Test Band · Invented 1');
+        await flush();
+        await service.prepareSongs([1], 10);
+        await flush();
+        release();
+        expect(await tap).toBeNull();
+        await pass(30_000);
+        expect(posts().map((p) => JSON.parse(JSON.parse(p.body).messages[0].content).lines.map((l) => l.japanese))).toEqual([[textOf(1)], [textOf(2)]]);
+        expect(await rows()).toMatchObject([{ state: 'done', done: 2 }]);
+      });
+
+      it('can be asked again after the shared request failed', async () => {
+        await useClaude();
+        addSong(1, [1]);
+        held(() => reply(500, {}));
+        await service.prepareSongs([1], 10);
+        await flush();
+        const tap = service.explainLine(line(1), 'Test Band · Invented 1');
+        release();
+        expect(await tap).toBe('server');
+        await flush();
+        answer = (_url, request) => reply(200, claudeAnswer(request));
+        expect(await service.explainLine(line(1), 'Test Band · Invented 1')).toBeNull();
+        expect(posts()).toHaveLength(2);
+      });
     });
 
     it('a song with nothing explained has failed', async () => {
       await useClaude();
       addSong(1, range(1, 3));
       answer = () => reply(200, { content: [], stop_reason: 'refusal', usage: { input_tokens: 1, output_tokens: 1 } });
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await pass(30_000);
       expect(posts()).toHaveLength(2);
       expect(await rows()).toMatchObject([{ state: 'failed', problem: 'bad' }]);
@@ -354,13 +457,13 @@ describeIfBuilt('explanations', () => {
     it('stops and goes on, keeping what was out', async () => {
       await useClaude();
       addSong(1, range(1, 60));
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await flush();
       await service.pausePreparing();
       await pass(60_000);
       expect(posts()).toHaveLength(1);
       expect(await rows()).toMatchObject([{ state: 'paused', problem: null, done: 15 }]);
-      await service.continuePreparing();
+      await service.continuePreparing(10);
       await pass(60_000);
       expect(posts()).toHaveLength(4);
       expect(await rows()).toMatchObject([{ state: 'done', done: 60 }]);
@@ -371,7 +474,7 @@ describeIfBuilt('explanations', () => {
       await service.setAiSettings({ monthlyLimitUsd: 0 });
       addSong(1, range(1, 3));
       addSong(2, range(10, 3));
-      await service.prepareSongs([1, 2]);
+      await service.prepareSongs([1, 2], 10);
       await pass(30_000);
       expect(posts()).toEqual([]);
       expect(await rows()).toMatchObject([
@@ -380,7 +483,7 @@ describeIfBuilt('explanations', () => {
       ]);
       await service.setAiSettings({ monthlyLimitUsd: 1 });
       answer = () => reply(401, {});
-      await service.continuePreparing();
+      await service.continuePreparing(10);
       await pass(30_000);
       expect(posts()).toHaveLength(1);
       expect((await rows()).map((r) => r.problem)).toEqual(['key', 'key']);
@@ -389,7 +492,7 @@ describeIfBuilt('explanations', () => {
     it('stops when what it costs changes', async () => {
       await useClaude();
       addSong(1, range(1, 60));
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await flush();
       await service.setAiSettings({ model: { claude: 'claude-haiku-5-5' } });
       await pass(60_000);
@@ -400,7 +503,7 @@ describeIfBuilt('explanations', () => {
     it('waits while the app is away', async () => {
       await useClaude();
       addSong(1, range(1, 30));
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await flush();
       await foreground('background');
       await pass(60_000);
@@ -413,7 +516,7 @@ describeIfBuilt('explanations', () => {
     it('a paid service waits for Continue after a restart', async () => {
       await useClaude();
       addSong(1, range(1, 30));
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await flush();
       await foreground('background');
       restart();
@@ -421,7 +524,7 @@ describeIfBuilt('explanations', () => {
       await pass(60_000);
       expect(posts()).toHaveLength(1);
       expect(state().queue.get(1).state).toBe('paused');
-      await service.continuePreparing();
+      await service.continuePreparing(10);
       await pass(60_000);
       expect(posts()).toHaveLength(2);
     });
@@ -429,7 +532,7 @@ describeIfBuilt('explanations', () => {
     it('free Gemini goes on by itself after a restart, and costs nothing', async () => {
       await useGemini(true);
       addSong(1, range(1, 30));
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await flush();
       await foreground('background');
       restart();
@@ -444,10 +547,22 @@ describeIfBuilt('explanations', () => {
       expect(state().usage.monthUsd).toBe(0);
     });
 
+    it('a new Gemini key counts money until it is said to be free again', async () => {
+      await useGemini(true);
+      await service.removeAiKey('gemini');
+      expect(state().settings.geminiFree).toBe(false);
+      await service.setAiSettings({ geminiFree: true });
+      expect(await service.saveAiKey('gemini', 'b'.repeat(30))).toBe('ok');
+      expect(await service.explainLine(line(1), 'Invented')).toBeNull();
+      const [row] = await ledger();
+      expect(row.free).toBe(0);
+      expect(row.used).toBeGreaterThan(0);
+    });
+
     it('Gemini counts money unless the key was said to be free', async () => {
       await useGemini(false);
       addSong(1, range(1, 3));
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await flush();
       expect((await ledger())[0]).toMatchObject({ free: 0 });
       expect(state().usage.monthUsd).toBeGreaterThan(0);
@@ -460,7 +575,7 @@ describeIfBuilt('explanations', () => {
       expect(await service.explainLine(line(99), null)).toBe('busy');
       expect(await store.getAiState('gemini_blocked_until')).toBeNull();
       calls = [];
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await flush();
       expect(posts()).toHaveLength(1);
       await pass(64_000);
@@ -470,7 +585,7 @@ describeIfBuilt('explanations', () => {
       expect(await rows()).toMatchObject([{ state: 'paused', problem: 'today' }]);
       expect(Number(await store.getAiState('gemini_blocked_until'))).toBeGreaterThan(Date.now());
       answer = (_url, request) => reply(200, geminiAnswer(request));
-      await service.continuePreparing();
+      await service.continuePreparing(10);
       await pass(60_000);
       expect(posts()).toHaveLength(2);
       restart();
@@ -485,7 +600,7 @@ describeIfBuilt('explanations', () => {
       await useClaude();
       addSong(1, range(1, 60));
       const songs = require('../db/songs');
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await flush();
       await songs.deleteSong(1);
       mockSongs.delete(1);
@@ -499,7 +614,7 @@ describeIfBuilt('explanations', () => {
     it('drops a song on request', async () => {
       await useClaude();
       addSong(1, range(1, 60));
-      await service.prepareSongs([1]);
+      await service.prepareSongs([1], 10);
       await flush();
       await service.dropFromQueue(1);
       await pass(60_000);

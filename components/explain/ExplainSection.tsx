@@ -11,8 +11,10 @@ import { Spacing, TextStyles, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { getExplanation } from '@/services/db/explanations';
 import { explainLine, loadExplain, problemText, useExplain } from '@/services/explain';
-import { canExplain, explainKey, type ExplainLine, type LineExplanation } from '@/utils/explain';
+import { canExplain, explainKey, type ExplainLine, type LineExplanation, type ProviderId } from '@/utils/explain';
 import type { AiProblem } from '@/utils/explainModels';
+
+const SERVICE_NAMES: Record<ProviderId, string> = { claude: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
 
 /**
  * The "Explanation" of one line: the kept one, or the button that asks for it (only ever on a tap), then Ask. A kept
@@ -24,7 +26,8 @@ export function ExplainSection({ line, title, colors: own, onNoKey }: { line: Ex
   const router = useRouter();
   const version = useExplain((s) => s.version);
   const provider = useExplain((s) => s.settings.provider) ?? 'gemini';
-  const key = explainKey(line.text);
+  const service = useExplain((s) => (s.settings.provider && s.keys[s.settings.provider] ? SERVICE_NAMES[s.settings.provider] : null));
+  const key = explainKey(line.text, title);
   const busy = useExplain((s) => s.busy.has(key));
 
   // Each kept with the line it belongs to, so another line never shows it.
@@ -34,10 +37,10 @@ export function ExplainSection({ line, title, colors: own, onNoKey }: { line: Ex
 
   const read = useCallback(
     () =>
-      getExplanation(line.text)
+      getExplanation(line.text, title)
         .catch(() => null)
         .then((explanation) => setKept({ key, explanation: explanation ?? null })),
-    [line.text, key],
+    [line.text, title, key],
   );
 
   useEffect(() => {
@@ -85,8 +88,8 @@ export function ExplainSection({ line, title, colors: own, onNoKey }: { line: Ex
       {explanation ? <Explanation explanation={explanation} colors={colors} /> : null}
       {loaded && canExplain(line.text) ? (
         <FilledButton
-          label={working ? 'Explaining…' : explanation ? 'Ask again' : '✦ Explain'}
-          accessibilityLabel={working ? 'Explaining' : explanation ? 'Ask again' : 'Explain'}
+          label={working ? 'Explaining…' : explanation ? 'Ask again' : service ? `✦ Explain · ${service}` : '✦ Explain'}
+          accessibilityLabel={working ? 'Explaining' : explanation ? 'Ask again' : service ? `Explain with ${service}` : 'Explain'}
           variant={explanation ? 'plain' : 'outline'}
           disabled={working}
           onPress={explanation ? askAgain : () => void ask(false)}

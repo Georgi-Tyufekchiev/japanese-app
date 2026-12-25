@@ -61,7 +61,7 @@ export default function AiHelpScreen() {
           <InfoButton
             title="AI help"
             text={[
-              'An explanation sends the line, its human English and the song’s title to the service you choose.',
+              'An explanation sends the line, its human English and the song’s name to the service you choose.',
               'Your key stays in the iPhone’s keychain, never in backups or sync.',
               'A Claude or ChatGPT subscription doesn’t include API use. The key is billed on its own.',
             ]}

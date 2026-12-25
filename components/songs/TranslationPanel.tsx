@@ -25,6 +25,7 @@ import {
 } from '@/services/songTranslation';
 import { canLink, useLinkStore } from '@/services/link';
 import { pickHintFile } from '@/services/songHintFile';
+import { getSyncSettings } from '@/services/sync';
 import { askPc, cancelAsk, loadSongRequests, useSongRequests, type SongRequestView } from '@/services/songRequests';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { LINK_PORT } from '@/utils/link';
@@ -376,12 +377,32 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
     ]);
   };
 
-  const ask = () => {
+  const askNow = () => {
     setMessage(null);
     askPc(songId)
       .then((result) => {
         if (!alive.current || result === 'ok') return;
         setMessage(result === 'full' ? `${MAX_ASKED} songs are already waiting` : 'No lyrics to translate');
+      })
+      .catch(() => {
+        if (alive.current) setMessage('Could not ask the PC');
+      });
+  };
+
+  /** The link is the whole sync with the PC, not only this song: turning it on is asked for. */
+  const ask = () => {
+    getSyncSettings()
+      .then(({ linkEnabled }) => {
+        if (!alive.current) return;
+        if (linkEnabled) {
+          askNow();
+          return;
+        }
+        Alert.alert('Turn on sync with your PC?', 'It also syncs your study data with Onigi Reader, until you turn it off in Settings.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open a PC file', onPress: openPcFile },
+          { text: 'Turn on', onPress: askNow },
+        ]);
       })
       .catch(() => {
         if (alive.current) setMessage('Could not ask the PC');

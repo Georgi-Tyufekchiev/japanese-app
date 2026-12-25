@@ -20,7 +20,7 @@ import { GrammarSheet } from '@/components/GrammarSheet';
 import { useReducedMotion } from '@/components/Motion';
 import { YouTubePlayer, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { setReelsFurigana, setReelsTranslation, setSongSaveTo } from '@/services/db/deviceState';
-import { getSongLineKey, removeSongLine, saveSongLine, type SongWordReceipt } from '@/services/db/songs';
+import { getSongLineKey, removeSongLine, saveSongLine, songListName, type SongWordReceipt } from '@/services/db/songs';
 import { addMyWords, removalForgetsCard, removeMyWord } from '@/services/db/myWords';
 import { markWordKnown, restoreWordMark } from '@/services/db/wordStates';
 import { loadStarter } from '@/services/songStarter';
@@ -994,7 +994,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           reduceMotion={reduced}
           // Only a human translation goes to the AI with the line.
           explainEnglish={currentEnglish?.by === 'human' ? currentEnglish.text : null}
-          songName={currentSong ? [currentSong.artist, songTitleOnly(currentSong.artist, currentSong.title)].filter(Boolean).join(' · ') : null}
+          songName={currentSong ? songListName(currentSong) : null}
           saved={savedLine?.card === current ? savedLine.key !== null : null}
           onToggleSaved={() => void toggleSavedLine()}
           overlay={toastBar}

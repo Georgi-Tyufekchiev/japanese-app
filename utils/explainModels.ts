@@ -140,6 +140,7 @@ export type AiProblem =
   | 'server'
   | 'timeout'
   | 'budget'
+  | 'approved'
   | 'today'
   | 'no-key'
   | 'no-store';

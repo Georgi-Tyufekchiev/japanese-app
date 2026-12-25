@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import * as db from '@/services/db/explanations';
 import { loadReelSong } from '@/services/db/songImport';
 import { withFittingGlosses } from '@/services/db/songGlosses';
+import { songListName } from '@/services/db/songs';
 import { getSongTranslation } from '@/services/db/songTranslations';
 import { checkKey, reachable, send } from '@/services/explain/send';
 import * as keyStore from '@/services/explain/keys';
@@ -91,12 +92,13 @@ async function refresh(): Promise<void> {
 // ---- one request ----
 
 type Asked =
-  /** The service answered 2xx; `found` may still be empty. */
-  | { answered: true; problem: AiProblem | null; found: LineExplanation[] }
-  | { answered: false; problem: AiProblem };
+  /** The service answered 2xx; `found` may still be empty. `usd`: what now counts toward the limit. */
+  | { answered: true; problem: AiProblem | null; found: LineExplanation[]; usd: number }
+  | { answered: false; problem: AiProblem; usd: number };
 
-async function ask(lines: readonly ExplainLine[], title: string | null, timeoutMs: number): Promise<Asked> {
-  const no = (problem: AiProblem): Asked => ({ answered: false, problem });
+/** `mostUsd`: what the learner still agreed to for the queue; null for a tap. */
+async function ask(lines: readonly ExplainLine[], title: string | null, timeoutMs: number, mostUsd: number | null): Promise<Asked> {
+  const no = (problem: AiProblem, usd = 0): Asked => ({ answered: false, problem, usd });
   const settings = await db.getAiSettings();
   const provider = settings.provider;
   if (!provider) return no('no-key');
@@ -104,22 +106,30 @@ async function ask(lines: readonly ExplainLine[], title: string | null, timeoutM
   const model = modelFor(settings, provider);
   const maxOut = maxOutput(lines.length);
   const call = buildCall(model, explainPrompt(lines, title), maxOut);
-  if (!(await reachable(provider))) return no('offline');
   const free = isFree(settings);
-  const reserved = await db.reserve(model, free, free ? 0 : worstCaseUsd(model, call.body, maxOut));
+  const worst = free ? 0 : worstCaseUsd(model, call.body, maxOut);
+  if (mostUsd !== null && worst > mostUsd + 1e-9) return no('approved');
+  if (!(await reachable(provider))) return no('offline');
+  const reserved = await db.reserve(model, free, worst);
   if (!reserved.ok) return no(reserved.problem);
+  // What the ledger holds for this request, as it is corrected.
+  let usd = worst;
+  const settle = async (to: number) => {
+    await db.settle(reserved.id, to);
+    usd = to;
+  };
   try {
     const sent = await send(reserved.id, provider, call, timeoutMs);
     // Nothing left the phone, or the service turned it down: nothing is charged.
-    if (!sent.sent || (sent.status !== null && chargesNothing(sent.status))) await db.settle(reserved.id, 0);
-    if (sent.problem) return no(sent.problem);
+    if (!sent.sent || (sent.status !== null && chargesNothing(sent.status))) await settle(0);
+    if (sent.problem) return no(sent.problem, usd);
     const answer = readAnswer(provider, sent.json);
     // Without a count of what was used, the reservation stays in full.
-    if (answer.usage) await db.settle(reserved.id, free ? 0 : usedUsd(model, answer.usage));
+    if (answer.usage) await settle(free ? 0 : usedUsd(model, answer.usage));
     const read = answer.text === null ? new Map<number, never>() : readExplanations(answer.text, lines);
     const createdAt = new Date().toISOString();
-    const found = [...read].map(([n, r]): LineExplanation => ({ key: explainKey(lines[n].text), text: lines[n].text, ...r, model: model.id, createdAt }));
-    return { answered: true, problem: answer.problem ?? (found.length > 0 ? null : 'bad'), found };
+    const found = [...read].map(([n, r]): LineExplanation => ({ key: explainKey(lines[n].text, title), text: lines[n].text, ...r, model: model.id, createdAt }));
+    return { answered: true, problem: answer.problem ?? (found.length > 0 ? null : 'bad'), found, usd };
   } finally {
     await refreshUsage().catch(() => undefined);
   }
@@ -133,20 +143,21 @@ async function keep(found: readonly LineExplanation[]): Promise<void> {
 
 // ---- one line, on a tap ----
 
+/** The lines out with a request, a tap's or the queue's, so that neither pays for one the other already asked. */
 const asking = new Map<string, Promise<AiProblem | null>>();
 
 const publishBusy = () => useExplain.setState({ busy: new Set(asking.keys()) });
 
 /** Null when the line has its explanation now. `again` asks anew for a line that has one. */
 export function explainLine(line: ExplainLine, title: string | null, opts?: { again?: boolean }): Promise<AiProblem | null> {
-  const key = explainKey(line.text);
+  const key = explainKey(line.text, title);
   if (!canExplain(line.text)) return Promise.resolve('bad');
   const going = asking.get(key);
   if (going) return going;
   const task = (async (): Promise<AiProblem | null> => {
     try {
-      if (!opts?.again && (await db.getExplanation(line.text))) return null;
-      const asked = await ask([line], title, ONE_LINE_MS);
+      if (!opts?.again && (await db.getExplanation(line.text, title))) return null;
+      const asked = await ask([line], title, ONE_LINE_MS, null);
       if (!asked.answered) return asked.problem;
       await keep(asked.found);
       return asked.found.length > 0 ? null : (asked.problem ?? 'bad');
@@ -171,13 +182,15 @@ async function songWork(songId: number): Promise<{ title: string; lines: Explain
   const translation = await getSongTranslation(songId).catch(() => null);
   const english = isHumanTranslation(translation) ? translation?.lines : undefined;
   const [song] = await withFittingGlosses([loaded], () => english);
+  // As a saved line and the reels name the song, so all three find the same explanation.
+  const title = songListName(song);
   const lines = new Map<string, ExplainLine>();
   for (const phrase of songPhrases(song.lines, english)) {
-    const key = explainKey(phrase.text);
+    const key = explainKey(phrase.text, title);
     if (phrase.jp && !phrase.weak && canExplain(phrase.text) && !lines.has(key)) lines.set(key, { text: phrase.text, english: phraseTranslation(phrase, english) });
   }
   const explained = await db.getExplanations([...lines.keys()]);
-  return { title: song.title, total: lines.size, lines: [...lines].filter(([key]) => !explained.has(key)).map(([, line]) => line) };
+  return { title, total: lines.size, lines: [...lines].filter(([key]) => !explained.has(key)).map(([, line]) => line) };
 }
 
 export async function prepareEstimate(songIds: readonly number[]): Promise<{ songs: number; requests: number; worstUsd: number; free: boolean }> {
@@ -190,16 +203,16 @@ export async function prepareEstimate(songIds: readonly number[]): Promise<{ son
   let worstUsd = 0;
   for (const songId of songIds) {
     const work = await songWork(songId);
-    // A line two songs share is asked once.
-    const lines = work?.lines.filter((l) => !seen.has(explainKey(l.text))) ?? [];
-    if (lines.length === 0) continue;
+    // The same song added twice is asked once.
+    const lines = work?.lines.filter((l) => !seen.has(explainKey(l.text, work.title))) ?? [];
+    if (!work || lines.length === 0) continue;
     songs += 1;
-    for (const line of lines) seen.add(explainKey(line.text));
+    for (const line of lines) seen.add(explainKey(line.text, work.title));
     for (let n = 0; n < lines.length; n += MAX_BATCH) {
       const batch = lines.slice(n, n + MAX_BATCH);
       const maxOut = maxOutput(batch.length);
       requests += 1;
-      if (!free) worstUsd += worstCaseUsd(model, buildCall(model, explainPrompt(batch, work!.title), maxOut).body, maxOut);
+      if (!free) worstUsd += worstCaseUsd(model, buildCall(model, explainPrompt(batch, work.title), maxOut).body, maxOut);
     }
   }
   return { songs, requests, worstUsd, free };
@@ -211,6 +224,11 @@ export async function prepareEstimate(songIds: readonly number[]): Promise<{ son
 const missed = new Map<number, Map<string, number>>();
 /** Missing lines are asked again in small batches: an answer cut short would only be cut again. */
 const RETRY_BATCH = 5;
+/**
+ * What is left of the amount the learner agreed to for this run. Once a request could pass it the queue stops and asks
+ * again: answers cut short and lines asked twice are not in the estimate. In memory, as a paid queue never survives a restart.
+ */
+let approvedUsd = 0;
 let lastRequest = 0;
 let notBefore = 0;
 let busyOnce = false;
@@ -274,7 +292,9 @@ async function step(): Promise<boolean> {
   }
   const misses = missed.get(row.songId) ?? new Map<string, number>();
   missed.set(row.songId, misses);
-  const times = (line: ExplainLine) => misses.get(explainKey(line.text)) ?? 0;
+  const { title } = work;
+  const keyOf = (line: ExplainLine) => explainKey(line.text, title);
+  const times = (line: ExplainLine) => misses.get(keyOf(line)) ?? 0;
   const fresh = work.lines.filter((l) => times(l) === 0);
   const batch = fresh.length > 0 ? fresh.slice(0, MAX_BATCH) : work.lines.filter((l) => times(l) === 1).slice(0, RETRY_BATCH);
   const explained = work.total - work.lines.length;
@@ -295,7 +315,40 @@ async function step(): Promise<boolean> {
   await refreshQueue();
   // Stopped or removed while the song was being read.
   if (useExplain.getState().queue.get(row.songId)?.state !== 'running') return true;
-  const asked = await ask(batch, work.title, BATCH_MS);
+  // A line a tap is asking for right now is left to it. From here to the registering nothing waits, so no tap slips between.
+  const mine = batch.filter((line) => !asking.has(keyOf(line)));
+  if (mine.length === 0) {
+    await Promise.all(batch.map((line) => asking.get(keyOf(line))));
+    return true;
+  }
+  let finish: (asked: Asked) => void = () => undefined;
+  const outcome = new Promise<Asked>((resolve) => (finish = resolve));
+  for (const line of mine) {
+    const key = keyOf(line);
+    asking.set(
+      key,
+      outcome.then((a) => (a.answered && a.found.some((e) => e.key === key) ? null : (a.problem ?? 'bad'))),
+    );
+  }
+  publishBusy();
+  let asked: Asked = { answered: false, problem: 'bad', usd: 0 };
+  let sent: ExplainLine[] = [];
+  try {
+    // A tap may have finished since the song was read.
+    const had = await db.getExplanations(mine.map(keyOf));
+    sent = mine.filter((line) => !had.has(keyOf(line)));
+    if (sent.length === 0) {
+      asked = { answered: true, problem: null, found: [...had.values()], usd: 0 };
+      return true;
+    }
+    asked = await ask(sent, title, BATCH_MS, approvedUsd);
+    approvedUsd = Math.max(0, approvedUsd - asked.usd);
+    if (asked.answered) await keep(asked.found);
+  } finally {
+    for (const line of mine) asking.delete(keyOf(line));
+    publishBusy();
+    finish(asked);
+  }
   lastRequest = Date.now();
   if (!asked.answered) {
     if (asked.problem === 'busy' && isFree(settings)) {
@@ -313,9 +366,8 @@ async function step(): Promise<boolean> {
     return false;
   }
   busyOnce = false;
-  await keep(asked.found);
   const found = new Set(asked.found.map((e) => e.key));
-  for (const line of batch) if (!found.has(explainKey(line.text))) misses.set(explainKey(line.text), times(line) + 1);
+  for (const line of sent) if (!found.has(keyOf(line))) misses.set(keyOf(line), times(line) + 1);
   // A song removed while its request was out has no row left to write to.
   await db.setQueueProgress(row.songId, explained + found.size, work.total);
   return true;
@@ -383,8 +435,10 @@ export async function loadExplain(): Promise<void> {
   void run();
 }
 
-export async function prepareSongs(songIds: readonly number[]): Promise<void> {
+/** `mostUsd`: the highest cost the learner agreed to (`prepareEstimate`). */
+export async function prepareSongs(songIds: readonly number[], mostUsd: number): Promise<void> {
   await start();
+  approvedUsd = mostUsd;
   const now = Date.now();
   for (const [n, songId] of songIds.entries()) {
     missed.delete(songId);
@@ -402,8 +456,10 @@ export async function pausePreparing(): Promise<void> {
   wake?.();
 }
 
-export async function continuePreparing(): Promise<void> {
+/** Goes on with what was stopped, for at most what the learner agreed to now. */
+export async function continuePreparing(mostUsd: number): Promise<void> {
   await start();
+  approvedUsd = mostUsd;
   missed.clear();
   notBefore = 0;
   await db.moveQueue(['paused', 'failed'], 'waiting');
@@ -438,6 +494,8 @@ export async function saveAiKey(p: ProviderId, key: string): Promise<'ok' | 'wro
   if (!(await keyStore.canStoreKeys())) return 'no-store';
   const checked = await checkKey(p, key.trim());
   if (checked === 'wrong') return 'wrong';
+  // "No billing" was said of the project of the key before.
+  if (p === 'gemini') await setAiSettings({ geminiFree: false });
   if (!(await keyStore.saveKey(p, key))) return 'no-store';
   const settings = await db.getAiSettings();
   // The first key saved is the one in use; so is a new one when the chosen service has none.
@@ -449,6 +507,7 @@ export async function saveAiKey(p: ProviderId, key: string): Promise<'ok' | 'wro
 export async function removeAiKey(p: ProviderId): Promise<void> {
   await start();
   if ((await db.getAiSettings()).provider === p) await db.moveQueue(['waiting', 'running', 'paused'], 'paused');
+  if (p === 'gemini') await db.setAiSettings({ geminiFree: false });
   await keyStore.removeKey(p);
   await refresh();
 }
@@ -469,6 +528,7 @@ export function problemText(p: AiProblem, provider: ProviderId): string {
     server: `${name} has a problem. Try again later.`,
     timeout: `${name} took too long.`,
     budget: 'This month’s limit is reached.',
+    approved: 'The amount you agreed to is used up.',
     today: 'Today’s limit is reached.',
     'no-key': 'Add an API key first.',
     'no-store': 'This build can’t keep a key.',

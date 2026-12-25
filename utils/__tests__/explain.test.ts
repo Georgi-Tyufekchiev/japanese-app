@@ -9,7 +9,11 @@ const point = (text: string, why = 'It marks where the song goes.') => ({ text, 
 
 describe('explain', () => {
   it('keys a line as the same line sung again, and only explains Japanese of a sensible length', () => {
-    expect(explainKey('星に　歌を！')).toBe(explainKey('星に歌を'));
+    expect(explainKey('星に　歌を。', 'Song')).toBe(explainKey('星に 歌を', 'ＳＯＮＧ'));
+    // What changes the reading keeps them apart: a question, a pause, another song.
+    const keys = [explainKey('行くの', 'A'), explainKey('行くの？', 'A'), explainKey('行く、の', 'A'), explainKey('行くの', 'B'), explainKey('行くの', null)];
+    expect(new Set(keys).size).toBe(5);
+    expect(explainKey('？！', 'A')).toBe('');
     expect(canExplain('星に')).toBe(true);
     expect(canExplain('la la la')).toBe(false);
     expect(canExplain('。。。')).toBe(false);

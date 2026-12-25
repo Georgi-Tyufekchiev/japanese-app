@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { Alert } from 'react-native';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import { SongsLibrary } from '@/components/songs/SongsLibrary';
@@ -190,6 +191,22 @@ describe('Translate on the PC', () => {
     expect(order.indexOf('Open a PC file') - order.indexOf('Translate on the PC')).toBe(1);
   });
 
+  it('turns the sync on only after saying what it is', async () => {
+    sync.getSyncSettings.mockResolvedValue({ linkEnabled: false });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const root = await openSheet();
+    await press(root, 'Translate on the PC');
+    expect(alert.mock.calls[0][0]).toBe('Turn on sync with your PC?');
+    expect(alert.mock.calls[0][2]!.map((b) => b.text)).toEqual(['Cancel', 'Open a PC file', 'Turn on']);
+    expect(table.askSong).not.toHaveBeenCalled();
+    expect(link.setLinkEnabled).not.toHaveBeenCalled();
+    await act(async () => alert.mock.calls[0][2]![2].onPress!());
+    await flush();
+    expect(table.askSong).toHaveBeenCalled();
+    expect(link.setLinkEnabled).toHaveBeenCalledWith(true);
+    alert.mockRestore();
+  });
+
   it('is not offered with a human translation, PC English, no lyrics or a build that cannot link', async () => {
     stored.getSongTranslation.mockResolvedValue({ source: 'paste', lines: {}, matched: 1, total: 1, stale: false });
     expect(buttons(await openSheet(), 'Translate on the PC')).toHaveLength(0);
@@ -204,12 +221,12 @@ describe('Translate on the PC', () => {
     expect(buttons(await openSheet(), 'Translate on the PC')).toHaveLength(0);
   });
 
-  it('a tap asks and turns the link on if it is off; Cancel takes it back', async () => {
-    sync.getSyncSettings.mockResolvedValue({ linkEnabled: false });
+  it('one tap asks when the link is on; Cancel takes it back', async () => {
+    sync.getSyncSettings.mockResolvedValue({ linkEnabled: true });
     const root = await openSheet();
     await press(root, 'Translate on the PC');
     expect(table.askSong).toHaveBeenCalledWith(1);
-    expect(link.setLinkEnabled).toHaveBeenCalledWith(true);
+    expect(link.setLinkEnabled).not.toHaveBeenCalled();
     expect(link.sendWant).toHaveBeenCalled();
     expect(texts(root)).toContain('Waiting for the PC');
     expect(buttons(root, 'Translate on the PC')).toHaveLength(0);

@@ -918,9 +918,9 @@ also takes a YouTube link (words around it are fine).
 The learner: "I like a song, I add it in the phone, I have an option to click to connect to the PC, the PC translates if no other is
 available, [...] with a status tracker [...] and on the PC when the translation is ready it stops the model to not eat my RAM."
 
-**Translate on the PC**, in a song's Translation sheet, is offered while the song has no human translation and no PC English. It also turns the
-link with Onigi Reader on. The sheet and the song's row in the Library then say how far it is, and the English comes in by itself, exactly
-as a file (16) would: the same checks, the same store, the same places it is shown. **Open a PC file** stays, for no Wi-Fi.
+**Translate on the PC**, in a song's Translation sheet, is offered while the song has no human translation and no PC English. With the
+link to Onigi Reader off it first says that turning it on syncs the study data too, and offers the PC file instead. The sheet and the
+song's row in the Library then say how far it is, and the English comes in by itself, exactly as a file (16) would: the same checks, the same store, the same places it is shown. **Open a PC file** stays, for no Wi-Fi.
 
 - **The conversation** goes over the home link (pc-reader.md 5.4), beside the sync and never part of it (`utils/songWire.ts`, both apps). The
   phone says `want`: all songs it still wants, the LRCLIB number and the lyrics' hash, no lyric, title or translation. The PC says `state`

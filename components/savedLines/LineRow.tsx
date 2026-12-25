@@ -6,8 +6,8 @@ import { useTheme } from '@/hooks/useTheme';
 import { isAiTranslation, type SavedLine } from '@/utils/savedLines';
 
 /**
- * One line of the saved lines list: the Japanese and its English, the words it was saved for, and an amber ✦ when it
- * has an explanation. Everything else is on the line's page, so the list stays quiet.
+ * One line of the saved lines list: the Japanese and its English, the words it was saved for, and "✦ Explained" when
+ * it has an explanation (a ✦ alone would read as the English's). Everything else is on the line's page, so the list stays quiet.
  */
 export function LineRow({
   line,
@@ -54,8 +54,12 @@ export function LineRow({
           </Text>
         ) : null}
         {words.length > 0 ? <Text style={[styles.words, { color: colors.textSecondary }]}>{words.join(' · ')}</Text> : null}
+        {explained ? (
+          <Text style={[styles.explained, { color: colors.textSecondary }]}>
+            <Text style={{ color: colors.amberText }}>✦ </Text>Explained
+          </Text>
+        ) : null}
       </View>
-      {explained ? <Text style={[styles.mark, { color: colors.amberText }]}>✦</Text> : null}
     </Pressable>
   );
 }
@@ -84,7 +88,7 @@ const styles = StyleSheet.create({
     ...TextStyles.meta,
     fontFamily: Fonts.kanji,
   },
-  mark: {
+  explained: {
     ...TextStyles.meta,
   },
 });

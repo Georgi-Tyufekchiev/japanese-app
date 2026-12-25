@@ -45,6 +45,7 @@ jest.mock('@/services/db/songs', () => ({
   markGroupsSeen: jest.fn(),
   recordWordQuiz: jest.fn(),
   setRecentKeys: jest.fn(),
+  songListName: (song: { artist: string; title: string }) => `${song.artist} · ${song.title}`,
 }));
 // The Breakdown's explanation: nothing kept, and no service until a test says so.
 const mockPush = jest.fn();
@@ -190,7 +191,7 @@ beforeEach(() => {
   now = 1_000_000;
   jest.spyOn(Date, 'now').mockImplementation(() => now);
   injectJavaScript.mockClear();
-  Object.values(songs).forEach((m) => m.mockReset());
+  Object.values(songs).filter(jest.isMockFunction).forEach((m) => m.mockReset());
   Object.values(wordStates).forEach((m) => m.mockReset());
   Object.values(myWords).forEach((m) => m.mockReset());
   Object.values(deviceState).forEach((m) => m.mockReset());
@@ -2600,7 +2601,7 @@ describe('Reels Breakdown: Explain and Save line', () => {
     const root = await openBreakdown();
     expect(explain.explainLine).not.toHaveBeenCalled();
     await press(root, 'Explain');
-    expect(explain.explainLine).toHaveBeenCalledWith({ text: lines[0].text, english: null }, 'Invented · Night', { again: false });
+    expect(explain.explainLine).toHaveBeenCalledWith({ text: lines[0].text, english: null }, 'Invented · Invented - Night', { again: false });
     expect(mockPush).toHaveBeenCalledWith('/ai-help');
     await wait(260);
     expect(hasButton(root, 'Explain')).toBe(false);

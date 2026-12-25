@@ -15,9 +15,9 @@ export function Explanation({ explanation, colors: own }: { explanation: LineExp
   const model = MODELS.find((m) => m.id === explanation.model)?.name ?? explanation.model;
   return (
     <View style={styles.block}>
-      <Text style={[styles.meta, { color: colors.textSecondary }]} accessibilityLabel={`Explained by AI, it may be wrong, ${model}`}>
+      <Text style={[styles.meta, { color: colors.textSecondary }]} accessibilityLabel={`Explained by AI, it may be wrong, ${model}, saved offline`}>
         <Text style={{ color: colors.amberText }}>✦ </Text>
-        {model}
+        {model} · Saved offline
       </Text>
       {explanation.points.map((point, index) => (
         <View key={`${index}:${point.text}`} style={styles.point} accessible>
@@ -27,7 +27,7 @@ export function Explanation({ explanation, colors: own }: { explanation: LineExp
           <Text style={[styles.why, { color: colors.textSecondary }]}>{point.why}</Text>
         </View>
       ))}
-      {explanation.points.length === 0 ? <Text style={[styles.why, { color: colors.textSecondary }]}>No particles or endings here.</Text> : null}
+      {explanation.points.length === 0 ? <Text style={[styles.why, { color: colors.textSecondary }]}>No explanation returned.</Text> : null}
       {explanation.unsure ? <Text style={[styles.meta, { color: colors.textSecondary }]}>Not certain</Text> : null}
     </View>
   );

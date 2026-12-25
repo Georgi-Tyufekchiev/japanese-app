@@ -31,8 +31,8 @@ export function AskRow({ line, title, colors: own }: { line: ExplainLine; title:
 
   return (
     <View>
+      <Text style={[styles.label, { color: colors.textSecondary }]}>Ask in another app</Text>
       <View style={styles.row}>
-        <Text style={[styles.label, { color: colors.textSecondary }]}>Ask</Text>
         {SERVICES.map(({ provider, name }) => (
           <Pressable
             key={provider}

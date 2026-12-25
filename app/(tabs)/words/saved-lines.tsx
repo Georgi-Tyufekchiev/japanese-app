@@ -32,6 +32,8 @@ interface Loaded {
   words: Map<number, Word>;
 }
 
+const isFromSong = (line: SavedLine): boolean => line.sourceKind === 'youtube' || line.sourceKind === 'song';
+
 /** Fewer lines than this fit on a screen or two, so there is nothing to search. */
 const SEARCH_FROM = 9;
 
@@ -46,7 +48,7 @@ export default function SavedLinesScreen() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [explained, setExplained] = useState<ReadonlySet<string>>(new Set());
-  const [english, setEnglish] = useState<ReadonlyMap<string, SavedEnglish>>(new Map());
+  const [english, setEnglish] = useState<ReadonlyMap<string, SavedEnglish | null>>(new Map());
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'explained'>('all');
   // Only the sections the learner has folded or unfolded; the rest keep their first state.
@@ -94,7 +96,7 @@ export default function SavedLinesScreen() {
   });
 
   const wordsOf = (entry: SavedLineGroup) => entry.wordIds.flatMap((id) => loaded?.words.get(id) ?? []);
-  const isExplained = (entry: SavedLineGroup) => explained.has(explainKey(entry.line.text));
+  const isExplained = (entry: SavedLineGroup) => explained.has(explainKey(entry.line.text, entry.line.sourceTitle || null));
 
   const searchable = entries.length >= SEARCH_FROM;
   const anyExplained = entries.some(isExplained);
@@ -114,25 +116,29 @@ export default function SavedLinesScreen() {
     return { ...section, open, fact: savedLineSectionFact(section), data: open ? section.data : [] };
   });
 
-  // Only for the lines of open sections, so a big library doesn't slow the screen. A new load (each focus) asks again.
+  // While the English of a folded section is still being looked up, "no match" would be a guess.
+  const looking = searching && entries.some(({ line }) => !line.translation && isFromSong(line) && !english.has(line.key));
+
+  // Only for the lines of open sections, so a big library doesn't slow the screen; for every line once something is
+  // searched for. A new load (each focus) asks again.
   const asked = useRef<{ of: Loaded | null; keys: Set<string> }>({ of: null, keys: new Set() });
   useEffect(() => {
     if (!loaded) return;
     if (asked.current.of !== loaded) asked.current = { of: loaded, keys: new Set() };
     const { keys } = asked.current;
-    const wanted = sections.flatMap((s) => s.data.map((entry) => entry.line)).filter((line) => !keys.has(line.key));
+    const wanted = (searching ? entries : sections.flatMap((s) => s.data)).map((entry) => entry.line).filter((line) => !keys.has(line.key));
     if (wanted.length === 0) return;
     for (const line of wanted) keys.add(line.key);
     // A line that was filled in before is looked up by its stored text, which has no English of its own.
     const stored = new Map(groupSavedLines(loaded.lines).map((entry) => [entry.line.key, entry.line]));
     savedLineEnglish(wanted.flatMap((line) => stored.get(line.key) ?? []))
+      // Not found and could not be read are the same to the list.
+      .catch(() => new Map<string, SavedEnglish>())
       .then((found) =>
         setEnglish((known) => {
           const next = new Map(known);
           for (const { key } of wanted) {
-            const own = found.get(key);
-            if (own) next.set(key, own);
-            else next.delete(key);
+            next.set(key, found.get(key) ?? null);
           }
           return next;
         }),
@@ -216,7 +222,7 @@ export default function SavedLinesScreen() {
         </View>
       }
       ListFooterComponent={
-        sections.length === 0 ? <Text style={[styles.none, { color: colors.textSecondary }]}>No lines match.</Text> : undefined
+        sections.length === 0 ? <Text style={[styles.none, { color: colors.textSecondary }]}>{looking ? 'Searching…' : 'No lines match.'}</Text> : undefined
       }
     />
   );

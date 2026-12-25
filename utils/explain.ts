@@ -34,10 +34,17 @@ const MAX_POINTS = 8;
 const MAX_POINT_TEXT = 20;
 const MAX_WHY = 300;
 
-/** The same line sung again is explained once. '' = nothing to explain. */
-export const explainKey = (text: string): string => normaliseRepeat(text);
+const sameText = (text: string): string => text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 
-export const canExplain = (text: string): boolean => hasJapanese(text) && explainKey(text) !== '' && Array.from(text).length <= MAX_LINE;
+/**
+ * What an explanation belongs to: the line as written, in the song or video named `title`. The same line sung again is
+ * explained once. Punctuation counts (行くの？ asks, 行くの。 tells), all but a full stop at the end. '' = nothing to explain.
+ * The English is left out on purpose: finding a translation later must not hide what was already paid for.
+ */
+export const explainKey = (text: string, title: string | null): string =>
+  normaliseRepeat(text) ? `${sameText(title ?? '')}\n${sameText(text).replace(/[。｡.]$/, '')}` : '';
+
+export const canExplain = (text: string): boolean => hasJapanese(text) && normaliseRepeat(text) !== '' && Array.from(text).length <= MAX_LINE;
 
 export const EXPLAIN_SCHEMA = {
   type: 'object',

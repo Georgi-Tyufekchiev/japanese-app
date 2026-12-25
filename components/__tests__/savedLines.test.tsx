@@ -47,7 +47,7 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock('@/services/explain', () => {
   const { create } = jest.requireActual<typeof import('zustand')>('zustand');
   return {
-    useExplain: create(() => ({ version: 0, busy: new Set<string>(), settings: { provider: 'claude' } })),
+    useExplain: create(() => ({ version: 0, busy: new Set<string>(), settings: { provider: 'claude' }, keys: {} })),
     loadExplain: jest.fn(async () => undefined),
     explainLine: jest.fn(async () => null),
     problemText: (problem: string) => `Problem: ${problem}`,
@@ -59,15 +59,15 @@ jest.mock('@/services/db/explanations', () => {
   return {
     ...jest.requireActual<object>('@/services/db/explanations'),
     kept,
-    getExplanation: jest.fn(async (text: string) => kept.get(keyOf(text)) ?? null),
+    getExplanation: jest.fn(async (text: string, title: string | null) => kept.get(keyOf(text, title)) ?? null),
     listExplainedKeys: jest.fn(async () => new Set(kept.keys())),
   };
 });
 
 const kept = (explanations as unknown as { kept: Map<string, LineExplanation> }).kept;
 /** As a tap on Explain leaves it: the answer on the phone, and the store saying so. */
-function keep(text: string) {
-  const key = explainKey(text);
+function keep(text: string, title: string) {
+  const key = explainKey(text, title);
   kept.set(key, { key, text, points: [{ text: 'が', why: 'It marks what came out.' }], unsure: true, model: 'claude-haiku-5-5', createdAt: '2026-12-01T10:00:00.000Z' });
   useExplain.setState((s) => ({ version: s.version + 1 }));
 }
@@ -235,11 +235,11 @@ describeIfBuilt('saved lines on screen', () => {
 
   it('marks explained lines and can show only those', async () => {
     await saveSongs();
-    keep('海が広い');
+    keep('海が広い', 'Song A');
     const screen = await render(<SavedLinesScreen />);
     await press(labelled(screen, 'Explained')[0]);
     expect(rows(screen)).toEqual(['海が広い, explained']);
-    expect(withText(all(screen, (n) => n.type === 'Text'), '✦')).toHaveLength(1);
+    expect(withText(all(screen, (n) => n.type === 'Text'), '✦ Explained')).toHaveLength(1);
     await press(labelled(screen, 'All')[0]);
     expect(rows(screen)).toHaveLength(3);
   });
@@ -252,7 +252,7 @@ describeIfBuilt('saved lines on screen', () => {
 
     it('asks only on a tap, shows the answer, and still has it offline', async () => {
       (explainLine as jest.Mock).mockImplementationOnce(async () => {
-        keep(LINE.text);
+        keep(LINE.text, LINE.sourceTitle);
         return null;
       });
       const screen = await render(<SavedLineScreen />);
@@ -260,7 +260,7 @@ describeIfBuilt('saved lines on screen', () => {
       await press(labelled(screen, 'Explain')[0]);
       expect(explainLine).toHaveBeenCalledWith(line, LINE.sourceTitle, { again: false });
       expect(textOf(screen)).toContain('It marks what came out.');
-      expect(textOf(screen)).toContain('Claude Haiku');
+      expect(textOf(screen)).toContain('Claude Haiku · Saved offline');
       expect(textOf(screen)).toContain('Not certain');
 
       (explainLine as jest.Mock).mockImplementationOnce(async () => 'offline');
@@ -271,7 +271,7 @@ describeIfBuilt('saved lines on screen', () => {
     });
 
     it('asks again only after a confirmation', async () => {
-      keep(LINE.text);
+      keep(LINE.text, LINE.sourceTitle);
       const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
       const screen = await render(<SavedLineScreen />);
       await press(labelled(screen, 'Ask again')[0]);
@@ -288,6 +288,18 @@ describeIfBuilt('saved lines on screen', () => {
       expect(textOf(screen)).toContain('Problem: busy');
       expect(labelled(screen, 'Explain')).toHaveLength(1);
       expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('names the service that is asked, and never calls an empty answer a rule', async () => {
+      useExplain.setState({ keys: { claude: true, openai: false, gemini: false } });
+      const screen = await render(<SavedLineScreen />);
+      expect(labelled(screen, 'Explain with Claude')).toHaveLength(1);
+      const key = explainKey(LINE.text, LINE.sourceTitle);
+      kept.set(key, { key, text: LINE.text, points: [], unsure: false, model: 'claude-haiku-5-5', createdAt: '' });
+      await act(async () => useExplain.setState((s) => ({ version: s.version + 1, keys: { claude: false, openai: false, gemini: false } })));
+      await settle();
+      expect(textOf(screen)).toContain('No explanation returned.');
+      expect(labelled(screen, 'Ask again')).toHaveLength(1);
     });
 
     it('opens AI help when there is no key', async () => {
@@ -344,6 +356,17 @@ describeIfBuilt('saved lines on screen', () => {
       expect(textOf(screen)).not.toContain('The moon came out');
       await press(header(screen, LINE.sourceTitle));
       expect(textOf(screen)).toContain('The moon came out');
+    });
+
+    it('is searched for in sections never opened, and no match is said only after looking', async () => {
+      await saveFromReels();
+      await saveSongs();
+      const screen = await render(<SavedLinesScreen />);
+      expect(textOf(screen)).not.toContain('The moon came out');
+      await type(screen, 'moon came out');
+      expect(rows(screen)).toEqual([`${LINE.text}, The moon came out`]);
+      await type(screen, 'zzz');
+      expect(textOf(screen)).toContain('No lines match.');
     });
 
     it('is gone with the song', async () => {

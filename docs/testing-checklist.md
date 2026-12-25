@@ -272,6 +272,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **Translate on the PC** (songs.md 18), with Chrome and Ollama open: a song without a translation → Translation → Translate on the PC. It
       counts the lines, then the English is there by itself, and Ollama gives its memory back within seconds (Task Manager).
 - [ ] The same, but lock the phone half-way: the PC goes on (Study → Data shows the count), and the English comes when KanjiApp is opened again.
+- [ ] With the link off in Settings, Translate on the PC first asks to turn on sync; Cancel leaves it off.
 - [ ] Cancel on the phone and Stop in Study → Data both end it and free the memory. With Ollama closed the phone says so, and goes on by itself
       about a minute after it is opened.
 - [ ] **Add a song by link** (songs.md 17): paste a YouTube link in Add a song and Search. The right version is first, marked Best match; a tap adds
@@ -283,10 +284,10 @@ What has never been checked at all is listed in work-plan.md section 4.
       flight mode, after closing the app: still there. A line without one in flight mode: "Can’t reach …", and This month did not change.
 - [ ] The answers themselves: are the reasons right and clear for lines you know? Try the same line with the other model (Ask again).
 - [ ] **The limit**: set $0.50, pick many songs with the strong model, Prepare: it stops at the limit by itself and says so, and Explain refuses too.
-- [ ] **Prepare songs**: pick 2, Prepare: the question says the most it can cost. Stop, Continue; close and open the app: it waits for Continue.
+- [ ] **Prepare songs**: pick 2, Prepare: the question says the most it can cost. Stop, Continue: it asks again with a new amount; close and open the app: it waits for Continue.
 - [ ] Ask ChatGPT, Claude, Gemini: the question is there (pasted by hand in Gemini). Does the app or the site open?
 - [ ] Breakdown → Save line: it is in Words → Saved lines under its song, with its English and explanation; Undo takes it back.
-- [ ] **Saved lines**: sections fold, the newest is open; search and Explained find the right lines; a big library scrolls well; at 320 wide and large text nothing is cut.
+- [ ] **Saved lines**: sections fold, the newest is open; search (also by English, in sections never opened) and Explained find the right lines; a big library scrolls well; at 320 wide and large text nothing is cut.
 - [ ] Empty library shows Add a song. When starter albums exist, Add albums opens the picker and cancel returns to the empty state.
 - [ ] On a fresh profile each cue stops on completion or after three displays and leaves the line tappable. Also run the [returning profile and cue checks](reels-phone-plan.md).
 - [ ] VoiceOver reads the rows of "Which word?" as a choice, with the meaning.
