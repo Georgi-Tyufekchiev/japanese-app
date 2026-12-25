@@ -3,8 +3,6 @@ import {
   choicesFor,
   isNewBest,
   lineEnd,
-  mixTypes,
-  MIX_TYPES,
   missedPlan,
   pausePoint,
   percentRight,
@@ -15,7 +13,6 @@ import {
   type GapLevel,
   type GapMap,
   type GapStatus,
-  type GapType,
   type Seed,
 } from './gapGame';
 import { lineTask, mixTasks, ORDER_MISTAKES, taskRight, tileFits, type LineTask, type TaskKind } from './gapTasks';
@@ -58,7 +55,6 @@ const STALE_PAST_END_MS = 1500;
 
 // ---- types ----
 
-export type GapMode = GapType | 'mix';
 export type Phase = 'ready' | 'running' | 'review' | 'ended';
 
 export interface GapRecord {
@@ -71,10 +67,8 @@ export interface GapRecord {
 export interface LineRecord {
   visited: boolean;
   misses: number;
-  /** what this line asks: the mode, or in Mix the type it was given */
-  type: GapType;
   gaps: GapRecord[];
-  /** Mix: the whole line is asked instead of a gap (`gaps` is empty then) */
+  /** a line task: the whole line is asked instead of a gap (`gaps` is empty then) */
   task: LineTask | null;
   /** everything asked here is answered and the song waits: 'due' until the line is sung again from its start, then 'done' */
   again: 'due' | 'done' | null;
@@ -128,7 +122,6 @@ export interface EndSummary {
 
 export interface RetryPlan {
   plan: GapMap;
-  types: Record<number, GapType>;
   /** the line tasks missed */
   tasks: Record<number, TaskKind>;
 }
@@ -142,9 +135,8 @@ export interface Run {
 export interface RoundState {
   songId: string;
   song: FeedSong;
-  mode: GapMode;
   level: GapLevel;
-  /** the learner's "Wait for me" (Listen waits anyway, with a video) */
+  /** the learner's "Wait for me" (a line task waits anyway, with a video) */
   wait: boolean;
   hasVideo: boolean;
   reduceMotion: boolean;
@@ -225,14 +217,13 @@ export interface RoundStep {
 }
 
 export interface RoundOptions {
-  mode: GapMode;
   level: GapLevel;
   wait: boolean;
   hasVideo: boolean;
   seed: Seed;
   /** from `retryPlan` of the round before: only the missed gaps */
   retry?: RetryPlan | null;
-  /** the lines in English by a person's hand, by line index, for Mix's line meanings */
+  /** the lines in English by a person's hand, by line index, for the line meanings */
   english?: Readonly<Record<number, string>> | null;
   reduceMotion?: boolean;
 }
@@ -276,26 +267,15 @@ function step(state: RoundState, fn: (w: Work) => void, dirty = true): RoundStep
 
 // ---- queries ----
 
-/** The type a line asks: the chosen mode, or in Mix the type the line was given. */
-export function modeOf(state: RoundState, li: number): GapType {
-  if (state.mode !== 'mix') return state.mode;
-  return state.lines[li]?.type ?? 'read';
-}
-
-/** Listen: the buttons appear at the pause, after the line was sung once. Everything else: from the line's start. */
-export function choicesVisible(state: RoundState): boolean {
-  return !!state.active && (modeOf(state, state.active.li) !== 'listen' || !state.hasVideo || state.waiting);
-}
-
 /** The line task the round is on and that is not answered yet, or null. */
 export function openTask(state: RoundState): LineTask | null {
   const l = state.phase === 'running' && state.cur >= 0 ? state.lines[state.cur] : undefined;
   return l?.visited && l.task && l.task.status === null ? l.task : null;
 }
 
-/** "Wait for me" is on, or the line is a Listen line or a line task with a video: the song must wait so the line can be answered after it was heard. */
+/** "Wait for me" is on, or the line is a line task with a video: the song must wait so the line can be answered after it was heard. */
 export function waitOn(state: RoundState): boolean {
-  return state.wait || (state.hasVideo && state.cur >= 0 && (modeOf(state, state.cur) === 'listen' || !!state.lines[state.cur]?.task));
+  return state.wait || (state.hasVideo && state.cur >= 0 && !!state.lines[state.cur]?.task);
 }
 
 const isOpen = (l: LineRecord): boolean => l.gaps.some((g) => g.status === null) || (!!l.task && l.task.status === null);
@@ -337,17 +317,15 @@ export function pastLines(state: RoundState): number[] {
 /** The gaps missed (wrong or let go) in this round, for `startRound({ retry })`; null when nothing was missed. */
 export function retryPlan(state: RoundState): RetryPlan | null {
   const lineGaps: Record<number, GapRecord[]> = {};
-  const types: Record<number, GapType> = {};
   const tasks: Record<number, TaskKind> = {};
   for (const k of Object.keys(state.lines)) {
     lineGaps[Number(k)] = state.lines[Number(k)].gaps;
-    types[Number(k)] = state.lines[Number(k)].type;
     const task = state.lines[Number(k)].task;
     if (task?.status === 'miss' || task?.status === 'late') tasks[Number(k)] = task.kind;
   }
   const plan = missedPlan(lineGaps);
   for (const k of Object.keys(tasks)) plan[Number(k)] = [];
-  return Object.keys(plan).length ? { plan, types, tasks } : null;
+  return Object.keys(plan).length ? { plan, tasks } : null;
 }
 
 /**
@@ -626,17 +604,15 @@ export function startRound(song: FeedSong, knowledge: Knowledge, opts: RoundOpti
     .map(Number)
     .sort((a, b) => a - b);
   const english = opts.english ?? null;
-  const tasks = retry || opts.mode !== 'mix' ? {} : mixTasks(song, order, english, opts.seed);
-  const mix = mixTypes(order.length, opts.seed, opts.hasVideo ? MIX_TYPES : ['read']);
+  const tasks = retry ? {} : mixTasks(song, order, english, opts.seed);
   const lines: Record<number, LineRecord> = {};
   let total = 0;
-  order.forEach((li, at) => {
+  order.forEach((li) => {
     const again = retry?.tasks?.[li];
     const task = again ? lineTask(song, li, again, english, opts.seed) : (tasks[li] ?? null);
     lines[li] = {
       visited: false,
       misses: 0,
-      type: task ? 'read' : retry?.types?.[li] ?? (opts.mode === 'mix' ? mix[at] : opts.mode),
       gaps: task ? [] : map[li].map((pi) => ({ pi, status: null, retry: false })),
       task,
       again: null,
@@ -647,7 +623,6 @@ export function startRound(song: FeedSong, knowledge: Knowledge, opts: RoundOpti
   const state: RoundState = {
     songId: song.slug,
     song,
-    mode: opts.mode,
     level: opts.level,
     wait: opts.wait,
     hasVideo: opts.hasVideo,
@@ -784,12 +759,12 @@ export function tick(state: RoundState, lyricMs: number, nowMs: number): RoundSt
 // ---- answering ----
 
 /**
- * The learner picked button `n` of the active gap. Ignored while the buttons are hidden (Listen before the pause) or
- * still showing the last answer (the reveal hold).
+ * The learner picked button `n` of the active gap. Ignored while the buttons are still
+ * showing the last answer (the reveal hold).
  */
 export function answer(state: RoundState, n: number, nowMs: number): RoundStep {
   const a = state.active;
-  if (state.phase !== 'running' || !a || !choicesVisible(state) || nowMs < state.lockUntilMs || !a.choices[n]) {
+  if (state.phase !== 'running' || !a || nowMs < state.lockUntilMs || !a.choices[n]) {
     return { state, commands: [], events: [] };
   }
   return step(state, (w) => {

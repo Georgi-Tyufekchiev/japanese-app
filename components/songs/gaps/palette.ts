@@ -9,11 +9,10 @@ export const CHOICE_MIN = CHOICE_HEIGHT + 8;
 
 /** The gap game's own tints of the phone palette: the blanks in a line, and the veil over the video. */
 export const Game = {
-  /** an open gap, the active one, and one in a line still hidden */
+  /** an open gap and the active one */
   slot: withAlpha(R.text, 0.1),
   slotActive: R.indigoSoft,
-  slotBar: withAlpha(R.indigo, 0.18),
-  /** Listen: the soft bars standing for hidden words */
+  /** the soft bars standing for the words of a line still to be built */
   soft: withAlpha(R.text, 0.22),
   /** the sage flash over a line cleared without a miss */
   clear: R.sageSoft,

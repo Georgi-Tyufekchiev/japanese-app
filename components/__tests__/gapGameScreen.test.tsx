@@ -5,7 +5,6 @@ import { createRoot, type TestInstance } from 'test-renderer';
 
 import { GapGameScreen } from '@/components/songs/gaps/GapGameScreen';
 import type { ReelSong } from '@/services/db/songImport';
-import { mixTypes, type GapType } from '@/utils/gapGame';
 import type { FeedLine, SongPiece, WordKnowledge } from '@/utils/reelsFeed';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_target, name) => (name === '__esModule' ? true : String(name)) }));
@@ -59,14 +58,12 @@ jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({
   getSongSaveTo: jest.fn(async () => 'song'),
   getGapLevel: jest.fn(),
-  getGapMode: jest.fn(),
   getGapSong: jest.fn(),
   getGapSound: jest.fn(),
   getGapVolume: jest.fn(),
   getGapWait: jest.fn(),
   getReelsFurigana: jest.fn(),
   setGapLevel: jest.fn(),
-  setGapMode: jest.fn(),
   setGapSong: jest.fn(),
   setGapSound: jest.fn(),
   setGapVolume: jest.fn(),
@@ -388,29 +385,6 @@ describe('Gap game in text mode', () => {
 });
 
 describe('Gap game with a video', () => {
-  /** A round's gaps are mixed by the time it starts: a moment whose first line asks in this way, and its second not by ear. */
-  const startAsking = (first: GapType) => {
-    now = 1_000_000;
-    for (;;) {
-      const [a, b] = mixTypes(3, now, ['read', 'listen']);
-      if (a === first && b !== 'listen') return;
-      now += 1;
-    }
-  };
-  beforeEach(() => startAsking('read'));
-
-  it('a gap by ear hides its line and its choices until the line has been sung', async () => {
-    startAsking('listen');
-    const { root, message } = await running();
-    await message({ t: 'time', ms: 10_500 });
-    expect(texts(root)).toContain('Listen');
-    expect(texts(root)).not.toContain('そらいろ');
-    expect(find(root, 'あおぞら')).toHaveLength(0);
-    await message({ t: 'time', ms: 16_000 });
-    expect(texts(root)).toContain('Your turn');
-    expect(find(root, 'あおぞら')).toHaveLength(1);
-  }, 15_000);
-
   it('a player that fails (or never gets ready) hands the song over as text at once, with a note', async () => {
     deviceState.getGapSong.mockResolvedValue(2);
     const root = await mount();
@@ -776,14 +750,8 @@ describe('Gap game Like and Pause', () => {
     expect(texts(root)).toContain('Your turn');
   }, 15_000);
 
-  /** A running video round whose first line asks by reading. */
+  /** A running video round. */
   async function videoRound() {
-    now = 1_000_000;
-    for (;;) {
-      const [a, b] = mixTypes(3, now, ['read', 'listen']);
-      if (a === 'read' && b !== 'listen') break;
-      now += 1;
-    }
     deviceState.getGapSong.mockResolvedValue(2);
     const root = await mount();
     await press(root, 'Play');

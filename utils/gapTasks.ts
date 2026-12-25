@@ -3,7 +3,7 @@ import { hasJapanese } from './songLines';
 import type { FeedLine, FeedSong, SongPiece } from './reelsFeed';
 
 /**
- * The line tasks of the gap game's Mix (docs/songs.md 12.5): instead of a gap, a whole line. 'order': its pieces lie shuffled
+ * The line tasks of the gap game (docs/songs.md 12.5): instead of a gap, a whole line. 'order': its pieces lie shuffled
  * and are tapped back in the order they are sung. 'sense': the line's English among three. Pure and seeded, as `gapGame.ts`.
  */
 export type TaskKind = 'order' | 'sense';
@@ -31,7 +31,7 @@ const MAX_LETTERS = 24;
 export const SENSE_OPTIONS = 3;
 /** This many wrong tiles and the line is shown. */
 export const ORDER_MISTAKES = 3;
-/** Of every this many lines with a gap in Mix, one is a line task. */
+/** Of every this many lines with a gap, one is a line task. */
 const TASK_EVERY = 3;
 
 const letters = (text: string): number => Array.from(text).length;
@@ -107,7 +107,7 @@ export function lineTask(song: FeedSong, li: number, kind: TaskKind, english: Re
   return { kind, chunks: [], tiles: [], used: [], options: [], correct: -1, picked: null, mistakes: 0, status: null, ...made };
 }
 
-/** Which of the lines with a gap ask for the whole line in Mix: one in three, the two kinds in turn where the line allows it. The first line is always a gap. */
+/** Which of the lines with a gap ask for the whole line: one in three, the two kinds in turn where the line allows it. The first line is always a gap. */
 export function mixTasks(song: FeedSong, order: readonly number[], english: Readonly<Record<number, string>> | null, seed: Seed): Record<number, LineTask> {
   const out: Record<number, LineTask> = {};
   let next: TaskKind = 'order';

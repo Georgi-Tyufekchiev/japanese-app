@@ -8,10 +8,8 @@ import {
   begin,
   bestResult,
   canStart,
-  choicesVisible,
   finish,
   finishWait,
-  modeOf,
   nextLine,
   pastLines,
   replay,
@@ -25,8 +23,6 @@ import {
   skipReview,
   startRound,
   tick,
-  waitOn,
-  type GapMode,
   type PlayerCommand,
   type RoundEvent,
   type RoundOptions,
@@ -67,7 +63,6 @@ const knowing =
 
 const NOW0 = 1_000_000;
 const base = (over?: Partial<RoundOptions>): RoundOptions => ({
-  mode: 'read',
   level: 'one',
   wait: true,
   hasVideo: true,
@@ -138,7 +133,7 @@ function playVideo(d: Driver, policy: (s: RoundState) => boolean, early = false)
         d.apply(resumePlay(s));
       }
     } else {
-      if (early && s.active && choicesVisible(s)) {
+      if (early && s.active) {
         d.now += 1000;
         d.apply(answer(s, pick(s, policy(s)), d.now));
       }
@@ -524,43 +519,6 @@ test('a missed word comes back in a later line as its gap (marked retry), even w
   expect(d.state.wordLog[6].got).toBe(true);
 });
 
-// ---- Listen and Mix ----
-
-test('Listen hides the buttons until the pause; an answer before it is ignored; Listen waits even with Wait for me off', () => {
-  const d = start(knowing({}), { mode: 'listen', wait: false });
-  d.apply(begin(d.state));
-  playTo(d, 2500);
-  expect(modeOf(d.state, 0)).toBe('listen');
-  expect(waitOn(d.state)).toBe(true);
-  expect(choicesVisible(d.state)).toBe(false);
-  const ignored = answer(d.state, 0, d.now);
-  expect(ignored.state).toBe(d.state);
-  expect(ignored.events).toEqual([]);
-  playTo(d, 6500);
-  expect(d.state.waiting).toBe(true);
-  expect(choicesVisible(d.state)).toBe(true);
-  expect(d.apply(answer(d.state, pick(d.state, true), d.now)).events[0]).toMatchObject({ type: 'hit' });
-  // no video: no listening trick, the buttons show at once
-  const t = startRound(song, knowing({}), base({ mode: 'listen', hasVideo: false })).state;
-  expect(choicesVisible(t)).toBe(true);
-  expect(waitOn(t)).toBe(true); // wait is on in base; the option decides without a video
-  expect(waitOn({ ...t, wait: false })).toBe(false);
-});
-
-test('Mix: each gap line gets a type; Listen lines wait; without a video there is no Listen', () => {
-  const video = startRound(song, knowing({}), base({ mode: 'mix', seed: 'mixed' })).state;
-  const types = video.order.map((li) => video.lines[li].type);
-  expect(new Set(types).size).toBeGreaterThan(1);
-  expect(video.order.map((li) => modeOf(video, li))).toEqual(types);
-  const text = startRound(song, knowing({}), base({ mode: 'mix', seed: 'mixed', hasVideo: false })).state;
-  expect(text.order.every((li) => text.lines[li].type !== 'listen')).toBe(true);
-  // a Mix listen line waits with Wait for me off, and a read line does not
-  const listenLi = video.order.find((li) => video.lines[li].type === 'listen') as number;
-  const readLi = video.order.find((li) => video.lines[li].type === 'read');
-  expect(waitOn({ ...video, wait: false, cur: listenLi })).toBe(true);
-  if (readLi != null) expect(waitOn({ ...video, wait: false, cur: readLi })).toBe(false);
-});
-
 // ---- retry ----
 
 test('Retry my misses: the plan holds only the missed gaps; the round starts just before the first, and skips ahead between lines', () => {
@@ -728,14 +686,10 @@ test('skipReview goes straight to the end; finish is only for a running round', 
   expect(f.state.end).toMatchObject({ right: 0, asked: 0, words: [] });
 });
 
-test('modes and options are carried in the state', () => {
-  const modes: GapMode[] = ['read', 'listen', 'mix'];
-  for (const mode of modes) {
-    const s = startRound(song, knowing({}), base({ mode, level: 'all' })).state;
-    expect(s.mode).toBe(mode);
-    expect(s.level).toBe('all');
-    expect(s.songId).toBe('invented-round');
-  }
+test('options are carried in the state', () => {
+  const s = startRound(song, knowing({}), base({ level: 'all' })).state;
+  expect(s.level).toBe('all');
+  expect(s.songId).toBe('invented-round');
 });
 
 test("a doubtful word is no gap of a round, so neither a word of the end's review", () => {

@@ -259,7 +259,6 @@ function GapGame({ boot, autoPlay, embedded, focused, onBack }: { boot: Boot; au
         translation={boot.translations.get(song.songId) ?? null}
         knowledge={knowledge}
         refreshKnowledge={refreshKnowledge}
-        mode="mix"
         level={level}
         settings={settings}
         focused={focused}

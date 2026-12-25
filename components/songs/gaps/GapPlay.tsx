@@ -40,7 +40,6 @@ import {
   startRound,
   tick,
   waitOn,
-  type GapMode,
   type RetryPlan,
   type RoundEvent,
   type RoundState,
@@ -74,7 +73,6 @@ interface PlayProps {
   /** What the learner knows of the song's words when the round starts (a new round reads them again through `refreshKnowledge`). */
   knowledge: ReadonlyMap<number, WordKnowledge>;
   refreshKnowledge: () => Promise<ReadonlyMap<number, WordKnowledge>>;
-  mode: GapMode;
   level: GapLevel;
   settings: GapSettings;
   /** False while another screen is over this one: the video pauses. */
@@ -103,7 +101,7 @@ const clamp01 = (n: number): number => Math.max(0, Math.min(1, n));
  * One round of the gap game. The rules are the reducer `utils/gapRound.ts`; here its steps are applied: the state is kept,
  * its commands go to the video (`useRoundVideo`) and its events to what is seen and heard (`useGapFx`).
  */
-export function GapPlay({ song, translation = null, knowledge, refreshKnowledge, mode, level, settings, focused, reduceMotion, onExit, onOffset }: PlayProps) {
+export function GapPlay({ song, translation = null, knowledge, refreshKnowledge, level, settings, focused, reduceMotion, onExit, onOffset }: PlayProps) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const router = useRouter();
@@ -115,7 +113,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const hasVideo = videoCapable && !textFallback;
   const [first] = useState(() =>
     startRound(song, knowledge, {
-      mode,
       level,
       wait: settings.wait,
       english: translation,
@@ -215,7 +212,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     kept.current.clear();
     sweep.stop(true);
     const step = startRound(song, known, {
-      mode,
       level,
       wait: live.current.settings.wait,
       english: translation,

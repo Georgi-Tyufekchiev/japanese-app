@@ -71,7 +71,7 @@ describe('lineTask', () => {
   });
 });
 
-test('Mix: one line in three asks for the whole line, the two kinds in turn', () => {
+test('one line in three asks for the whole line, the two kinds in turn', () => {
   const tasks = mixTasks(song, [0, 1, 2, 3, 4, 5, 6, 7, 8], english, 3);
   expect(Object.entries(tasks).map(([li, t]) => [Number(li), t.kind])).toEqual([[2, 'order'], [5, 'sense'], [8, 'order']]);
   expect(Object.values(mixTasks(song, [0, 1, 2, 3, 4, 5], null, 3)).map((t) => t.kind)).toEqual(['order', 'order']);
@@ -81,7 +81,7 @@ describe('a line task in the round', () => {
   const NOW = 1_000_000;
   /** Plays to line `li` with every gap before it answered right. */
   function reach(li: number): RoundState {
-    let s = begin(startRound(song, () => 'new', { mode: 'mix', level: 'one', wait: false, hasVideo: true, seed: 3, english }).state).state;
+    let s = begin(startRound(song, () => 'new', { level: 'one', wait: false, hasVideo: true, seed: 3, english }).state).state;
     let now = NOW;
     for (let ms = 2000; s.cur < li; ms += 250) {
       now += 2000;
@@ -145,7 +145,7 @@ describe('a line task in the round', () => {
     expect(s.run.miss).toBe(1);
     const plan = retryPlan(s);
     expect(plan?.tasks).toEqual({ 2: 'order' });
-    const again = startRound(song, () => 'new', { mode: 'mix', level: 'one', wait: true, hasVideo: false, seed: 9, retry: plan, english }).state;
+    const again = startRound(song, () => 'new', { level: 'one', wait: true, hasVideo: false, seed: 9, retry: plan, english }).state;
     expect(again.total).toBe(1);
     expect(openTask(again)?.kind).toBe('order');
   });

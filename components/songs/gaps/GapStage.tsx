@@ -4,13 +4,13 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimen
 
 import { FilledButton } from '@/components/FilledButton';
 import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
-import { choicesVisible, hasOpen, modeOf, type RoundState } from '@/utils/gapRound';
+import { hasOpen, type RoundState } from '@/utils/gapRound';
 import { lyricFontSize } from '@/utils/reelsView';
 
 import { Choices, LineCard, WordCard, type Reveal } from './GapChoices';
 import { GapLine } from './GapLine';
 import { TaskPanel, type WrongTile } from './GapTask';
-import { GAP_LABEL, TASK_LABEL } from './modes';
+import { TASK_LABEL } from './modes';
 import { CHOICE_HEIGHT, CHOICE_MIN, Game, R } from './palette';
 import type { AnswerCard } from './useGapFx';
 
@@ -65,17 +65,15 @@ export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, revea
   const task = round.phase === 'running' && cur >= 0 && round.lines[cur]?.visited ? round.lines[cur].task : null;
   // A picked meaning stays, marked, until the song goes on; a built line gives way to its English.
   const showTask = !!task && (task.status === null || task.kind === 'sense');
-  const mixType = round.mode === 'mix' && cur >= 0 && round.lines[cur] ? modeOf(round, cur) : null;
-  const showChoices = round.phase === 'running' && !reveal && !!round.active && choicesVisible(round);
+  const showChoices = round.phase === 'running' && !reveal && !!round.active;
   // The word card shows for the last gap of a line; the next gap's buttons take its place.
   const showCard = !!card && !reveal && !showChoices && !showTask;
-  const hiddenChoices = round.phase === 'running' && !reveal && !!round.active && !choicesVisible(round);
 
   return (
     <>
       <ScrollView style={styles.mid} contentContainerStyle={styles.midContent} bounces={false} showsVerticalScrollIndicator={false}>
         <View style={[styles.tagRow, short && styles.tagShort]}>
-          {task ? <Text style={styles.typeLabel}>{TASK_LABEL[task.kind]}</Text> : mixType ? <Text style={[styles.typeLabel, mixType === 'listen' && styles.typeListen]}>{GAP_LABEL[mixType]}</Text> : null}
+          {task ? <Text style={styles.typeLabel}>{TASK_LABEL[task.kind]}</Text> : null}
           {yourTurn ? (
             <Text style={styles.turnLabel} accessibilityLiveRegion="polite">
               Your turn
@@ -120,7 +118,6 @@ export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, revea
         {showTask && task ? <TaskPanel task={task} pieces={round.song.lines[cur].pieces} wrong={wrongTile} reduceMotion={reduceMotion} onTile={onTile} onSense={onSense} /> : null}
         {showCard && card?.piece ? <WordCard piece={card.piece} ok={card.ok} retry={card.retry} line={card.line} onDismiss={onCardGone} onCopy={onCopy} /> : null}
         {showCard && card && !card.piece && card.line ? <LineCard line={card.line} ok={card.ok} onDismiss={onCardGone} /> : null}
-        {hiddenChoices && !showCard ? <Text style={styles.listenHint}>Listen</Text> : null}
       </ScrollView>
       {round.phase === 'running' || round.phase === 'ready' ? (
         <View style={[styles.foot, short && styles.footShort]}>
@@ -199,9 +196,6 @@ const styles = StyleSheet.create({
     ...TextStyles.meta,
     color: R.textSecondary,
   },
-  typeListen: {
-    color: R.indigoText,
-  },
   turnLabel: {
     ...TextStyles.meta,
     fontWeight: '600',
@@ -244,14 +238,6 @@ const styles = StyleSheet.create({
   },
   underShort: {
     minHeight: CHOICE_HEIGHT * 2 + Spacing.sm,
-  },
-  listenHint: {
-    // about the middle of the room the choices will take
-    flexGrow: 1,
-    textAlign: 'center',
-    paddingVertical: Spacing.xl,
-    ...TextStyles.sectionTitle,
-    color: R.indigoText,
   },
   foot: {
     minHeight: 52,

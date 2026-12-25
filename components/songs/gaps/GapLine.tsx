@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
 import { shortGlossMax, wrapUnits } from '@/utils/gapGame';
-import { lineOpen, modeOf, type RoundState } from '@/utils/gapRound';
+import { lineOpen, type RoundState } from '@/utils/gapRound';
 import { asSung } from '@/utils/lineBreakdown';
 import type { SongPiece } from '@/utils/reelsFeed';
 import { pieceWindows, SWEEP_DIM } from '@/utils/reelsView';
@@ -29,7 +29,7 @@ interface GapLineProps {
 
 const glyphs = (text: string): number => Array.from(text).length;
 
-type SlotKind = 'open' | 'bar' | 'active' | 'right' | 'miss' | 'late';
+type SlotKind = 'open' | 'active' | 'right' | 'miss' | 'late';
 
 interface SlotProps {
   kind: SlotKind;
@@ -86,7 +86,6 @@ function GapSlot({ kind, width, height, top, reduceMotion, shakeN, children }: S
         { height, marginTop: top, opacity: active ? pulse : 1, transform: [{ scale }, { translateX: shift }] },
         width !== undefined && { width },
         kind === 'open' && styles.slotOpen,
-        kind === 'bar' && styles.slotBar,
         active && styles.slotActive,
         kind === 'miss' && styles.slotMiss,
         kind === 'late' && styles.slotLate,
@@ -99,7 +98,7 @@ function GapSlot({ kind, width, height, top, reduceMotion, shakeN, children }: S
 
 /**
  * One line of the song as the game shows it: the pieces in wrap units (a word with its particle), furigana per the
- * setting, the gaps as slots (Listen: the line is hidden until its gaps are answered), the sweep brightening the current line while it is sung, and a tiny gloss
+ * setting, the gaps as slots (a line still to be built is hidden), the sweep brightening the current line while it is sung, and a tiny gloss
  * under every piece of a finished line.
  */
 export function GapLine({ round, li, role, furigana, fontSize, sweep, shake, reduceMotion }: GapLineProps) {
@@ -116,12 +115,11 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, shake, red
   }
   const pieces = line.pieces;
   const gapAt = new Map((rec?.gaps ?? []).map((g) => [g.pi, g]));
-  const mode = modeOf(round, li);
   const open = !!rec && lineOpen(round, li);
   const complete = role === 'cur' && !!rec && !open;
   const building = rec?.task?.kind === 'order' && open ? rec.task : null;
   // A line still to be built is not given away while the one before it is sung.
-  const hide = open && role !== 'prev' && ((round.hasVideo && mode === 'listen') || !!building);
+  const hide = role !== 'prev' && !!building;
   const activeGap = role === 'cur' && round.phase === 'running' && round.active && round.active.li === li ? round.active.pi : -1;
   const reserve = furigana && pieces.some((p) => p.furigana.some((part) => part.reading));
   const top = reserve ? readingRowHeight(fontSize) : 0;
@@ -149,7 +147,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, shake, red
     }
     if (g && role !== 'prev') {
       const width = glyphs(p.surface) * fontSize + 8;
-      const kind: SlotKind = pi === activeGap ? 'active' : hide ? 'bar' : 'open';
+      const kind: SlotKind = pi === activeGap ? 'active' : 'open';
       return (
         <GapSlot
           kind={kind}
@@ -261,9 +259,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderColor: R.textSecondary,
     backgroundColor: Game.slot,
-  },
-  slotBar: {
-    backgroundColor: Game.slotBar,
   },
   slotActive: {
     borderBottomWidth: 2,

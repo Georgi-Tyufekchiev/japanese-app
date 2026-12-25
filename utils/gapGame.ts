@@ -14,7 +14,7 @@ import { mayAsk, sharesMeaning, shortLabel, soundOf } from './learningEvidence';
 
 /**
  * The rules of the gap game (docs/songs.md 12): which words become gaps, the choices for a gap, a missed word coming
- * back, where the video waits, the share right, Mix. A port of `prototypes/songs/c-gaps.js`. Pure and seeded
+ * back, where the video waits, the share right. A port of `prototypes/songs/c-gaps.js`. Pure and seeded
  * (never `Math.random`); every time is in ms on the lyric clock (the song's own time, before the offset). The song
  * shape is the Reels one (`FeedSong`); a line's key is its `i`, which is also its place in `song.lines`.
  */
@@ -362,38 +362,6 @@ export function percentRight(right: number, asked: number): number {
 /** Does this percentage beat the saved best for the song? */
 export function isNewBest(percent: number, previousBest?: number | null): boolean {
   return percent > 0 && percent > (previousBest || 0);
-}
-
-// ---- Mix mode: which type each gap line asks ----
-
-export type GapType = 'read' | 'listen';
-/** Not Meaning: what one word means is what Reels ask (docs/songs.md 13.8). */
-export const MIX_TYPES: readonly GapType[] = ['read', 'listen'];
-
-/**
- * `count` types for Mix mode, in order, from `allowed` (default Read / Listen; without a video pass ['read']). Seeded; it rotates (the same type again is less likely than a change) and never gives the same
- * type 3 times in a row.
- */
-export function mixTypes(count: number, seed: Seed, allowed?: readonly GapType[] | null): GapType[] {
-  const types = allowed && allowed.length ? allowed : MIX_TYPES;
-  const rand = rng(`mix:${seed}`);
-  const out: GapType[] = [];
-  for (let n = 0; n < count; n++) {
-    const prev = out[n - 1];
-    const banned = n >= 2 && out[n - 2] === prev ? prev : null;
-    const weights: number[] = types.map((t) => (types.length === 1 ? 1 : t === banned ? 0 : t === prev ? 1 : 3));
-    const sum = weights.reduce((a, b) => a + b, 0);
-    let roll = rand() * sum;
-    let pick = -1;
-    for (let m = 0; m < types.length; m++) {
-      if (weights[m] <= 0) continue;
-      pick = m; // the last allowed one, if rounding leaves the roll at the end
-      roll -= weights[m];
-      if (roll < 0) break;
-    }
-    out.push(types[pick]);
-  }
-  return out;
 }
 
 // ---- Retry my misses ----
