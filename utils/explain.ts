@@ -186,7 +186,7 @@ const followSystem = (style: string, kind: FollowKind, about: string): string =>
     ...TRAPS,
     PLAIN,
     ...styled(style),
-    `This follow-up, whose task and length come first: ${TASKS[kind](about)}`,
+    `This is a follow-up: its task and length come first, and it has no "Notice the difference" or "Remember". ${TASKS[kind](about)}`,
     'Answer only with JSON: {"body":["..."],"lines":[{"japanese":"...","says":"..."}]}. "body" is 1 to 3 short paragraphs. "lines" holds the Japanese sentences you give, each with what it says in English; [] when you give none.',
   ].join('\n');
 

@@ -2,7 +2,7 @@ import { likedKey, type LikedLine, type SavedLineSource } from '@/utils/savedLin
 
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
-import { getSong, lineSource, songListName } from './songs';
+import { getSong, songListName } from './songs';
 import { runInTransactionAsync } from './transaction';
 
 /**
@@ -36,15 +36,22 @@ interface Row {
   liked_at: string;
 }
 
+/** By its lyrics, not its video, which can be changed. */
 async function songSource(songId: number) {
   const song = await getSong(songId);
-  return song && { ...lineSource(song), sourceTitle: songListName(song) };
+  return song && { sourceKind: 'song' as const, sourceRef: `lrclib:${song.lrclibId}`, sourceTitle: songListName(song) };
+}
+
+/** The keys a line of the song may have: the first version named the video. */
+async function keysOf(songId: number, lineText: string): Promise<string> {
+  const song = await getSong(songId);
+  const refs = song ? [`lrclib:${song.lrclibId}`, ...(song.videoId ? [song.videoId] : [])] : [];
+  return JSON.stringify(refs.map((ref) => likedKey(ref, lineText)));
 }
 
 export async function isLiked(songId: number, lineText: string): Promise<boolean> {
-  const source = await songSource(songId);
-  if (!source) return false;
-  return !!(await (await database()).getFirstAsync('SELECT 1 FROM liked_lines WHERE key = ?', likedKey(source.sourceRef, lineText)));
+  const keys = await keysOf(songId, lineText);
+  return !!(await (await database()).getFirstAsync('SELECT 1 FROM liked_lines WHERE key IN (SELECT value FROM json_each(?))', keys));
 }
 
 /** Adds lines inside the caller's transaction; one already liked stays as it is. */
@@ -70,12 +77,15 @@ export async function likeLine(like: { songId: number; lineText: string; startMs
 }
 
 export async function removeLikedLine(key: string): Promise<void> {
-  await runInTransactionAsync(await database(), (db) => db.runAsync('DELETE FROM liked_lines WHERE key = ?', key));
+  await removeKeys(JSON.stringify([key]));
 }
 
+const removeKeys = async (keys: string): Promise<void> => {
+  await runInTransactionAsync(await database(), (db) => db.runAsync('DELETE FROM liked_lines WHERE key IN (SELECT value FROM json_each(?))', keys));
+};
+
 export async function unlikeLine(songId: number, lineText: string): Promise<void> {
-  const source = await songSource(songId);
-  if (source) await removeLikedLine(likedKey(source.sourceRef, lineText));
+  await removeKeys(await keysOf(songId, lineText));
 }
 
 /** Newest first. */

@@ -959,6 +959,7 @@ The learner, on the first version: "Long scroll, much information … simpler, n
 - **Saved lines** (bookmark icon) is for study: a line explained by a tap goes there (`useLineKeep.ts`; Undo in the toast) and is not liked by it, and a
   Like doesn't put a line there. Lines liked before the two were parted stay in Saved lines.
 - `liked_lines` (`services/db/likedLines.ts`) is made on demand and in no sync, like the songs; every backup has it, and a restore only adds.
+  A like names the song by its lyrics (`lrclib:<id>`), so it stays when the song gets another video.
 - **Asked first:** finding or replacing a stored translation, the PC again, the AI again.
 
 **Prepare songs** explains the songs the learner ticks. All of it, the spending limit and the key:
