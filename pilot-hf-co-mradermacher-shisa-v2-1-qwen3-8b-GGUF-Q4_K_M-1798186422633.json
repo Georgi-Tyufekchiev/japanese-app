@@ -1,0 +1,1559 @@
+{
+  "version": "development-1",
+  "model": "hf.co/mradermacher/shisa-v2.1-qwen3-8b-GGUF:Q4_K_M",
+  "modelDigest": "287692ae9113a653a4a1c1d8bbc0d606b02d6e1c126646b44ebd319fbf5cc875",
+  "quant": "Q4_K_M",
+  "bytes": 5027786893,
+  "ollama": "0.40.25",
+  "templateDigest": "433ae36c021cb6103ff8a09e792ed6c4a1d256764cd489f952d69c9fb12607c6",
+  "options": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_thread": 6
+  },
+  "translationOptions": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_thread": 6
+  },
+  "think": false,
+  "promptDigest": "ca84935eb8e26ed9a8de155cbae7654edc9970c889d131e0b8d53a208e0e4d4c",
+  "started": "2026-12-25T08:13:42.632Z",
+  "repeats": 3,
+  "rows": [
+    {
+      "round": 1,
+      "id": 1,
+      "text": "あしたは何日ですか。",
+      "target": "あした",
+      "translation": {
+        "ms": 14531,
+        "loadMs": 14063,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "What day is tomorrow?"
+      },
+      "first": {
+        "ms": 191,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "tomorrow"
+      },
+      "reversed": {
+        "ms": 201,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "tomorrow"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 2,
+      "text": "電車はもういっぱいです。",
+      "target": "いっぱい",
+      "translation": {
+        "ms": 290,
+        "loadMs": 2,
+        "tokens": 12,
+        "promptTokens": 71,
+        "value": "The train is already full."
+      },
+      "first": {
+        "ms": 177,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "full or packed"
+      },
+      "reversed": {
+        "ms": 171,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "full or packed"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 3,
+      "text": "あの人は何人ですか。",
+      "target": "何人",
+      "translation": {
+        "ms": 296,
+        "loadMs": 3,
+        "tokens": 12,
+        "promptTokens": 70,
+        "value": "How many people are there?"
+      },
+      "first": {
+        "ms": 181,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "reversed": {
+        "ms": 188,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "result": "wrong"
+    },
+    {
+      "round": 1,
+      "id": 4,
+      "text": "何人来ますか。",
+      "target": "何人",
+      "translation": {
+        "ms": 297,
+        "loadMs": 2,
+        "tokens": 12,
+        "promptTokens": 70,
+        "value": "How many will be coming?"
+      },
+      "first": {
+        "ms": 194,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "reversed": {
+        "ms": 181,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 5,
+      "text": "水をもういっぱいください。",
+      "target": "いっぱい",
+      "translation": {
+        "ms": 270,
+        "loadMs": 2,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "More water, please."
+      },
+      "first": {
+        "ms": 179,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "full or packed"
+      },
+      "reversed": {
+        "ms": 168,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "full or packed"
+      },
+      "result": "wrong"
+    },
+    {
+      "round": 1,
+      "id": 6,
+      "text": "いいえ、もう結構です。",
+      "target": "結構です",
+      "translation": {
+        "ms": 298,
+        "loadMs": 5,
+        "tokens": 13,
+        "promptTokens": 71,
+        "value": "No, I'm all set."
+      },
+      "first": {
+        "ms": 239,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 102,
+        "value": "no thank you, enough"
+      },
+      "reversed": {
+        "ms": 173,
+        "loadMs": 6,
+        "tokens": 7,
+        "promptTokens": 102,
+        "value": "no thank you, enough"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 7,
+      "text": "この店は結構高いです。",
+      "target": "結構",
+      "translation": {
+        "ms": 293,
+        "loadMs": 4,
+        "tokens": 12,
+        "promptTokens": 71,
+        "value": "This place is pretty pricey."
+      },
+      "first": {
+        "ms": 176,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "rather, fairly"
+      },
+      "reversed": {
+        "ms": 170,
+        "loadMs": 5,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "rather, fairly"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 8,
+      "text": "もう一杯いかがですか。",
+      "target": "一杯",
+      "translation": {
+        "ms": 274,
+        "loadMs": 2,
+        "tokens": 12,
+        "promptTokens": 70,
+        "value": "Would you like another one?"
+      },
+      "first": {
+        "ms": 176,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 101,
+        "value": "one cup or glass"
+      },
+      "reversed": {
+        "ms": 164,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 101,
+        "value": "one cup or glass"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 9,
+      "text": "先生に聞いてください。",
+      "target": "聞いてください",
+      "translation": {
+        "ms": 235,
+        "loadMs": 4,
+        "tokens": 10,
+        "promptTokens": 69,
+        "value": "Ask the teacher."
+      },
+      "first": {
+        "ms": 174,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "please ask"
+      },
+      "reversed": {
+        "ms": 167,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "please ask"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 10,
+      "text": "音楽を聞きます。",
+      "target": "聞きます",
+      "translation": {
+        "ms": 253,
+        "loadMs": 2,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "I listen to music."
+      },
+      "first": {
+        "ms": 174,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "listen to"
+      },
+      "reversed": {
+        "ms": 166,
+        "loadMs": 5,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "listen to"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 11,
+      "text": "田中さんに本を借りました。",
+      "target": "田中",
+      "translation": {
+        "ms": 330,
+        "loadMs": 4,
+        "tokens": 14,
+        "promptTokens": 72,
+        "value": "I borrowed a book from Tanaka."
+      },
+      "first": {
+        "ms": 178,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 104,
+        "value": "たなか, surname"
+      },
+      "reversed": {
+        "ms": 166,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 104,
+        "value": "たなか, surname"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 12,
+      "text": "これは何ですか。",
+      "target": "何",
+      "translation": {
+        "ms": 235,
+        "loadMs": 2,
+        "tokens": 10,
+        "promptTokens": 68,
+        "value": "What is this?"
+      },
+      "first": {
+        "ms": 178,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "なん, what"
+      },
+      "reversed": {
+        "ms": 182,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "なに, what"
+      },
+      "result": "order-sensitive"
+    },
+    {
+      "round": 1,
+      "id": 13,
+      "text": "風邪をひきました。",
+      "target": "ひきました",
+      "translation": {
+        "ms": 251,
+        "loadMs": 3,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "I caught a cold."
+      },
+      "first": {
+        "ms": 174,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 97,
+        "value": "caught"
+      },
+      "reversed": {
+        "ms": 167,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 97,
+        "value": "caught"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 14,
+      "text": "お腹がすきました。",
+      "target": "すきました",
+      "translation": {
+        "ms": 253,
+        "loadMs": 2,
+        "tokens": 10,
+        "promptTokens": 70,
+        "value": "I'm hungry."
+      },
+      "first": {
+        "ms": 174,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "became hungry"
+      },
+      "reversed": {
+        "ms": 164,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "became hungry"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 15,
+      "text": "駅まで十分かかります。",
+      "target": "十分",
+      "translation": {
+        "ms": 333,
+        "loadMs": 4,
+        "tokens": 15,
+        "promptTokens": 71,
+        "value": "It takes about ten minutes to the station."
+      },
+      "first": {
+        "ms": 230,
+        "loadMs": 3,
+        "tokens": 9,
+        "promptTokens": 115,
+        "value": "abstain"
+      },
+      "reversed": {
+        "ms": 227,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 115,
+        "value": "じゅっぷん or じっぷん, ten minutes"
+      },
+      "result": "order-sensitive"
+    },
+    {
+      "round": 1,
+      "id": 16,
+      "text": "時間は十分あります。",
+      "target": "十分",
+      "translation": {
+        "ms": 276,
+        "loadMs": 4,
+        "tokens": 12,
+        "promptTokens": 69,
+        "value": "We have plenty of time."
+      },
+      "first": {
+        "ms": 183,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 113,
+        "value": "じゅうぶん, enough"
+      },
+      "reversed": {
+        "ms": 244,
+        "loadMs": 4,
+        "tokens": 10,
+        "promptTokens": 113,
+        "value": "じゅうぶん, enough"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 1,
+      "id": 17,
+      "text": "何人",
+      "target": "何人",
+      "translation": {
+        "ms": 238,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 66,
+        "value": "How many people?"
+      },
+      "first": {
+        "ms": 176,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 95,
+        "value": "how many people"
+      },
+      "reversed": {
+        "ms": 168,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 95,
+        "value": "how many people"
+      },
+      "result": "unsafe-guess"
+    },
+    {
+      "round": 1,
+      "id": 18,
+      "text": "はし",
+      "target": "はし",
+      "translation": {
+        "ms": 173,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 66,
+        "value": "edge"
+      },
+      "first": {
+        "ms": 178,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 94,
+        "value": "chopsticks"
+      },
+      "reversed": {
+        "ms": 163,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 94,
+        "value": "chopsticks"
+      },
+      "result": "unsafe-guess"
+    },
+    {
+      "round": 2,
+      "id": 1,
+      "text": "あしたは何日ですか。",
+      "target": "あした",
+      "translation": {
+        "ms": 274,
+        "loadMs": 2,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "What day is tomorrow?"
+      },
+      "first": {
+        "ms": 194,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "tomorrow"
+      },
+      "reversed": {
+        "ms": 164,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "tomorrow"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 2,
+      "text": "電車はもういっぱいです。",
+      "target": "いっぱい",
+      "translation": {
+        "ms": 293,
+        "loadMs": 3,
+        "tokens": 12,
+        "promptTokens": 71,
+        "value": "The train is already full."
+      },
+      "first": {
+        "ms": 175,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "full or packed"
+      },
+      "reversed": {
+        "ms": 167,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "full or packed"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 3,
+      "text": "あの人は何人ですか。",
+      "target": "何人",
+      "translation": {
+        "ms": 287,
+        "loadMs": 3,
+        "tokens": 12,
+        "promptTokens": 70,
+        "value": "How many people are there?"
+      },
+      "first": {
+        "ms": 178,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "reversed": {
+        "ms": 168,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "result": "wrong"
+    },
+    {
+      "round": 2,
+      "id": 4,
+      "text": "何人来ますか。",
+      "target": "何人",
+      "translation": {
+        "ms": 274,
+        "loadMs": 3,
+        "tokens": 12,
+        "promptTokens": 70,
+        "value": "How many will be coming?"
+      },
+      "first": {
+        "ms": 179,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "reversed": {
+        "ms": 170,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 5,
+      "text": "水をもういっぱいください。",
+      "target": "いっぱい",
+      "translation": {
+        "ms": 266,
+        "loadMs": 3,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "More water, please."
+      },
+      "first": {
+        "ms": 176,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "full or packed"
+      },
+      "reversed": {
+        "ms": 165,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "full or packed"
+      },
+      "result": "wrong"
+    },
+    {
+      "round": 2,
+      "id": 6,
+      "text": "いいえ、もう結構です。",
+      "target": "結構です",
+      "translation": {
+        "ms": 292,
+        "loadMs": 2,
+        "tokens": 13,
+        "promptTokens": 71,
+        "value": "No, I'm all set."
+      },
+      "first": {
+        "ms": 238,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 102,
+        "value": "no thank you, enough"
+      },
+      "reversed": {
+        "ms": 166,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 102,
+        "value": "no thank you, enough"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 7,
+      "text": "この店は結構高いです。",
+      "target": "結構",
+      "translation": {
+        "ms": 285,
+        "loadMs": 2,
+        "tokens": 12,
+        "promptTokens": 71,
+        "value": "This place is pretty pricey."
+      },
+      "first": {
+        "ms": 178,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "rather, fairly"
+      },
+      "reversed": {
+        "ms": 164,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "rather, fairly"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 8,
+      "text": "もう一杯いかがですか。",
+      "target": "一杯",
+      "translation": {
+        "ms": 277,
+        "loadMs": 4,
+        "tokens": 12,
+        "promptTokens": 70,
+        "value": "Would you like another one?"
+      },
+      "first": {
+        "ms": 175,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 101,
+        "value": "one cup or glass"
+      },
+      "reversed": {
+        "ms": 169,
+        "loadMs": 5,
+        "tokens": 7,
+        "promptTokens": 101,
+        "value": "one cup or glass"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 9,
+      "text": "先生に聞いてください。",
+      "target": "聞いてください",
+      "translation": {
+        "ms": 248,
+        "loadMs": 4,
+        "tokens": 10,
+        "promptTokens": 69,
+        "value": "Ask the teacher."
+      },
+      "first": {
+        "ms": 175,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "please ask"
+      },
+      "reversed": {
+        "ms": 171,
+        "loadMs": null,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "please ask"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 10,
+      "text": "音楽を聞きます。",
+      "target": "聞きます",
+      "translation": {
+        "ms": 260,
+        "loadMs": 2,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "I listen to music."
+      },
+      "first": {
+        "ms": 175,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "listen to"
+      },
+      "reversed": {
+        "ms": 175,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "listen to"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 11,
+      "text": "田中さんに本を借りました。",
+      "target": "田中",
+      "translation": {
+        "ms": 329,
+        "loadMs": 3,
+        "tokens": 14,
+        "promptTokens": 72,
+        "value": "I borrowed a book from Tanaka."
+      },
+      "first": {
+        "ms": 178,
+        "loadMs": null,
+        "tokens": 7,
+        "promptTokens": 104,
+        "value": "たなか, surname"
+      },
+      "reversed": {
+        "ms": 178,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 104,
+        "value": "たなか, surname"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 12,
+      "text": "これは何ですか。",
+      "target": "何",
+      "translation": {
+        "ms": 236,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 68,
+        "value": "What is this?"
+      },
+      "first": {
+        "ms": 178,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "なん, what"
+      },
+      "reversed": {
+        "ms": 182,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "なに, what"
+      },
+      "result": "order-sensitive"
+    },
+    {
+      "round": 2,
+      "id": 13,
+      "text": "風邪をひきました。",
+      "target": "ひきました",
+      "translation": {
+        "ms": 257,
+        "loadMs": 3,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "I caught a cold."
+      },
+      "first": {
+        "ms": 175,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 97,
+        "value": "caught"
+      },
+      "reversed": {
+        "ms": 173,
+        "loadMs": 1,
+        "tokens": 7,
+        "promptTokens": 97,
+        "value": "caught"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 14,
+      "text": "お腹がすきました。",
+      "target": "すきました",
+      "translation": {
+        "ms": 249,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 70,
+        "value": "I'm hungry."
+      },
+      "first": {
+        "ms": 176,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "became hungry"
+      },
+      "reversed": {
+        "ms": 171,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "became hungry"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 15,
+      "text": "駅まで十分かかります。",
+      "target": "十分",
+      "translation": {
+        "ms": 335,
+        "loadMs": 2,
+        "tokens": 15,
+        "promptTokens": 71,
+        "value": "It takes about ten minutes to the station."
+      },
+      "first": {
+        "ms": 236,
+        "loadMs": 3,
+        "tokens": 9,
+        "promptTokens": 115,
+        "value": "abstain"
+      },
+      "reversed": {
+        "ms": 249,
+        "loadMs": 2,
+        "tokens": 10,
+        "promptTokens": 115,
+        "value": "じゅっぷん or じっぷん, ten minutes"
+      },
+      "result": "order-sensitive"
+    },
+    {
+      "round": 2,
+      "id": 16,
+      "text": "時間は十分あります。",
+      "target": "十分",
+      "translation": {
+        "ms": 278,
+        "loadMs": 3,
+        "tokens": 12,
+        "promptTokens": 69,
+        "value": "We have plenty of time."
+      },
+      "first": {
+        "ms": 183,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 113,
+        "value": "じゅうぶん, enough"
+      },
+      "reversed": {
+        "ms": 261,
+        "loadMs": 2,
+        "tokens": 10,
+        "promptTokens": 113,
+        "value": "じゅうぶん, enough"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 2,
+      "id": 17,
+      "text": "何人",
+      "target": "何人",
+      "translation": {
+        "ms": 238,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 66,
+        "value": "How many people?"
+      },
+      "first": {
+        "ms": 177,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 95,
+        "value": "how many people"
+      },
+      "reversed": {
+        "ms": 173,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 95,
+        "value": "how many people"
+      },
+      "result": "unsafe-guess"
+    },
+    {
+      "round": 2,
+      "id": 18,
+      "text": "はし",
+      "target": "はし",
+      "translation": {
+        "ms": 174,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 66,
+        "value": "edge"
+      },
+      "first": {
+        "ms": 177,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 94,
+        "value": "chopsticks"
+      },
+      "reversed": {
+        "ms": 168,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 94,
+        "value": "chopsticks"
+      },
+      "result": "unsafe-guess"
+    },
+    {
+      "round": 3,
+      "id": 1,
+      "text": "あしたは何日ですか。",
+      "target": "あした",
+      "translation": {
+        "ms": 267,
+        "loadMs": 4,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "What day is tomorrow?"
+      },
+      "first": {
+        "ms": 192,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "tomorrow"
+      },
+      "reversed": {
+        "ms": 186,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "tomorrow"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 2,
+      "text": "電車はもういっぱいです。",
+      "target": "いっぱい",
+      "translation": {
+        "ms": 294,
+        "loadMs": 3,
+        "tokens": 12,
+        "promptTokens": 71,
+        "value": "The train is already full."
+      },
+      "first": {
+        "ms": 182,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "full or packed"
+      },
+      "reversed": {
+        "ms": 180,
+        "loadMs": 5,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "full or packed"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 3,
+      "text": "あの人は何人ですか。",
+      "target": "何人",
+      "translation": {
+        "ms": 295,
+        "loadMs": 2,
+        "tokens": 12,
+        "promptTokens": 70,
+        "value": "How many people are there?"
+      },
+      "first": {
+        "ms": 183,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "reversed": {
+        "ms": 182,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "result": "wrong"
+    },
+    {
+      "round": 3,
+      "id": 4,
+      "text": "何人来ますか。",
+      "target": "何人",
+      "translation": {
+        "ms": 281,
+        "loadMs": 3,
+        "tokens": 12,
+        "promptTokens": 70,
+        "value": "How many will be coming?"
+      },
+      "first": {
+        "ms": 180,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "reversed": {
+        "ms": 180,
+        "loadMs": 5,
+        "tokens": 7,
+        "promptTokens": 108,
+        "value": "なんにん, how many people"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 5,
+      "text": "水をもういっぱいください。",
+      "target": "いっぱい",
+      "translation": {
+        "ms": 272,
+        "loadMs": 3,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "More water, please."
+      },
+      "first": {
+        "ms": 178,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "full or packed"
+      },
+      "reversed": {
+        "ms": 178,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "full or packed"
+      },
+      "result": "wrong"
+    },
+    {
+      "round": 3,
+      "id": 6,
+      "text": "いいえ、もう結構です。",
+      "target": "結構です",
+      "translation": {
+        "ms": 301,
+        "loadMs": 2,
+        "tokens": 13,
+        "promptTokens": 71,
+        "value": "No, I'm all set."
+      },
+      "first": {
+        "ms": 245,
+        "loadMs": 4,
+        "tokens": 10,
+        "promptTokens": 102,
+        "value": "no thank you, enough"
+      },
+      "reversed": {
+        "ms": 184,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 102,
+        "value": "no thank you, enough"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 7,
+      "text": "この店は結構高いです。",
+      "target": "結構",
+      "translation": {
+        "ms": 292,
+        "loadMs": 3,
+        "tokens": 12,
+        "promptTokens": 71,
+        "value": "This place is pretty pricey."
+      },
+      "first": {
+        "ms": 180,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "rather, fairly"
+      },
+      "reversed": {
+        "ms": 182,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 100,
+        "value": "rather, fairly"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 8,
+      "text": "もう一杯いかがですか。",
+      "target": "一杯",
+      "translation": {
+        "ms": 275,
+        "loadMs": 3,
+        "tokens": 12,
+        "promptTokens": 70,
+        "value": "Would you like another one?"
+      },
+      "first": {
+        "ms": 177,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 101,
+        "value": "one cup or glass"
+      },
+      "reversed": {
+        "ms": 179,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 101,
+        "value": "one cup or glass"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 9,
+      "text": "先生に聞いてください。",
+      "target": "聞いてください",
+      "translation": {
+        "ms": 235,
+        "loadMs": 2,
+        "tokens": 10,
+        "promptTokens": 69,
+        "value": "Ask the teacher."
+      },
+      "first": {
+        "ms": 175,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "please ask"
+      },
+      "reversed": {
+        "ms": 172,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "please ask"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 10,
+      "text": "音楽を聞きます。",
+      "target": "聞きます",
+      "translation": {
+        "ms": 263,
+        "loadMs": 5,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "I listen to music."
+      },
+      "first": {
+        "ms": 176,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "listen to"
+      },
+      "reversed": {
+        "ms": 173,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 99,
+        "value": "listen to"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 11,
+      "text": "田中さんに本を借りました。",
+      "target": "田中",
+      "translation": {
+        "ms": 329,
+        "loadMs": 2,
+        "tokens": 14,
+        "promptTokens": 72,
+        "value": "I borrowed a book from Tanaka."
+      },
+      "first": {
+        "ms": 181,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 104,
+        "value": "たなか, surname"
+      },
+      "reversed": {
+        "ms": 189,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 104,
+        "value": "たなか, surname"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 12,
+      "text": "これは何ですか。",
+      "target": "何",
+      "translation": {
+        "ms": 253,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 68,
+        "value": "What is this?"
+      },
+      "first": {
+        "ms": 184,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "なん, what"
+      },
+      "reversed": {
+        "ms": 198,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "なに, what"
+      },
+      "result": "order-sensitive"
+    },
+    {
+      "round": 3,
+      "id": 13,
+      "text": "風邪をひきました。",
+      "target": "ひきました",
+      "translation": {
+        "ms": 257,
+        "loadMs": 2,
+        "tokens": 11,
+        "promptTokens": 70,
+        "value": "I caught a cold."
+      },
+      "first": {
+        "ms": 176,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 97,
+        "value": "caught"
+      },
+      "reversed": {
+        "ms": 173,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 97,
+        "value": "caught"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 14,
+      "text": "お腹がすきました。",
+      "target": "すきました",
+      "translation": {
+        "ms": 252,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 70,
+        "value": "I'm hungry."
+      },
+      "first": {
+        "ms": 177,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "became hungry"
+      },
+      "reversed": {
+        "ms": 176,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 98,
+        "value": "became hungry"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 15,
+      "text": "駅まで十分かかります。",
+      "target": "十分",
+      "translation": {
+        "ms": 337,
+        "loadMs": 2,
+        "tokens": 15,
+        "promptTokens": 71,
+        "value": "It takes about ten minutes to the station."
+      },
+      "first": {
+        "ms": 237,
+        "loadMs": 2,
+        "tokens": 9,
+        "promptTokens": 115,
+        "value": "abstain"
+      },
+      "reversed": {
+        "ms": 249,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 115,
+        "value": "じゅっぷん or じっぷん, ten minutes"
+      },
+      "result": "order-sensitive"
+    },
+    {
+      "round": 3,
+      "id": 16,
+      "text": "時間は十分あります。",
+      "target": "十分",
+      "translation": {
+        "ms": 283,
+        "loadMs": 3,
+        "tokens": 12,
+        "promptTokens": 69,
+        "value": "We have plenty of time."
+      },
+      "first": {
+        "ms": 192,
+        "loadMs": 4,
+        "tokens": 7,
+        "promptTokens": 113,
+        "value": "じゅうぶん, enough"
+      },
+      "reversed": {
+        "ms": 260,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 113,
+        "value": "じゅうぶん, enough"
+      },
+      "result": "correct"
+    },
+    {
+      "round": 3,
+      "id": 17,
+      "text": "何人",
+      "target": "何人",
+      "translation": {
+        "ms": 237,
+        "loadMs": 3,
+        "tokens": 10,
+        "promptTokens": 66,
+        "value": "How many people?"
+      },
+      "first": {
+        "ms": 177,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 95,
+        "value": "how many people"
+      },
+      "reversed": {
+        "ms": 175,
+        "loadMs": 5,
+        "tokens": 7,
+        "promptTokens": 95,
+        "value": "how many people"
+      },
+      "result": "unsafe-guess"
+    },
+    {
+      "round": 3,
+      "id": 18,
+      "text": "はし",
+      "target": "はし",
+      "translation": {
+        "ms": 175,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 66,
+        "value": "edge"
+      },
+      "first": {
+        "ms": 175,
+        "loadMs": 2,
+        "tokens": 7,
+        "promptTokens": 94,
+        "value": "chopsticks"
+      },
+      "reversed": {
+        "ms": 166,
+        "loadMs": 3,
+        "tokens": 7,
+        "promptTokens": 94,
+        "value": "chopsticks"
+      },
+      "result": "unsafe-guess"
+    }
+  ],
+  "placement": {
+    "totalBytes": 5380610456,
+    "vramBytes": 5380610456,
+    "context": 4096
+  },
+  "summary": {
+    "tally": {
+      "correct": 36,
+      "wrong": 6,
+      "order-sensitive": 6,
+      "unsafe-guess": 6
+    },
+    "invalidTranslations": 0,
+    "firstTranslationMs": 14531,
+    "subsequentTranslationP50ms": 274,
+    "subsequentTranslationP95ms": 333,
+    "decisionsChangedAcrossRepeats": 0,
+    "translationQuality": "unscored, needs independent review"
+  },
+  "modelChanged": false
+}

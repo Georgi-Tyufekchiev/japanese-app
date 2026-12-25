@@ -1,14 +1,14 @@
 # Japanese data quality and offline PC preparation
 
-**Execution plan for KanjiApp 3.0 and Onigi Reader** · Baseline `914ff509` on main · RTX 4060 8 GB, 32 GB RAM, Windows assumed from the project. This is a proposed design and a working research kit. Batches A and B are built (24 December 2026): the grading policy and its report are in [Japanese quality](japanese-quality.md#5-what-may-be-graded). The transfer to the phone, batches C to F, is not.
+**Execution plan for KanjiApp 3.0 and Onigi Reader** · Baseline `914ff509` on main · Windows, RTX 4060 8 GB, 32 GB RAM. Batches A and B introduced the [grading policy and report](japanese-quality.md#5-what-may-be-graded). The [follow-up audit](../scripts/japanese-quality/audit/reels-grading.md) records remaining grading failures. The model comparison is complete. PC preparation comes next, followed by phone import and Wi-Fi.
 
-**Start here for Claude** — [Batches A and B](#8-delivery-sequence-for-codex-or-claude) · [3.0 audit and reproducer](../scripts/japanese-quality/audit/README.md) · [Research kit](../scripts/japanese-quality/README.md)
+**Start here for Claude** — [Batch C implementation brief](batch-c-song-translation.md) · [Roadmap](#8-delivery-sequence-for-codex-or-claude) · [Research kit](../scripts/japanese-quality/README.md)
 
 ## Decision
 
 **Build the grading safeguard first.** A better language model can improve reading help. The reliable way to stop teaching mistakes is to require evidence for each scored claim, let the app skip questions, and measure wrong answers that actually reach learners. Someone starting N5 should never have to adjudicate the Japanese.
 
-Use **Ollama + Gemma 4 26B A4B** as the initial offline batch translator. Compare **Gemma 4 E4B** on speed and fidelity. Give **Shisa V2.1 Qwen3 8B** one controlled trial as the Japanese specialist. Run one at a time. Store the selected, validated results and their provenance on the phone. Keep the weights, raw prompts and inference on the PC. No cloud API or monthly service is required.
+Use **Ollama + Gemma 4 26B** with the previous and next Japanese lines for the first single-song trial. The [blind comparison](batch-c-song-translation.md#decision-and-evidence) included Gemma 4 E4B and Shisa V2.1 Qwen3 8B. Keep E4B available for speed. Sections 3–4 retain the original research and reproduction instructions. No further model installation or tuning is needed for C. Keep weights, prompts and inference on the PC.
 
 The four deliverables are independent enough to ship in order.
 
@@ -162,6 +162,8 @@ Suggested first experiment for a supported 3–4B model in an isolated Linux/WSL
 
 ## 5. PC preparation pipeline
 
+This section describes the eventual workflow across C–F. For C use [the single-song brief](batch-c-song-translation.md) for the UI, prompt and tests. The occurrence ID stays in the local job envelope. Analysis experiments and transfer controls are outside this first implementation.
+
 1. **Select.** Onigi Study → Songs → “Prepare for phone”. Show selected local songs, already matched, missing and stale counts. Start only after a click. No AI request on opening a page, playback, save, sync, startup or link discovery. Keep `reader/src/ai/__tests__/noAutoStart.test.ts` green. A stopped queue restarts only after another deliberate action.
 2. **Match.** Read local source identifiers, the exact ordered lyric lines, translations and supplied readings. First release matches the same LRCLIB source on both devices. If a song is only on the phone, offer explicit opt-in to look up selected LRCLIB IDs through the existing Reader service, then verify the exact ordered content. No bulk library or raw lyrics in sync. Pasted, edited and OCR versions require the matching text to exist locally on the PC. Never match by title alone. Report unmatched items and leave them usable.
 3. **Analyse deterministically.** Run the shared phone-compatible breakdown and the Reader's UniDic/name/phrase analysis on identical normalized input. Retain competing boundaries, word IDs, readings, source-order dictionary senses, forms and rule provenance. Track whether the candidate set contains a valid answer. Compare compatible spans rather than raw token counts. `utils/everydaySense.ts` reorders presentation, so identify a sense by dictionary build + stable word ID + original sense index + fingerprint, never display position. Respect source-provided sung readings over a default dictionary reading. If productive alternatives are missing, withhold.
@@ -250,16 +252,16 @@ Do not treat unreviewed labels as gold. Resolve disagreements using source evide
 |---|---|---|
 | **A. Evidence first** (built) | Add the audit test to a disposable checkout, replay and record failures. Add a read-only report enumerating actual question cards and displayed labels, switchable evidence checks and a baseline coverage file. | Reproduce all three graded defects on `914ff509`. Report old vs proposed questions and reasons on the same inputs. No learner writes. |
 | **B. Protect graded practice** (built) | Implement the shared eligibility module. Gate all question and distractor paths, including saved examples. Add implementation tests for rejected items and healthy controls. Separate visible and dictionary labels. | No known bad answers can be scored. A skipped item has no log, streak or scheduling side effects. Keep analysis defects open until fixed. The original audit includes both kinds of assertions. |
-| **C. PC evaluation and cache** | Run the pilot, retain model/config fingerprints, measure existing prompt vs independent context on a blind sample, add the background job queue and versioned cache. Use standard Reader controls. | No inference without a click. A single-model run resumes without duplicated work. No human English is replaced. No unreviewed answer becomes a quiz. |
+| **[C. PC evaluation and cache](batch-c-song-translation.md)** | Pilot and blind comparison complete. Preserve LRCLIB identity, translate the selected song with neighboring context, and add durable progress and a versioned cache. | Start or resume only by click. Completed work survives interruptions. A repeat generates zero new translations. Preserve human English and keep generated hints outside grading. |
 | **D. One-song offline proof** | Implement the reference policy as shared typed code, scoped device-local staging and a file import. Send one exact matching song with repeated lines and multiple saved words. Test foreign, huge, stale, interrupted and corrupted input. | Cold restart in flight mode works. Existing sync, restore, saved-word links, translations, scheduling and deletion tests pass. Removal returns to previous behavior. |
 | **E. Wi-Fi delivery** | Add optional capabilities, transfer, acknowledgement, resumption and the user-facing source controls behind an initially disabled feature flag. Test both older-client directions and simultaneous normal sync. | Failed or unsupported delivery leaves study sync and the current revision intact. Old clients never receive unknown frames. Device check on installed iOS and Chrome. |
 | **F. Expand carefully** | One song → ten varied songs → selected library. Measure repeated lines, prior human translations, machine-only content, missing PC matches and mixed-language material. Roll eligibility out to other study surfaces by their own evidence. | Compare release report, withhold problem classes, verify no new wrong keys, and avoid reprocessing unchanged items. Train an adapter only if section 4's criteria are met. |
 
-Run A and the model pilot in parallel when practical. B can ship without C–F. D and E can use fake packages while model research continues. Maintain one production safety switch that disables generated hints, and a separate one that narrows automatic grading. Disabling AI must never silently remove independent protections. Keep older builds usable.
+The PC queue can proceed independently of grading fixes. D and E can use synthetic packages while C is verified. Keep separate switches for generated hints and grading protection. Disabling AI must preserve independent safeguards.
 
-**First development instruction**
+**Claude handoff**
 
-**Batches A and B are done.** Continue with C. The original instruction for A and B was:
+Implement [Batch C](batch-c-song-translation.md) through the PC verification step. Stop before phone import. The original A and B instruction follows for reference.
 
 > Start from the latest main. Read sections 1, 2, 7 and 8. Implement A then B in small independently tested changes. Use the supplied audit test as a reproducer. Fix the grading path before any model integration. Never label an item safe from model confidence, do not teach an ambiguous alternative as wrong, and report how much practice remains. Preserve source evidence, temporary failures, learning history and device-local data. Keep the PC experiment outside the production path until the gates are met.
 
