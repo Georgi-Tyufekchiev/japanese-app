@@ -355,6 +355,49 @@ const toReelSong = (song: Song, lines: readonly FeedLine[]): ReelSong => ({
  * they were made under another dictionary version, or are missing.
  */
 export async function loadReelSong(songId: number): Promise<ReelSong | null> {
+  const song = await getSong(songId);
+  if (!song) return null;
+  // Lines without times are looked up in the starter list first.
+  const lines = song.synced || !song.lrc ? await storedLines(song) : null;
+  return lines ? toReelSong(song, lines) : inTurn(songId);
+}
+
+const storedLines = async (song: Song): Promise<FeedLine[] | null> => (song.dictVersion === (await currentDictVersion()) ? parseStoredLines(song.linesJson) : null);
+
+/**
+ * Making a song's lines holds the phone for a moment, and after an update every song needs it while a screen asks for all of
+ * them. So they are made one at a time, with room for a touch in between, and never the same song twice at once. A song
+ * asked for again while it waits goes first: it is the one that was tapped.
+ */
+const waiting: { songId: number; make: () => Promise<void> }[] = [];
+const making = new Map<number, Promise<ReelSong | null>>();
+let turning = false;
+
+function inTurn(songId: number): Promise<ReelSong | null> {
+  const going = making.get(songId);
+  if (going) {
+    const at = waiting.findIndex((w) => w.songId === songId);
+    if (at > 0) waiting.unshift(...waiting.splice(at, 1));
+    return going;
+  }
+  const made = new Promise<ReelSong | null>((resolve, reject) => {
+    waiting.push({ songId, make: () => makeReelSong(songId).then(resolve, reject) });
+  }).finally(() => making.delete(songId));
+  making.set(songId, made);
+  if (!turning) void takeTurns();
+  return made;
+}
+
+async function takeTurns(): Promise<void> {
+  turning = true;
+  for (let next = waiting.shift(); next; next = waiting.shift()) {
+    await next.make();
+    if (waiting.length > 0) await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  turning = false;
+}
+
+async function makeReelSong(songId: number): Promise<ReelSong | null> {
   let song = await getSong(songId);
   if (!song) return null;
   // Added before the starter list had its times.

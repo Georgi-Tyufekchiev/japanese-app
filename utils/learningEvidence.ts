@@ -55,6 +55,20 @@ function firstGloss(gloss: string): string {
   return first;
 }
 
+/** The same few thousand meanings and readings are asked for again and again while a session is put together. */
+function remembered(make: (text: string) => string): (text: string) => string {
+  const known = new Map<string, string>();
+  return (text) => {
+    let made = known.get(text);
+    if (made === undefined) {
+      made = make(text);
+      if (known.size >= 20_000) known.clear();
+      known.set(text, made);
+    }
+    return made;
+  };
+}
+
 const tidy = (text: string): string => text.replace(/\s+/g, ' ').replace(/\s+([,;.])/g, '$1').trim();
 const bareOf = (text: string): string => tidy(withoutNotes(text));
 
@@ -63,8 +77,10 @@ const bareOf = (text: string): string => tidy(withoutNotes(text));
  * thank you", "10,000") nor before a note that belongs to it ("(public) park", "to make (a phone call)"); examples and other
  * notes go. This is the one place a label is made, so what is checked is what is shown.
  */
-export function shortLabel(gloss: string | null | undefined): string {
-  const first = tidy(firstGloss(String(gloss ?? '')));
+export const shortLabel = (gloss: string | null | undefined): string => labelOf(String(gloss ?? ''));
+
+const labelOf = remembered((gloss) => {
+  const first = tidy(firstGloss(gloss));
   const bare = bareOf(first);
   const keeps = (note: string, opens: boolean): boolean => {
     // cut short by a limit further up
@@ -79,16 +95,17 @@ export function shortLabel(gloss: string | null | undefined): string {
       .join(''),
   );
   return kept.length <= LABEL_MAX || bare === '' ? kept : bare;
-}
+});
 
 /** A note or a second half that a verb form put in the label would lose: "to make (a phone call)", "no, thank you". */
 export const hasMore = (label: string): boolean => /[(,]/.test(label);
 
 /** Two labels that differ only in a note or a "to" are one answer. */
-export const labelKey = (gloss: string | null | undefined): string => {
+export const labelKey = (gloss: string | null | undefined): string => keyOfLabel(String(gloss ?? ''));
+const keyOfLabel = remembered((gloss) => {
   const label = shortLabel(gloss).toLowerCase();
   return (bareOf(label) || label).replace(/^to /, '');
-};
+});
 
 /** "look!", "things like …", "-like": a call or half a phrase, nothing to choose between. */
 const NO_ANSWER = /[!?…]|\.\.\.|^-|-$/;
@@ -146,8 +163,8 @@ export const cutIsSure = (pieces: readonly Piece[], from: number, to: number): b
 // ---- the choices beside it ----
 
 /** How a piece sounds, in hiragana. */
-export const soundOf = (piece: SongPiece): string =>
-  (piece.reading ?? piece.surface).replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+export const soundOf = (piece: SongPiece): string => inHiragana(piece.reading ?? piece.surface);
+const inHiragana = remembered((text) => text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)));
 
 /**
  * Could the meaning of `other` be right for `answer` as well? The same label, a near synonym, or a word the dictionary gives
