@@ -127,9 +127,12 @@ async function keptTask<T>(
 
 const pendingTasks = new Map<string, Promise<unknown>>();
 
-/** Stops what the AI is doing now (a Stop button); the model is freed once the stopped calls have ended. */
+/**
+ * Stops what the AI is doing now (a Stop button); the model is freed once the stopped calls have ended. A song being
+ * prepared has its own Stop (`song/background.ts`) and is left alone.
+ */
 export function cancelAi(): void {
-  ollama.cancel();
+  ollama.cancel('reader');
 }
 
 /** A written example sentence for a word (R8b); the page checks it against the breakdown and asks again if refused. */

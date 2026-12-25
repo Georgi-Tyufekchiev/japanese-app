@@ -145,3 +145,73 @@ describe('the model is freed after the learner’s translations (breakdown.md 5)
     expect(fake.calls.map((c) => c.path)).toEqual(['/api/show']);
   });
 });
+
+describe('one call at a time, each stoppable by its owner', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const chats = (fake: ReturnType<typeof fakeOllama>) => fake.calls.filter((c) => c.path === '/api/chat').length;
+
+  it('sends the next only when the one before is over', async () => {
+    const fake = fakeOllama({ hold: true });
+    const ollama = createOllama();
+    const first = chat(ollama);
+    const second = chat(ollama);
+    expect(chats(fake)).toBe(1);
+    expect(ollama.running).toBe(2);
+    fake.release[0]();
+    await first;
+    await vi.advanceTimersByTimeAsync(UNLOAD_GRACE_MS * 2);
+    expect(chats(fake)).toBe(2);
+    expect(fake.unloads()).toEqual([]);
+    fake.release[1]();
+    await second;
+    await vi.advanceTimersByTimeAsync(UNLOAD_GRACE_MS);
+    expect(fake.unloads()).toHaveLength(1);
+  });
+
+  it('a stopped waiting call is never sent, blocks nothing, and the model is still freed', async () => {
+    const fake = fakeOllama({ hold: true });
+    const ollama = createOllama();
+    const first = chat(ollama);
+    const song = ollama.run('/api/chat', { model: 'gemma4:26b' }, 'song:a');
+    const third = chat(ollama);
+    ollama.cancel('song:a');
+    expect(await song).toEqual({ problem: 'cancelled' });
+    expect(chats(fake)).toBe(1);
+    fake.release[0]();
+    await first;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(chats(fake)).toBe(2);
+    ollama.cancel('reader');
+    expect(await third).toEqual({ problem: 'cancelled' });
+    await vi.advanceTimersByTimeAsync(UNLOAD_GRACE_MS);
+    expect(fake.unloads()).toHaveLength(1);
+    expect(ollama.running).toBe(0);
+  });
+
+  it('stopping one owner leaves the other’s call running', async () => {
+    const fake = fakeOllama({ hold: true });
+    const ollama = createOllama();
+    const song = ollama.run('/api/chat', { model: 'gemma4:26b' }, 'song:a');
+    const reader = chat(ollama);
+    ollama.cancel('song:a');
+    expect(await song).toEqual({ problem: 'cancelled' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(chats(fake)).toBe(2);
+    fake.release[1]();
+    expect('json' in (await reader)).toBe(true);
+  });
+
+  it('reads metadata with GET and counts it as no run', async () => {
+    const methods: (string | undefined)[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => (methods.push(init.method), new Response('{}'))));
+    const ollama = createOllama();
+    await ollama.get('/api/tags');
+    await vi.advanceTimersByTimeAsync(UNLOAD_GRACE_MS * 2);
+    expect(methods).toEqual(['GET']);
+  });
+});

@@ -26,7 +26,23 @@ const text = (name: string) => files.find((f) => f.name === name)!.text;
 describe('nothing asks the model without a click', () => {
   it('only the background script calls Ollama, through ollama.ts', () => {
     expect(using('OLLAMA_URL')).toEqual(['src/ai/ollama.ts', 'src/ai/translate.ts']);
-    expect(using('ollama.run(')).toEqual(['src/ai/background.ts']);
+    expect(using('ollama.run(')).toEqual(['src/ai/background.ts', 'src/ai/song/job.ts']);
+    expect(using("'/api/chat'")).toEqual(['src/ai/background.ts', 'src/ai/song/job.ts']);
+  });
+
+  it('a song is prepared only from the port’s start message', () => {
+    expect(using('createSongJobs(')).toEqual(['src/ai/song/background.ts', 'src/ai/song/job.ts']);
+    const wiring = text('src/ai/song/background.ts');
+    const runs = [...wiring.matchAll(/jobs\(\)\s*\.run\(/g)].map((m) => m.index!);
+    expect(runs).toHaveLength(1);
+    const before = wiring.slice(0, runs[0]);
+    // Inside the port's message listener, past every other kind of message; nothing at connect or start-up.
+    expect(before).toContain('port.onMessage.addListener');
+    expect(before).toContain("message.type === 'confirm'");
+    expect(wiring).not.toMatch(/onInstalled|onStartup|alarms/);
+    const entry = text('entrypoints/background.ts');
+    expect([...entry.matchAll(/watchSongPort\(|answerSongMessage\(/g)]).toHaveLength(2);
+    expect(entry).not.toContain('song/job');
   });
 
   it('there is no warm-up request any more', () => {

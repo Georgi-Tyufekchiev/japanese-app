@@ -12,7 +12,7 @@ describe('readReply', () => {
     expect(reply('  I wave my hand. ')).toEqual({
       status: 'ready',
       english: 'I wave my hand.',
-      checks: { amount: 'not-run', negation: 'not-run', 'neighbour-text': 'not-run' },
+      checks: { amount: 'not-run', negation: 'not-run', 'neighbour-text': 'not-run', placeholder: 'not-run' },
     });
     expect(reply('a'.repeat(200)).status).toBe('ready');
   });
@@ -84,6 +84,11 @@ describe('the contradiction checks', () => {
     for (const target of ['雨かもしれません', '行かなければなりません', '行かなくてはなりません', '行かなくてはいけません', '行かないといけません', '行かざるを得ません', '行きません？', '行く', 'すみません', 'すいません', '雨に違いありません', 'これしかありません']) {
       expect(checked(target, 'Maybe I go.'), target).toMatchObject({ status: 'ready', checks: { negation: 'not-run' } });
     }
+  });
+
+  it('withholds a guess left in brackets, unless the line has brackets itself', () => {
+    expect(checked('町まであと三つ', 'Three more [stops/miles] to town.')).toMatchObject({ status: 'unresolved', reason: 'placeholder' });
+    expect(checked('[ジ/ミ] 君の声', '[Ji/Mi] Your voice')).toMatchObject({ status: 'ready', checks: { placeholder: 'passed' } });
   });
 
   it('notices text that came from the line beside', () => {

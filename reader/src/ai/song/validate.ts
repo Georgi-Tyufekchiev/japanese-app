@@ -10,7 +10,7 @@ import type { SongWindow } from './plan';
  */
 export const CHECKS_VERSION = 1;
 
-export type CheckName = 'amount' | 'negation' | 'neighbour-text';
+export type CheckName = 'amount' | 'negation' | 'neighbour-text' | 'placeholder';
 /** The checks that found nothing: `not-run` when there was nothing to compare. A check that failed is the reason. */
 export type Checks = Partial<Record<CheckName, 'passed' | 'not-run'>>;
 
@@ -112,6 +112,12 @@ function neighbourText({ previous, target, next }: SongWindow, english: string):
   return pairs.some((pair) => hasRun(given, pair)) || nearby.some((n) => outputNumbers.has(n)) ? 'failed' : 'passed';
 }
 
+/** "Three more [stops/miles]": the model's own guesses in brackets the line doesn't have. It hasn't settled the meaning. */
+function placeholder(target: string, english: string): Result {
+  if (!/[[\]]/.test(english)) return 'not-run';
+  return /[[\]]/.test(target.normalize('NFKC')) ? 'passed' : 'failed';
+}
+
 // ── The reply ────────────────────────────────────────────────────────────────────────────────────────────────
 
 const failed = (reason: FailReason, retry = false): Reply => ({ status: 'failed', reason, retry });
@@ -146,6 +152,7 @@ export function readReply(json: unknown, window: SongWindow): Reply {
     ['amount', amount(window.target, english)],
     ['negation', negation(window.target, english)],
     ['neighbour-text', neighbourText(window, english)],
+    ['placeholder', placeholder(window.target, english)],
   ];
   const checks: Checks = {};
   for (const [name, result] of results) if (result !== 'failed') checks[name] = result;

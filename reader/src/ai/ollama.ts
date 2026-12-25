@@ -19,29 +19,58 @@ export type Posted = { json: unknown } | { problem: AiProblem };
 export interface Ollama {
   /** A call that doesn't load a model (Settings' Test). */
   post(path: string, body: unknown, timeoutMs?: number): Promise<Posted>;
-  /** A call that loads the model: counted as running, stoppable, and followed by the unload when none is left. */
-  run(path: string, body: { model: string }): Promise<Posted>;
-  /** Stops every running call. They answer `cancelled`; the unload follows as for any run. */
-  cancel(): void;
-  /** How many calls are running now. */
+  /** A read of what Ollama has installed (GET): loads nothing. */
+  get(path: '/api/tags' | '/api/version', timeoutMs?: number): Promise<Posted>;
+  /**
+   * A call that loads the model: counted as running, stoppable, and followed by the unload when none is left. Calls are
+   * sent one at a time in the order asked; `owner` says who may stop it.
+   */
+  run(path: string, body: { model: string }, owner?: string): Promise<Posted>;
+  /** Stops that owner's calls, waiting ones included (no owner: every call). They answer `cancelled`. */
+  cancel(owner?: string): void;
+  /** How many calls are running or waiting their turn now. */
   readonly running: number;
 }
 
 export function createOllama(graceMs = UNLOAD_GRACE_MS): Ollama {
   let running = 0;
-  const controllers = new Set<AbortController>();
+  const controllers = new Map<AbortController, string>();
+  /** A call is at Ollama now; the ones behind it, in the order asked. */
+  let busy = false;
+  const waiting: (() => void)[] = [];
   /** The models asked since the last unload (the learner may change the model between two runs). */
   const used = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | null = null;
 
+  /** Waits for the calls asked before this one. False: stopped while waiting, so it never had a turn. */
+  function turn(stop: AbortSignal): Promise<boolean> {
+    return new Promise((resolve) => {
+      const go = () => {
+        stop.removeEventListener('abort', leave);
+        resolve(true);
+      };
+      const leave = () => {
+        waiting.splice(waiting.indexOf(go), 1);
+        resolve(false);
+      };
+      waiting.push(go);
+      stop.addEventListener('abort', leave, { once: true });
+    });
+  }
+
+  function passTurn(): void {
+    const next = waiting.shift();
+    if (next) next();
+    else busy = false;
+  }
+
+  /** A GET when there is no body. */
   async function send(path: string, body: unknown, timeoutMs: number, stop?: AbortSignal): Promise<Posted> {
     let response: Response;
     try {
       const timeout = AbortSignal.timeout(timeoutMs);
       response = await fetch(`${OLLAMA_URL}${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
+        ...(body === undefined ? { method: 'GET' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
         credentials: 'omit',
         signal: stop ? AbortSignal.any([timeout, stop]) : timeout,
       });
@@ -77,25 +106,32 @@ export function createOllama(graceMs = UNLOAD_GRACE_MS): Ollama {
 
   return {
     post: (path, body, timeoutMs = TIMEOUT_MS) => send(path, body, timeoutMs),
-    async run(path, body) {
+    get: (path, timeoutMs = TIMEOUT_MS) => send(path, undefined, timeoutMs),
+    async run(path, body, owner = 'reader') {
       if (timer) {
         clearTimeout(timer);
         timer = null;
       }
       running += 1;
-      used.add(body.model);
       const controller = new AbortController();
-      controllers.add(controller);
+      controllers.set(controller, owner);
+      // Sent at once when nothing else is at Ollama; its 90 s start only when it is sent.
+      let mine = !busy;
+      busy = true;
       try {
+        if (!mine) mine = await turn(controller.signal);
+        if (controller.signal.aborted) return { problem: 'cancelled' };
+        used.add(body.model);
         return await send(path, body, TIMEOUT_MS, controller.signal);
       } finally {
         controllers.delete(controller);
         running -= 1;
+        if (mine) passTurn();
         afterRun();
       }
     },
-    cancel() {
-      for (const controller of controllers) controller.abort();
+    cancel(owner) {
+      for (const [controller, by] of controllers) if (owner === undefined || by === owner) controller.abort();
     },
     get running() {
       return running;

@@ -27,7 +27,7 @@ export interface StoredKey {
 const chrome = (key: string, kind: StorageKind, note: string, prefix?: true): StoredKey => ({ key, area: 'chrome', kind, note, ...(prefix ? { prefix } : {}) });
 const page = (key: string, kind: StorageKind, note: string): StoredKey => ({ key, area: 'page', kind, note });
 const opfs = (key: string, kind: StorageKind, note: string): StoredKey => ({ key, area: 'opfs', kind, note });
-const idb = (key: string, note: string): StoredKey => ({ key, area: 'indexeddb', kind: 'transient', note });
+const idb = (key: string, note: string, kind: StorageKind = 'transient'): StoredKey => ({ key, area: 'indexeddb', kind, note });
 
 export const PC_STORAGE: readonly StoredKey[] = [
   // History
@@ -73,6 +73,7 @@ export const PC_STORAGE: readonly StoredKey[] = [
   idb('onigi-reader-cache', 'broken-down lines, made again'),
   idb('onigi-reader-player', 'the local player’s folder handles'),
   idb('onigi-reader-backup', 'the backup folder’s handle (a handle can’t be written to a file)'),
+  idb('onigi-reader-song-prep', 'prepared songs: the local AI’s English and hashes of the lines, no lyrics', 'cache'),
 ];
 
 /** The registry entry for a key in an area: an exact key first, then the longest prefix. */
