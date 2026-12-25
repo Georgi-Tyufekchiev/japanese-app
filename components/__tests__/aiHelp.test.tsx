@@ -50,7 +50,7 @@ jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
 background = (state) => listeners.forEach((l) => l(state));
 
 const state = (over: object = {}) => ({
-  settings: { provider: null, model: { gemini: 'gemini-4-hydrogen', claude: 'claude-opus-5-6', openai: 'gpt-6.2-sol' }, monthlyLimitUsd: 1, geminiFree: false },
+  settings: { provider: null, model: { gemini: 'gemini-4-hydrogen', claude: 'claude-opus-5-6', openai: 'gpt-6.2-sol' }, songModel: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5', openai: 'gpt-6-luna' }, monthlyLimitUsd: 1, geminiFree: false },
   usage: { monthUsd: 0.12, limitUsd: 1, today: { 'claude-opus-5-6': 3 } },
   keys: { claude: false, openai: false, gemini: false },
   storeOk: true,
@@ -122,6 +122,17 @@ it('offers the limits', async () => {
   await press('Monthly limit');
   await press('$2.00');
   expect(service.setAiSettings).toHaveBeenCalledWith({ monthlyLimitUsd: 2 });
+});
+
+it('has a model for one line and one for whole songs', async () => {
+  await act(async () => service.useExplain.setState({ keys: { claude: true, openai: false, gemini: false } }));
+  await press('Claude');
+  expect(screen()).toContain('about 2.2¢ a line');
+  expect(screen()).toContain('about 0.4¢ a song');
+  const opus = all((n) => n.props.accessibilityRole === 'radio' && String(n.props.accessibilityLabel ?? '').includes('Claude Opus') && typeof n.props.onClick === 'function');
+  expect(opus.map((n) => n.props.accessibilityState?.checked)).toEqual([true, false]);
+  await act(async () => opus[1].props.onClick({ stopPropagation: () => undefined }));
+  expect(service.setAiSettings).toHaveBeenCalledWith({ songModel: { claude: 'claude-opus-5-6' } });
 });
 
 it('has the free switch off, and asks before turning it on', async () => {

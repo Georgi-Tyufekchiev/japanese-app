@@ -50,6 +50,7 @@ jest.mock('@/services/explain', () => {
     useExplain: create(() => ({ version: 0, busy: new Set<string>(), settings: { provider: 'claude' }, keys: {} })),
     loadExplain: jest.fn(async () => undefined),
     explainLine: jest.fn(async () => null),
+    withContext: async (line: object) => line,
     problemText: (problem: string) => `Problem: ${problem}`,
   };
 });

@@ -4,6 +4,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PRESSED_OPACITY, Spacing, TextStyles, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { withContext } from '@/services/explain';
 import { askQuestion, askUrl, type ExplainLine, type ProviderId } from '@/utils/explain';
 
 const SERVICES: readonly { provider: ProviderId; name: string }[] = [
@@ -20,7 +21,7 @@ export function AskRow({ line, title, colors: own }: { line: ExplainLine; title:
   const [copiedFor, setCopiedFor] = useState<string | null>(null);
 
   const ask = async (provider: ProviderId) => {
-    const question = askQuestion(line, title);
+    const question = askQuestion(await withContext(line, title), title);
     const copied = await Clipboard.setStringAsync(question).then(
       () => true,
       () => false,

@@ -53,6 +53,7 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useSegm
 jest.mock('@/services/db/explanations', () => ({ getExplanation: jest.fn(async () => null) }));
 jest.mock('@/services/explain', () => ({
   explainLine: jest.fn(async () => 'no-key'),
+  withContext: async (line: object) => line,
   loadExplain: jest.fn(async () => undefined),
   problemText: () => 'Problem.',
   useExplain: (pick: (state: object) => unknown) => pick({ version: 0, settings: { provider: null }, busy: new Set() }),

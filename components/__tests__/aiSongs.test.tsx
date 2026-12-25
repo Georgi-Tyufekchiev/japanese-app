@@ -40,7 +40,7 @@ const service = jest.requireMock('@/services/explain') as {
 let root: ReturnType<typeof createRoot>;
 const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
 const state = (queue: [number, object][] = [], over: object = {}) => ({
-  settings: { provider: 'claude', monthlyLimitUsd: 1 },
+  settings: { provider: 'claude', songModel: { claude: 'claude-haiku-5-5' }, monthlyLimitUsd: 1 },
   usage: { monthUsd: 0.2 },
   keys: { claude: true },
   queue: new Map(queue),
@@ -69,7 +69,7 @@ it('estimates before preparing, and sends nothing on Cancel', async () => {
   expect(button('Invented 1').props.accessibilityState.checked).toBe(true);
   expect(service.prepareEstimate).not.toHaveBeenCalled();
   await press('Prepare 2 songs');
-  expect(alert).toHaveBeenCalledWith('Prepare 2 songs?', 'About 3 requests, at most $0.42 with Claude. $0.80 is left this month.', expect.anything());
+  expect(alert).toHaveBeenCalledWith('Prepare 2 songs?', 'About 3 requests, at most $0.42 with Claude Haiku. $0.80 is left this month.', expect.anything());
   await answer('Cancel');
   expect(service.prepareSongs).not.toHaveBeenCalled();
   await answer('Prepare');

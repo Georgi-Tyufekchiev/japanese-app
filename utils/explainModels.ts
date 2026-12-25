@@ -25,8 +25,8 @@ export const MODELS: readonly AiModel[] = [
   { id: 'gpt-6-luna', provider: 'openai', name: 'GPT Luna', strong: false, inPerM: 0.1, outPerM: 0.5, freePerDay: null },
 ];
 
-/** Room for six points a line and some thinking: an answer cut short is paid for and lost. */
-export const maxOutput = (lines: number): number => Math.min(2000 + 500 * lines, 9500);
+/** Room for six points a line and the thinking: an answer cut short is paid for and lost. */
+export const maxOutput = (lines: number): number => Math.min(3400 + 600 * lines, 12000);
 
 /** Cache writes cost more than plain input, regional endpoints more than the list price: counted high on purpose. */
 const INPUT_FACTOR = 1.25;
@@ -79,7 +79,7 @@ export function buildCall(model: AiModel, prompt: { system: string; user: string
         max_tokens: maxOut,
         system: prompt.system,
         messages: [{ role: 'user', content: prompt.user }],
-        output_config: { effort: 'low', format: { type: 'json_schema', schema: EXPLAIN_SCHEMA } },
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema: EXPLAIN_SCHEMA } },
       }),
     };
   }
@@ -93,7 +93,7 @@ export function buildCall(model: AiModel, prompt: { system: string; user: string
           { role: 'system', content: prompt.system },
           { role: 'user', content: prompt.user },
         ],
-        reasoning: { effort: 'low' },
+        reasoning: { effort: 'medium' },
         text: { format: { type: 'json_schema', name: 'explanations', schema: EXPLAIN_SCHEMA, strict: true } },
         max_output_tokens: maxOut,
         store: false,
@@ -109,7 +109,7 @@ export function buildCall(model: AiModel, prompt: { system: string; user: string
       generationConfig: {
         maxOutputTokens: maxOut,
         responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: EXPLAIN_SCHEMA } },
-        thinkingConfig: { thinkingLevel: 'LOW' },
+        thinkingConfig: { thinkingLevel: 'MEDIUM' },
       },
     }),
   };

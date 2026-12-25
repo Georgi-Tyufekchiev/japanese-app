@@ -18,7 +18,8 @@ grammar pages or evals.
 - **Save line** in the breakdown keeps the line on its own in Saved lines, where its explanation shows too.
 - **AI help** (`/ai-help`, Settings): the service, the key, the model, the limit, what was spent.
 
-**Nothing is sent without a tap on Explain or a song ticked in Prepare songs.** Sent: the line, its human English, the song's name.
+**Nothing is sent without a tap on Explain or a song ticked in Prepare songs.** Sent: the line, the two lines before and after
+it (`linesAround`), its human English, the song's name.
 
 ## 2. The code
 
@@ -36,6 +37,19 @@ backup, a restore or a sync. An explanation is keyed by the song's name and the 
 ？ or another song can change the answer. So a repeat in the song and the line saved from it share it; two songs don't. The English is not in
 the key: a translation found later doesn't hide what was paid for. Deleting a song or a saved line keeps it. An answer without a reason is
 kept (it was paid for) but isn't marked Explained.
+
+The lines around a line come from its song in the library (`withContext` for a tap, a saved line and the Ask links; `songWork` for songs). They are
+only for the AI to understand it: a point must be in the line itself. A line saved from a show has none.
+
+**Defaults** (25 Dec 2026, by price and the services' own advice; no answer has been compared yet):
+
+| | Model | Effort | Reckoned cost |
+|---|---|---|---|
+| One line, on a tap (`model`) | the strong one: Claude Opus, GPT Sol, Gemini Hydrogen | medium | 1 to 2 cents |
+| Prepare songs (`songModel`) | the light one: Claude Haiku, GPT Luna, Flash-Lite | medium | under 1 cent a song, about 2 for Flash-Lite |
+
+Songs are many lines: with the strong model about 5 would use up a 1 dollar limit. A line prepared by the light model can be asked again, and
+then the strong one answers. The service is the one whose key was saved first. Both models can be changed in the service's sheet.
 
 ## 3. The limit
 
@@ -70,7 +84,7 @@ kept (it was paid for) but isn't marked Explained.
 Shapes and prices were read in the official docs on 25 Dec 2026; nothing has been sent to a real one yet.
 
 - **Claude** (`claude-opus-5-6`, `claude-haiku-5-5`), **ChatGPT** (`gpt-6.2-sol`, `gpt-6-luna`), **Gemini** (`gemini-4-hydrogen`,
-  `gemini-3.5-flash-lite`), each at low effort with a JSON schema. A chat subscription doesn't include API use.
+  `gemini-3.5-flash-lite`), each at medium effort with a JSON schema. A chat subscription doesn't include API use.
 - **Gemini and the EEA** (the learner is in Bulgaria): Google's terms allow only the paid service for apps offered to people there, and say the
   API is not for consumer use. So its requests count money unless "No billing" is switched on, and it isn't the suggested service.
 - Free Gemini goes on by itself on a later day with songs already ticked; a paid service waits for **Continue** after a restart.

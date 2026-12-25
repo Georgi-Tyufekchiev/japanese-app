@@ -190,6 +190,30 @@ describeIfBuilt('explanations', () => {
   describe('one line', () => {
     beforeEach(useClaude);
 
+    it('goes with the lines around it, from the song in the library', async () => {
+      await useClaude();
+      const { addSong: store1 } = require('../db/songs');
+      const id = await store1({ lrclibId: 7, artist: 'Test Band', title: 'Kept', durationSec: 60, synced: false, lrc: '' });
+      addSong(id, range(1, 5));
+      Object.assign(mockSongs.get(id), { title: 'Kept' });
+      const sent = () => JSON.parse(JSON.parse(posts().at(-1).body).messages[0].content).lines;
+      expect(await service.explainLine(line(3), 'Test Band · Kept')).toBeNull();
+      expect(sent()).toEqual([{ id: 1, japanese: textOf(3), before: [textOf(1), textOf(2)], after: [textOf(4), textOf(5)] }]);
+      // Of a song that is not there, the line alone.
+      expect(await service.explainLine(line(3), 'Test Band · Gone')).toBeNull();
+      expect(sent()).toEqual([{ id: 1, japanese: textOf(3) }]);
+    });
+
+    it('asks the strong model for a line and the light one for songs', async () => {
+      await useClaude();
+      addSong(1, range(1, 3));
+      await service.explainLine(line(1), 'Invented');
+      await service.prepareSongs([1], 10);
+      await pass(30_000);
+      expect(posts().map((p) => JSON.parse(p.body).model)).toEqual(['claude-opus-5-6', 'claude-haiku-5-5']);
+      expect(JSON.parse(JSON.parse(posts()[1].body).messages[0].content).lines[0]).toEqual({ id: 1, japanese: textOf(1), after: [textOf(2), textOf(3)] });
+    });
+
     it('does not give a question’s explanation to a statement, or one song’s to another', async () => {
       await useClaude();
       answer = () =>
@@ -494,7 +518,7 @@ describeIfBuilt('explanations', () => {
       addSong(1, range(1, 60));
       await service.prepareSongs([1], 10);
       await flush();
-      await service.setAiSettings({ model: { claude: 'claude-haiku-5-5' } });
+      await service.setAiSettings({ songModel: { claude: 'claude-opus-5-6' } });
       await pass(60_000);
       expect(posts()).toHaveLength(1);
       expect(await rows()).toMatchObject([{ state: 'paused' }]);

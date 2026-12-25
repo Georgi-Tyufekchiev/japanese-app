@@ -17,7 +17,7 @@ import { IconSize, ReadingColumn, Spacing, TextStyles } from '@/constants/theme'
 import { useTheme } from '@/hooks/useTheme';
 import { LIMIT_CHOICES, loadExplain, removeAiKey, saveAiKey, setAiSettings, useExplain } from '@/services/explain';
 import type { ProviderId } from '@/utils/explain';
-import { centsText, songCostUsd, usdUp } from '@/utils/explainCost';
+import { centsText, lineCostUsd, songCostUsd, usdUp } from '@/utils/explainCost';
 import { MODELS, type AiModel } from '@/utils/explainModels';
 
 const SERVICES: readonly { id: ProviderId; name: string; keyUrl: string }[] = [
@@ -26,6 +26,12 @@ const SERVICES: readonly { id: ProviderId; name: string; keyUrl: string }[] = [
   { id: 'gemini', name: 'Gemini', keyUrl: 'https://aistudio.google.com/apikey' },
 ];
 type Service = (typeof SERVICES)[number];
+
+/** One line on a tap and whole songs each have their own model. */
+const USES = [
+  { setting: 'model', title: 'Explain', cost: (model: AiModel) => `about ${centsText(lineCostUsd(model))} a line` },
+  { setting: 'songModel', title: 'Prepare songs', cost: (model: AiModel) => `about ${centsText(songCostUsd(model))} a song` },
+] as const;
 
 const money = (usd: number): string => `$${usd.toFixed(2)}`;
 const save = (task: Promise<unknown>) => void task.catch(() => Alert.alert('Could not save'));
@@ -61,7 +67,7 @@ export default function AiHelpScreen() {
           <InfoButton
             title="AI help"
             text={[
-              'An explanation sends the line, its human English and the song’s name to the service you choose.',
+              'An explanation sends the line, the two before and after it, its human English and the song’s name to the service you choose.',
               'Your key stays in the iPhone’s keychain, never in backups or sync.',
               'A Claude or ChatGPT subscription doesn’t include API use. The key is billed on its own.',
             ]}
@@ -191,8 +197,7 @@ function ServiceSheet({ service, visible, onClose }: { service: Service; visible
     ]);
   };
 
-  const priceOf = (model: AiModel): string =>
-    model.provider === 'gemini' && settings.geminiFree ? `free, ${model.freePerDay} requests a day` : `about ${centsText(songCostUsd(model))} a song`;
+  const isFree = service.id === 'gemini' && settings.geminiFree;
 
   return (
     <ReviewSheet visible={visible} title={service.name} onClose={onClose}>
@@ -200,29 +205,31 @@ function ServiceSheet({ service, visible, onClose }: { service: Service; visible
         <>
           <Text style={[styles.fact, { color: colors.text }]}>{settings.provider === service.id ? 'Key saved · In use' : 'Key saved'}</Text>
           {settings.provider === service.id ? null : <FilledButton label="Use this" onPress={() => save(setAiSettings({ provider: service.id }))} />}
-          <Section title="Model">
-            <View>
-              {MODELS.filter((m) => m.provider === service.id).map((model, n, own) => {
-                const chosen = settings.model[service.id] === model.id;
-                return (
-                  <ListRow
-                    key={model.id}
-                    title={model.name}
-                    detail={priceOf(model)}
-                    accessibilityRole="radio"
-                    checked={chosen}
-                    chevron={false}
-                    trailing={chosen ? <Check color={colors.indigo} size={IconSize.md} /> : null}
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      save(setAiSettings({ model: { [service.id]: model.id } }));
-                    }}
-                    last={n === own.length - 1}
-                  />
-                );
-              })}
-            </View>
-          </Section>
+          {USES.map(({ setting, title, cost }) => (
+            <Section key={setting} title={title}>
+              <View>
+                {MODELS.filter((m) => m.provider === service.id).map((model, n, own) => {
+                  const chosen = settings[setting][service.id] === model.id;
+                  return (
+                    <ListRow
+                      key={model.id}
+                      title={model.name}
+                      detail={isFree ? `free, ${model.freePerDay} requests a day` : cost(model)}
+                      accessibilityRole="radio"
+                      checked={chosen}
+                      chevron={false}
+                      trailing={chosen ? <Check color={colors.indigo} size={IconSize.md} /> : null}
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        save(setAiSettings({ [setting]: { [service.id]: model.id } }));
+                      }}
+                      last={n === own.length - 1}
+                    />
+                  );
+                })}
+              </View>
+            </Section>
+          ))}
           {service.id === 'gemini' ? (
             <SettingRow
               name="No billing"

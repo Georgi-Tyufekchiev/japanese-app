@@ -18,7 +18,7 @@ describe('requests', () => {
       max_tokens: 2250,
       system: 'S',
       messages: [{ role: 'user', content: 'U' }],
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: EXPLAIN_SCHEMA } },
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: EXPLAIN_SCHEMA } },
     });
     expect(keyHeader('claude', claudeKey)).toEqual({ 'x-api-key': claudeKey });
   });
@@ -33,7 +33,7 @@ describe('requests', () => {
         { role: 'system', content: 'S' },
         { role: 'user', content: 'U' },
       ],
-      reasoning: { effort: 'low' },
+      reasoning: { effort: 'medium' },
       text: { format: { type: 'json_schema', name: 'explanations', schema: EXPLAIN_SCHEMA, strict: true } },
       max_output_tokens: 2250,
       store: false,
@@ -51,7 +51,7 @@ describe('requests', () => {
       generationConfig: {
         maxOutputTokens: 2250,
         responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: EXPLAIN_SCHEMA } },
-        thinkingConfig: { thinkingLevel: 'LOW' },
+        thinkingConfig: { thinkingLevel: 'MEDIUM' },
       },
     });
     expect(keyHeader('gemini', geminiKey)).toEqual({ 'x-goog-api-key': geminiKey });
@@ -66,9 +66,9 @@ describe('requests', () => {
 
 describe('money', () => {
   it('caps the answer', () => {
-    expect(maxOutput(1)).toBe(2500);
-    expect(maxOutput(15)).toBe(9500);
-    expect(maxOutput(1000)).toBe(9500);
+    expect(maxOutput(1)).toBe(4000);
+    expect(maxOutput(15)).toBe(12000);
+    expect(maxOutput(1000)).toBe(12000);
   });
 
   it('a refusal is free, a gateway that gave up waiting may not be', () => {

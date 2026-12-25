@@ -1,12 +1,13 @@
-import { centsText, songCostUsd, usdDown, usdUp } from '../explainCost';
+import { centsText, lineCostUsd, songCostUsd, usdDown, usdUp } from '../explainCost';
 import { MODELS } from '../explainModels';
 
 const price = (id: string) => centsText(songCostUsd(MODELS.find((m) => m.id === id)!));
 
-it('words the price of a song from the list prices', () => {
-  expect(price('claude-haiku-5-5')).toBe('0.3¢');
-  expect(price('gpt-6.2-sol')).toBe('5.6¢');
-  expect(price('claude-opus-5-6')).toBe('11¢');
+it('words the price of a song and of a line from the list prices', () => {
+  expect(price('claude-haiku-5-5')).toBe('0.4¢');
+  expect(price('gpt-6.2-sol')).toBe('8.9¢');
+  expect(price('claude-opus-5-6')).toBe('18¢');
+  expect(centsText(lineCostUsd(MODELS.find((m) => m.id === 'claude-opus-5-6')!))).toBe('2.2¢');
 });
 
 it('rounds a cost up and what is left down', () => {

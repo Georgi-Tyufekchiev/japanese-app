@@ -4,11 +4,11 @@ import { create } from 'zustand';
 import * as db from '@/services/db/explanations';
 import { loadReelSong } from '@/services/db/songImport';
 import { withFittingGlosses } from '@/services/db/songGlosses';
-import { songListName } from '@/services/db/songs';
+import { listSongs, songListName } from '@/services/db/songs';
 import { getSongTranslation } from '@/services/db/songTranslations';
 import { checkKey, reachable, send } from '@/services/explain/send';
 import * as keyStore from '@/services/explain/keys';
-import { canExplain, explainKey, explainPrompt, MAX_BATCH, readExplanations, type ExplainLine, type LineExplanation, type ProviderId } from '@/utils/explain';
+import { canExplain, explainKey, explainPrompt, linesAround, MAX_BATCH, readExplanations, type ExplainLine, type LineExplanation, type ProviderId } from '@/utils/explain';
 import { buildCall, chargesNothing, keyLooksWrong, maxOutput, MODELS, readAnswer, usedUsd, worstCaseUsd, type AiModel, type AiProblem } from '@/utils/explainModels';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { phraseTranslation, songPhrases } from '@/utils/reelsPhrases';
@@ -45,12 +45,7 @@ interface ExplainState {
 }
 
 export const useExplain = create<ExplainState>()(() => ({
-  settings: {
-    provider: null,
-    model: { gemini: MODELS[0].id, claude: 'claude-opus-5-6', openai: 'gpt-6.2-sol' },
-    monthlyLimitUsd: db.DEFAULT_LIMIT_USD,
-    geminiFree: false,
-  },
+  settings: db.DEFAULT_SETTINGS,
   usage: { monthUsd: 0, limitUsd: db.DEFAULT_LIMIT_USD, today: {} },
   keys: { gemini: false, claude: false, openai: false },
   storeOk: false,
@@ -68,7 +63,7 @@ const PACE_MS = 5000;
 /** A busy free Gemini is asked once more after this; busy again means its day is used up. */
 const BUSY_MS = 65_000;
 
-const modelFor = (settings: db.AiSettings, p: ProviderId): AiModel => MODELS.find((m) => m.id === settings.model[p])!;
+const modelFor = (settings: db.AiSettings, p: ProviderId, what: 'line' | 'songs'): AiModel => MODELS.find((m) => m.id === (what === 'line' ? settings.model : settings.songModel)[p])!;
 const isFree = (settings: db.AiSettings): boolean => settings.provider === 'gemini' && settings.geminiFree;
 
 async function refreshUsage(): Promise<void> {
@@ -103,7 +98,7 @@ async function ask(lines: readonly ExplainLine[], title: string | null, timeoutM
   const provider = settings.provider;
   if (!provider) return no('no-key');
   if (!(await keyStore.hasKey(provider))) return no((await keyStore.canStoreKeys()) ? 'no-key' : 'no-store');
-  const model = modelFor(settings, provider);
+  const model = modelFor(settings, provider, mostUsd === null ? 'line' : 'songs');
   const maxOut = maxOutput(lines.length);
   const call = buildCall(model, explainPrompt(lines, title), maxOut);
   const free = isFree(settings);
@@ -148,6 +143,21 @@ const asking = new Map<string, Promise<AiProblem | null>>();
 
 const publishBusy = () => useExplain.setState({ busy: new Set(asking.keys()) });
 
+/** The line with the ones sung around it, when the song named `title` is in the library; else as it is. */
+export async function withContext(line: ExplainLine, title: string | null): Promise<ExplainLine> {
+  const key = explainKey(line.text, null);
+  try {
+    for (const { id } of (await listSongs()).filter((song) => songListName(song) === title)) {
+      const texts = (await phrasesOf(id))?.phrases.map((phrase) => phrase.text) ?? [];
+      const at = texts.findIndex((text) => explainKey(text, null) === key);
+      if (at >= 0) return { ...line, ...linesAround(texts, at) };
+    }
+  } catch {
+    // Without them the line can still be explained.
+  }
+  return line;
+}
+
 /** Null when the line has its explanation now. `again` asks anew for a line that has one. */
 export function explainLine(line: ExplainLine, title: string | null, opts?: { again?: boolean }): Promise<AiProblem | null> {
   const key = explainKey(line.text, title);
@@ -157,7 +167,7 @@ export function explainLine(line: ExplainLine, title: string | null, opts?: { ag
   const task = (async (): Promise<AiProblem | null> => {
     try {
       if (!opts?.again && (await db.getExplanation(line.text, title))) return null;
-      const asked = await ask([line], title, ONE_LINE_MS, null);
+      const asked = await ask([await withContext(line, title)], title, ONE_LINE_MS, null);
       if (!asked.answered) return asked.problem;
       await keep(asked.found);
       return asked.found.length > 0 ? null : (asked.problem ?? 'bad');
@@ -175,19 +185,28 @@ export function explainLine(line: ExplainLine, title: string | null, opts?: { ag
 
 // ---- songs ----
 
-/** The song's lines still to explain, exactly as the reels' cards word them; null when the song is gone. */
-async function songWork(songId: number): Promise<{ title: string; lines: ExplainLine[]; total: number } | null> {
+/** The song in phrases, exactly as the reels' cards word them; null when the song is gone. */
+async function phrasesOf(songId: number) {
   const loaded = await loadReelSong(songId);
   if (!loaded) return null;
   const translation = await getSongTranslation(songId).catch(() => null);
   const english = isHumanTranslation(translation) ? translation?.lines : undefined;
   const [song] = await withFittingGlosses([loaded], () => english);
+  return { song, english, phrases: songPhrases(song.lines, english) };
+}
+
+/** The song's lines still to explain; null when the song is gone. */
+async function songWork(songId: number): Promise<{ title: string; lines: ExplainLine[]; total: number } | null> {
+  const loaded = await phrasesOf(songId);
+  if (!loaded) return null;
+  const { song, english, phrases } = loaded;
+  const texts = phrases.map((phrase) => phrase.text);
   // As a saved line and the reels name the song, so all three find the same explanation.
   const title = songListName(song);
   const lines = new Map<string, ExplainLine>();
-  for (const phrase of songPhrases(song.lines, english)) {
+  for (const [n, phrase] of phrases.entries()) {
     const key = explainKey(phrase.text, title);
-    if (phrase.jp && !phrase.weak && canExplain(phrase.text) && !lines.has(key)) lines.set(key, { text: phrase.text, english: phraseTranslation(phrase, english) });
+    if (phrase.jp && !phrase.weak && canExplain(phrase.text) && !lines.has(key)) lines.set(key, { text: phrase.text, english: phraseTranslation(phrase, english), ...linesAround(texts, n) });
   }
   const explained = await db.getExplanations([...lines.keys()]);
   return { title, total: lines.size, lines: [...lines].filter(([key]) => !explained.has(key)).map(([, line]) => line) };
@@ -195,7 +214,7 @@ async function songWork(songId: number): Promise<{ title: string; lines: Explain
 
 export async function prepareEstimate(songIds: readonly number[]): Promise<{ songs: number; requests: number; worstUsd: number; free: boolean }> {
   const settings = await db.getAiSettings();
-  const model = modelFor(settings, settings.provider ?? 'gemini');
+  const model = modelFor(settings, settings.provider ?? 'gemini', 'songs');
   const free = isFree(settings);
   const seen = new Set<string>();
   let songs = 0;

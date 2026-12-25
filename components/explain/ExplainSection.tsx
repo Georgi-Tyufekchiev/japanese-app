@@ -81,7 +81,7 @@ export function ExplainSection({ line, title, colors: own, onNoKey }: { line: Ex
           title="Explanation"
           text={[
             'Asked only when you tap. It is kept on this phone, so it is there offline and costs nothing again. Each request counts toward your limit.',
-            'The AI may be wrong. The line is sent to the service you chose.',
+            'The AI may be wrong. The line and the ones around it are sent to the service you chose.',
           ]}
         />
       </View>

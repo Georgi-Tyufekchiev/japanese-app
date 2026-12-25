@@ -38,6 +38,7 @@ describeIfBuilt('explanations and their ledger', () => {
     expect(await store.getAiSettings()).toEqual({
       provider: null,
       model: { gemini: 'gemini-4-hydrogen', claude: 'claude-opus-5-6', openai: 'gpt-6.2-sol' },
+      songModel: { gemini: 'gemini-3.5-flash-lite', claude: 'claude-haiku-5-5', openai: 'gpt-6-luna' },
       monthlyLimitUsd: 1,
       geminiFree: false,
     });

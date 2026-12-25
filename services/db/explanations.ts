@@ -134,7 +134,10 @@ export async function setAiState(key: string, value: string): Promise<void> {
 
 export interface AiSettings {
   provider: ProviderId | null;
+  /** Asked for one line on a tap. */
   model: Record<ProviderId, string>;
+  /** Asked for whole songs. */
+  songModel: Record<ProviderId, string>;
   monthlyLimitUsd: number;
   /** The learner said the Gemini key is a free one: its requests count as 0 dollars. */
   geminiFree: boolean;
@@ -150,22 +153,31 @@ const PROVIDERS: readonly ProviderId[] = ['gemini', 'claude', 'openai'];
 
 const limitOf = (value: unknown): number => (typeof value === 'number' && value >= 0 ? Math.min(value, HARD_MAX_USD) : DEFAULT_LIMIT_USD);
 
-/** The model chosen for the service, or its first (the strong one). */
-function modelOf(provider: ProviderId, id: unknown): string {
-  const own = MODELS.filter((m) => m.provider === provider);
-  return (own.find((m) => m.id === id) ?? own[0]).id;
+type Models = Record<ProviderId, string>;
+
+/** The model chosen for each service, or its strong or light one. */
+function modelsOf(chosen: Partial<Record<ProviderId, unknown>> | undefined, strong: boolean): Models {
+  const of = (provider: ProviderId): string => {
+    const own = MODELS.filter((m) => m.provider === provider);
+    return (own.find((m) => m.id === chosen?.[provider]) ?? own.find((m) => m.strong === strong)!).id;
+  };
+  return { gemini: of('gemini'), claude: of('claude'), openai: of('openai') };
 }
 
 /** Whatever is stored or asked for, as settings that hold. */
 function settingsOf(raw: unknown): AiSettings {
-  const s = (raw !== null && typeof raw === 'object' ? raw : {}) as { provider?: unknown; model?: Partial<Record<ProviderId, unknown>>; monthlyLimitUsd?: unknown; geminiFree?: unknown };
+  const s = (raw !== null && typeof raw === 'object' ? raw : {}) as { provider?: unknown; model?: Partial<Record<ProviderId, unknown>>; songModel?: Partial<Record<ProviderId, unknown>>; monthlyLimitUsd?: unknown; geminiFree?: unknown };
   return {
     provider: PROVIDERS.find((p) => p === s.provider) ?? null,
-    model: { gemini: modelOf('gemini', s.model?.gemini), claude: modelOf('claude', s.model?.claude), openai: modelOf('openai', s.model?.openai) },
+    // One line is asked where something is unclear; songs are many lines, where the strong model would use up the limit.
+    model: modelsOf(s.model, true),
+    songModel: modelsOf(s.songModel, false),
     monthlyLimitUsd: limitOf(s.monthlyLimitUsd),
     geminiFree: s.geminiFree === true,
   };
 }
+
+export const DEFAULT_SETTINGS: AiSettings = settingsOf(null);
 
 export async function getAiSettings(): Promise<AiSettings> {
   const stored = await getAiState('settings');
@@ -176,11 +188,11 @@ export async function getAiSettings(): Promise<AiSettings> {
   }
 }
 
-export type AiSettingsChange = Partial<Omit<AiSettings, 'model'>> & { model?: Partial<Record<ProviderId, string>> };
+export type AiSettingsChange = Partial<Omit<AiSettings, 'model' | 'songModel'>> & { model?: Partial<Models>; songModel?: Partial<Models> };
 
 export async function setAiSettings(changes: AiSettingsChange): Promise<AiSettings> {
   const now = await getAiSettings();
-  const next = settingsOf({ ...now, ...changes, model: { ...now.model, ...changes.model } });
+  const next = settingsOf({ ...now, ...changes, model: { ...now.model, ...changes.model }, songModel: { ...now.songModel, ...changes.songModel } });
   await setAiState('settings', JSON.stringify(next));
   return next;
 }

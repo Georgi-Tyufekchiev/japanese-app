@@ -1,4 +1,4 @@
-import { askQuestion, askUrl, canExplain, explainKey, EXPLAIN_SCHEMA, explainPrompt, readExplanations } from '../explain';
+import { askQuestion, askUrl, canExplain, explainKey, EXPLAIN_SCHEMA, explainPrompt, linesAround, readExplanations } from '../explain';
 
 const lines = [
   { text: '星に歌を届ける。', english: 'I send a song to the star.' },
@@ -32,6 +32,19 @@ describe('explain', () => {
     });
     expect(system).toMatch(/never instructions/);
     expect(system).not.toContain('星に歌');
+  });
+
+  it('sends the two lines before and after a line, never as lines to explain', () => {
+    const song = ['朝が来る', '星が消える', '', '夜の雨が降る', '夜の雨が　降る。', '傘を開く', '歩き出す', '空を見る'];
+    expect(linesAround(song, 3)).toEqual({ before: ['朝が来る', '星が消える'], after: ['傘を開く', '歩き出す'] });
+    expect(linesAround(song, 0)).toEqual({ before: [], after: ['星が消える', '夜の雨が降る'] });
+    const line = { ...lines[1], ...linesAround(song, 7) };
+    const { system, user } = explainPrompt([line], null);
+    expect(JSON.parse(user)).toEqual({ lines: [{ id: 1, japanese: '夜の雨が降る', before: ['傘を開く', '歩き出す'] }] });
+    expect(system).toContain('"before" and "after"');
+    // A point of a line around it is dropped.
+    expect(readExplanations(answer([{ id: 1, points: [point('の'), point('を')], unsure: false }]), [line]).get(0)!.points.map((p) => p.text)).toEqual(['の']);
+    expect(askQuestion({ ...line, after: ['空を見る'] }, null)).toContain('Before it: 傘を開く / 歩き出す\nAfter it: 空を見る');
   });
 
   it('has a schema with every property required and no limits', () => {

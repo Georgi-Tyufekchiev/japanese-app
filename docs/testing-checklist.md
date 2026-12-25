@@ -282,8 +282,9 @@ What has never been checked at all is listed in work-plan.md section 4.
       and never shows it again, also after closing the app. iOS doesn't offer to save it as a password. A wrong key is refused.
 - [ ] Reels → a line's Breakdown → Explain: particles with their reasons, ✦ and the model's name. AI help → This month went up a little. The same line in
       flight mode, after closing the app: still there. A line without one in flight mode: "Can’t reach …", and This month did not change.
-- [ ] The answers themselves: are the reasons right and clear for lines you know? Try the same line with the other model (Ask again).
-- [ ] **The limit**: set $0.50, pick many songs with the strong model, Prepare: it stops at the limit by itself and says so, and Explain refuses too.
+- [ ] The answers themselves: are the reasons right and clear for lines you know? Is a line whose sentence runs over
+      from the line before understood? A line from Prepare songs (light model) and then Ask again (strong model): which is better?
+- [ ] **The limit**: set $0.50, choose the strong model under Prepare songs, pick many songs, Prepare: it stops at the limit by itself and says so, and Explain refuses too.
 - [ ] **Prepare songs**: pick 2, Prepare: the question says the most it can cost. Stop, Continue: it asks again with a new amount; close and open the app: it waits for Continue.
 - [ ] Ask ChatGPT, Claude, Gemini: the question is there (pasted by hand in Gemini). Does the app or the site open?
 - [ ] Breakdown → Save line: it is in Words → Saved lines under its song, with its English and explanation; Undo takes it back.
