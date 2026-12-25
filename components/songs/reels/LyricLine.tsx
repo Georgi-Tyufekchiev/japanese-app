@@ -1,5 +1,5 @@
-import { memo, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { memo } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, Radius, Type } from '@/constants/theme';
 import { asSung } from '@/utils/lineBreakdown';
@@ -10,17 +10,6 @@ import { isAnswerPiece } from '@/utils/reelsQuiz';
 import { glossLabel, lineClusters, pieceWindows, SWEEP_DIM, underlineOf, type Underline } from '@/utils/reelsView';
 
 import { LYRIC_SHADOW, R, TEXT_SHADOW, Tint } from './palette';
-
-/** What a tapped word gives the screen: its place in the line, a node to measure, and where the finger was. */
-export interface WordTap {
-  index: number;
-  node: MeasurableNode | null;
-  pageX: number;
-  pageY: number;
-}
-export interface MeasurableNode {
-  measureInWindow?: (callback: (x: number, y: number, width: number, height: number) => void) => void;
-}
 
 interface LyricLineProps {
   pieces: readonly SongPiece[];
@@ -37,7 +26,7 @@ interface LyricLineProps {
   picked?: number | null;
   /** The word a quiz just asked: it stays lit in the opened line. */
   lit?: SongPiece | null;
-  onWordPress: (tap: WordTap) => void;
+  onWordPress: (index: number) => void;
   /** A word held down: it is copied. */
   onWordHold?: (index: number) => void;
 }
@@ -107,24 +96,18 @@ interface PieceViewProps {
   gap: number;
   fontSize: number;
   opacity: Animated.AnimatedInterpolation<number> | number;
-  onWordPress: (tap: WordTap) => void;
+  onWordPress: (index: number) => void;
   onWordHold?: (index: number) => void;
 }
 
 function PieceView({ piece, index, kind, furigana, picked, lit, gap, fontSize, opacity, onWordPress, onWordHold }: PieceViewProps) {
-  const node = useRef<MeasurableNode | null>(null);
   const canTap = isTappable(piece);
   const body = <PieceBody piece={piece} kind={kind} furigana={furigana} fontSize={fontSize} />;
   return (
     <Animated.View style={[styles.piece, { opacity }]}>
       {canTap ? (
         <Pressable
-          ref={(ref) => {
-            node.current = ref as unknown as MeasurableNode | null;
-          }}
-          onPress={(event: GestureResponderEvent) =>
-            onWordPress({ index, node: node.current, pageX: event.nativeEvent.pageX ?? 0, pageY: event.nativeEvent.pageY ?? 0 })
-          }
+          onPress={() => onWordPress(index)}
           onLongPress={onWordHold ? () => onWordHold(index) : undefined}
           style={{ paddingRight: gap }}
           accessibilityRole="button"

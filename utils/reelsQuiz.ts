@@ -1,5 +1,5 @@
 import { choicesFault, refusals, type ChoiceFault, type Refusal } from './learningEvidence';
-import { meetIds, type FeedCard, type Knowledge, type LearnEntry, type LineCard, type QuizCard, type RememberCard, type SongPiece } from './reelsFeed';
+import { meetIds, type FeedCard, type Knowledge, type LineCard, type QuizCard, type RememberCard, type SongPiece } from './reelsFeed';
 
 /**
  * The state behind the quiz and Remember cards of the lyric reels (docs/songs.md 11, 13): the picks (a wrong one is
@@ -91,11 +91,6 @@ export function playable(card: FeedCard): FeedCard {
   if (card.type === 'line' || quizUsable(card)) return card;
   const line: LineCard = { type: 'line', slug: card.slug, line: card.line, key: card.key };
   return line;
-}
-
-/** The line card that shows a saved word's line (the Words sheet's play button). */
-export function lineCardOf(entry: LearnEntry): LineCard {
-  return { type: 'line', slug: entry.slug, line: entry.line, key: entry.key, why: 'saved' };
 }
 
 /** What VoiceOver reads for a quiz line: the answer is "blank" until the quiz is answered (hearing question). */

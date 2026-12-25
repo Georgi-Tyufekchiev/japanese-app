@@ -10,7 +10,7 @@ import { glossLabel, lineStatus, songTitleOnly, statusParts, videoBand } from '@
 
 import { Backdrop, PlayMark, type CardSong } from './CardBackdrop';
 import { CuePill } from './CuePill';
-import { LyricLine, type WordTap } from './LyricLine';
+import { LyricLine } from './LyricLine';
 import { QuestionCardView } from './QuizCards';
 import { HEADER_HEIGHT, R, RAIL_HEIGHT, RAIL_ZONE, Scrim, TEXT_SHADOW, TRANSLATION_TEXT } from './palette';
 import { SHARED } from './shared';
@@ -45,7 +45,7 @@ export interface ReelCardProps {
   /** The karaoke sweep of the current card; null: no sweep. */
   sweep: Animated.Value | null;
   reduceMotion: boolean;
-  onWordPress: (tap: WordTap) => void;
+  onWordPress: (index: number) => void;
   /** Held down: a word (by its place in the line) or the translation is copied. */
   onCopyWord: (index: number) => void;
   onCopy: (text: string) => void;

@@ -293,9 +293,10 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **Asking further**: More simply, Another example, Ask… → Why に? and My own question (the box opens over the sheet). Each answer appears where the buttons were;
       close and open the line: the answers are there, folded, also in flight mode, and This month doesn't grow.
 - [ ] **Explanations in a backup**: after explaining a line and asking one follow-up, save a backup. Restore an older one: the explanation and the answer are still there.
-- [ ] **Breakdown**: the sheet is about one screen long. The six buttons at the side fit, also over a line with a cover.
+- [ ] **Breakdown**: the sheet is about one screen long. The five buttons at the side fit (no Words), also over a line with a cover.
 - [ ] **Like** in Reels and the gap game: the heart fills, the line is in Saved lines (Songs → Reels or Words) with its English; again, or Undo, takes it back.
       Explaining a line puts it there too, under Explained. Its page: Open in Reels plays that moment; light and dark both look right.
+- [ ] **Gap game**: no line is hidden any more; every gap shows its four choices from the line's start. Build the line and Line meaning are still there.
 - [ ] **Gap game → Pause**: the newest answered line, ‹ › through the earlier ones, never one not answered yet. Resume goes on at the same place: after an answer, while
       the word card shows, in the middle of a Replay, and after the phone was locked meanwhile.
 - [ ] A song with a translation → Find, another version, a pasted text: each asks before it replaces the one there.

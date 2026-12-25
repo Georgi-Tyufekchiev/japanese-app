@@ -1225,27 +1225,3 @@ export function asChosen(piece: SongPiece, wordId: number | undefined): SongPiec
   const option = piece.options?.find((o) => o.wordId === wordId);
   return option ? { ...piece, wordId: option.wordId, reading: option.reading, gloss: option.gloss, furigana: option.furigana } : piece;
 }
-
-/**
- * Every word whose knowledge is 'learning' found in the loaded songs, one entry each. The line is where it was saved
- * (`savedFrom[wordId]` = line key) when that line is loaded, else the first line containing it (songs and lines in order).
- * A piece that may be one of several words counts only for the one the learner saved from that very line.
- */
-export function poolWords(songs: SongsInput, knowledge: Knowledge, savedFrom?: Readonly<Record<number, string>>): LearnEntry[] {
-  const from = savedFrom ?? {};
-  const byId = new Map<number, LearnEntry & { exact: boolean }>();
-  for (const song of songArray(songs)) {
-    song.lines.forEach((line, n) => {
-      if (!line.jp) return;
-      const key = keyOf(song.slug, typeof line.firstIndex === 'number' ? line.firstIndex : typeof line.i === 'number' ? line.i : n);
-      const meant = line.pieces.flatMap((p) => (p.options ? p.options.filter((o) => from[o.wordId] === key).map((o) => asChosen(p, o.wordId)) : [p]));
-      for (const p of meant) {
-        if (p.kind !== 'word' || p.wordId == null || knowledgeOf(knowledge, p.wordId) !== 'learning') continue;
-        const at = byId.get(p.wordId);
-        if (!at) byId.set(p.wordId, { wordId: p.wordId, piece: p, slug: song.slug, line, key, exact: from[p.wordId] === key });
-        else if (!at.exact && from[p.wordId] === key) Object.assign(at, { piece: p, slug: song.slug, line, key, exact: true });
-      }
-    });
-  }
-  return [...byId.values()].map(({ wordId, piece, slug, line, key }) => ({ wordId, piece, slug, line, key }));
-}

@@ -126,7 +126,7 @@ export function underlineOf(piece: SongPiece, knowledge: Knowledge): Underline {
   return k === 'known' ? 'none' : k === 'learning' ? 'saved' : 'new';
 }
 
-// it lives beside `poolWords`, which needs it
+// it lives with the feed, which makes the pieces
 export { asChosen } from './reelsFeed';
 
 /** The distinct new word ids of a line, in order. */

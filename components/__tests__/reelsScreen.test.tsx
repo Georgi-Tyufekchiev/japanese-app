@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { Dimensions, FlatList } from 'react-native';
+import { Dimensions } from 'react-native';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import { ReelsScreen } from '@/components/songs/reels/ReelsScreen';
@@ -59,7 +59,7 @@ jest.mock('@/services/explain', () => ({
   useExplain: (pick: (state: object) => unknown) => pick({ version: 0, settings: { models: { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' } }, keys: {}, busy: new Set() }),
 }));
 jest.mock('@/services/db/practiceLog', () => ({ recordSongAnswer: jest.fn(async () => undefined) }));
-jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn(), removeMyWord: jest.fn(), addMyWords: jest.fn(), removalForgetsCard: jest.fn() }));
+jest.mock('@/services/db/myWords', () => ({ myWordIdsAmong: jest.fn() }));
 jest.mock('@/services/db/wordStates', () => ({ getWordKnowledge: jest.fn(), markWordKnown: jest.fn(), restoreWordMark: jest.fn() }));
 jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), setReelsFurigana: jest.fn(), getReelsTranslation: jest.fn(), setReelsTranslation: jest.fn(), getReelsCues: jest.fn(), setReelsCues: jest.fn(), getSongSaveTo: jest.fn(async () => 'song'), setSongSaveTo: jest.fn(async () => undefined) }));
 jest.mock('@/services/db/queries', () => ({ getCustomList: jest.fn(async () => null), getCustomLists: jest.fn(async () => []), createCustomList: jest.fn() }));
@@ -68,7 +68,7 @@ jest.mock('@/services/db/songHints', () => ({ getSongHints: jest.fn() }));
 
 const explain = jest.requireMock('@/services/explain') as { explainLine: jest.Mock };
 const Haptics = jest.requireMock('expo-haptics') as { impactAsync: jest.Mock; notificationAsync: jest.Mock };
-const myWords = jest.requireMock('@/services/db/myWords') as Record<'myWordIdsAmong' | 'removeMyWord' | 'addMyWords' | 'removalForgetsCard', jest.Mock>;
+const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
 const songs = jest.requireMock('@/services/db/songs') as Record<'listSongs' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'getSongLineKey' | 'saveSongLine' | 'removeSongLine' | 'setSongOffset' | 'setSongOffsetMarks' | 'getRecentKeys' | 'getGroupSeen' | 'getWordQuiz' | 'markGroupsSeen' | 'recordWordQuiz' | 'setRecentKeys', jest.Mock>;
 const wordStates = jest.requireMock('@/services/db/wordStates') as Record<'getWordKnowledge' | 'markWordKnown' | 'restoreWordMark', jest.Mock>;
@@ -181,7 +181,7 @@ const send = (root: { container: TestInstance }, o: object) => act(async () => w
 const sent = () => injectJavaScript.mock.calls.map((c) => String(c[0]));
 
 let now = 1_000_000;
-// Leaving the screen stops its timers (the toast, the flights).
+// Leaving the screen stops its timers (the toast).
 afterEach(async () => {
   await act(async () => roots.splice(0).forEach((r) => r.unmount()));
 });
@@ -237,14 +237,6 @@ beforeEach(() => {
   wordStates.getWordKnowledge.mockImplementation(async () => new Map(knowledge));
   // My words = the words that are being learned (as a learner who saved them in the app)
   myWords.myWordIdsAmong.mockImplementation(async (ids: number[]) => new Set(ids.filter((id) => knowledge.get(id) === 'learning')));
-  myWords.removeMyWord.mockImplementation(async (id: number) => {
-    knowledge.set(id, 'new');
-  });
-  myWords.removalForgetsCard.mockResolvedValue(false);
-  myWords.addMyWords.mockImplementation(async (ids: number[]) => {
-    for (const id of ids) knowledge.set(id, 'learning');
-    return ids.length;
-  });
   wordStates.markWordKnown.mockImplementation(async (id: number) => {
     knowledge.set(id, 'known');
     return null;
@@ -284,11 +276,8 @@ describe('Reels screen', () => {
     expect(all(root, (n) => n.type === 'WebView')).toHaveLength(1);
     expect(texts(root)).toEqual(expect.arrayContaining(['ほし', 'ひかり', 'うた', 'Invented · Night']));
     for (const label of ['Breakdown', 'Save all new words', 'Replay', 'Back', 'Settings']) expect(button(root, label)).toBeDefined();
-    expect(button(root, 'Words')).toBeDefined();
     // 1 new word (ほし) and 1 saved (ひかり): each in its colour, in one text
     expect(texts(root)).toEqual(expect.arrayContaining(['1 new word', ' · ', '1 saved']));
-    // the word "ひかり" is saved: the rail's Words badge counts it
-    expect(texts(root)).toContain('1');
   });
 
   it('shows the video thumbnail as the poster and a gradient behind it', async () => {
@@ -559,18 +548,6 @@ describe('Reels screen', () => {
     expect(texts(root)).not.toContain('Undo');
   });
 
-  it('a double-tapped word flies to Words and is counted when it lands', async () => {
-    const root = await mount({ songId: 1 });
-    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
-    await wait(OPEN_MS);
-    now += 150;
-    await act(async () => word(root, 'ほし, star').props.onClick(CLICK));
-    await wait(450);
-    expect(button(root, 'Words, 1 saved')).toBeDefined();
-    await wait(950);
-    expect(button(root, 'Words, 2 saved')).toBeDefined();
-  });
-
   it('Sound mutes and unmutes the player', async () => {
     const root = await mount({ songId: 1 });
     await act(async () => web(root).props.onLoadEnd());
@@ -579,12 +556,6 @@ describe('Reels screen', () => {
     expect(sent()).toContain('window.kp&&window.kp.mute();true;');
     await toggle(root, 'Sound', true);
     expect(sent()).toContain('window.kp&&window.kp.unmute();true;');
-  });
-
-  it('Words opens a simple list of the saved words', async () => {
-    const root = await mount({ songId: 1 });
-    await press(root, 'Words, 1 saved');
-    expect(texts(root)).toEqual(expect.arrayContaining(['My words (1)', 'ひかり', 'light']));
   });
 
   it('the card has VoiceOver actions for the next and the previous line', async () => {
@@ -727,7 +698,7 @@ describe('Reels screen', () => {
   });
 });
 
-// ---- R6: quizzes, Remember cards, pips, the Words sheet ----
+// ---- R6: quizzes, Remember cards, pips ----
 
 const R = Colors.dark;
 const flat = (n: TestInstance): Record<string, unknown> => {
@@ -843,8 +814,7 @@ describe('Reels quiz cards', () => {
     expect(choicesOf(root)).toHaveLength(3);
     expect(choiceNamed(root, meaning(card.answerPiece))).toBeDefined();
     expect(hasButton(root, 'Replay')).toBe(true);
-    for (const label of ['Breakdown', 'Save all new words', 'Words']) expect(hasButton(root, label)).toBe(false);
-    expect(all(root, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Words')).length).toBe(0);
+    for (const label of ['Breakdown', 'Save all new words']) expect(hasButton(root, label)).toBe(false);
     // each choice is a dark pill at least 56 tall
     for (const choice of choicesOf(root)) expect(flat(choice).minHeight).toBeGreaterThanOrEqual(56);
   });
@@ -999,14 +969,12 @@ describe('Reels quiz cards', () => {
     expect(withVermilion(root)).toBe(0);
   });
 
-  it('an answered question says nothing about how often the word was met, on the card or in the Words sheet', async () => {
+  it('an answered question says nothing about how often the word was met', async () => {
     const { card, at, mountRoot } = await onQuiz(VIDEO, bigIds.map((id) => [id, 'learning']));
     const root = await mountRoot();
     await scrollTo(root, at);
     await pickRight(root, card);
     await flush();
-    expect(said(root)).not.toMatch(MET);
-    await press(root, `Words, ${new Set(bigIds).size} saved`);
     expect(said(root)).not.toMatch(MET);
   });
 
@@ -1286,73 +1254,6 @@ describe('the first-time cues (docs/songs.md 13.10)', () => {
     deviceState.getReelsCues.mockRejectedValue(new Error('db'));
     deviceState.setReelsCues.mockRejectedValue(new Error('db'));
     expect(texts(await mount({ songId: 1 }))).toContain('ほし');
-  });
-});
-
-describe('Reels Words sheet', () => {
-  it('lists My words in the songs with furigana, the meaning, the song, play and remove; the badge matches', async () => {
-    const root = await mount({ songId: 1 });
-    await press(root, 'Words, 1 saved');
-    expect(texts(root)).toEqual(expect.arrayContaining(['My words (1)', 'ひかり', 'light', 'Night']));
-    expect(said(root)).not.toMatch(MET);
-    expect(hasButton(root, 'Play the line of ひかり')).toBe(true);
-    expect(hasButton(root, 'Remove ひかり from My words')).toBe(true);
-  });
-
-  it('a word that only has a flashcard is not in the list, and not in the badge', async () => {
-    myWords.myWordIdsAmong.mockResolvedValue(new Set());
-    const root = await mount({ songId: 1 });
-    await press(root, 'Words');
-    expect(texts(root)).toContain('My words (0)');
-    expect(texts(root)).toContain('Nothing saved yet. Tap a word in a line.');
-  });
-
-  it('remove takes the word out of My words with a 4 s Undo that puts it back', async () => {
-    const root = await mount({ songId: 1 });
-    await press(root, 'Words, 1 saved');
-    await press(root, 'Remove ひかり from My words');
-    await flush();
-    expect(myWords.removeMyWord).toHaveBeenCalledWith(2);
-    expect(texts(root)).toEqual(expect.arrayContaining(['Removed', 'Undo', 'My words (0)']));
-    await press(root, 'Undo');
-    await flush();
-    expect(myWords.addMyWords).toHaveBeenCalledWith([2]);
-    expect(texts(root)).toContain('My words (1)');
-    expect(texts(root)).toContain('Taken back');
-  });
-
-  it('asks before removing a word whose flashcard would be forgotten, and offers no Undo then', async () => {
-    myWords.removalForgetsCard.mockResolvedValue(true);
-    const alert = jest.spyOn((jest.requireActual('react-native') as typeof import('react-native')).Alert, 'alert').mockImplementation(() => undefined);
-    const root = await mount({ songId: 1 });
-    await press(root, 'Words, 1 saved');
-    await press(root, 'Remove ひかり from My words');
-    await flush();
-    expect(myWords.removeMyWord).not.toHaveBeenCalled();
-    expect(alert).toHaveBeenCalledWith('Remove from My words?', 'Its flashcard and the progress on it are forgotten.', expect.anything());
-    const buttons = alert.mock.calls[0][2]!;
-    expect(buttons.map((b) => [b.text, b.style])).toEqual([['Cancel', 'cancel'], ['Remove', 'destructive']]);
-    await act(async () => buttons[1].onPress!());
-    await flush();
-    expect(myWords.removeMyWord).toHaveBeenCalledWith(2);
-    expect(texts(root)).toContain('Removed');
-    expect(texts(root)).not.toContain('Undo');
-  });
-
-  it('play puts the word\'s line next in the feed and goes to it', async () => {
-    const root = await mount({ songId: 1 });
-    await act(async () => web(root).props.onLoadEnd());
-    const before = dataOf(root).length;
-    await press(root, 'Words, 1 saved');
-    const scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => undefined);
-    injectJavaScript.mockClear();
-    await press(root, 'Play the line of ひかり');
-    await flush();
-    expect(texts(root)).not.toContain('My words (1)'); // the sheet closed
-    const cards = dataOf(root);
-    expect(cards).toHaveLength(before + 1);
-    expect(cards[1]).toMatchObject({ type: 'line', key: '1:0' });
-    expect(scroll).toHaveBeenCalledWith({ index: 1, animated: true });
   });
 });
 
@@ -1639,7 +1540,7 @@ describe('Reels without a playable video', () => {
     expect(texts(root).length).toBeGreaterThan(5);
     expect(shows(root, cards[0])).toBe(true);
     await scrollTo(root, 2);
-    expect(texts(root)).toEqual(expect.arrayContaining(['Replay', 'Words']));
+    expect(texts(root)).toEqual(expect.arrayContaining(['Replay', 'Breakdown']));
     await scrollTo(root, 3);
     expect(shows(root, cards[3])).toBe(true);
     expect(injectJavaScript).not.toHaveBeenCalled();

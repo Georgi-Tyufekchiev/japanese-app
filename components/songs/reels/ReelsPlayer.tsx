@@ -3,7 +3,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
-  Alert,
   Animated,
   AppState,
   FlatList,
@@ -22,18 +21,16 @@ import { useLineLike } from '@/components/songs/useLineLike';
 import { YouTubePlayer, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { setReelsFurigana, setReelsTranslation, setSongSaveTo } from '@/services/db/deviceState';
 import { songListName, type SongWordReceipt } from '@/services/db/songs';
-import { addMyWords, removalForgetsCard, removeMyWord } from '@/services/db/myWords';
 import { markWordKnown, restoreWordMark } from '@/services/db/wordStates';
 import { loadStarter } from '@/services/songStarter';
-import { knowledgeOf, meetIds, poolWords, type FeedCard } from '@/utils/reelsFeed';
+import { knowledgeOf, meetIds, type FeedCard } from '@/utils/reelsFeed';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { FANCAMS } from '@/utils/fancams';
 import { assignFootage, hasFootage, MAX_FAILED, workingClip, type FootageClip } from '@/utils/footage';
 import { plainEnding } from '@/utils/reelsCues';
 import { classifyTap, DOUBLE_TAP_MS, formatOffset, type TapRecord } from '@/utils/reelsPlay';
-import { FRESH_UI, lineCardOf, quizMeets } from '@/utils/reelsQuiz';
-import { coverFrame, lineFontSize, lyricFontSize, asChosen, newWordIds, songTitleOnly, videoBand, type Rect } from '@/utils/reelsView';
-import { wordRows, type WordRow } from '@/utils/reelsWords';
+import { FRESH_UI, quizMeets } from '@/utils/reelsQuiz';
+import { coverFrame, lineFontSize, lyricFontSize, asChosen, newWordIds, songTitleOnly, videoBand } from '@/utils/reelsView';
 import { lineBreakdown } from '@/utils/lineBreakdown';
 import { wordEnding } from '@/utils/songEndings';
 import { pieceGrammar } from '@/utils/reelsGrammar';
@@ -46,11 +43,8 @@ import { isSpeaking, speakAutomatically, speakJapanese, speakableReading, stopSp
 import { BreakdownSheet } from './BreakdownSheet';
 import { BlurredPicture } from './CardBackdrop';
 import { FancamLayer } from './FancamLayer';
-import { FlyingWord, type Flight } from './FlyingWord';
-import { type WordTap } from './LyricLine';
-import { measureTap, measureWordsButton } from './measure';
 import { HEADER_HEIGHT, R } from './palette';
-import { Rail, type PressableNode } from './Rail';
+import { Rail } from './Rail';
 import { ReelCard, type CardSong } from './ReelCard';
 import { copyText } from './copy';
 import { creditOf, type Boot, type Destination } from './reelsBoot';
@@ -68,7 +62,6 @@ import { useSongEnglish } from './useSongEnglish';
 import { useSongTiming } from './useSongTiming';
 import { useToast } from './useToast';
 import { WordPanel } from './WordPanel';
-import { WordsSheet } from './WordsSheet';
 
 /** The word the learner tapped: marked in the line at once, its panel open a moment later (a second tap saves instead). */
 interface PickedWord {
@@ -99,7 +92,7 @@ const PC_CREDIT = { label: 'Translation: Onigi Reader (AI)', url: null };
 interface Actions {
   clipEnded: () => Promise<void>;
   choose: (index: number) => void;
-  onWordPress: (tap: WordTap) => void;
+  onWordPress: (index: number) => void;
   copy: (text: string) => void;
   copyWord: (index: number) => void;
   onBackgroundPress: () => void;
@@ -140,7 +133,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const [panelHeight, setPanelHeight] = useState(0);
   /** The word chosen for a piece the line leaves open, by card and piece; kept while the screen is. */
   const [choices, setChoices] = useState<ReadonlyMap<FeedCard, Readonly<Record<number, number>>>>(() => new Map());
-  const [sheet, setSheet] = useState<'settings' | 'words' | 'timing' | 'saveTo' | 'breakdown' | null>(null);
+  const [sheet, setSheet] = useState<'settings' | 'timing' | 'saveTo' | 'breakdown' | null>(null);
   const [grammarId, setGrammarId] = useState<string | null>(null);
   const [scrollY] = useState(() => new Animated.Value(0));
   const timing = useSongTiming(songs);
@@ -150,7 +143,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   // A clip goes round while nothing else is asked of the learner; under Reduce Motion it plays once.
   const loop = !reduced && focused && picked === null && sheet === null && grammarId === null;
   const video = useClipPlayer({ player, initialVideoId, feed, timing, alive, reduced, loop, showToast, onClipEnd: () => void actions.current?.clipEnded(), onUnfit: () => readCard(feed.indexNow()) });
-  const { knowledge, mine } = words;
+  const { knowledge } = words;
   const english = useSongEnglish({ songs, stored: boot.translations, hints: boot.hints, alive });
   const { cards, index, ui } = feed;
   const { userPaused, revealed, failed } = video;
@@ -181,15 +174,12 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const credits = useMemo(() => new Map([...english].map(([slug, t]) => [slug, creditOf(t)])), [english]);
   const [muted, setMuted] = useState(false);
   const [destination, setDestination] = useState<Destination>(() => boot.saveTo);
-  const [flights, setFlights] = useState<Flight[]>([]);
-  const [wordsBump, setWordsBump] = useState(0);
   const [savedAll, setSavedAll] = useState<ReadonlyMap<FeedCard, SongWordReceipt[]>>(() => new Map());
   // The same, for code that runs after an await or a timer
   const pickedNow = useRef(picked);
   useEffect(() => {
     pickedNow.current = picked;
   });
-  const pendingJump = useRef<number | null>(null);
   const lastTap = useRef<TapRecord | null>(null);
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const answerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -200,9 +190,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     },
     [],
   );
-  const flightId = useRef(0);
   const list = useRef<FlatList<FeedCard>>(null);
-  const wordsButton = useRef<PressableNode>(null);
 
   // ---- small helpers ----
 
@@ -281,14 +269,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     playOrSay(i, piece.reading ?? piece.surface);
   };
 
-  const flyWord = async (text: string, anchor: Rect) => {
-    if (reduced) return;
-    const to = await measureWordsButton(wordsButton.current, { x: box.width - 34, y: box.height - insets.bottom - 200 });
-    flightId.current += 1;
-    const flight: Flight = { id: flightId.current, text, from: { x: anchor.x + anchor.width / 2, y: anchor.y + anchor.height / 2 }, to };
-    setFlights((f) => [...f, flight]);
-  };
-
   const saveWithToast = async (wordIds: readonly number[], label: string) => {
     // Felt the same from a double tap, the word panel and Save all.
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
@@ -333,13 +313,13 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         if (card.kind === 'hear') replay();
       }
     },
-    onWordPress: (tap) => {
+    onWordPress: (pieceIndex) => {
       const i = feed.indexNow();
-      const piece = feed.cardAt(i)?.line.pieces[tap.index];
+      const piece = feed.cardAt(i)?.line.pieces[pieceIndex];
       if (!piece) return;
       cues.done('tap');
       const wordId = piece.wordId;
-      const record: TapRecord = { card: i, piece: tap.index, at: Date.now() };
+      const record: TapRecord = { card: i, piece: pieceIndex, at: Date.now() };
       const kind = classifyTap(lastTap.current, record);
       lastTap.current = kind === 'double' ? null : record;
       if (openTimer.current) clearTimeout(openTimer.current);
@@ -348,25 +328,24 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       const unsettled = !!piece.options;
       const isNew = !unsettled && wordId != null && knowledgeOf(words.knownNow(), wordId) === 'new';
       if (kind === 'double' && unsettled) {
-        setPicked({ index: i, pieceIndex: tap.index, open: true });
+        setPicked({ index: i, pieceIndex, open: true });
         return;
       }
       if (kind === 'double' && isNew) {
         setPicked(null);
-        void measureTap(tap).then((anchor) => flyWord(piece.surface, anchor));
         void saveOne(wordId, 'Saved');
         return;
       }
       const was = pickedNow.current;
-      if (was && was.index === i && was.pieceIndex === tap.index) {
+      if (was && was.index === i && was.pieceIndex === pieceIndex) {
         setPicked(null);
         return;
       }
-      const open = () => setPicked({ index: i, pieceIndex: tap.index, open: true });
+      const open = () => setPicked({ index: i, pieceIndex, open: true });
       // The line moves up as the panel opens: a new word waits out the second tap first, so that tap still hits it.
       if (!isNew || was?.open) open();
       else {
-        setPicked({ index: i, pieceIndex: tap.index, open: false });
+        setPicked({ index: i, pieceIndex, open: false });
         openTimer.current = setTimeout(open, DOUBLE_TAP_MS);
       }
     },
@@ -433,7 +412,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
 
   // The handlers the cards get never change, so the cards are not drawn again for nothing.
   const [stable] = useState(() => ({
-    onWordPress: (tap: WordTap) => actions.current?.onWordPress(tap),
+    onWordPress: (pieceIndex: number) => actions.current?.onWordPress(pieceIndex),
     onCopyWord: (pieceIndex: number) => actions.current?.copyWord(pieceIndex),
     onCopy: (text: string) => actions.current?.copy(text),
     onBackgroundPress: () => actions.current?.onBackgroundPress(),
@@ -482,62 +461,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     const card = feed.cardAt(i);
     feed.setQuestions(on);
     if (feed.cardAt(i) !== card) readCard(i);
-  };
-
-  // ---- the Words sheet ----
-
-  /** The word's line becomes the next card, and plays. */
-  const playRow = (row: WordRow) => {
-    setSheet(null);
-    const at = feed.indexNow() + 1;
-    feed.insertCardAt(at, lineCardOf(row.entry));
-    pendingJump.current = at;
-  };
-  // The list has the new card now: go to it (a scroll before that would point past the end).
-  useEffect(() => {
-    const at = pendingJump.current;
-    if (at === null) return;
-    pendingJump.current = null;
-    goTo(at);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cards]);
-
-  /**
-   * Takes the word out of My words; Undo puts it back. A word whose flashcard would be forgotten is asked about first
-   * (as on the word page) and has no Undo, which could not bring the card back.
-   */
-  const removeRow = async (row: WordRow) => {
-    const remove = async (undoable: boolean) => {
-      try {
-        await removeMyWord(row.wordId);
-      } catch {
-        showToast('Could not remove');
-        return;
-      }
-      await words.refreshKnowledge();
-      const undo = () => {
-        void addMyWords([row.wordId])
-          .then(() => words.refreshKnowledge())
-          .then(() => showToast('Taken back'))
-          .catch(() => showToast('Could not save'));
-      };
-      showToast('Removed', undoable ? undo : undefined);
-    };
-    let forgets: boolean;
-    try {
-      forgets = await removalForgetsCard(row.wordId);
-    } catch {
-      showToast('Could not remove');
-      return;
-    }
-    if (!forgets) {
-      await remove(true);
-      return;
-    }
-    Alert.alert('Remove from My words?', 'Its flashcard and the progress on it are forgotten.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => void remove(false) },
-    ]);
   };
 
   const markKnown = (wordId: number) => {
@@ -607,11 +530,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
 
   // ---- rendering ----
 
-  // what this session saved wins over what earlier ones left
-  const pool = useMemo(() => poolWords(boot.phrases, knowledge, { ...boot.savedLineKeys, ...words.savedFromView }), [boot.phrases, boot.savedLineKeys, knowledge, words.savedFromView]);
-  const songTitles = useMemo(() => Object.fromEntries(songs.map((s) => [s.slug, songTitleOnly(s.artist, s.title)])), [songs]);
-  // The Words sheet and the rail's badge are one list: My words that occur in the songs.
-  const rows = useMemo(() => wordRows(pool, mine, songTitles), [pool, mine, songTitles]);
   const current = cards[index];
   const currentSong = current ? feed.songBySlug.get(current.slug) : undefined;
   const currentOpen = !!current && (current.type === 'line' || (!!ui.get(current)?.open && answering !== current));
@@ -805,18 +723,10 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           setShowEn(next);
           void setReelsTranslation(next).catch(() => undefined);
         }}
-        wordsCount={Math.max(0, rows.length - flights.length)}
-        wordsBump={wordsBump}
-        wordsRef={wordsButton}
-        onWords={() => {
-          closeWord();
-          setSheet('words');
-        }}
         savedAll={savedAllNow}
         saveAllDisabled={currentNew.length === 0 && !savedAllNow}
         onSaveAll={() => actions.current?.saveAll()}
         onReplay={() => actions.current?.replay()}
-        reduceMotion={reduced}
       />
 
       <TopBar
@@ -851,17 +761,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         />
       ) : null}
 
-      {flights.map((flight) => (
-        <FlyingWord
-          key={flight.id}
-          flight={flight}
-          onDone={(id) => {
-            setFlights((all) => (all.some((f) => f.id === id) ? all.filter((f) => f.id !== id) : all));
-            setWordsBump((n) => n + 1);
-          }}
-        />
-      ))}
-
       {sheet === 'settings' ? (
         <ReelsSettingsSheet
           sound={!muted}
@@ -882,17 +781,6 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
           onQuestions={setQuestions}
           timing={formatOffset(currentTiming && current ? offsetAt(currentTiming.offset, current.line.tMs ?? 0) : 0)}
           onTiming={openTiming}
-          onClose={() => setSheet(null)}
-          bottomInset={insets.bottom}
-          reduceMotion={reduced}
-        />
-      ) : null}
-      {sheet === 'words' ? (
-        <WordsSheet
-          overlay={toastBar}
-          rows={rows}
-          onPlay={playRow}
-          onRemove={(row) => void removeRow(row)}
           onClose={() => setSheet(null)}
           bottomInset={insets.bottom}
           reduceMotion={reduced}
@@ -955,8 +843,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
       ) : null}
       <GrammarSheet patternId={grammarId} onClose={() => setGrammarId(null)} onFullPage={onOpenPattern} />
 
-      {/* Last, so it lies over a sheet's scrim. The Words and Breakdown sheets are modal to VoiceOver, so they hold the toast themselves: its Undo stays reachable. */}
-      {sheet === 'words' || sheet === 'breakdown' ? null : toastBar}
+      {/* Last, so it lies over a sheet's scrim. The Breakdown sheet is modal to VoiceOver, so it holds the toast itself: its Undo stays reachable. */}
+      {sheet === 'breakdown' ? null : toastBar}
     </View>
   );
 }

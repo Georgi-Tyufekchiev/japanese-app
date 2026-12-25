@@ -1,5 +1,5 @@
 import { buildFeed, type FeedCard, type FeedLine, type FeedSong, type Knowledge, type QuizCard, type RememberCard, type SongPiece } from '../reelsFeed';
-import { FRESH_UI, answerQuiz, choiceState, isAnswerPiece, isRightChoice, lineCardOf, playable, quizMeets, quizTitle, quizUsable, showsAnswer, spokenQuizLine } from '../reelsQuiz';
+import { FRESH_UI, answerQuiz, choiceState, isAnswerPiece, isRightChoice, playable, quizMeets, quizTitle, quizUsable, showsAnswer, spokenQuizLine } from '../reelsQuiz';
 
 // Invented words only.
 const piece = (id: number, gloss = `gloss ${id}`): SongPiece => ({ surface: `ご${id}`, reading: null, kind: 'word', wordId: id, gloss, furigana: [{ text: `ご${id}`, reading: null }] });
@@ -144,11 +144,6 @@ describe('the cards\' words', () => {
     expect(spokenQuizLine(quiz('meaning'), false)).toBe(quiz('meaning').line.text);
     expect(quizTitle(quiz('hear'))).toBe('Which word did you hear?');
     expect(quizTitle(quiz('meaning'))).toBe('What does this mean?');
-  });
-
-  it('a word\'s line from the Words sheet is a plain line card with its own key', () => {
-    const l = line([1]);
-    expect(lineCardOf({ wordId: 1, piece: piece(1), slug: 'a', line: l, key: 'a:3' })).toEqual({ type: 'line', slug: 'a', line: l, key: 'a:3', why: 'saved' });
   });
 });
 

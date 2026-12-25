@@ -19,7 +19,6 @@ import {
   newCount,
   nextCards,
   pieceState,
-  poolWords,
   roundOffsetMs,
   videoTimeMs,
   type FeedCard,
@@ -356,51 +355,6 @@ describe('saved words', () => {
     expect(card?.key).not.toBe('r:1');
     expect(makeRemember([song], kn, 5)).toBeNull();
     expect(makeRemember([song], () => 'new', 501)).toBeNull();
-  });
-
-  describe('poolWords', () => {
-    const a = makeSong('pa', [{ w: [501, 7] }, { w: [502] }, { w: [501] }]);
-    const b = makeSong('pb', [{ w: [503, 501] }]);
-
-    it('every learning word of the loaded songs: the saved-from line when loaded, else the first line', () => {
-      let pool = poolWords([a, b], kn, {});
-      expect(pool.map((e) => e.wordId)).toEqual([501, 502, 503]);
-      expect(pool[0].key).toBe('pa:0');
-      expect(pool[2].slug).toBe('pb');
-      pool = poolWords([a, b], kn, { 501: 'pa:2' });
-      expect(pool[0].key).toBe('pa:2');
-      expect(pool[0].line).toBe(a.lines[2]);
-      pool = poolWords([a], kn, { 501: 'zz:0' });
-      expect(pool[0].key).toBe('pa:0');
-    });
-
-    it('knowledge decides, and songs may come as a record', () => {
-      expect(poolWords([a, b], (id) => (id === 7 ? 'learning' : 'known'), {}).map((e) => e.wordId)).toEqual([7]);
-      expect(poolWords([], kn, {})).toEqual([]);
-      expect(poolWords({ pa: a, pb: b }, kn).map((e) => e.wordId)).toEqual([501, 502, 503]);
-      expect(poolWords([a], new Map<number, WordKnowledge>([[502, 'learning']])).map((e) => e.wordId)).toEqual([502]);
-    });
-
-    it('a word the line leaves open stands for no guess, only for the word chosen and saved from that line', () => {
-      const option = (wordId: number, reading: string, gloss: string) => ({ wordId, reading, gloss, base: [{ text: reading, reading: null }], furigana: [{ text: 'ご', reading }] });
-      const open: SongPiece = { ...piece(501), uncertain: true, options: [option(501, 'いち', 'one'), option(502, 'に', 'two')] };
-      const song = makeSong('op', [{ w: [501] }, { w: [502] }]);
-      const first: FeedSong = { ...song, lines: [{ ...song.lines[0], pieces: [open] }, song.lines[1]] };
-      // no entry for the guess, and no example line for it
-      expect(poolWords([first], kn).map((e) => [e.wordId, e.key])).toEqual([[502, 'op:1']]);
-      // saved from another line: the open one is not its line
-      expect(poolWords([first], kn, { 502: 'op:1', 501: 'op:1' }).map((e) => [e.wordId, e.key])).toEqual([[502, 'op:1']]);
-      const chosen = poolWords([first], kn, { 502: 'op:0' });
-      expect(chosen.map((e) => [e.wordId, e.key])).toEqual([[502, 'op:0']]);
-      expect(chosen[0].piece).toMatchObject({ wordId: 502, reading: 'に', gloss: 'two', furigana: [{ text: 'ご', reading: 'に' }] });
-      expect(poolWords([first], kn, { 501: 'op:0' }).map((e) => [e.wordId, e.piece.gloss])).toEqual([
-        [501, 'one'],
-        [502, 'gloss 502'],
-      ]);
-      // in doubt only about its meaning: the word itself is not in question
-      const meant: FeedSong = { ...first, lines: [{ ...song.lines[0], pieces: [{ ...piece(501), uncertain: true as const }] }] };
-      expect(poolWords([meant], kn).map((e) => e.wordId)).toEqual([501]);
-    });
   });
 });
 

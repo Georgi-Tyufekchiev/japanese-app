@@ -14,7 +14,6 @@ import {
   recordQuizResult,
   replaceHearing,
   scheduleReturn,
-  withCardAt,
   withoutQuestions,
   withQuestions,
   type FeedSession,
@@ -109,9 +108,6 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
     if (on) dropUnsureHearing(live.current.index + 1); // a timing may have turned out unsure meanwhile
   };
 
-  /** A card put into the list (a word's line from the Words sheet): the feed goes on from where it was. */
-  const insertCardAt = (at: number, card: FeedCard) => keep(withCardAt(session.current, at, card));
-
   /** Card `i` is the one on screen now; false when it already was, or is not there. */
   const show = (i: number): boolean => {
     if (i < 0 || i >= live.current.cards.length) return false;
@@ -163,7 +159,7 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
     void setRecentKeys(lastKeysOf(all, reached.current)).catch(() => undefined);
   };
 
-  return { songBySlug, cards, index, ui, indexNow, cardAt, uiOf, songOf, appendMore, appendIfNeeded, dropUnsureHearing, questions, setQuestions, insertCardAt, show, answer, saveRecent };
+  return { songBySlug, cards, index, ui, indexNow, cardAt, uiOf, songOf, appendMore, appendIfNeeded, dropUnsureHearing, questions, setQuestions, show, answer, saveRecent };
 }
 
 export type ReelsFeed = ReturnType<typeof useReelsFeed>;

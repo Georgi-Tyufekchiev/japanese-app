@@ -246,7 +246,7 @@ where this section and the prototype disagree, this section wins. C comes after 
   **Video**: a field plus a **Paste** button (YouTube app → Share → Copy link), or **No video**. Saved on the device.
 - **Reels** (`app/reels.tsx`; the look has changed since, 11.6): full-screen, swipe up for the next line. Exactly the prototype: the line over its
   clip with furigana and the karaoke sweep; new words amber-underlined, saved ones dotted sage; tap a word → bubble
-  (meaning, **Save**, **Hear it**); double-tap = save with the word flying into **Words**; the rail (Explain, Words,
+  (meaning, **Save**, **Hear it**); double-tap = save; the rail (Explain,
   Save all, Replay, Timing, Sound); quizzes ("Which word did you hear?", "What does this mean?"); **Remember?** cards;
   saved words' lines come back. Sound started at 20; since 24 Dec 2026 every clip is at full volume (`CLIP_VOLUME`), so
   the phone's buttons set it: the learner heard a question's clip very low until it was answered.
@@ -254,8 +254,9 @@ where this section and the prototype disagree, this section wins. C comes after 
   transaction: the word joins **My words** (so the "mine" flashcard deck takes it), the **list** "Artist · Title"
   (created on first save, so Practice and the Lists screen can take "this song"), and the line is kept as the word's
   **saved line** (so the word page shows the lyric as its example, with a link back to the video at that moment).
-  Undo (4 s) takes all three back, with tombstones as usual. The Words sheet is My words ∩ the words of the learner's
-  songs; a word saved anywhere else in the app (reader, a list, C) shows as saved in Reels too.
+  Undo (4 s) takes all three back, with tombstones as usual. A word saved anywhere else in the app (reader, a list, C) shows
+  as saved in Reels too. The rail's **Words** button (My words that are in these songs) went on 25 Dec 2026: often empty, and its play button
+  left the reel. Saved words are in Words → My words.
 
 ### 11.2 Rules this keeps (and the one it changes)
 
@@ -501,8 +502,6 @@ Many everyday words are written alike in kana, and a quiz once marked お金が�
   too careful: measure it on the songs.
 - **Saving an open word**: the word panel asks "Which word?" and saves the one chosen. A double tap opens the panel. Save all
   leaves out every `uncertain` word, also one doubtful only in its meaning (三人目 shows "-th", the card of 目 says "eye"): a tap saves it.
-- **The Words sheet** lists the word chosen with the line it was saved from, after reopening too (the saved line keeps the word's id). An
-  open word is never another word's example line (`poolWords`).
 - The sentence links of the dictionary come from the same chain (`npm run tatoeba:link`): a change here bumps `LINK_RULES`
   (`scripts/etl/tatoebaLinks.js`) and `LINES_FORMAT`.
 - Pinned by `songBreakdown.integration.test.js` (each word with its contrast) and `songImport.integration.test.js` (40 invented
@@ -538,11 +537,10 @@ songs, breakdown, player, offset, furigana setting, saved pool and `saveSongWord
 
 - **Gap game** (`app/gaps.tsx`, full-screen, dark like Reels): from **Songs** (first a second button beside the mix button,
   and **Gap game** in a song's menu, which opens with that song picked).
-- **Start:** the songs as cards (thumbnail, title, best as a percentage), **Read / Meaning / Listen / Mix**, **One / All**, one
-  **Play** button, a gear for the settings sheet (Wait for me, Furigana, Sound effects, Video volume, Timing).
-  Listen (and Mix's listen lines) only with a video.
+- **Start:** the songs as cards (thumbnail, title, best as a percentage), one **Play** button, a gear for the settings sheet (Wait for me, More
+  gaps, Furigana, Sound effects, Video volume, Timing).
 - **Play:** the video on top (16:9), under it the lyrics karaoke-style with the gaps, and under them four choices
-  with furigana (Read: the word; Meaning: the gloss; Listen: the word, shown at the pause after the line was sung).
+  with furigana.
   Wait for me (on) pauses at the line's end (0.3 s after it). The word card after every answer (word, reading, gloss:
   every answer teaches), a missed word comes back later in the round. A countdown 3-2-1 at the start. Without a video:
   text mode, a line at a time with Next. The top bar says how many were right (`7 right`); there are no points (12.6).
@@ -597,18 +595,18 @@ flights or sweep), `typeScaleGuard`, colours from the theme (the Reels palette).
 The learner: "the next line is a bit chopped at the start", "I can't do much with this game, just fill gaps", and it has to
 differ from Reels.
 
-- **Line tasks in Mix** (`utils/gapTasks.ts`): one gap line in three asks for the whole line instead, the two kinds in turn.
+- **Line tasks** (`utils/gapTasks.ts`): one gap line in three asks for the whole line instead, the two kinds in turn.
   **Build the line**: put its three to six chunks in order (a wrong tile is shaken off, the third is a miss). **Line
   meaning**: pick its English out of three; only with a human translation of its own. The song always waits for a task,
-  whatever Wait for me says. A missed one comes back in Retry my misses. Mix is the default; a mode already chosen stays.
-  Since 23 Dec 2026 the other gaps ask by Read or Listen only; Meaning, one word by its English, is what Reels ask.
+  whatever Wait for me says. A missed one comes back in Retry my misses.
+  The other gaps ask one way: pick the word that is sung, choices shown from the line's start. Meaning went on 23 Dec 2026 (it is what Reels
+  ask), Listen (the line hidden until it was sung) on 25 Dec 2026, at the learner's wish: "it's bad".
 - **Flow:** the song stops 0.3 s after the line (`GRACE_MS`). It went on from 0.6 s before the next one; since 12.6 the
   solved line is heard again instead. It goes on about 0.8 s after the answer while the word card stays up.
 - **Look:** the blurred song picture under a dark veil, no panel or ring round the line, the round's progress as a thin line under
   the video, larger words, furigana on every line and choice.
 
-**One game (22 Dec 2026):** the learner plays only Mix, so Read / Meaning / Listen / Mix and One / All are gone from the start
-screen: pick a song, Play. **More gaps** in the settings is what All was.
+**One game (22 Dec 2026):** no modes on the start screen: pick a song, Play. **More gaps** in the settings is what All was.
 
 ### 12.6 No chop, no points (24 Dec 2026)
 

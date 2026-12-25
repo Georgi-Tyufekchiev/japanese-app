@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, Radius, Spacing, Type } from '@/constants/theme';
@@ -7,7 +7,7 @@ import { isTappable } from '@/utils/reelsGrammar';
 import { isAnswerPiece } from '@/utils/reelsQuiz';
 import { lineClusters, pieceWindows, SWEEP_DIM } from '@/utils/reelsView';
 
-import { sungSize, UnderlineBar, type MeasurableNode, type WordTap } from './LyricLine';
+import { sungSize, UnderlineBar } from './LyricLine';
 import { LYRIC_SHADOW, R, TEXT_SHADOW, Tint } from './palette';
 
 /**
@@ -35,7 +35,7 @@ interface AnswerLineProps {
   /** The piece whose word is open in the panel. */
   picked?: number | null;
   /** The other words of the line can be tapped as on a line card; the one that is asked cannot. */
-  onWordPress?: (tap: WordTap) => void;
+  onWordPress?: (index: number) => void;
 }
 
 const partsOf = (piece: SongPiece): FuriganaPart[] => (piece.furigana.length > 0 ? piece.furigana : [{ text: piece.surface, reading: null }]);
@@ -71,7 +71,6 @@ function Lit({ sweep, start, end, from, children }: { sweep: Animated.Value | nu
 }
 
 export function AnswerLine({ pieces, parts, answer, mode, hint, sweep, knowledge, furigana, fontSize, picked = null, onWordPress }: AnswerLineProps) {
-  const nodes = useRef(new Map<number, MeasurableNode | null>());
   // The answer's readings show when it does (a meaning question, or the word lit); the others by the learner's setting.
   const windows = pieceWindows(pieces, parts);
   const bar = <View style={styles.bar} />;
@@ -89,10 +88,7 @@ export function AnswerLine({ pieces, parts, answer, mode, hint, sweep, knowledge
         <Lit key={n} sweep={sweep} start={w.start} end={w.end} from={SWEEP_DIM}>
           {onWordPress && isTappable(piece) ? (
             <Pressable
-              ref={(ref) => {
-                nodes.current.set(n, ref as unknown as MeasurableNode | null);
-              }}
-              onPress={(event) => onWordPress({ index: n, node: nodes.current.get(n) ?? null, pageX: event.nativeEvent.pageX ?? 0, pageY: event.nativeEvent.pageY ?? 0 })}
+              onPress={() => onWordPress(n)}
               accessibilityRole="button"
               accessibilityLabel={piece.surface}
               style={[styles.tappable, picked === n && styles.picked]}

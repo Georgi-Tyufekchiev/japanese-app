@@ -10,7 +10,6 @@ import { createRoot, type TestInstance } from 'test-renderer';
 import { ReelsScreen } from '@/components/songs/reels/ReelsScreen';
 import { loadBoot, type Boot } from '@/components/songs/reels/reelsBoot';
 import { addMyWords } from '@/services/db/myWords';
-import * as savedLines from '@/services/db/savedLines';
 import { currentDictVersion, importSong, loadReelSong } from '@/services/db/songImport';
 import { setSongLines, setSongOffset, setSongOffsetMarks } from '@/services/db/songs';
 import { setSongTranslation } from '@/services/db/songTranslations';
@@ -159,20 +158,6 @@ function panel(root: Root): string[] {
 }
 /** The panel's choice of word with this meaning (its word is written a letter at a time). */
 const radio = (root: Root, meaning: string) => all(root.container, (n) => n.props.accessibilityRole === 'radio' && texts(n).some((t) => shortLabel(t) === meaning))[0];
-const wordsButton = (root: Root) => buttons(root, (l) => l.startsWith('Words'))[0];
-/** The rows of the Words sheet as VoiceOver says them: the word, its meaning, its song. Each has a Remove button beside it. */
-const rowLabels = (root: Root) =>
-  buttons(root, (l) => l.startsWith('Remove ') && l.endsWith(' from My words')).flatMap((b) =>
-    all(b.parent as TestInstance, (n) => n.props.accessible === true && typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityRole !== 'button').map((n) => String(n.props.accessibilityLabel)),
-  );
-/** The line the Words sheet's play button goes to. */
-async function playedLine(root: Root, surface: string): Promise<string> {
-  const before = dataOf(root).slice();
-  await press(root, `Play the line of ${surface}`);
-  await wait(60);
-  return dataOf(root).find((c) => !before.includes(c))?.line.text ?? '';
-}
-
 // ---- the database ----
 
 const rows = <T,>(sql: string, ...params: unknown[]) => mockDb.getAllAsync<T>(sql, ...params);
@@ -326,9 +311,9 @@ describeIfBuilt('reels from import to answer', () => {
   });
 
   it.each([
-    [IRERU, 'to put in', 'to be'],
-    [IRU, 'to be (of animate objects)', 'to put in'],
-  ])('choosing %i in the open line saves exactly that, listed with its own meaning at once and after reopening', async (id, meaning, other) => {
+    [IRERU, 'to put in'],
+    [IRU, 'to be (of animate objects)'],
+  ])('choosing %i in the open line saves exactly that, listed with its own meaning at once and after reopening', async (id, meaning) => {
     let root = await mount(lineNo(OPEN));
     await tapWord(root, 'いれたら');
     await click(radio(root, meaning));
@@ -338,59 +323,39 @@ describeIfBuilt('reels from import to answer', () => {
     expect(await listWordIds()).toEqual([id]);
     expect(await lineSaves()).toEqual([{ word_id: id, text: OPEN }]);
     await press(root, 'Close word');
-    const listed = async () => {
-      await click(wordsButton(root));
-      const found = rowLabels(root);
-      expect(found).toHaveLength(1);
-      expect(found[0]).toContain(`, ${meaning}, `);
-      expect(found[0]).not.toContain(other);
+    const shownSaved = async () => {
+      await tapWord(root, 'いれたら');
+      expect(texts(radio(root, meaning))).toContain('Saved');
+      expect(all(root.container, (n) => n.props.accessibilityRole === 'radio' && texts(n).includes('Saved'))).toHaveLength(1);
     };
-    await listed();
+    await shownSaved();
     await unmountAll();
-    root = await mount();
-    await listed();
-    // without the saved line it would be the first line that holds the word, or no line at all
-    expect(await playedLine(root, 'いれたら')).toBe(OPEN);
+    root = await mount(lineNo(OPEN));
+    await shownSaved();
   });
 
-  it('Undo leaves the Words sheet empty, at once and after reopening', async () => {
+  it('Undo takes the word and its line back, also after reopening', async () => {
     let root = await mount(lineNo(OPEN));
     await tapWord(root, 'いれたら');
     await click(radio(root, 'to put in'));
     await press(root, 'Save');
     await wait(100);
-    expect(wordsButton(root).props.accessibilityLabel).toBe('Words, 1 saved');
     await press(root, 'Undo');
     await wait(100);
     expect(await myWordIds()).toEqual([]);
     expect(await lineSaves()).toEqual([]);
-    await press(root, 'Close word');
-    await click(wordsButton(root));
-    expect(texts(root.container)).toContain('My words (0)');
     await unmountAll();
-    root = await mount();
-    await click(wordsButton(root));
-    expect(texts(root.container)).toContain('My words (0)');
+    root = await mount(lineNo(OPEN));
+    await tapWord(root, 'いれたら');
+    expect(texts(radio(root, 'to put in'))).not.toContain('Saved');
   });
 
-  it('いる saved from このままいる keeps that line, not the open one', async () => {
-    let root = await mount(lineNo('このままいる'));
+  it('いる saved from このままいる is kept with that line', async () => {
+    const root = await mount(lineNo('このままいる'));
     await tapWord(root, 'いる');
     await press(root, 'Save');
     await wait(100);
     expect(await lineSaves()).toEqual([{ word_id: IRU, text: 'このままいる' }]);
-    await unmountAll();
-    root = await mount(lineNo(OPEN));
-    await click(wordsButton(root));
-    expect(rowLabels(root)).toEqual([expect.stringMatching(/^いる, /)]);
-    expect(await playedLine(root, 'いる')).toBe('このままいる');
-  });
-
-  it('reads the reels all the same when the saved lines cannot be read', async () => {
-    const read = jest.spyOn(savedLines, 'getSongSavedWords').mockRejectedValueOnce(new Error('invented'));
-    expect((await boot(1)).savedLineKeys).toEqual({});
-    expect(read).toHaveBeenCalledTimes(1);
-    read.mockRestore();
   });
 
   /** あと is one dictionary word; each place that says it must give the line's own meaning. */
@@ -508,7 +473,7 @@ describeIfBuilt('reels from import to answer', () => {
             count.chosen += places.length;
             gapsOk(Number(li), places);
           }
-          const { state } = startRound(song, knowledge, { mode: 'mix', level, seed, wait: true, hasVideo: false });
+          const { state } = startRound(song, knowledge, { level, seed, wait: true, hasVideo: false });
           for (const [li, record] of Object.entries(state.lines)) {
             count.round += record.gaps.length;
             gapsOk(Number(li), record.gaps.map((g) => g.pi));

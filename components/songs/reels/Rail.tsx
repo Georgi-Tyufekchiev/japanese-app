@@ -1,14 +1,10 @@
-import { BookMarked, Captions, Heart, ListPlus, ListTree, RotateCcw, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useRef, useState, type ElementRef, type Ref } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Captions, Heart, ListPlus, ListTree, RotateCcw, type LucideIcon } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Fonts, IconSize, PRESSED_OPACITY, Radius, Spacing, Type } from '@/constants/theme';
+import { Fonts, IconSize, PRESSED_OPACITY, Spacing, Type } from '@/constants/theme';
 
 import { R, TEXT_SHADOW } from './palette';
 import { SHARED } from './shared';
-
-/** What a ref to a Pressable holds (React Native's own type for the host node). */
-export type PressableNode = ElementRef<typeof Pressable>;
 
 interface RailButtonProps {
   Icon: LucideIcon;
@@ -16,38 +12,18 @@ interface RailButtonProps {
   onPress: () => void;
   active?: boolean;
   disabled?: boolean;
-  badge?: number;
-  /** Changes each time the badge should bump (a word landed). */
-  bumpKey?: number;
-  reduceMotion?: boolean;
   /** What VoiceOver says; the label when omitted. */
   accessibilityLabel?: string;
-  buttonRef?: Ref<PressableNode>;
   tint?: string;
   /** The icon filled with its colour: what is on. */
   filled?: boolean;
 }
 
-function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, reduceMotion, accessibilityLabel, buttonRef, tint, filled }: RailButtonProps) {
-  const [scale] = useState(() => new Animated.Value(1));
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    if (reduceMotion) return;
-    scale.setValue(1);
-    Animated.sequence([
-      Animated.timing(scale, { toValue: 1.25, duration: 120, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      Animated.timing(scale, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]).start();
-  }, [bumpKey, reduceMotion, scale]);
+function RailButton({ Icon, label, onPress, active, disabled, accessibilityLabel, tint, filled }: RailButtonProps) {
   // Indigo is the one "on"; the other buttons are plain light icons over the picture.
   const color = tint ?? (active ? R.indigoText : R.text);
   return (
     <Pressable
-      ref={buttonRef}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -61,11 +37,6 @@ function RailButton({ Icon, label, onPress, active, disabled, badge, bumpKey, re
       <Text style={[styles.label, { color }]} maxFontSizeMultiplier={1.2}>
         {label}
       </Text>
-      {badge ? (
-        <Animated.View style={[styles.badge, { transform: [{ scale }] }]}>
-          <Text style={styles.badgeText}>{badge}</Text>
-        </Animated.View>
-      ) : null}
     </Pressable>
   );
 }
@@ -89,16 +60,11 @@ interface RailProps {
   /** The line on screen has English this card may show; without it the switch is dimmed. */
   translationHere: boolean;
   onTranslation: () => void;
-  wordsCount: number;
-  wordsBump: number;
-  wordsRef: Ref<PressableNode>;
-  onWords: () => void;
   savedAll: boolean;
   /** Nothing to save and nothing to take back on this line. */
   saveAllDisabled: boolean;
   onSaveAll: () => void;
   onReplay: () => void;
-  reduceMotion: boolean;
 }
 
 /** The right-hand column of buttons: what you do with this line, white over the picture. The screen's settings are under the gear. */
@@ -120,16 +86,6 @@ export function Rail(props: RailProps) {
             active={!!props.liked}
             filled={!!props.liked}
             accessibilityLabel={props.liked ? 'Liked, tap to take back' : 'Like line'}
-          />
-          <RailButton
-            Icon={BookMarked}
-            label="Words"
-            onPress={props.onWords}
-            badge={props.wordsCount}
-            bumpKey={props.wordsBump}
-            reduceMotion={props.reduceMotion}
-            buttonRef={props.wordsRef}
-            accessibilityLabel={props.wordsCount > 0 ? `Words, ${props.wordsCount} saved` : 'Words'}
           />
           <RailButton
             Icon={ListPlus}
@@ -191,25 +147,5 @@ const styles = StyleSheet.create({
     // room for the tails of y, p and g
     lineHeight: 16,
     ...TEXT_SHADOW,
-  },
-  badge: {
-    position: 'absolute',
-    top: -2,
-    right: 2,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: Spacing.xs,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: R.sageFill,
-  },
-  badgeText: {
-    fontFamily: Fonts.latin,
-    fontWeight: '600',
-    fontSize: Type.xs,
-    lineHeight: 16,
-    fontVariant: ['tabular-nums'],
-    color: R.onAccent,
   },
 });

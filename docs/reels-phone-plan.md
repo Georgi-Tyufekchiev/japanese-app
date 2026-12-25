@@ -15,7 +15,7 @@ Record the build, dictionary version, device, iOS version and anonymous profile 
 | Open an old song and a new import | Correct lyric and timing marks. Words remain tappable. Offline, stored text and history remain available even if video cannot load. |
 | Try a double tap on unresolved いれたら in このままいれたら | “Which word?” opens. Save waits for a choice. VoiceOver reads both choices with meanings. |
 | Before choosing, try Save all on a line with a doubtful word, an eligible new word and a previously saved word. Then Undo. | The doubtful word stays out. Only newly added items are undone. |
-| Explicitly choose a meaning, save and reopen | Exactly the chosen ID appears in My words. With unchanged title and text, the Words sheet reopens the intended line. Record renamed or edited lines separately because the current lookup depends on both. |
+| Explicitly choose a meaning, save and reopen | Exactly the chosen ID appears in My words. The word page shows the intended line as its example. Record renamed or edited lines separately because the current lookup depends on both. |
 | Compare あとは任せた and 雨のあとは晴れ | The panel and Breakdown show “the rest” and “after” respectively, even with misleading English. |
 | Use two eligible words on separate questions | A miss followed by a retry remains a miss until a later first-try success (nothing about it is shown). Check history after reopening. No practice write for an unresolved word. |
 | Turn EN on across translated, untranslated and known lines | Unavailable English dims in place and VoiceOver announces “No English for this line”. English returns where available. Check the known-line delay separately. |

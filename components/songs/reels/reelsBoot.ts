@@ -3,10 +3,9 @@ import { getReelsCues, getReelsFurigana, getReelsTranslation, getSongSaveTo } fr
 import { getGrammarSettings } from '@/services/db/grammarSettings';
 import { myWordIdsAmong } from '@/services/db/myWords';
 import { getCustomList } from '@/services/db/queries';
-import { getSongSavedWords } from '@/services/db/savedLines';
 import { getSongHints } from '@/services/db/songHints';
 import { loadReelSong, type ReelSong } from '@/services/db/songImport';
-import { getGroupSeen, getRecentKeys, getWordQuiz, listSongs, songListName, type SaveDestination } from '@/services/db/songs';
+import { getGroupSeen, getRecentKeys, getWordQuiz, listSongs, type SaveDestination } from '@/services/db/songs';
 import { getWordCosts, withFittingGlosses } from '@/services/db/songGlosses';
 import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
@@ -30,11 +29,7 @@ export interface Boot {
   knowledge: Map<number, WordKnowledge>;
   /** The first-time cues still to come. */
   cues: CueState;
-  /** Which of the learning words are in My words (the Words sheet lists those). */
-  mine: Set<number>;
   furigana: boolean;
-  /** wordId -> the key of the line an earlier session saved it from (for the Words sheet only). */
-  savedLineKeys: Readonly<Record<number, string>>;
   session: FeedSession;
   /** Each song's line translation (by the song's slug); songs without one are left out. */
   translations: ReadonlyMap<string, SongTranslation>;
@@ -91,27 +86,6 @@ async function loadHints(songs: readonly ReelSong[]): Promise<Map<string, Readon
   return map;
 }
 
-/** Where each word was saved from, among these songs' phrases; none when the saved lines cannot be read. */
-async function loadSavedLineKeys(songs: readonly ReelSong[], phrases: readonly FeedSong[]): Promise<Record<number, string>> {
-  const keys: Record<number, string> = {};
-  try {
-    const lineKeys = new Map<string, Map<string, string>>();
-    songs.forEach((song, n) => {
-      const title = songListName(song);
-      const byText = lineKeys.get(title) ?? new Map<string, string>();
-      for (const line of phrases[n].lines) if (!byText.has(line.text)) byText.set(line.text, `${song.slug}:${line.firstIndex ?? line.i}`);
-      lineKeys.set(title, byText);
-    });
-    for (const saved of await getSongSavedWords([...lineKeys.keys()])) {
-      const key = lineKeys.get(saved.sourceTitle)?.get(saved.text);
-      if (key) keys[saved.wordId] ??= key;
-    }
-  } catch {
-    return {};
-  }
-  return keys;
-}
-
 export type Loaded =
   | { status: 'loading' }
   | { status: 'failed' }
@@ -136,7 +110,7 @@ export function wordIdsOf(songs: readonly ReelSong[]): number[] {
   return [...ids];
 }
 
-export const learningIds = (knowledge: ReadonlyMap<number, WordKnowledge>): number[] => [...knowledge].filter(([, k]) => k === 'learning').map(([id]) => id);
+const learningIds = (knowledge: ReadonlyMap<number, WordKnowledge>): number[] => [...knowledge].filter(([, k]) => k === 'learning').map(([id]) => id);
 /** Reels ask what a word means; catching words by ear is the gap game's (docs/songs.md 13.2). */
 export const NO_HEARING: string[] = [];
 /** The songs whose clips can play (a video and timed lyrics). */
@@ -196,6 +170,5 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
   const start = !opened ? null : ((line !== undefined ? startLineByIndex(own, line) : null) ?? (at !== undefined ? startLineAt(own, at, opened.videoId ? { baseMs: opened.offsetMs ?? 0, marks: opened.offsetMarks ?? [] } : null) : null));
   if (opened && start) session = startSessionOn(session, opened.slug, start);
   if (session.cards.length === 0) return { status: 'noLines', others: songId !== undefined && (await hasOtherSongs(songId)) };
-  const savedLineKeys = await loadSavedLineKeys(songs, phrases);
-  return { status: 'ready', boot: { songs, phrases, knowledge, cues, mine, furigana, savedLineKeys, session, translations, hints, showTranslation, lesson, saveTo } };
+  return { status: 'ready', boot: { songs, phrases, knowledge, cues, furigana, session, translations, hints, showTranslation, lesson, saveTo } };
 }
