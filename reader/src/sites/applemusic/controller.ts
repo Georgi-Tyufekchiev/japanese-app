@@ -16,11 +16,11 @@ export interface ControllerDeps {
   show(parsed: ParsedLyrics, song: SongInfo, isCurrent: () => boolean, offsetMs: number): void;
   clear(): void;
   setStatus(status: AppleStatus): void;
-  lrclib(query: SongQuery): Promise<LrclibLyrics | null>;
+  lrclib(query: SongQuery, fresh?: boolean): Promise<LrclibLyrics | null>;
   /** What the learner set for this song before (the search they corrected, the timing, a file of their own). */
   memory: { get(key: string): Promise<SongMemory>; set(key: string, patch: MemoryPatch): void };
   /** The learner's own search and file are available for the song now playing (null: none is). */
-  offerChanges(offer: { guess: { artist: string; title: string }; search(artist: string, title: string): Promise<string | null>; file(text: string): Promise<string | null>; offset(ms: number): void } | null): void;
+  offerChanges(offer: { guess: { artist: string; title: string }; search(artist: string, title: string): Promise<string | null>; file(text: string): Promise<string | null>; offset(ms: number): void; identify(): Promise<string | null> } | null): void;
   /** The storefront of the page now open (`bg` in /bg/album/…), null on a page without one. */
   pageStorefront(): string | null;
   setTimeout(run: () => void, ms: number): unknown;
@@ -56,6 +56,10 @@ export function createSongController(deps: ControllerDeps) {
   let askedLrclib = false;
   let timer: unknown = null;
   let remembered: Promise<SongMemory> = Promise.resolve({});
+  /** The query (and record) of the LRCLIB lyrics on screen; null for any other lyrics. */
+  let shown: { query: SongQuery; id?: number } | null = null;
+  /** Counts the changes of what is on screen, so a late answer can see it was overtaken. */
+  let showing = 0;
 
   const isCurrent = (id: string) => () => song?.songId === id;
   const stopTimer = () => {
@@ -68,8 +72,9 @@ export function createSongController(deps: ControllerDeps) {
     askedLrclib = true;
     let found: LrclibLyrics | null = null;
     const mem = await remembered;
+    const query: SongQuery = { artist: mem.fix?.artist ?? forSong.artist, title: mem.fix?.title ?? forSong.title, durationMs: forSong.durationMs };
     try {
-      found = await deps.lrclib({ artist: mem.fix?.artist ?? forSong.artist, title: mem.fix?.title ?? forSong.title, durationMs: forSong.durationMs });
+      found = await deps.lrclib(query);
     } catch {
       found = null;
     }
@@ -80,16 +85,18 @@ export function createSongController(deps: ControllerDeps) {
     }
     try {
       const parsed = parseLrc(found.lrc, forSong.durationMs || undefined);
-      apply(parsed, forSong, 'lrclib', lyricsRank('lrclib', parsed.timing), mem.offsetMs ?? 0);
+      apply(parsed, forSong, 'lrclib', lyricsRank('lrclib', parsed.timing), mem.offsetMs ?? 0, { query, id: found.id });
     } catch (e) {
       if (shownRank < 0) deps.setStatus({ kind: 'error', message: e instanceof SubtitleError ? e.message : 'These lyrics could not be read.' });
     }
   }
 
-  function apply(parsed: ParsedLyrics, forSong: AppleSong, source: 'apple' | 'lrclib' | 'file', rank: number, offsetMs = 0): void {
+  function apply(parsed: ParsedLyrics, forSong: AppleSong, source: 'apple' | 'lrclib' | 'file', rank: number, offsetMs = 0, from?: { query: SongQuery; id?: number }): void {
     if (rank <= shownRank || parsed.lines.length === 0) return;
     shownRank = rank;
-    deps.show(parsed, { title: forSong.title, artist: forSong.artist, source }, isCurrent(forSong.songId), offsetApplies(source) ? offsetMs : 0);
+    showing++;
+    shown = source === 'lrclib' && from ? from : null;
+    deps.show(parsed, { title: forSong.title, artist: forSong.artist, source, ...(shown?.id ? { lrclibId: shown.id } : {}) }, isCurrent(forSong.songId), offsetApplies(source) ? offsetMs : 0);
     deps.setStatus({ kind: 'shown' });
     // Apple's lyrics without times: LRCLIB may have them synced.
     if (source === 'apple' && parsed.timing === 'None') void askLrclib(forSong);
@@ -102,17 +109,18 @@ export function createSongController(deps: ControllerDeps) {
     deps.offerChanges({
       guess: { artist: mem.fix?.artist ?? forSong.artist, title: mem.fix?.title ?? forSong.title },
       search: async (artist, title) => {
-        let parsed: ParsedLyrics | null;
+        const query: SongQuery = { artist, title, durationMs: forSong.durationMs };
+        let result: Awaited<ReturnType<typeof searchCorrected>>;
         try {
-          parsed = await searchCorrected({ artist, title, durationMs: forSong.durationMs }, deps.lrclib);
+          result = await searchCorrected(query, deps.lrclib);
         } catch (e) {
           return fileProblem(e);
         }
         if (song?.songId !== forSong.songId) return null;
-        if (!parsed || parsed.lines.length === 0) return `No synced lyrics for ${title}${artist ? ` · ${artist}` : ''}. Check the spelling.`;
+        if (!result || result.parsed.lines.length === 0) return `No synced lyrics for ${title}${artist ? ` · ${artist}` : ''}. Check the spelling.`;
         deps.memory.set(key, { fix: { artist, title }, lrc: null });
         shownRank = -1;
-        apply(parsed, forSong, 'lrclib', MANUAL_RANK, (await remembered).offsetMs ?? 0);
+        apply(result.parsed, forSong, 'lrclib', MANUAL_RANK, (await remembered).offsetMs ?? 0, { query, id: result.id });
         return null;
       },
       file: async (text) => {
@@ -129,6 +137,27 @@ export function createSongController(deps: ControllerDeps) {
         return null;
       },
       offset: (ms) => deps.memory.set(key, { offsetMs: ms === 0 ? null : ms }),
+      identify: async () => {
+        if (song?.songId !== forSong.songId || !shown || shown.id) return 'Nothing to look up again.';
+        const { query } = shown;
+        const before = showing;
+        let result: Awaited<ReturnType<typeof searchCorrected>>;
+        try {
+          result = await searchCorrected(query, (q) => deps.lrclib(q, true));
+        } catch (e) {
+          return fileProblem(e);
+        }
+        // Read now, not at the start: the timing may have been changed since.
+        const { offsetMs = 0 } = await deps.memory.get(key);
+        // Another song, a file, Apple's lyrics or a new search since the click: this answer is for lyrics that are gone.
+        if (song?.songId !== forSong.songId || showing !== before) return null;
+        if (!result || result.parsed.lines.length === 0) return 'LRCLIB didn’t find these lyrics. Try again later.';
+        // A corrected search stays the learner's choice; an automatic one can still give way to Apple's.
+        const rank = shownRank === MANUAL_RANK ? MANUAL_RANK : lyricsRank('lrclib', result.parsed.timing);
+        shownRank = -1;
+        apply(result.parsed, forSong, 'lrclib', rank, offsetMs, { query, id: result.id });
+        return null;
+      },
     });
     if (mem.lrc) {
       try {
@@ -150,6 +179,8 @@ export function createSongController(deps: ControllerDeps) {
       song = next;
       shownRank = -1;
       askedLrclib = false;
+      shown = null;
+      showing++;
       deps.clear();
       deps.offerChanges(null);
       if (!next) return deps.setStatus({ kind: 'idle' });

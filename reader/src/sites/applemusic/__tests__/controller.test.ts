@@ -181,3 +181,95 @@ describe('the song controller (S3)', () => {
     await vi.waitFor(() => expect(lrclib).toHaveBeenCalledTimes(1));
   });
 });
+
+type Offer = NonNullable<Parameters<ControllerDeps['offerChanges']>[0]>;
+
+/** A controller whose LRCLIB answers as the test says, with what it showed and offered. */
+function identified(answer: (fresh: boolean) => LrclibLyrics | null | Promise<LrclibLyrics | null>) {
+  const shown: [string, number | undefined][] = [];
+  const asked: boolean[] = [];
+  let offered: Offer | null = null;
+  const controller = createSongController({
+    show: (_parsed, info) => shown.push([info.source, info.lrclibId]),
+    clear: vi.fn(),
+    setStatus: vi.fn(),
+    lrclib: async (_q, fresh) => {
+      asked.push(fresh === true);
+      return answer(fresh === true);
+    },
+    memory: { get: async () => ({}), set: vi.fn() },
+    offerChanges: (o) => (offered = o),
+    pageStorefront: () => 'bg',
+    setTimeout: () => 0,
+    clearTimeout: () => undefined,
+  });
+  const play = async () => {
+    controller.onSong(song('1'));
+    await vi.waitFor(() => expect(offered).not.toBeNull());
+  };
+  return { controller, shown, asked, play, offered: () => offered! };
+}
+
+/** An answer that is given when the test says. */
+function held() {
+  let give!: (value: LrclibLyrics | null) => void;
+  const answer = new Promise<LrclibLyrics | null>((resolve) => (give = resolve));
+  return { answer, give };
+}
+
+describe('the LRCLIB id on Apple Music', () => {
+  it('is the one of the response shown, and a corrected search takes the new one', async () => {
+    let id = 11;
+    const t = identified(() => ({ ...LRC, id }));
+    await t.play();
+    t.controller.onNoLyrics('1');
+    await vi.waitFor(() => expect(t.shown).toHaveLength(1));
+    id = 22;
+    await t.offered().search('YOASOBI', '群青');
+    expect(t.shown).toEqual([['lrclib', 11], ['lrclib', 22]]);
+  });
+
+  it('is not on a file or on Apple’s lyrics, even when a late answer comes after them', async () => {
+    for (const other of ['file', 'apple'] as const) {
+      const late = held();
+      const t = identified(() => late.answer);
+      await t.play();
+      t.controller.onNoLyrics('1');
+      if (other === 'file') await t.offered().file('[00:01.00]もう一度');
+      else t.controller.onLyrics('1', 'syllable', TTML_WORD);
+      late.give({ ...LRC, id: 11 });
+      await Promise.resolve();
+      expect(t.shown).toEqual([[other, undefined]]);
+      expect(await t.offered().identify()).toMatch(/./);
+    }
+  });
+
+  it('is asked for afresh on the learner’s click, and Apple’s word timing can still replace it', async () => {
+    const t = identified((fresh) => (fresh ? { ...LRC, id: 33 } : LRC));
+    await t.play();
+    t.controller.onNoLyrics('1');
+    await vi.waitFor(() => expect(t.shown).toHaveLength(1));
+    expect(await t.offered().identify()).toBeNull();
+    expect(t.asked).toEqual([false, true]);
+    expect(t.shown).toEqual([['lrclib', undefined], ['lrclib', 33]]);
+    t.controller.onLyrics('1', 'syllable', TTML_WORD);
+    expect(t.shown.at(-1)).toEqual(['apple', undefined]);
+  });
+
+  it('does nothing for a song that changed, or Apple’s lyrics that arrived, meanwhile', async () => {
+    for (const meanwhile of ['song', 'apple'] as const) {
+      const late = held();
+      const t = identified((fresh) => (fresh ? late.answer : LRC));
+      await t.play();
+      t.controller.onNoLyrics('1');
+      await vi.waitFor(() => expect(t.shown).toHaveLength(1));
+      const done = t.offered().identify();
+      if (meanwhile === 'song') t.controller.onSong(song('2'));
+      else t.controller.onLyrics('1', 'syllable', TTML_WORD);
+      const count = t.shown.length;
+      late.give({ ...LRC, id: 44 });
+      expect(await done).toBeNull();
+      expect(t.shown).toHaveLength(count);
+    }
+  });
+});

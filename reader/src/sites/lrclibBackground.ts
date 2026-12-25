@@ -31,11 +31,12 @@ async function loadCache(): Promise<CacheEntries> {
 /**
  * Finds a song's lyrics on LRCLIB, from this PC's cache when it has them (lyrics are kept here only, never shared:
  * pc-reader.md 4.6). Only what was found is cached: a failed or empty search is tried again next time.
+ * `fresh` asks LRCLIB even when the song is cached.
  */
 export async function findLyrics(request: LrclibRequest): Promise<LrclibLyrics | null> {
   const key = cacheKey(request);
   const cache = await loadCache();
-  const cached = cache.find(([k]) => k === key)?.[1];
+  const cached = request.fresh ? null : cache.find(([k]) => k === key)?.[1];
   if (cached) return cached;
   const found = await lookupLyrics(request, getJson);
   if (found) void browser.storage.local.set({ [CACHE_KEY]: remember(cache, key, found) }).catch(() => undefined);

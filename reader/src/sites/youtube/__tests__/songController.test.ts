@@ -12,20 +12,22 @@ const LRC: LrclibLyrics = { lrc: '[00:01.00]さよならだけだった\n[00:05.
 const VIDEO: VideoInfo = { title: 'YOASOBI「夜に駆ける」 Official Music Video', author: 'YOASOBI', lengthSeconds: 261, category: 'Music', musicVideoType: '' };
 const ID = 'abcdefghijk';
 
-function setup(opts: { lrclib?: (q: { artist: string; title: string }) => LrclibLyrics | null; memory?: SongMemory } = {}) {
+function setup(opts: { lrclib?: (q: { artist: string; title: string }, fresh?: boolean) => LrclibLyrics | null | Promise<LrclibLyrics | null>; memory?: SongMemory } = {}) {
   vi.useFakeTimers();
-  const shown: { parsed: ParsedLyrics; source: string; offsetMs: number }[] = [];
+  const shown: { parsed: ParsedLyrics; source: string; id?: number; offsetMs: number }[] = [];
+  const fresh: boolean[] = [];
   const statuses: SongStatus[] = [];
   const queries: { artist: string; title: string; durationMs: number }[] = [];
   const saved: [string, unknown][] = [];
   let offered: LyricsActions | null = null;
   const c = createYouTubeSongController({
-    show: (parsed, info, _current, offsetMs) => shown.push({ parsed, source: info.source, offsetMs }),
+    show: (parsed, info, _current, offsetMs) => shown.push({ parsed, source: info.source, id: info.lrclibId, offsetMs }),
     clear: vi.fn(),
     setStatus: (s) => statuses.push(s),
-    lrclib: async (q) => {
+    lrclib: async (q, again) => {
       queries.push(q);
-      return opts.lrclib ? opts.lrclib(q) : LRC;
+      fresh.push(again === true);
+      return opts.lrclib ? opts.lrclib(q, again) : LRC;
     },
     memory: { get: async () => opts.memory ?? {}, set: (k, p) => void saved.push([k, p]) },
     offerChanges: (o) => {
@@ -34,7 +36,7 @@ function setup(opts: { lrclib?: (q: { artist: string; title: string }) => Lrclib
     setTimeout: (run, ms) => setTimeout(run, ms),
     clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
   });
-  return { c, shown, statuses, queries, saved, offered: () => offered };
+  return { c, shown, statuses, queries, fresh, saved, offered: () => offered };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -155,5 +157,76 @@ describe('YouTube song lyrics', () => {
     t.c.onVideo('lmnopqrstuv');
     await vi.runAllTimersAsync();
     expect(t.shown).toEqual([]);
+  });
+});
+
+async function play(t: ReturnType<typeof setup>): Promise<void> {
+  t.c.onVideo(ID);
+  t.c.onInfo(ID, VIDEO);
+  t.c.onTracks(ID, false);
+  await vi.runAllTimersAsync();
+}
+
+/** An answer that is given when the test says. */
+function held() {
+  let give!: (value: LrclibLyrics | null) => void;
+  const answer = new Promise<LrclibLyrics | null>((resolve) => (give = resolve));
+  return { answer, give };
+}
+
+describe('the LRCLIB id on YouTube', () => {
+  it('is the one of the response shown, and a corrected search takes the new one', async () => {
+    let id = 11;
+    const t = setup({ lrclib: () => ({ ...LRC, id }) });
+    await play(t);
+    id = 22;
+    await t.offered()!.search!('YOASOBI', '群青');
+    expect(t.shown.map((s) => s.id)).toEqual([11, 22]);
+  });
+
+  it('is not on a file, even when a late answer comes after it', async () => {
+    const late = held();
+    const t = setup({ lrclib: () => late.answer });
+    await play(t);
+    await t.offered()!.file!('[00:01.00]もう一度');
+    late.give({ ...LRC, id: 11 });
+    await vi.runAllTimersAsync();
+    expect(t.shown.map((s) => [s.source, s.id])).toEqual([['file', undefined]]);
+    expect(await t.offered()!.identify!()).toMatch(/./);
+    expect(t.queries).toHaveLength(1);
+  });
+
+  it('is asked for afresh on the learner’s click, and the answer is shown with the song’s timing', async () => {
+    const t = setup({ memory: { offsetMs: 300 }, lrclib: (_q, again) => (again ? { ...LRC, id: 33 } : LRC) });
+    await play(t);
+    expect(await t.offered()!.identify!()).toBeNull();
+    expect(t.fresh).toEqual([false, true]);
+    expect(t.queries[1]).toEqual({ artist: 'YOASOBI', title: '夜に駆ける', durationMs: 261000 });
+    expect(t.shown.map((s) => [s.id, s.offsetMs])).toEqual([[undefined, 300], [33, 300]]);
+    // With an id there is nothing left to ask.
+    expect(await t.offered()!.identify!()).toMatch(/./);
+    expect(t.queries).toHaveLength(2);
+  });
+
+  it('says so when nothing comes back', async () => {
+    const t = setup({ lrclib: (_q, again) => (again ? null : LRC) });
+    await play(t);
+    expect(await t.offered()!.identify!()).toMatch(/./);
+    expect(t.shown).toHaveLength(1);
+  });
+
+  it('does nothing for a video that changed, or a file chosen, meanwhile', async () => {
+    for (const meanwhile of ['video', 'file'] as const) {
+      const late = held();
+      const t = setup({ lrclib: (_q, again) => (again ? late.answer : LRC) });
+      await play(t);
+      const done = t.offered()!.identify!();
+      if (meanwhile === 'video') t.c.onVideo('lmnopqrstuv');
+      else await t.offered()!.file!('[00:01.00]もう一度');
+      const count = t.shown.length;
+      late.give({ ...LRC, id: 44 });
+      expect(await done).toBeNull();
+      expect(t.shown).toHaveLength(count);
+    }
   });
 });

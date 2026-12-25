@@ -9,6 +9,8 @@ export interface LyricsActions {
   search?(artist: string, title: string): Promise<string | null>;
   file?(text: string): Promise<string | null>;
   offset?(ms: number): void;
+  /** LRCLIB lyrics without an id (cached before ids were kept): asks LRCLIB again. A message when it couldn't. */
+  identify?(): Promise<string | null>;
   /** What the search form starts with: the adapter's best guess at the artist and title. */
   guess?: { artist: string; title: string };
 }

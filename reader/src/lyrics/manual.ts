@@ -14,12 +14,13 @@ export const fileProblem = (e: unknown) => (e instanceof SubtitleError ? e.messa
 
 /**
  * The learner's corrected search: only the song they typed, with the length of the one playing (a version of the wrong
- * length is not this recording). Returns the parsed lyrics, or null when nothing fits.
+ * length is not this recording). Returns the parsed lyrics with the id of the record they came from, or null when
+ * nothing fits.
  */
 export async function searchCorrected(
   query: SongQuery,
   lrclib: (q: SongQuery) => Promise<LrclibLyrics | null>,
-): Promise<ParsedLyrics | null> {
+): Promise<{ parsed: ParsedLyrics; id?: number } | null> {
   const found = await lrclib(query);
-  return found ? parseLrc(found.lrc, query.durationMs || undefined) : null;
+  return found ? { parsed: parseLrc(found.lrc, query.durationMs || undefined), id: found.id } : null;
 }

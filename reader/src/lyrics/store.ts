@@ -9,6 +9,8 @@ export interface SongInfo {
   title: string;
   artist: string;
   source: LyricsSource;
+  /** The LRCLIB record the lyrics on screen came from (only with `source: 'lrclib'`). */
+  lrclibId?: number;
 }
 
 interface LyricsState {

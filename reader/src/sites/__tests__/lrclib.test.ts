@@ -38,6 +38,19 @@ describe('pickResult', () => {
   });
 });
 
+describe('the record id', () => {
+  it('is the chosen record’s, not another’s', () => {
+    expect(pickResult([entry({ id: 1, duration: 262.5 }), entry({ id: 2, duration: 261 })], query)?.id).toBe(2);
+    expect(pickResult([entry({ id: 1, duration: 300 }), entry({ duration: 261 })], query)).not.toHaveProperty('id');
+  });
+
+  it.each([0, -1, 1.5, '7', Number.MAX_SAFE_INTEGER + 1, null])('is left out when it is %j, and the lyrics are still found', (id) => {
+    const found = pickResult([entry({ id })], query);
+    expect(found?.lrc).toBe('[00:01.00]a');
+    expect(found).not.toHaveProperty('id');
+  });
+});
+
 describe('lookupLyrics', () => {
   it('tries the searches in order and stops at the first that fits', async () => {
     const asked: string[] = [];
@@ -69,6 +82,12 @@ describe('readRequest', () => {
     expect(readRequest({ type: LRCLIB_MESSAGE, ...query, durationMs: -1 })).toBeNull();
     expect(readRequest({ type: LRCLIB_MESSAGE, ...query, artist: 5 })).toBeNull();
     expect(readRequest(null)).toBeNull();
+  });
+
+  it('keeps fresh only when it is true', () => {
+    expect(readRequest({ type: LRCLIB_MESSAGE, ...query, fresh: true })).toEqual({ type: LRCLIB_MESSAGE, ...query, fresh: true });
+    expect(readRequest({ type: LRCLIB_MESSAGE, ...query, fresh: 'yes' })).toEqual({ type: LRCLIB_MESSAGE, ...query });
+    expect(readRequest({ type: LRCLIB_MESSAGE, ...query, fresh: false })).not.toHaveProperty('fresh');
   });
 });
 

@@ -33,9 +33,9 @@ export function startAppleMusic(ctx: ContentScriptContext): void {
     return all.find((a) => !a.paused) ?? all.find((a) => a.currentTime > 0) ?? all[0] ?? null;
   };
 
-  const lrclib = async (query: SongQuery): Promise<LrclibLyrics | null> => {
+  const lrclib = async (query: SongQuery, fresh?: boolean): Promise<LrclibLyrics | null> => {
     try {
-      return ((await browser.runtime.sendMessage({ type: LRCLIB_MESSAGE, ...query })) as LrclibLyrics | null) ?? null;
+      return ((await browser.runtime.sendMessage({ type: LRCLIB_MESSAGE, ...query, ...(fresh ? { fresh: true } : {}) })) as LrclibLyrics | null) ?? null;
     } catch {
       return null;
     }

@@ -12,7 +12,7 @@ export interface YouTubeSongDeps {
   show(parsed: ParsedLyrics, song: SongInfo, isCurrent: () => boolean, offsetMs: number): void;
   clear(): void;
   setStatus(status: SongStatus): void;
-  lrclib(query: SongQuery): Promise<LrclibLyrics | null>;
+  lrclib(query: SongQuery, fresh?: boolean): Promise<LrclibLyrics | null>;
   memory: { get(key: string): Promise<SongMemory>; set(key: string, patch: MemoryPatch): void };
   offerChanges(offer: LyricsActions | null): void;
   setTimeout(run: () => void, ms: number): unknown;
@@ -27,6 +27,7 @@ const memoryKey = (videoId: string) => `youtube:${videoId}`;
 interface Found {
   parsed: ParsedLyrics;
   query: SongQuery;
+  id?: number;
 }
 
 /**
@@ -43,6 +44,12 @@ export function createYouTubeSongController(deps: YouTubeSongDeps) {
   let started = false;
   let timer: unknown = null;
   let remembered: Promise<SongMemory> = Promise.resolve({});
+  /** The query (and record) of the LRCLIB lyrics on screen; null for any other lyrics. */
+  let shown: { query: SongQuery; id?: number } | null = null;
+  /** Counts the changes of what is on screen, so a late answer can see it was overtaken. */
+  let showing = 0;
+  /** Counts the learner's own choices (a search, a file): the first lookup never replaces one. */
+  let chosen = 0;
 
   const isCurrent = (id: string) => () => videoId === id;
   const stopTimer = () => {
@@ -50,9 +57,11 @@ export function createYouTubeSongController(deps: YouTubeSongDeps) {
     timer = null;
   };
 
-  function present(id: string, title: string, artist: string, parsed: ParsedLyrics, source: SongInfo['source'], offsetMs: number): void {
+  function present(id: string, title: string, artist: string, parsed: ParsedLyrics, source: SongInfo['source'], offsetMs: number, from?: { query: SongQuery; id?: number }): void {
     if (parsed.lines.length === 0) return;
-    deps.show(parsed, { title, artist, source }, isCurrent(id), offsetApplies(source) ? offsetMs : 0);
+    showing++;
+    shown = source === 'lrclib' && from ? from : null;
+    deps.show(parsed, { title, artist, source, ...(shown?.id ? { lrclibId: shown.id } : {}) }, isCurrent(id), offsetApplies(source) ? offsetMs : 0);
     deps.setStatus({ kind: 'shown' });
   }
 
@@ -70,7 +79,7 @@ export function createYouTubeSongController(deps: YouTubeSongDeps) {
       if (!found) continue;
       try {
         const parsed = parseLrc(found.lrc, q.durationMs || undefined);
-        if (parsed.lines.length > 0) return { parsed, query: q };
+        if (parsed.lines.length > 0) return { parsed, query: q, id: found.id };
       } catch {
         // Not readable: try the other reading.
       }
@@ -91,16 +100,18 @@ export function createYouTubeSongController(deps: YouTubeSongDeps) {
     deps.offerChanges({
       guess,
       search: async (artist, title) => {
-        let parsed: ParsedLyrics | null;
+        const query: SongQuery = { artist, title, durationMs };
+        let result: Awaited<ReturnType<typeof searchCorrected>>;
         try {
-          parsed = await searchCorrected({ artist, title, durationMs }, deps.lrclib);
+          result = await searchCorrected(query, deps.lrclib);
         } catch (e) {
           return fileProblem(e);
         }
         if (videoId !== id) return null;
-        if (!parsed || parsed.lines.length === 0) return `No synced lyrics for ${title}${artist ? ` · ${artist}` : ''}. Check the spelling.`;
+        if (!result || result.parsed.lines.length === 0) return `No synced lyrics for ${title}${artist ? ` · ${artist}` : ''}. Check the spelling.`;
         deps.memory.set(key, { fix: { artist, title }, lrc: null });
-        present(id, title, artist, parsed, 'lrclib', (await remembered).offsetMs ?? 0);
+        chosen++;
+        present(id, title, artist, result.parsed, 'lrclib', (await remembered).offsetMs ?? 0, { query, id: result.id });
         return null;
       },
       file: async (text) => {
@@ -112,10 +123,29 @@ export function createYouTubeSongController(deps: YouTubeSongDeps) {
         }
         if (videoId !== id) return null;
         deps.memory.set(key, { lrc: text });
+        chosen++;
         present(id, guess.title, guess.artist, parsed, 'file', (await remembered).offsetMs ?? 0);
         return null;
       },
       offset: (ms) => deps.memory.set(key, { offsetMs: ms === 0 ? null : ms }),
+      identify: async () => {
+        if (videoId !== id || !shown || shown.id) return 'Nothing to look up again.';
+        const { query } = shown;
+        const before = showing;
+        let result: Awaited<ReturnType<typeof searchCorrected>>;
+        try {
+          result = await searchCorrected(query, (q) => deps.lrclib(q, true));
+        } catch (e) {
+          return fileProblem(e);
+        }
+        // Read now, not at the start: the timing may have been changed since.
+        const { offsetMs = 0 } = await deps.memory.get(key);
+        // Another video, a file or a new search since the click: this answer is for lyrics that are gone.
+        if (videoId !== id || showing !== before) return null;
+        if (!result || result.parsed.lines.length === 0) return 'LRCLIB didn’t find these lyrics. Try again later.';
+        present(id, query.title, query.artist, result.parsed, 'lrclib', offsetMs, { query, id: result.id });
+        return null;
+      },
     });
 
     if (mem.lrc) {
@@ -129,10 +159,12 @@ export function createYouTubeSongController(deps: YouTubeSongDeps) {
     if (manualCaptions && !mem.fix) return deps.setStatus({ kind: 'captions' });
     deps.setStatus({ kind: 'waiting' });
     const query: VideoSong = mem.fix ? { ...mem.fix, durationMs } : (song as VideoSong);
+    const before = chosen;
     const found = await lookup(query, id);
-    if (videoId !== id) return;
+    if (videoId !== id || chosen !== before) return;
     if (!found) return deps.setStatus({ kind: 'none' });
-    present(id, found.query.title, found.query.artist, found.parsed, 'lrclib', mem.offsetMs ?? 0);
+    const { artist, title } = found.query;
+    present(id, title, artist, found.parsed, 'lrclib', mem.offsetMs ?? 0, { query: { artist, title, durationMs }, id: found.id });
   }
 
   function maybeStart(): void {
@@ -152,6 +184,8 @@ export function createYouTubeSongController(deps: YouTubeSongDeps) {
       tracksKnown = false;
       manualCaptions = false;
       started = false;
+      shown = null;
+      showing++;
       deps.clear();
       deps.offerChanges(null);
       deps.setStatus({ kind: 'idle' });

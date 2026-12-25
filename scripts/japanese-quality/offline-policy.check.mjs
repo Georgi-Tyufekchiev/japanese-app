@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { songKey, contextKey, validatePack, meaningAllowed, displayEnglish } from './offline-policy.mjs';
 const lines = ['静かな音楽を聞く', '青い空', '静かな音楽を聞く'];
 const profile = 'a'.repeat(64);
@@ -68,4 +69,12 @@ test('reject stale, oversized, forged, reordered or partially invalid input as o
   }
   assert.throws(() => read({ rows: [row, { ...row, index: 1, context: contextKey(lines, 1), approved: true }] }));
   assert.throws(() => validatePack(' '.repeat(512 * 1024 + 1), local));
+});
+test('the shared vectors, which the reader checks its browser hashes against', () => {
+  const { songs } = JSON.parse(readFileSync(new URL('./offline-vectors.json', import.meta.url), 'utf8'));
+  assert.ok(songs.length >= 3);
+  for (const s of songs) {
+    assert.equal(songKey(s.source, s.lines), s.song, s.name);
+    assert.deepEqual(s.lines.map((_, i) => contextKey(s.lines, i)), s.contexts, s.name);
+  }
 });

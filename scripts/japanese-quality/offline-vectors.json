@@ -1,0 +1,51 @@
+{
+  "songs": [
+    {
+      "name": "decomposed kana, quotes and emoji",
+      "source": "lrclib:12",
+      "lines": [
+        "か\u3099んばる朝",
+        "「まって」と\"言った\"",
+        "星がきれい 🌟",
+        "a \\ b"
+      ],
+      "song": "e412058832a882eca8019641f237c0e995b3842a20d9333daa0e134f979e364a",
+      "contexts": [
+        "de8ea1714cdcae5f2aec7a49cc01ddcb756c6bd4d8ee274ab4d4df838e51337e",
+        "97cd83d6f65aabe83b6117a32c449c3cb497a47cd139fed876d0e5e2309bb668",
+        "2f03b3212025059e6237e0b5ac6a51d8462e8bddfde02a7ad75516243e3d5d41",
+        "a4db7c749ac4f192083541a01b71d703a26fd2c240caf5f969d57a5e8f3908ea"
+      ]
+    },
+    {
+      "name": "repeated chorus",
+      "source": "lrclib:345",
+      "lines": [
+        "空へ歌うよ",
+        "君の声",
+        "空へ歌うよ",
+        "君の声",
+        "空へ歌うよ"
+      ],
+      "song": "5decdb6bda35711e185389c967c5cabd36c57f04b6524fe94832ab70a1d086ec",
+      "contexts": [
+        "77c5ebcdc30122e1911c339cb11dd32cb5fc069be3d7f46ae77d778ca78ece3a",
+        "2abf66f1096883c1c122528a03c9b0d64472208d7644af894f48c9b14499a652",
+        "ea2537fde5dd64f2cebbcc3430dc3e3985754ca678929cdb665a0f5a35e68b9b",
+        "2abf66f1096883c1c122528a03c9b0d64472208d7644af894f48c9b14499a652",
+        "36ed72b99f57d5247f345ec652f9dfc7d55cd5eb92b52a187e8320b6173347d8"
+      ]
+    },
+    {
+      "name": "a single line",
+      "source": "lrclib:9007199254740991",
+      "lines": [
+        "ひとりの歌"
+      ],
+      "song": "91e98d1821f6a7d5ba9a25fa1f7f5104dde7184f3235abd1846e18f4fa252b7f",
+      "contexts": [
+        "33a594b6beb7525c49682622d171aab816f5702be85dba17734150b36b67930b"
+      ]
+    }
+  ]
+}
