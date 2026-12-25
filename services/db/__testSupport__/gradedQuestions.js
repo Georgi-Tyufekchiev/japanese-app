@@ -4,7 +4,8 @@
  * phrases and the session. Uses only what version 3.0 has too, so one measure serves both (`compare`). Writes only to the
  * database the test made. A question is
  *   wrong    the word is another one there ('cut', 'reading'), its label is not what it means there ('meaning'), nothing
- *            says what it means and it is asked all the same ('open'), or another choice is right too ('second')
+ *            says what it means and it is asked all the same ('open'), it stands in a form that says something else than
+ *            the label, "to eat" for 食べません ('form'), or another choice is right too ('second')
  *   right    checked against a label, and none of these
  *   unknown  no label was written for the word: never counted as right
  */
@@ -80,6 +81,22 @@ function verdictOf(lines, line, pieceAt, clue) {
   return wrong ? { verdict: 'wrong', why: wrong } : { verdict: 'right', word: on[results.indexOf(null)].word };
 }
 
+/**
+ * Does the label leave out what the form adds? Judged from the letters on the screen and the form's English name, not from the
+ * app's own list of forms, which is what is being checked: a "not", a wish, a "must", what is done to or for someone.
+ */
+const SAYS_NOT = /(?:ません(?:でした)?|ないで?す?|なかった(?:です)?|なくて?|なきゃ|なくちゃ|ずに?|[らわかがさたなばま]ぬ|ねえ|ひん|へん)$/;
+const NOT = /\b(?:not?|never|un\w+|without|\w+n't|cannot)\b/i;
+const ADDS = /negative|\bnot\b|without|want|must|let's|command|potential|passive|causative|too|easy|hard|looks like|please|may\b|even if/i;
+function formLost(piece, label) {
+  const form = piece.form ?? '';
+  if (!form) return false;
+  if (/\bmust\b/.test(form)) return !/\b(?:must|have to)\b/i.test(label);
+  if (SAYS_NOT.test(piece.surface) && /negative|not|without/i.test(form)) return !NOT.test(label);
+  return ADDS.test(form) && /^(?:to |[a-z]+$)/i.test(label) && label === shortened(piece.gloss);
+}
+const shortened = (gloss) => require('../../../utils/reelsView').glossLabel(gloss);
+
 const plain = (text) => text.toLowerCase().replace(/^to |[^\p{L}\p{N} ]/gu, '').trim();
 
 /** Every meaning the dictionary gives a word, to find a wrong choice that is right too. */
@@ -96,7 +113,8 @@ function judgeMeaning(lines, card, meanings) {
   const at = card.line.pieces.indexOf(card.answerPiece);
   const label = glossLabel(card.answerPiece.gloss);
   const others = card.choices.filter((c) => c !== card.answerPiece).map((c) => glossLabel(c.gloss));
-  const found = verdictOf(lines, card.line, at, label);
+  const said = verdictOf(lines, card.line, at, label);
+  const found = said.verdict !== 'wrong' && formLost(card.answerPiece, label) ? { verdict: 'wrong', why: 'form', word: said.word } : said;
   // the whole choice is the labelled meaning: "he" is not in "teacher"
   const names = found.word && !found.word.never ? new RegExp(`^(?:to )?(?:${found.word.meaning.source})$`, 'i') : null;
   const also = others.filter((o) => names?.test(o) || meanings.get(card.answerPiece.wordId)?.has(plain(o)) || plain(o) === plain(label));
@@ -208,7 +226,8 @@ async function gaps(lines, songs) {
         // "ate" for 食べました: the labels are of the dictionary form, so a clue in another form is judged by it
         const plainly = verdictOf(lines, line, pi, clue);
         const said = plainly.verdict === 'wrong' && clue !== shortGlossMax(piece.gloss, 40) ? verdictOf(lines, line, pi, shortGlossMax(piece.gloss, 40)) : plainly;
-        review.push({ ...said, where, text: `${said.why ?? ''} "${clue}" asks for ${piece.surface} in ${line.text}` });
+        const judged = said.verdict !== 'wrong' && formLost(piece, clue) ? { verdict: 'wrong', why: 'form' } : said;
+        review.push({ ...judged, where, text: `${judged.why ?? ''} "${clue}" asks for ${piece.surface} in ${line.text}` });
       }
     }
   }

@@ -300,7 +300,7 @@ describeIfBuilt('questions about hard lines', () => {
     expect(song.lines.flatMap((l) => l.pieces.map((p) => p.wordId))).toEqual(expect.arrayContaining([154664000, 220896099]));
     expect(song.offsetMs).toBe(700);
     expect(song.offsetMarks).toEqual([{ fromMs: 4000, offsetMs: 900 }]);
-    expect((await songs.getSong(id)).dictVersion).toMatch(/^f12\|/);
+    expect((await songs.getSong(id)).dictVersion).toMatch(/^f13\|/);
     await songImport.loadReelSong(id);
     expect(spy).toHaveBeenCalledTimes(1);
     spy.mockRestore();

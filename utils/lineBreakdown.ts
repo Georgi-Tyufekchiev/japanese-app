@@ -1,6 +1,7 @@
 import { afterTags, formTags, stepsOf, tag, tellsLabel, type Tag } from './breakdownTags';
 import { stems } from './fittingGloss';
 import { englishForm } from './formEnglish';
+import { withoutNotes } from './glossNotes';
 import { hasMore, shortLabel } from './learningEvidence';
 import type { FuriganaPart, SongPiece } from './reelsFeed';
 import { hasJapanese } from './songLines';
@@ -44,7 +45,7 @@ const LATIN = /^[A-Za-z][A-Za-z'’-]*$/;
 const partsOf = (piece: SongPiece): FuriganaPart[] => (piece.furigana.length > 0 ? piece.furigana : [{ text: piece.surface, reading: null }]);
 /** The dictionary's words without its notes in brackets, which are for telling meanings apart: "to spread (of a rumour, …)". */
 export function plainGloss(gloss: string): string {
-  const words = gloss.split(/;\s*/).map((g) => g.replace(/\([^)]*(?:\)|$)/g, ' ').replace(/\s+/g, ' ').trim());
+  const words = withoutNotes(gloss).split(/;\s*/).map((g) => g.replace(/\s+/g, ' ').trim());
   const whole = words.filter((g) => g.length > 0 && !g.endsWith('…') && g !== 'to');
   return whole.length > 0 ? whole.join(', ') : gloss;
 }

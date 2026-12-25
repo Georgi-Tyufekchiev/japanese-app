@@ -5,6 +5,8 @@
  * beats the others; otherwise nothing, and the popup keeps the dictionary's order. Pure and shared; gate:
  * sense-match.parser-eval.js (the Tanaka index's sense numbers on the held-out sentences, at least 90% right).
  */
+import { notesOf, withoutNotes } from './glossNotes';
+
 
 /** What matching needs of a sense: its glosses, and its parts of speech when known (a `Sense` of types/kanji.ts fits). */
 export interface SenseGlosses {
@@ -102,8 +104,8 @@ function senseStems(sense: SenseGlosses): Map<string, number> {
   const weights = new Map<string, number>();
   for (const gloss of sense.glosses) {
     if (EXPLANATION.test(gloss)) continue;
-    const bracketed = [...gloss.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]).join(' ');
-    const plain = gloss.replace(/\([^)]*\)/g, ' ');
+    const bracketed = notesOf(gloss).join(' ');
+    const plain = withoutNotes(gloss);
     for (const s of contentStems(bracketed)) weights.set(s, Math.max(weights.get(s) ?? 0, BRACKETED_WEIGHT));
     for (const s of contentStems(plain)) weights.set(s, 1);
   }

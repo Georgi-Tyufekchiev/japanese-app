@@ -1,4 +1,5 @@
-import { choicesFault, cutIsSure, isHumanTranslation, labelKey, lineSays, mayAsk, mayStandBeside, refusals, shortLabel, standsAlone } from '../learningEvidence';
+import { STEP_LABELS_IN_USE } from '../deinflect';
+import { choicesFault, cutIsSure, isHumanTranslation, KEEPS_MEANING, labelKey, lineSays, mayAsk, mayStandBeside, refusals, shortLabel, standsAlone } from '../learningEvidence';
 import type { SongPiece } from '../reelsFeed';
 import type { Piece } from '../sentence';
 
@@ -12,6 +13,11 @@ describe('the label a choice shows', () => {
     ['to make (a phone call); to telephone', 'to make (a phone call)'],
     ['to go (somewhere); to move', 'to go'],
     ['bridge (e.g. over a river)', 'bridge'],
+    ['dog (Canis (lupus) familiaris)', 'dog'],
+    ['(public (city)) park (e.g. (small) ones)', '(public (city)) park'],
+    ['to make (a (long) phone call)', 'to make (a (long) phone call)'],
+    ['dog (Canis (lupus', 'dog'],
+    ['bow (archery; (Japanese) kind); fiddlestick', 'bow'],
     [null, ''],
   ])('%s is shown as "%s", never cut inside a meaning', (gloss, label) => {
     expect(shortLabel(gloss)).toBe(label);
@@ -47,6 +53,29 @@ describe('what may be asked', () => {
   it('does not ask the dictionary meaning of a form that says something else', () => {
     expect(refusals(piece('食べない', 'to eat', { form: 'Negative' }), 'meaning')).toEqual(['form_changes_meaning']);
     expect(refusals(piece('食べた', 'to eat', { form: 'Past' }), 'meaning')).toEqual([]);
+  });
+
+  it.each([
+    ['食べません', 'to eat', 'Polite negative', '食べます', 'Polite'],
+    ['行きませんでした', 'to go', 'Polite past negative', '行きました', 'Polite past'],
+    ['食べなかった', 'to eat', 'Negative · Past', '食べた', 'Past'],
+    ['食べていません', 'to eat', 'て-form · ている: is …ing / has … · Polite negative', '食べています', 'て-form · ている: is …ing / has … · Polite'],
+    ['寒くなかった', 'cold', 'Negative · Past', '寒かった', 'Past'],
+    ['食べたい', 'to eat', 'Want to', '食べて', 'て-form'],
+  ])('%s is not "%s"; %4$s is', (changed, gloss, form, same, plainForm) => {
+    expect(refusals(piece(changed, gloss, { form }), 'meaning')).toEqual(['form_changes_meaning']);
+    // it can still be heard, and a clue says the form
+    expect(mayAsk(piece(changed, gloss, { form }), 'hearing')).toBe(true);
+    expect(mayAsk(piece(changed, gloss, { form }), 'clue')).toBe(true);
+    expect(refusals(piece(same, gloss, { form: plainForm }), 'meaning')).toEqual([]);
+  });
+
+  it('knows forms by their whole name, and refuses one it does not know', () => {
+    expect([...KEEPS_MEANING].filter((step) => !STEP_LABELS_IN_USE.has(step))).toEqual([]);
+    const adds = /negative|\bnot\b|without|want|let's|must|command|potential|passive|causative|make|too|easy|hard|looks|please|may|even|surely|probably|help/i;
+    expect([...KEEPS_MEANING].filter((step) => adds.test(step))).toEqual([]);
+    for (const step of STEP_LABELS_IN_USE) expect([step, mayAsk(piece('x', 'to eat', { form: step }), 'meaning')]).toEqual([step, KEEPS_MEANING.has(step)]);
+    expect(mayAsk(piece('x', 'to eat', { form: 'Polite something new' }), 'meaning')).toBe(false);
   });
 });
 

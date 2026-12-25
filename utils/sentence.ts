@@ -393,6 +393,17 @@ const BACKED = 1.3;
  * the same letters hold (あ + した, こ + ころ) must not win. An inflected form is chance more often (で|あった is no 出会った).
  */
 const KANA_WORD_USES = 20;
+
+/** What is left of the score of a word where grammar has no place for it. */
+const NO_PLACE = 0.2;
+/** To be there: these take no object. */
+const EXISTS: ReadonlySet<string> = new Set(['いる', '居る', 'ある', '在る', '有る']);
+/** Particles that are one word though their first kana alone means nothing. */
+const WHOLE_PARTICLES: readonly string[] = ['まで', 'より', 'だけ', 'しか', 'さえ', 'など', 'ばかり', 'くらい', 'ぐらい'];
+/** What the counter つ stands after. */
+const COUNTS_IN_TSU = /(?:[一二三四五六七八九幾]|いく)$/;
+/** What stands only after a noun: たち, a case particle, は and も but for the は of 書きはしない. */
+const AFTER_NOUN = /^(?:たち|[がを]|の(?!で|に)|[はも](?![しせ]))/;
 function kanaWordWeight(length: number, match: WordMatch, usage: number): number {
   const asItStands = match.steps.length === 0;
   // just as an entry has it, and too long for chance, however rare
@@ -812,6 +823,8 @@ function breakDownLine(
           if (!bySpelling && hasKanji(term)) continue;
           const by = bySpelling ? 'spelling' : drawnOut(term, word.reading) ? 'reading' : 'other';
           if (emphasis && by === 'other') continue;
+          // いい has no forms but itself: they are よい's (よく, よかった), and いく is 行く.
+          if (word.conjugation === 'adj-ix' && word.reading.endsWith('いい') && steps.length > 0 && !/いい|よ|良/.test(source)) continue;
           // A noun + する that is also a な-adjective in its senses (心配) keeps its だ / じゃない forms.
           const alsoNa = type === 'adj-na' && word.conjugation === 'vs' && word.senses.some((s) => s.pos.includes('adj-na'));
           // A suffix that inflects as an い-adjective though the dictionary gives it no class (っぽく, らしくて).
@@ -1069,6 +1082,62 @@ function breakDownLine(
     return /[さねよはにもがと]/.test(chars[end - 1]) && often(start, end - 1, true);
   };
 
+  // Where the sentence has no place for a reading of kana, whatever its score (docs/breakdown.md 7.13).
+  const fromHere = (at: number): string => chars.slice(at, at + 6).join('');
+  /**
+   * An object is waiting for its verb at `start`: 本を何冊か|…. Not once a verb has taken it (本を読んで|…, 掃除をする|…), nor after a
+   * new が, は or も (仕事をこなす能力が|ある), nor behind a て, where いる and ある only help.
+   */
+  const objectWaits = (start: number): boolean => {
+    let wo = start - 1;
+    if (/[てで]/.test(chars[wo] ?? '')) return false;
+    while (wo > 0 && chars[wo] !== 'を') {
+      if (PUNCTUATION.test(chars[wo]) || /[がはも]/.test(chars[wo])) return false;
+      wo -= 1;
+    }
+    if (wo <= 0) return false;
+    const takes = ({ word, steps }: WordMatch): boolean => /^v/.test(word.conjugation ?? '') && (word.conjugation !== 'vs' || steps.length > 0) && word.usage >= RIVAL_USES;
+    return !spans.some((s) => s.start > wo && s.end <= start && s.end - s.start >= 2 && (hasKanji(s.text) || s.end >= start - 1) && s.matches.some(({ match: m, by }) => by !== 'other' && takes(m)));
+  };
+  /** An everyday word is written or read like this stretch. */
+  const common = (from: number, to: number): boolean => (spanAt.get(`${from} ${to}`)?.matches ?? []).some(({ match: m, by }) => by !== 'other' && m.word.usage >= RIVAL_USES);
+  /**
+   * The word begins with the end of a particle whose beginning is then left over as a scrap: 駅|ま|できました is 駅|まで|きました.
+   * Not where a word ends before it (くま|できた), or where the beginning is a particle too (か of から).
+   */
+  const splitsParticle = (start: number, end: number): boolean =>
+    WHOLE_PARTICLES.some((particle) => {
+      for (let cut = 1; cut < particle.length; cut += 1) {
+        const head = start - cut;
+        const rest = start + particle.length - cut;
+        if (head <= 0 || rest >= end || GRAMMAR_BY_TEXT.has(particle.slice(0, cut)) || chars.slice(head, rest).join('') !== particle) continue;
+        const wordBefore = Array.from({ length: head }, (_, from) => from).some((from) => common(from, start));
+        if (!wordBefore && common(rest, end)) return true;
+      }
+      return false;
+    });
+  /** A noun as it stands, which the bare stem of a verb written the same gives way to before が, の, たち: とげ is 刺, not 研ぐ. */
+  const isNounHere = ({ word, steps }: WordMatch): boolean => steps.length === 0 && word.common !== false && word.senses.some((sense) => sense.pos.some((tag) => /^(?:n|pn)$/.test(tag)));
+  const text = (from: number, to: number): string => chars.slice(from, to).join('');
+  /** A verb's polite past ends here and holds the した: か|いました. */
+  const inPolitePast = (start: number, end: number): boolean =>
+    spans.some((s) => s.end === end && s.start < start - 1 && s.matches.some(({ match: m, by }) => by !== 'other' && m.steps[m.steps.length - 1] === 'Polite past' && m.word.usage >= RIVAL_USES));
+  const hasNoPlace = (start: number, end: number, { word, steps }: WordMatch): boolean => {
+    const last = steps[steps.length - 1];
+    const exists = EXISTS.has(word.word);
+    // nothing is told to exist but in 光あれ: あれは is "that over there", おれ "I"
+    if (exists && last === 'Command' && word.word !== 'いる' && !(end === chars.length && start > 0 && isKanji(chars[start - 1]))) return true;
+    // 魚を|かいました, not か|いました: to exist takes no object
+    if (exists && objectWaits(start)) return true;
+    // a command closes its clause: おれ|は is no 居れ
+    if (last === 'Command' && AFTER_NOUN.test(fromHere(end))) return true;
+    // 三つ|かいました, いくつ|か, not 三|つかいました: the つ after a numeral counts
+    if (chars[start] === 'つ' && COUNTS_IN_TSU.test(chars.slice(Math.max(0, start - 2), start).join('')) && common(start + 1, end)) return true;
+    // いくつ|かいました, not いま|した: した is no word of its own inside the ました of an everyday verb
+    if (text(start, end) === 'した' && chars[start - 1] === 'ま' && inPolitePast(start, end)) return true;
+    return splitsParticle(start, end);
+  };
+
   /** The score of the best dictionary word for each span, "start:end". */
   const bestScoreAt = new Map<string, number>();
   for (const { start, end, text, matches: found, grammar } of spans) {
@@ -1102,12 +1171,19 @@ function breakDownLine(
         const leader = mostKanaUse(match.steps);
         const rareHomograph = leader >= HOMOGRAPH_MIN_LEADER && kanaTextUse(match.word) < HOMOGRAPH_SHARE * leader;
         const isBacked = backed.has(backKey(start, end, match));
-        // Nothing is told to exist but in 光あれ: あれは is "that over there" (ある alone has this conjugation).
-        const toldToBe = match.word.conjugation === 'v5r-i' && match.steps[match.steps.length - 1] === 'Command' && !(end === chars.length && start > 0 && isKanji(chars[start - 1]));
-        const score = (toldToBe ? 0.2 : 1) * wordScore(length, match, grammar && by === 'other' ? 'reading' : by, isBacked, by === 'reading' && !hasKanji(text) && swallowsParticle(start, end, match)) * (isBacked ? BACKED : rareHomograph ? HOMOGRAPH_PENALTY : 1) + (gains.get(backKey(start, end, match)) ?? 0) + seen.span;
+        const score = (!hasKanji(text) && hasNoPlace(start, end, match) ? NO_PLACE : 1) * wordScore(length, match, grammar && by === 'other' ? 'reading' : by, isBacked, by === 'reading' && !hasKanji(text) && swallowsParticle(start, end, match)) * (isBacked ? BACKED : rareHomograph ? HOMOGRAPH_PENALTY : 1) + (gains.get(backKey(start, end, match)) ?? 0) + seen.span;
         return { match, score, rank: seen.rank, order: score + seen.rank };
-      })
-      .sort((a, b) => b.order - a.order || a.match.steps.length - b.match.steps.length);
+      });
+    // The noun takes the stem's place and its score: which word it is changes, not how well the stretch holds together.
+    if (!hasKanji(text) && AFTER_NOUN.test(fromHere(end))) {
+      const stem = Math.max(0, ...scored.filter((r) => r.match.steps.length === 1 && r.match.steps[0] === 'ます-stem').map((r) => r.score));
+      for (const r of scored) {
+        if (!isNounHere(r.match) || r.score > stem) continue;
+        r.score = stem + 0.01;
+        r.order = r.score + r.rank;
+      }
+    }
+    scored.sort((a, b) => b.order - a.order || a.match.steps.length - b.match.steps.length);
     // The words for this text are judged against each other: one that the analysis likes less than another loses
     // the difference, the best-liked keeps its score (so the span as a whole is not favoured over other splits).
     const bestRank = scored.reduce((best, r) => Math.max(best, r.rank), -Infinity);
@@ -1446,6 +1522,11 @@ function contestedCuts(best: Path, endingAt: readonly (readonly Path[])[], pairS
       onward.set(path, most);
     }
   }
+  /** A particle of several kana that ends inside the word, and a common word after it: まで|きました beside ま|できました. */
+  const afterParticle = (path: Path, chosen: Candidate): boolean => {
+    const particle = path.previous?.via;
+    return particle?.piece.kind === 'grammar' && particle.end - particle.start >= 2 && particle.start < chosen.start && particle.end > chosen.start && particle.end < chosen.end;
+  };
   const through = (path: Path): number => best.score - path.score - (onward.get(path) ?? -Infinity);
   return (chosen) => {
     if (!inKana(chosen) || chosen.piece.kind !== 'word') return false;
@@ -1455,7 +1536,7 @@ function contestedCuts(best: Path, endingAt: readonly (readonly Path[])[], pairS
         const { via, previous } = path;
         if (via?.piece.kind !== 'word' || via.piece.match.word.usage < RIVAL_USES) return false;
         // 日本 or に + 本: a particle, then a common word that takes the rest of this one, or more
-        if (via.start > chosen.start && via.start < chosen.end) return via.end >= chosen.end && previous?.via?.start === chosen.start && previous.via.piece.kind === 'grammar' && through(path) < SURE_CUT;
+        if (via.start > chosen.start && via.start < chosen.end) return via.end >= chosen.end && previous?.via?.piece.kind === 'grammar' && (previous.via.start === chosen.start || afterParticle(path, chosen)) && through(path) < SURE_CUT;
         if (via.start > chosen.start || via.end <= chosen.start) return false;
         // あと of あとで is the same 後
         const over = via.start < chosen.start || (via.end > chosen.end && via.piece.match.word.id !== own && !via.piece.match.word.word.startsWith(word));

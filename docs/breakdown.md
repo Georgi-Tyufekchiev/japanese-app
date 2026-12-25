@@ -1125,3 +1125,16 @@ The weights were chosen on half of a set of corpus sentences with one word put i
 
 `contestedCuts` (`utils/sentence.ts`) looks at the second best way to cut a line. A word in kana is `contested` when another common word overlaps it and that way of cutting scores nearly as well (`SURE_CUT`), as with 日本 and に + 本. It is shown as before and is not
 graded (`boundary_conflict`, docs/japanese-quality.md 5). A particle or form next to it is not blanked in the grammar drill either.
+
+### 7.13 Readings the sentence has no place for
+
+Some readings of kana score well and cannot stand where they are. They keep a fifth of their score (`hasNoPlace`, `utils/sentence.ts`), so another cut wins:
+
+- **いる and ある take no object**: 本を何冊か|いました is 何冊|かいました. Not once a verb, が, は or も has come after the を (仕事をこなす能力が|ある).
+- **A particle is not split**: ここ|ま|できた is ここ|まで|きた. やっとできた keeps できた.
+- **A command closes its clause**: おれ|は is 俺, not a command.
+- **つ after a numeral counts**: 三つ|かいました, not 三|つかいました; the した of ました is no word of its own.
+
+The bare stem of a verb gives its place to a noun written the same before が, を, の, は or たち: とげが is 刺, おれたち is 俺. いい has no forms but itself: いく is 行く.
+A meaning that is settled does not clear a `contested` cut. A neighbour that names the word does (かぎ before かける).
+Pinned by `gradingAudit.integration.test.js`.

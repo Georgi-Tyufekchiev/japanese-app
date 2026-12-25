@@ -1,4 +1,5 @@
 import { stems } from './fittingGloss';
+import { withoutNotes } from './glossNotes';
 
 /**
  * Whether two English glosses could both be right for one word, so that one is no wrong answer beside the other
@@ -66,7 +67,7 @@ const known = new Map<string, ReadonlySet<string>>();
 function marks(gloss: string): ReadonlySet<string> {
   let found = known.get(gloss);
   if (!found) {
-    const own = stems(gloss.replace(/\([^)]*\)/g, ' '));
+    const own = stems(withoutNotes(gloss));
     found = new Set([...own, ...own.flatMap((s) => (group.get(s) ?? []).map((n) => `#${n}`))]);
     if (known.size > 5000) known.clear();
     known.set(gloss, found);

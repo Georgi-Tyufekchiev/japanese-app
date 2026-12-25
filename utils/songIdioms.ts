@@ -1,3 +1,4 @@
+import { withoutNotes } from './glossNotes';
 import type { FuriganaPart, SongPiece } from './reelsFeed';
 
 /**
@@ -22,7 +23,7 @@ const FIXED_IDIOMS: Readonly<Record<string, string>> = { '待ち|に|待った':
 const partsOf = (piece: SongPiece): FuriganaPart[] => (piece.furigana.length > 0 ? piece.furigana : [{ text: piece.surface, reading: null }]);
 const baseParts = (piece: SongPiece): FuriganaPart[] => piece.base ?? partsOf(piece);
 const baseOf = (piece: SongPiece): string => baseParts(piece).map((p) => p.text).join('');
-const meaningOf = (piece: SongPiece): string => (piece.gloss ?? '').split(/[;,]/)[0].replace(/\([^)]*\)/g, '').trim();
+const meaningOf = (piece: SongPiece): string => withoutNotes(piece.gloss ?? '').split(/[;,]/)[0].trim();
 
 /** An idiom that begins at `i`, as the phrase of its first piece. */
 function idiomAt(pieces: readonly SongPiece[], i: number): SongPiece['phrase'] | null {

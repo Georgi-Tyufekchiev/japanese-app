@@ -3,7 +3,7 @@ import { meansAlike } from './glossLikeness';
 import type { Piece, WordMatch } from './sentence';
 import { decideNumber, settleNumbers, type Decision } from './songNumbers';
 import { helpsVerb, pickedByReading, taking } from './songReadings';
-import { meaningAt, sungMeaning } from './songSenses';
+import { meaningAt } from './songSenses';
 
 /**
  * Which dictionary word, and which meaning, the words around one say it is (docs/songs.md 11.10): いる or 要る, the かける
@@ -159,6 +159,8 @@ function exists(pieces: readonly Piece[], i: number): Decision {
   const placed = before?.kind === 'grammar' && /^(?:に|で(?!も)|と|へ)/.test(before.text);
   const wanted = !!subject && is(subject, WANTED) && !living(subject);
   if (joined) return { id: IRU, doubt: false };
+  // neither is done to anything: a を says it is another word (魚を…|かいました)
+  if (args.some((a) => a.link.includes('を'))) return { doubt: true, family };
   if (placed) return wanted ? { doubt: true, family } : { id: IRU, doubt: false };
   if (subject && living(subject)) return { id: IRU, doubt: false };
   if (wanted) return { id: NEEDED, doubt: false };
@@ -382,16 +384,26 @@ export function settleContext(pieces: readonly Piece[]): Piece[] {
 
 /** A rival is at least this common in everyday sentences, and at most this many times rarer than the word taken. */
 const ENOUGH = 20;
-const TIMES = 5;
+const TIMES = 12;
 const NEVER = words('そう じゃ なんて なんか かな かしら なんだ いつか うち せい');
 /** A word in kana that another common word is written like, with nothing to choose by. */
 function rivalled(pieces: readonly Piece[], i: number, piece: WordPiece): { doubt: boolean; options: WordMatch[] } {
   const none = { doubt: false, options: [] };
-  if (piece.settled || !KANA.test(piece.text) || NEVER.has(piece.text) || helps(pieces, i) || pickedByReading(piece) || sungMeaning(pieces, i)?.settled) return none;
+  if (piece.settled || !KANA.test(piece.text) || NEVER.has(piece.text) || helps(pieces, i) || pickedByReading(piece)) return none;
   const now = piece.match;
   // つき as the stem of 付く is no surer than 月 as it stands; 帰り and 帰る come to the same
   const asSimple = (m: WordMatch): boolean => m.steps.length === now.steps.length || (m.steps.length < now.steps.length && !meansAlike(m.word.meaning, now.word.meaning));
-  const rivals = piece.alternatives.filter((m) => m.word.id !== now.word.id && m.word.common !== false && asSimple(m) && m.word.usage >= ENOUGH && m.word.usage * TIMES >= now.word.usage);
+  // 犬をかいました may be 買う or 飼う; ここまできた is no 着る, which is done to something, and nothing is named
+  const args = argsOf(pieces, i);
+  const object = args.some((a) => a.link.includes('を'));
+  const unnamed = args.length > 0 && args.every((a) => a.link !== '' && !/[をはも]/.test(a.link));
+  const fits = ({ word }: WordMatch): boolean => {
+    if (!/^v/.test(word.conjugation ?? '') || !/^v/.test(now.word.conjugation ?? '')) return true;
+    const does = word.senses.some((s) => s.pos.includes('vt'));
+    const happens = word.senses.some((s) => s.pos.includes('vi'));
+    return object ? does || !happens : unnamed ? happens || !does : true;
+  };
+  const rivals = piece.alternatives.filter((m) => m.word.id !== now.word.id && fits(m) && m.word.common !== false && asSimple(m) && m.word.usage >= ENOUGH && m.word.usage * TIMES >= now.word.usage);
   return rivals.length > 0 ? { doubt: true, options: [now, ...rivals] } : none;
 }
 
@@ -400,6 +412,8 @@ export interface Context {
   text?: string;
   /** A rule here chose the word or its meaning. */
   ruled: boolean;
+  /** The words around it say which word it is, and so where it is cut: かぎ before かける. A sense alone does not. */
+  named?: true;
   doubt: boolean;
   /** The words it may be (one per dictionary word, the piece's own first, at most 3); only with `doubt`. */
   options: WordMatch[];
@@ -424,7 +438,7 @@ export function contextMeaning(pieces: readonly Piece[], i: number): Context | n
   const options = doubt ? distinct([piece.match, ...family]) : [];
   // a word written with kanji is the word written; a kana one with no other to offer is only a guess
   const unnamed = doubt && !KANJI.test(piece.text) && options.length < 2 && (other || !!ruling.family);
-  return { text: other ? undefined : ruling.text ? shortGloss([ruling.text]) : sense, ruled: !doubt, doubt, options, ...(unnamed ? { unnamed } : {}) };
+  return { text: other ? undefined : ruling.text ? shortGloss([ruling.text]) : sense, ruled: !doubt, ...(!doubt && ruling.id !== undefined ? { named: true as const } : {}), doubt, options, ...(unnamed ? { unnamed } : {}) };
 }
 
 function distinct(matches: readonly WordMatch[]): WordMatch[] {

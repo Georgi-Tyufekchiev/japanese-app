@@ -4,6 +4,8 @@
  * card, not a translation: 言われた comes out as "was said", where a translation would say "was told".
  * Returns null when a step has no English template, so the card shows nothing rather than something wrong.
  */
+import { withoutNotes } from './glossNotes';
+
 
 /** English verbs whose past or past participle isn't "+ed". */
 const IRREGULAR: Record<string, [past: string, participle: string]> = {
@@ -168,7 +170,7 @@ function finite(first: Element, past: boolean, negative: boolean): string {
 
 /** A word's gloss as an English base form: "to eat (in a meal)" -> "eat". */
 export function baseGloss(gloss: string, verb: boolean): string {
-  const plain = gloss.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const plain = withoutNotes(gloss, '').replace(/\s+/g, ' ').trim();
   return verb ? plain.replace(/^to /, '') : plain;
 }
 

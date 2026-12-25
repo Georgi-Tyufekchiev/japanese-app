@@ -1,3 +1,4 @@
+import { withoutNotes } from './glossNotes';
 import type { FeedLine, SongPiece } from './reelsFeed';
 
 /**
@@ -33,8 +34,6 @@ function stem(word: string): string {
 export const stems = (text: string): string[] =>
   (text.toLowerCase().replace(/[’`]/g, "'").match(/[a-z][a-z']*/g) ?? []).filter((w) => !EMPTY.has(w)).map(stem);
 
-const plain = (gloss: string): string => gloss.replace(/\([^)]*\)/g, ' ');
-
 /** The longest gloss shown under a word. */
 const GLOSS_MAX = 40;
 /** Two glosses if they fit, else the first, else the first without its bracketed notes: never a word cut in half unless one gloss is that long. */
@@ -43,7 +42,7 @@ export function shortGloss(glosses: readonly string[]): string {
   const both = second === undefined ? first : `${first}; ${second}`;
   if (both.length <= GLOSS_MAX) return both;
   if (first.length <= GLOSS_MAX) return first;
-  const bare = plain(first).replace(/\s+/g, ' ').replace(/\s+([,;.])/g, '$1').trim();
+  const bare = withoutNotes(first).replace(/\s+/g, ' ').replace(/\s+([,;.])/g, '$1').trim();
   if (bare !== '' && bare.length <= GLOSS_MAX) return bare;
   const text = bare || first;
   return `${text.slice(0, text.lastIndexOf(' ', GLOSS_MAX - 1))}…`;
@@ -55,7 +54,7 @@ export function fittingGloss(senses: readonly (readonly string[])[], english: st
   if (said.size === 0) return null;
   for (const glosses of senses) {
     const fits = glosses.find((g) => {
-      const own = stems(plain(g));
+      const own = stems(withoutNotes(g));
       return own.length > 0 && own.every((s) => said.has(s));
     });
     if (fits) return shortGloss([fits, ...glosses.filter((g) => g !== fits)]);
@@ -74,7 +73,7 @@ export function fitLineGlosses(lines: readonly FeedLine[], translation: Readonly
     const saidBy = new Map<string, number>();
     for (const piece of line.pieces) {
       if (piece.kind !== 'word' || piece.wordId == null || !piece.gloss) continue;
-      const own = stems(plain(piece.gloss.split(';')[0]));
+      const own = stems(withoutNotes(piece.gloss.split(';')[0]));
       if (own.length > 0 && own.every((s) => words.includes(s))) for (const s of own) if (words.indexOf(s) === words.lastIndexOf(s) && !saidBy.has(s)) saidBy.set(s, piece.wordId);
     }
     const pieces = line.pieces.map((piece): SongPiece => {

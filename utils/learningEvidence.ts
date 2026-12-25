@@ -1,4 +1,5 @@
 import { meansAlike } from './glossLikeness';
+import { glossParts, withoutNotes } from './glossNotes';
 import type { SongPiece } from './reelsFeed';
 import type { Piece } from './sentence';
 
@@ -24,7 +25,7 @@ export type Refusal =
   | 'sense_missing'
   /** It has several everyday meanings and nothing says which is meant. */
   | 'sense_open'
-  /** 止まらない is not "to stop". */
+  /** 止まらない and 止まりません are not "to stop". */
   | 'form_changes_meaning'
   /** Its meaning cannot be said in a few words that stand alone. */
   | 'no_label'
@@ -45,17 +46,17 @@ const EXAMPLES = /\b(?:e\.g\.|esp\.|cf\.|usu\.|i\.e\.|etc\b)/;
 
 /** The first gloss: up to the first ; that is not inside a note. */
 function firstGloss(gloss: string): string {
-  let depth = 0;
-  for (let i = 0; i < gloss.length; i++) {
-    if (gloss[i] === '(') depth += 1;
-    else if (gloss[i] === ')') depth = Math.max(0, depth - 1);
-    else if (gloss[i] === ';' && depth === 0) return gloss.slice(0, i);
+  let first = '';
+  for (const { text, note } of glossParts(gloss)) {
+    const end = note ? -1 : text.indexOf(';');
+    if (end >= 0) return first + text.slice(0, end);
+    first += text;
   }
-  return gloss;
+  return first;
 }
 
 const tidy = (text: string): string => text.replace(/\s+/g, ' ').replace(/\s+([,;.])/g, '$1').trim();
-const withoutNotes = (text: string): string => tidy(text.replace(/\([^)]*\)/g, ' ').replace(/\([^)]*$/, ''));
+const bareOf = (text: string): string => tidy(withoutNotes(text));
 
 /**
  * A meaning as a choice, a clue or a caption shows it: the dictionary's first gloss, whole. It is never cut at a comma ("no,
@@ -64,15 +65,18 @@ const withoutNotes = (text: string): string => tidy(text.replace(/\([^)]*\)/g, '
  */
 export function shortLabel(gloss: string | null | undefined): string {
   const first = tidy(firstGloss(String(gloss ?? '')));
-  const bare = withoutNotes(first);
+  const bare = bareOf(first);
+  const keeps = (note: string, opens: boolean): boolean => {
+    // cut short by a limit further up
+    if (!note.endsWith(')')) return false;
+    const inside = note.slice(1, -1);
+    return opens || (EXAMPLES.test(inside) ? LIGHT.test(bare) : TELLS.test(inside));
+  };
   const kept = tidy(
-    first
-      .replace(/\([^)]*$/, '')
-      .replace(/\(([^)]*)\)/g, (note: string, inside: string, at: number) => {
-        if (at === 0) return note;
-        if (EXAMPLES.test(inside)) return LIGHT.test(bare) ? note : '';
-        return TELLS.test(inside) ? note : '';
-      }),
+    glossParts(first)
+      .filter((part, n) => !part.note || keeps(part.text, n === 0))
+      .map((part) => part.text)
+      .join(''),
   );
   return kept.length <= LABEL_MAX || bare === '' ? kept : bare;
 }
@@ -83,7 +87,7 @@ export const hasMore = (label: string): boolean => /[(,]/.test(label);
 /** Two labels that differ only in a note or a "to" are one answer. */
 export const labelKey = (gloss: string | null | undefined): string => {
   const label = shortLabel(gloss).toLowerCase();
-  return (withoutNotes(label) || label).replace(/^to /, '');
+  return (bareOf(label) || label).replace(/^to /, '');
 };
 
 /** "look!", "things like …", "-like": a call or half a phrase, nothing to choose between. */
@@ -99,8 +103,21 @@ export function standsAlone(gloss: string | null | undefined): boolean {
 
 // ---- a word ----
 
-/** Forms that leave the word's meaning as the dictionary has it: 光って, 光った, 光っている, 静かな. */
-const SAME_MEANING = /^(?:て-form|Past|ます-stem|Polite|Polite past|てる: |ている: |な: |に: |で: |だ: |Adverb|てく: |ていく: |てくる: |ながら: |たり: |たら: |ば: )/;
+/**
+ * The steps of a form (`utils/deinflect.ts`) after which the word still means what the dictionary says: 光って, 光った, 光れば,
+ * 静かな. What happens is the same; when, how politely and before what is not asked. Each step stands here by its whole name:
+ * "Polite negative" is not "Polite". Any other step, a new one too, changes the meaning until it is put here.
+ */
+export const KEEPS_MEANING: ReadonlySet<string> = new Set([
+  'Polite', 'Past', 'Polite past', 'て-form', 'ます-stem', 'Adverb (く)',
+  'だ: is', 'な: before a noun', 'で: … and', 'に: adverb', 'き: before a noun (old い)', 'う: adverb (old く)',
+  'ている: is …ing / has …', 'てる: is …ing (casual ている)', 'てっ: is …ing (casual てる)', 'てらっしゃる: is …ing, honorific (casual ていらっしゃる)',
+  'てくる: … and come / starts to', 'ていく: … and go / goes on', 'てく: … and go (casual ていく)',
+  'ながら: while …ing', 'たり: things like …ing', 'たら: if / when', 'ば: if',
+]);
+
+/** The steps of a piece's form that change what the word says: 食べません is not "to eat". */
+const changedBy = (piece: SongPiece): string[] => (piece.form ?? '').split(' · ').filter((step) => step !== '' && !KEEPS_MEANING.has(step));
 
 /** Every reason why this exercise may not grade the word; none when it may. */
 export function refusals(piece: SongPiece, exercise: Exercise): Refusal[] {
@@ -113,7 +130,7 @@ export function refusals(piece: SongPiece, exercise: Exercise): Refusal[] {
   if (!piece.gloss) out.push('sense_missing');
   else if (!standsAlone(piece.gloss)) out.push('no_label');
   // the gloss is the dictionary form's; a clue names the form (`clueFor`), unless the meaning does not fit in one
-  if ((exercise === 'meaning' || hasMore(shortLabel(piece.gloss))) && !(piece.form ?? '').split(' · ').every((step) => step === '' || SAME_MEANING.test(step))) out.push('form_changes_meaning');
+  if ((exercise === 'meaning' || hasMore(shortLabel(piece.gloss))) && changedBy(piece).length > 0) out.push('form_changes_meaning');
   return out;
 }
 

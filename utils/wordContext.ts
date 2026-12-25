@@ -25,6 +25,8 @@ interface Ruling {
   open?: true;
   /** The likeliest, and no more: shown so, never asked. */
   doubted?: true;
+  /** What stands beside it names the very word (かぎ before かける), and so where it is cut. */
+  named?: true;
 }
 interface Place {
   pieces: readonly Piece[];
@@ -62,10 +64,11 @@ function meaning(word: Word, means: number | string): Word {
 }
 
 /** The piece with the word and meaning a rule names. */
-function settle(piece: WordPiece, { means, match = piece.match, open, doubted }: Ruling): WordPiece {
+function settle(piece: WordPiece, { means, match = piece.match, open, doubted, named: byName }: Ruling): WordPiece {
   const word = meaning(match.word, means);
   const alternatives = match === piece.match ? piece.alternatives : [piece.match, ...piece.alternatives.filter((m) => m !== match)];
-  return { ...piece, match: { ...match, word }, alternatives, ...(open ? {} : { settled: true }), ...(doubted ? { doubted } : {}), furigana: match === piece.match ? piece.furigana : surfaceFurigana(word, piece.text) };
+  const { contested, ...rest } = piece;
+  return { ...rest, ...(contested && !byName ? { contested } : {}), match: { ...match, word }, alternatives, ...(open ? {} : { settled: true }), ...(doubted ? { doubted } : {}), furigana: match === piece.match ? piece.furigana : surfaceFurigana(word, piece.text) };
 }
 
 const CUP = /^(?:いかが|ください|下さい|の[みまもん]?|飲|食べ|たべ|もら|お願|おねが|どう|ちょうだい|頂|欲し|ほし|入れ)/;
@@ -285,7 +288,7 @@ function nounOf(pieces: readonly Piece[], i: number): Piece {
   const noun = isWord(verb) ? nounBefore(piece.text, verb.match.word.word) : undefined;
   const plain = candidates(piece).filter((m) => m.steps.length === 0);
   const said = noun === undefined ? undefined : plain.find((m) => m.word.word === noun);
-  if (said) return settle(piece, { means: 0, match: said });
+  if (said) return settle(piece, { means: 0, match: said, named: true });
   const stem = piece.match.steps.at(-1) === 'ます-stem' && /^[をが]$/.test(link.text);
   const best = stem ? plain.find((m) => m.word.common !== false && m.word.conjugation === null) : undefined;
   return best ? { ...piece, match: best, furigana: surfaceFurigana(best.word, piece.text), alternatives: candidates(piece).filter((m) => m !== best) } : piece;
@@ -360,7 +363,7 @@ function ruled(place: Place): Ruling | null {
         return match !== undefined;
       });
       // かなえられた is 叶える, not a form of a form of 叶う
-      if (hit && match && (!best?.match || match.steps.length < best.match.steps.length)) best = { means: hit.means, match };
+      if (hit && match && (!best?.match || match.steps.length < best.match.steps.length)) best = { means: hit.means, match, named: true };
     }
     if (best) return best;
   }

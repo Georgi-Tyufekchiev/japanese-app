@@ -43,7 +43,7 @@ export class SongImportError extends Error {
 }
 
 /** Bump when the way pieces are made from a breakdown changes: stored lines are then made again. */
-const LINES_FORMAT = 12;
+const LINES_FORMAT = 13;
 /** Until this format the lines followed the file's `[offset:…]` tag. */
 const OFFSET_FOLLOWED_UNTIL = 2;
 /** What identifies the built dictionary: its schema, its build time (`dict.meta`) and the format of the stored pieces. */
@@ -84,8 +84,8 @@ export function toSongPiece(piece: Piece, pieces: readonly Piece[] = [piece]): S
     made.uncertain = true;
     if (context.options.length > 1) made.options = context.options.map((m) => optionOf(m, piece.text));
   }
-  // which word it is hangs on where the kana are cut; a rule that names the word has settled that too
-  if (piece.kind === 'word' && piece.contested && !made.settled) Object.assign(made, { uncertain: true, contested: true });
+  // a meaning that is settled says nothing about where the word begins; the words around it, naming it, do
+  if (piece.kind === 'word' && piece.contested && !context?.named) Object.assign(made, { uncertain: true, contested: true });
   if (context?.unnamed) Object.assign(made, { wordId: null, gloss: null });
   else if (piece.kind === 'word') {
     const { word, steps } = piece.match;
