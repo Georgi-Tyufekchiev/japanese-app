@@ -5,7 +5,8 @@ Two apps for learning Japanese that share one learner's data:
 - **KanjiApp** for iPhone and iPad, built around writing kanji by hand.
 - **Onigi Reader**, a Chrome extension for the PC, for learning from video, songs and text.
 
-Both run entirely on your own devices: no account, no server, no ads, no tracking. Your progress lives in a local
+Both run on your own devices: no account, no server of ours, no ads, no tracking. The one paid extra, AI explanations of
+song lines, is off until you add your own API key (see [AI explanations](#ai-explanations)). Your progress lives in a local
 database. It moves between the iPhone and iPad through local sync, and to the PC over the home Wi-Fi or through
 backup files.
 
@@ -30,15 +31,34 @@ Onigi Reader is a WXT / React extension in [`reader/`](reader/) that runs KanjiA
   questions, connectors, こそあど, and counters and numbers. Conjugation tables are generated in code.
 - **Sentence breakdown.** Paste a sentence or read one from a photo. The app splits it into words, undoes the
   conjugations step by step (食べられなかった → 食べる → potential → negative → past), explains the particles and adds
-  furigana. There is no machine learning: every split is scored against the dictionary and an example corpus, so it is
-  fast, repeatable and offline.
-- **Songs.** Add songs you like (lyrics from [LRCLIB](https://lrclib.net), the video from a YouTube link). Reels plays
-  them line by line over the video: tap a word for its meaning, or save it. The gap game asks for the missing word. Songs
-  stay on the device.
+  furigana. There is no machine learning in it: every split is scored against the dictionary and an example corpus, so it
+  is fast, repeatable and offline.
+- **Songs.** Add songs you like, by search or by their YouTube link (lyrics from [LRCLIB](https://lrclib.net)). Reels plays
+  them line by line over the video: tap a word for its meaning, save it, or open the line's breakdown. The gap game asks
+  for the missing word. The heart keeps a line in Liked, which plays as reels of its own; Saved lines holds the ones to
+  study. English comes from fans' translations where there is one, else from the PC's local AI or the iPhone's own
+  translator, marked ✦.
+- **Stats.** The days you studied, the reviews to come, whether it is sticking and where it slips. Also how much of the
+  kanji, words and grammar in your songs you know, with the ones you meet most and don't know yet, and what you miss in
+  practice.
 - **Practice and the rest.** A shuffled practice session of six formats, number listening, lists (including course lists
-  and a 1,500-word core vocabulary), notes on any kanji or word, a Stats page, a streak, and Home Screen and Lock Screen
-  widgets, with a sentence and a lyric of the day. Tama the cat (with
+  and a 1,500-word core vocabulary), notes on any kanji or word, a streak, and Home Screen and Lock Screen widgets, with a
+  sentence and a lyric of the day. Tama the cat (with
   Yuki, a Shiba) walks the Tōkaidō road, one station per study day, and sends Hiroshige's prints home as postcards.
+
+### AI explanations
+
+Optional, for the lines the breakdown can't make clear. Tap **Explain** on a song line or a saved line for a short lesson on why it is
+said that way, what a similar phrase would mean, and a pattern to remember. You can ask further, change how it explains, and
+prepare whole songs for offline.
+
+- **Your own key.** It uses an OpenAI or Anthropic API key that you type in under Settings → AI help. A ChatGPT or Claude
+  subscription doesn't include API use. The key stays in the iPhone's keychain, never in a backup or sync.
+- **A hard limit.** The app counts the highest possible cost before each request and refuses one that would pass your
+  monthly limit ($20 at most). It can't see the key's use elsewhere, so set a limit at the service too.
+- **What is sent.** Only when you tap, or for songs you pick: the line, the lines around it, its English and breakdown, the
+  song's name and your lesson number.
+- Answers are marked ✦, can be wrong, and are never used in quizzes or grading. They are kept on the phone and in your backups.
 
 ## Onigi Reader (the PC)
 
@@ -78,8 +98,8 @@ scheduling code, so a word means the same thing on both devices.
   preview.
 
 **More analysis.** The PC adds a morphological parser (UniDic), people's names (JMnedict) and phrase structure to the
-shared breakdown. It can also use an optional local AI (Ollama, off by default) that only translates lines that have no
-English, and marks those translations ✦.
+shared breakdown. It can also use an optional local AI (Ollama, off by default) that only translates, marked ✦: lines that
+have no English, and whole songs, also when the phone asks for one over the home Wi-Fi.
 
 ## Installing
 
@@ -152,7 +172,7 @@ Removing the extension deletes its data, so keep backups: Study's **Data** page 
   npm run reader:build
   ```
 
-- **AI translations** for lines that have no English: install [Ollama](https://ollama.com), run
+- **AI translations** for lines and songs that have no English: install [Ollama](https://ollama.com), run
   `ollama pull gemma4:e4b` (or `gemma4:26b` if you have the memory), and set the `OLLAMA_ORIGINS` environment
   variable to the address shown in the Reader's **Settings → Set up Ollama**. Then restart Ollama and turn the AI on
   in Settings. Lines it translates are marked ✦.
@@ -196,7 +216,7 @@ npm run reader:test               # the reader's checks; also reader:typecheck a
 | `services/srs/` | FSRS scheduling for writing and flashcards (shared) |
 | `utils/` | Pure logic: conjugation, breakdown, grammar, furigana, stroke feedback (shared) |
 | `scripts/` | The dictionary build (ETL), the FSRS optimizer, parser and evaluation tools |
-| `modules/`, `targets/` | Native code for the installed app: Pencil detection, text recognition, sync, widgets |
+| `modules/`, `targets/` | Native code for the installed app: Pencil detection, text recognition, sync, on-device translation, widgets |
 | `reader/` | Onigi Reader |
 
 There are two SQLite databases:
