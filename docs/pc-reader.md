@@ -386,13 +386,13 @@ Built in steps S1–S6 (this track's own numbering; S1 was the spike, 4.6.1; S6 
     > Apple without times 1 > LRCLIB plain 0; a better one replaces a worse one, never the reverse. LRCLIB is asked on
     `nolyrics`, after 6 s with nothing, or when Apple's TTML cannot be read; a wrong storefront shows a notice and
     asks nobody. A song change clears everything.
-  - LRCLIB: `sites/lrclib.ts` (pure: search, `pickResult` = same title, within ±2 s, synced first, never an
+  - LRCLIB: `sites/lrclib.ts` and `utils/lrclibPick.ts`, shared with KanjiApp's add by link (pure: search, `pickResult` = same title, within ±2 s, synced first, never an
     instrumental) and `lrclibBackground.ts` (the background fetch, a 100-song cache; Apple's page policy blocks a
     request from the page, hence the background). Manifest: `host_permissions: ['https://lrclib.net/*']`.
   - Saved lines are `source_kind` 'song' with the song id and "title · artist"; "Save to…" remembers its list per
     artist. KanjiApp's `savedLineUrl` links such a line to `https://music.apple.com/song/{id}`.
 - **S4, YouTube songs and the tools every song gets**:
-  - Detection: `sites/youtube/song.ts` `videoToSong` makes a song of the title and channel (`Artist「Song」`,
+  - Detection: `utils/videoSong.ts` (shared too) `videoToSong` makes a song of the title and channel (`Artist「Song」`,
     `Artist - Song` either way round, a Topic channel, or a bare title) and drops brackets that only describe the video;
     only music is taken (Music category, a music video type, a Topic channel, or a title written like a song's).
   - `songController.ts` (pure): within 16 s, a Japanese caption track made by people means the captions are the lyrics;

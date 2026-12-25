@@ -6,7 +6,7 @@ import type { SongStatus } from '../../lyrics/status';
 import type { SongInfo } from '../../lyrics/store';
 import type { ParsedLyrics } from '../../lyrics/types';
 import type { LrclibLyrics, SongQuery } from '../lrclib';
-import { artistOfChannel, videoToSong, type VideoInfo, type VideoSong } from './song';
+import { artistOfChannel, songReadings, videoToSong, type VideoInfo, type VideoSong } from './song';
 
 export interface YouTubeSongDeps {
   show(parsed: ParsedLyrics, song: SongInfo, isCurrent: () => boolean, offsetMs: number): void;
@@ -66,9 +66,7 @@ export function createYouTubeSongController(deps: YouTubeSongDeps) {
   }
 
   async function lookup(query: VideoSong, id: string): Promise<Found | null> {
-    const readings: SongQuery[] = [query];
-    if (query.alternative) readings.push({ ...query.alternative, durationMs: query.durationMs });
-    for (const q of readings) {
+    for (const q of songReadings(query)) {
       let found: LrclibLyrics | null = null;
       try {
         found = await deps.lrclib(q);

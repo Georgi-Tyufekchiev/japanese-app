@@ -137,7 +137,7 @@ Onigi Reader, the PC app (`reader/`; as built: docs/pc-reader.md; its sources: d
 
 ### 19. Songs (lyric reels)
 
-Songs (docs/songs.md 11): **the Songs tab** (the sixth bottom tab, `app/(tabs)/songs/`: Reels | Gap game | Library as top tabs, docs/songs.md 15; `/reels` and `/gaps` stay full-screen stack routes; the Library is `components/songs/SongsLibrary.tsx`, Add a song `app/(tabs)/songs/add.tsx`). Songs the learner adds (LRCLIB search, `services/lrclib.ts`, the app's only network call besides
+Songs (docs/songs.md 11): **the Songs tab** (the sixth bottom tab, `app/(tabs)/songs/`: Reels | Gap game | Library as top tabs, docs/songs.md 15; `/reels` and `/gaps` stay full-screen stack routes; the Library is `components/songs/SongsLibrary.tsx`, Add a song `app/(tabs)/songs/add.tsx`). Songs the learner adds (LRCLIB search, `services/lrclib.ts`, or a YouTube link, `services/youtubeVideo.ts`, docs/songs.md 17: which record fits a video is `utils/lrclibPick.ts` + `utils/videoSong.ts`, shared with the reader so both take the same lyrics; the app's only network calls besides
 what the learner opens) are broken down at import (`services/db/songImport.ts`) and played as **lyric reels**
 (`app/reels.tsx`, `components/songs/reels/`; logic in `utils/reelsFeed.ts`, `reelsPlay.ts`, `reelsView.ts`,
 `reelsSession.ts`; LRC parsing `utils/lrc.ts`, shared with the reader). Unsure timing (no stored offset and video and song 1.5 s or more apart, `timingUnsure`)

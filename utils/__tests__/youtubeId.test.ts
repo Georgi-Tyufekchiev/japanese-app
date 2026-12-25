@@ -1,4 +1,4 @@
-import { isYouTubeId, parseYouTubeId } from '../youtubeId';
+import { isYouTubeId, parseYouTubeId, youTubeLinkIn } from '../youtubeId';
 
 const ID = 'dQw4w9WgXcQ';
 
@@ -46,5 +46,15 @@ describe('isYouTubeId', () => {
     expect(isYouTubeId(`${ID}x`)).toBe(false);
     expect(isYouTubeId('abc"def<ghi')).toBe(false);
     expect(isYouTubeId(null)).toBe(false);
+  });
+});
+
+describe('youTubeLinkIn', () => {
+  it('finds the link among other words, and none in a song name', () => {
+    expect(youTubeLinkIn('Song https://youtu.be/dQw4w9WgXcQ?si=a now')).toBe('https://youtu.be/dQw4w9WgXcQ?si=a');
+    expect(youTubeLinkIn('music.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('music.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(youTubeLinkIn('https://www.youtube.com/@someone')).toBe('https://www.youtube.com/@someone');
+    // eleven letters are a song here, not a video id
+    for (const name of ['Blackbirdss', 'YOASOBI 夜に駆ける', 'youtube song', '']) expect(youTubeLinkIn(name)).toBeNull();
   });
 });

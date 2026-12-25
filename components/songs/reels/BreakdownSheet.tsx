@@ -4,7 +4,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, 
 
 import { Fonts, IconSize, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
 import type { Tag } from '@/utils/breakdownTags';
-import { lineBreakdown, type Bit, type BlockPart, type LineBlock } from '@/utils/lineBreakdown';
+import { lineBreakdown, phraseUnits, type Bit, type BlockPart, type LineBlock } from '@/utils/lineBreakdown';
 import { chainOf, MAX_LANES, type ChainCell } from '@/utils/lineChain';
 import type { SongPiece } from '@/utils/reelsFeed';
 
@@ -39,14 +39,18 @@ interface BreakdownSheetProps {
 function Phrase({ parts }: { parts: readonly BlockPart[] }) {
   return (
     <View style={styles.words}>
-      {parts.map((part, n) => (
-        <View key={n} style={styles.unit}>
-          <Text style={styles.reading} maxFontSizeMultiplier={1.2}>
-            {part.reading ?? ' '}
-          </Text>
-          <Text style={[styles.phrase, part.glue && styles.glue]} maxFontSizeMultiplier={1.2}>
-            {part.text}
-          </Text>
+      {phraseUnits(parts).map((unit, u) => (
+        <View key={u} style={[styles.words, styles.whole]}>
+          {unit.map((part, n) => (
+            <View key={n} style={styles.unit}>
+              <Text style={styles.reading} maxFontSizeMultiplier={1.2}>
+                {part.reading ?? ' '}
+              </Text>
+              <Text style={[styles.phrase, part.glue && styles.glue]} maxFontSizeMultiplier={1.2}>
+                {part.text}
+              </Text>
+            </View>
+          ))}
         </View>
       ))}
     </View>
@@ -270,6 +274,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'flex-end',
+  },
+  /** A word wider than the column still breaks, rather than run into the English. */
+  whole: {
+    maxWidth: '100%',
   },
   unit: {
     alignItems: 'center',

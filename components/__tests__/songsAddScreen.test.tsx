@@ -22,7 +22,9 @@ jest.mock('expo-router', () => ({
 jest.mock('@/services/lrclib', () => ({
   ...jest.requireActual('@/services/lrclib'),
   searchSongs: jest.fn(),
+  searchVideoSongs: jest.fn(),
 }));
+jest.mock('@/services/youtubeVideo', () => ({ ...jest.requireActual('@/services/youtubeVideo'), readYouTubeVideo: jest.fn() }));
 jest.mock('@/services/db/songImport', () => ({
   importSong: jest.fn(),
   SongImportError: class SongImportError extends Error {
@@ -32,7 +34,8 @@ jest.mock('@/services/db/songImport', () => ({
 jest.mock('@/services/db/songs', () => ({ getSong: jest.fn(), setSongVideo: jest.fn(), listSongs: jest.fn() }));
 jest.mock('@/services/songTranslation', () => ({ fetchTranslationForSong: jest.fn() }));
 
-const lrclib = jest.requireMock('@/services/lrclib') as { searchSongs: jest.Mock };
+const lrclib = jest.requireMock('@/services/lrclib') as { searchSongs: jest.Mock; searchVideoSongs: jest.Mock };
+const youtube = jest.requireMock('@/services/youtubeVideo') as { readYouTubeVideo: jest.Mock; VideoError: new (code: string) => Error };
 const imports = jest.requireMock('@/services/db/songImport') as { importSong: jest.Mock; SongImportError: new () => Error };
 const songs = jest.requireMock('@/services/db/songs') as { getSong: jest.Mock; setSongVideo: jest.Mock; listSongs: jest.Mock };
 const translation = jest.requireMock('@/services/songTranslation') as { fetchTranslationForSong: jest.Mock };
@@ -127,6 +130,8 @@ beforeEach(() => {
   mockParams = {};
   mockBack.mockClear();
   lrclib.searchSongs.mockReset();
+  lrclib.searchVideoSongs.mockReset();
+  youtube.readYouTubeVideo.mockReset();
   imports.importSong.mockReset();
   songs.getSong.mockReset();
   songs.setSongVideo.mockReset().mockResolvedValue(undefined);
@@ -140,7 +145,7 @@ describe('Add a song: search', () => {
   it('makes no network call until the learner searches', async () => {
     const root = await mount();
     expect(lrclib.searchSongs).not.toHaveBeenCalled();
-    expect(input(root, 'Search songs').props.placeholder).toBe('Artist and title');
+    expect(input(root, 'Search songs').props.placeholder).toBe('Song or YouTube link');
     expect(button(root, 'Search').props.accessibilityState).toEqual({ disabled: true });
   });
 
@@ -244,6 +249,77 @@ describe('Add a song: pick and video', () => {
     await press(root, 'Candy Pop, TWICE · 3:25, Synced');
     expect(texts(root)).toContain('No connection. Try again when you’re online.');
     expect(texts(root)).not.toContain('No lyrics for this song');
+  });
+});
+
+describe('Add a song: with a YouTube link', () => {
+  const BEST = 'Candy Pop, TWICE · 3:25, Best match, Synced';
+  async function linked(text = `Look https://youtu.be/${ID}?si=x`, found = { results: [result({}), result({ id: 11, title: 'Candy Pop (live)' })], bestId: 10 as number | null }) {
+    youtube.readYouTubeVideo.mockResolvedValue({ title: 'TWICE「Candy Pop」 Official Music Video', author: 'TWICE JAPAN', lengthSeconds: 205, category: '', musicVideoType: '' });
+    lrclib.searchVideoSongs.mockResolvedValue(found);
+    const root = await mount();
+    await type(root, 'Search songs', text);
+    await press(root, 'Search');
+    return root;
+  }
+
+  it('reads the video, looks its song up, and says which result it is', async () => {
+    const root = await linked();
+    expect(youtube.readYouTubeVideo).toHaveBeenCalledWith(ID);
+    expect(lrclib.searchVideoSongs).toHaveBeenCalledWith([{ artist: 'TWICE', title: 'Candy Pop', durationMs: 205_000 }]);
+    expect(lrclib.searchSongs).not.toHaveBeenCalled();
+    expect(texts(root).join('')).toContain('TWICE · Candy Pop\n2 results');
+    expect(texts(root).filter((t) => t === 'Best match')).toHaveLength(1);
+    expect(button(root, BEST)).toBeDefined();
+  });
+
+  it('a pick adds the song with the video and goes back: no Video step', async () => {
+    imports.importSong.mockResolvedValue(5);
+    songs.getSong.mockResolvedValue(song());
+    const root = await linked();
+    await press(root, BEST);
+    expect(imports.importSong).toHaveBeenCalledWith(10);
+    expect(songs.setSongVideo.mock.calls).toEqual([[5, ID]]);
+    expect(translation.fetchTranslationForSong).toHaveBeenCalledTimes(1);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('a song already added with another video asks first', async () => {
+    imports.importSong.mockResolvedValue(5);
+    songs.getSong.mockResolvedValue(song({ videoId: 'abcdefghijk' }));
+    const root = await linked();
+    await press(root, BEST);
+    expect(songs.setSongVideo).not.toHaveBeenCalled();
+    expect(input(root, 'YouTube link').props.value).toBe(`https://youtu.be/${ID}`);
+    await press(root, 'Save');
+    expect(songs.setSongVideo).toHaveBeenCalledWith(5, ID);
+  });
+
+  it('one line for each thing that can go wrong', async () => {
+    const none = await linked(undefined, { results: [], bestId: null });
+    expect(texts(none).join('')).toContain('TWICE · Candy Pop\nNo lyrics found. Try the artist and title.');
+    const channel = await linked('https://www.youtube.com/@someone');
+    expect(texts(channel)).toContain('This link has no video');
+    for (const [code, line] of [['not-found', 'Video not found. Check the link.'], ['timeout', 'YouTube took too long. Try again.'], ['offline', 'No connection. Try again when you’re online.']]) {
+      const root = await mount();
+      youtube.readYouTubeVideo.mockRejectedValue(new youtube.VideoError(code));
+      await type(root, 'Search songs', `youtube.com/watch?v=${ID}`);
+      await press(root, 'Search');
+      expect(texts(root)).toContain(line);
+    }
+  });
+
+  it('a later search without a link forgets the video', async () => {
+    imports.importSong.mockResolvedValue(5);
+    songs.getSong.mockResolvedValue(song());
+    const root = await linked();
+    lrclib.searchSongs.mockResolvedValue([result({})]);
+    await type(root, 'Search songs', 'candy pop');
+    await press(root, 'Search');
+    expect(texts(root)).not.toContain('Best match');
+    await press(root, 'Candy Pop, TWICE · 3:25, Synced');
+    expect(songs.setSongVideo).not.toHaveBeenCalled();
+    expect(input(root, 'YouTube link').props.value).toBe('');
   });
 });
 

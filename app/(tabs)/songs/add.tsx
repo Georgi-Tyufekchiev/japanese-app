@@ -13,12 +13,25 @@ import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { importSong, SongImportError } from '@/services/db/songImport';
 import { getSong, listSongs, setSongVideo, type Song } from '@/services/db/songs';
-import { LrclibError, searchSongs, type SongSearchResult } from '@/services/lrclib';
+import { LrclibError, searchSongs, searchVideoSongs, type SongSearchResult, type VideoSongs } from '@/services/lrclib';
 import { fetchTranslationSpaced } from '@/services/songBatch';
+import { readYouTubeVideo, VideoError } from '@/services/youtubeVideo';
+import { songReadings, videoToSong } from '@/utils/videoSong';
+import { parseYouTubeId, youTubeLinkIn } from '@/utils/youtubeId';
 
 /** One line for a failed search or import: the cause, and what to do next. */
 function songErrorMessage(error: unknown): string {
   if (error instanceof SongImportError) return 'No lyrics for this song';
+  if (error instanceof VideoError) {
+    switch (error.code) {
+      case 'offline':
+        return 'No connection. Try again when you’re online.';
+      case 'timeout':
+        return 'YouTube took too long. Try again.';
+      case 'not-found':
+        return 'Video not found. Check the link.';
+    }
+  }
   if (error instanceof LrclibError) {
     switch (error.code) {
       case 'offline':
@@ -43,9 +56,24 @@ function formatLength(seconds: number): string | null {
 
 type Step = 'search' | 'video' | 'list';
 
+/** What a search gave. With a YouTube link: the video, the song it was read as, and the result that is it. */
+interface Found {
+  results: SongSearchResult[];
+  bestId: number | null;
+  video: { id: string; name: string } | null;
+}
+
+/** The songs of a YouTube link (docs/songs.md 17). A learner who gives a link says it is a song, whatever its category. */
+async function searchLink(videoId: string): Promise<Found> {
+  const info = await readYouTubeVideo(videoId);
+  const song = videoToSong({ ...info, category: 'Music' });
+  const found: VideoSongs = song ? await searchVideoSongs(songReadings(song)) : { results: [], bestId: null };
+  return { ...found, video: { id: videoId, name: song ? [song.artist, song.title].filter(Boolean).join(' · ') : info.title } };
+}
+
 /**
  * Add a song (docs/songs.md 11.1): search LRCLIB, pick a result (its lyrics are fetched and broken down), then give
- * the video link or none. With a `songId` it is only the Video step, for a song already added (Songs → Video link).
+ * the video link or none. A search with a YouTube link has the video already, so a pick is all it takes. With a `songId` it is only the Video step, for a song already added (Songs → Video link).
  * The network is touched only when the learner searches or picks (a picked song's translation is tried once in the
  * background; a miss is silent). "Paste a list" adds several songs (docs/songs.md 14).
  */
@@ -58,7 +86,7 @@ export default function AddSongScreen() {
   const [step, setStep] = useState<Step>(paramId ? 'video' : 'search');
   const [song, setSong] = useState<Song | null>(null);
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SongSearchResult[] | null>(null);
+  const [results, setResults] = useState<Found | null>(null);
   const [searching, setSearching] = useState(false);
   // the LRCLIB ids of the songs already added, to say so on their results
   const [have, setHave] = useState<ReadonlySet<number>>(new Set());
@@ -89,6 +117,13 @@ export default function AddSongScreen() {
     const q = query.trim();
     if (!q) return;
     Keyboard.dismiss();
+    const link = youTubeLinkIn(q);
+    const videoId = link ? parseYouTubeId(link) : null;
+    if (link && !videoId) {
+      setResults(null);
+      setError('This link has no video');
+      return;
+    }
     const id = ++request.current;
     setSearching(true);
     setError(null);
@@ -96,12 +131,13 @@ export default function AddSongScreen() {
       .then(listSongs)
       .then((rows) => new Set(rows.map((r) => r.lrclibId)))
       .catch(() => new Set<number>());
-    Promise.all([searchSongs(q), added])
+    const songs = videoId ? searchLink(videoId) : searchSongs(q).then((list): Found => ({ results: list, bestId: null, video: null }));
+    Promise.all([songs, added])
       .then(([found, mine]) => {
         if (id !== request.current) return;
         setHave(mine);
         // A song with no lyrics at all can't play; the rest is as LRCLIB gave it, synced first.
-        setResults(found.filter((r) => !r.instrumental));
+        setResults({ ...found, results: found.results.filter((r) => !r.instrumental) });
       })
       .catch((e: unknown) => {
         if (id !== request.current) return;
@@ -116,18 +152,27 @@ export default function AddSongScreen() {
   const pick = (result: SongSearchResult) => {
     if (busyId !== null) return;
     const id = ++request.current;
+    const video = results?.video?.id ?? null;
     setBusyId(result.id);
     setError(null);
     importSong(result.id)
       .then((songId) => getSong(songId))
-      .then((row) => {
+      .then(async (row) => {
         if (id !== request.current) return;
         if (!row) throw new Error('Song not found');
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        setSong(row);
-        setStep('video');
         // A translation, once, in the background: a miss is silent (the song's row just has no EN).
         void fetchTranslationSpaced(row.id).catch(() => undefined);
+        // The link's video goes with the song. One added before with another video keeps it until the learner saves this one.
+        const taken = video !== null && (row.videoId === null || row.videoId === video);
+        if (taken && row.videoId === null) await setSongVideo(row.id, video);
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        if (id !== request.current) return;
+        if (taken) {
+          router.back();
+          return;
+        }
+        setSong(row);
+        setStep('video');
       })
       .catch((e: unknown) => {
         if (id === request.current) setError(songErrorMessage(e));
@@ -162,7 +207,7 @@ export default function AddSongScreen() {
         ) : error ? null : (
           <ActivityIndicator color={colors.indigo} accessibilityLabel="Loading" />
         )}
-        {song ? <VideoLinkForm initialVideoId={song.videoId} onSave={saveVideo} busy={saving} /> : null}
+        {song ? <VideoLinkForm initialVideoId={results?.video?.id ?? song.videoId} onSave={saveVideo} busy={saving} /> : null}
         {error ? (
           <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.amberText }]}>
             {error}
@@ -180,13 +225,14 @@ export default function AddSongScreen() {
     );
   }
 
+  const count = results?.results.length ?? 0;
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.searchRow}>
         <SearchField
           value={query}
           onChangeText={setQuery}
-          placeholder="Artist and title"
+          placeholder="Song or YouTube link"
           label="Search songs"
           onSubmit={search}
           style={styles.field}
@@ -194,7 +240,7 @@ export default function AddSongScreen() {
         <FilledButton label="Search" size="small" disabled={searching || query.trim() === ''} onPress={search} style={styles.searchButton} />
       </View>
       <FlatList
-        data={searching ? [] : (results ?? [])}
+        data={searching ? [] : (results?.results ?? [])}
         keyExtractor={(result) => String(result.id)}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -214,13 +260,14 @@ export default function AddSongScreen() {
               </View>
             ) : results !== null ? (
               <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.textSecondary }]}>
-                {results.length === 0 ? 'Nothing found' : `${results.length} ${results.length === 1 ? 'result' : 'results'}`}
+                {results.video ? `${results.video.name}\n` : ''}
+                {count === 0 ? (results.video ? 'No lyrics found. Try the artist and title.' : 'Nothing found') : `${count} ${count === 1 ? 'result' : 'results'}`}
               </Text>
             ) : null}
           </View>
         }
         renderItem={({ item }) => (
-          <ResultRow result={item} added={have.has(item.id)} busy={busyId === item.id} disabled={busyId !== null} onPress={() => pick(item)} />
+          <ResultRow result={item} best={item.id === results?.bestId} added={have.has(item.id)} busy={busyId === item.id} disabled={busyId !== null} onPress={() => pick(item)} />
         )}
       />
     </View>
@@ -230,12 +277,15 @@ export default function AddSongScreen() {
 /** A found song with what tells versions apart: artist, album, length, whether it is timed and whether it is added. */
 function ResultRow({
   result,
+  best,
   added,
   busy,
   disabled,
   onPress,
 }: {
   result: SongSearchResult;
+  /** The one with the video's title and length. */
+  best: boolean;
   added: boolean;
   busy: boolean;
   disabled: boolean;
@@ -252,7 +302,7 @@ function ResultRow({
       onPress={busy ? undefined : onPress}
       disabled={disabled && !busy}
       chevron={false}
-      accessibilityLabel={[result.title, detail, busy ? 'Adding' : timing, added ? 'Added' : null].filter(Boolean).join(', ')}
+      accessibilityLabel={[result.title, detail, best ? 'Best match' : null, busy ? 'Adding' : timing, added ? 'Added' : null].filter(Boolean).join(', ')}
       trailing={
         busy ? (
           <View style={styles.busy}>
@@ -261,6 +311,7 @@ function ResultRow({
           </View>
         ) : (
           <View style={styles.facts}>
+            {best ? <Text style={[styles.fact, styles.best, { color: colors.text }]}>Best match</Text> : null}
             <Text style={[styles.fact, { color: colors.textSecondary }]}>{timing}</Text>
             {added ? <Text style={[styles.fact, { color: colors.sageText }]}>Added</Text> : null}
           </View>
@@ -325,5 +376,8 @@ const styles = StyleSheet.create({
   },
   fact: {
     ...TextStyles.meta,
+  },
+  best: {
+    fontWeight: '600',
   },
 });

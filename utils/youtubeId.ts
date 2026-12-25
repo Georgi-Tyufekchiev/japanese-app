@@ -8,6 +8,11 @@ export function isYouTubeId(value: unknown): value is string {
 const URL_RE =
   /^(?:https?:\/\/)?((?:[a-z0-9-]+\.)*(?:youtube\.com|youtu\.be|youtube-nocookie\.com))(\/[^?#]*)?(?:\?([^#]*))?/i;
 
+/** The YouTube link in what the learner typed or pasted (the share sheet may put words around it), or null. */
+export function youTubeLinkIn(text: string): string | null {
+  return /(?:https?:\/\/)?(?:[a-z0-9-]+\.)*(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:\/[^\s<>"]*)?/i.exec(text)?.[0] ?? null;
+}
+
 /**
  * The video id in a pasted YouTube link (watch, youtu.be, shorts, live, embed, music.youtube, nocookie) or a bare
  * 11-character id. Anything else is null. Ported from `prototypes/songs/player.js`.

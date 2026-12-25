@@ -1,4 +1,6 @@
-import { getSongLyrics, LrclibError, parseSearchResults, parseSongLyrics, searchSongs } from '../lrclib';
+import { lookupLyrics } from '@/utils/lrclibPick';
+
+import { getSongLyrics, LrclibError, parseSearchResults, parseSongLyrics, searchSongs, searchVideoSongs } from '../lrclib';
 
 const entry = (over: Record<string, unknown>) => ({
   id: 1,
@@ -84,5 +86,49 @@ describe('LRCLIB calls', () => {
         init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
       })) as unknown as typeof fetch;
     expect(await code(searchSongs('x', { fetchFn: hang, timeoutMs: 20 }))).toBe('timeout');
+  });
+});
+
+describe('searchVideoSongs', () => {
+  const LRC = '[00:01.00]a';
+  const reading = { artist: 'Test Band', title: 'Blue Moon Road', durationMs: 201_000 };
+  /** Answers per search: the exact one (`track_name`), then the free one (`q`). */
+  const net = (exact: unknown, free: unknown) => {
+    const calls: string[] = [];
+    const fetchFn = (async (url: string) => {
+      calls.push(url);
+      return { status: 200, ok: true, json: async () => (url.includes('track_name') ? exact : free) };
+    }) as unknown as typeof fetch;
+    return { calls, fetchFn };
+  };
+  const versions = [
+    entry({ id: 1, duration: 260, syncedLyrics: LRC }),
+    entry({ id: 2, duration: 198, syncedLyrics: LRC }),
+    entry({ id: 3, duration: 201, syncedLyrics: null }),
+    entry({ id: 4, duration: 202, syncedLyrics: LRC }),
+    entry({ id: 5, duration: 201, syncedLyrics: LRC, instrumental: true }),
+  ];
+
+  it('puts the one Onigi Reader takes for the same video first, then the nearest in length', async () => {
+    const { calls, fetchFn } = net(versions, []);
+    const { results, bestId } = await searchVideoSongs([reading], { fetchFn });
+    const reader = await lookupLyrics(reading, async () => versions);
+    expect(bestId).toBe(4);
+    expect(bestId).toBe(reader?.id);
+    expect(results.map((r) => r.id)).toEqual([4, 2, 1, 3]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('goes on to the free search and the other reading; with no version of that length, nothing is the best', async () => {
+    const { calls, fetchFn } = net([], [versions[0]]);
+    const other = { ...reading, artist: 'Blue Moon Road', title: 'Test Band' };
+    expect(await searchVideoSongs([reading, other], { fetchFn })).toMatchObject({ results: [{ id: 1 }], bestId: null });
+    expect(calls).toHaveLength(4);
+  });
+
+  it('an unknown length takes a timed one; no network is an error, not "nothing found"', async () => {
+    expect((await searchVideoSongs([{ ...reading, durationMs: 0 }], { fetchFn: net(versions, []).fetchFn })).bestId).toBe(1);
+    const offline = (async () => Promise.reject(new TypeError('Network request failed'))) as unknown as typeof fetch;
+    expect(await code(searchVideoSongs([reading], { fetchFn: offline }))).toBe('offline');
   });
 });

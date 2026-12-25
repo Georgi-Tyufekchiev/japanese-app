@@ -259,9 +259,17 @@ Do not treat unreviewed labels as gold. Resolve disagreements using source evide
 
 The PC queue can proceed independently of grading fixes. D and E can use synthetic packages while C is verified. Keep separate switches for generated hints and grading protection. Disabling AI must preserve independent safeguards.
 
+**What the learner wants from E (25 December 2026).** "I like a song, I add it in the phone, I have an option to click to connect to the PC, the PC translates if no other is available, it translates and sends it to the phone, with a status tracker to know when it's ready, and on the PC when the translation is ready it stops the model to not eat my RAM." So E starts on the phone, not on the PC:
+
+1. In a song's Translation sheet, **Translate on the PC**, offered when the song has no human translation. The tap is the consent to run the model: the one exception to "start only by click on the PC" (`noAutoStart.test.ts`).
+2. The phone keeps the request (device-local) and offers it when the reader connects; the reader already looks for the phone every minute (`reader/entrypoints/background.ts`). The request is the LRCLIB number and the song's key, no lyrics: the PC fetches them itself and stops if the key differs.
+3. The PC runs Batch C's job as it is: one song at a time, resumable, the model unloaded at the end and on a stop or failure. Several requests wait in line, and the model is freed after the last.
+4. The phone shows where it is: Waiting for the PC, Translating 12 / 56, Ready, or why not (the PC is off, Ollama is closed, other lyrics), with Cancel. iOS stops an app in the background, so the PC goes on alone and the English arrives the next time KanjiApp is open.
+5. What arrives goes through `readHintFile` and `importSongHints` like a file. The file stays as the way without Wi-Fi.
+
 **Claude handoff**
 
-C and D are built. E (Wi-Fi) waits for the learner's check of D on the phone. The original A and B instruction follows for reference.
+C and D are built. D was tried on the phone (25 December 2026): a song added, its file opened, ✦ and the credit shown, a human translation found later shown instead. E is next, at the learner's word. The original A and B instruction follows for reference.
 
 > Start from the latest main. Read sections 1, 2, 7 and 8. Implement A then B in small independently tested changes. Use the supplied audit test as a reproducer. Fix the grading path before any model integration. Never label an item safe from model confidence, do not teach an ambiguous alternative as wrong, and report how much practice remains. Preserve source evidence, temporary failures, learning history and device-local data. Keep the PC experiment outside the production path until the gates are met.
 

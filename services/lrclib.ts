@@ -1,3 +1,5 @@
+import { pickResult, searchUrls, type SongQuery } from '@/utils/lrclibPick';
+
 /**
  * LRCLIB (https://lrclib.net/api): search a song and fetch its lyrics (docs/songs.md 11.3). The app's first network
  * call, made only on the learner's own request. Sends a generic client name and nothing about the learner. The
@@ -125,6 +127,34 @@ export async function searchSongs(query: string, options: LrclibOptions = {}): P
   const q = query.trim();
   if (!q) return [];
   return parseSearchResults(await getJson(`${BASE_URL}/search?q=${encodeURIComponent(q)}`, options), q);
+}
+
+/** A video's songs: what was found, and which of them is the one Onigi Reader would take for the same video. */
+export interface VideoSongs {
+  results: SongSearchResult[];
+  bestId: number | null;
+}
+
+/**
+ * The songs a video may be, from its readings (`songReadings`): the searches Onigi Reader makes, in its order, until one has
+ * the song in the video's length. That one comes first; the others are there to choose from, the nearest in length first.
+ */
+export async function searchVideoSongs(readings: readonly SongQuery[], options: LrclibOptions = {}): Promise<VideoSongs> {
+  const found = new Map<number, SongSearchResult>();
+  let bestId: number | null = null;
+  search: for (const reading of readings) {
+    for (const url of searchUrls(reading)) {
+      const json = await getJson(url, options);
+      for (const r of parseSearchResults(json, reading.title)) if (!r.instrumental) found.set(r.id, r);
+      bestId = pickResult(json, reading)?.id ?? null;
+      if (bestId !== null) break search;
+    }
+  }
+  const sec = (readings[0]?.durationMs ?? 0) / 1000;
+  const rank = (r: SongSearchResult) => (r.id === bestId ? 0 : r.hasSynced ? 1 : 2);
+  const far = (r: SongSearchResult) => (sec > 0 && r.durationSec > 0 ? Math.abs(r.durationSec - sec) : sec > 0 ? Infinity : 0);
+  const results = [...found.values()].sort((a, b) => rank(a) - rank(b) || (far(a) === far(b) ? 0 : far(a) - far(b)));
+  return { results, bestId };
 }
 
 export async function getSongLyrics(id: number, options: LrclibOptions = {}): Promise<SongLyrics> {

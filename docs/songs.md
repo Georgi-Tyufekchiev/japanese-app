@@ -239,6 +239,7 @@ where this section and the prototype disagree, this section wins. C comes after 
 
 ### 11.1 What the learner gets
 
+- (Add a song also takes a YouTube link since 25 Dec 2026: section 17.)
 - **Songs** (since 21 Dec 2026 the **Songs tab**, section 15; first built as `app/(tabs)/words/songs/index.tsx`, a row on the Words tab): the songs added, each with the video's
   thumbnail, title, artist and "N new words". One filled button, **Mix all songs** (section 15); a song's row plays
   that song only. **Add a song**: search "artist title" on LRCLIB → results (synced first, with length) → pick →
@@ -897,3 +898,17 @@ writes a small file; on the phone **Open a PC file**, in the song's Translation 
   lines stay stored.
 - **Not as in the plan** (`local-japanese-quality.md` 6): no earlier version is kept (the older file can be opened again); a dictionary rebuild
   refuses nothing, as English does not depend on it; a file that vetoes questions is refused as newer, since no reader makes one yet.
+
+## 17. Add a song by its YouTube link (25 Dec 2026)
+
+The learner, looking for one YOASOBI song among 20 results: "it was a big pain to find the exact". The search field of **Add a song**
+also takes a YouTube link (words around it are fine).
+
+- **The same choice as the PC.** `utils/videoSong.ts` (which song a video is) and `utils/lrclibPick.ts` (which LRCLIB record it is: the
+  title, timed, within 2 s of the video) moved out of the reader and are used by both. So the phone has the lyrics the PC has, and a PC
+  file (16) made from that video fits.
+- `services/youtubeVideo.ts` asks for the video's page, once, on Search: title, channel, length. Without them (a consent page)
+  YouTube's oEmbed gives the title and channel; the length is then unknown and the first timed record is taken.
+- The record that fits is first and says **Best match**; the others follow, nearest in length first. With none in that length there is no
+  mark. A pick adds the song with that video and goes back: no Video step, unless the song was there with another video.
+- Eleven letters alone are a song's name here, never a video id.

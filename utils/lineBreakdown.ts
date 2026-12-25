@@ -33,6 +33,21 @@ export interface LineBlock {
   to: number | null;
 }
 
+/**
+ * The parts by word, each with the particle or ending on it: a phrase too wide for its column breaks between them, never
+ * inside 喜び or before を. A part with a reading starts a word, and so does what follows a particle; kana after a kanji is
+ * the rest of the word.
+ */
+export function phraseUnits(parts: readonly BlockPart[]): BlockPart[][] {
+  const units: BlockPart[][] = [];
+  parts.forEach((part, n) => {
+    const before = parts[n - 1];
+    if (!before || (!part.glue && (part.reading || !before.reading || before.glue))) units.push([part]);
+    else units[units.length - 1].push(part);
+  });
+  return units;
+}
+
 /** Dictionary words that work as an ending of what stands before them. */
 const ENDINGS = new Set(['mitai', 'rashii', 'you-da', 'hazu', 'tsumori', 'mama', 'sou-looks', 'sou-hearsay', 'bakari', 'no-you-ni', 'you-ni', 'te-hoshii', 'kamoshirenai']);
 const ENDING_WORDS = /^(?:みたい|らし|の?よう|はず|つもり|まま|そう|ばかり|ほし|欲し|かも)/;
