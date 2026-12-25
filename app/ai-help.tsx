@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { Check } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -11,12 +12,12 @@ import { OptionSheet } from '@/components/OptionSheet';
 import { ReviewSheet } from '@/components/review/ReviewSheet';
 import { Section } from '@/components/Section';
 import { TextField } from '@/components/TextField';
-import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
+import { IconSize, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { LIMIT_CHOICES, loadExplain, removeAiKey, saveAiKey, setAiSettings, useExplain } from '@/services/explain';
 import type { ProviderId } from '@/utils/explain';
 import { centsText, usdUp, usualCostUsd } from '@/utils/explainCost';
-import { MODELS, modelFor, type AiModel, type AiUse } from '@/utils/explainModels';
+import { EFFORTS, MODELS, modelFor, type AiModel, type AiUse, type Effort } from '@/utils/explainModels';
 
 const SERVICES: readonly { id: ProviderId; name: string; keyUrl: string }[] = [
   { id: 'openai', name: 'ChatGPT', keyUrl: 'https://platform.openai.com/api-keys' },
@@ -29,6 +30,8 @@ const USES: readonly { use: AiUse; title: string }[] = [
   { use: 'again', title: 'Ask again' },
   { use: 'songs', title: 'Prepare songs' },
 ];
+
+const EFFORT_NAMES: Record<Effort, string> = { low: 'Low', medium: 'Medium', high: 'High' };
 
 const money = (usd: number): string => `$${usd.toFixed(2)}`;
 const save = (task: Promise<unknown>) => void task.catch(() => Alert.alert('Could not save'));
@@ -56,7 +59,6 @@ export default function AiHelpScreen() {
   const prepared = [...queue.values()].filter((s) => s.state === 'done').length;
   const today = Object.values(usage.today).reduce((sum, n) => sum + n, 0);
   const noStore = loaded && !storeOk;
-  const costOf = (model: AiModel, use: AiUse): string => `about ${centsText(usualCostUsd(model, use))} a ${use === 'songs' ? 'song' : 'line'}`;
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -90,11 +92,11 @@ export default function AiHelpScreen() {
       {modelFor(settings.models, 'line', keys) ? (
         <Section
           title="Models"
-          action={<InfoButton title="Models" text={['Explain gives a fast answer. Ask again is for a difficult line: it thinks longer and costs more.', 'With a key for one service only, that service does all three.']} />}
+          action={<InfoButton title="Models" text={['Explain is the first answer. Ask again is for a difficult line.', 'With more effort a model thinks longer and costs more.', 'With a key for one service only, that service does all three.']} />}
         >
           <View>
             {USES.map(({ use, title }, n) => (
-              <ListRow key={use} title={title} value={modelFor(settings.models, use, keys)?.name} onPress={() => setChoice({ use, open: true })} last={n === USES.length - 1} />
+              <ListRow key={use} title={title} value={`${modelFor(settings.models, use, keys)?.name} · ${EFFORT_NAMES[settings.efforts[use]]}`} onPress={() => setChoice({ use, open: true })} last={n === USES.length - 1} />
             ))}
           </View>
         </Section>
@@ -106,7 +108,7 @@ export default function AiHelpScreen() {
           <InfoButton
             title="Limit"
             text={[
-              'The app counts the highest possible cost before each request and refuses one that could pass the limit. The limit is at most $5.',
+              'The app counts the highest possible cost before each request and refuses one that could pass the limit. The limit is at most $20.',
               'It counts a little high.',
               'At the service, also use a prepaid balance with automatic top-up off: the app can’t see other use of the key. VAT is extra.',
             ]}
@@ -132,16 +134,53 @@ export default function AiHelpScreen() {
         onSelect={(usd) => save(setAiSettings({ monthlyLimitUsd: usd }))}
         onClose={() => setLimitOpen(false)}
       />
-      <OptionSheet<string>
-        visible={choice.open}
-        title={USES.find(({ use }) => use === choice.use)!.title}
-        options={MODELS.filter((m) => keys[m.provider]).map((m) => ({ value: m.id, label: m.name, detail: costOf(m, choice.use) }))}
-        selected={modelFor(settings.models, choice.use, keys)?.id ?? ''}
-        onSelect={(id) => save(setAiSettings({ models: { [choice.use]: id } }))}
-        onClose={() => setChoice({ ...choice, open: false })}
-      />
+      <UseSheet use={choice.use} visible={choice.open} onClose={() => setChoice({ ...choice, open: false })} />
       {sheet ? <ServiceSheet service={sheet.service} visible={sheet.open} onClose={() => setSheet({ ...sheet, open: false })} /> : null}
     </ScrollView>
+  );
+}
+
+function UseSheet({ use, visible, onClose }: { use: AiUse; visible: boolean; onClose: () => void }) {
+  const { settings, keys } = useExplain();
+  const effort = settings.efforts[use];
+  const asked = modelFor(settings.models, use, keys);
+  const costOf = (model: AiModel): string => `about ${centsText(usualCostUsd(model, use, effort))} a ${use === 'songs' ? 'song' : 'line'}`;
+  return (
+    <ReviewSheet visible={visible} title={USES.find((u) => u.use === use)!.title} onClose={onClose}>
+      <Section title="Model">
+        <View accessibilityRole="radiogroup">
+          {MODELS.filter((m) => keys[m.provider]).map((model, n, all) => (
+            <Choice key={model.id} title={model.name} detail={costOf(model)} chosen={model === asked} onPress={() => save(setAiSettings({ models: { [use]: model.id } }))} last={n === all.length - 1} />
+          ))}
+        </View>
+      </Section>
+      <Section title="Effort">
+        <View accessibilityRole="radiogroup">
+          {EFFORTS.map((e, n) => (
+            <Choice key={e} title={EFFORT_NAMES[e]} chosen={e === effort} onPress={() => save(setAiSettings({ efforts: { [use]: e } }))} last={n === EFFORTS.length - 1} />
+          ))}
+        </View>
+      </Section>
+    </ReviewSheet>
+  );
+}
+
+function Choice({ title, detail, chosen, onPress, last }: { title: string; detail?: string; chosen: boolean; onPress: () => void; last: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <ListRow
+      title={title}
+      detail={detail}
+      accessibilityRole="radio"
+      checked={chosen}
+      chevron={false}
+      trailing={chosen ? <Check color={colors.indigo} size={IconSize.md} /> : null}
+      onPress={() => {
+        void Haptics.selectionAsync();
+        onPress();
+      }}
+      last={last}
+    />
   );
 }
 

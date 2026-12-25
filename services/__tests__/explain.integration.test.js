@@ -215,6 +215,17 @@ describeIfBuilt('explanations', () => {
       expect(posts().map((p) => JSON.stringify(p.headers).includes(KEY))).toEqual([false, true]);
     });
 
+    it('asks with the effort chosen, and counts the longer answer it may give', async () => {
+      await useClaude();
+      addSong(1, range(1, 3));
+      const before = (await service.prepareEstimate([1])).worstUsd;
+      await service.setAiSettings({ efforts: { line: 'high', songs: 'high' } });
+      expect((await service.prepareEstimate([1])).worstUsd).toBeGreaterThan(before * 1.5);
+      expect(await service.explainLine(line(1), 'Invented')).toBeNull();
+      const body = JSON.parse(posts()[0].body);
+      expect([body.output_config.effort, body.max_tokens]).toEqual(['high', 8000]);
+    });
+
     it('asks the strong model for a line and the light one for songs', async () => {
       await useClaude();
       addSong(1, range(1, 3));
@@ -313,7 +324,7 @@ describeIfBuilt('explanations', () => {
     it('keeps the reservation after a timeout', async () => {
       answer = (_url, request) => new Promise((_resolve, reject) => request.signal.addEventListener('abort', () => reject(new Error('aborted'))));
       const asked = service.explainLine(line(1), null);
-      await pass(60_000);
+      await pass(75_000);
       expect(await asked).toBe('timeout');
       expect((await ledger())[0].used).toBeNull();
       expect(posts()).toHaveLength(1);

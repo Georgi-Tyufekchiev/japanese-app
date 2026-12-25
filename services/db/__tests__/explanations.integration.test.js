@@ -33,14 +33,16 @@ describeIfBuilt('explanations and their ledger', () => {
     mockDb = createNodeDatabase();
   });
 
-  it('starts at 1 dollar, counting money', async () => {
+  it('starts at 20 dollars, counting money', async () => {
     expect(await store.getAiSettings()).toEqual({
       models: { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' },
-      monthlyLimitUsd: 1,
+      efforts: { line: 'low', again: 'medium', songs: 'medium' },
+      monthlyLimitUsd: 20,
     });
   });
 
   it('lets only one of two requests at once through near the limit', async () => {
+    await store.setAiSettings({ monthlyLimitUsd: 1 });
     expect((await store.reserve(opus, 0.9, NOW)).ok).toBe(true);
     const both = await Promise.all([store.reserve(opus, 0.08, NOW), store.reserve(opus, 0.08, NOW)]);
     expect(both.map((r) => r.ok).sort()).toEqual([false, true]);
@@ -54,13 +56,13 @@ describeIfBuilt('explanations and their ledger', () => {
   });
 
   it.each([
-    ['{"monthlyLimitUsd":1000}', 5],
-    ['{"monthlyLimitUsd":-1}', 1],
-    ['{"monthlyLimitUsd":"x"}', 1],
-    ['{"monthlyLimitUsd":null}', 1],
-    ['{"monthlyLimitUsd":1e999}', 5],
-    ['not json', 1],
-    ['null', 1],
+    ['{"monthlyLimitUsd":1000}', 20],
+    ['{"monthlyLimitUsd":-1}', 20],
+    ['{"monthlyLimitUsd":"x"}', 20],
+    ['{"monthlyLimitUsd":null}', 20],
+    ['{"monthlyLimitUsd":1e999}', 20],
+    ['not json', 20],
+    ['null', 20],
   ])('reads a stored limit %s as %d, never more', async (raw, limit) => {
     await putSettings(raw);
     expect((await store.getAiSettings()).monthlyLimitUsd).toBe(limit);
@@ -68,12 +70,13 @@ describeIfBuilt('explanations and their ledger', () => {
     expect((await store.reserve(opus, 0.001, NOW)).ok).toBe(false);
   });
 
-  it('cannot be given a limit over 5', async () => {
-    expect((await store.setAiSettings({ monthlyLimitUsd: 500 })).monthlyLimitUsd).toBe(5);
-    expect((await store.setAiSettings({ monthlyLimitUsd: NaN })).monthlyLimitUsd).toBe(1);
+  it('cannot be given a limit over 20', async () => {
+    expect((await store.setAiSettings({ monthlyLimitUsd: 500 })).monthlyLimitUsd).toBe(20);
+    expect((await store.setAiSettings({ monthlyLimitUsd: NaN })).monthlyLimitUsd).toBe(20);
   });
 
   it('counts the reservation until it is settled, then what was used, once', async () => {
+    await store.setAiSettings({ monthlyLimitUsd: 1 });
     const first = await store.reserve(opus, 0.6, NOW);
     expect(await month()).toBeCloseTo(0.6, 10);
     expect((await store.reserve(opus, 0.6, NOW)).ok).toBe(false);
@@ -87,6 +90,7 @@ describeIfBuilt('explanations and their ledger', () => {
   });
 
   it('keeps the real cost when it is more than was reserved', async () => {
+    await store.setAiSettings({ monthlyLimitUsd: 1 });
     const first = await store.reserve(opus, 0.1, NOW);
     await store.settle(first.id, 2);
     expect(await month()).toBe(2);
@@ -94,6 +98,7 @@ describeIfBuilt('explanations and their ledger', () => {
   });
 
   it('a new month and day start again; a clock moved back does not', async () => {
+    await store.setAiSettings({ monthlyLimitUsd: 1 });
     await store.reserve(opus, 1, at(11, 30, 23));
     expect((await store.reserve(opus, 0.5, at(11, 30, 23))).ok).toBe(false);
     expect((await store.reserve(opus, 0.9, at(12, 1, 0))).ok).toBe(true);
@@ -123,6 +128,8 @@ describeIfBuilt('explanations and their ledger', () => {
 
   it('keeps a model it knows, and only those', async () => {
     expect((await store.setAiSettings({ models: { songs: 'claude-haiku-5-5' } })).models).toEqual({ line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'claude-haiku-5-5' });
+    expect((await store.setAiSettings({ efforts: { line: 'high' } })).efforts).toEqual({ line: 'high', again: 'medium', songs: 'medium' });
+    expect((await store.setAiSettings({ efforts: { line: 'max' } })).efforts.line).toBe('low');
     await putSettings('{"models":{"line":"invented-model","again":3},"provider":"gemini","geminiFree":true}');
     expect(await store.getAiSettings()).toEqual(store.DEFAULT_SETTINGS);
   });

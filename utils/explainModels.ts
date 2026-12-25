@@ -28,9 +28,10 @@ export type AiUse = 'line' | 'again' | 'songs';
 /** The learner's choice (25 Dec 2026): GPT Sol, fast, and Claude Opus for the difficult ones. Songs are many lines, so a light one. */
 export const DEFAULT_MODELS: Record<AiUse, string> = { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' };
 
-export type Effort = 'low' | 'medium';
-/** Low is the least GPT Sol takes: it refuses `none`. */
-export const EFFORT: Record<AiUse, Effort> = { line: 'low', again: 'medium', songs: 'medium' };
+export const EFFORTS = ['low', 'medium', 'high'] as const;
+/** Every model here takes these three. GPT Sol refuses `none`. */
+export type Effort = (typeof EFFORTS)[number];
+export const DEFAULT_EFFORTS: Record<AiUse, Effort> = { line: 'low', again: 'medium', songs: 'medium' };
 
 /** The model chosen for the use; without a key for its service, the one as strong from the other. Null: no key at all. */
 export function modelFor(models: Record<AiUse, string>, use: AiUse, keys: Partial<Record<ProviderId, boolean>>): AiModel | null {
@@ -40,7 +41,7 @@ export function modelFor(models: Record<AiUse, string>, use: AiUse, keys: Partia
 }
 
 /** Room for six points a line and the thinking: an answer cut short is paid for and lost. */
-export const maxOutput = (lines: number): number => Math.min(3400 + 600 * lines, 12000);
+export const maxOutput = (lines: number, effort: Effort): number => Math.min(3400 + 600 * lines, 12000) * (effort === 'high' ? 2 : 1);
 
 /** Cache writes cost more than plain input, regional endpoints more than the list price: counted high on purpose. */
 const INPUT_FACTOR = 1.25;

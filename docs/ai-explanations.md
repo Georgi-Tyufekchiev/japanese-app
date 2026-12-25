@@ -42,7 +42,7 @@ kept (it was paid for) but isn't marked Explained.
 The lines around a line come from its song in the library (`withContext` for a tap, a saved line and the Ask links; `songWork` for songs). They are
 only for the AI to understand it: a point must be in the line itself. A line saved from a show has none.
 
-**Who is asked** (`modelFor`, `DEFAULT_MODELS`, `EFFORT`), as the learner chose: "Sol instant, with Opus medium for difficult".
+**Who is asked at first** (`modelFor`, `DEFAULT_MODELS`, `DEFAULT_EFFORTS`), as the learner chose: "Sol instant, with Opus medium for difficult".
 
 | | Model | Effort | Reckoned cost |
 |---|---|---|---|
@@ -51,7 +51,7 @@ only for the AI to understand it: a point must be in the line itself. A line sav
 | Prepare songs (`songs`) | GPT Luna | medium | under 1 cent a song |
 
 Luna for songs is not the learner's word but a price: Sol would take about 9 cents a song. Each use can have any model of a service with a key
-(AI help → Models). With one key only, that service does all three, with its strong or its light model.
+and low, medium or high effort (AI help → Models). High gets twice the room for the answer and twice the time, so it reserves about twice as much. With one key only, that service does all three, with its strong or its light model.
 
 ## 3. The limit
 
@@ -63,7 +63,7 @@ Luna for songs is not the learner's word but a price: Sol would take about 9 cen
 - **A line is paid for once**: a tap and the queue share a request that is on its way.
 - **When in doubt it stays counted**: a timeout, a lost connection, a gateway that gave up, an answer without a count, the app closed midway.
 - **Never tried again by itself.** The queue asks a line left out of an answer once more, in batches of five, and then leaves it out.
-- **A month**: 1 dollar at first; 0.50, 1, 2 or 5. No stored value allows more than `HARD_MAX_USD` (5). Also 150 requests a day.
+- **A month**: 20 dollars, as the learner asked on 25 Dec 2026 (it began at 1, at most 5); 1, 2, 5 or 10 can be chosen. No stored value allows more than `HARD_MAX_USD` (20). Also 150 requests a day.
   A clock moved back opens no old month. The settings are not in `settings`, so no restore or sync can raise the limit.
 - **A reinstall deletes the keys** (the keychain outlives the app, the ledger doesn't).
 - **What it can't see**: the key used elsewhere, VAT, a price change (`MODELS` has the prices of 25 Dec 2026), the phone's clock moved forward. So the

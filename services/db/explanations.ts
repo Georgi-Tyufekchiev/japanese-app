@@ -1,5 +1,5 @@
 import { explainKey, type ExplainPoint, type LineExplanation } from '@/utils/explain';
-import { DEFAULT_MODELS, MODELS, type AiModel, type AiUse } from '@/utils/explainModels';
+import { DEFAULT_EFFORTS, DEFAULT_MODELS, EFFORTS, MODELS, type AiModel, type AiUse, type Effort } from '@/utils/explainModels';
 
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
@@ -135,24 +135,28 @@ export async function setAiState(key: string, value: string): Promise<void> {
 export interface AiSettings {
   /** The model chosen for each use; which one is asked also depends on the keys (`modelFor`). */
   models: Record<AiUse, string>;
+  /** How long it may think. */
+  efforts: Record<AiUse, Effort>;
   monthlyLimitUsd: number;
 }
 
-export const LIMIT_CHOICES = [0.5, 1, 2, 5] as const;
-export const DEFAULT_LIMIT_USD = 1;
+export const LIMIT_CHOICES = [1, 2, 5, 10, 20] as const;
+export const DEFAULT_LIMIT_USD = 20;
 /** No stored value, however it got there, allows more than this a month. */
-export const HARD_MAX_USD = 5;
+export const HARD_MAX_USD = 20;
 export const PAID_PER_DAY = 150;
 
 const limitOf = (value: unknown): number => (typeof value === 'number' && value >= 0 ? Math.min(value, HARD_MAX_USD) : DEFAULT_LIMIT_USD);
 
 const modelOf = (use: AiUse, id: unknown): string => MODELS.find((m) => m.id === id)?.id ?? DEFAULT_MODELS[use];
+const effortOf = (use: AiUse, value: unknown): Effort => EFFORTS.find((e) => e === value) ?? DEFAULT_EFFORTS[use];
 
 /** Whatever is stored or asked for, as settings that hold. */
 function settingsOf(raw: unknown): AiSettings {
-  const s = (raw !== null && typeof raw === 'object' ? raw : {}) as { models?: Partial<Record<AiUse, unknown>>; monthlyLimitUsd?: unknown };
+  const s = (raw !== null && typeof raw === 'object' ? raw : {}) as { models?: Partial<Record<AiUse, unknown>>; efforts?: Partial<Record<AiUse, unknown>>; monthlyLimitUsd?: unknown };
   return {
     models: { line: modelOf('line', s.models?.line), again: modelOf('again', s.models?.again), songs: modelOf('songs', s.models?.songs) },
+    efforts: { line: effortOf('line', s.efforts?.line), again: effortOf('again', s.efforts?.again), songs: effortOf('songs', s.efforts?.songs) },
     monthlyLimitUsd: limitOf(s.monthlyLimitUsd),
   };
 }
@@ -168,11 +172,11 @@ export async function getAiSettings(): Promise<AiSettings> {
   }
 }
 
-export type AiSettingsChange = Partial<Omit<AiSettings, 'models'>> & { models?: Partial<AiSettings['models']> };
+export type AiSettingsChange = Partial<Omit<AiSettings, 'models' | 'efforts'>> & { models?: Partial<AiSettings['models']>; efforts?: Partial<AiSettings['efforts']> };
 
 export async function setAiSettings(changes: AiSettingsChange): Promise<AiSettings> {
   const now = await getAiSettings();
-  const next = settingsOf({ ...now, ...changes, models: { ...now.models, ...changes.models } });
+  const next = settingsOf({ ...now, ...changes, models: { ...now.models, ...changes.models }, efforts: { ...now.efforts, ...changes.efforts } });
   await setAiState('settings', JSON.stringify(next));
   return next;
 }

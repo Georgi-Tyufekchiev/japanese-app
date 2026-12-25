@@ -9,7 +9,7 @@ import { getSongTranslation } from '@/services/db/songTranslations';
 import { checkKey, reachable, send } from '@/services/explain/send';
 import * as keyStore from '@/services/explain/keys';
 import { canExplain, explainKey, explainPrompt, linesAround, MAX_BATCH, readExplanations, type ExplainLine, type LineExplanation, type ProviderId } from '@/utils/explain';
-import { buildCall, chargesNothing, EFFORT, keyLooksWrong, maxOutput, modelFor, readAnswer, usedUsd, worstCaseUsd, type AiModel, type AiProblem, type AiUse } from '@/utils/explainModels';
+import { buildCall, chargesNothing, keyLooksWrong, maxOutput, modelFor, readAnswer, usedUsd, worstCaseUsd, type AiModel, type AiProblem, type AiUse } from '@/utils/explainModels';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { phraseTranslation, songPhrases } from '@/utils/reelsPhrases';
 
@@ -55,7 +55,8 @@ export const useExplain = create<ExplainState>()(() => ({
   running: false,
 }));
 
-const ONE_LINE_MS = 60_000;
+/** Doubled at high effort, which thinks longer. */
+const ONE_LINE_MS = 75_000;
 const BATCH_MS = 150_000;
 /** Between two requests of the queue. */
 const PACE_MS = 5000;
@@ -100,8 +101,9 @@ async function ask(lines: readonly ExplainLine[], title: string | null, timeoutM
   const model = modelFor(settings.models, use, await keysNow());
   if (!model) return no((await keyStore.canStoreKeys()) ? 'no-key' : 'no-store');
   const provider = model.provider;
-  const maxOut = maxOutput(lines.length);
-  const call = buildCall(model, explainPrompt(lines, title), maxOut, EFFORT[use]);
+  const effort = settings.efforts[use];
+  const maxOut = maxOutput(lines.length, effort);
+  const call = buildCall(model, explainPrompt(lines, title), maxOut, effort);
   const worst = worstCaseUsd(model, call.body, maxOut);
   if (mostUsd !== null && worst > mostUsd + 1e-9) return no('approved');
   if (!(await reachable(provider))) return no('offline');
@@ -114,7 +116,7 @@ async function ask(lines: readonly ExplainLine[], title: string | null, timeoutM
     usd = to;
   };
   try {
-    const sent = await send(reserved.id, provider, call, timeoutMs);
+    const sent = await send(reserved.id, provider, call, timeoutMs * (effort === 'high' ? 2 : 1));
     // Nothing left the phone, or the service turned it down: nothing is charged.
     if (!sent.sent || (sent.status !== null && chargesNothing(sent.status))) await settle(0);
     if (sent.problem) return no(sent.problem, usd);
@@ -215,6 +217,7 @@ async function songWork(songId: number): Promise<{ title: string; lines: Explain
 export async function prepareEstimate(songIds: readonly number[]): Promise<{ songs: number; requests: number; worstUsd: number }> {
   const model = await songsModel();
   if (!model) throw new Error('no key');
+  const effort = (await db.getAiSettings()).efforts.songs;
   const seen = new Set<string>();
   let songs = 0;
   let requests = 0;
@@ -228,9 +231,9 @@ export async function prepareEstimate(songIds: readonly number[]): Promise<{ son
     for (const line of lines) seen.add(explainKey(line.text, work.title));
     for (let n = 0; n < lines.length; n += MAX_BATCH) {
       const batch = lines.slice(n, n + MAX_BATCH);
-      const maxOut = maxOutput(batch.length);
+      const maxOut = maxOutput(batch.length, effort);
       requests += 1;
-      worstUsd += worstCaseUsd(model, buildCall(model, explainPrompt(batch, work.title), maxOut, EFFORT.songs).body, maxOut);
+      worstUsd += worstCaseUsd(model, buildCall(model, explainPrompt(batch, work.title), maxOut, effort).body, maxOut);
     }
   }
   return { songs, requests, worstUsd };

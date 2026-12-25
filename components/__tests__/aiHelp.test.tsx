@@ -20,7 +20,7 @@ jest.mock('@/components/BottomSheet', () => {
 jest.mock('@/services/explain', () => {
   const { create } = jest.requireActual('zustand') as typeof import('zustand');
   return {
-    LIMIT_CHOICES: [0.5, 1, 2, 5],
+    LIMIT_CHOICES: [1, 2, 5, 10, 20],
     useExplain: create(() => ({})),
     loadExplain: jest.fn(async () => undefined),
     saveAiKey: jest.fn(async () => 'ok'),
@@ -49,7 +49,7 @@ jest.spyOn(AppState, 'addEventListener').mockImplementation((_, listener) => {
 background = (state) => listeners.forEach((l) => l(state));
 
 const state = (over: object = {}) => ({
-  settings: { models: { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' }, monthlyLimitUsd: 1 },
+  settings: { models: { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' }, efforts: { line: 'low', again: 'medium', songs: 'medium' }, monthlyLimitUsd: 1 },
   usage: { monthUsd: 0.12, limitUsd: 1, today: { 'claude-opus-5-6': 3 } },
   keys: { claude: false, openai: false },
   storeOk: true,
@@ -118,22 +118,24 @@ it('says when a key could not be checked, and keeps the clipboard when it was re
 
 it('offers the limits', async () => {
   await press('Monthly limit');
-  await press('$2.00');
-  expect(service.setAiSettings).toHaveBeenCalledWith({ monthlyLimitUsd: 2 });
+  await press('$20.00');
+  expect(service.setAiSettings).toHaveBeenCalledWith({ monthlyLimitUsd: 20 });
 });
 
 it('has a model for each use, of the services with a key', async () => {
   expect(screen()).not.toContain('Ask again');
   await act(async () => service.useExplain.setState({ keys: { claude: true, openai: false } }));
-  expect(screen()).toContain('ExplainClaude Opus');
+  expect(screen()).toContain('ExplainClaude Opus · Low');
   await act(async () => service.useExplain.setState({ keys: { claude: true, openai: true } }));
   expect(screen()).toContain('ExplainGPT Sol');
-  expect(screen()).toContain('Ask againClaude Opus');
+  expect(screen()).toContain('Ask againClaude Opus · Medium');
   expect(screen()).toContain('Prepare songsGPT Luna');
   await press('Ask again');
   expect(screen()).toContain('about 2.2¢ a line');
   await press('GPT Sol');
   expect(service.setAiSettings).toHaveBeenCalledWith({ models: { again: 'gpt-6.2-sol' } });
+  await press('High');
+  expect(service.setAiSettings).toHaveBeenCalledWith({ efforts: { again: 'high' } });
 });
 
 it('has no key field in a build that cannot keep one', async () => {

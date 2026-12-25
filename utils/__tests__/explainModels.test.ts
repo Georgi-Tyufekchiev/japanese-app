@@ -1,5 +1,5 @@
 import { EXPLAIN_SCHEMA } from '../explain';
-import { buildCall, chargesNothing, checkCall, DEFAULT_MODELS, EFFORT, keyHeader, keyLooksWrong, maxOutput, modelFor, MODELS, problemOfError, problemOfStatus, readAnswer, usedUsd, worstCaseUsd } from '../explainModels';
+import { buildCall, chargesNothing, checkCall, DEFAULT_EFFORTS, DEFAULT_MODELS, keyHeader, keyLooksWrong, maxOutput, modelFor, MODELS, problemOfError, problemOfStatus, readAnswer, usedUsd, worstCaseUsd } from '../explainModels';
 
 const model = (id: string) => MODELS.find((m) => m.id === id)!;
 const prompt = { system: 'S', user: 'U' };
@@ -54,15 +54,17 @@ describe('who is asked', () => {
     expect(ask({ openai: true })).toEqual(['gpt-6.2-sol', 'gpt-6.2-sol', 'gpt-6-luna']);
     expect(ask({ claude: true })).toEqual(['claude-opus-5-6', 'claude-opus-5-6', 'claude-haiku-5-5']);
     expect(ask({})).toEqual([null, null, null]);
-    expect(EFFORT).toEqual({ line: 'low', again: 'medium', songs: 'medium' });
+    expect(DEFAULT_EFFORTS).toEqual({ line: 'low', again: 'medium', songs: 'medium' });
   });
 });
 
 describe('money', () => {
   it('caps the answer', () => {
-    expect(maxOutput(1)).toBe(4000);
-    expect(maxOutput(15)).toBe(12000);
-    expect(maxOutput(1000)).toBe(12000);
+    expect(maxOutput(1, 'low')).toBe(4000);
+    expect(maxOutput(15, 'medium')).toBe(12000);
+    expect(maxOutput(1000, 'medium')).toBe(12000);
+    expect(maxOutput(1, 'high')).toBe(8000);
+    expect(maxOutput(1000, 'high')).toBe(24000);
   });
 
   it('a refusal is free, a gateway that gave up waiting may not be', () => {

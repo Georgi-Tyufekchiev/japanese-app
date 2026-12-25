@@ -137,8 +137,9 @@ export default function AiSongsScreen() {
           <View style={styles.top}>
             <View style={styles.heading}>
               <SectionTitle>Songs</SectionTitle>
-              <InfoButton title="Prepare songs" text={['Explains each line of the songs you pick and keeps it for offline.', 'Keep the app open while it runs.']} />
+              <InfoButton title="Prepare songs" text={['Explains each line of the songs you pick and keeps it for offline.', 'Keep the app open while it runs.', 'It runs online with your API key, not on your PC. The PC only makes a song’s English.']} />
             </View>
+            {model ? <Text style={[styles.model, { color: colors.textSecondary }]}>{`${model.name}, online with your API key`}</Text> : null}
             {songs.length > SHORT_LIST ? <SearchField value={query} onChangeText={setQuery} placeholder="Song or artist" label="Search songs" /> : null}
           </View>
         }
@@ -191,6 +192,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     minHeight: 44,
+  },
+  model: {
+    ...TextStyles.rowDetail,
   },
   none: {
     ...TextStyles.body,

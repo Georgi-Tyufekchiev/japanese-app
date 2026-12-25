@@ -64,6 +64,7 @@ const answer = async (text: string) => act(async () => alert.mock.calls.at(-1)?.
 
 it('estimates before preparing, and sends nothing on Cancel', async () => {
   expect(button('Prepare songs').props.accessibilityState.disabled).toBe(true);
+  expect(textOf(root.container)).toContain('Claude Haiku, online with your API key');
   await press('Invented 1');
   await press('Invented 2');
   expect(button('Invented 1').props.accessibilityState.checked).toBe(true);
