@@ -414,6 +414,10 @@ Built in steps S1–S6 (this track's own numbering; S1 was the spike, 4.6.1; S6 
     (`lyrics/onVideo.ts` `lineOnVideoShown`). A choice in the panel's tools, "On the video: on / off", on at first, kept
     for this PC as the `onigi-reader:lyrics-on-video` preference (listed in `pcStorage.ts`, carried in the PC file). The
     local player takes no lyrics, so it has no such line.
+- **Prepare song** (`reader/src/ai/song/`; `batch-c-song-translation.md`): for LRCLIB lyrics, "✦ Prepare song" under the
+  timing row translates the lines without English on this PC, one song at a time, with Stop and Resume, and keeps them.
+  The English shows under its line with an amber ✦ while English is on and the AI is on, also with Ollama closed. It
+  starts only on a click, and is never shown on the video, saved with a line or used in grading.
 - **Not built**: Apple's DOM lyrics as a third fallback (`nolyrics` goes straight to LRCLIB), word-by-word timing for
   LRCLIB's plain lines, a pick list when LRCLIB has several versions, keys A/S/D/R on Apple Music (they would fight its
   own shortcuts).
@@ -811,6 +815,8 @@ off (they would scan KanjiApp's `components/`), and `webExt` is off (branded Chr
   answer, so then Data and Today show an "Allow the backup folder" button and no copy is made until it is pressed.
   This folder is the one copy that survives removing the extension. A `clips` folder inside it also gets the audio
   clips (`reader/src/clips/clipFolder.ts`): each clip once, under its hashed name, nothing taken away.
+- **Prepared songs** (`reader/src/ai/song/store.ts`): IndexedDB `onigi-reader-song-prep`, a cache in `pcStorage.ts`: the
+  AI's English, hashes of the lines and the run's state, no lyrics. Never in the PC file, the backup, the link or a sync.
 - **Audio clips** (`reader/src/clips/`; pc-sources.md V12): one WebM / Opus file per saved line in the extension's file
   system, `clips/<16 hex digits>.webm`, the digits a hash of the line's `savedLineKey`. Registered in `pcStorage.ts`
   (area `opfs`, kind `recording`): never in the PC file, the KanjiApp backup, the link or a sync, so a clip exists on
@@ -1393,6 +1399,8 @@ messages from the phone, imported backup files, and the AI's answers.
 - **The model's memory is the learner's** (18 November 2026): nothing starts the model without a click (no card, load or
   prefetch does), and when the last request ends the background script has Ollama unload it (`keep_alive: 0`,
   `reader/src/ai/ollama.ts`, breakdown.md 5), with a 2-minute keep-alive on each request as a net.
+- **A prepared song** (4.6): a page sends only the source and its rows, never a model, an address or a prompt, and only a
+  click opens the port that starts a run. Stopping it leaves other requests alone.
 
 ### 10.7 What leaves the PC
 

@@ -115,7 +115,20 @@ function JoinRow({ join }: { join: LineJoin }) {
  * video's own English for the line when it has an English track, else the local AI's (✦) when it was made before, or a
  * Translate button (when the AI is on in Settings; it asks the model only on that click; breakdown.md 5 Q6). `song` adds the notes about sung readings.
  */
-export function LineCard({ line: own, english: ownEnglish, song, join }: { line: SentenceBreakdown; english: string | null; song?: boolean; join?: LineJoin }) {
+export function LineCard({
+  line: own,
+  english: ownEnglish,
+  prepared,
+  song,
+  join,
+}: {
+  line: SentenceBreakdown;
+  english: string | null;
+  /** A song's prepared AI English for this line alone (docs/batch-c-song-translation.md C4). */
+  prepared?: string | null;
+  song?: boolean;
+  join?: LineJoin;
+}) {
   // The whole sentence across lines, once asked for (breakdown.md 7.7): its card in place of the line's.
   const whole = join?.shown ? join.joined : null;
   const line = whole ?? own;
@@ -138,7 +151,14 @@ export function LineCard({ line: own, english: ownEnglish, song, join }: { line:
       {join && <JoinRow join={join} />}
       <p className="line-card-type">{cards.map((c) => c.type.label).join(' · ')}</p>
       {english && <p className="line-card-english" title="From the video's English subtitles">“{english}”</p>}
-      {!english && <LineTranslation line={line} />}
+      {!english &&
+        (prepared && !whole ? (
+          <p className="line-card-english" title="✦ AI translation; may be wrong">
+            <span className="line-card-ai-mark">✦</span> “{prepared}”
+          </p>
+        ) : (
+          <LineTranslation line={line} />
+        ))}
       {cards.map((card, n) => (
         <div key={n}>
           <div className="line-card-phrases">

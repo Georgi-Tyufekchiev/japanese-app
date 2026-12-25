@@ -422,6 +422,15 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       (pc-reader.md 6.2). Close Chrome and reopen it, open Study: Today shows "Allow the backup folder" (unless you chose
       "Allow on every visit"); one click writes the day's copy. This needs a real Chrome: the e2e can't answer its prompt.
 
+**Prepare song** (needs Ollama with the chosen model, and the AI on in Study → Settings)
+- [ ] A song with LRCLIB lyrics and no English: ✦ Prepare song (under the Timing row) says how many lines; nothing loads before
+      Start. With "Found before song numbers were kept", press Look it up again.
+- [ ] Start counts up. Stop, then Resume: it goes on from where it was. At Ready, Show English: each line has its own
+      English with an amber ✦, a repeated chorus too, and nothing shows under the line beside it.
+- [ ] Close Ollama, reload the page: the English is still there. Turn the AI off in Settings: it goes. Turn it on, then
+      Remove prepared English: the panel is as before.
+- [ ] A long song: note whether it says Stopped by itself (Chrome stopping the background script).
+
 **Daily**
 - [ ] Narabekae, the preview: read a month at each level
       (`npm run daily:preview -- narabekae <5…1> 30`, then `.etl-cache/daily-preview/narabekae-N<level>.txt`). Is the

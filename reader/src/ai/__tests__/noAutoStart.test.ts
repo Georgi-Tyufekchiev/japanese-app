@@ -45,6 +45,19 @@ describe('nothing asks the model without a click', () => {
     expect(entry).not.toContain('song/job');
   });
 
+  it('the page opens the song port only in client.ts, and starts only from a click', () => {
+    expect(using('runtime.connect({ name: SONG_PREP_PORT')).toEqual(['src/ai/song/client.ts']);
+    expect(using('startPreparation(')).toEqual(['src/ai/song/PrepareSong.tsx', 'src/ai/song/client.ts']);
+    // Its one definition; nothing else in client.ts calls it.
+    expect([...text('src/ai/song/client.ts').matchAll(/startPreparation\(/g)]).toHaveLength(1);
+    const view = text('src/ai/song/PrepareSong.tsx');
+    const calls = [...view.matchAll(/startPreparation\(/g)];
+    expect(calls.length).toBeGreaterThan(0);
+    expect([...view.matchAll(/onClick=\{\(\) => startPreparation\(/g)]).toHaveLength(calls.length);
+    for (const effect of view.match(/useEffect\([\s\S]*?\n {2}\}, \[/g) ?? []) expect(effect).not.toContain('startPreparation');
+    expect(text('src/ai/song/usePrepared.ts')).not.toContain('startPreparation');
+  });
+
   it('there is no warm-up request any more', () => {
     expect(using('ai-warm')).toEqual([]);
     expect(using('AI_WARM_MESSAGE')).toEqual([]);

@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dump, ENGLISH, LINES, prepare, records, row, song, start, world } from './fakes';
 import type { SongRequest } from '../messages';
 
-afterEach(() => {
+afterEach(async () => {
+  // A finished world's unload (100 ms after its last call) must not land in the next test's pretend server.
+  await new Promise((resolve) => setTimeout(resolve, 150));
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });

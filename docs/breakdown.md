@@ -202,6 +202,8 @@ grammar when asked to explain (5.1), and the learner wants natural English. So:
     `translation_by` = `ai:<model>` (pc-reader.md 5.2, `keptTranslationFor`). Saving never asks the model.
   - KanjiApp shows it with an amber ✦, never as a human translation.
 - **Marked**: ✦ and "Translated by the AI on this PC; it may be wrong".
+- **A whole song** can be prepared from the lyrics panel: each line with its neighbours as context, its own prompt and
+  store (`reader/src/ai/song/`, `batch-c-song-translation.md`).
 - **Only on the learner's click**, off by default (Study → Settings → Translation by AI · this PC).
   - Nothing translates when a card opens, a transcript or song loads, or a page is shown, and nothing loads the model
     ahead. `noAutoStart.test.ts` fails if a request could start without a click.

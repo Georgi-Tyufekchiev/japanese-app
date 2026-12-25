@@ -3,6 +3,8 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
+import { PrepareSong } from '../ai/song/PrepareSong';
+import { useSongPreparation } from '../ai/song/usePrepared';
 import { TranslateLinesButton } from '../ai/TranslateLines';
 import { LineCard } from '../overlay/LineCard';
 import { MineButton } from '../overlay/MineButton';
@@ -77,6 +79,8 @@ interface RowProps {
   popupPiece: number | null;
   explained: boolean;
   english: string | null;
+  /** The local AI's prepared English, only for a line the source gives none. */
+  prepared: string | null;
   romaji: boolean;
   onSeek: (lyric: LyricLine) => void;
   onSync: (lyric: LyricLine) => void;
@@ -85,7 +89,7 @@ interface RowProps {
 }
 
 /** One lyric line: its words as buttons (furigana, known-word underline), lit as they are sung in the current line. */
-const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, english, romaji, onSeek, onSync, join }: RowProps) {
+const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, english, prepared, romaji, onSeek, onSync, join }: RowProps) {
   const sung = useSung(lyric, state === 'current' && synced);
   const wordTimed = state === 'current' && synced && lyric.words !== undefined;
   // One word not known yet: a good line to learn from (as in the video panel).
@@ -174,8 +178,17 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
           {english}
         </p>
       )}
+      {!english && prepared && (
+        <p className="lyrics-english" lang="en" title="✦ AI translation; may be wrong">
+          <span className="line-card-ai-mark" aria-hidden="true">
+            ✦
+          </span>{' '}
+          <span className="lyrics-hidden-label">AI translation: </span>
+          {prepared}
+        </p>
+      )}
       {popupPiece !== null && breakdown && <Popup line={breakdown} pieceIndex={popupPiece} />}
-      {explained && breakdown && <LineCard line={breakdown} english={english} song join={join} />}
+      {explained && breakdown && <LineCard line={breakdown} english={english} prepared={prepared} song join={join} />}
     </li>
   );
 });
@@ -223,7 +236,8 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
   const newWords = useMemo(() => newWordsOf(lines, knowledge), [lines, knowledge]);
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
   const hasRomaji = useMemo(() => lyrics.some((l) => romajiOf(l)), [lyrics]);
-  const hasEnglish = useMemo(() => english.some(Boolean), [english]);
+  const preparation = useSongPreparation(song, lyrics, english, lines, status.kind);
+  const hasEnglish = useMemo(() => english.some(Boolean), [english]) || preparation.prepared.size > 0;
 
   // The line being sung stays in view, unless the learner has just scrolled or is reading a line's card.
   useEffect(() => {
@@ -314,6 +328,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
           )}
         </div>
       )}
+      <PrepareSong preparation={preparation} from={song.source} />
       {canFind && (
         <details className="panel-new lyrics-wrong" lang="en">
           <summary>Wrong or missing lyrics?</summary>
@@ -372,6 +387,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
             popupPiece={popup?.cue === i && popup.place === 'panel' ? popup.piece : null}
             explained={explained === i}
             english={englishShown ? (english[i] ?? null) : null}
+            prepared={englishShown && !english[i]?.trim() && !lyric.translation?.trim() ? (preparation.prepared.get(i) ?? null) : null}
             romaji={romajiShown}
             onSeek={seek}
             onSync={syncToLine}

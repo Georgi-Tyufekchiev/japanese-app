@@ -1,6 +1,6 @@
 # Batch C · Prepare one song on the PC
 
-**Claude, implement this in Onigi Reader from the latest main.** The comparison is complete. Start at C1 and deliver through C5. This is the implementation brief for [the offline plan, sections 5–8](local-japanese-quality.md#5-pc-preparation-pipeline). Paths below were checked against `aa301ff3`. Reconcile any changes made since then. Read [CLAUDE.md](../CLAUDE.md), [Reader rules](rules.md) and [Japanese quality](japanese-quality.md) first.
+**Built (25 December 2026).** What was built is in [As built](#as-built) at the end, with what Batch D can rely on. The brief below is kept as written. It is the implementation brief for [the offline plan, sections 5–8](local-japanese-quality.md#5-pc-preparation-pipeline). Paths below were checked against `aa301ff3`. Reconcile any changes made since then. Read [CLAUDE.md](../CLAUDE.md), [Reader rules](rules.md) and [Japanese quality](japanese-quality.md) first.
 
 **Done means** I can open a song with LRCLIB lyrics, deliberately prepare missing English on my PC, interrupt it, resume it, then read the finished result with Ollama closed. The same song prepared again generates zero new translations. Each generated line carries the amber ✦. My original English, saved words, learning history and quiz answers stay untouched.
 
@@ -112,3 +112,53 @@ node --test scripts/japanese-quality/offline-policy.check.mjs
 Include any tests for shared modules changed. Test the built extension with one locally matched song when Windows, Chrome and Ollama are available. Record counts of eligible occurrences, unique requests, cache hits, protected English, rejected outputs and reasons, cold start, warm latency and resume behavior. Keep the song and individual translations private. Include a repeated chorus and verify that no adjacent lyric becomes a second subtitle. If hardware is unavailable, ship the automated proof and name the outstanding live checks. Do not claim a live result from mocked tests.
 
 **Return to the owner** with commits, commands and outcomes, any measured losses, and remaining risks. Update the roadmap and Reader docs with actual behavior. Stop before phone import. Batch D should receive a stable occurrence manifest and hash vectors, plus a clear account of what still needs independent validation.
+
+## As built
+
+**Files** (`reader/src/ai/song/`)
+
+| File | What |
+|---|---|
+| `keys.ts` | SHA-256 identities, `lrclib:<id>` |
+| `plan.ts` | occurrences, windows, skip reasons, coverage |
+| `request.ts` | the versioned request (`SONG_PROMPT_VERSION` 1) |
+| `validate.ts` | reply checks and the cross-row check (`CHECKS_VERSION` 1) |
+| `store.ts` | IndexedDB `onigi-reader-song-prep`: profiles, generations, revisions, songs |
+| `profile.ts` | the installed model's digest, template and Ollama version |
+| `job.ts` | the run: one at a time, stored item by item, published in one transaction |
+| `messages.ts`, `background.ts` | the port `onigi-song-prep` and three storage-only messages |
+| `client.ts`, `usePrepared.ts`, `PrepareSong.tsx` | the page side and "✦ Prepare song" in the lyrics panel |
+
+**Identities.** `songKey` and `contextKey` are those of `offline-policy.mjs`. The generation key covers the profile, the exact request input and the check version. The revision key covers the song, the profile, the English the source already has, and the alignment and check versions.
+
+**States in the panel.** None, running ("12 / 34"), Ready, partial ("31 of 34"), Stopped (cancelled or interrupted), Not finished, Changed, Busy, AI off, every line has English, and can't be prepared.
+
+**Reason codes.** Run: `unreachable`, `refused`, `no-model`, `no-profile`, `failed`, `storage-full`, `storage`, `source`, `profile`, `no-english`, `interrupted`, `off`. Row, unresolved: `amount`, `negation`, `neighbour-text`, `placeholder`, `neighbour-english`. Row, failed: `incomplete`, `not-json`, `bad-shape`, `tool-call`, `blank`, `too-long`, `not-english`, `unsafe-text`, `markup`, `link`, `instructions`.
+
+**Decisions**
+- Lyrics cached before ids were kept need **Look it up again**. Opening a song never fetches anew.
+- A translation with a square-bracket guess the line doesn't have is withheld (`placeholder`).
+- The negation check skips questions, すみません, しか … ません and set forms such as かもしれません.
+- Plain ない endings are not checked for polarity.
+- The run lives on a port. The page pings every 20 seconds and calls 45 seconds of silence interrupted. Chrome may stop the background script when one reply takes more than about 30 seconds, and a cold 26B is close to that. The run then says Stopped, and Resume goes on from the last kept line.
+- Prepared English is shown in the lyrics panel only. It is not shown on the video line, saved with lines, written to the PC file or read by any quiz.
+- With source English on some lines, the entry waits for the lines to be broken down, so a sentence split over two lines is left alone.
+
+**Checks.** `reader/src/ai/song/__tests__/`, `ai/__tests__/noAutoStart.test.ts`, `scripts/japanese-quality/offline-policy.check.mjs`.
+
+**Live check** on this PC, 17 made-up lines, Ollama 0.40.25, `gemma4:26b`:
+- 14 eligible, 1 protected English, 2 other skips (a credit, an English line).
+- 13 unique requests, 1 shared by a repeat.
+- First request 28.3 s cold (27.1 s on an earlier run), then a median of about 1.5 s.
+- Stopped after 4 and resumed with 9 more. A replay made 0 requests.
+- 12 lines ready, 2 withheld as `placeholder`: one answer, "Three more [stops/steps/miles]…", for a repeated window. An earlier run showed it as ready, which is why that check exists.
+- The model was unloaded afterwards.
+
+Not done: the built extension in Chrome with a real song.
+
+## For Batch D
+
+- **Occurrence manifest.** `index` is the row of `parseLrc`, as the Reader shows it. The phone's `SongLine.i` differs: it drops rows and renumbers (pinned in `__tests__/parse.test.ts`). Each row also has its context hash.
+- **Hash vectors.** `scripts/japanese-quality/offline-vectors.json`.
+- **A stored revision** holds the revision key, song key, source, profile key, model, coverage, alignment and check versions, parse version, dates, and per row the index, context hash, status, generation key and reason. The English is in the generation. No lyrics are stored.
+- **Still needs independent validation:** the quality of the English on fresh material, judged by a bilingual reader, and the phone's index mapping.
