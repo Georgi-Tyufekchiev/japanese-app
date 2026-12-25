@@ -7,6 +7,8 @@ import { useTheme } from '@/hooks/useTheme';
 export interface Segment<K extends string> {
   key: K;
   label: string;
+  /** What VoiceOver says when the label alone doesn't (a ✦). */
+  accessibilityLabel?: string;
 }
 
 interface SegmentedControlProps<K extends string> {
@@ -40,7 +42,7 @@ export function SegmentedControl<K extends string>({
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
     >
-      {segments.map(({ key, label }) => {
+      {segments.map(({ key, label, accessibilityLabel: spoken }) => {
         const checked = key === selected;
         return (
           <Pressable
@@ -51,7 +53,7 @@ export function SegmentedControl<K extends string>({
               onSelect(key);
             }}
             accessibilityRole="radio"
-            accessibilityLabel={label}
+            accessibilityLabel={spoken ?? label}
             accessibilityState={{ checked }}
             style={({ pressed }) => [styles.segment, { opacity: pressed && !checked ? PRESSED_OPACITY : 1 }]}
           >

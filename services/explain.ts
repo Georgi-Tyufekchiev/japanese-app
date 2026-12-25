@@ -2,20 +2,54 @@ import { AppState } from 'react-native';
 import { create } from 'zustand';
 
 import * as db from '@/services/db/explanations';
+import { getGrammarSettings } from '@/services/db/grammarSettings';
 import { loadReelSong } from '@/services/db/songImport';
 import { withFittingGlosses } from '@/services/db/songGlosses';
 import { listSongs, songListName } from '@/services/db/songs';
 import { getSongTranslation } from '@/services/db/songTranslations';
 import { checkKey, reachable, send } from '@/services/explain/send';
 import * as keyStore from '@/services/explain/keys';
-import { canExplain, explainKey, explainPrompt, linesAround, MAX_BATCH, readExplanations, type ExplainLine, type LineExplanation, type ProviderId } from '@/utils/explain';
-import { buildCall, chargesNothing, keyLooksWrong, maxOutput, modelFor, readAnswer, usedUsd, worstCaseUsd, type AiModel, type AiProblem, type AiUse } from '@/utils/explainModels';
+import {
+  canExplain,
+  EXPLAIN_SCHEMA,
+  explainKey,
+  explainPrompt,
+  FOLLOW_SCHEMA,
+  followAbout,
+  followPrompt,
+  linesAround,
+  MAX_BATCH,
+  readExplanations,
+  readFollowUp,
+  type ExplainLine,
+  type FollowKind,
+  type LineExplanation,
+  type ProviderId,
+} from '@/utils/explain';
+import {
+  buildCall,
+  chargesNothing,
+  EFFORTS,
+  keyLooksWrong,
+  maxOutput,
+  modelFor,
+  readAnswer,
+  usedUsd,
+  worstCaseUsd,
+  type AiAnswer,
+  type AiModel,
+  type AiProblem,
+  type AiUse,
+  type Effort,
+} from '@/utils/explainModels';
+import { lineBreakdown } from '@/utils/lineBreakdown';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { phraseTranslation, songPhrases } from '@/utils/reelsPhrases';
 
 /**
- * AI explanations of lines: what the screens see. One line on a tap, or the songs the learner picks, one request at a time
- * while the app is in front. Every request goes through `ask`: reachable, counted against the limit, sent, settled.
+ * AI explanations of lines: what the screens see. One line or one follow-up on a tap, or the songs the learner picks, one
+ * request at a time while the app is in front. Every request goes through `request`: reachable, counted against the limit,
+ * sent, settled.
  */
 
 export { countExplanations, getExplanation, getExplanations, LIMIT_CHOICES, listExplainedKeys } from '@/services/db/explanations';
@@ -35,7 +69,7 @@ interface ExplainState {
   keys: Record<ProviderId, boolean>;
   /** False in a build that cannot keep a key. */
   storeOk: boolean;
-  /** Keys of the lines being asked for by a tap. */
+  /** Keys of the lines being asked for, and `followBusyKey` of the follow-ups. */
   busy: ReadonlySet<string>;
   /** Goes up when explanations change. */
   version: number;
@@ -89,22 +123,42 @@ async function refresh(): Promise<void> {
 
 // ---- one request ----
 
-type Asked =
-  /** The service answered 2xx; `found` may still be empty. `usd`: what now counts toward the limit. */
-  | { answered: true; problem: AiProblem | null; found: LineExplanation[]; usd: number }
-  | { answered: false; problem: AiProblem; usd: number };
+/** The learner's Minna no Nihongo lesson, which decides what an explanation may take as known. */
+const lessonNow = async (): Promise<number | null> => (await getGrammarSettings()).lesson;
 
-/** `mostUsd`: what the learner still agreed to for the queue; null for a tap. */
-async function ask(lines: readonly ExplainLine[], title: string | null, timeoutMs: number, use: AiUse, mostUsd: number | null): Promise<Asked> {
-  const no = (problem: AiProblem, usd = 0): Asked => ({ answered: false, problem, usd });
+/** A request as it would be sent, and the most it can cost. The estimate and the request build theirs here. */
+function priced(model: AiModel, effort: Effort, lines: number, prompt: { system: string; user: string }, schema: object, name: string) {
+  const maxOut = maxOutput(lines, effort);
+  const call = buildCall(model, prompt, maxOut, effort, schema, name);
+  return { call, worst: worstCaseUsd(model, call.body, maxOut) };
+}
+
+const linesCall = (model: AiModel, effort: Effort, lines: readonly ExplainLine[], title: string | null, lesson: number | null) =>
+  priced(model, effort, lines.length, explainPrompt(lines, title, lesson), EXPLAIN_SCHEMA, 'explanations');
+
+type Reply =
+  /** The service answered 2xx. `usd`: what now counts toward the limit. */
+  { answered: true; answer: AiAnswer; model: AiModel; usd: number } | { answered: false; problem: AiProblem; usd: number };
+
+interface Request {
+  use: AiUse;
+  /** Thinks at least this hard, whatever is chosen for the use. */
+  least?: Effort;
+  build: (model: AiModel, effort: Effort) => ReturnType<typeof priced>;
+  timeoutMs: number;
+  /** What the learner still agreed to for the queue; null for a tap. */
+  mostUsd: number | null;
+}
+
+/** The one way in: every request that costs money is made here. */
+async function request({ use, least = EFFORTS[0], build, timeoutMs, mostUsd }: Request): Promise<Reply> {
+  const no = (problem: AiProblem, usd = 0): Reply => ({ answered: false, problem, usd });
   const settings = await db.getAiSettings();
   const model = modelFor(settings.models, use, await keysNow());
   if (!model) return no((await keyStore.canStoreKeys()) ? 'no-key' : 'no-store');
   const provider = model.provider;
-  const effort = settings.efforts[use];
-  const maxOut = maxOutput(lines.length, effort);
-  const call = buildCall(model, explainPrompt(lines, title), maxOut, effort);
-  const worst = worstCaseUsd(model, call.body, maxOut);
+  const effort = EFFORTS[Math.max(EFFORTS.indexOf(settings.efforts[use]), EFFORTS.indexOf(least))];
+  const { call, worst } = build(model, effort);
   if (mostUsd !== null && worst > mostUsd + 1e-9) return no('approved');
   if (!(await reachable(provider))) return no('offline');
   const reserved = await db.reserve(model, worst);
@@ -123,13 +177,27 @@ async function ask(lines: readonly ExplainLine[], title: string | null, timeoutM
     const answer = readAnswer(provider, sent.json);
     // Without a count of what was used, the reservation stays in full.
     if (answer.usage) await settle(usedUsd(model, answer.usage));
-    const read = answer.text === null ? new Map<number, never>() : readExplanations(answer.text, lines);
-    const createdAt = new Date().toISOString();
-    const found = [...read].map(([n, r]): LineExplanation => ({ key: explainKey(lines[n].text, title), text: lines[n].text, ...r, model: model.id, createdAt }));
-    return { answered: true, problem: answer.problem ?? (found.length > 0 ? null : 'bad'), found, usd };
+    return { answered: true, answer, model, usd };
   } finally {
     await refreshUsage().catch(() => undefined);
   }
+}
+
+type Asked =
+  /** The service answered 2xx; `found` may still be empty. */
+  | { answered: true; problem: AiProblem | null; found: LineExplanation[]; usd: number }
+  | { answered: false; problem: AiProblem; usd: number };
+
+/** Explanations of `lines` in one request. */
+async function ask(lines: readonly ExplainLine[], title: string | null, timeoutMs: number, use: AiUse, mostUsd: number | null): Promise<Asked> {
+  const lesson = await lessonNow();
+  const reply = await request({ use, timeoutMs, mostUsd, build: (model, effort) => linesCall(model, effort, lines, title, lesson) });
+  if (!reply.answered) return reply;
+  const { answer, model, usd } = reply;
+  const read = answer.text === null ? new Map<number, never>() : readExplanations(answer.text, lines);
+  const createdAt = new Date().toISOString();
+  const found = [...read].map(([n, r]): LineExplanation => ({ key: explainKey(lines[n].text, title), text: lines[n].text, ...r, model: model.id, createdAt }));
+  return { answered: true, problem: answer.problem ?? (found.length > 0 ? null : 'bad'), found, usd };
 }
 
 async function keep(found: readonly LineExplanation[]): Promise<void> {
@@ -140,19 +208,42 @@ async function keep(found: readonly LineExplanation[]): Promise<void> {
 
 // ---- one line, on a tap ----
 
-/** The lines out with a request, a tap's or the queue's, so that neither pays for one the other already asked. */
+/** What is out with a request, a tap's or the queue's, so that neither pays for one the other already asked. */
 const asking = new Map<string, Promise<AiProblem | null>>();
 
 const publishBusy = () => useExplain.setState({ busy: new Set(asking.keys()) });
 
-/** The line with the ones sung around it, when the song named `title` is in the library; else as it is. */
+/** Registers `task` under `key` until it ends; the same thing asked meanwhile gets the same answer. */
+function shared(key: string, task: () => Promise<AiProblem | null>): Promise<AiProblem | null> {
+  const going = asking.get(key);
+  if (going) return going;
+  const made = (async (): Promise<AiProblem | null> => {
+    try {
+      return await task();
+    } catch {
+      return 'bad';
+    } finally {
+      asking.delete(key);
+      publishBusy();
+    }
+  })();
+  asking.set(key, made);
+  publishBusy();
+  return made;
+}
+
+/**
+ * The line with the ones sung around it and its breakdown as the song has them, when the song named `title` is in the
+ * library; else as it is. The same as `songWork` gives, so a tap and Prepare songs send the same.
+ */
 export async function withContext(line: ExplainLine, title: string | null): Promise<ExplainLine> {
   const key = explainKey(line.text, null);
   try {
     for (const { id } of (await listSongs()).filter((song) => songListName(song) === title)) {
-      const texts = (await phrasesOf(id))?.phrases.map((phrase) => phrase.text) ?? [];
+      const loaded = await phrasesOf(id);
+      const texts = loaded?.phrases.map((phrase) => phrase.text) ?? [];
       const at = texts.findIndex((text) => explainKey(text, null) === key);
-      if (at >= 0) return { ...line, ...linesAround(texts, at) };
+      if (loaded && at >= 0) return { ...line, ...linesAround(texts, at), blocks: blocksOf(loaded.phrases[at], loaded.english) };
     }
   } catch {
     // Without them the line can still be explained.
@@ -162,27 +253,46 @@ export async function withContext(line: ExplainLine, title: string | null): Prom
 
 /** Null when the line has its explanation now. `again` asks anew for a line that has one, and the model for difficult lines. */
 export function explainLine(line: ExplainLine, title: string | null, opts?: { again?: boolean }): Promise<AiProblem | null> {
-  const key = explainKey(line.text, title);
   if (!canExplain(line.text)) return Promise.resolve('bad');
-  const going = asking.get(key);
-  if (going) return going;
-  const task = (async (): Promise<AiProblem | null> => {
-    try {
-      if (!opts?.again && (await db.getExplanation(line.text, title))) return null;
-      const asked = await ask([await withContext(line, title)], title, ONE_LINE_MS, opts?.again ? 'again' : 'line', null);
-      if (!asked.answered) return asked.problem;
-      await keep(asked.found);
-      return asked.found.length > 0 ? null : (asked.problem ?? 'bad');
-    } catch {
-      return 'bad';
-    } finally {
-      asking.delete(key);
-      publishBusy();
-    }
-  })();
-  asking.set(key, task);
-  publishBusy();
-  return task;
+  return shared(explainKey(line.text, title), async () => {
+    if (!opts?.again && (await db.getExplanation(line.text, title))) return null;
+    const asked = await ask([await withContext(line, title)], title, ONE_LINE_MS, opts?.again ? 'again' : 'line', null);
+    if (!asked.answered) return asked.problem;
+    await keep(asked.found);
+    return asked.found.length > 0 ? null : (asked.problem ?? 'bad');
+  });
+}
+
+// ---- a follow-up, on a tap ----
+
+/** A follow-up's entry in `useExplain().busy` while it is out. A line's own key never starts with a line break. */
+export const followBusyKey = (text: string, title: string | null, kind: FollowKind, about = ''): string =>
+  `\n${explainKey(text, title)}\n${kind}\n${followAbout(kind, about) ?? ''}`;
+
+/** Null when the follow-up is kept now. Only for a line that has its explanation; one already kept is not asked again. */
+export function askFollowUp(line: ExplainLine, title: string | null, kind: FollowKind, about = ''): Promise<AiProblem | null> {
+  const asked = followAbout(kind, about);
+  if (!canExplain(line.text) || asked === null) return Promise.resolve('bad');
+  return shared(followBusyKey(line.text, title, kind, about), async () => {
+    const explanation = await db.getExplanation(line.text, title);
+    if (!explanation) return 'bad';
+    if ((await db.getFollowUps(line.text, title)).some((f) => f.kind === kind && f.about === asked)) return null;
+    const lesson = await lessonNow();
+    const prompt = followPrompt(await withContext(line, title), title, lesson, explanation.body, kind, asked);
+    const reply = await request({
+      use: 'line',
+      least: 'medium',
+      timeoutMs: ONE_LINE_MS,
+      mostUsd: null,
+      build: (model, effort) => priced(model, effort, 1, prompt, FOLLOW_SCHEMA, 'followup'),
+    });
+    if (!reply.answered) return reply.problem;
+    const read = reply.answer.text === null ? null : readFollowUp(reply.answer.text);
+    if (!read) return reply.answer.problem ?? 'bad';
+    await db.saveFollowUp({ key: explanation.key, kind, about: asked, ...read, model: reply.model.id, createdAt: new Date().toISOString() });
+    useExplain.setState((s) => ({ version: s.version + 1 }));
+    return null;
+  });
 }
 
 // ---- songs ----
@@ -197,6 +307,11 @@ async function phrasesOf(songId: number) {
   return { song, english, phrases: songPhrases(song.lines, english) };
 }
 
+type Phrase = ReturnType<typeof songPhrases>[number];
+
+/** The phrase as the app breaks it down, with the human English of it when there is one. */
+const blocksOf = (phrase: Phrase, english: Readonly<Record<number, string>> | undefined) => lineBreakdown(phrase.pieces, phraseTranslation(phrase, english));
+
 /** The song's lines still to explain; null when the song is gone. */
 async function songWork(songId: number): Promise<{ title: string; lines: ExplainLine[]; total: number } | null> {
   const loaded = await phrasesOf(songId);
@@ -205,19 +320,23 @@ async function songWork(songId: number): Promise<{ title: string; lines: Explain
   const texts = phrases.map((phrase) => phrase.text);
   // As a saved line and the reels name the song, so all three find the same explanation.
   const title = songListName(song);
-  const lines = new Map<string, ExplainLine>();
+  const at = new Map<string, number>();
   for (const [n, phrase] of phrases.entries()) {
     const key = explainKey(phrase.text, title);
-    if (phrase.jp && !phrase.weak && canExplain(phrase.text) && !lines.has(key)) lines.set(key, { text: phrase.text, english: phraseTranslation(phrase, english), ...linesAround(texts, n) });
+    if (phrase.jp && !phrase.weak && canExplain(phrase.text) && !at.has(key)) at.set(key, n);
   }
-  const explained = await db.getExplanations([...lines.keys()]);
-  return { title, total: lines.size, lines: [...lines].filter(([key]) => !explained.has(key)).map(([, line]) => line) };
+  const explained = await db.getExplanations([...at.keys()]);
+  const lines = [...at]
+    .filter(([key]) => !explained.has(key))
+    .map(([, n]): ExplainLine => ({ text: texts[n], english: phraseTranslation(phrases[n], english), ...linesAround(texts, n), blocks: blocksOf(phrases[n], english) }));
+  return { title, total: at.size, lines };
 }
 
 export async function prepareEstimate(songIds: readonly number[]): Promise<{ songs: number; requests: number; worstUsd: number }> {
   const model = await songsModel();
   if (!model) throw new Error('no key');
   const effort = (await db.getAiSettings()).efforts.songs;
+  const lesson = await lessonNow();
   const seen = new Set<string>();
   let songs = 0;
   let requests = 0;
@@ -230,10 +349,8 @@ export async function prepareEstimate(songIds: readonly number[]): Promise<{ son
     songs += 1;
     for (const line of lines) seen.add(explainKey(line.text, work.title));
     for (let n = 0; n < lines.length; n += MAX_BATCH) {
-      const batch = lines.slice(n, n + MAX_BATCH);
-      const maxOut = maxOutput(batch.length, effort);
       requests += 1;
-      worstUsd += worstCaseUsd(model, buildCall(model, explainPrompt(batch, work.title), maxOut, effort).body, maxOut);
+      worstUsd += linesCall(model, effort, lines.slice(n, n + MAX_BATCH), work.title, lesson).worst;
     }
   }
   return { songs, requests, worstUsd };

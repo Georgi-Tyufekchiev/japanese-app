@@ -9,7 +9,7 @@ const openaiKey = 'sk-' + 'y'.repeat(30);
 
 describe('requests', () => {
   it('claude', () => {
-    const call = buildCall(model('claude-opus-5-6'), prompt, 2250, 'medium');
+    const call = buildCall(model('claude-opus-5-6'), prompt, 2250, 'medium', EXPLAIN_SCHEMA, 'explanations');
     expect(call.url).toBe('https://api.anthropic.com/v1/messages');
     expect(call.headers).toEqual({ 'anthropic-version': '2026-10-21', 'content-type': 'application/json' });
     expect(JSON.parse(call.body)).toEqual({
@@ -23,7 +23,7 @@ describe('requests', () => {
   });
 
   it('openai', () => {
-    const call = buildCall(model('gpt-6.2-sol'), prompt, 2250, 'low');
+    const call = buildCall(model('gpt-6.2-sol'), prompt, 2250, 'low', EXPLAIN_SCHEMA, 'explanations');
     expect(call.url).toBe('https://api.openai.com/v1/responses');
     expect(call.headers).toEqual({ 'content-type': 'application/json' });
     expect(JSON.parse(call.body)).toEqual({
@@ -60,10 +60,10 @@ describe('who is asked', () => {
 
 describe('money', () => {
   it('caps the answer', () => {
-    expect(maxOutput(1, 'low')).toBe(4000);
-    expect(maxOutput(15, 'medium')).toBe(12000);
+    expect(maxOutput(1, 'low')).toBe(4200);
+    expect(maxOutput(8, 'medium')).toBe(9800);
     expect(maxOutput(1000, 'medium')).toBe(12000);
-    expect(maxOutput(1, 'high')).toBe(8000);
+    expect(maxOutput(1, 'high')).toBe(8400);
     expect(maxOutput(1000, 'high')).toBe(24000);
   });
 

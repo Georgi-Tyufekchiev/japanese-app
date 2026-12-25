@@ -278,17 +278,21 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **Add a song by link** (songs.md 17): paste a YouTube link in Add a song and Search. The right version is first, marked Best match; a tap adds
       it with its video. Try an official video, a "Topic" one and a link shared from the YouTube app.
 - [ ] A long phrase in a Breakdown breaks between words, never inside one (喜び), and を stays with its word.
+- [ ] **No freeze after an update**: right after installing a build, open Reels and the gap game: the app answers at once while the songs are made again.
+- [ ] **Problem log** (Settings, last row): open it. After a freeze or a crash it has an entry with the screen and the time; Share gives a text file without lyrics or keys.
+      Closing the app yourself adds nothing.
 - [ ] **AI help** (ai-explanations.md; the first build with the keychain): Settings → AI help → Claude or ChatGPT → paste the key → Save key. It says Key saved
       and never shows it again, also after closing the app. iOS doesn't offer to save it as a password. A wrong key is refused.
-- [ ] Reels → a line's Breakdown → Explain: particles with their reasons, ✦ and the model's name. AI help → This month went up a little. The same line in
+- [ ] Reels → a line's Breakdown → Explain: a short lesson, ✦ and the model's name; Breakdown in the switch brings the phrases back. AI help → This month went up a little. The same line in
       flight mode, after closing the app: still there. A line without one in flight mode: "Can’t reach …", and This month did not change.
-- [ ] The answers themselves: are the reasons right and clear for lines you know? Is a line whose sentence runs over
+- [ ] The answers themselves: do they say why the line is said that way, and not only what each particle is? Is a line whose sentence runs over
       from the line before understood? ⋯ → Ask again names the model it goes to: is Claude better on difficult lines?
 - [ ] **The limit**: set $1.00, choose Claude Opus for Prepare songs, pick many songs, Prepare: it stops at the limit by itself and says so, and Explain refuses too.
 - [ ] **Prepare songs**: pick 2, Prepare: the question says the most it can cost. Stop, Continue: it asks again with a new amount; close and open the app: it waits for Continue.
 - [ ] ⋯ → Open ChatGPT, Open Claude: the question is there. Does the app or the site open?
-- [ ] **Breakdown**: ✦ Why opens the reason under its phrase, one at a time, and each reason is at the right phrase, also when a particle comes twice. The sheet is
-      about one screen long. The six buttons at the side fit, also over a line with a cover.
+- [ ] **Asking further**: More simply, Another example, Ask… → Why に? and My own question (the box opens over the sheet). Each answer appears where the buttons were;
+      close and open the line: the answers are there, folded, also in flight mode, and This month doesn't grow.
+- [ ] **Breakdown**: the sheet is about one screen long. The six buttons at the side fit, also over a line with a cover.
 - [ ] **Like** in Reels and the gap game: the heart fills, the line is in Saved lines (Songs → Reels or Words) with its English; again, or Undo, takes it back.
       Explaining a line puts it there too, under Explained. Its page: Open in Reels plays that moment; light and dark both look right.
 - [ ] **Gap game → Pause**: the newest answered line, ‹ › through the earlier ones, never one not answered yet. Resume goes on at the same place: after an answer, while

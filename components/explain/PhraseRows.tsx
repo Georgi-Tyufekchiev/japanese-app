@@ -1,10 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Fonts, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type, type ThemeColors } from '@/constants/theme';
 import type { Tag } from '@/utils/breakdownTags';
-import type { ExplainPoint, LineExplanation } from '@/utils/explain';
-import { placePoints } from '@/utils/explainPlaces';
 import { phraseUnits, type Bit, type BlockPart, type LineBlock } from '@/utils/lineBreakdown';
 import { chainOf, MAX_LANES, type ChainCell } from '@/utils/lineChain';
 
@@ -99,145 +97,65 @@ function Chain({ cells, y, colors }: { cells: readonly ChainCell[]; y: number; c
   );
 }
 
-/** The reasons for one row, a short paragraph each, the particle first. */
-function Reasons({ points, colors }: { points: readonly ExplainPoint[]; colors: ThemeColors }) {
-  return (
-    <View style={styles.reasons}>
-      {points.map((point, n) => (
-        <Text key={n} style={[styles.why, { color: colors.textSecondary }]}>
-          <Text style={[styles.particle, { color: colors.text }]} accessibilityLanguage="ja-JP">
-            {point.text}
-          </Text>
-          {`  ${point.why}`}
-        </Text>
-      ))}
-    </View>
-  );
-}
-
-/** "✦ Why" or "✦ More": the AI's mark is amber. */
-function Reveal({ word, label, open, colors, onPress }: { word: string; label: string; open: boolean; colors: ThemeColors; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ expanded: open }}
-      style={({ pressed }) => [styles.reveal, pressed && styles.pressed]}
-    >
-      <Text style={[styles.tag, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.2}>
-        <Text style={{ color: colors.amberText }}>✦ </Text>
-        {word}
-      </Text>
-    </Pressable>
-  );
-}
-
 interface RowProps {
   block: LineBlock;
   cells: readonly ChainCell[];
-  /** The reasons this phrase holds; empty: nothing to open. */
-  points: readonly ExplainPoint[];
-  open: boolean;
   colors: ThemeColors;
-  onToggle: () => void;
   onGrammar: (id: string) => void;
   onCopy: (text: string) => void;
 }
 
 /** Every phrase looks the same: the phrase, its English beside it, and the labels of its particles and endings below. */
-function Row({ block, cells, points, open, colors, onToggle, onGrammar, onCopy }: RowProps) {
+function Row({ block, cells, colors, onGrammar, onCopy }: RowProps) {
   const scale = Math.min(useWindowDimensions().fontScale, 1.2);
   const y = Spacing.sm + (READING_LINE + PHRASE_LINE / 2) * scale;
-  const why = points.length > 0;
   return (
     <View style={styles.block}>
       <Chain cells={cells} y={y} colors={colors} />
-      <View style={[styles.column, { borderTopColor: colors.border }]}>
-        <View style={styles.body}>
-          <Pressable
-            onPress={why ? onToggle : undefined}
-            onLongPress={() => onCopy(block.text)}
-            accessibilityRole={why ? 'button' : 'text'}
-            accessibilityLabel={block.text}
-            accessibilityHint="Long-press to copy"
-            accessibilityState={why ? { expanded: open } : undefined}
-            accessibilityActions={[{ name: 'copy', label: 'Copy' }]}
-            onAccessibilityAction={() => onCopy(block.text)}
-            style={({ pressed }) => [styles.left, pressed && styles.pressed]}
-          >
-            <Phrase parts={block.parts} colors={colors} />
-          </Pressable>
-          <View style={[styles.right, { paddingTop: READING_LINE * scale }]}>
-            <Text style={[styles.english, { color: colors.text }]} maxFontSizeMultiplier={1.2}>
-              <English bits={block.english} colors={colors} />
-            </Text>
-            {block.tags.length > 0 || why ? (
-              <View style={styles.tags}>
-                {block.tags.map((tag, n) => (
-                  <Label key={n} {...tag} colors={colors} onGrammar={onGrammar} />
-                ))}
-                {why ? <Reveal word="Why" label={`Why, ${block.text}`} open={open} colors={colors} onPress={onToggle} /> : null}
-              </View>
-            ) : null}
-          </View>
+      <View style={[styles.body, { borderTopColor: colors.border }]}>
+        <Pressable
+          onLongPress={() => onCopy(block.text)}
+          accessibilityRole="text"
+          accessibilityLabel={block.text}
+          accessibilityHint="Long-press to copy"
+          accessibilityActions={[{ name: 'copy', label: 'Copy' }]}
+          onAccessibilityAction={() => onCopy(block.text)}
+          style={({ pressed }) => [styles.left, pressed && styles.pressed]}
+        >
+          <Phrase parts={block.parts} colors={colors} />
+        </Pressable>
+        <View style={[styles.right, { paddingTop: READING_LINE * scale }]}>
+          <Text style={[styles.english, { color: colors.text }]} maxFontSizeMultiplier={1.2}>
+            <English bits={block.english} colors={colors} />
+          </Text>
+          {block.tags.length > 0 ? (
+            <View style={styles.tags}>
+              {block.tags.map((tag, n) => (
+                <Label key={n} {...tag} colors={colors} onGrammar={onGrammar} />
+              ))}
+            </View>
+          ) : null}
         </View>
-        {why && open ? <Reasons points={points} colors={colors} /> : null}
       </View>
     </View>
   );
 }
 
 interface PhraseRowsProps {
-  line: string;
   blocks: readonly LineBlock[];
-  explanation: LineExplanation | null;
-  /** The explanation has just arrived from a tap: its first reason opens by itself. */
-  arrived: boolean;
   colors: ThemeColors;
   onGrammar: (id: string) => void;
   onCopy: (text: string) => void;
 }
 
-/** A place in the list: a phrase's number, or the reasons no phrase holds. */
-type Place = number | 'rest';
-
-/**
- * How the line works (docs/songs.md 11.10): one row per phrase. The AI's reason for a particle is inside its phrase's row,
- * closed until tapped, one row at a time. One line per mount.
- */
-export function PhraseRows({ line, blocks, explanation, arrived, colors, onGrammar, onCopy }: PhraseRowsProps) {
+/** How the line works (docs/songs.md 11.10): one row per phrase. */
+export function PhraseRows({ blocks, colors, onGrammar, onCopy }: PhraseRowsProps) {
   const chain = useMemo(() => chainOf(blocks.map((b) => b.to)), [blocks]);
-  const placed = useMemo(() => (explanation ? placePoints(line, blocks, explanation.points) : null), [line, blocks, explanation]);
-  /** What was opened or closed by hand, in which answer. */
-  const [chosen, setChosen] = useState<{ answer: string; place: Place | null } | null>(null);
-  const answer = explanation?.createdAt ?? '';
-  const first = placed ? placed.at.findIndex((points) => points.length > 0) : -1;
-  const auto: Place | null = !arrived || !placed ? null : first >= 0 ? first : placed.rest.length > 0 ? 'rest' : null;
-  const open = chosen?.answer === answer ? chosen.place : auto;
-  const toggle = (place: Place) => setChosen({ answer, place: open === place ? null : place });
   return (
     <View>
       {blocks.map((block, n) => (
-        <Row
-          key={n}
-          block={block}
-          cells={chain[n]}
-          points={placed?.at[n] ?? []}
-          open={open === n}
-          colors={colors}
-          onToggle={() => toggle(n)}
-          onGrammar={onGrammar}
-          onCopy={onCopy}
-        />
+        <Row key={n} block={block} cells={chain[n]} colors={colors} onGrammar={onGrammar} onCopy={onCopy} />
       ))}
-      {placed && placed.rest.length > 0 ? (
-        <View style={[styles.rest, { borderTopColor: colors.border }]}>
-          <Reveal word="More" label="More reasons" open={open === 'rest'} colors={colors} onPress={() => toggle('rest')} />
-          {open === 'rest' ? <Reasons points={placed.rest} colors={colors} /> : null}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -263,14 +181,12 @@ const styles = StyleSheet.create({
     borderTopColor: 'transparent',
     borderBottomColor: 'transparent',
   },
-  column: {
-    flex: 1,
-    paddingVertical: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
   body: {
+    flex: 1,
     flexDirection: 'row',
     gap: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   left: {
     width: '46%',
@@ -325,28 +241,5 @@ const styles = StyleSheet.create({
   },
   name: {
     fontWeight: '600',
-  },
-  reveal: {
-    minHeight: 28,
-    minWidth: 44,
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    paddingHorizontal: Spacing.xs,
-  },
-  reasons: {
-    gap: Spacing.sm,
-    paddingTop: Spacing.sm,
-  },
-  particle: {
-    fontFamily: Fonts.kanji,
-    fontSize: Type.body,
-  },
-  why: {
-    ...TextStyles.body,
-  },
-  rest: {
-    paddingVertical: Spacing.sm,
-    paddingLeft: CHAIN_WIDTH + Spacing.xs,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

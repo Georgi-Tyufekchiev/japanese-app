@@ -220,6 +220,10 @@ const AFTER: Readonly<Record<string, readonly [says: string, patternId: string |
   ほしい: ['want', 'hoshii'],
   欲しい: ['want', 'te-hoshii'],
 };
+/** The particles among the labels: the ones above also hold the copula and whole expressions. */
+const PARTICLES: ReadonlySet<string> = new Set('は が を に で へ と も の や か ね よ わ さ な ぞ ぜ し って じゃ から まで より よりも だけ しか こそ ばかり ほど くらい ぐらい ずつ さえ でさえ すら でも だって なら とか など なんて かな よね のに ので けど けれど けれども'.split(' '));
+export const isParticle = (text: string): boolean => PARTICLES.has(text);
+
 /** Two particles in one piece: each has its own label. */
 const TWO: Readonly<Record<string, readonly [string, string]>> = { には: ['に', 'は'], では: ['で', 'は'], とは: ['と', 'は'], にも: ['に', 'も'], へと: ['へ', 'と'] };
 

@@ -50,7 +50,7 @@ jest.mock('@/services/db/songs', () => ({
 // The Breakdown's explanation: nothing kept, and no service until a test says so.
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useSegments: () => [] }));
-jest.mock('@/services/db/explanations', () => ({ getExplanation: jest.fn(async () => null) }));
+jest.mock('@/services/db/explanations', () => ({ getExplanation: jest.fn(async () => null), getFollowUps: jest.fn(async () => []) }));
 jest.mock('@/services/explain', () => ({
   explainLine: jest.fn(async () => 'no-key'),
   withContext: async (line: object) => line,
@@ -2608,7 +2608,7 @@ describe('Reels Breakdown: Explain and Like', () => {
     const root = await openBreakdown();
     expect(explain.explainLine).not.toHaveBeenCalled();
     await press(root, 'Explain');
-    expect(explain.explainLine).toHaveBeenCalledWith({ text: lines[0].text, english: null }, 'Invented · Invented - Night', { again: false });
+    expect(explain.explainLine).toHaveBeenCalledWith(expect.objectContaining({ text: lines[0].text, english: null }), 'Invented · Invented - Night', { again: false });
     expect(mockPush).toHaveBeenCalledWith('/ai-help');
     await wait(260);
     expect(hasButton(root, 'Explain')).toBe(false);

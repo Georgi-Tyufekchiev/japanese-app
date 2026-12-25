@@ -1,16 +1,22 @@
 import { Ellipsis } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Explanation } from '@/components/explain/Explanation';
 import { PhraseRows } from '@/components/explain/PhraseRows';
 import { useLineExplain } from '@/components/explain/useLineExplain';
 import { FilledButton } from '@/components/FilledButton';
-import { InfoButton } from '@/components/InfoButton';
+import { SegmentedControl } from '@/components/SegmentedControl';
 import { IconSize, PRESSED_OPACITY, Spacing, TextStyles, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { isParticle } from '@/utils/breakdownTags';
 import type { ExplainLine } from '@/utils/explain';
-import { MODELS } from '@/utils/explainModels';
 import type { LineBlock } from '@/utils/lineBreakdown';
+
+const TABS = [
+  { key: 'explanation', label: '✦ Explanation', accessibilityLabel: 'Explanation by AI' },
+  { key: 'breakdown', label: 'Breakdown' },
+] as const;
 
 interface LineExplainProps {
   /** `english` only from a human translation. */
@@ -29,14 +35,16 @@ interface LineExplainProps {
 }
 
 /**
- * A line's actions and its breakdown (the Reels sheet, the gap game's pause, a saved line's page). One line per mount:
- * give it another `key` for another line.
+ * A line's actions, then its explanation or its breakdown (the Reels sheet, the gap game's pause, a saved line's page).
+ * One line per mount: give it another `key` for another line.
  */
 export function LineExplain({ line, title, blocks, colors: own, lead, onGrammar, onCopy, onNoKey, onExplained }: LineExplainProps) {
   const theme = useTheme();
   const colors = own ?? theme.colors;
-  const { explanation, canAsk, working, arrived, problem, explain, more } = useLineExplain(line, title, { onNoKey, onExplained });
-  const model = explanation ? (MODELS.find((m) => m.id === explanation.model)?.name ?? explanation.model) : null;
+  const sent = { ...line, blocks };
+  const { explanation, canAsk, working, problem, explain, more, followUps, asked, followProblem, follow, tab, setTab } = useLineExplain(sent, title, { onNoKey, onExplained });
+  const particles = useMemo(() => [...new Set(blocks.flatMap((b) => b.tags.map((t) => t.text)).filter(isParticle))], [blocks]);
+  const rows = <PhraseRows blocks={blocks} colors={colors} onGrammar={onGrammar} onCopy={onCopy} />;
 
   return (
     <View>
@@ -61,25 +69,14 @@ export function LineExplain({ line, title, blocks, colors: own, lead, onGrammar,
           {problem}
         </Text>
       ) : null}
-      <View style={styles.rows}>
-        <PhraseRows line={line.text} blocks={blocks} explanation={explanation} arrived={arrived} colors={colors} onGrammar={onGrammar} onCopy={onCopy} />
+      {explanation ? <SegmentedControl segments={TABS} selected={tab} onSelect={setTab} accessibilityLabel="About this line" colors={colors} style={styles.under} /> : null}
+      <View style={styles.under}>
+        {explanation && tab === 'explanation' ? (
+          <Explanation explanation={explanation} followUps={followUps} particles={particles} asking={asked} busy={working} problem={followProblem} onAsk={follow} colors={colors} />
+        ) : (
+          rows
+        )}
       </View>
-      {explanation ? (
-        <View style={styles.note}>
-          {explanation.points.length === 0 ? <Text style={[styles.meta, { color: colors.textSecondary }]}>No explanation returned.</Text> : null}
-          <View style={styles.mark}>
-            <Text style={[styles.meta, { color: colors.textSecondary }]} accessibilityLabel={`Explained by AI, it may be wrong, ${model}${explanation.unsure ? ', not certain' : ''}`}>
-              <Text style={{ color: colors.amberText }}>✦ </Text>
-              {model}
-              {explanation.unsure ? ' · not certain' : ''}
-            </Text>
-            <InfoButton
-              title="Explanation"
-              text={['✦ Why on a phrase says why it is there.', 'Asked only when you tap, then kept on this phone. Each request counts toward your limit.', 'The AI may be wrong. The line and the ones around it are sent to the service you chose.']}
-            />
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -101,20 +98,7 @@ const styles = StyleSheet.create({
     ...TextStyles.rowDetail,
     marginTop: Spacing.sm,
   },
-  rows: {
+  under: {
     marginTop: Spacing.sm,
-  },
-  note: {
-    marginTop: Spacing.sm,
-    gap: Spacing.xs,
-  },
-  mark: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    minHeight: 44,
-  },
-  meta: {
-    ...TextStyles.meta,
   },
 });

@@ -131,7 +131,7 @@ it('has a model for each use, of the services with a key', async () => {
   expect(screen()).toContain('Ask againClaude Opus · Medium');
   expect(screen()).toContain('Prepare songsGPT Luna');
   await press('Ask again');
-  expect(screen()).toContain('about 2.2¢ a line');
+  expect(screen()).toContain('about 2.8¢ a line');
   await press('GPT Sol');
   expect(service.setAiSettings).toHaveBeenCalledWith({ models: { again: 'gpt-6.2-sol' } });
   await press('High');

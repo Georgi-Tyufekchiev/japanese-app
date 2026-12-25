@@ -20,7 +20,7 @@ jest.mock('expo-haptics', () => ({
 }));
 jest.mock('@/utils/speech', () => ({ speakAutomatically: jest.fn(), speakJapanese: jest.fn(() => Promise.resolve()), stopSpeaking: jest.fn(() => Promise.resolve()), isSpeaking: jest.fn(() => Promise.resolve(false)), speakableReading: (s: string) => s }));
 jest.mock('@/services/db/grammarSettings', () => ({ getGrammarSettings: jest.fn(async () => ({ lesson: 10, view: 'level', lessonLists: {} })) }));
-jest.mock('@/services/db/explanations', () => ({ getExplanation: jest.fn(async () => null) }));
+jest.mock('@/services/db/explanations', () => ({ getExplanation: jest.fn(async () => null), getFollowUps: jest.fn(async () => []) }));
 jest.mock('@/services/explain', () => ({
   explainLine: jest.fn(async () => 'no-key'),
   withContext: async (line: object) => line,

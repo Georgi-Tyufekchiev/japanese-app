@@ -1,4 +1,4 @@
-import { explainKey, type ExplainPoint, type LineExplanation } from '@/utils/explain';
+import { explainKey, type FollowKind, type FollowUp, type LineExplanation } from '@/utils/explain';
 import { DEFAULT_EFFORTS, DEFAULT_MODELS, EFFORTS, MODELS, type AiModel, type AiUse, type Effort } from '@/utils/explainModels';
 
 import { getDatabase } from './connection';
@@ -20,6 +20,15 @@ export async function ensureExplainTables(): Promise<void> {
        unsure     INTEGER NOT NULL,
        model      TEXT NOT NULL,
        created_at TEXT NOT NULL
+     );
+     CREATE TABLE IF NOT EXISTS line_followups (
+       key        TEXT NOT NULL,
+       kind       TEXT NOT NULL,
+       about      TEXT NOT NULL,
+       answer     TEXT NOT NULL,
+       model      TEXT NOT NULL,
+       created_at TEXT NOT NULL,
+       PRIMARY KEY (key, kind, about)
      );
      CREATE TABLE IF NOT EXISTS ai_usage (
        id       INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,9 +77,21 @@ interface LineRow {
   created_at: string;
 }
 
+type Kept = Pick<LineExplanation, 'body' | 'compare' | 'remember'>;
+
+/**
+ * `points` holds `{"v":2,body,compare,remember}`. A row from before is a list of reasons by particle, `[{text, why}]`: each
+ * reads as a paragraph, so nothing paid for is lost.
+ */
+function keptOf(points: string): Kept {
+  const value = JSON.parse(points) as Partial<Kept> | { text: string; why: string }[];
+  if (Array.isArray(value)) return { body: value.map((p) => `${p.text}: ${p.why}`), compare: [], remember: '' };
+  return { body: value.body ?? [], compare: value.compare ?? [], remember: value.remember ?? '' };
+}
+
 function explanationOf(row: LineRow): LineExplanation | null {
   try {
-    return { key: row.key, text: row.text, points: JSON.parse(row.points) as ExplainPoint[], unsure: row.unsure === 1, model: row.model, createdAt: row.created_at };
+    return { key: row.key, text: row.text, ...keptOf(row.points), unsure: row.unsure === 1, model: row.model, createdAt: row.created_at };
   } catch {
     return null;
   }
@@ -101,7 +122,7 @@ export async function saveExplanations(explanations: readonly LineExplanation[])
         'INSERT OR REPLACE INTO line_explanations (key, text, points, unsure, model, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         e.key,
         e.text,
-        JSON.stringify(e.points),
+        JSON.stringify({ v: 2, body: e.body, compare: e.compare, remember: e.remember }),
         e.unsure ? 1 : 0,
         e.model,
         e.createdAt,
@@ -112,13 +133,49 @@ export async function saveExplanations(explanations: readonly LineExplanation[])
 
 /** The lines that have something to show: an empty answer is kept, so it isn't paid for twice, but explains nothing. */
 export async function listExplainedKeys(): Promise<Set<string>> {
-  const rows = await (await database()).getAllAsync<{ key: string }>("SELECT key FROM line_explanations WHERE points <> '[]'");
+  // Empty as an old row has it, and as a new one does; inside a paragraph the quotes are escaped.
+  const rows = await (await database()).getAllAsync<{ key: string }>(`SELECT key FROM line_explanations WHERE points <> '[]' AND points NOT LIKE '%"body":[]%'`);
   return new Set(rows.map((r) => r.key));
 }
 
 export async function countExplanations(): Promise<number> {
   const row = await (await database()).getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM line_explanations');
   return row?.n ?? 0;
+}
+
+// ---- follow-up questions ----
+
+/** Asking the line again replaces its explanation; what was asked about it stays. */
+export async function saveFollowUp(f: FollowUp): Promise<void> {
+  await write((db) =>
+    db.runAsync(
+      'INSERT OR REPLACE INTO line_followups (key, kind, about, answer, model, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      f.key,
+      f.kind,
+      f.about,
+      JSON.stringify({ body: f.body, lines: f.lines }),
+      f.model,
+      f.createdAt,
+    ),
+  );
+}
+
+/** The follow-ups kept for a line, oldest first. */
+export async function getFollowUps(text: string, title: string | null): Promise<FollowUp[]> {
+  const key = explainKey(text, title);
+  if (!key) return [];
+  const rows = await (await database()).getAllAsync<{ kind: string; about: string; answer: string; model: string; created_at: string }>(
+    'SELECT * FROM line_followups WHERE key = ? ORDER BY created_at, rowid',
+    key,
+  );
+  return rows.flatMap((r) => {
+    try {
+      const answer = JSON.parse(r.answer) as Pick<FollowUp, 'body' | 'lines'>;
+      return [{ key, kind: r.kind as FollowKind, about: r.about, body: answer.body, lines: answer.lines, model: r.model, createdAt: r.created_at }];
+    } catch {
+      return [];
+    }
+  });
 }
 
 // ---- state and settings ----

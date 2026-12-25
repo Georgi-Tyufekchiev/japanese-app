@@ -135,7 +135,16 @@ describeIfBuilt('explanations and their ledger', () => {
   });
 
   it('keeps an explanation by the line’s key', async () => {
-    const e = { key: explainKey('星に　歌を。', 'Song'), text: '星に　歌を。', points: [{ text: 'に', why: 'The goal.' }], unsure: true, model: 'claude-opus-5-6', createdAt: NOW.toISOString() };
+    const e = {
+      key: explainKey('星に　歌を。', 'Song'),
+      text: '星に　歌を。',
+      body: ['に shows the goal.'],
+      compare: [{ japanese: '星へ', says: 'towards the star' }],
+      remember: 'に can show a goal.',
+      unsure: true,
+      model: 'claude-opus-5-6',
+      createdAt: NOW.toISOString(),
+    };
     await store.saveExplanations([e]);
     expect(await store.getExplanation('星に 歌を', 'Song')).toEqual(e);
     expect(await store.getExplanation('星に 歌を！', 'Song')).toBeNull();
@@ -144,9 +153,40 @@ describeIfBuilt('explanations and their ledger', () => {
     expect([...(await store.listExplainedKeys())]).toEqual([e.key]);
     expect(await store.countExplanations()).toBe(1);
     // An answer with nothing in it is kept, not shown as an explanation.
-    await store.saveExplanations([{ ...e, points: [] }]);
+    await store.saveExplanations([{ ...e, body: [], compare: [], remember: '' }]);
     expect((await store.listExplainedKeys()).size).toBe(0);
-    expect((await store.getExplanation('星に 歌を', 'Song')).points).toEqual([]);
+    expect((await store.getExplanation('星に 歌を', 'Song')).body).toEqual([]);
+  });
+
+  it('reads a row from before, losing none of its reasons', async () => {
+    await store.ensureExplainTables();
+    const old = (text, points) =>
+      mockDb.runAsync('INSERT INTO line_explanations (key, text, points, unsure, model, created_at) VALUES (?, ?, ?, 0, ?, ?)', explainKey(text, null), text, points, 'gpt-6.2-sol', NOW.toISOString());
+    await old('星に歌を', JSON.stringify([{ text: 'に', why: 'The goal.' }, { text: 'を', why: 'The object.' }]));
+    await old('海へ', '[]');
+    expect(await store.getExplanation('星に歌を', null)).toMatchObject({ body: ['に: The goal.', 'を: The object.'], compare: [], remember: '', model: 'gpt-6.2-sol' });
+    expect((await store.getExplanation('海へ', null)).body).toEqual([]);
+    expect([...(await store.listExplainedKeys())]).toEqual([explainKey('星に歌を', null)]);
+  });
+
+  it('keeps follow-ups by line, kind and what they are about, oldest first', async () => {
+    const f = (kind, about, hour, body = 'One.') => ({
+      key: explainKey('星に', 'Song'),
+      kind,
+      about,
+      body: [body],
+      lines: [{ japanese: '空に', says: 'to the sky' }],
+      model: 'gpt-6.2-sol',
+      createdAt: at(12, 10, hour).toISOString(),
+    });
+    await store.saveFollowUp(f('similar', '', 13));
+    await store.saveFollowUp(f('particle', 'に', 12));
+    await store.saveFollowUp(f('question', 'why?', 14));
+    await store.saveFollowUp(f('question', 'why not?', 15));
+    expect((await store.getFollowUps('星に。', 'Song')).map((x) => x.kind)).toEqual(['particle', 'similar', 'question', 'question']);
+    expect((await store.getFollowUps('星に', 'Song'))[0]).toEqual(f('particle', 'に', 12));
+    expect(await store.getFollowUps('星に', 'Other')).toEqual([]);
+    expect(await store.getFollowUps('', 'Song')).toEqual([]);
   });
 
   it('keeps a reservation when another transaction rolls back', async () => {
@@ -165,12 +205,13 @@ describeIfBuilt('explanations and their ledger', () => {
     await store.setAiSettings({ monthlyLimitUsd: 0.5 });
     await store.reserve(opus, 0.4, NOW);
     await store.enqueueSong(7, NOW);
-    await store.saveExplanations([{ key: 'k', text: '星に', points: [], unsure: false, model: 'invented-model', createdAt: NOW.toISOString() }]);
-    const tables = ['line_explanations', 'ai_usage', 'ai_state', 'explain_queue'];
+    await store.saveExplanations([{ key: 'k', text: '星に', body: [], compare: [], remember: '', unsure: false, model: 'invented-model', createdAt: NOW.toISOString() }]);
+    await store.saveFollowUp({ key: 'k', kind: 'question', about: 'why?', body: ['One.'], lines: [], model: 'invented-model', createdAt: NOW.toISOString() });
+    const tables = ['line_explanations', 'line_followups', 'ai_usage', 'ai_state', 'explain_queue'];
     const all = () => Promise.all(tables.map((t) => mockDb.getAllAsync(`SELECT * FROM ${t}`)));
     const before = await all();
     const json = JSON.stringify(await backup.createUserDataSnapshot());
-    expect(json).not.toMatch(/line_explanations|ai_usage|ai_state|explain_queue|monthlyLimit|invented-model/);
+    expect(json).not.toMatch(/line_explanations|line_followups|ai_usage|ai_state|explain_queue|monthlyLimit|invented-model/);
     const forged = { ...JSON.parse(json), ai_state: [{ key: 'settings', value: '{"monthlyLimitUsd":5}' }], ai_usage: [] };
     parseBackupSnapshot(JSON.stringify(forged));
     await backup.importUserDataFromJson(JSON.stringify(forged));

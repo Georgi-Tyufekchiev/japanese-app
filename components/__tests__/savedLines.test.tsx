@@ -15,9 +15,9 @@ import * as savedLines from '@/services/db/savedLines';
 import { getPatternInSavedLines } from '@/services/db/grammar';
 import * as songs from '@/services/db/songs';
 import { setSongTranslation, type TranslationSource } from '@/services/db/songTranslations';
-import { explainLine, useExplain } from '@/services/explain';
+import { askFollowUp, explainLine, useExplain } from '@/services/explain';
 import { createNodeDatabase, hasDictionary } from '@/services/db/__testSupport__/nodeDatabase';
-import { explainKey, type LineExplanation } from '@/utils/explain';
+import { explainKey, MAX_QUESTION, type FollowKind, type FollowUp, type LineExplanation } from '@/utils/explain';
 import { GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 
 let mockDb: ReturnType<typeof createNodeDatabase>;
@@ -51,6 +51,8 @@ jest.mock('@/services/explain', () => {
     useExplain: create(() => ({ version: 0, busy: new Set<string>(), settings: { models: { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' } }, keys: {} })),
     loadExplain: jest.fn(async () => undefined),
     explainLine: jest.fn(async () => null),
+    askFollowUp: jest.fn(async () => null),
+    followBusyKey: (...parts: string[]) => parts.join('|'),
     withContext: async (line: object) => line,
     problemText: (problem: string) => `Problem: ${problem}`,
   };
@@ -58,19 +60,41 @@ jest.mock('@/services/explain', () => {
 jest.mock('@/services/db/explanations', () => {
   const { explainKey: keyOf } = jest.requireActual<typeof import('@/utils/explain')>('@/utils/explain');
   const kept = new Map<string, unknown>();
+  const followed: unknown[] = [];
   return {
     ...jest.requireActual<object>('@/services/db/explanations'),
     kept,
+    followed,
+    getFollowUps: jest.fn(async () => [...followed]),
     getExplanation: jest.fn(async (text: string, title: string | null) => kept.get(keyOf(text, title)) ?? null),
     listExplainedKeys: jest.fn(async () => new Set(kept.keys())),
   };
 });
 
 const kept = (explanations as unknown as { kept: Map<string, LineExplanation> }).kept;
+const followed = (explanations as unknown as { followed: FollowUp[] }).followed;
 /** As a tap on Explain leaves it: the answer on the phone, and the store saying so. */
-function keep(text: string, title: string) {
+function keep(text: string, title: string, parts: Partial<LineExplanation> = {}) {
   const key = explainKey(text, title);
-  kept.set(key, { key, text, points: [{ text: 'が', why: 'It marks what came out.' }], unsure: true, model: 'claude-haiku-5-5', createdAt: '2026-12-01T10:00:00.000Z' });
+  kept.set(key, {
+    key,
+    text,
+    body: ['The moon is what the sentence is about, so が brings it in.'],
+    compare: [
+      { japanese: '月が出た', says: 'look, the moon is out' },
+      { japanese: '月は出た', says: 'the moon did, unlike the rest' },
+    ],
+    remember: 'が often brings in something just noticed.',
+    unsure: true,
+    model: 'claude-haiku-5-5',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    ...parts,
+  });
+  useExplain.setState((s) => ({ version: s.version + 1 }));
+}
+/** As the service leaves a follow-up: kept, and the store saying so. */
+function follow(kind: FollowKind, about: string) {
+  followed.push({ key: 'k', kind, about, body: [`Answer about ${kind} ${about}`], lines: [{ japanese: '星が出た', says: 'a star is out' }], model: 'claude-haiku-5-5', createdAt: '' });
   useExplain.setState((s) => ({ version: s.version + 1 }));
 }
 
@@ -128,6 +152,7 @@ describeIfBuilt('saved lines on screen', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     kept.clear();
+    followed.length = 0;
     mockDb = createNodeDatabase();
     words = await mockDb.getAllAsync("SELECT id, word FROM words WHERE word IN ('月', '出る') GROUP BY word ORDER BY word = '出る'");
   });
@@ -264,41 +289,127 @@ describeIfBuilt('saved lines on screen', () => {
       };
       return { title, message, names: choices!.map((c) => c.text), choose };
     }
-    const why = (screen: TestInstance) => all(screen, (n) => String(n.props.accessibilityLabel ?? '').startsWith('Why, ') && typeof n.props.onClick === 'function');
+    const asked = () => askFollowUp as jest.Mock;
+    const answered = () =>
+      asked().mockImplementation(async (_line: object, _title: string, kind: FollowKind, about = '') => {
+        follow(kind, about);
+        return null;
+      });
+    const tab = (screen: TestInstance, label: string) => all(screen, (n) => n.props.accessibilityRole === 'radio' && n.props.accessibilityLabel === label && typeof n.props.onClick === 'function')[0];
+    const named = (screen: TestInstance, text: string) => withText(buttons(screen), text);
+    const sent = expect.objectContaining({ ...line, blocks: expect.any(Array) });
 
-    it('asks only on a tap, shows the answer, and still has it offline', async () => {
+    it('asks only on a tap, shows the lesson instead of the breakdown, and still has it offline', async () => {
       (explainLine as jest.Mock).mockImplementationOnce(async () => {
         keep(LINE.text, LINE.sourceTitle);
         return null;
       });
       const screen = await render(<SavedLineScreen />);
       expect(explainLine).not.toHaveBeenCalled();
+      expect(rows(screen).length).toBeGreaterThan(0);
+      expect(tab(screen, 'Breakdown')).toBeUndefined();
       await press(labelled(screen, 'Explain')[0]);
-      expect(explainLine).toHaveBeenCalledWith(line, LINE.sourceTitle, { again: false });
-      // The first reason opens by itself when it has just arrived.
-      expect(textOf(screen)).toContain('It marks what came out.');
+      expect(explainLine).toHaveBeenCalledWith(sent, LINE.sourceTitle, { again: false });
+      expect(textOf(screen)).toContain('so が brings it in.');
+      expect(textOf(screen)).toContain('Notice the difference');
+      expect(textOf(screen)).toContain('the moon did, unlike the rest');
+      expect(textOf(screen)).toContain('Remember');
       expect(textOf(screen)).toContain('✦ Claude Haiku · not certain');
+      expect(rows(screen)).toHaveLength(0);
       expect(labelled(screen, 'Explain')).toHaveLength(0);
 
-      (explainLine as jest.Mock).mockImplementationOnce(async () => 'offline');
       const later = await render(<SavedLineScreen />);
-      // Closed on a later visit, and a tap opens and closes it.
-      expect(textOf(later)).not.toContain('It marks what came out.');
-      await press(why(later)[0]);
-      expect(textOf(later)).toContain('It marks what came out.');
-      await press(why(later)[0]);
-      expect(textOf(later)).not.toContain('It marks what came out.');
-      expect(labelled(later, 'Explain')).toHaveLength(0);
+      expect(tab(later, 'Explanation by AI').props.accessibilityState.checked).toBe(true);
+      await press(tab(later, 'Breakdown'));
+      expect(rows(later).length).toBeGreaterThan(0);
+      expect(textOf(later)).not.toContain('so が brings it in.');
       expect(explainLine).toHaveBeenCalledTimes(1);
+      expect(asked()).not.toHaveBeenCalled();
     });
 
-    it('puts a reason no phrase holds in one last row', async () => {
-      const key = explainKey(LINE.text, LINE.sourceTitle);
-      kept.set(key, { key, text: LINE.text, points: [{ text: 'よ', why: 'An invented reason.' }], unsure: false, model: 'claude-haiku-5-5', createdAt: '' });
+    /** Opens "Ask…" and gives its choices. */
+    const askMenu = async (screen: TestInstance) => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      await press(named(screen, 'Ask…')[0]);
+      return alert.mock.calls.at(-1)![2]!;
+    };
+    const choose = async (screen: TestInstance, text: string) => {
+      const choice = (await askMenu(screen)).find((c) => c.text === text)!;
+      await act(async () => choice.onPress!());
+      await settle();
+    };
+
+    it('asks a follow-up at once, shows it under its heading and drops its button', async () => {
+      keep(LINE.text, LINE.sourceTitle);
+      answered();
       const screen = await render(<SavedLineScreen />);
-      expect(why(screen)).toHaveLength(0);
-      await press(labelled(screen, 'More reasons')[0]);
-      expect(textOf(screen)).toContain('An invented reason.');
+      await press(named(screen, 'More simply')[0]);
+      expect(asked()).toHaveBeenCalledWith(sent, LINE.sourceTitle, 'simpler', '');
+      expect(textOf(screen)).toContain('Answer about simpler');
+      expect(textOf(screen)).toContain('a star is out');
+      // Its button is gone: what is left is the answer's own row, open.
+      expect(named(screen, 'More simply').map((n) => n.props.accessibilityState.expanded)).toEqual([true]);
+      expect(named(screen, 'Another example')).toHaveLength(1);
+      await choose(screen, 'Why が?');
+      expect(asked()).toHaveBeenLastCalledWith(sent, LINE.sourceTitle, 'particle', 'が');
+      expect(textOf(screen)).toContain('Answer about particle');
+      expect((await askMenu(screen)).map((c) => c.text)).toEqual(['Similar grammar', 'My own question', 'Cancel']);
+    });
+
+    it('folds the answers kept from before; a tap opens one', async () => {
+      keep(LINE.text, LINE.sourceTitle);
+      answered();
+      await press(named(await render(<SavedLineScreen />), 'More simply')[0]);
+      const screen = await render(<SavedLineScreen />);
+      expect(textOf(screen)).toContain('More simply');
+      expect(textOf(screen)).not.toContain('Answer about simpler');
+      await press(labelled(screen, 'More simply')[0]);
+      expect(textOf(screen)).toContain('Answer about simpler');
+    });
+
+    it('offers a choice of the particles not asked yet', async () => {
+      await savedLines.saveLine({ ...LINE, text: '空に月が出た', wordId: null }, at(2));
+      mockKey = (await savedLines.getSavedLines()).find((l) => l.text === '空に月が出た')!.key;
+      keep('空に月が出た', LINE.sourceTitle);
+      answered();
+      const screen = await render(<SavedLineScreen />);
+      expect((await askMenu(screen)).map((c) => c.text)).toEqual(['Why に?', 'Why が?', 'Similar grammar', 'My own question', 'Cancel']);
+      expect(asked()).not.toHaveBeenCalled();
+      await choose(screen, 'Why に?');
+      expect(asked().mock.calls[0].slice(2)).toEqual(['particle', 'に']);
+      expect((await askMenu(screen)).map((c) => c.text)).toEqual(['Why が?', 'Similar grammar', 'My own question', 'Cancel']);
+    });
+
+    it('takes a typed question, cut to size; an empty one asks nothing', async () => {
+      keep(LINE.text, LINE.sourceTitle);
+      answered();
+      const prompt = jest.spyOn(Alert, 'prompt').mockImplementation(() => undefined);
+      const screen = await render(<SavedLineScreen />);
+      const ask = async (typed: string) => {
+        await choose(screen, 'My own question');
+        const choices = prompt.mock.calls.at(-1)![2] as { text: string; onPress?: (typed: string) => void }[];
+        await act(async () => choices.find((c) => c.text === 'Ask')!.onPress!(typed));
+        await settle();
+      };
+      await ask('   ');
+      expect(asked()).not.toHaveBeenCalled();
+      await ask('あ'.repeat(MAX_QUESTION + 5));
+      expect(asked()).toHaveBeenCalledWith(sent, LINE.sourceTitle, 'question', 'あ'.repeat(MAX_QUESTION));
+      expect(named(screen, 'Ask…')).toHaveLength(1);
+    });
+
+    it('holds the other buttons while one is out, and says why it failed', async () => {
+      keep(LINE.text, LINE.sourceTitle);
+      let answer: (problem: string) => void = () => undefined;
+      asked().mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      const screen = await render(<SavedLineScreen />);
+      await press(named(screen, 'Another example')[0]);
+      expect(named(screen, 'Asking…')[0].props.accessibilityState.disabled).toBe(true);
+      expect(named(screen, 'More simply')[0].props.accessibilityState.disabled).toBe(true);
+      await act(async () => answer('offline'));
+      await settle();
+      expect(textOf(screen)).toContain('Problem: offline');
+      expect(named(screen, 'Another example')[0].props.accessibilityState.disabled).toBe(false);
     });
 
     it('asks again only from the menu, which says what it costs', async () => {
@@ -306,12 +417,12 @@ describeIfBuilt('saved lines on screen', () => {
       await act(async () => useExplain.setState({ keys: { claude: true, openai: true } }));
       const screen = await render(<SavedLineScreen />);
       const asked = await menu(screen);
-      expect(asked.title).toBe('Ask about this line');
+      expect(asked.title).toBe('More for this line');
       expect(asked.message).toBe('Asking again goes to Claude Opus and counts toward your limit.');
       expect(asked.names).toEqual(['Ask again', 'Open ChatGPT', 'Open Claude', 'Cancel']);
       expect(explainLine).not.toHaveBeenCalled();
       await asked.choose('Ask again');
-      expect(explainLine).toHaveBeenCalledWith(line, LINE.sourceTitle, { again: true });
+      expect(explainLine).toHaveBeenCalledWith(sent, LINE.sourceTitle, { again: true });
       await act(async () => useExplain.setState({ keys: { claude: false, openai: false } }));
     });
 
@@ -325,10 +436,10 @@ describeIfBuilt('saved lines on screen', () => {
     });
 
     it('never calls an empty answer a rule', async () => {
-      const key = explainKey(LINE.text, LINE.sourceTitle);
-      kept.set(key, { key, text: LINE.text, points: [], unsure: false, model: 'claude-haiku-5-5', createdAt: '' });
+      keep(LINE.text, LINE.sourceTitle, { body: [], compare: [], remember: '', unsure: false });
       const screen = await render(<SavedLineScreen />);
       expect(textOf(screen)).toContain('No explanation returned.');
+      expect(named(screen, 'Ask…')).toHaveLength(0);
       expect(labelled(screen, 'Explain')).toHaveLength(0);
     });
 
@@ -376,7 +487,7 @@ describeIfBuilt('saved lines on screen', () => {
       await press(withText(links(screen), 'Translation: LyricsTranslate')[0]);
       expect(open).toHaveBeenCalledWith(PAGE);
       await press(labelled(screen, 'Explain')[0]);
-      expect(explainLine).toHaveBeenCalledWith({ text: LINE.text, english: 'The moon came out' }, LINE.sourceTitle, { again: false });
+      expect(explainLine).toHaveBeenCalledWith(expect.objectContaining({ text: LINE.text, english: 'The moon came out' }), LINE.sourceTitle, { again: false });
       expect(await stored()).toEqual([{ translation: '' }]);
     });
 

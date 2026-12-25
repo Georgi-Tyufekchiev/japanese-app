@@ -4,12 +4,12 @@ import type { AiModel, AiUse, Effort } from './explainModels';
 
 const costUsd = (model: AiModel, input: number, output: number): number => (input * model.inPerM + output * model.outPerM) / 1_000_000;
 
-const LINE_OUT: Record<Effort, number> = { low: 600, medium: 900, high: 1800 };
-const SONG_OUT: Record<Effort, number> = { low: 6000, medium: 8000, high: 14000 };
+const LINE_OUT: Record<Effort, number> = { low: 700, medium: 1000, high: 1900 };
+const SONG_OUT: Record<Effort, number> = { low: 11000, medium: 14000, high: 24000 };
 
 /** What is typical, reckoned and not yet measured, at the list price: of one line, or of a song of 30 lines. */
 export const usualCostUsd = (model: AiModel, use: AiUse, effort: Effort): number =>
-  use === 'songs' ? costUsd(model, 4500, SONG_OUT[effort]) : costUsd(model, 1100, LINE_OUT[effort]);
+  use === 'songs' ? costUsd(model, 14000, SONG_OUT[effort]) : costUsd(model, 2000, LINE_OUT[effort]);
 
 /** "0.3¢", "5.6¢", "11¢". */
 export function centsText(usd: number): string {

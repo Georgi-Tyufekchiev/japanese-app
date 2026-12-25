@@ -442,7 +442,7 @@ word anyways in the lines themselves". So the sheet (`BreakdownSheet.tsx`, logic
   that でも, だって, も or a verb in ても closes is "no matter what / who / when …" (`noMatter`), told in one label; でも
   after a noun is "even", and "or something" only in an offer (お茶でも飲もう).
 - **する is not always "do"** (`notDone`): 形をしている "have", 歌にする "make it", 恋をしてる "be in love", 気にしないで "don't mind".
-- **Copy (23 Dec 2026):** a copy button beside the line, its English can be selected, and a phrase held down is copied (a tap opens its ✦ Why, 19); the word panel has the
+- **Copy (23 Dec 2026):** a copy button beside the line, its English can be selected, and a phrase held down is copied (19); the word panel has the
   button too. On the card a word or the English held down is copied, in the gap game the word card and the end screen's words.
   Always the text as it is sung, with a "Copied" toast (`components/songs/reels/copy.ts`).
 - **Where the words come from:** glosses are the dictionary's, forms `utils/formEnglish.ts`, grammar the pattern table. The
@@ -952,7 +952,8 @@ song's row in the Library then say how far it is, and the English comes in by it
 
 The learner, on the first version: "Long scroll, much information … simpler, not overlap, intuitive".
 
-- **One breakdown** in Reels, the gap game's pause and a saved line's page: the phrase rows of 11.10, with the AI's reason inside its row (**✦ Why**). The saved
+- **One breakdown** in Reels, the gap game's pause and a saved line's page: the phrase rows of 11.10, and, once asked for, the AI's
+  explanation behind a switch, never both at once (ai-explanations.md 1). The saved
   line's page lost its lists of words, grammar, structure and notes, which said the same things again.
 - **Like** (♥, indigo; the rail, the sheet, the gap game's foot; `components/songs/useLineLike.ts`) = the line is in Saved lines, with its moment in the
   video (`saveSongLine`, `word_id` null). There is no second library. A line explained by a tap is kept the same way.

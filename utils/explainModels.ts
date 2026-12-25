@@ -1,4 +1,4 @@
-import { EXPLAIN_SCHEMA, type ProviderId } from './explain';
+import type { ProviderId } from './explain';
 
 /**
  * The two services an explanation can come from: their models and prices, the request each one takes and how its answer
@@ -40,8 +40,8 @@ export function modelFor(models: Record<AiUse, string>, use: AiUse, keys: Partia
   return MODELS.find((m) => keys[m.provider] && m.strong === chosen.strong) ?? null;
 }
 
-/** Room for six points a line and the thinking: an answer cut short is paid for and lost. */
-export const maxOutput = (lines: number, effort: Effort): number => Math.min(3400 + 600 * lines, 12000) * (effort === 'high' ? 2 : 1);
+/** Room for a lesson a line and the thinking: an answer cut short is paid for and lost. */
+export const maxOutput = (lines: number, effort: Effort): number => Math.min(3400 + 800 * lines, 12000) * (effort === 'high' ? 2 : 1);
 
 /** Cache writes cost more than plain input, regional endpoints more than the list price: counted high on purpose. */
 const INPUT_FACTOR = 1.25;
@@ -80,7 +80,8 @@ export interface HttpCall {
   body: string;
 }
 
-export function buildCall(model: AiModel, prompt: { system: string; user: string }, maxOut: number, effort: Effort): HttpCall {
+/** `schema`, named `name`, is the shape the answer must have. */
+export function buildCall(model: AiModel, prompt: { system: string; user: string }, maxOut: number, effort: Effort, schema: object, name: string): HttpCall {
   const headers = { ...versionHeaders(model.provider), 'content-type': 'application/json' };
   const host = HOSTS[model.provider];
   if (model.provider === 'claude') {
@@ -93,7 +94,7 @@ export function buildCall(model: AiModel, prompt: { system: string; user: string
         max_tokens: maxOut,
         system: prompt.system,
         messages: [{ role: 'user', content: prompt.user }],
-        output_config: { effort, format: { type: 'json_schema', schema: EXPLAIN_SCHEMA } },
+        output_config: { effort, format: { type: 'json_schema', schema } },
       }),
     };
   }
@@ -107,7 +108,7 @@ export function buildCall(model: AiModel, prompt: { system: string; user: string
         { role: 'user', content: prompt.user },
       ],
       reasoning: { effort },
-      text: { format: { type: 'json_schema', name: 'explanations', schema: EXPLAIN_SCHEMA, strict: true } },
+      text: { format: { type: 'json_schema', name, schema, strict: true } },
       max_output_tokens: maxOut,
       store: false,
     }),
