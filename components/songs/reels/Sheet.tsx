@@ -9,8 +9,6 @@ import { R, Scrim } from './palette';
 interface SheetProps {
   title: string;
   onClose: () => void;
-  /** "Close" unless closing goes back to something ("Resume"). */
-  closeLabel?: string;
   bottomInset: number;
   reduceMotion: boolean;
   /** The content scrolls to the edge of the screen and keeps the bottom inset itself. */
@@ -26,7 +24,7 @@ interface SheetProps {
  * gesture closes it). It slides in over
  * 280 ms and out over 200 (shorter), the scrim fading with it; Reduce Motion: no slide.
  */
-export function Sheet({ title, onClose, closeLabel = 'Close', bottomInset, reduceMotion, scrolls = false, overlay, children }: SheetProps) {
+export function Sheet({ title, onClose, bottomInset, reduceMotion, scrolls = false, overlay, children }: SheetProps) {
   const { height } = useWindowDimensions();
   const [slide] = useState(() => new Animated.Value(reduceMotion ? 0 : 1));
   const closing = useRef(false);
@@ -54,14 +52,14 @@ export function Sheet({ title, onClose, closeLabel = 'Close', bottomInset, reduc
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: scrimOpacity }]} pointerEvents="none">
         <View style={styles.scrim} />
       </Animated.View>
-      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel={closeLabel} />
+      <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityRole="button" accessibilityLabel="Close" />
       <Animated.View style={[styles.sheet, { paddingBottom: scrolls ? 0 : Spacing.md + bottomInset, maxHeight, transform: [{ translateY }] }]}>
         <View style={styles.head}>
           <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>
             {title}
           </Text>
           <Pressable onPress={close} accessibilityRole="button" style={({ pressed }) => [styles.close, pressed && styles.pressed]} hitSlop={8}>
-            <Text style={styles.closeLabel}>{closeLabel}</Text>
+            <Text style={styles.closeLabel}>Close</Text>
           </Pressable>
         </View>
         {children}

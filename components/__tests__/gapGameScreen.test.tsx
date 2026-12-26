@@ -419,7 +419,7 @@ describe('Gap game with a video', () => {
     expect(sfx.playTick).toHaveBeenCalledWith(true);
     expect(injectJavaScript.mock.calls.map((c) => String(c[0])).some((js) => js.includes('seek(0)'))).toBe(true);
     expect(injectJavaScript.mock.calls.map((c) => String(c[0])).some((js) => js.includes('play()'))).toBe(true);
-    expect(find(root, 'Replay line').length).toBe(0);
+    expect(disabled(root, 'Replay line')).toBe(true);
     // the clock: the first line starts at 10 s, so its gap and buttons appear
     await act(async () => web[0].props.onMessage({ nativeEvent: { data: JSON.stringify({ t: 'time', ms: 10_500 }) } }));
     expect(texts(root)).toContain('そらいろ');
@@ -460,7 +460,7 @@ describe('Gap game with a video', () => {
     expect(find(root, 'ひかり')).toHaveLength(1); // the next line is asked
     expect(texts(root)).not.toContain('Your turn');
   }, 15_000);
-  it('held (the app away): the video is paused, nothing starts it until Resume, and a video that plays anyway is paused again', async () => {
+  it('held (the app away): the video is paused, nothing starts it until Play, and a video that plays anyway is paused again', async () => {
     const handlers: ((state: string) => void)[] = [];
     jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, fn: (state: string) => void) => {
       handlers.push(fn);
@@ -485,7 +485,7 @@ describe('Gap game with a video', () => {
     await press(root, 'あおぞら');
     injectJavaScript.mockClear();
     await act(async () => handlers.forEach((fn) => fn('background')));
-    expect(texts(root)).toContain('Paused');
+    expect(find(root, 'Play')).toHaveLength(1);
     expect(calls().some((js) => js.includes('kp.pause()'))).toBe(true);
     // the word card gives way while the screen is held: the round must not start the video
     injectJavaScript.mockClear();
@@ -497,8 +497,8 @@ describe('Gap game with a video', () => {
     expect(calls().some((js) => js.includes('kp.pause()'))).toBe(true);
     await message({ t: 'state', s: 2 });
     injectJavaScript.mockClear();
-    await press(root, 'Resume');
-    expect(texts(root)).not.toContain('Paused');
+    await press(root, 'Play');
+    expect(find(root, 'Pause')).toHaveLength(1);
     expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
   }, 15_000);
 
@@ -567,7 +567,7 @@ describe('Gap game with a video', () => {
     expect(texts(root)).toContain('Your turn');
   }, 15_000);
 
-  it('a missed line is sung again too; asked for while the app is away, it starts at Resume', async () => {
+  it('a missed line is sung again too; asked for while the app is away, it starts at Play', async () => {
     const handlers: ((state: string) => void)[] = [];
     jest.spyOn(AppState, 'addEventListener').mockImplementation(((_type: string, fn: (state: string) => void) => {
       handlers.push(fn);
@@ -584,7 +584,7 @@ describe('Gap game with a video', () => {
     await wait(1400);
     // the round itself waits: nothing is sought or played while held
     expect(calls().some((js) => js.includes('seek(') || js.includes('kp.play()'))).toBe(false);
-    await press(root, 'Resume');
+    await press(root, 'Play');
     expect(calls()).toEqual(expect.arrayContaining(['window.kp&&window.kp.seek(9.4);true;', 'window.kp&&window.kp.play();true;']));
   }, 15_000);
 
@@ -689,64 +689,123 @@ describe('Gap game Like and Pause', () => {
     expect(find(root, 'Like line')).toHaveLength(1);
   });
 
-  it('with nothing answered yet Pause only holds the round', async () => {
+  it('as text: Breakdown only on an answered line, and the way back through the lines', async () => {
     const root = await textRound();
-    await press(root, 'Pause');
-    expect(texts(root)).toContain('Paused');
-    expect(find(root, 'Past lines')).toHaveLength(0);
-    expect(find(root, 'Previous line')).toHaveLength(0);
-    await press(root, 'Resume');
-    expect(texts(root)).not.toContain('Paused');
-  });
-
-  it('Pause shows the lines answered, never the one still asked, and Resume leaves the round as it was', async () => {
-    const root = await textRound();
+    expect(find(root, 'Breakdown')).toHaveLength(0);
+    expect(disabled(root, 'Previous line')).toBe(true);
     await press(root, 'あおぞら');
     now += 1000;
-    await wait(420);
-    await press(root, 'Next line'); // the second line's gap is open now
-    await press(root, 'Pause');
+    await wait(2500);
+    await press(root, 'Breakdown');
     await wait(40);
     expect(texts(root)).toContain('1 of 1');
-    expect(texts(root)).toContain(lines[0].text);
-    expect(texts(root)).not.toContain(lines[1].text);
-    await press(root, 'Resume');
+    await press(root, 'Close');
     await wait(260);
     expect(texts(root)).not.toContain('1 of 1');
+    await press(root, 'Next line'); // the second line's gap is open now
+    expect(find(root, 'Breakdown')).toHaveLength(0);
+    expect(find(root, 'Skip line')).toHaveLength(1);
+    await press(root, 'Previous line');
+    expect(find(root, 'Skip line')).toHaveLength(0); // answered: nothing is asked again
     expect(rightOf(root)).toBe(1);
+    await press(root, 'Next line');
     expect(find(root, 'Skip line')).toHaveLength(1);
   });
 
-  it('an answered line stays held behind Pause: the round goes on only at Resume', async () => {
+  const SEEK = (sec: number) => `window.kp&&window.kp.seek(${sec});true;`;
+  const PLAY = 'window.kp&&window.kp.play();true;';
+
+  it('back to an answered line: it plays on without a question, and the open one after it is asked', async () => {
+    const { root, message, calls } = await videoRound();
+    await message({ t: 'time', ms: 10_500 });
+    await press(root, 'あおぞら');
+    now += 1000;
+    await wait(420);
+    await message({ t: 'time', ms: 16_000 }); // sung to its end, then once more
+    now += 1000;
+    await message({ t: 'time', ms: 9_500 });
+    now += 1000;
+    await message({ t: 'time', ms: 15_300 }); // the second line, its gap open
+    expect(find(root, 'ひかり')).toHaveLength(1);
+    injectJavaScript.mockClear();
+    await press(root, 'Previous line');
+    expect(calls()).toEqual(expect.arrayContaining([SEEK(9.4), PLAY]));
+    expect(find(root, 'ひかり')).toHaveLength(0);
+    now += 1000;
+    await message({ t: 'time', ms: 9_600 });
+    injectJavaScript.mockClear();
+    now += 1000;
+    await message({ t: 'time', ms: 14_900 });
+    now += 1000;
+    await message({ t: 'time', ms: 15_300 });
+    expect(calls().some((js) => js.includes('kp.pause()') || js.includes('seek('))).toBe(false);
+    expect(find(root, 'ひかり')).toHaveLength(1);
+    expect(texts(root)).not.toContain('Missed');
+    now += 5000;
+    await message({ t: 'time', ms: 21_000 });
+    expect(texts(root)).toContain('Your turn');
+  }, 15_000);
+
+  it('paused, the lines are gone through standing still; Play sings the one on screen', async () => {
+    const { root, message, calls } = await videoRound();
+    await message({ t: 'time', ms: 10_500 });
+    await press(root, 'Pause');
+    injectJavaScript.mockClear();
+    await press(root, 'Next line');
+    expect(find(root, 'ひかり')).toHaveLength(1);
+    expect(calls()).toContain(SEEK(14.4));
+    expect(calls()).not.toContain(PLAY);
+    await press(root, 'Previous line');
+    expect(find(root, 'あおぞら')).toHaveLength(1); // still open, still asked
+    expect(calls()).not.toContain(PLAY);
+    await press(root, 'Play');
+    expect(calls()).toContain(PLAY);
+    expect(find(root, 'Pause')).toHaveLength(1);
+  }, 15_000);
+
+  it('at "Your turn" the middle button is Play: the line is sung once more', async () => {
+    const { root, message, calls } = await videoRound();
+    await message({ t: 'time', ms: 10_500 });
+    await message({ t: 'time', ms: 16_000 });
+    expect(texts(root)).toContain('Your turn');
+    injectJavaScript.mockClear();
+    await press(root, 'Play');
+    expect(calls()).toEqual(expect.arrayContaining([SEEK(9.4), PLAY]));
+  }, 15_000);
+
+  it('an answered line stays held behind Pause, with its Breakdown: the round goes on only at Play', async () => {
     const { root, message, calls } = await videoRound();
     await message({ t: 'time', ms: 10_500 });
     await message({ t: 'time', ms: 16_000 });
     await press(root, 'あおぞら');
     await press(root, 'Pause');
-    await wait(40);
-    expect(texts(root)).toContain('1 of 1');
     injectJavaScript.mockClear();
     now += 1000;
     await wait(3000);
     expect(calls().some((js) => js.includes('seek(') || js.includes('kp.play()'))).toBe(false);
-    await press(root, 'Resume');
+    await press(root, 'Breakdown');
+    await wait(40);
+    expect(texts(root)).toContain('1 of 1');
+    await press(root, 'Close');
     await wait(260);
-    expect(calls()).toEqual(expect.arrayContaining(['window.kp&&window.kp.seek(9.4);true;', 'window.kp&&window.kp.play();true;']));
+    expect(calls().some((js) => js.includes('seek(') || js.includes('kp.play()'))).toBe(false);
+    await press(root, 'Play');
+    expect(calls()).toEqual(expect.arrayContaining([SEEK(9.4), PLAY]));
   }, 15_000);
 
-  it('a replay paused in the middle is not ended by its timer, and plays on at Resume', async () => {
+  it('a replay paused in the middle is not ended by its timer, and plays on at Play', async () => {
     const { root, message, calls } = await videoRound();
     await message({ t: 'time', ms: 10_500 });
     await press(root, 'Replay line');
     now += 1000;
     await message({ t: 'time', ms: 11_000 });
-    await press(root, 'Pause'); // nothing answered yet: the cover
+    await press(root, 'Pause');
     injectJavaScript.mockClear();
     await wait(20_000);
     expect(texts(root)).not.toContain('Your turn');
-    await press(root, 'Resume');
+    await press(root, 'Play');
     expect(calls().some((js) => js.includes('kp.play()'))).toBe(true);
-    expect(button(root, 'Replay line').props['aria-disabled'] ?? button(root, 'Replay line').props.accessibilityState?.disabled).toBeTruthy();
+    expect(disabled(root, 'Replay line')).toBe(true);
     now += 6000;
     await message({ t: 'time', ms: 16_000 });
     expect(texts(root)).toContain('Your turn');

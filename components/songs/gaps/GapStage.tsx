@@ -1,4 +1,4 @@
-import { Heart, Pause, RotateCcw } from 'lucide-react-native';
+import { Heart, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -43,15 +43,23 @@ interface StageProps {
   /** Whether the current line is in Saved lines; null: no line, or still being read. */
   liked: boolean | null;
   onLike: () => void;
+  /** The learner paused (or the app was away): the line stands still, and can still be answered. */
+  stopped: boolean;
   onPause: () => void;
+  onPlay: () => void;
+  /** To the line before or after; null: there is none. */
+  onPrev: (() => void) | null;
+  onForward: (() => void) | null;
+  /** What the answered line on screen says; null: not to be shown (still asked, or no Japanese). */
+  onBreakdown: (() => void) | null;
 }
 
 /**
  * The gaps being played: the current line between its dim neighbours, under it the choices or the word card, and at the
- * foot Like, Replay (or Skip / Next line) and Pause. The choices stand on the foot and the line before has its own room, so neither
+ * foot the player's buttons: Like, line before, Pause / Play, line after, Replay (without a video Like, line before, Skip / Next line). The choices stand on the foot and the line before has its own room, so neither
  * moves from one turn to the next, or while the video loads.
  */
-export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, reveal, card, reduceMotion, wrongTile, onPick, onTile, onSense, onCardGone, onCopy, onSkip, onNext, onReplay, liked, onLike, onPause }: StageProps) {
+export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, reveal, card, reduceMotion, wrongTile, onPick, onTile, onSense, onCardGone, onCopy, onSkip, onNext, onReplay, liked, onLike, stopped, onPause, onPlay, onPrev, onForward, onBreakdown }: StageProps) {
   const window = useWindowDimensions();
   const curChars = round.cur >= 0 ? Array.from(round.song.lines[round.cur]?.text ?? '').length : 0;
   // a long line gets smaller letters and no dim neighbours, so it still fits above the buttons
@@ -68,6 +76,9 @@ export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, revea
   const showChoices = round.phase === 'running' && !reveal && !!round.active;
   // The word card shows for the last gap of a line; the next gap's buttons take its place.
   const showCard = !!card && !reveal && !showChoices && !showTask;
+  const showBreakdown = !!onBreakdown && !card && !reveal && !showChoices && !showTask;
+  // The song waits for the answer: Play sings the line once more.
+  const still = stopped || yourTurn;
 
   return (
     <>
@@ -118,37 +129,37 @@ export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, revea
         {showTask && task ? <TaskPanel task={task} pieces={round.song.lines[cur].pieces} wrong={wrongTile} reduceMotion={reduceMotion} onTile={onTile} onSense={onSense} /> : null}
         {showCard && card?.piece ? <WordCard piece={card.piece} ok={card.ok} retry={card.retry} line={card.line} onDismiss={onCardGone} onCopy={onCopy} /> : null}
         {showCard && card && !card.piece && card.line ? <LineCard line={card.line} ok={card.ok} onDismiss={onCardGone} /> : null}
+        {showBreakdown && onBreakdown ? <FilledButton label="Breakdown" variant="outline" size={short ? 'small' : 'regular'} onPress={onBreakdown} style={styles.breakdown} /> : null}
       </ScrollView>
       {round.phase === 'running' || round.phase === 'ready' ? (
         <View style={[styles.foot, short && styles.footShort]}>
           {round.phase !== 'running' ? null : (
             <>
-              <IconButton label={liked ? 'Liked, tap to take back' : 'Like line'} onPress={onLike} disabled={cur < 0}>
+              <IconButton label={liked ? 'Liked, tap to take back' : 'Like line'} onPress={cur < 0 ? null : onLike}>
                 <Heart size={IconSize.lg} color={liked ? R.indigo : R.text} fill={liked ? R.indigo : 'none'} />
               </IconButton>
-              <View style={styles.middle}>
-                {!hasVideo ? (
-                  hasOpen(round, cur) ? (
-                    <FilledButton label="Skip line" variant="outline" size={short ? 'small' : 'regular'} onPress={onSkip} style={styles.action} />
-                  ) : (
-                    <FilledButton label="Next line" size={short ? 'small' : 'regular'} onPress={onNext} style={styles.action} />
-                  )
-                ) : cur >= 0 ? (
-                  <FilledButton
-                    label="Replay"
-                    icon={RotateCcw}
-                    variant="outline"
-                    size={short ? 'small' : 'regular'}
-                    onPress={onReplay}
-                    disabled={round.replaying}
-                    accessibilityLabel="Replay line"
-                    style={styles.action}
-                  />
-                ) : null}
-              </View>
-              <IconButton label="Pause" onPress={onPause}>
-                <Pause size={IconSize.lg} color={R.indigo} />
+              <IconButton label="Previous line" onPress={onPrev}>
+                <SkipBack size={IconSize.lg} color={R.text} />
               </IconButton>
+              {!hasVideo ? (
+                hasOpen(round, cur) ? (
+                  <FilledButton label="Skip line" variant="outline" size={short ? 'small' : 'regular'} onPress={onSkip} style={styles.action} />
+                ) : (
+                  <FilledButton label="Next line" size={short ? 'small' : 'regular'} onPress={onNext} style={styles.action} />
+                )
+              ) : (
+                <>
+                  <IconButton label={still ? 'Play' : 'Pause'} onPress={still ? onPlay : onPause} main>
+                    {still ? <Play size={IconSize.lg} color={R.onAccent} fill={R.onAccent} /> : <Pause size={IconSize.lg} color={R.onAccent} fill={R.onAccent} />}
+                  </IconButton>
+                  <IconButton label="Next line" onPress={onForward}>
+                    <SkipForward size={IconSize.lg} color={R.text} />
+                  </IconButton>
+                  <IconButton label="Replay line" onPress={cur < 0 || round.replaying ? null : onReplay}>
+                    <RotateCcw size={IconSize.lg} color={R.text} />
+                  </IconButton>
+                </>
+              )}
             </>
           )}
         </View>
@@ -157,15 +168,16 @@ export function GapStage({ round, hasVideo, furigana, sweep, flash, shake, revea
   );
 }
 
-function IconButton({ label, onPress, disabled, children }: { label: string; onPress: () => void; disabled?: boolean; children: ReactNode }) {
+/** `main`: the filled one in the middle. Null: nothing to do now. */
+function IconButton({ label, onPress, main, children }: { label: string; onPress: (() => void) | null; main?: boolean; children: ReactNode }) {
   return (
     <Pressable
-      onPress={onPress}
-      disabled={disabled}
+      onPress={onPress ?? undefined}
+      disabled={!onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [styles.iconButton, pressed && styles.pressed, disabled && styles.off]}
+      accessibilityState={{ disabled: !onPress }}
+      style={({ pressed }) => [styles.iconButton, main && styles.main, pressed && styles.pressed, !onPress && styles.off]}
     >
       {children}
     </Pressable>
@@ -245,14 +257,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.md,
+    gap: Spacing.ms,
   },
   footShort: {
     minHeight: 44,
-  },
-  middle: {
-    minWidth: 160,
-    alignItems: 'center',
   },
   action: {
     minWidth: 160,
@@ -263,6 +271,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.md,
+  },
+  main: {
+    width: 52,
+    height: 52,
+    borderRadius: Radius.pill,
+    backgroundColor: R.indigoFill,
+  },
+  breakdown: {
+    alignSelf: 'center',
   },
   pressed: {
     opacity: PRESSED_OPACITY,

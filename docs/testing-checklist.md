@@ -305,8 +305,10 @@ What has never been checked at all is listed in work-plan.md section 4.
       shown above it, and never one it doesn't speak of. In the Breakdown sheet the line stays at the top, whole, while the rest scrolls.
 - [ ] **AI help → How it explains**: change the text, Save, Ask again on a line: the answer follows it. The keyboard doesn't cover the text or Save. Use the default brings it back.
 - [ ] **Gap game**: no line is hidden any more; every gap shows its four choices from the line's start. Build the line and Line meaning are still there.
-- [ ] **Gap game → Pause**: the newest answered line, ‹ › through the earlier ones, never one not answered yet. Resume goes on at the same place: after an answer, while
-      the word card shows, in the middle of a Replay, and after the phone was locked meanwhile.
+- [ ] **Gap game, line before and after**: ⏮ from an answered line plays the one before and goes on without a question; a line not answered asks as ever. Tap ⏮ or ⏭
+      several times quickly: the video and the line on screen stay together.
+- [ ] **Gap game → Pause**: the video stands still, ⏮ and ⏭ change the line without playing, Play goes on from the one on screen. Breakdown is there on an answered line only.
+      Pause also after an answer while the word card shows, in the middle of a Replay, and with the phone locked meanwhile.
 - [ ] A song with a translation → Find, another version, a pasted text: each asks before it replaces the one there.
 - [ ] **Saved lines**: sections fold, the newest is open; search (also by English, in sections never opened) and Explained find the right lines; a big library scrolls well; at 320 wide and large text nothing is cut.
 - [ ] Empty library shows Add a song. When starter albums exist, Add albums opens the picker and cancel returns to the empty state.

@@ -29,6 +29,8 @@ import {
   begin,
   finish,
   finishWait,
+  goToLine,
+  hasOpen,
   nextLine,
   pastLines,
   pickSense,
@@ -39,6 +41,7 @@ import {
   retryPlan,
   skipLine,
   startRound,
+  stepTarget,
   tick,
   waitOn,
   type RetryPlan,
@@ -128,13 +131,14 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
 
   // ---- what the screen shows besides the round ----
   const [ready, setReady] = useState(false);
-  const [away, setAway] = useState(false);
+  /** The learner paused, or the app was away: it stands still until Play. */
+  const [stopped, setStopped] = useState(false);
   const [sheet, setSheet] = useState<'settings' | 'timing' | 'past' | null>(null);
-  /** The line the Paused sheet shows. */
+  /** The line the Breakdown sheet shows. */
   const [pastAt, setPastAt] = useState(-1);
   const [grammarId, setGrammarId] = useState<string | null>(null);
   const [startVolume] = useState(settings.volume);
-  const paused = sheet !== null || away;
+  const paused = sheet !== null || stopped;
 
   // ---- refs for code that runs later ----
   const alive = useAlive();
@@ -187,7 +191,10 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     const next = step.state;
     if (next.waiting && !next.replaying) sweep.stop(true);
     // a line sought back to is sung again: its sweep starts over
-    if (next.hearing && !next.hearing.landed && next.hearing !== before?.hearing) sweep.startOver(!live.current.reduceMotion);
+    if (next.hearing && !next.hearing.landed && next.hearing !== before?.hearing) {
+      if (live.current.paused) sweep.stop(true); // standing still, it is there to be read
+      else sweep.startOver(!live.current.reduceMotion);
+    }
     if (next.phase === 'review' || next.phase === 'ended') {
       sweep.stop(true);
       video.dropRange();
@@ -208,7 +215,8 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     video.reset();
     fx.clearAll();
     goOnAfterHold.current = false;
-    // the video can fail behind the Paused sheet: the new round has no line to show there
+    setStopped(false);
+    // the video can fail behind the Breakdown sheet: the new round has no line to show there
     setSheet((open) => (open === 'past' ? null : open));
     kept.current.clear();
     sweep.stop(true);
@@ -288,18 +296,18 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const [wasFocused, setWasFocused] = useState(focused);
   if (focused !== wasFocused) {
     setWasFocused(focused);
-    if (!focused && hasVideo) setAway(true);
+    if (!focused && hasVideo) setStopped(true);
   }
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' && live.current.hasVideo) setAway(true);
+      if (state !== 'active' && live.current.hasVideo) setStopped(true);
     });
     return () => subscription.remove();
   }, []);
   // The song may be playing for the Timing sheet.
   useEffect(() => {
-    if (away) player.current?.pause();
-  }, [away]);
+    if (stopped) player.current?.pause();
+  }, [stopped]);
 
   useEffect(() => {
     if (!hasVideo) return;
@@ -347,18 +355,31 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     if (s && s.phase === 'running' && s.waiting && !s.replaying && !waitOn(s)) commit(resumePlay(s));
   };
 
-  // ---- Pause: the lines already answered, to look back at ----
+  // ---- Pause, Play, and the line before and after ----
+
+  /** While the song waits for an answer, Play sings the line once more. */
+  const play = () => {
+    setStopped(false);
+    const s = roundRef.current;
+    if (s && s.waiting && !s.replaying && hasOpen(s, s.cur)) run(replay);
+  };
+  const replayLine = () => {
+    setStopped(false);
+    run(replay);
+  };
+  /** Paused it stays so: the other line only stands there, until Play. */
+  const stepLine = (dir: -1 | 1) => {
+    fx.clearAnswer();
+    goOnAfterHold.current = false;
+    run((s) => goToLine(s, dir, Date.now()));
+  };
+
+  // ---- the breakdown of an answered line, with the others answered beside it ----
 
   const past = pastLines(round);
   const openPast = () => {
-    setPastAt(past[past.length - 1]);
+    setPastAt(round.cur);
     setSheet('past');
-  };
-  /** With no line to show yet it is the plain Paused cover. */
-  const pause = () => (past.length ? openPast() : setAway(true));
-  const closePast = () => {
-    setAway(false);
-    closeSheet();
   };
   const shownAt = past.includes(pastAt) ? past.indexOf(pastAt) : past.length - 1;
   const shown = sheet === 'past' && shownAt >= 0 ? past[shownAt] : -1;
@@ -459,10 +480,15 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
             onCopy={(text) => void copyText(text, showToast)}
             onSkip={() => run(skipLine)}
             onNext={doNext}
-            onReplay={() => run(replay)}
+            onReplay={replayLine}
             liked={like.liked}
             onLike={like.toggle}
-            onPause={pause}
+            stopped={stopped}
+            onPause={() => setStopped(true)}
+            onPlay={play}
+            onPrev={stepTarget(round, -1) === null ? null : () => stepLine(-1)}
+            onForward={stepTarget(round, 1) === null ? null : () => stepLine(1)}
+            onBreakdown={(stopped || !hasVideo) && past.includes(round.cur) ? openPast : null}
           />
         ) : (
           <GapEnd
@@ -483,13 +509,12 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
             onBack={leave}
           />
         )}
-        {away && sheet === null ? (
+        {stopped && sheet === null && round.phase === 'ready' ? (
           <View style={styles.paused}>
             <Text style={styles.pausedLabel} accessibilityRole="header">
               Paused
             </Text>
-            <FilledButton label="Resume" onPress={() => setAway(false)} style={styles.resume} />
-            {past.length ? <FilledButton label="Past lines" variant="plain" onPress={openPast} /> : null}
+            <FilledButton label="Resume" onPress={() => setStopped(false)} style={styles.resume} />
           </View>
         ) : null}
         <Text style={styles.sr} accessibilityLiveRegion="polite">
@@ -538,8 +563,6 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
       ) : null}
       {shownLine ? (
         <BreakdownSheet
-          title="Paused"
-          closeLabel="Resume"
           nav={{
             label: `${shownAt + 1} of ${past.length}`,
             onPrev: shownAt > 0 ? () => setPastAt(past[shownAt - 1]) : null,
@@ -558,7 +581,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
           onExplained={keepLine}
           onGrammar={setGrammarId}
           onCopy={(text) => void copyText(text, showToast)}
-          onClose={closePast}
+          onClose={() => setSheet(null)}
           bottomInset={insets.bottom}
           reduceMotion={reduceMotion}
           // inside the sheet, which is all VoiceOver reads while it is up: the toast's Undo stays in reach
