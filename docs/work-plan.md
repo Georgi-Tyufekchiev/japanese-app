@@ -124,6 +124,9 @@ Consolidated on 18 November 2026; versions and next steps brought up to date on 
 
 ## 3. Next
 
+**Onigi Reader desktop redesign** · [Claude handoff, D1–D7](pc-next/README.md) and [nine reference screens](pc-next/reference.html).
+Planned. Start with the shared frame and Today, then reading and mining. This is a separate PC track from the phone work below.
+
 In order. Each line names its model and effort.
 
 0. **Songs: install 2.29.0 and check lyric reels and the gap game** (the learner; video plays since 2.28.1): the

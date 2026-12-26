@@ -58,6 +58,7 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 | Doc | What it is |
 |---|---|
 | [pc-reader.md](pc-reader.md) | **The big one**: goals, decisions, features, the link with KanjiApp, architecture, UI, security, testing |
+| [pc-next/](pc-next/) | New desktop redesign plan for Claude, nine-screen visual reference and acceptance checks |
 | [pc-redesign.md](pc-redesign.md) | The design: the brief, the scales, what each page is for, what each redesign step built, the review it came from, the look tool |
 | [ui-standard-pc.md](ui-standard-pc.md) | The interface standard every session follows in `reader/`: the craft rules on top of the brief and scales, the overlay, known gaps, checklist |
 | [pc-sources.md](pc-sources.md) | Subtitle files, local video, any page, the text reader, Looked up 3+, MKV, EPUB, names |

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onigi Reader · Desktop design study</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#101217;--panel:#191c24;--line:#2b303c;--soft:#222c4a;--ink:#f3f5fc;--muted:#a8b1c6;--blue:#a4baff;--green:#63dbad;--gold:#ffbf70;--mincho:"Yu Mincho","Noto Serif CJK JP",serif;font:clamp(15px, .84vw, 19px)/1.52 "Segoe UI",system-ui,"Yu Gothic UI","Noto Sans CJK JP",sans-serif}
+body,h1,h2,h3,p{margin:0}body{display:grid;grid-template-columns:clamp(216px,13vw,296px) 1fr;background:var(--bg);color:var(--ink)}
+nav{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;padding:1.55rem 1rem 1rem;background:#151820;border-right:1px solid var(--line);gap:.15rem}
+.brand,nav a,nav span,.row,.search,.inline,.top,footer,.title{display:flex;align-items:center;gap:.8rem}
+.brand{font-size:1.12rem;font-weight:700;letter-spacing:-.03em;padding:0 .45rem .8rem}
+.brand svg{width:2.2rem}nav a,nav span{padding:.49rem .75rem;min-height:2.5rem;color:#c1cada;text-decoration:none;border-radius:.55rem;font-weight:500;gap:.9rem}
+nav a:hover{background:#242937;color:white}nav a[aria-current]{background:var(--soft);color:var(--blue)}
+nav i{font:1.18rem var(--mincho);width:1.5rem;text-align:center}
+nav small,.label{font-size:.76rem;letter-spacing:.1em;font-weight:650;text-transform:uppercase;color:var(--muted)}
+nav small{margin:1rem .75rem .4rem}nav .search{margin:.5rem .3rem .85rem}
+footer{justify-content:space-between;font-size:.81rem;padding:.75rem;color:var(--muted);border-top:1px solid var(--line);margin-top:.8rem}
+hr{border:none;border-top:1px solid var(--line);margin:1rem 0}
+nav hr{margin:auto .5rem .4rem}nav .more{padding-top:1rem}
+kbd,.tag{font:inherit;font-size:.81rem;padding:.09rem .42rem;border:1px solid #424856;border-radius:.35rem;color:#c9d1e4}
+main{width:min(100%,100rem);min-width:0;margin-inline:auto;padding:2rem clamp(2rem,3.8vw,5rem) 4rem}
+h1{font-size:2rem;line-height:1.25;letter-spacing:-.045em;font-weight:650}
+h2{font-size:1.24rem;letter-spacing:-.025em;font-weight:600}h3{font-size:1.06rem;font-weight:600}
+.top{justify-content:space-between;margin-bottom:1.6rem;gap:1rem;flex-wrap:wrap}
+p,small,rt,.muted,.search{color:var(--muted)}small{font-size:.87rem}
+b{font-weight:600}
+.fill{flex:1;min-width:0}
+.btn,.search,.field,.pill{display:inline-flex;align-items:center;gap:.6rem;min-height:2.7rem;border-radius:.62rem;padding:.48rem .95rem;background:var(--panel);border:1px solid #343947;font-size:.93rem;white-space:nowrap}
+.btn{font-weight:600;color:#c8d5ff}.primary{background:#adbeff;color:#10182c;border-color:transparent;padding-inline:1.25rem}
+.pill{min-height:2.15rem;border-radius:2rem;padding:.3rem .85rem;font-size:.88rem}
+.current{background:var(--soft);border-color:#536cae;color:var(--blue)}
+.blue{color:var(--blue)}.green{color:var(--green)}.gold{color:var(--gold)}
+.next{position:relative;isolation:isolate;overflow:hidden;border-radius:1rem;background:#202e56;padding:1.7rem 2rem;min-height:12.5rem;display:grid;justify-items:start;align-content:center;gap:.45rem;margin-bottom:2rem}
+.next svg{position:absolute;height:100%;right:0;top:0;z-index:-1;width:auto;max-width:none}
+.next strong{font-size:2.3rem;font-weight:640;line-height:1.15;letter-spacing:-.04em}
+.next p{color:#d2dcfa}.next .btn{margin-top:.7rem}
+.split{display:grid;grid-template-columns:minmax(0,2.1fr) minmax(19rem,1fr);gap:2.5rem;align-items:start}
+.side{padding-left:2rem;border-left:1px solid var(--line);min-width:0}
+.title{justify-content:space-between;margin-bottom:.85rem}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:left}
+th{font-size:.84rem;font-weight:550;color:var(--muted)}
+td,th{padding:.8rem .75rem;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{padding-left:0}td:last-child,th:last-child{padding-right:0}
+.queue :is(th,td):not(:first-child){text-align:right;width:12%}
+.queue td:nth-child(4){font-size:1.3rem;font-weight:600}
+.queue td:first-child{padding-block:1.08rem}
+.queue td:last-child{width:21%}
+.icon{display:inline-grid;place-items:center;flex:none;border-radius:.7rem;width:2.45rem;height:2.45rem;background:color-mix(in srgb,currentColor 11%,transparent)}
+.icon svg{width:1.45rem;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.glyph{background:var(--panel);border-radius:.7rem;font:5.5rem var(--mincho);text-align:center;line-height:1.25;width:7rem}
+.ja{font-family:var(--mincho)}.jp{font-size:1.35rem}
+[lang=ja]{line-height:1.85}rt{font-size:.5em}
+.big{font-size:1.8rem;letter-spacing:-.02em}
+.side section+section,.band{border-top:1px solid var(--line);margin-top:1.6rem;padding-top:1.5rem}
+.samples{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:1.25rem 0}
+.samples small,.stack small{display:block}
+.cal{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:.25rem;max-width:22rem}
+.cal i{aspect-ratio:1;border-radius:22%;background:#272c35}
+.tabs,.tools{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.tools{margin-bottom:1.2rem}.search{justify-content:space-between}
+.tabs{gap:1.25rem;margin-bottom:1.6rem;color:var(--muted);border-bottom:1px solid var(--line)}
+.tabs>*{padding-bottom:.65rem}.tabs b{color:var(--blue);box-shadow:0 2px var(--blue)}
+.index{display:grid;grid-template-columns:minmax(15rem,25%) 1fr;gap:2.2rem}
+.list{display:grid;gap:.25rem;align-content:start}
+.list>div{padding:.75rem 1rem;border-radius:.55rem;display:grid;gap:.1rem}
+.list .label{margin:1.1rem 1rem .4rem}
+.lead{padding:1.25rem 1.55rem;background:var(--panel);border-radius:.75rem;margin:1rem 0}
+.lead .jp{font-size:1.65rem}
+mark{color:#ffcb86;background:#473321;border-radius:.2em}
+.sentence{display:flex;gap:.8rem;align-items:end;flex-wrap:wrap;margin:1.5rem 0}
+.sentence>div{text-align:center}.sentence .ja{font-size:2.2rem;line-height:1.6;border-bottom:3px solid var(--blue);padding:.35rem}
+.sentence small{display:block;margin-top:.4rem}
+.sentence .chosen{background:var(--soft);border-radius:.5rem .5rem 0 0}
+.item{border-bottom:1px solid var(--line);padding:1rem 0;display:flex;align-items:center;gap:1.1rem}
+.item>div:first-child{flex:1}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.7rem,1fr));gap:.6rem}
+.tile{border-radius:.7rem;background:var(--panel);padding:.7rem .4rem;text-align:center;position:relative}
+.tile .ja{font-size:2rem}.tile i{position:absolute;right:.7rem;top:.7rem}
+.dot{width:.55rem;height:.55rem;background:currentColor;border-radius:50%;display:inline-block}
+@media(max-height:950px){nav{padding-block:1rem;gap:0}nav a,nav span{padding-block:.25rem}nav small{margin-top:.5rem}nav .search{margin:.2rem .25rem .4rem}footer{margin-top:.35rem}}
+@media(max-width:1250px){.split{grid-template-columns:1fr}.side{border-left:none;border-top:1px solid var(--line);padding:1rem 0}.next svg{opacity:.55}.index{gap:1rem}main{padding:1.5rem}}
+@media(max-width:860px){body{display:block}nav{height:auto;position:static;flex-direction:row;align-items:center;overflow:auto}nav a{white-space:nowrap}nav :is(span,hr,small,footer,.search,.brand),nav i{display:none}.index{grid-template-columns:1fr}main{overflow:auto;padding:1rem}.next{background:#202e56}.next svg{display:none}}
+</style>
+<nav aria-label="Design samples">
+<div class="brand"><svg viewBox="0 0 48 44" aria-hidden="true"><path fill="#f3f5fc" d="M5 22 15 7Q24-5 33 7L44 24Q52 41 35 42H13Q-5 41 5 22Z"/><rect x="16" y="27" width="16" height="16" rx="3" fill="#657fda"/><g fill="#131621"><circle cx="15" cy="19" r="2"/><circle cx="33" cy="19" r="2"/></g><path fill="none" stroke="#131621" stroke-width="2" d="M21 21q3 4 6 0"/><path stroke="#f59b93" stroke-width="3" d="M9 23h5m20 0h5"/></svg>Onigi Reader</div>
+<div class="search">Search <kbd>Ctrl K</kbd></div>
+<a href="#today"><i>今</i>Today</a><a href="#practice"><i>習</i>Practice</a>
+<small>Read &amp; watch</small>
+<a href="#breakdown"><i>文</i>Breakdown</a><span><i>映</i>Local video ↗</span><a href="#text"><i>読</i>Text reader ↗</a><a href="#mined"><i>採</i>Mined lines</a>
+<small>Library</small>
+<a href="#words"><i>語</i>Words</a><a href="#kanji"><i>字</i>Kanji</a><a href="#grammar"><i>法</i>Grammar</a><span><i>帳</i>Lists</span>
+<div class="more"></div><hr>
+<span><i>計</i>Stats</span><span><i>旅</i>Journey</span><span><i>遊</i>Daily</span><span><i>蔵</i>Data</span><a href="#settings"><i>設</i>Settings</a>
+<footer>Design study <kbd>1–9</kbd></footer>
+</nav>
+<main></main>
+<template id="today">
+<div class="top"><h1>Today</h1><p>Saturday, 26 December</p></div>
+<div class="next">
+<svg viewBox="0 0 1400 230" preserveAspectRatio="xMaxYMid meet" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#293d79"/><stop offset=".58" stop-color="#868ed5"/><stop offset="1" stop-color="#ffd1a3"/></linearGradient>
+<linearGradient id="fog"><stop stop-color="#202e56"/><stop offset=".45" stop-color="#202e56"/><stop offset=".7" stop-color="#202e56" stop-opacity="0"/></linearGradient>
+<path id="pine" d="M0 0-5 18-3 17-11 30-7 29-19 47-9 44-23 62-5 59-4 82H4L5 59 23 62 9 44 19 47 7 29 11 30 3 17 5 18Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0H1400V230H0Z"/>
+<circle cx="1150" cy="93" r="63" fill="#ffd7ad"/>
+<g fill="#e1dcf7" opacity=".52"><path d="M812 77q16-10 56-8l9-4q18 0 20 4l51 4zM1205 79l54-5 9-5 35 6 72 4zM1110 105l50-6 14 2 38-1 35 5z"/></g>
+<path fill="#646fae" d="M530 220 790 115l90 41 211-36 70 26 70-12 169-53v149H530Z"/>
+<path fill="#424f90" d="M650 195 850 125 920 90 970 53 990 48 1010 51 1080 102 1170 142 1330 198V230H650Z"/>
+<path fill="#a6abd9" d="M973 54 994 48 1010 51 1080 102 1170 142 1074 115 1069 123 1037 99 1045 116 1009 87 1010 97 997 81 977 105 991 70Z"/>
+<path fill="#edeafa" d="M923 88 970 53 990 48 1010 51 1052 82 1013 67 1023 82 1003 69 996 78 992 63 976 76 978 69 951 87 956 74Z"/>
+<path fill="#333f78" d="M600 121 684 132 710 118 759 130 828 151 948 170 1145 172 1231 127 1298 132 1375 86 1400 89V230H600Z"/>
+<path fill="#7c8ac6" d="M760 163H1240L1160 230H665Z"/>
+<path stroke="#b9bbdd" stroke-width="2" d="M901 178h76m-43 11h112m-265 7h94m207-25h42m-55 19h58m-155 19h74m-145 10h164"/>
+<path fill="#202c59" d="M550 120 750 156 939 198 752 203 980 230H550ZM980 230l213-65 145-32 62-10v107Z"/>
+<g fill="#152043"><path d="M1040 230l176-38 105-37 79-43v118Z"/>
+<use href="#pine" transform="translate(1373 12) scale(2.4)"/><use href="#pine" transform="translate(1322 67) scale(1.7)"/><use href="#pine" transform="translate(1280 112)"/><use href="#pine" transform="translate(1240 122)"/><use href="#pine" transform="translate(1213 151) scale(.6)"/><use href="#pine" transform="translate(1170 161) scale(.6)"/>
+<path d="M813 47q11-3 19 5 2-9 20-10-12 3-19 16-6-9-20-11M865 30q6-1 11 3 4-6 13-6-9 3-13 10-5-5-11-7"/>
+</g>
+<path fill="url(#fog)" d="M0 0H1400V230H0Z"/>
+</svg>
+<strong>230 to review</strong>
+<p>About 55 min · 8 more tomorrow</p>
+<span class="btn primary">Start Kanji &nbsp; →</span>
+</div>
+<div class="split">
+<section>
+<div class="title"><h2>Review queue</h2><small>0 completed today</small></div>
+<table class="queue"><thead><tr><th>Deck</th><th>Due</th><th>New</th><th>Left</th><th></th></tr></thead>
+<tbody>
+<tr><td><div class="row"><span class="icon blue"><svg viewBox="0 0 24 24"><path d="m3 21 5-1L21 7l-4-4L4 16ZM14 6l4 4M4 16l4 4"/></svg></span><div><h3>Writing</h3><small>From all kanji ⌄</small></div></div></td><td>32</td><td>1</td><td class="blue">33</td><td><span class="btn">Review</span></td></tr>
+<tr><td><div class="row"><span class="icon green"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></span><div><h3>Kanji</h3><small>Started kanji and their words</small></div></div></td><td>25</td><td>0</td><td class="green">25</td><td><span class="btn">Review</span></td></tr>
+<tr><td><div class="row"><span class="icon gold"><svg viewBox="0 0 24 24"><path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/></svg></span><div><h3>My words</h3><small>Words you picked</small></div></div></td><td>157</td><td>15</td><td class="gold">172</td><td><span class="btn">Review</span></td></tr>
+</tbody></table>
+<div class="band">
+<div class="title"><h2>Kanji of the day</h2><span class="pill">JLPT N5 &nbsp;⌄</span></div>
+<div class="row" style="gap:1.6rem;flex-wrap:wrap">
+<div class="glyph">万</div>
+<div class="fill"><h3>Ten thousand</h3><div lang="ja" class="blue">マン、バン</div><div class="green" lang="ja">よろず</div><small>Familiar · 3 strokes</small></div>
+<div class="fill"><div class="row"><span class="ja jp">万年筆</span><small>fountain pen</small></div><div class="row"><span class="ja jp">万人</span><small>everybody</small></div><div class="row"><span class="ja jp">万事</span><small>everything</small></div></div>
+</div></div>
+</section>
+<aside class="side">
+<section><div class="title"><h2>Activity</h2><small>Last 12 weeks</small></div>
+<div class="cal"></div>
+<p style="margin-top:.7rem">1,708 reviews · 27 active days · Streak 0</p></section>
+<section><div class="title"><h2>Vocabulary</h2><small class="blue">Words →</small></div>
+<div class="row"><div class="fill"><b class="big green">382</b><p>Known</p></div><div class="fill"><b class="big">489</b><p>In My words</p></div></div></section>
+<section><div class="title"><h2>Daily puzzles</h2><small class="blue">Play →</small></div><p>0 of 6 solved today</p></section>
+<section><div class="title"><h2>Tama is napping</h2><span class="gold">(=^･ω･^=)</span></div><p>Back from 袋井. Next stop, 見附.</p></section>
+</aside>
+</div>
+</template>
+<template id="breakdown">
+<div class="top"><h1>Breakdown</h1></div>
+<div class="tools"><div class="field fill">駅で友達を待っています。</div><span class="btn primary">Break down <kbd style="color:inherit">Enter</kbd></span></div>
+<div class="tools"><small>Recent</small><span class="pill current">駅で友達を…</span><span class="pill">明日も雨…</span><span class="pill">海が見え…</span><span class="pill">もう一度…</span></div>
+<div class="split band">
+<section>
+<div class="title"><span class="label">Polite statement</span><span class="blue">▷ &nbsp; Listen</span></div>
+<div class="sentence">
+<div><div class="ja"><ruby>駅<rt>えき</rt></ruby></div><small>station</small></div>
+<div><div class="ja" style="border-color:transparent">で</div><small>at</small></div>
+<div><div class="ja chosen"><ruby>友達<rt>ともだち</rt></ruby></div><small>friend</small></div>
+<div><div class="ja" style="border-color:transparent">を</div><small>object</small></div>
+<div><div class="ja" style="border-color:transparent"><ruby>待<rt>ま</rt></ruby>っています</div><small>am waiting</small></div>
+<div><div class="ja" style="border-color:transparent">。</div><small>&nbsp;</small></div>
+</div>
+<h2>✦ I’m waiting for a friend at the station.</h2>
+<div class="band"><div class="title"><h2>Grammar in this sentence</h2></div>
+<div class="item"><div><b class="ja jp">で</b></div><div class="fill">Place of action</div><span class="blue">Grammar →</span></div>
+<div class="item"><div><b class="ja jp">を</b></div><div class="fill">Direct object</div><span class="blue">Grammar →</span></div>
+<div class="item"><div><b class="ja jp">〜ている</b></div><div class="fill">Action in progress</div><span class="blue">Grammar →</span></div>
+</div>
+<div class="band"><h2>How it’s built</h2><div class="samples" style="grid-template-columns:repeat(3,1fr)">
+<div><small>Where</small><span class="jp">駅で</span></div><div><small>Who you wait for</small><span class="jp">友達を</span></div><div><small>What’s happening</small><span class="jp">待っています</span></div></div></div>
+</section>
+<aside class="side"><div class="title"><span class="label">Selected word</span><small>← &nbsp; →</small></div>
+<div lang="ja" class="ja" style="font-size:2.6rem"><ruby>友達<rt>ともだち</rt></ruby></div>
+<h2>friend</h2><p>Noun · N5</p>
+<div class="tools" style="margin-top:1.5rem"><span class="btn">I know this</span><span class="btn">Open in Words</span></div>
+<div class="band"><h3>Kanji</h3><div class="samples"><div class="tile"><span class="ja">友</span><small>friend</small></div><div class="tile"><span class="ja">達</span><small>attain</small></div></div></div>
+</aside></div>
+</template>
+<template id="grammar">
+<div class="top"><h1>Grammar</h1></div>
+<div class="tabs"><b>Patterns</b><span>Particles</span><span>Questions</span><span>Connectors</span><span>Giving &amp; receiving</span><span>Endings</span><span>Verb forms</span><span>こそあど</span><span>Counters</span></div>
+<div class="index"><div class="list">
+<div class="search">Search patterns</div>
+<section class="tools"><span class="pill current">N5</span><span class="pill">N4</span><span class="pill">N3</span></section>
+<span class="label">Particles</span>
+<div>は <small>Topic</small></div><div>が <small>Subject</small></div><div>を <small>Direct object</small></div><div>に <small>Time, destination, existence</small></div><div class="current">で <small>Place of action, means</small></div><div>へ <small>Direction</small></div><div>と <small>With, and</small></div><div>も <small>Also</small></div>
+</div>
+<section class="side">
+<small class="blue">N5 &nbsp; / &nbsp; Particles</small>
+<h1 style="margin:.6rem 0">で &nbsp; Place of action, means</h1>
+<p>At, by, with</p>
+<div class="lead"><div class="ja jp" lang="ja"><ruby>駅<rt>えき</rt></ruby><mark>で</mark><ruby>友達<rt>ともだち</rt></ruby>を<ruby>待<rt>ま</rt></ruby>っています。</div><p>I’m waiting for a friend at the station.</p></div>
+<h2>How it’s built</h2>
+<div class="item"><div class="blue">Place + で + action</div><div class="fill">Where the action happens</div></div>
+<div class="item"><div class="blue">Tool + で + action</div><div class="fill">What you use to do it</div></div>
+<div class="band"><h2>Examples</h2>
+<div class="item"><div><div class="ja jp" lang="ja"><ruby>図書館<rt>としょかん</rt></ruby><mark>で</mark><ruby>勉強<rt>べんきょう</rt></ruby>します。</div><p>I study at the library.</p></div><span class="blue">Break it down →</span></div>
+<div class="item"><div><div class="ja jp" lang="ja"><ruby>箸<rt>はし</rt></ruby><mark>で</mark><ruby>食<rt>た</rt></ruby>べます。</div><p>I eat with chopsticks.</p></div><span class="blue">Break it down →</span></div>
+</div></section></div>
+</template>
+<template id="practice">
+<div class="top"><h1>Practice</h1><div class="row"><span class="field">20</span><p>items per round · outside today’s limits</p></div></div>
+<div class="split">
+<section><h2>Cards and words</h2>
+<div class="item"><div><h3>Mixed review</h3><p>Kanji and list words</p></div><span class="btn primary">Start</span></div>
+<div class="lead">
+<div class="item"><div>Kanji</div><span class="field">5</span><div class="fill">Started kanji</div><small>5 ready</small></div>
+<div class="item"><div>Verbs</div><span class="field">10</span><div class="field fill">Pick a list ⌄</div><small>0 ready</small></div>
+<div class="item"><div>Adjectives</div><span class="field">10</span><div class="field fill">Pick a list ⌄</div><small>0 ready</small></div>
+<br><span class="blue">+ Add a list</span>
+</div>
+<div class="item"><div><h3>English → Japanese</h3><p>Say the word from its meaning.</p></div><span class="btn">Start</span></div>
+<div class="item"><div><h3>A list’s words</h3><p>Graded by you</p></div><span class="btn">Start</span></div>
+<div class="tools" style="margin-top:1rem"><span class="field">MNN 1 · 46 words ⌄</span><span class="pill current">Meanings</span><span class="pill">Forms</span></div>
+</section>
+<aside class="side"><h2>Drills</h2><br><span class="field">From started kanji &nbsp;⌄</span>
+<div class="item"><div>Compounds</div><span class="btn">Start</span></div>
+<div class="item"><div>Readings</div><span class="btn">Start</span></div>
+<div class="item"><div>Listening</div><span class="btn">Start</span></div>
+<div class="item"><div>Fill the gap</div><span class="btn">Start</span></div>
+<section class="band"><h2>Writing</h2><br><p>No tricky kanji right now</p></section></aside>
+</div>
+</template>
+<template id="text">
+<div class="top"><h1>Text reader</h1><span class="btn">Open .txt or .epub</span></div>
+<div class="split">
+<section><div class="lead" style="min-height:22rem;margin-top:0"><p class="jp" lang="ja">ここに日本語の文章を貼り付けます</p></div>
+<div class="tools"><span class="search fill">Title (optional)</span><span class="btn primary" style="opacity:.5">Read &nbsp; →</span></div></section>
+<aside class="side"><h2>Recent</h2><div class="item"><div><h3>Everyday sentences 2</h3><small>52 characters · 17 Nov</small><p>0% known · 10% with learning</p></div><small>×</small></div></aside></div>
+</template>
+<template id="mined">
+<div class="top"><h1>Mined lines</h1><p>2 lines from 1 source</p></div>
+<div class="tools"><span class="pill current">All lines &nbsp; 2</span><span class="pill">Text reader &nbsp; 2</span></div>
+<div class="index band" style="grid-template-columns: minmax(17rem, 32%) 1fr">
+<div class="list">
+<span class="label">Everyday sentences 2</span>
+<div class="current"><span lang="ja">駅で友達を待っています。</span><small>I’m waiting for a friend at the station.</small></div>
+<div><span lang="ja">もう着きましたか。</span><small>Have you arrived yet?</small></div>
+</div><section class="side"><div class="title"><span class="label">Text reader</span><span class="blue">Open in Breakdown →</span></div>
+<div id="saved"></div></section></div></template>
+<template id="words">
+<div class="top"><h1>Words</h1></div>
+<div class="tabs"><b>Words I’ve met</b><span>Next to learn</span><span>Looked up 3+</span><span>Dictionary</span></div>
+<div class="tools"><div class="search fill">Search words <kbd>/</kbd></div><span class="field">Every kind ⌄</span><span class="field">Any level ⌄</span><span class="field">Any state ⌄</span></div>
+<div class="tools"><span class="pill current">All</span><span class="pill">My words · 489</span><span class="pill">MNN 1 · 46</span><span class="pill">MNN 2 · 49</span><span class="pill">MNN 3 · 47</span><span class="pill">More lists ⌄</span><small>Drag words onto a list</small></div>
+<table><thead><tr><th>Word</th><th>Reading</th><th>Meaning</th><th>JLPT</th><th>Used</th><th>Kind</th><th>Lists</th></tr></thead><tbody></tbody></table>
+</template>
+<template id="kanji">
+<div class="top"><h1>Kanji</h1><span class="row"><span class="pill current">Meanings</span><span class="pill">Compact</span></span></div>
+<div class="tools"><div class="search fill">Search by kanji, reading or meaning <kbd>/</kbd></div><span class="field">Any level ⌄</span><span class="field">Any progress ⌄</span><span class="field">Any list ⌄</span></div>
+<div class="tools" style="gap:1.4rem"><small>Writing progress</small><small><i class="dot"></i> New</small><small><i class="dot" style="color:#ff9454"></i> Starting</small><small><i class="dot gold"></i> Familiar</small><small><i class="dot" style="color:#ddcf49"></i> Confident</small><small><i class="dot" style="color:#0ad8b7"></i> Strong</small><small><i class="dot green"></i> Mastered</small></div>
+<div class="tiles"></div>
+</template>
+<template id="settings">
+<div class="top"><h1>Settings</h1><p>Shared with KanjiApp unless marked “This PC”</p></div>
+<div class="index">
+<div class="list"><span class="label">Study</span><div>Writing</div><div class="current">Flashcards</div><div>Lists first</div><span class="label">This PC</span><div>Speech</div><div>Appearance</div><div>Translation by AI</div><div>Audio clips</div><div>Any web page</div></div>
+<section class="side"><h2>Flashcards</h2>
+<div class="item"><div><h3>New cards per day</h3><p>Started kanji and words made from them</p></div><span class="field">1</span></div>
+<div class="item"><div><h3>New My words per day</h3></div><span class="field">15</span></div>
+<div class="item"><div><h3>Most reviews a day</h3><p>Kanji and My words together · 0 means no limit</p></div><span class="field">0</span></div>
+<div class="item"><div><h3>Fewer new under a backlog</h3><p>Halve new cards, then stop when many are due</p></div><span class="blue jp">☑</span></div>
+<div class="item"><div><h3>Desired retention</h3><p>Remembered over 90 days · word cards 95%</p></div><progress value=".9"></progress>90%</div>
+<div class="band"><h2>Card options</h2></div>
+<div class="item"><div>Listening cards</div><span class="muted jp">☐</span></div>
+<div class="item"><div>English to Japanese</div><span class="blue jp">☑</span></div>
+<div class="item"><div>Reading on card fronts</div><span class="blue jp">☑</span></div>
+</section></div>
+</template>
+<script>
+const main=document.querySelector('main'), links=[...document.querySelectorAll('nav a')];
+const words=['一つ ひとつ one 409','一番 いちばん first 623','右 みぎ right 65','映画 えいが film 397','音楽 おんがく music 386','花 はな flower 65','家族 かぞく family 172','会社 かいしゃ company 583','学校 がっこう school 1027','学生 がくせい student 202','銀行 ぎんこう bank 125','自転車 じてんしゃ bicycle 339','仕事 しごと work 20713'];
+const senses='day one country person year large ten two book middle long leave three time go see month part after before life five between up east four now gold nine enter study high child outside eight six below come small seven mountain talk woman north noon hundred write first name river thousand water half man west electricity school language soil tree hear eat car what south ten-thousand every white sky mother read friend father right left rain shop station road sea town flower fish fire eye foot hand mouth ear power stone'.split(' ');
+const glyphs=Array.from('日一国人年大十二本中長出三時行見月分後前生五間上東四今金九入学高子外八六下来小七山話女北午百書先名川千水半男西電校語土木聞食車何南万毎白空母読友父右左雨店駅道海町花魚火目足手口耳力石');
+function draw(){
+ const page=links.find(a=>a.hash===location.hash)||links[0];
+ links.forEach(a=>a===page?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ main.replaceChildren(document.querySelector(page.hash).content.cloneNode(true));
+ if(page.hash==='#mined'){document.querySelector('#saved').append(document.querySelector('#breakdown').content.querySelector('section').cloneNode(true));document.querySelector('#saved h2').textContent='I’m waiting for a friend at the station.'}
+ if(page.hash==='#today')for(let i=0;i<84;i++){
+ const cell=document.createElement('i');if(i>=25&&i<61&&i%4)cell.style.background=['','#21604e','#2a8968','#51c698'][(i*7%5)%3+1];
+ document.querySelector('.cal').append(cell)}
+ if(page.hash==='#kanji')document.querySelector('.tiles').innerHTML=glyphs.map((g,i)=>'<div class="tile"><i class="dot" style="color:'+(i<40?['#63dbad','#a8b1c6','#ddcf49','#0ad8b7','#ffbf70','#ff9454'][i*7%6]:'#a8b1c6')+'"></i><div class="ja">'+g+'</div><small>'+senses[i]+'</small></div>').join('');
+ if(page.hash==='#words')document.querySelector('tbody').innerHTML=words.map((word,i)=>{
+ const [ja,kana,en,n]=word.split(' ');return '<tr><td><span class="row"><i class="dot '+(i%3?'gold':'green')+'"></i><span class="ja jp">'+ja+'</span></span></td><td>'+kana+'</td><td>'+en+'</td><td>N5</td><td>'+n+'</td><td class="muted">'+(i===0?'number':'noun')+'</td><td class="muted">'+(i%2?'MNN '+i:'')+'</td></tr>'}).join('');
+ window.scrollTo(0,0);
+}
+addEventListener('hashchange',draw);addEventListener('keydown',e=>{if(/^[1-9]$/.test(e.key))location.hash=links[+e.key-1].hash});draw();
+</script>
+</html>
