@@ -395,6 +395,26 @@ describeIfBuilt('saved lines on screen', () => {
       expect((await askMenu(screen)).map((c) => c.text)).toEqual(['Similar grammar', 'My own question', 'Cancel']);
     });
 
+    it('folds the example that gives away the answer and copies plain Japanese after reveal', async () => {
+      keep(LINE.text, LINE.sourceTitle, { unsure: false });
+      answered();
+      const screen = await render(<SavedLineScreen />);
+      await press(named(screen, 'Another example')[0]);
+      expect(textOf(screen)).toContain('Answer about example');
+      await press(named(screen, 'Try it yourself')[0]);
+      expect(textOf(screen)).not.toContain('Answer about example');
+      expect(textOf(screen)).toContain('a star is out');
+      expect(labelled(screen, '星が出た')).toHaveLength(0);
+      await press(named(screen, 'Reveal answer')[0]);
+      const [answer] = all(screen, (n) => n.props.accessibilityLabel === '星が出た' && typeof n.props.onAccessibilityAction === 'function');
+      await act(async () => answer.props.onAccessibilityAction({ nativeEvent: { actionName: 'copy' } }));
+      expect(Clipboard.setStringAsync).toHaveBeenLastCalledWith('星が出た');
+      await press(labelled(screen, 'Another example')[0]);
+      await press(named(screen, 'Hide answer')[0]);
+      expect(labelled(screen, '星が出た')).toHaveLength(0);
+      expect(asked()).toHaveBeenCalledTimes(1);
+    });
+
     it('folds the answers kept from before; a tap opens one', async () => {
       keep(LINE.text, LINE.sourceTitle);
       answered();
@@ -488,6 +508,18 @@ describeIfBuilt('saved lines on screen', () => {
       await press(labelled(screen, 'Explain')[0]);
       expect(mockPush).toHaveBeenLastCalledWith('/ai-help');
       expect(textOf(screen)).not.toContain('Problem');
+    });
+
+    it('reports whether the question can be pasted when a chat fails to open', async () => {
+      jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('unavailable'));
+      const screen = await render(<SavedLineScreen />);
+      const actions = await menu(screen);
+      await actions.choose('Open ChatGPT');
+      expect(Alert.alert).toHaveBeenLastCalledWith('Couldn’t open ChatGPT', expect.stringContaining('paste it'));
+      (Clipboard.setStringAsync as jest.Mock).mockResolvedValueOnce(false);
+      await actions.choose('Open Claude');
+      expect(Alert.alert).toHaveBeenLastCalledWith('Couldn’t open Claude', expect.stringContaining('couldn’t be copied'));
+      expect(explainLine).not.toHaveBeenCalled();
     });
 
     it('copies the question before it opens a service', async () => {

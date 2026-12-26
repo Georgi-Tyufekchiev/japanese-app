@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { FilledButton } from '@/components/FilledButton';
@@ -13,10 +13,12 @@ interface TryItProps {
   ruby?: (text: string) => string;
   colors?: ThemeColors;
   fromLesson?: boolean;
+  onStart?: () => void;
+  onCopy?: (answer: string) => void;
 }
 
 /** A quiet recall prompt: think of the Japanese, then reveal one possible answer. */
-export function TryIt({ example, ruby, colors: ownColors, fromLesson = false }: TryItProps) {
+export function TryIt({ example, ruby, colors: ownColors, fromLesson = false, onStart, onCopy }: TryItProps) {
   const theme = useTheme();
   const colors = ownColors ?? theme.colors;
   // Reloading the same example should not close it. A different example must start closed.
@@ -24,6 +26,11 @@ export function TryIt({ example, ruby, colors: ownColors, fromLesson = false }: 
   const [stage, setStage] = useState<{ key: string; revealed: boolean } | null>(null);
   const open = stage?.key === key;
   const revealed = open && stage.revealed;
+
+  const retry = () => {
+    onStart?.();
+    setStage({ key, revealed: false });
+  };
 
   return (
     <View style={[styles.root, { borderTopColor: colors.border }]}>
@@ -37,12 +44,21 @@ export function TryIt({ example, ruby, colors: ownColors, fromLesson = false }: 
             <View style={styles.answer}>
               <Text style={[styles.answerLabel, { color: colors.textSecondary }]}>One possible answer</Text>
               <View style={styles.jpRow}>
-                <View style={styles.words} accessible accessibilityRole="text" accessibilityLabel={example.japanese} accessibilityLanguage="ja-JP">
+                <Pressable
+                  style={styles.words}
+                  accessible
+                  accessibilityRole="text"
+                  accessibilityLabel={example.japanese}
+                  accessibilityLanguage="ja-JP"
+                  onLongPress={() => onCopy?.(example.japanese)}
+                  accessibilityActions={onCopy ? [{ name: 'copy', label: 'Copy' }] : []}
+                  onAccessibilityAction={() => onCopy?.(example.japanese)}
+                >
                   <RubyNote text={ruby?.(example.japanese) ?? example.japanese} style={[styles.japanese, { color: colors.text }]} />
-                </View>
+                </Pressable>
                 <AudioButton text={example.japanese} label="Pronounce answer" box={44} />
               </View>
-              <FilledButton label="Hide answer" variant="outline" size="small" onPress={() => setStage({ key, revealed: false })} />
+              <FilledButton label="Hide answer" variant="outline" size="small" onPress={retry} />
             </View>
           ) : (
             <FilledButton label="Reveal answer" variant="outline" size="small" onPress={() => setStage({ key, revealed: true })} />
@@ -50,7 +66,7 @@ export function TryIt({ example, ruby, colors: ownColors, fromLesson = false }: 
           <FilledButton label="Hide practice" variant="plain" size="small" onPress={() => setStage(null)} />
         </>
       ) : (
-        <FilledButton label="Try it yourself" variant="outline" size="small" onPress={() => setStage({ key, revealed: false })} />
+        <FilledButton label="Try it yourself" variant="outline" size="small" onPress={retry} />
       )}
     </View>
   );

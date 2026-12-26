@@ -12,6 +12,7 @@ import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type, type Theme
 import type { AroundLine } from '@/services/explainText';
 import { MAX_QUESTION, type ExplainPair, type FollowKind, type FollowUp, type LineExplanation } from '@/utils/explain';
 import { rubyLine } from '@/utils/explainText';
+import { normaliseRepeat } from '@/utils/songLines';
 import { MODELS } from '@/utils/explainModels';
 
 export interface Asked {
@@ -162,6 +163,22 @@ export function Explanation({ help, explanation, followUps, particles, asking, b
     onAsk(kind, about);
   };
 
+  // A saved follow-up may itself be the source of the recall exercise.
+  const hideHints = () => {
+    const target = normaliseRepeat(help.practice?.japanese ?? '');
+    if (!target) return;
+    setOpen((was) => {
+      const next = new Set(was);
+      for (const f of followUps) {
+        const id = idOf(f.kind, f.about);
+        if (!was.has(id)) continue;
+        const parts = [...f.body, ...f.lines.flatMap((pair) => [pair.japanese, pair.says])];
+        if (parts.some((part) => normaliseRepeat(part).includes(target))) next.delete(id);
+      }
+      return next;
+    });
+  };
+
   const question = () =>
     Alert.prompt('Ask about this line', undefined, [
       { text: 'Cancel', style: 'cancel' },
@@ -235,6 +252,8 @@ export function Explanation({ help, explanation, followUps, particles, asking, b
         <TryIt
           key={explanation.key}
           example={help.practice}
+          onStart={hideHints}
+          onCopy={onCopy}
           colors={colors}
           fromLesson={!!help.lessonRuby}
           ruby={(value) => help.lessonRuby ?? text.ruby(value)}

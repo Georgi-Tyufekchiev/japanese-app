@@ -110,10 +110,19 @@ export function useLineExplain(line: ExplainLine, title: string | null, { onNoKe
   };
 
   /** The question is copied first, in case the app opens without it. */
-  const open = async (provider: ProviderId) => {
+  const open = async (provider: ProviderId, name: string) => {
     const question = askQuestion(await withContext(line, title), title);
-    await Clipboard.setStringAsync(question).catch(() => undefined);
-    await Linking.openURL(askUrl(provider, question)).catch(() => undefined);
+    if (!here.current) return;
+    const copied = await Clipboard.setStringAsync(question).catch(() => false);
+    if (!here.current) return;
+    try {
+      await Linking.openURL(askUrl(provider, question));
+    } catch {
+      if (!here.current) return;
+      Alert.alert(`Couldn’t open ${name}`, copied
+        ? `Your question was copied. Open ${name} and paste it into a new chat.`
+        : 'The question couldn’t be copied either. Try again from the line menu.');
+    }
   };
 
   const working = busy || asking;
@@ -124,7 +133,7 @@ export function useLineExplain(line: ExplainLine, title: string | null, { onNoKe
     const again = explanation && canExplain(line.text) && !working && !asked;
     Alert.alert('More for this line', again ? `Asking again ${second ? `goes to ${second.name}` : 'sends the line again'} and counts toward your limit.` : undefined, [
       ...(again ? [{ text: 'Ask again', onPress: () => void ask(true) }] : []),
-      ...APPS.map(({ provider, name }) => ({ text: `Open ${name}`, onPress: () => void open(provider) })),
+      ...APPS.map(({ provider, name }) => ({ text: `Open ${name}`, onPress: () => void open(provider, name) })),
       { text: 'Cancel', style: 'cancel' as const },
     ]);
   };
