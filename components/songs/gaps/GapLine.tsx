@@ -115,11 +115,13 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, shake, red
   }
   const pieces = line.pieces;
   const gapAt = new Map((rec?.gaps ?? []).map((g) => [g.pi, g]));
-  const open = !!rec && lineOpen(round, li);
+  // passed without an answer, but asked again when the song gets there (the learner went back)
+  const again = (status: string | null | undefined): boolean => role === 'next' && status === 'late';
+  const open = !!rec && (lineOpen(round, li) || again(rec.task?.status));
   const complete = role === 'cur' && !!rec && !open;
   const building = rec?.task?.kind === 'order' && open ? rec.task : null;
-  // A line still to be built is not given away while the one before it is sung.
-  const hide = role !== 'prev' && !!building;
+  // A line still to be built is not given away while the one beside it is sung.
+  const hide = !!building;
   const activeGap = role === 'cur' && round.phase === 'running' && round.active && round.active.li === li ? round.active.pi : -1;
   const reserve = furigana && pieces.some((p) => p.furigana.some((part) => part.reading));
   const top = reserve ? readingRowHeight(fontSize) : 0;
@@ -130,7 +132,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, shake, red
 
   const body = (p: SongPiece, pi: number) => {
     const g = gapAt.get(pi);
-    if (g && g.status) {
+    if (g && g.status && !again(g.status)) {
       const kind: SlotKind = g.status === 'right' ? 'right' : g.status === 'miss' ? 'miss' : 'late';
       const color = kind === 'right' ? R.sageText : kind === 'miss' ? R.vermilionText : R.textSecondary;
       return (
@@ -145,7 +147,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, shake, red
         </GapSlot>
       );
     }
-    if (g && role !== 'prev') {
+    if (g) {
       const width = glyphs(p.surface) * fontSize + 8;
       const kind: SlotKind = pi === activeGap ? 'active' : 'open';
       return (
@@ -204,7 +206,7 @@ export function GapLine({ round, li, role, furigana, fontSize, sweep, shake, red
         <View key={un} style={styles.unit}>
           {unit.map((pi) => {
             const p = pieces[pi];
-            const inGap = gapAt.has(pi) && role !== 'prev';
+            const inGap = gapAt.has(pi);
             const w = windows ? windows[pi] : null;
             const opacity =
               sweep && w && !inGap

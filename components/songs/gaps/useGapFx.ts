@@ -99,13 +99,13 @@ export function useGapFx({ song, translation, reduceMotion, later, onGoOn }: FxO
     cardToken.current += 1;
     setReveal(null);
     setCard(null);
+    setWrongTile(null);
   };
   /** A new round. */
   const clearAll = () => {
     clearAnswer();
     setPops([]);
     setShake(null);
-    setWrongTile(null);
   };
 
   /** The events of one step of the round. */

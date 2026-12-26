@@ -52,6 +52,8 @@ export const RETRY_JUMP_THROTTLE_MS = 1500;
 /** After a seek back to a line's start, a position from just before the line's end to this far past it is from before the seek. */
 const STALE_BEFORE_END_MS = 100;
 const STALE_PAST_END_MS = 1500;
+/** After going to another line, a position outside it is from before the seek, for this long at most. */
+const STEP_SETTLE_MS = 1500;
 
 // ---- types ----
 
@@ -151,12 +153,17 @@ export interface RoundState {
   firstGapLine: number;
   lastGapLine: number;
   cur: number;
+  /** the furthest line the round has been on */
+  reached: number;
   active: ActiveGap | null;
   waiting: boolean;
   /** a Replay clip of a line with something still open is running */
   replaying: boolean;
-  /** the line sought back to its start, to be heard again; `landed`: the video has reported from there */
-  hearing: { li: number; landed: boolean } | null;
+  /**
+   * the line sought to its start, to be heard again; `landed`: the video has reported from there; `until`: the learner went
+   * to it from another line (`goToLine`), and until then a position outside it is an old one
+   */
+  hearing: { li: number; landed: boolean; until?: number } | null;
   /** the last gap of a waiting line was answered: after GO_ON_MS, call finishWait */
   resumeAfterCard: boolean;
   /** answers are ignored until then (the reveal hold) */
@@ -297,21 +304,42 @@ export function canStart(state: RoundState): boolean {
 }
 
 /**
- * The lines up to where the round is that may be looked at again while it is held: never one with a gap or a task not
+ * The lines the round has been on that may be looked at in the breakdown: never one with a gap or a task not
  * answered (seen or passed by), nor one that reads the same as such a line (a chorus), which would give the answer away.
  */
 export function pastLines(state: RoundState): number[] {
   if (state.phase !== 'running' || state.cur < 0) return [];
   const { lines } = state.song;
+  const last = Math.max(state.cur, state.reached);
   const hidden = new Set<string>();
-  for (let li = 0; li <= state.cur; li++) if (lineOpen(state, li)) hidden.add(normaliseRepeat(lines[li].text));
+  for (let li = 0; li <= last; li++) if (lineOpen(state, li)) hidden.add(normaliseRepeat(lines[li].text));
   const past: number[] = [];
-  for (let li = 0; li <= state.cur; li++) {
+  for (let li = 0; li <= last; li++) {
     const line = lines[li];
     if (hidden.has(normaliseRepeat(line.text)) || !line.pieces.some((piece) => hasJapanese(piece.surface))) continue;
     past.push(li);
   }
   return past;
+}
+
+/**
+ * The line before or after the one the round is on, for `goToLine`; null: there is none. With a video every sung line up to
+ * the last asked one (in a retry round only the asked ones); without one the lines with something asked.
+ */
+export function stepTarget(state: RoundState, dir: -1 | 1): number | null {
+  if (state.phase !== 'running') return null;
+  if (!state.hasVideo) return state.textOrder[state.textPos + dir] ?? null;
+  const { lines } = state.song;
+  const from = state.cur >= 0 ? (lines[state.cur].tMs ?? null) : -Infinity;
+  if (from === null) return null;
+  const fits = (li: number): boolean => {
+    const t = lines[li]?.tMs;
+    if (typeof t !== 'number' || (dir > 0 ? t <= from : t >= from)) return false;
+    // of two lines at one time only the later one is ever sung
+    return state.retry || (lines[li].text.trim() !== '' && lineAt(lines, t) === li);
+  };
+  const all = state.retry ? state.order : lines.map((_, li) => li).filter((li) => li <= state.lastGapLine);
+  return (dir > 0 ? all.find(fits) : all.findLast(fits)) ?? null;
 }
 
 /** The gaps missed (wrong or let go) in this round, for `startRound({ retry })`; null when nothing was missed. */
@@ -374,6 +402,35 @@ function visit(w: Work, li: number): void {
     w.s.total += next.length - planned.length;
     l.gaps = next.map((pi) => ({ pi, status: null, retry: !planned.includes(pi) }));
   }
+}
+
+/** The learner came back to a line the song had passed without an answer: it is asked again. A wrong answer stays one. */
+function reopen(w: Work, li: number): void {
+  const l = w.s.lines[li];
+  if (!l) return;
+  const late = l.gaps.filter((g) => g.status === 'late');
+  for (const g of late) g.status = null;
+  let back = late.length;
+  if (l.task?.status === 'late') {
+    l.task.status = null;
+    back += 1;
+  }
+  if (back === 0) return;
+  l.misses -= back;
+  w.s.run.miss -= back;
+  w.dirty = true;
+}
+
+/** The round is on line `li` now. */
+function enter(w: Work, li: number): void {
+  w.s.cur = li;
+  w.s.reached = Math.max(w.s.reached, li);
+  if (li >= 0) {
+    reopen(w, li);
+    visit(w, li);
+  }
+  refreshActive(w);
+  w.dirty = true;
 }
 
 function refreshActive(w: Work): void {
@@ -508,7 +565,7 @@ function singAgain(w: Work): void {
 function jumpToNextRetry(w: Work, lyricMs: number, nowMs: number): void {
   const s = w.s;
   if (s.lastJumpMs != null && nowMs - s.lastJumpMs < RETRY_JUMP_THROTTLE_MS) return;
-  const next = s.order.find((li) => li > s.cur && !s.lines[li].visited);
+  const next = s.order.find((li) => li > s.cur);
   if (next == null) return;
   const t = s.song.lines[next].tMs;
   if (typeof t !== 'number' || t - lyricMs < RETRY_JUMP_MIN_AHEAD_MS) return;
@@ -564,6 +621,10 @@ function doFinish(w: Work): void {
   const s = w.s;
   if (s.phase !== 'running') return;
   w.dirty = true;
+  // the lines the learner went past without answering count as missed, without a sound each
+  const heard = w.events.length;
+  for (const li of s.order) if (s.lines[li].visited) leaveLine(w, li);
+  w.events.length = heard;
   if (s.hasVideo) w.commands.push({ type: 'pause' });
   s.waiting = false;
   s.replaying = false;
@@ -636,6 +697,7 @@ export function startRound(song: FeedSong, knowledge: Knowledge, opts: RoundOpti
     firstGapLine: order.length ? order[0] : -1,
     lastGapLine: order.length ? order[order.length - 1] : -1,
     cur: -1,
+    reached: -1,
     active: null,
     waiting: false,
     replaying: false,
@@ -658,11 +720,7 @@ export function startRound(song: FeedSong, knowledge: Knowledge, opts: RoundOpti
       w.commands.push({ type: 'pause' });
       return;
     }
-    if (order.length) {
-      w.s.cur = order[0];
-      visit(w, w.s.cur);
-      refreshActive(w);
-    }
+    if (order.length) enter(w, order[0]);
   });
 }
 
@@ -692,7 +750,10 @@ export function tick(state: RoundState, lyricMs: number, nowMs: number): RoundSt
       const s = w.s;
       if (s.hearing && !s.hearing.landed) {
         const end = lineEnd(s.song, s.hearing.li);
-        if (end != null && lyricMs >= end - STALE_BEFORE_END_MS && lyricMs < end + STALE_PAST_END_MS) return;
+        if (s.hearing.until !== undefined) {
+          const from = replayRange(s.song, s.hearing.li)?.fromMs ?? 0;
+          if (nowMs < s.hearing.until && (lyricMs < from - STALE_PAST_END_MS || (end != null && lyricMs >= end))) return;
+        } else if (end != null && lyricMs >= end - STALE_BEFORE_END_MS && lyricMs < end + STALE_PAST_END_MS) return;
         s.hearing = { ...s.hearing, landed: true };
         w.dirty = true;
       }
@@ -739,11 +800,8 @@ export function tick(state: RoundState, lyricMs: number, nowMs: number): RoundSt
       if (li < s.cur && start != null && start - lyricMs <= RESUME_LEAD_MS + 400) holding = true;
       if (li !== s.cur && !holding) {
         if (s.cur >= 0 && hasOpen(s, s.cur)) leaveLine(w, s.cur);
-        s.cur = li;
         s.hearing = null;
-        if (li >= 0) visit(w, li);
-        refreshActive(w);
-        w.dirty = true;
+        enter(w, li);
       }
       // not before a line sung again has come to its end (`hearing` goes when the next line starts)
       if (s.retry && !s.waiting && !s.replaying && !s.hearing && s.cur >= 0 && !hasOpen(s, s.cur) && s.lines[s.cur]?.again !== 'due') jumpToNextRetry(w, lyricMs, nowMs);
@@ -873,6 +931,34 @@ export function replayDone(state: RoundState): RoundStep {
   });
 }
 
+// ---- another line ----
+
+/**
+ * The learner goes one line back or on (`stepTarget`). The line plays from its start: an answered one is only sung and the
+ * song goes on, one with something open is asked as ever. The line left keeps its open gaps: they are asked when it is come
+ * back to, and count as missed only at the end of the round.
+ */
+export function goToLine(state: RoundState, dir: -1 | 1, nowMs: number): RoundStep {
+  const li = stepTarget(state, dir);
+  if (li === null) return { state, commands: [], events: [] };
+  return step(state, (w) => {
+    const s = w.s;
+    const left = s.lines[s.cur];
+    if (left?.again === 'due') left.again = 'done';
+    s.waiting = false;
+    s.replaying = false;
+    s.resumeAfterCard = false;
+    s.lockUntilMs = 0;
+    enter(w, li);
+    if (!s.hasVideo) {
+      s.textPos += dir;
+      return;
+    }
+    s.hearing = { li, landed: false, until: nowMs + STEP_SETTLE_MS };
+    w.commands.push({ type: 'seek', lyricMs: replayRange(s.song, li)?.fromMs ?? 0 }, { type: 'play' });
+  });
+}
+
 // ---- text mode (no video) ----
 
 /** Next line (only when this one has no open gap); after the last one the round ends. */
@@ -885,9 +971,7 @@ export function nextLine(state: RoundState): RoundStep {
       doFinish(w);
       return;
     }
-    s.cur = s.textOrder[s.textPos];
-    visit(w, s.cur);
-    refreshActive(w);
+    enter(w, s.textOrder[s.textPos]);
   });
 }
 

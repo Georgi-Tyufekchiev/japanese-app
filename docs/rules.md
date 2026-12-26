@@ -180,7 +180,8 @@ the song play on (`listen` in `useClipPlayer` and `useRoundVideo`): the clip's e
 
 **The gap game's round** (`utils/gapRound.ts`, docs/songs.md 12.5) is a pure reducer: a line has gaps or one task (`utils/gapTasks.ts`), and
 a solved line is sung again from its start and the song plays on (`singAgain`, once per line: `LineRecord.again`; no pause
-command). A position from before that seek must not move the round (`hearing`, docs/songs.md 12.6). `resume` (to just before
+command). A position from before that seek must not move the round (`hearing`, docs/songs.md 12.6). The learner's step to another line is `goToLine` (12.7): a line
+left open is no miss before the round ends, and every change of line goes through `enter`. `resume` (to just before
 the next line) is only for Wait for me turned off while waiting. No points or combo. Machine English never becomes a "Line meaning" question.
 
 **Fancams** (docs/songs.md 11.9; `FancamLayer.tsx`): behind the TWICE and MISAMO songs that have only a cover. The second player is `muted` and never unmuted (two players with sound stop each other on iOS). Clips are

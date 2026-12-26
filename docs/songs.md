@@ -620,15 +620,22 @@ chops and does not break the flow entirely. The combo score also does not make s
   with the combo, and the slow words in the review. In their place one number: how many were right.
 - **Best** is the percentage right (0-100) of a whole round; a retry round sets none.
 
-### 12.7 Pause, and the lines already answered (25 Dec 2026)
+### 12.7 The line before, the line after, and Pause (25 and 26 Dec 2026)
 
-The learner: "i should be able to pause at a certain line … go back previous line go next lines, (which have been solved)".
+The learner: "I need a previous and next line so I can go back between lines if I want to and pause. If the line is solved it just
+continues without asking question else it asks its question like normal". (The day before, Pause had opened a sheet with the past lines: not what was meant.)
 
-- **The foot:** Like, Replay (or Skip / Next line), Pause.
-- **Pause** holds the round as an open sheet does and shows the Breakdown sheet (11.10) on the newest line, with ‹ 4 of 9 › through the earlier ones, Like
-  and Explain; **Resume** goes on where the round stood. Before the first line it is the plain Paused cover, which has **Past lines** after coming back to the app.
-- **Which lines** (`pastLines`): up to the current one, never one with something still open, nor a chorus that reads the same: it would give the answer away.
-- While the screen is held no timer moves the round on, and a replay stopped midway plays on after it.
+- **The foot is a player's:** Like, line before, **Pause / Play**, line after, Replay. Without a video: Like, line before, Skip / Next line.
+- **Going to a line** (`goToLine`, `stepTarget`) plays it from its start, on every sung line up to the last asked one; in a retry round only its own.
+  An answered line (right or wrong) is only sung and the song goes on. One with something open is asked as ever.
+- **A line left open is no miss.** It is asked when come back to, and counts as missed at the end of the round. With Wait for me off a line
+  the song passed unanswered is asked again too (`reopen`), and the dim line under the current one doesn't show its answer.
+- **Pause** only stands still: the line can be read and answered, and the other lines gone through, still paused. Play sings the line on
+  screen. At "Your turn" the button is Play: the line once more. Coming back to the app is the same pause.
+- **Breakdown** on an answered line, while paused (without a video, always): the sheet of 11.10 with ‹ 4 of 9 › through the other answered lines (`pastLines`):
+  never one with something still open, nor a chorus that reads the same: it would give the answer away.
+- While the screen is held no timer moves the round on, and a replay stopped midway plays on after it. After a step a report from outside the new
+  line is an old one for up to 1.5 s (`hearing.until`).
 
 ## 13. B round 2, after the learner's first look (plan, 21 Dec 2026)
 

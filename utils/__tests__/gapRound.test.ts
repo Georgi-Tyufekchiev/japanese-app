@@ -10,6 +10,8 @@ import {
   canStart,
   finish,
   finishWait,
+  goToLine,
+  hasOpen,
   nextLine,
   pastLines,
   replay,
@@ -22,6 +24,7 @@ import {
   skipLine,
   skipReview,
   startRound,
+  stepTarget,
   tick,
   type PlayerCommand,
   type RoundEvent,
@@ -682,8 +685,9 @@ test('skipReview goes straight to the end; finish is only for a running round', 
   const running = startRound(song, knowing({}), base({ hasVideo: false })).state;
   const f = finish(running);
   expect(f.events[0]).toEqual({ type: 'finished' });
-  expect(f.state.phase).toBe('ended'); // nothing was answered: no words to review
-  expect(f.state.end).toMatchObject({ right: 0, asked: 0, words: [] });
+  // the line on screen was asked and not answered: a miss, to be reviewed
+  expect(f.state.phase).toBe('review');
+  expect(f.state.end).toMatchObject({ right: 0, asked: 1 });
 });
 
 test('options are carried in the state', () => {
@@ -724,5 +728,133 @@ describe('the lines to look back at', () => {
     const past = pastLines({ ...s, cur: last });
     expect(past).not.toContain(0);
     for (const li of s.order) expect(past).not.toContain(li);
+  });
+});
+
+describe('the line before and the line after', () => {
+  const go = (d: Driver, dir: -1 | 1) => {
+    const r = d.apply(goToLine(d.state, dir, d.now));
+    for (const c of r.commands) if (c.type === 'seek') d.lyric = c.lyricMs;
+    return r;
+  };
+  /** Answers what is asked until the round is on line `li`. */
+  const reach = (d: Driver, li: number) => {
+    for (let n = 0; n < 60 && d.state.cur < li; n++) {
+      playTo(d, d.lyric + 1000);
+      while (d.state.active && d.state.cur < li) {
+        d.now += 1000;
+        d.apply(answer(d.state, pick(d.state, true), d.now));
+      }
+      const r = d.apply(finishWait(d.state));
+      for (const c of r.commands) if (c.type === 'seek') d.lyric = c.lyricMs;
+    }
+    expect(d.state.cur).toBe(li);
+  };
+  // gaps only, so that every line is answered with `answer`
+  const gapsOnly = (over?: Partial<RoundOptions>): Driver => {
+    const d = start(knowing({}), over);
+    const lines = Object.fromEntries(Object.entries(d.state.lines).map(([li, l]) => [li, l.task ? { ...l, task: null, gaps: [{ pi: 0, status: null, retry: false }] } : l]));
+    d.state = { ...d.state, lines };
+    d.apply(begin(d.state));
+    return d;
+  };
+
+  it('an answered line is only sung, and the song goes on into the one that is still open', () => {
+    const d = gapsOnly();
+    reach(d, 3);
+    const { right } = d.state.run;
+    go(d, -1);
+    go(d, -1);
+    expect(d.state.cur).toBe(1);
+    d.commands = [];
+    d.events = [];
+    playTo(d, 14_500);
+    expect(d.state.cur).toBe(3);
+    expect(d.commands).toEqual([]);
+    expect(d.events).toEqual([]);
+    expect(d.state.run).toEqual({ right, miss: 0 });
+    expect(hasOpen(d.state, 3)).toBe(true);
+    playTo(d, 19_000);
+    expect(d.state.waiting).toBe(true);
+  });
+
+  it('a line left open is no miss: it is asked when come back to, and counts only at the end', () => {
+    const d = gapsOnly();
+    playTo(d, 2500);
+    expect(d.state.active?.li).toBe(0);
+    go(d, 1);
+    expect(d.state.cur).toBe(1);
+    expect(d.state.run.miss).toBe(0);
+    go(d, -1);
+    expect(d.state.active?.li).toBe(0);
+    go(d, 1);
+    d.events = [];
+    const end = d.apply(finish(d.state)).state.end;
+    expect(end).toMatchObject({ right: 0, asked: 2, perfectRun: false });
+    expect(d.eventsOf('miss')).toHaveLength(0);
+    expect(Object.keys(retryPlan(d.state)?.plan ?? {})).toEqual(['0', '1']);
+  });
+
+  it('without Wait for me a line the song passed is asked again; one answered wrong is not', () => {
+    const d = gapsOnly({ wait: false });
+    playTo(d, 2500);
+    d.apply(answer(d.state, pick(d.state, false), d.now));
+    playTo(d, 10_500); // line 1 went by without an answer
+    expect(d.state.run).toEqual({ right: 0, miss: 2 });
+    go(d, -1);
+    expect(d.state.active?.li).toBe(1);
+    expect(d.state.run.miss).toBe(1);
+    d.now += 1000;
+    d.apply(answer(d.state, pick(d.state, true), d.now));
+    expect(d.state.run).toEqual({ right: 1, miss: 1 });
+    go(d, -1);
+    expect(d.state.active).toBeNull();
+  });
+
+  it('a position from before the step does not move the round; after a while any position counts', () => {
+    const d = gapsOnly();
+    reach(d, 3);
+    go(d, -1);
+    const s = d.state;
+    expect(tick(s, 14_400, d.now + 100).state).toBe(s);
+    expect(tick(s, 14_400, d.now + 2000).state.cur).toBe(3);
+  });
+
+  it('ends at the first line and at the last asked one, and gives way to a waiting line', () => {
+    const d = gapsOnly();
+    expect(d.state.cur).toBe(-1);
+    expect(stepTarget(d.state, -1)).toBeNull();
+    go(d, 1); // over the intro
+    expect(d.state.cur).toBe(0);
+    expect(stepTarget(d.state, -1)).toBeNull();
+    playTo(d, 7000);
+    expect(d.state.waiting).toBe(true);
+    go(d, 1);
+    expect(d.state).toMatchObject({ cur: 1, waiting: false });
+    for (let n = 0; n < 10; n++) go(d, 1);
+    expect(d.state.cur).toBe(d.state.lastGapLine);
+    expect(stepTarget(d.state, 1)).toBeNull();
+  });
+
+  it('skips lines without words or a time, and never sticks on two lines at one time', () => {
+    const d = gapsOnly();
+    const lines = d.state.song.lines.map((l) => (l.i === 1 ? { ...l, tMs: 10_000 } : l.i === 3 ? { ...l, text: ' ' } : l.i === 4 ? { ...l, tMs: null } : l));
+    const at = (cur: number) => ({ ...d.state, cur, song: { ...d.state.song, lines } });
+    expect(stepTarget(at(0), 1)).toBe(2);
+    expect(stepTarget(at(2), 1)).toBe(5);
+    expect(stepTarget(at(2), -1)).toBe(0);
+    expect(stepTarget(at(5), -1)).toBe(2);
+  });
+
+  it('a retry round goes between its own lines, back too', () => {
+    const plan = { plan: { 0: [0], 3: [0], 6: [0] }, tasks: {} };
+    const d = start(knowing({}), { retry: plan });
+    d.apply(begin(d.state));
+    go(d, 1);
+    go(d, 1);
+    expect(d.state.cur).toBe(3);
+    go(d, -1);
+    expect(d.state.cur).toBe(0);
+    expect(hasOpen(d.state, 0)).toBe(true);
   });
 });

@@ -47,8 +47,6 @@ interface BreakdownSheetProps {
   onLike: () => void;
   /** An explanation asked here has arrived. */
   onExplained: () => void;
-  title?: string;
-  closeLabel?: string;
   /** Going through several lines: "‹ 4 of 9 ›". Null ends the way. */
   nav?: { label: string; onPrev: (() => void) | null; onNext: (() => void) | null };
   /** The screen's toast, over the sheet. */
@@ -92,12 +90,12 @@ function Like({ liked, onPress }: { liked: boolean | null; onPress: () => void }
  * with it, then each phrase with its English and a label for each particle and ending. What a word means is a tap on the
  * line away, so it is not here.
  */
-export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion, explainEnglish, songName, liked, onLike, onExplained, title = 'Breakdown', closeLabel, nav, overlay }: BreakdownSheetProps) {
+export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion, explainEnglish, songName, liked, onLike, onExplained, nav, overlay }: BreakdownSheetProps) {
   const blocks = useMemo(() => lineBreakdown(pieces, glossFrom), [pieces, glossFrom]);
   const url = credit?.url;
   const read = useMemo(() => rubyLine(text, segmentsOf(pieces)), [text, pieces]);
   return (
-    <Sheet title={title} closeLabel={closeLabel} onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion} scrolls overlay={overlay}>
+    <Sheet title="Breakdown" onClose={onClose} bottomInset={bottomInset} reduceMotion={reduceMotion} scrolls overlay={overlay}>
       {nav ? (
         <View style={styles.nav}>
           <NavButton label="Previous line" Icon={ChevronLeft} onPress={nav.onPrev} />
