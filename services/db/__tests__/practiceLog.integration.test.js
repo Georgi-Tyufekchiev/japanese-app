@@ -20,6 +20,27 @@ jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
     mockDb = createNodeDatabase();
   });
 
+  it('spaces grammar by local day, caps at 30 days and resets on a tied miss and retry', async () => {
+    const { getGrammarRetention } = require('../grammarRetention');
+    const grade = (correct, now) => practiceLog.recordPracticeAnswer(
+      { format: 'grammar', wordId: null, patternId: 'dake', correct }, now,
+    );
+    await answer('reading', 1, true, at(1));
+    const expected = ['11-02', '11-05', '11-10', '11-18', '12-05', '12-06'];
+    for (const [index, date] of expected.entries()) {
+      const now = at(index + 1, 23, 59);
+      await grade(true, at(index + 1, 0, 1));
+      await grade(true, now);
+      const history = await getGrammarRetention(now);
+      expect(history.size).toBe(1);
+      expect(history.get('dake')).toMatchObject({ days: index + 1, revisitDay: `2026-${date}` });
+    }
+    await grade(false, at(7));
+    await grade(true, at(7));
+    await grade(false, at(8));
+    expect((await getGrammarRetention(at(7))).get('dake')).toMatchObject({ days: 1, revisitDay: '2026-11-08' });
+  });
+
   it('brings the words whose latest answer was a miss, per format, newest miss first', async () => {
     await answer('reading', 1, false, at(10));
     await answer('reading', 2, false, at(11));

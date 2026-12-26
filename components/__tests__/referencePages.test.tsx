@@ -195,3 +195,26 @@ it('practises only human examples and hides the answer again when switching cues
   await tap('Practise examples');
   expect(read(screen)).not.toContain('One possible answer');
 });
+
+it('keeps example practice and sentence changes separate on an older grammar link', async () => {
+  mockId = 'doko-ka'; // merged into qword-ka
+  const text = 'どこかへ行きますか。';
+  jest.requireMock('@/services/db').getPatternExamples.mockResolvedValueOnce([{
+    breakdown: { text, pieces: [{ kind: 'unknown', text, start: 0, end: text.length }] },
+    highlight: [], english: 'Are you going somewhere?', englishAi: false,
+  }]);
+  const screen = await render(<GrammarPatternScreen />);
+  const read = (node: TestInstance): string => node.children.map((c) => typeof c === 'string' ? c : read(c)).join('');
+  const tap = async (label: string) => {
+    const matches = screen.queryAll((n) => typeof n.props.onClick === 'function' && (read(n) === label || n.props.accessibilityLabel === label));
+    await press(matches[matches.length - 1]);
+  };
+  expect(read(screen)).toContain('Real sentences');
+  await tap('Change the sentence');
+  expect(read(screen)).not.toContain('Real sentences');
+  expect(read(screen)).not.toContain('Practise examples');
+  await tap('Close changes');
+  await tap('Practise examples');
+  expect(read(screen)).not.toContain('Change the sentence');
+  expect(read(screen)).toContain('Close practice');
+});

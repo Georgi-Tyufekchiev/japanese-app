@@ -46,11 +46,12 @@ interface Loaded {
  * it in the course. Its workbook exercises start from the bar at the bottom.
  */
 export default function GrammarPatternScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id: routeId } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const routes = useStackRoutes();
   const { colors } = useTheme();
-  const pattern = getPattern(id);
+  const pattern = getPattern(routeId);
+  const id = pattern?.id ?? routeId;
   const mine = useMyLesson();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [practising, setPractising] = useState<string | null>(null);
@@ -151,7 +152,7 @@ export default function GrammarPatternScreen() {
 
         {!practiceOpen && transformations[pattern.id] ? (
           <ChangeSentence
-            key={pattern.id}
+            key={`changes-${pattern.id}`}
             items={transformations[pattern.id]!}
             onOpenChange={(open) => setChanging(open ? pattern.id : null)}
             onBreakdown={openSentence}
@@ -160,7 +161,7 @@ export default function GrammarPatternScreen() {
 
         {examples && changing !== id ? (
           <GrammarPractice
-            key={pattern.id}
+            key={`examples-${pattern.id}`}
             examples={examples.corpus.filter((e) => e.breakdown.text !== exampleText)}
             open={practiceOpen}
             onOpenChange={(open) => setPractising(open ? pattern.id : null)}
