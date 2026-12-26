@@ -46,8 +46,14 @@ export function lessonHelp(line: LineExplanation, blocks: readonly Pick<LineBloc
     }
   }
 
-  const fresh = (p: ExplainPair) => hasJapanese(p.japanese) && p.says.trim().length > 0 && !hasJapanese(p.says)
-    && normaliseRepeat(p.japanese) !== normaliseRepeat(line.text);
+  // A rewrite or comparison just above the exercise can give away the answer.
+  const visible = [line.text, ...line.body, line.remember, line.bridge ?? '', ...[...line.compare, line.natural]
+    .flatMap((pair) => pair ? [pair.japanese, pair.says] : [])].map(normaliseRepeat);
+  const fresh = (p: ExplainPair) => {
+    const answer = normaliseRepeat(p.japanese);
+    return !!answer && hasJapanese(p.japanese) && p.says.trim().length > 0 && !hasJapanese(p.says)
+      && !visible.some((text) => text.includes(answer));
+  };
   const saved = [line.example, ...followUps.filter((f) => f.kind === 'example').flatMap((f) => f.lines)]
     .find((p): p is ExplainPair => !!p && fresh(p));
   if (saved) return { ...result, practice: saved };

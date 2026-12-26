@@ -32,3 +32,13 @@ it('does not present an uncertain or suspect reading as a practice model', () =>
   expect(warning.usage).toContain('Possible transcription error');
   expect(warning.practice).toBeUndefined();
 });
+
+it('skips answers already visible in a rewrite, comparison or explanation and tries a fresh cue', () => {
+  const shown = { ...example, japanese: '本を 読んでいる' };
+  const alternative = { japanese: '風が吹いている。', says: 'The wind is blowing.' };
+  for (const fields of [{ natural: shown }, { compare: [shown, example] }, { body: ['For example, 本を読んでいる.'] }]) {
+    const line = { ...old, ...fields, example };
+    expect(lessonHelp(line, [], []).practice).toBeUndefined();
+    expect(lessonHelp(line, [], [{ ...old, kind: 'example', about: '', lines: [alternative] }]).practice).toBe(alternative);
+  }
+});

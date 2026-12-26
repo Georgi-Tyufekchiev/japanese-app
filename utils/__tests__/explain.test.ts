@@ -259,3 +259,10 @@ describe('explain', () => {
     expect(askUrl('claude', question)).toBe(`https://claude.ai/new?q=${encodeURIComponent(question)}`);
   });
 });
+
+it('keeps questions next to statements and clips only the outgoing context', () => {
+  const long = '空'.repeat(205);
+  expect(linesAround(['行くの？', '行くの。', '行く の', long], 1)).toEqual({
+    before: ['行くの？'], after: ['空'.repeat(200)],
+  });
+});

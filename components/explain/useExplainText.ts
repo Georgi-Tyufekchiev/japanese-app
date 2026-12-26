@@ -20,6 +20,7 @@ export interface ExplainText {
 }
 
 interface Read {
+  source: string;
   readings: Map<string, FuriganaSegment[]>;
   before: AroundLine | null;
   after: AroundLine | null;
@@ -33,15 +34,17 @@ export function useExplainText(line: string, title: string | null, blocks: reado
   const rest = explanation ? [...explanation.compare, ...[explanation.natural, explanation.example].flatMap((pair) => pair ? [pair] : [])] : [];
   const texts = [...said, ...[...rest, ...followUps.flatMap((f) => f.lines)].flatMap((p) => [p.japanese, p.says]), ...followUps.flatMap((f) => f.body)];
   const wanted = explanation ? JSON.stringify([said, texts]) : null;
-  const [read, setRead] = useState<Read | null>(null);
-  const [waited, setWaited] = useState(false);
+  const source = JSON.stringify([line, title]);
+  const [loaded, setRead] = useState<Read | null>(null);
+  const read = loaded?.source === source ? loaded : null;
+  const [waited, setWaited] = useState<string | null>(null);
   const has = wanted !== null;
 
   useEffect(() => {
     if (!has) return;
-    const timer = setTimeout(() => setWaited(true), WAIT_MS);
+    const timer = setTimeout(() => setWaited(source), WAIT_MS);
     return () => clearTimeout(timer);
-  }, [has]);
+  }, [has, source]);
 
   useEffect(() => {
     if (wanted === null) return;
@@ -59,16 +62,16 @@ export function useExplainText(line: string, title: string | null, blocks: reado
       const after = at.after === null ? null : context.after[at.after];
       const known = [context.line, blocks.flatMap((b) => b.parts.map((p): FuriganaSegment => (p.reading ? { text: p.text, reading: p.reading } : { text: p.text }))), ...[...context.before, ...context.after].map((l) => l.segments)];
       const readings = await readingsFor(all, known);
-      if (active) setRead({ readings, before, after });
+      if (active) setRead({ source, readings, before, after });
     })();
     return () => {
       active = false;
     };
-  }, [wanted, line, title, blocks]);
+  }, [wanted, line, title, blocks, source]);
 
   const readings = read?.readings ?? NOTHING;
   return {
-    ready: read !== null || waited,
+    ready: read !== null || waited === source,
     ruby: (text) => withRuby(text, readings),
     before: read?.before ?? null,
     after: read?.after ?? null,

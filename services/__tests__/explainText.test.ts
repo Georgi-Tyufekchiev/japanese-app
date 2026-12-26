@@ -34,3 +34,14 @@ describe('readings for an explanation', () => {
     expect(loadReelSong).toHaveBeenCalledTimes(1);
   });
 });
+
+it('keeps the original reading of each repeat and resolves long neighbours by position', async () => {
+  const long = '空'.repeat(205);
+  const lines = ['明日', '明日', '星を見る', long].map((text, i) => ({
+    i, text, jp: true, tMs: i * 10000, pieces: [word(text, ['あした', 'あす', 'ほしをみる', 'そら'][i])],
+  }));
+  (loadReelSong as jest.Mock).mockResolvedValueOnce({ lines });
+  const result = await lineContext('星を見る', 'Invented - Sky');
+  expect(result.before.map((l) => l.segments[0].reading)).toEqual(['あした', 'あす']);
+  expect(result.after[0].text).toBe(long);
+});

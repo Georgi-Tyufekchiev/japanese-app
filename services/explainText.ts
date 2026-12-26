@@ -3,7 +3,7 @@ import { loadReelSong } from '@/services/db/songImport';
 import { listSongs, songListName } from '@/services/db/songs';
 import { getSongTranslation } from '@/services/db/songTranslations';
 import type { FuriganaSegment } from '@/types/kanji';
-import { explainKey, linesAround } from '@/utils/explain';
+import { explainKey, surroundingIndices } from '@/utils/explain';
 import { cutReadings, kanjiRuns } from '@/utils/explainText';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import type { SongPiece } from '@/utils/reelsFeed';
@@ -45,12 +45,12 @@ export async function lineContext(text: string, title: string | null): Promise<L
     const texts = phrases.map((phrase) => phrase.text);
     const at = texts.findIndex((other) => explainKey(other, null) === key);
     if (at < 0) continue;
-    const around = linesAround(texts, at);
+    const around = surroundingIndices(texts, at);
     const read = (n: number): AroundLine => ({ text: phrases[n].text, segments: segmentsOf(phrases[n].pieces), english: phraseTranslation(phrases[n], english) });
     return {
       line: segmentsOf(phrases[at].pieces),
-      before: around.before.map((other) => read(texts.slice(0, at).lastIndexOf(other))),
-      after: around.after.map((other) => read(texts.indexOf(other, at + 1))),
+      before: around.before.map(read),
+      after: around.after.map(read),
     };
   }
   return none;

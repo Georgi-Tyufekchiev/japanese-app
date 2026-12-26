@@ -335,7 +335,7 @@ describeIfBuilt('saved lines on screen', () => {
         example: { japanese: '猫が来た。', says: 'A cat came.' },
       });
       const screen = await render(<SavedLineScreen />);
-      expect(textOf(screen)).toContain('Poetic phrasing');
+      expect(textOf(screen).match(/Poetic phrasing/g)).toHaveLength(1);
       expect(textOf(screen)).toContain('This describes what you see now.');
       expect(textOf(screen)).toContain('The subject marker from your lesson.');
       expect(textOf(screen)).not.toContain('A cat came.');

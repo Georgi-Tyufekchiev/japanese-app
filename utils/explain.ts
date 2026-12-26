@@ -100,11 +100,27 @@ export const explainKey = (text: string, title: string | null): string =>
 
 export const canExplain = (text: string): boolean => hasJapanese(text) && normaliseRepeat(text) !== '' && Array.from(text).length <= MAX_LINE;
 
-/** The two lines before and after the one at `at`; the same line sung again tells nothing new and is passed over. */
+/** Keep occurrence indices so repeated lyrics retain their own readings and translations. */
+export function surroundingIndices(texts: readonly string[], at: number): { before: number[]; after: number[] } {
+  // Ignore spacing and final stops in repeats, but keep a question distinct from a statement.
+  const key = (text: string) => explainKey(text, null).replace(/\s/g, '');
+  const own = key(texts[at]);
+  const nearest = (step: 1 | -1) => {
+    const found: number[] = [];
+    for (let i = at + step; i >= 0 && i < texts.length && found.length < AROUND; i += step) {
+      const other = key(texts[i]);
+      if (other && other !== own) found.push(i);
+    }
+    return found;
+  };
+  return { before: nearest(-1).reverse(), after: nearest(1) };
+}
+
+/** Limit only the text sent to the tutor. Offline display uses the original phrases. */
 export function linesAround(texts: readonly string[], at: number): { before: string[]; after: string[] } {
-  const own = normaliseRepeat(texts[at]);
-  const others = (part: readonly string[]) => part.filter((text) => text.trim() !== '' && normaliseRepeat(text) !== own).map((text) => Array.from(text).slice(0, MAX_LINE).join(''));
-  return { before: others(texts.slice(0, at)).slice(-AROUND), after: others(texts.slice(at + 1)).slice(0, AROUND) };
+  const { before, after } = surroundingIndices(texts, at);
+  const clip = (i: number) => Array.from(texts[i]).slice(0, MAX_LINE).join('');
+  return { before: before.map(clip), after: after.map(clip) };
 }
 
 const STRING = { type: 'string' } as const;

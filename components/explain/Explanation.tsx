@@ -243,11 +243,6 @@ export function Explanation({ help, explanation, followUps, particles, asking, b
       {followUps.map((f) => (
         <Answer key={idOf(f.kind, f.about)} answer={f} open={open.has(idOf(f.kind, f.about))} onToggle={() => toggle(idOf(f.kind, f.about))} {...drawn} />
       ))}
-      {help.usage ? (
-        <Text style={[styles.heading, { color: explanation.usage === 'transcription' || explanation.usage === 'unusual' ? colors.amberText : colors.textSecondary }]}>
-          {help.usage}
-        </Text>
-      ) : null}
       {empty ? null : (
         <View style={styles.buttons}>
           {BUTTONS.map((kind) => (had(kind) ? null : button(HEADINGS[kind](''), own === kind, () => ask(kind))))}
