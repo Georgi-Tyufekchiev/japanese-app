@@ -8,8 +8,8 @@ grammar answer for its main pattern. Neither mode creates due cards.
 
 Once you choose a lesson, **Today → Your lesson** offers one activity at a time.
 **Practise** opens the current lesson's default round. **Next** skips a suggestion.
-When you return, **Explore** opens a recently missed pattern, or a previously practised
-pattern you have gone longest without using. The suggestions stay within the selected
+When you return, **Explore** opens a mistake from today or a pattern ready to revisit.
+Overdue patterns rotate by day so one pattern cannot keep the others out. The suggestions stay within the selected
 course level and fall back to a current pattern when there is no history. **Listen**
 opens the daily lyric in Reels when available. Moving past a suggestion records no grade.
 
@@ -19,6 +19,16 @@ next example. These prompts use the existing corpus and exclude AI translations.
 Practice hides the example lists until you close it. The page shows five corpus examples
 initially and up to twelve when expanded, depending on available matches. A saved
 example's source opens the saved line, while the sentence still opens its breakdown.
+
+**Change the sentence** offers 60 authored prompts across the 46 patterns in Lessons 1–13.
+Read or listen to the starting sentence, make the requested change aloud, and reveal one
+possible answer with a short explanation. The answer can be played or opened in Breakdown.
+These examples are ungraded and stay separate from the workbook.
+
+Today derives its revisit dates from graded grammar answers in the existing practice log.
+Correct answers on distinct local days since the last miss extend the interval from 1 to 3,
+7, 14 and finally 30 days. A miss can be revisited today. A correction starts again at one
+day. These are suggestions, with no new due cards, network calls or stored schedule.
 
 After a round, **New questions on missed grammar** appears only for missed patterns that
 have other workbook questions through your current lesson. It alternates patterns and

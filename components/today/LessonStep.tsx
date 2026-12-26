@@ -6,25 +6,32 @@ import { FilledButton } from '@/components/FilledButton';
 import { Spacing, TextStyles } from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
-import { getGrammarLastPractised, getGrammarMisses } from '@/services/db';
+import { getGrammarRetention, type GrammarRetention } from '@/services/db';
 import { localDateString } from '@/services/srs/dates';
 import type { DailyLyric } from '@/utils/dailyLines';
 import { getPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import { patternHeading } from '@/utils/patternHeadings';
 import { stripRuby } from '@/utils/ruby';
 
-function suggestion(lesson: number, missed: string[], last: Map<string, string>, today: string) {
-  const eligible = (id: string) => (getPattern(id)?.mnn ?? Infinity) <= lesson;
-  const miss = missed.find(eligible);
-  const older = [...last].filter(([id, when]) => eligible(id) && localDateString(new Date(when)) < today)
-    .sort((a, b) => a[1].localeCompare(b[1]))[0]?.[0];
-  const pattern = getPattern(miss ?? older ?? '') ?? GRAMMAR_PATTERNS.find((p) => p.mnn === lesson);
+function suggestion(lesson: number, history: Map<string, GrammarRetention>, today: string) {
+  const eligible = [...history].filter(([id]) => (getPattern(id)?.mnn ?? Infinity) <= lesson);
+  // Rotate overdue work so a pattern without a workbook question cannot block the others.
+  const day = Math.floor(Date.parse(today) / 86_400_000);
+  const recent = eligible.filter(([, entry]) => !entry.lastCorrect && entry.lastDay === today);
+  const overdue = eligible.filter(([, entry]) => entry.revisitDay <= today)
+    .sort((a, b) => a[1].revisitDay.localeCompare(b[1].revisitDay));
+  const candidates = recent.length ? recent : overdue;
+  const selected = candidates.length ? candidates[day % candidates.length] : undefined;
+  const current = GRAMMAR_PATTERNS.filter((p) => p.mnn === lesson && !history.has(p.id));
+  const pattern = selected ? getPattern(selected[0]) : current.length ? current[day % current.length] : undefined;
+  const entry = selected?.[1];
   if (!pattern) return null;
   const { japanese, english } = patternHeading(pattern);
   return {
     id: pattern.id,
     title: japanese ? `${stripRuby(japanese)} · ${english}` : english,
-    prompt: miss ? 'Revisit a recent mistake' : older ? 'Recall an earlier pattern' : 'Say an example aloud',
+    prompt: !entry ? 'Say an example aloud' : entry.lastCorrect ? 'Recall an earlier pattern' : 'Revisit a recent mistake',
+    evidence: entry?.lastCorrect ? entry.label : undefined,
   };
 }
 
@@ -43,15 +50,15 @@ export function LessonStep({ lesson, lyric }: { lesson: number; lyric: DailyLyri
       setDay(today);
       setIndex(0);
     }
-    void Promise.all([getGrammarMisses(), getGrammarLastPractised()])
-      .then(([misses, last]) => {
-        if (active) setFocus(suggestion(lesson, misses, last, today));
+    void getGrammarRetention()
+      .then((history) => {
+        if (active) setFocus(suggestion(lesson, history, today));
       })
       .catch(() => { if (active) setFocus(null); });
     return () => { active = false; };
   }, [day, lesson]));
 
-  const steps: { prompt: string; title: string; action: string; link: Href }[] = [{
+  const steps: { evidence?: string; prompt: string; title: string; action: string; link: Href }[] = [{
     prompt: 'Practise your lesson',
     title: 'A short grammar round',
     action: 'Practise',
@@ -67,6 +74,7 @@ export function LessonStep({ lesson, lyric }: { lesson: number; lyric: DailyLyri
       <View style={styles.copy}>
         <Text style={[TextStyles.meta, { color: colors.textSecondary }]}>{step.prompt}</Text>
         <Text style={[TextStyles.rowTitle, { color: colors.text }]}>{step.title}</Text>
+        {step.evidence ? <Text style={[TextStyles.meta, { color: colors.textSecondary }]}>{step.evidence}</Text> : null}
       </View>
       <View style={styles.actions}>
         <FilledButton label={step.action} size="small" variant="outline" onPress={() => { next(); router.push(step.link); }} />

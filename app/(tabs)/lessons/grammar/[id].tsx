@@ -2,6 +2,8 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { ChangeSentence } from '@/components/ChangeSentence';
+import { transformations } from '@/utils/transformations';
 import { ActionBar } from '@/components/ActionBar';
 import { AudioButton } from '@/components/AudioButton';
 import { BilingualRow } from '@/components/BilingualRow';
@@ -53,7 +55,9 @@ export default function GrammarPatternScreen() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [practising, setPractising] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [changing, setChanging] = useState<string | null>(null);
   const practiceOpen = practising === id;
+  const reading = !practiceOpen && changing !== id;
 
   useEffect(() => {
     if (!pattern) return;
@@ -145,7 +149,16 @@ export default function GrammarPatternScreen() {
 
         {!examples ? <ActivityIndicator style={styles.loading} color={colors.indigo} /> : null}
 
-        {examples ? (
+        {!practiceOpen && transformations[pattern.id] ? (
+          <ChangeSentence
+            key={pattern.id}
+            items={transformations[pattern.id]!}
+            onOpenChange={(open) => setChanging(open ? pattern.id : null)}
+            onBreakdown={openSentence}
+          />
+        ) : null}
+
+        {examples && changing !== id ? (
           <GrammarPractice
             key={pattern.id}
             examples={examples.corpus.filter((e) => e.breakdown.text !== exampleText)}
@@ -155,7 +168,7 @@ export default function GrammarPatternScreen() {
           />
         ) : null}
 
-        {examples && !practiceOpen && examples.saved.length > 0 ? (
+        {examples && reading && examples.saved.length > 0 ? (
           <Section title="Saved">
             {examples.saved.map((example) => (
               <ExampleBlock key={example.savedKey ?? example.breakdown.text} example={example} onOpen={openSentence} />
@@ -163,7 +176,7 @@ export default function GrammarPatternScreen() {
           </Section>
         ) : null}
 
-        {examples && !practiceOpen && examples.mine.length > 0 ? (
+        {examples && reading && examples.mine.length > 0 ? (
           <Section title="Your sentences">
             {examples.mine.map((example) => (
               <ExampleBlock key={example.savedKey ?? example.breakdown.text} example={example} onOpen={openSentence} />
@@ -171,7 +184,7 @@ export default function GrammarPatternScreen() {
           </Section>
         ) : null}
 
-        {examples && examples.corpus.length > 0 && !practiceOpen ? (
+        {examples && examples.corpus.length > 0 && reading ? (
           <Section title="Real sentences">
             {examples.corpus.slice(0, expanded === id ? undefined : 5).map((example) => (
               <ExampleBlock key={example.savedKey ?? example.breakdown.text} example={example} onOpen={openSentence} />

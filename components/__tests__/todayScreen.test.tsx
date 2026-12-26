@@ -35,8 +35,7 @@ jest.mock('@/services/db', () => {
   return {
     countTroubleKanji: jest.fn(async () => 0),
     getCustomLists: jest.fn(async () => []),
-    getGrammarMisses: jest.fn(async () => ['dake']),
-    getGrammarLastPractised: jest.fn(async () => new Map()),
+    getGrammarRetention: jest.fn(async () => new Map([['dake', { lastCorrect: false, lastDay: '2025-01-01', revisitDay: '2025-01-02' }]])),
     getGrammarSettings: jest.fn(async () => ({ lesson: 11 })),
     getJourney: jest.fn(async () => ({ plan })),
     getKanjiOfTheDay: jest.fn(async () => null),
@@ -82,8 +81,10 @@ it('starts the current lesson and suggests the recent mistake with a route back 
 
 it('offers a previous pattern and the daily song without starting a drill on Next', async () => {
   const db = jest.requireMock('@/services/db');
-  db.getGrammarMisses.mockResolvedValueOnce([]);
-  db.getGrammarLastPractised.mockResolvedValueOnce(new Map([['dake', '2025-01-01T10:00:00Z']]));
+  db.getGrammarRetention.mockResolvedValueOnce(new Map([
+    ['dake', { lastCorrect: true, revisitDay: '2025-01-01' }],
+    ['tai', { lastCorrect: false, lastDay: '2025-01-02' }],
+  ]));
   jest.requireMock('@/services/dailyLines').getLyricOfTheDay.mockResolvedValueOnce({ songTitle: 'Sky', link: '/reels?songId=3&line=4' });
   mockRouter.push.mockClear();
   const root = createRoot();

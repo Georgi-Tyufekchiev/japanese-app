@@ -213,3 +213,5 @@ export { BACKUP_VERSION, parseBackupData, parseBackupSnapshot, type BackupSnapsh
 export { createBackup, createUserDataSnapshot, importUserDataFromJson, importUserDataSnapshot, type ImportResult } from './backup';
 export { exportUserDataToJson, pickAndImportBackup, RestoreRefusedError, type ExportResult } from './backupFiles';
 export { getCalibration, getLearningProfile, getReviewTime, getCardForecast, getWritingForecast } from './stats';
+
+export { getGrammarRetention, type GrammarRetention } from './grammarRetention';
