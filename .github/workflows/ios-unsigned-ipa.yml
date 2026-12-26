@@ -72,18 +72,26 @@ jobs:
 
       - name: Configure React Native and install pods
         env:
-          USE_CCACHE: '1'
+          USE_CCACHE: '0'
           CI: '1'
         run: |
-          # RN's clang wrappers set CCACHE_CONFIGPATH, bypassing ccache's user
-          # config. Set their config too, even if Xcode strips the job environment.
-          config="$PWD/node_modules/react-native/scripts/xcode/ccache.conf"
-          test -s "$config"
-          printf '\ncache_dir = %s\nmax_size = 2G\ncompiler_check = content\n' "$CCACHE_DIR" >> "$config"
+          # Use one launcher for all targets instead of replacing CC and LD in
+          # the Pods project. Xcode passes the actual compiler as argument one.
           mkdir -p "$CCACHE_DIR"
+          config="$RUNNER_TEMP/ipa-ccache.conf"
+          cp node_modules/react-native/scripts/xcode/ccache.conf "$config"
+          printf '\ncache_dir = %s\nmax_size = 2G\ncompiler_check = content\n' "$CCACHE_DIR" >> "$config"
+          launcher="$RUNNER_TEMP/ipa-compiler"
+          cat > "$launcher" <<EOF
+          #!/bin/bash
+          export CCACHE_CONFIGPATH="$config"
+          export CCACHE_DIR="$CCACHE_DIR"
+          export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
+          exec "$(command -v ccache)" "\$@"
+          EOF
+          chmod +x "$launcher"
           ccache --zero-stats
           (cd ios && pod install)
-          grep -q 'ccache-clang.sh' ios/Pods/Pods.xcodeproj/project.pbxproj || echo "::warning::React Native did not configure the ccache compiler wrapper"
 
       - name: Build a Release archive without code signing
         run: |
@@ -98,12 +106,11 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            C_COMPILER_LAUNCHER="$RUNNER_TEMP/ipa-compiler" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             -quiet
-        env:
-          CCACHE_BASEDIR: ${{ github.workspace }}
 
       - name: Report IPA cache usage
         if: always() && steps.native.outcome == 'success'
@@ -122,10 +129,13 @@ jobs:
             echo "- Compiler cache restored: ${RESTORED:-none}"
             echo "- Clang hits: $hits, misses: $misses (Swift excluded)"
             echo "- Compiler cache size: $(du -sh "$CCACHE_DIR" | cut -f1)"
+            echo '```'
+            ccache --show-stats --verbose
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           echo "misses=$misses" >> "$GITHUB_OUTPUT"
           if (( hits + misses == 0 )); then
-            echo "::warning::No cacheable compiler calls. Check the React Native wrappers and ccache statistics."
+            echo "::warning::No cacheable compiler calls. Check the Xcode launcher and ccache statistics."
           elif [[ -n "$RESTORED" && "$hits" == 0 ]]; then
             echo "::warning::A compiler cache was restored but there were no hits."
           fi
