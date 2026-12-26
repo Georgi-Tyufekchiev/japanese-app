@@ -4,19 +4,27 @@ name: iOS unsigned IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Force an Xcode archive even if the native app matches
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -44,7 +52,8 @@ jobs:
       - name: Identify the native toolchain
         id: tools
         run: |
-          command -v ccache >/dev/null || brew install ccache
+          echo "BASE_APP=$HOME/Library/Caches/kanjiapp-native/KanjiApp.app" >> "$GITHUB_ENV"
+          echo "BUILD_APP=$RUNNER_TEMP/app.xcarchive/Products/Applications/KanjiApp.app" >> "$GITHUB_ENV"
           echo "xcode=$(xcodebuild -version | awk '/Build version/{print $3}')" >> "$GITHUB_OUTPUT"
           echo "pods=$(pod --version)" >> "$GITHUB_OUTPUT"
           echo "CCACHE_DIR=$HOME/Library/Caches/kanjiapp-ccache" >> "$GITHUB_ENV"
@@ -60,8 +69,45 @@ jobs:
             ios/Pods/ReactNativeDependencies-artifacts/*.tar.gz
             ios/Pods/hermes-engine-artifacts/*.tar.gz
           key: ipa-pods-v1-${{ runner.arch }}-${{ steps.tools.outputs.pods }}-${{ hashFiles('package-lock.json', 'ios/Podfile', 'ios/Podfile.properties.json', 'modules/**/*.podspec') }}
+          restore-keys: |
+            ipa-pods-v1-${{ runner.arch }}-${{ steps.tools.outputs.pods }}-
+
+      - name: Resolve native dependencies
+        env:
+          USE_CCACHE: '0'
+          CI: '1'
+        run: |
+          cd ios
+          pod install
+          test -s Podfile.lock
+
+      # Exact match only. Include the resolved pods, generated app resources and widget,
+      # but leave Metro inputs out so changes to lessons and screens stay fast.
+      - name: Restore unsigned native app
+        id: base
+        if: ${{ !inputs.rebuild }}
+        uses: actions/cache@v5
+        with:
+          path: ${{ env.BASE_APP }}
+          key: ipa-base-v1-${{ runner.arch }}-${{ steps.tools.outputs.xcode }}-${{ hashFiles('app.json', 'app.config.*', 'package.json', 'package-lock.json', 'modules/**', 'targets/**', 'ios/Podfile*', 'ios/KanjiApp/**', 'scripts/ipa/**', '.github/workflows/ios-unsigned-ipa.yml') }}
+
+      - name: Check native app and rebuild the current JS bundle
+        id: reuse
+        env:
+          HIT: ${{ steps.base.outputs.cache-hit }}
+        run: |
+          if [[ "$HIT" == true && -x "$BASE_APP/KanjiApp" && -x "$BASE_APP/PlugIns/KanjiWidgets.appex/KanjiWidgets" && ! -e "$BASE_APP/main.jsbundle" && ! -e "$BASE_APP/assets" ]]; then
+            mkdir -p "$(dirname "$BUILD_APP")"
+            ditto "$BASE_APP" "$BUILD_APP"
+            bash scripts/ipa/bundle.sh "$BUILD_APP"
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "### Reused native app and rebuilt JS and assets for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Full Xcode archive for $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Restore native compiler cache
+        if: steps.reuse.outputs.reused != 'true'
         uses: actions/cache/restore@v5
         id: native
         with:
@@ -70,11 +116,10 @@ jobs:
           restore-keys: |
             ipa-clang-v1-${{ runner.arch }}-${{ steps.tools.outputs.xcode }}-
 
-      - name: Configure React Native and install pods
-        env:
-          USE_CCACHE: '0'
-          CI: '1'
+      - name: Configure native compiler cache
+        if: steps.reuse.outputs.reused != 'true'
         run: |
+          command -v ccache >/dev/null || brew install ccache
           # Use one launcher for all targets instead of replacing CC and LD in
           # the Pods project. Xcode passes the actual compiler as argument one.
           mkdir -p "$CCACHE_DIR"
@@ -91,9 +136,9 @@ jobs:
           EOF
           chmod +x "$launcher"
           ccache --zero-stats
-          (cd ios && pod install)
 
       - name: Build a Release archive without code signing
+        if: steps.reuse.outputs.reused != 'true'
         run: |
           xcodebuild -version
           WORKSPACE=$(ls -d ios/*.xcworkspace | head -n 1)
@@ -141,11 +186,23 @@ jobs:
           fi
 
       - name: Save native compiler cache
-        if: success() && steps.native.outputs.cache-hit != 'true' && steps.stats.outputs.misses != '0'
+        if: success() && steps.native.outcome == 'success' && steps.native.outputs.cache-hit != 'true' && steps.stats.outputs.misses != '0'
         uses: actions/cache/save@v5
         with:
           path: ${{ env.CCACHE_DIR }}
           key: ${{ steps.native.outputs.cache-primary-key }}
+
+      - name: Verify the bundle and stage only unsigned native files for caching
+        env:
+          SAVE_BASE: ${{ steps.base.outcome == 'success' && steps.base.outputs.cache-hit != 'true' }}
+        run: |
+          test -s "$BUILD_APP/main.jsbundle"
+          cmp assets/dict.db "$BUILD_APP/assets/assets/dict.db"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$BUILD_APP/Info.plist")" = "$APP_VERSION"
+          if [[ "$SAVE_BASE" == true ]]; then
+            mkdir -p "$(dirname "$BASE_APP")"
+            rsync -a --exclude='/main.jsbundle' --exclude='/assets/' "$BUILD_APP/" "$BASE_APP/"
+          fi
 
       # An unsigned build carries no entitlements, so SideStore wouldn't know the app and its widget share an
       # App Group and the widget would stay empty. A throwaway ad-hoc signature records them; SideStore
@@ -179,8 +236,10 @@ jobs:
           ls -lh "KanjiApp-$APP_VERSION-unsigned.ipa"
 
       # Named with the app version and run number, so builds are easy to tell apart.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: KanjiApp-${{ env.APP_VERSION }}-build-${{ github.run_number }}
           path: ${{ runner.temp }}/ipa/KanjiApp-${{ env.APP_VERSION }}-unsigned.ipa
+          compression-level: 0
+          if-no-files-found: error
           retention-days: 14
