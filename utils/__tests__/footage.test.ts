@@ -1,5 +1,5 @@
 import { FANCAMS } from '../fancams';
-import { assignFootage, clipFrame, hasFootage, MAX_FAILED, workingClip } from '../footage';
+import { assignFootage, assignOwn, clipFrame, hasFootage, isTall, MAX_FAILED, workingClip, workingOwn, type ShownClip } from '../footage';
 import { isYouTubeId } from '../youtubeId';
 
 const twice = { artist: 'TWICE', title: 'Fanfare' };
@@ -96,4 +96,49 @@ describe('clipFrame', () => {
 
 it('hasFootage: TWICE and MISAMO only', () => {
   expect(['TWICE', 'MISAMO', 'twice ', 'Yuki', ''].map((artist) => hasFootage({ artist }))).toEqual([true, true, true, false, false]);
+});
+
+describe("the learner's own clips", () => {
+  const file = (id: string): ShownClip => ({ id, file: `file:///${id}.mp4` });
+  const mine = [file('a'), file('b'), { id: 'dQw4w9WgXcQ' }];
+
+  it('take turns, only on their song, and stay when cards are added', () => {
+    const cards = [mine, null, mine, mine, null, mine];
+    const got = assignOwn(cards, 11);
+    expect(got[1]).toBeNull();
+    const [one, two, three, four] = got.filter((c) => c !== null);
+    expect(new Set([one, two, three]).size).toBe(3);
+    expect(four).toBe(one);
+    expect(assignOwn([...cards, mine, mine], 11).slice(0, 6)).toEqual(got);
+  });
+
+  it('a file plays on when YouTube does not', () => {
+    const offline = Array.from({ length: MAX_FAILED }, (_, i) => `yt${i}`);
+    expect(workingOwn(mine[2], mine, offline)).toBe(mine[0]);
+    expect(workingOwn(mine[0], mine, offline)).toBe(mine[0]);
+    expect(workingOwn(mine[2], [mine[2]], offline)).toBeNull();
+    expect(workingOwn(mine[0], mine, ['a'])).toBe(mine[1]);
+  });
+});
+
+describe('where a clip of any shape stands', () => {
+  const screens = [{ width: 393, height: 852 }, { width: 375, height: 667 }, { width: 440, height: 956 }];
+  const shapes = [[1080, 1920], [1179, 2556], [1080, 1350], [1080, 1080], [1440, 1080], [1920, 1080], [2560, 1080]];
+  it.each(shapes)('%i x %i: whole, on the screen, in its own shape', (width, height) => {
+    for (const screen of screens) {
+      for (const on of ['line', 'question'] as const) {
+        const at = clipFrame(screen, { size: { width, height } }, 110, on);
+        expect(at.x).toBeGreaterThanOrEqual(0);
+        expect(at.x + at.width).toBeLessThanOrEqual(screen.width);
+        expect(at.y).toBeGreaterThanOrEqual(0);
+        expect(at.y + at.height).toBeLessThanOrEqual(screen.height);
+        expect(Math.abs(at.width / at.height / (width / height) - 1)).toBeLessThan(0.02);
+        if (!isTall({ size: { width, height } })) expect(at.y).toBeGreaterThanOrEqual(110);
+      }
+    }
+  });
+
+  it('fills the screen only when the learner says so', () => {
+    expect(clipFrame(screens[0], { size: { width: 1920, height: 1080 }, fill: true }, 110)).toEqual({ x: 0, y: 0, ...screens[0] });
+  });
 });

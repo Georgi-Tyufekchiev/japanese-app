@@ -17,10 +17,12 @@ interface VideoLinkFormProps {
   /** Save with the video's id, or null for "No video". The parent leaves the screen. */
   onSave: (videoId: string | null) => void;
   busy?: boolean;
+  /** In a sheet with a title of its own: only the link and Save. */
+  bare?: boolean;
 }
 
 /** The Video step of Add a song and Video link: a link field with Paste, Save and No video. */
-export function VideoLinkForm({ initialVideoId = null, onSave, busy = false }: VideoLinkFormProps) {
+export function VideoLinkForm({ initialVideoId = null, onSave, busy = false, bare = false }: VideoLinkFormProps) {
   const { colors } = useTheme();
   const [text, setText] = useState(initialVideoId ? `https://youtu.be/${initialVideoId}` : '');
   const videoId = parseYouTubeId(text);
@@ -36,10 +38,12 @@ export function VideoLinkForm({ initialVideoId = null, onSave, busy = false }: V
 
   return (
     <View style={styles.form}>
-      <View style={styles.titleRow}>
-        <SectionTitle>Video</SectionTitle>
-        <InfoButton title="Video link" text="YouTube app → Share → Copy link" />
-      </View>
+      {bare ? null : (
+        <View style={styles.titleRow}>
+          <SectionTitle>Video</SectionTitle>
+          <InfoButton title="Video link" text="YouTube app → Share → Copy link" />
+        </View>
+      )}
       <View style={styles.linkRow}>
         <TextInput
           value={text}
@@ -68,7 +72,7 @@ export function VideoLinkForm({ initialVideoId = null, onSave, busy = false }: V
           onSave(videoId);
         }}
       />
-      <FilledButton label="No video" variant="outline" disabled={busy} onPress={() => onSave(null)} />
+      {bare ? null : <FilledButton label="No video" variant="outline" disabled={busy} onPress={() => onSave(null)} />}
     </View>
   );
 }

@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
 
 import { Fonts, Spacing, TextStyles, Type } from '@/constants/theme';
-import { clipFrame, type FootageClip } from '@/utils/footage';
+import { clipFrame, type ShownClip } from '@/utils/footage';
 import { knowledgeOf, type FeedCard, type Knowledge, type LineCard, type SongPiece } from '@/utils/reelsFeed';
 import type { Cue } from '@/utils/reelsCues';
 import type { CardUi } from '@/utils/reelsQuiz';
@@ -22,7 +22,7 @@ export interface ReelCardProps {
   card: FeedCard;
   song: CardSong;
   /** The fancam behind this card ; null: the song's own picture. */
-  clip?: FootageClip | null;
+  clip?: ShownClip | null;
   width: number;
   height: number;
   topInset: number;
@@ -134,7 +134,7 @@ function LineCardView(props: ReelCardProps & { card: LineCard; answer?: SongPiec
   const overRail = height - topInset - HEADER_HEIGHT - RAIL_HEIGHT - bottomInset - 2 * Spacing.md;
   const side = Math.min(width - 2 * Spacing.lg, slot - Spacing.md, overRail);
   const cover = song.still && !clip && side >= MIN_SLEEVE;
-  const band = clip ? clipFrame({ width, height }) : videoBand({ width, height }, topInset + HEADER_HEIGHT, 'line');
+  const band = clip ? clipFrame({ width, height }, clip, topInset + HEADER_HEIGHT, 'line') : videoBand({ width, height }, topInset + HEADER_HEIGHT, 'line');
   const mark = current && paused && panelHeight === 0;
   const lift = useLift(panelHeight > 0, reduceMotion);
   // The words stop just over the panel, and never go up under the top row.

@@ -10,11 +10,12 @@ import { pickAndMergeBackup } from '@/services/sync';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_, name) => (name === '__esModule' ? true : String(name)) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn() }));
+const mockPush = jest.fn();
+jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn(), impactAsync: jest.fn(async () => undefined), ImpactFeedbackStyle: { Medium: 'medium' } }));
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react') as typeof import('react');
   return {
-    useRouter: () => ({ navigate: jest.fn() }),
+    useRouter: () => ({ navigate: jest.fn(), push: mockPush }),
     useSegments: () => ['settings'],
     useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
   };
@@ -111,4 +112,16 @@ test('a safety copy is chosen, then confirmed; while it restores every backup ro
   for (const title of ['Export progress', 'Merge a backup file', 'Restoring…', 'Restore a safety copy']) {
     expect(row(title).props.accessibilityState.disabled).toBe(true);
   }
+});
+
+test('Problem log opens on a tap; held down it opens the hidden videos of Reels', async () => {
+  await press('Problem log');
+  expect(mockPush).toHaveBeenLastCalledWith('/problem-log');
+  jest.useFakeTimers();
+  await act(async () => {
+    row('Problem log').props.onResponderGrant({ persist: () => undefined, currentTarget: 1, nativeEvent: { pageX: 0, pageY: 0, touches: [], timestamp: 0 } });
+    jest.advanceTimersByTime(1000);
+  });
+  jest.useRealTimers();
+  expect(mockPush).toHaveBeenLastCalledWith('/reel-videos');
 });

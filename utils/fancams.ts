@@ -42,7 +42,7 @@ export const FANCAMS: readonly FootageClip[] = [
   { id: 'BJSLP8ycQIs', who: 'mina', titled: true },
   { id: 'EiWQUO0pvo0', who: 'mina' },
   { id: 'IcijRo413g0', who: 'mina' },
-  { id: 'cO_7dweBUbU', who: 'mina' },
+  { id: 'cO_7dweBUbU', who: 'mina', song: 'NEW LOOK' },
   { id: 'B5ck1axyI_M', who: 'mina', song: 'NEW LOOK' },
   { id: 'WCgYH1R1y_o', who: 'mina', song: 'NEW LOOK' },
   { id: 'S8hYueJvkQU', who: 'mina', song: 'Identity' },

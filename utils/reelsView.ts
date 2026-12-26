@@ -246,10 +246,10 @@ const BAND_AT = { line: 0.33, question: 0.47 };
 
 /**
  * Where a video shows: the whole 16:9 picture across the screen, never under the top row (`top`). Filling the screen's height
- * instead left a fifth of the picture and blew its first, small version up eight times.
+ * instead left a fifth of the picture and blew its first, small version up eight times. `ratio`: the shape of a video that is not 16:9.
  */
-export function videoBand(screen: Size, top: number, on: keyof typeof BAND_AT): Rect {
-  const height = Math.round((screen.width * 9) / 16);
+export function videoBand(screen: Size, top: number, on: keyof typeof BAND_AT, ratio = 16 / 9): Rect {
+  const height = Math.round(screen.width / ratio);
   return { x: 0, y: Math.max(top, Math.round(screen.height * BAND_AT[on] - height / 2)), width: screen.width, height };
 }
 

@@ -2,7 +2,7 @@ import { Play } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native';
 
-import { clipFrame, clipPosterUrl, type FootageClip } from '@/utils/footage';
+import { clipPosterUrl, isTall, type ShownClip } from '@/utils/footage';
 import { coverFrame, posterFrame, posterLargeUrl, posterUrl, titleGradient, type Rect } from '@/utils/reelsView';
 
 import { Gradient, type GradientStop } from './Gradient';
@@ -49,18 +49,18 @@ function useCoverFade(revealed: boolean, reduceMotion: boolean): Animated.Value 
   return opacity;
 }
 
-/** The video's thumbnail over the player until the clip really plays: in the video's place, over the same blur as behind it. */
-function Poster({ song, width, height, band, revealed, reduceMotion }: { song: CardSong; width: number; height: number; band: Rect; revealed: boolean; reduceMotion: boolean }) {
+/** The video's thumbnail (`pictureId`) over the player until the clip really plays: in the video's place, over the same blur as behind it. */
+function Poster({ song, pictureId, width, height, band, revealed, reduceMotion }: { song: CardSong; pictureId: string | null; width: number; height: number; band: Rect; revealed: boolean; reduceMotion: boolean }) {
   const opacity = useCoverFade(revealed, reduceMotion);
   const small = posterFrame(band);
   const large = coverFrame(band);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity }]} pointerEvents="none" testID={revealed ? 'cover-gone' : 'cover'}>
-      <BlurredPicture song={song} pictureId={song.videoId} width={width} height={height} />
-      {song.videoId ? (
+      <BlurredPicture song={song} pictureId={song.coverId ?? song.videoId} width={width} height={height} />
+      {pictureId ? (
         <View style={[styles.band, { left: band.x, top: band.y, width: band.width, height: band.height }]}>
-          <Image source={{ uri: posterUrl(song.videoId) }} style={[styles.picture, { left: small.x, top: small.y, width: small.width, height: small.height }]} accessibilityIgnoresInvertColors />
-          <Image source={{ uri: posterLargeUrl(song.videoId) }} style={[styles.picture, { left: large.x, top: large.y, width: large.width, height: large.height }]} accessibilityIgnoresInvertColors />
+          <Image source={{ uri: posterUrl(pictureId) }} style={[styles.picture, { left: small.x, top: small.y, width: small.width, height: small.height }]} accessibilityIgnoresInvertColors />
+          <Image source={{ uri: posterLargeUrl(pictureId) }} style={[styles.picture, { left: large.x, top: large.y, width: large.width, height: large.height }]} accessibilityIgnoresInvertColors />
         </View>
       ) : null}
     </Animated.View>
@@ -68,9 +68,8 @@ function Poster({ song, width, height, band, revealed, reduceMotion }: { song: C
 }
 
 /** A fancam's own first picture, where the clip plays, until it does. */
-function ClipPoster({ id, width, height, revealed, reduceMotion }: { id: string; width: number; height: number; revealed: boolean; reduceMotion: boolean }) {
+function ClipPoster({ id, frame, revealed, reduceMotion }: { id: string; frame: Rect; revealed: boolean; reduceMotion: boolean }) {
   const opacity = useCoverFade(revealed, reduceMotion);
-  const frame = clipFrame({ width, height });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity, backgroundColor: R.background }]} pointerEvents="none" testID={revealed ? 'cover-gone' : 'cover'}>
       <Image source={{ uri: clipPosterUrl(id) }} style={[styles.picture, { left: frame.x, top: frame.y, width: frame.width, height: frame.height }]} accessibilityIgnoresInvertColors />
@@ -108,11 +107,11 @@ export function PlayMark({ at }: { at?: Rect }) {
 
 interface BackdropProps {
   song: CardSong;
-  /** The fancam that plays in place of the song's own picture ; null: none. */
-  clip?: FootageClip | null;
+  /** What plays in place of the song's own picture (a fancam, or a video the learner put on it); null: none. */
+  clip?: ShownClip | null;
   width: number;
   height: number;
-  /** Where the song's video shows on this card (`videoBand`). */
+  /** Where the clip (`clipFrame`) or the song's video (`videoBand`) shows on this card. */
   band: Rect;
   revealed: boolean;
   reduceMotion: boolean;
@@ -149,7 +148,7 @@ function footStops(words: Words): GradientStop[] {
  * Over a full-height clip: the same fade under the words, and solid by where the clip ends (`end`, a share of the height)
  * on a tall screen; a printed title is covered from the top.
  */
-function clipShade(words: Words, end: number, titled: FootageClip['titled'] = undefined): GradientStop[] {
+function clipShade(words: Words, end: number, titled: ShownClip['titled'] = undefined): GradientStop[] {
   const black = titled ? TITLE_END[titled === 'tall' ? 'tall' : 'true'] * end : 0;
   const head =
     words.head !== undefined
@@ -176,19 +175,21 @@ function pictureShade(words: Words): GradientStop[] {
 export function Backdrop({ song, clip, width, height, band, revealed, reduceMotion, words = { foot: FOOT_GUESS }, shadeLift, onPress }: BackdropProps) {
   return (
     <>
-      {clip ? (
-        <ClipPoster id={clip.id} width={width} height={height} revealed={revealed} reduceMotion={reduceMotion} />
+      {clip && !clip.file && isTall(clip) ? (
+        <ClipPoster id={clip.id} frame={band} revealed={revealed} reduceMotion={reduceMotion} />
+      ) : clip ? (
+        <Poster song={song} pictureId={clip.file ? null : clip.id} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} />
       ) : song.still ? (
         <View style={StyleSheet.absoluteFill} pointerEvents="none" testID="cover">
           <BlurredPicture song={song} pictureId={song.coverId} width={width} height={height} />
         </View>
       ) : (
-        <Poster song={song} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} />
+        <Poster song={song} pictureId={song.videoId} width={width} height={height} band={band} revealed={revealed} reduceMotion={reduceMotion} />
       )}
       <Animated.View style={[StyleSheet.absoluteFill, shadeLift ? { transform: [{ translateY: shadeLift }] } : null]} pointerEvents="none">
         <Gradient
           id={`shade-${words.head === undefined ? 'foot' : 'both'}-${song.slug}${clip ? `-${clip.id}` : ''}`}
-          stops={clip ? clipShade(words, band.height / height, clip.titled) : pictureShade(words)}
+          stops={clip && isTall(clip) ? clipShade(words, band.height / height, clip.titled) : pictureShade(words)}
         />
       </Animated.View>
       <Pressable style={StyleSheet.absoluteFill} onPress={onPress} accessibilityElementsHidden importantForAccessibility="no" />

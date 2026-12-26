@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { YouTubePlayer, type PlayerState, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
-import { clipFrame, LOOP_LEAD_MS } from '@/utils/footage';
+import { LOOP_LEAD_MS } from '@/utils/footage';
+import type { Rect } from '@/utils/reelsView';
 
 import { R } from './palette';
 
@@ -23,8 +24,10 @@ interface FancamLayerProps {
   playing: boolean;
   /** Round and round; once under Reduce Motion. */
   loop: boolean;
-  width: number;
-  height: number;
+  /** Where it stands on the screen (`clipFrame`). */
+  frame: Rect;
+  /** What is behind it shows round it; else black. */
+  clear?: boolean;
   /** The clip that is really moving now, so its card can take the poster away; null: none. */
   onShown: (clipId: string | null) => void;
   /** The clip cannot play here; `all`: the player itself does not work. */
@@ -32,7 +35,7 @@ interface FancamLayerProps {
 }
 
 /** The silent vertical clip behind the cards of a song that has only its album cover (docs/songs.md 11.9); the song's sound comes from the reels' own player. */
-export function FancamLayer({ clipId, visible, playing, loop, width, height, onShown, onFailed }: FancamLayerProps) {
+export function FancamLayer({ clipId, visible, playing, loop, frame, clear = false, onShown, onFailed }: FancamLayerProps) {
   const player = useRef<YouTubePlayerHandle>(null);
   const [firstId] = useState(clipId);
   /** What the player has now, and how far it is; a clip that comes back goes on where it was. */
@@ -128,9 +131,8 @@ export function FancamLayer({ clipId, visible, playing, loop, width, height, onS
     }
   };
 
-  const frame = clipFrame({ width, height });
   return (
-    <View style={[StyleSheet.absoluteFill, styles.layer, !visible && styles.waiting]} pointerEvents="none">
+    <View style={[StyleSheet.absoluteFill, styles.layer, clear && styles.clear, !visible && styles.waiting]} pointerEvents="none">
       <YouTubePlayer
         ref={player}
         videoId={firstId}
@@ -159,6 +161,9 @@ export function FancamLayer({ clipId, visible, playing, loop, width, height, onS
 const styles = StyleSheet.create({
   waiting: {
     opacity: 0,
+  },
+  clear: {
+    backgroundColor: 'transparent',
   },
   layer: {
     overflow: 'hidden',

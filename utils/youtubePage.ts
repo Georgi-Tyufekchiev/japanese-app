@@ -55,3 +55,11 @@ export function videoFromOembed(json: unknown): VideoInfo | null {
   const title = str(answer?.title);
   return title ? { title, author: str(answer?.author_name), lengthSeconds: 0, category: '', musicVideoType: '' } : null;
 }
+
+/** The same answer for a video that plays behind a song: its title and shape; no shape is a 16:9 one. */
+export function clipFromOembed(json: unknown): { title: string; width: number; height: number } | null {
+  const answer = record(json);
+  const title = str(answer?.title);
+  const [width, height] = [Number(answer?.width), Number(answer?.height)];
+  return title ? { title, ...(width > 0 && height > 0 ? { width, height } : { width: 16, height: 9 }) } : null;
+}

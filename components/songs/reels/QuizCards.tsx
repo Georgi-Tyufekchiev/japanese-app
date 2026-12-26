@@ -124,7 +124,7 @@ export function QuestionCardView(props: ReelCardProps & { card: QuestionCard }) 
   const room = height - question - under - 2 * Spacing.md;
   const side = Math.min(Math.round(width * 0.62), room);
   const cover = song.still && !clip && question > 0 && under > 0 && side >= MIN_SLEEVE;
-  const band = clip ? clipFrame({ width, height }) : videoBand({ width, height }, topInset + HEADER_HEIGHT, 'question');
+  const band = clip ? clipFrame({ width, height }, clip, topInset + HEADER_HEIGHT, 'question') : videoBand({ width, height }, topInset + HEADER_HEIGHT, 'question');
   const measure = (set: (h: number) => void) => (event: LayoutChangeEvent) => set(Math.round(event.nativeEvent.layout.height));
   return (
     <View style={{ width, height, overflow: 'hidden' }}>

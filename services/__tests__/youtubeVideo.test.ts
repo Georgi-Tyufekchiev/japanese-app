@@ -1,4 +1,4 @@
-import { readYouTubeVideo, VideoError } from '../youtubeVideo';
+import { readYouTubeClip, readYouTubeVideo, VideoError } from '../youtubeVideo';
 
 const ID = 'dQw4w9WgXcQ';
 // Invented; as the page writes it: another video's details and an overlay come first, and strings hold braces and quotes.
@@ -37,5 +37,20 @@ describe('readYouTubeVideo', () => {
     expect(await code(readYouTubeVideo(ID, { fetchFn: net({ page: new TypeError('Network request failed') }).fetchFn }))).toBe('offline');
     const slow = ((_url: string, init: RequestInit) => new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(new Error('Aborted'))))) as unknown as typeof fetch;
     expect(await code(readYouTubeVideo(ID, { fetchFn: slow, timeoutMs: 5 }))).toBe('timeout');
+  });
+});
+
+describe('readYouTubeClip', () => {
+  it('gives the title and the shape', async () => {
+    const { calls, fetchFn } = net({ oembed: { ...oembed, width: 113, height: 200 } });
+    expect(await readYouTubeClip(ID, { fetchFn })).toEqual({ title: oembed.title, width: 113, height: 200 });
+    expect(decodeURIComponent(calls[0])).toContain(`/shorts/${ID}`);
+  });
+
+  it('says what went wrong: one that may not play in apps, one that is gone, no connection', async () => {
+    const answer = (status: number) => (async () => ({ ok: false, status })) as unknown as typeof fetch;
+    expect(await code(readYouTubeClip(ID, { fetchFn: answer(401) }))).toBe('not-allowed');
+    expect(await code(readYouTubeClip(ID, { fetchFn: answer(404) }))).toBe('not-found');
+    expect(await code(readYouTubeClip(ID, { fetchFn: (async () => { throw new TypeError('Network request failed'); }) as unknown as typeof fetch }))).toBe('offline');
   });
 });
