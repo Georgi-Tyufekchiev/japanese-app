@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import LessonsHomeScreen from '@/app/(tabs)/lessons';
+import MistakesScreen from '@/app/(tabs)/lessons/mistakes';
 import { getGrammarSettings, getLessonPage, updateGrammarSettings } from '@/services/db';
 import { useLessonPreview } from '@/store/lessonPreview';
 import { lessonPatterns } from '@/utils/grammarPatterns';
@@ -21,6 +22,7 @@ jest.mock('expo-router', () => {
 });
 jest.mock('@/services/db', () => ({
   getGrammarSettings: jest.fn(),
+  getGrammarRetention: jest.fn(),
   updateGrammarSettings: jest.fn(async (change: { lesson: number }) => ({ lesson: change.lesson })),
   getLessonPage: jest.fn(),
   getLessonLines: jest.fn(async () => []),
@@ -76,9 +78,9 @@ async function open(lesson: number | null) {
   return { root, shown, find, press };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
-  useLessonPreview.getState().setPreview(null);
+  await act(async () => useLessonPreview.getState().setPreview(null));
 });
 
 it('previews lesson 1 with no lesson chosen, and writes it only when asked', async () => {
@@ -128,4 +130,71 @@ it('starts the lesson’s practice at once, with the choices beside it', async (
   expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/grammar-drill', params: { lesson: '11', mode: 'start' } });
   await press('Practice options');
   expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/grammar-drill', params: { lesson: '11' } });
+});
+
+it('opens the notebook from Grammar without changing the learner’s lesson', async () => {
+  const { root, press } = await open(11);
+  await press('Mistake notebook');
+  expect(mockPush).toHaveBeenCalledWith('/lessons/mistakes');
+  expect(updateGrammarSettings).not.toHaveBeenCalled();
+  await act(async () => root.unmount());
+});
+
+async function openNotebook() {
+  settings.mockResolvedValue({ lesson: 11 });
+  const root = createRoot();
+  await act(async () => root.render(<MistakesScreen />));
+  const shown = () => texts(root.container).join(' ');
+  const press = async (label: string) => {
+    const button = root.container.queryAll((n) => n.props.accessibilityRole === 'button'
+      && (String(n.props.accessibilityLabel).startsWith(label) || texts(n).join('') === label))[0];
+    if (!button) throw new Error(`Missing ${label} in ${shown()}`);
+    await act(async () => button.props.onClick({ stopPropagation: () => {}, nativeEvent: {} }));
+  };
+  return { root, shown, press };
+}
+
+it('puts repeated misses first, explains the pattern and starts a focused round', async () => {
+  const miss: Pick<import('@/services/db').GrammarRetention, 'lastMissDay' | 'misses' | 'lastCorrect' | 'days'> = { lastMissDay: '2026-03-04', misses: 1, lastCorrect: false, days: 0 };
+  jest.requireMock('@/services/db').getGrammarRetention.mockResolvedValueOnce(new Map([
+    ['tai', miss],
+    ['dake', { ...miss, misses: 3 }],
+    ['no-possessive', { ...miss, lastCorrect: true, days: 1 }],
+    ['wa-topic', { ...miss, lastCorrect: true, days: 2 }],
+    ['ka-question', { ...miss, lastMissDay: null, misses: 0 }],
+    ['removed', { ...miss, misses: 7 }],
+  ]));
+  const { root, shown, press } = await openNotebook();
+  expect(shown()).toMatch(/Try again.*3 misses.*1 miss.*Corrected.*Recalled on multiple days/);
+  expect(shown()).not.toMatch(/7 misses|0 misses/);
+  await press('だけ');
+  expect(shown()).toContain('I only drank water.');
+  await press('Practise this pattern');
+  expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/grammar-drill', params: { lesson: '11', mode: 'pattern', pattern: 'dake' } });
+  await press('Open pattern');
+  expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/lessons/grammar/[id]', params: { id: 'dake' } });
+  await act(async () => root.unmount());
+});
+
+it('retries a notebook read failure and offers practice when there are no misses', async () => {
+  jest.requireMock('@/services/db').getGrammarRetention.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(new Map());
+  const { root, shown, press } = await openNotebook();
+  expect(shown()).toContain('Couldn’t load');
+  await press('Retry');
+  await press('Practise grammar');
+  expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/grammar-drill', params: { lesson: '11', mode: 'start' } });
+  await act(async () => root.unmount());
+});
+
+it('links to the explanation without launching an unrelated round for a pattern outside the workbook', async () => {
+  jest.requireMock('@/services/db').getGrammarRetention.mockResolvedValueOnce(new Map([
+    ['nagara', { lastMissDay: '2026-03-04', misses: 1, lastCorrect: true, days: 2, label: 'Correct on 2 days' }],
+  ]));
+  const { root, shown, press } = await openNotebook();
+  await press('〜ながら');
+  expect(shown().replace(/\s+/g, ' ')).toContain('Correct on 2 days since your last miss');
+  expect(shown()).not.toContain('Practise this pattern');
+  await press('Open pattern');
+  expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/lessons/grammar/[id]', params: { id: 'nagara' } });
+  await act(async () => root.unmount());
 });

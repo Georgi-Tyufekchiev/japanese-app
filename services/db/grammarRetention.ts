@@ -4,6 +4,8 @@ import { canonicalPatternId } from '@/utils/grammarPatterns';
 import { getDatabase } from './connection';
 
 export interface GrammarRetention {
+  misses: number;
+  lastMissDay: string | null;
   /** Distinct local days answered correctly since the last miss. */
   days: number;
   /** Outcome of the most recent answer. */
@@ -43,6 +45,8 @@ export async function getGrammarRetention(now: Date = new Date()): Promise<Map<s
     const days = !lastCorrect ? 0 : previous?.lastCorrect && previous.lastDay === lastDay ? before : before + 1;
     const interval = intervals[Math.min(Math.max(0, days - 1), intervals.length - 1)];
     result.set(id, {
+      misses: (previous?.misses ?? 0) + (lastCorrect ? 0 : 1),
+      lastMissDay: lastCorrect ? previous?.lastMissDay ?? null : lastDay,
       days, lastCorrect, lastDay,
       revisitDay: addLocalDays(date, interval),
       label: lastCorrect ? `Correct on ${days} ${days === 1 ? 'day' : 'days'}` : 'Worth another look',

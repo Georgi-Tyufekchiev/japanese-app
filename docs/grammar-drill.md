@@ -4,6 +4,22 @@ Open **Lessons → a lesson → Grammar → Practise grammar**. Practice stays o
 A workbook round or a sentence drill gives up to ten questions. Each checked question records one
 grammar answer for its main pattern. Neither mode creates due cards.
 
+## Mistake notebook
+
+Open **Lessons → Grammar → Mistake notebook** for all lessons. Each entry groups graded
+answers by the question’s main pattern, including older names for the same pattern.
+The practice log keeps outcomes, so the rule and example illustrate the pattern. It
+doesn’t store the exact choice or sentence you got wrong.
+
+**Try again** contains patterns whose latest answer was wrong. One correct answer moves
+a pattern to **Corrected**. Correct answers on two distinct local days since the last
+miss move it to **Recalled on multiple days**. A new miss puts it back in **Try again**.
+Within each group, frequent misses come first, then the most recently missed.
+
+Open a row to read the explanation or **Open pattern** for examples. **Practise this pattern**
+starts a focused round when the workbook has questions available for that pattern.
+The notebook refreshes on return. Opening it never records a grade or changes your lesson.
+
 ## From Today to real sentences
 
 Once you choose a lesson, **Today → Your lesson** offers one activity at a time.

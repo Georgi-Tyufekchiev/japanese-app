@@ -44,11 +44,16 @@ export function GrammarPart({ lesson, patterns, onOpen }: GrammarPartProps) {
     };
   }, [asks, lesson]);
 
+  const notebook = (
+    <FilledButton label="Mistake notebook" variant="plain" size="small" onPress={() => router.push('/lessons/mistakes')} />
+  );
+
   if (patterns.length === 0) {
     return (
       <View style={styles.none}>
         <Text style={[styles.note, { color: colors.textSecondary }]}>No grammar points in this lesson.</Text>
         <FilledButton label="Reference" variant="plain" onPress={() => router.push(routes.references())} style={styles.link} />
+        {notebook}
       </View>
     );
   }
@@ -91,6 +96,7 @@ export function GrammarPart({ lesson, patterns, onOpen }: GrammarPartProps) {
           </SquishPressable>
         </View>
       ) : null}
+      {notebook}
     </View>
   );
 }

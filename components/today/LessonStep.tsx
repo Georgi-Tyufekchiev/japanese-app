@@ -68,7 +68,9 @@ export function LessonStep({ lesson, lyric }: { lesson: number; lyric: DailyLyri
   if (lyric) steps.push({ prompt: 'Listen and repeat', title: lyric.songTitle, action: 'Listen', link: lyric.link as Href });
   const position = index % steps.length;
   const step = steps[position];
-  const next = () => setIndex((position + 1) % steps.length);
+  // The round can create the first mistake. Reserve the next position even
+  // when there is no second suggestion until the history refreshes on return.
+  const next = () => setIndex(steps.length === 1 ? 1 : (position + 1) % steps.length);
   return (
     <View style={[styles.step, { borderTopColor: colors.border }]}>
       <View style={styles.copy}>

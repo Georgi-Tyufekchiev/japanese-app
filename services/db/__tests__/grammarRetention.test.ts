@@ -20,6 +20,7 @@ describe('grammar retention cues', () => {
 
     const result = await getGrammarRetention(new Date('2026-12-05T12:00:00.000Z'));
     expect(result.get('ga-subject')).toEqual({
+      misses: 0, lastMissDay: null,
       days: 2,
       lastCorrect: true,
       lastDay: '2026-12-03',
@@ -27,6 +28,7 @@ describe('grammar retention cues', () => {
       label: 'Correct on 2 days',
     });
     expect(result.get('wo-object')).toEqual({
+      misses: 0, lastMissDay: null,
       days: 1,
       lastCorrect: true,
       lastDay: '2026-12-04',
@@ -43,6 +45,7 @@ describe('grammar retention cues', () => {
     );
     const result = await getGrammarRetention(new Date('2026-12-05T12:00:00.000Z'));
     expect(result.get('wo-object')).toEqual({
+      misses: 1, lastMissDay: '2026-12-05',
       days: 0,
       lastCorrect: false,
       lastDay: '2026-12-05',
@@ -62,6 +65,7 @@ describe('grammar retention cues', () => {
     );
     const result = await getGrammarRetention(new Date('2026-12-05T12:00:00.000Z'));
     expect(result.get('wo-object')).toEqual({
+      misses: 1, lastMissDay: '2026-12-05',
       days: 1,
       lastCorrect: true,
       lastDay: '2026-12-05',

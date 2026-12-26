@@ -96,17 +96,26 @@ export async function getPracticeMisses(now: Date = new Date(), days = PRACTICE_
  */
 export async function getGrammarMisses(now: Date = new Date(), days = PRACTICE_MISS_DAYS): Promise<string[]> {
   const since = new Date(now.getTime() - days * 86_400_000).toISOString();
-  const rows = await getDatabase().getAllAsync<{ pattern_id: string }>(
+  const rows = await getDatabase().getAllAsync<{ pattern_id: string; correct: number }>(
     `WITH latest AS (
-       SELECT pattern_id, correct, answered_at,
+       SELECT pattern_id, correct, answered_at, id,
               ROW_NUMBER() OVER (PARTITION BY pattern_id ORDER BY answered_at DESC, id DESC) AS rn
          FROM practice_log
-        WHERE format = 'grammar' AND answered_at >= ?
+        WHERE format = 'grammar' AND answered_at BETWEEN ? AND ?
      )
-     SELECT pattern_id FROM latest WHERE rn = 1 AND correct = 0 ORDER BY answered_at DESC, pattern_id`,
-    since,
+     SELECT pattern_id, correct FROM latest WHERE rn = 1 ORDER BY answered_at DESC, id DESC`,
+    since, now.toISOString(),
   );
-  return [...new Set(rows.map((r) => canonicalPatternId(r.pattern_id)))];
+  // A correct answer under a renamed pattern must also clear the old name's miss.
+  const seen = new Set<string>();
+  const misses: string[] = [];
+  for (const row of rows) {
+    const id = canonicalPatternId(row.pattern_id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (!row.correct) misses.push(id);
+  }
+  return misses;
 }
 
 /**

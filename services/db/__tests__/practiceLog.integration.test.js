@@ -41,6 +41,26 @@ jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
     expect((await getGrammarRetention(at(7))).get('dake')).toMatchObject({ days: 1, revisitDay: '2026-11-08' });
   });
 
+  it('keeps recurring grammar misses across merged patterns, corrections and a later relapse', async () => {
+    const { getGrammarRetention } = require('../grammarRetention');
+    const log = (patternId, correct, day) => practiceLog.recordPracticeAnswer(
+      { format: 'grammar', wordId: null, patternId, correct }, at(day),
+    );
+    await log('doko-ka', false, 1);
+    await log('qword-ka', false, 3);
+    await log('qword-ka', true, 3);
+    await log('qword-ka', true, 4);
+    await log('qword-ka', false, 5);
+    expect(await practiceLog.getGrammarMisses(at(3))).toEqual([]);
+    expect(await practiceLog.getGrammarMisses(at(5))).toEqual(['qword-ka']);
+    const history = await getGrammarRetention(at(4));
+    expect(history.size).toBe(1);
+    expect(history.get('qword-ka')).toMatchObject({ misses: 2, lastMissDay: '2026-11-03', days: 2 });
+    expect((await getGrammarRetention(at(5))).get('qword-ka')).toMatchObject({
+      misses: 3, lastMissDay: '2026-11-05', days: 0, lastCorrect: false,
+    });
+  });
+
   it('brings the words whose latest answer was a miss, per format, newest miss first', async () => {
     await answer('reading', 1, false, at(10));
     await answer('reading', 2, false, at(11));

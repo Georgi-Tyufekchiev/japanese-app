@@ -2,8 +2,11 @@ import { act } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import TodayScreen from '@/app/(tabs)/index';
+import { LessonStep } from '@/components/today/LessonStep';
+import { localDateString } from '@/services/srs/dates';
 import { useLessonPreview } from '@/store/lessonPreview';
 
+let mockFocus = 0;
 const mockNavigate = jest.fn();
 const mockRouter = { push: jest.fn(), navigate: mockNavigate };
 const mockNavigation = { setOptions: jest.fn() };
@@ -15,7 +18,7 @@ jest.mock('expo-router', () => {
     useRouter: () => mockRouter,
     useNavigation: () => mockNavigation,
     useSegments: () => ['(tabs)'],
-    useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback]),
+    useFocusEffect: (callback: () => void | (() => void)) => useEffect(callback, [callback, mockFocus]),
   };
 });
 jest.mock('@/hooks/useDashboardStats', () => ({ useDashboardStats: () => ({ stats: { totalKanji: 80, newCount: 80 }, error: null, reload: jest.fn() }) }));
@@ -96,5 +99,25 @@ it('offers a previous pattern and the daily song without starting a drill on Nex
   expect(mockRouter.push).not.toHaveBeenCalled();
   await tapSuggestion(root.container, 'Listen');
   expect(mockRouter.push).toHaveBeenLastCalledWith('/reels?songId=3&line=4');
+  await act(async () => root.unmount());
+});
+
+it('offers a newly missed pattern on return even if Practise was the only step', async () => {
+  const db = jest.requireMock('@/services/db');
+  const today = localDateString(new Date());
+  const root = createRoot();
+  // No suggestions available yet when practice starts.
+  let finish!: (history: Map<string, unknown>) => void;
+  db.getGrammarRetention
+    .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
+    .mockResolvedValueOnce(new Map([['dake', { lastCorrect: false, lastDay: today }]]));
+  await act(async () => root.render(<LessonStep lesson={11} lyric={null} />));
+  await tapSuggestion(root.container, 'Practise');
+  mockFocus++;
+  await act(async () => root.render(<LessonStep lesson={11} lyric={null} />));
+  await act(async () => finish(new Map()));
+  expect(texts(root.container)).toContain('Revisit a recent mistake');
+  await tapSuggestion(root.container, 'Explore');
+  expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/over/grammar/[id]', params: { id: 'dake' } });
   await act(async () => root.unmount());
 });
