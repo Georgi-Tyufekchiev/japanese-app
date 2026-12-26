@@ -65,6 +65,9 @@ jest.mock('@/services/db/deviceState', () => ({ getReelsFurigana: jest.fn(), set
 jest.mock('@/services/db/queries', () => ({ getCustomList: jest.fn(async () => null), getCustomLists: jest.fn(async () => []), createCustomList: jest.fn() }));
 jest.mock('@/services/db/songTranslations', () => ({ getSongTranslation: jest.fn() }));
 jest.mock('@/services/db/songHints', () => ({ getSongHints: jest.fn() }));
+jest.mock('@/services/clipFiles', () => ({ loadShownClips: jest.fn(async () => new Map()) }));
+jest.mock('@/services/db/songClips', () => ({ getHiddenClips: jest.fn(async () => new Set()) }));
+jest.mock('@/components/songs/reels/OwnClipLayer', () => ({ canPlayOwn: true, OwnClipLayer: 'OwnClipLayer' }));
 jest.mock('@/services/db/likedLines', () => ({ isLiked: jest.fn(), likeLine: jest.fn(), unlikeLine: jest.fn(), getLikedLines: jest.fn() }));
 
 const liked = jest.requireMock('@/services/db/likedLines') as Record<'isLiked' | 'likeLine' | 'unlikeLine' | 'getLikedLines', jest.Mock>;
@@ -1690,6 +1693,57 @@ describe('Reels as a reel', () => {
     await toggle(root, 'Sound', true);
     await scrollTo(root, cards.findIndex((c) => c.type === 'quiz'));
     expect(speech.speakAutomatically).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Reels with the learner’s own videos', () => {
+  const clips = jest.requireMock('@/services/clipFiles') as { loadShownClips: jest.Mock };
+  const db = jest.requireMock('@/services/db/songClips') as { getHiddenClips: jest.Mock };
+  const own = (id: string, size = { width: 1080, height: 1920 }) => ({ id, file: `file:///${id}.mp4`, size });
+  const layer = (root: { container: TestInstance }) => all(root, (n) => String(n.type) === 'OwnClipLayer')[0];
+  const covered = (root: { container: TestInstance }) => all(root, (n) => n.props.testID === 'cover-gone').length === 0;
+  beforeEach(() => {
+    songs.listSongs.mockResolvedValue([{ id: 1 }]);
+    songImport.loadReelSong.mockImplementation(async () => ({ ...reelSong(VIDEO), artist: 'Yuki' }));
+  });
+  afterEach(() => {
+    clips.loadShownClips.mockResolvedValue(new Map());
+    db.getHiddenClips.mockResolvedValue(new Set());
+  });
+
+  it('play over the song of any artist, while its own player goes on singing', async () => {
+    clips.loadShownClips.mockResolvedValue(new Map([[1, [own('a'), own('b')]]]));
+    const root = await mount();
+    expect(all(root, (n) => n.type === 'WebView')).toHaveLength(1);
+    const first = layer(root).props.clip.id;
+    expect(layer(root).props).toMatchObject({ playing: true, loop: true });
+    expect(covered(root)).toBe(true);
+    await act(async () => layer(root).props.onShown(first));
+    expect(covered(root)).toBe(false);
+    await scrollTo(root, 1);
+    expect(layer(root).props.clip.id).not.toBe(first);
+  });
+
+  it('a wide one stands under the top row, uncut; one that breaks gives way, and with none left the song’s video is back', async () => {
+    clips.loadShownClips.mockResolvedValue(new Map([[1, [own('a', { width: 1920, height: 1080 }), own('b', { width: 1920, height: 1080 })]]]));
+    const root = await mount();
+    const { frame, clip } = layer(root).props;
+    expect(frame.y).toBeGreaterThan(0);
+    expect(frame.width / frame.height).toBeCloseTo(16 / 9, 1);
+    await act(async () => layer(root).props.onFailed(clip.id));
+    expect(layer(root).props.clip.id).not.toBe(clip.id);
+    await act(async () => layer(root).props.onFailed(layer(root).props.clip.id));
+    expect(layer(root)).toBeUndefined();
+    expect(all(root, (n) => n.type === 'WebView')).toHaveLength(1);
+  });
+
+  it('a clip turned off in the settings is never played', async () => {
+    const { FANCAMS } = jest.requireActual('@/utils/fancams') as typeof import('@/utils/fancams');
+    songImport.loadReelSong.mockImplementation(async () => ({ ...reelSong('UXn0HgvCpdM'), artist: 'TWICE' }));
+    db.getHiddenClips.mockResolvedValue(new Set(FANCAMS.slice(1).map((c) => c.id)));
+    const root = await mount();
+    const shown = new Set(all(root, (n) => n.type === 'Image' && String(n.props.source?.uri).includes('/oardefault.jpg')).map((n) => String(n.props.source.uri).split('/')[4]));
+    expect([...shown]).toEqual([FANCAMS[0].id]);
   });
 });
 

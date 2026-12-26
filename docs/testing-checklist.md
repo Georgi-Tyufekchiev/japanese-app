@@ -296,6 +296,10 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] **Breakdown**: the sheet is about one screen long. The five buttons at the side fit (no Words), also over a line with a cover.
 - [ ] **Like** in Reels and the gap game: the heart fills and the line is in Songs → Reels → **Liked**, not in Saved lines; the heart again takes it back. Liked → Play
       goes through those lines only, and round again; a tap on a line starts there.
+- [ ] **Your own videos in Reels**: Settings → hold **Problem log** → a song → **Add video** → choose one from Photos. The small screen plays it; **Play in Reels**: it moves in silence while the
+      song sings, and the sound never stops or gets quieter. Try a vertical, a square and a wide one, and Fill screen. Pause, swipe on and back, leave the app and come back.
+- [ ] **Its space**: Free up space, then Choose it again. iPhone Storage goes down and up again. After an update of the app the videos are still there. Flight mode: the picture still plays.
+- [ ] **A YouTube link** on a song, one app's clip turned off: Reels follows both.
 - [ ] Explaining a line puts it in **Saved lines**, under Explained, and leaves its heart empty. Its page: Open in Reels plays that moment; light and dark both look right.
 - [ ] **Reading an explanation**: the readings over its kanji are right and the text looks calm, also at large text. When it speaks of the line before or after, that line is
       shown above it, and never one it doesn't speak of. In the Breakdown sheet the line stays at the top, whole, while the rest scrolls.

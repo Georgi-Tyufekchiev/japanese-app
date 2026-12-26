@@ -13,6 +13,7 @@ import type { Database } from './dbTypes';
 import { setLastBackupAt } from './deviceState';
 import { addPaidAnswersIn, allPaidAnswers } from './explanations';
 import { addLikedLinesIn, getLikedLines } from './likedLines';
+import { addSongClipsIn, allSongClips } from './songClips';
 import { rebuildFlashcardMemory, replayFlashcardsAfterSync } from './flashcards';
 import { MARK_MEMORIES_TO_REPLAY_SQL } from './memoryReplay';
 import { addListWordsToMyWordsIn } from './myWords';
@@ -46,9 +47,9 @@ export interface ImportResult {
 // Export
 // ---------------------------------------------------------------------------
 
-/** What a backup file or a safety copy holds: the user data, and what no sync carries (the AI's answers, liked lines). */
+/** What a backup file or a safety copy holds: the user data, and what no sync carries (the AI's answers, liked lines, the videos on songs). */
 export async function createBackup(): Promise<BackupSnapshot> {
-  return { ...(await createUserDataSnapshot()), ...(await allPaidAnswers()), likedLines: await getLikedLines() };
+  return { ...(await createUserDataSnapshot()), ...(await allPaidAnswers()), likedLines: await getLikedLines(), ...(await allSongClips()) };
 }
 
 /** Reads all user data. Kanji ids are code points, so literals are derived without touching the dictionary. */
@@ -499,6 +500,7 @@ export async function importUserDataSnapshot(
     if (!fromSync) {
       await addPaidAnswersIn(txn, snapshot);
       await addLikedLinesIn(txn, snapshot.likedLines);
+      await addSongClipsIn(txn, snapshot);
     }
   });
 

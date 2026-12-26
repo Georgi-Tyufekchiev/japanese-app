@@ -10,7 +10,10 @@ import { getGroupSeen, getRecentKeys, getWordQuiz, listSongs, type SaveDestinati
 import { getWordCosts, withFittingGlosses } from '@/services/db/songGlosses';
 import { getSongTranslation, type SongTranslation } from '@/services/db/songTranslations';
 import { getWordKnowledge } from '@/services/db/wordStates';
+import { loadShownClips } from '@/services/clipFiles';
+import { getHiddenClips } from '@/services/db/songClips';
 import { correctStarterNames, loadStarter } from '@/services/songStarter';
+import type { ShownClip } from '@/utils/footage';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { parseCues, type CueState } from '@/utils/reelsCues';
 import type { FeedSong, LineCard, WordKnowledge } from '@/utils/reelsFeed';
@@ -40,6 +43,9 @@ export interface Boot {
   translations: ReadonlyMap<string, SongTranslation>;
   /** Each song's PC English by line (by slug), shown only (utils/songEnglish.ts): no question or phrase is made with it. */
   hints: ReadonlyMap<string, Readonly<Record<number, string>>>;
+  /** The videos the learner put on songs, by the song's id, and the app's clips they turned off. */
+  clips: ReadonlyMap<number, readonly ShownClip[]>;
+  hiddenClips: ReadonlySet<string>;
   /** The rail's EN switch as the learner left it. */
   showTranslation: boolean;
   /** The lesson of the learner's course (Lessons): grammar past it is new. */
@@ -162,7 +168,7 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
     songs = await loadListed(await listSongs());
     if (songs.length === 0) return { status: 'none' };
   }
-  const [knowledge, furigana, translations, hints, showTranslation, lesson, saveTo] = await Promise.all([
+  const [knowledge, furigana, translations, hints, showTranslation, lesson, saveTo, clips, hiddenClips] = await Promise.all([
     getWordKnowledge(wordIdsOf(songs)),
     getReelsFurigana(),
     loadTranslations(songs),
@@ -173,6 +179,8 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
       () => null,
     ),
     loadDestination().catch(() => SONG_LIST),
+    loadShownClips().catch(() => new Map<number, ShownClip[]>()),
+    getHiddenClips().catch(() => new Set<string>()),
   ]);
   const mine = await myWordIdsAmong(learningIds(knowledge));
   // What the earlier sessions remember (docs/songs.md 13.1); a failure to read it never blocks the reels.
@@ -206,5 +214,5 @@ export async function loadBoot(songId: number | undefined, at?: number, line?: n
     session = { ...session, cards: round.slice(first) };
   }
   if (session.cards.length === 0) return { status: 'noLines', others: ofLiked ? true : songId !== undefined && (await hasOtherSongs(songId)) };
-  return { status: 'ready', boot: { songs, phrases, knowledge, cues, furigana, session, liked: round, translations, hints, showTranslation, lesson, saveTo } };
+  return { status: 'ready', boot: { songs, phrases, knowledge, cues, furigana, session, liked: round, translations, hints, showTranslation, lesson, saveTo, clips, hiddenClips } };
 }

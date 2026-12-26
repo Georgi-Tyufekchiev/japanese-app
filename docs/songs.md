@@ -408,7 +408,7 @@ window of its own; the learner kept it.
   posters), since they play with other songs too. Only ids are in the repo. To add one, check the same
   four things.
 - **Which clip** (`utils/footage.ts`, pure): one per card, seeded. Sana, Momo and Mina three times as often as another member;
-  a clip filmed to the very song comes first unless it was just on (27 of the 70 songs with only a cover have one); a MISAMO
+  a clip filmed to the very song comes first unless it was just on; a MISAMO
   song only its own three members; none again within 12 cards;
   a clip that returns goes on where it was. A clip that will not play is replaced; after five, or when the player itself
   fails, the album cover is back.
@@ -965,3 +965,36 @@ The learner, on the first version: "Long scroll, much information … simpler, n
 **Prepare songs** explains the songs the learner ticks. All of it, the spending limit and the key:
 [ai-explanations.md](ai-explanations.md). A line saved from a song is stored without the song's English, which stays device-local (14); Saved lines
 looks it up in the library when it shows the line (`services/db/savedLineEnglish.ts`).
+
+## 20. The learner's own videos behind the songs (26 Dec 2026)
+
+Asked for by the learner: a hidden place to change what plays behind a song in Reels, their own videos from Photos included,
+"as easy as possible: I just upload the video and at most tune something".
+
+**Where.** Settings → hold **Problem log**. *Reel videos* lists the songs by album, what each has and the space it all takes; a song's page has
+one filled button, **Add video**, which opens Photos: choosing the video is the whole job. Its sheet then shows a small phone
+screen with the video where Reels puts it (`ClipPreview.tsx`, the same frame and the same players), and the one thing to tune: **Whole
+picture** or **Fill screen**. **YouTube link** adds one from YouTube, asked over oEmbed first (is it there, may it play in apps, its shape).
+**App's clips** lists the fancams of 11.9 with a switch each.
+
+**What plays.** A song with videos of the learner's plays only those, any artist, also over a music video, in turns when there are
+several (`assignOwn`). They are always silent: the song's sound stays the reels' own YouTube player. Without one it is as before, minus the app's clips
+turned off (`hidden_clips`). A file that breaks gives way to the next (`workingOwn`); files play on when YouTube fails. With none left
+the card shows the song's own video or its cover.
+
+**Size on the screen** (`clipFrame`). The whole picture in its own shape, never cut or stretched: up to 4:5 wide it stands at the top, like a
+fancam; squarer or wider it stands where a music video does, over the blurred cover. Fill screen cuts the sides, only when chosen.
+
+**Size on the phone.** iOS makes the picked video 1080p HEVC at most (a 4K original takes several times the space and looks the same here); the
+picker's own copies are cleared afterwards. *Free up space* deletes the file and keeps the video's place on the song; *Choose it again* puts it back.
+
+**What is kept, and where.**
+- `song_clips` and `hidden_clips` (`services/db/songClips.ts`), made on demand. A video belongs to the song's LRCLIB id, so a song removed and added again has it back.
+- The files are in the app's documents folder (`reel-videos`), by name only, since iOS moves the folder with an update. iOS never clears it.
+  The row is written before the file and deleted after it: an interruption leaves a video "Not on this phone", never a lost file.
+- Every backup and safety copy holds both tables, without the files; a restore only adds; neither is ever in a sync (`backupFormat.ts`).
+- YouTube's videos are never saved: its terms don't allow it. So offline there is a picture, but not the song.
+
+`expo-video` plays the files (`OwnClipLayer.tsx`), only in the installed app; muted and `mixWithOthers`, so it never takes the sound from the song.
+Pinned by `songClips.integration.test.js`, `footage.test.ts`, `reelVideos.test.tsx`, `ownClipLayer.test.tsx` and "Reels with the learner's own videos" in
+`reelsScreen.test.tsx`. Sound beside a playing file can only be heard on the phone.

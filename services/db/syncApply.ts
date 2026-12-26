@@ -6,6 +6,7 @@ import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
 import { addPaidAnswers } from './explanations';
 import { addLikedLines } from './likedLines';
+import { addSongClips } from './songClips';
 import { rebuildFlashcardMemory, rebuildFlashcardMemoryIn, replayFlashcardsAfterSync, replayFlashcardsIn } from './flashcards';
 import { takeMemoriesToReplay } from './memoryReplay';
 import { addListWordsToMyWordsIn } from './myWords';
@@ -98,6 +99,7 @@ export async function mergeAndApplyWithLocal(
   // Only a backup file has them; they are added also when it brings nothing else.
   await addPaidAnswers(remote);
   await addLikedLines(remote.likedLines);
+  await addSongClips(remote);
   const local = await createUserDataSnapshot();
   const merged = mergeSnapshots(local, remote);
   const cutoff = tombstoneCutoff(now);

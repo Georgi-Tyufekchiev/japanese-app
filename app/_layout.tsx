@@ -138,6 +138,9 @@ export default function RootLayout() {
           <Stack.Screen name="ai-style" options={{ ...pageHeader, title: 'How it explains' }} />
           <Stack.Screen name="ai-songs" options={{ ...pageHeader, title: 'Prepare songs' }} />
           <Stack.Screen name="problem-log" options={{ ...pageHeader, title: 'Problem log' }} />
+          <Stack.Screen name="reel-videos" options={{ ...pageHeader, title: 'Reel videos' }} />
+          <Stack.Screen name="reel-song" options={{ ...pageHeader, title: 'Videos' }} />
+          <Stack.Screen name="reel-clips" options={{ ...pageHeader, title: 'App’s clips' }} />
           <Stack.Screen name="reels" options={{ headerShown: false, contentStyle: { backgroundColor: Colors.dark.background } }} />
           <Stack.Screen name="gaps" options={{ headerShown: false, contentStyle: { backgroundColor: Colors.dark.background } }} />
           <Stack.Screen name="journey/index" options={{ ...pageHeader, title: 'Tama’s journey' }} />

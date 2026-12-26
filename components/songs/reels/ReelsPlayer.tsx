@@ -27,7 +27,7 @@ import { loadStarter } from '@/services/songStarter';
 import { knowledgeOf, meetIds, type FeedCard } from '@/utils/reelsFeed';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { FANCAMS } from '@/utils/fancams';
-import { assignFootage, hasFootage, MAX_FAILED, workingClip, type FootageClip } from '@/utils/footage';
+import { assignFootage, assignOwn, clipFrame, hasFootage, isTall, MAX_FAILED, workingClip, workingOwn, type ShownClip } from '@/utils/footage';
 import { plainEnding } from '@/utils/reelsCues';
 import { classifyTap, DOUBLE_TAP_MS, formatOffset, type TapRecord } from '@/utils/reelsPlay';
 import { FRESH_UI, quizMeets } from '@/utils/reelsQuiz';
@@ -44,6 +44,7 @@ import { isSpeaking, speakAutomatically, speakJapanese, speakableReading, stopSp
 import { BreakdownSheet } from './BreakdownSheet';
 import { BlurredPicture } from './CardBackdrop';
 import { FancamLayer } from './FancamLayer';
+import { canPlayOwn, OwnClipLayer } from './OwnClipLayer';
 import { HEADER_HEIGHT, R } from './palette';
 import { Rail } from './Rail';
 import { ReelCard, type CardSong } from './ReelCard';
@@ -149,23 +150,39 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const { cards, index, ui } = feed;
   const { userPaused, revealed, failed } = video;
 
-  // The silent clips of songs with nothing but an album cover: which one each card has, the one that is moving, and those that would not play.
+  // The silent clips: those the learner put on a song, else one of the app's for a song with nothing but an album cover.
+  // Which one each card has, the one that is moving, and those that would not play.
   const [footageSeed] = useState(() => Date.now());
-  const footage = useMemo(
-    () =>
-      assignFootage(
-        cards.map((card) => {
-          const song = cardSongs.get(card.slug);
-          return song?.still && hasFootage(song) ? song : null;
-        }),
-        FANCAMS,
-        footageSeed,
-      ),
-    [cards, cardSongs, footageSeed],
+  const ownClips = useMemo(
+    () => new Map(songs.flatMap((s) => {
+      const clips = boot.clips.get(s.songId)?.filter((c) => !c.file || canPlayOwn) ?? [];
+      return clips.length > 0 ? [[s.slug, clips] as const] : [];
+    })),
+    [songs, boot.clips],
   );
+  const appClips = useMemo(() => FANCAMS.filter((c) => !boot.hiddenClips.has(c.id)), [boot.hiddenClips]);
+  const footage = useMemo(() => {
+    const own = assignOwn(cards.map((card) => ownClips.get(card.slug) ?? null), footageSeed);
+    const app = assignFootage(
+      cards.map((card, i) => {
+        const song = cardSongs.get(card.slug);
+        return !own[i] && song?.still && hasFootage(song) ? song : null;
+      }),
+      appClips,
+      footageSeed,
+    );
+    return { own, app };
+  }, [cards, cardSongs, ownClips, appClips, footageSeed]);
   const [clipShown, setClipShown] = useState<string | null>(null);
   const [clipsFailed, setClipsFailed] = useState<readonly string[]>([]);
-  const clipOf = (i: number): FootageClip | null => workingClip(footage[i] ?? null, FANCAMS, clipsFailed);
+  const [filesFailed, setFilesFailed] = useState<readonly string[]>([]);
+  const clipOf = (i: number): ShownClip | null => {
+    const own = footage.own[i];
+    if (!own) return workingClip(footage.app[i] ?? null, appClips, clipsFailed);
+    // A YouTube clip counts as failed when the player itself is; a file only when it is that file.
+    const mine = (ownClips.get(cards[i].slug) ?? []).filter((c) => !filesFailed.includes(c.id));
+    return mine.length > 0 ? workingOwn(mine.find((c) => c.id === own.id) ?? mine[0], mine, clipsFailed) : null;
+  };
 
   // What else the screen shows
   const [furigana, setFurigana] = useState(boot.furigana);
@@ -597,8 +614,8 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         topInset={insets.top}
         bottomInset={insets.bottom}
         current={here}
-        // Paused by the learner: the poster comes back over the video, so YouTube's own pause mark never shows beside ours.
-        revealed={here && !userPaused && (clip ? clipShown === clip.id : revealed && !quiet)}
+        // Paused by the learner: the poster comes back over the video, so YouTube's own pause mark never shows beside ours (a video from the phone has none).
+        revealed={here && (clip?.file ? clipShown === clip.id : !userPaused && (clip ? clipShown === clip.id : revealed && !quiet))}
         paused={userPaused}
         voice={quiet || item.line.tMs == null}
         picked={picked?.index === i ? picked.pieceIndex : null}
@@ -639,17 +656,20 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
 
   const currentClip = clipOf(index);
   // One page plays every clip: it stays between them, hidden, and has the next card's clip ready.
-  const layerClip = currentClip ?? clipOf(index + 1);
-  const [lastClip, setLastClip] = useState<FootageClip | null>(null);
+  const nextClip = clipOf(index + 1);
+  const tubeClip = currentClip && !currentClip.file ? currentClip : null;
+  const layerClip = tubeClip ?? (nextClip && !nextClip.file ? nextClip : null);
+  const [lastClip, setLastClip] = useState<ShownClip | null>(null);
   if (layerClip && layerClip !== lastClip) setLastClip(layerClip);
   const keptClip = layerClip ?? lastClip;
+  const frameOf = (clip: ShownClip) => clipFrame(box, clip, insets.top + HEADER_HEIGHT, currentOpen ? 'line' : 'question');
 
   const toastBar = <Toast toast={toast} topInset={insets.top} reduceMotion={reduced} />;
 
   return (
     <View style={styles.root} onLayout={onLayout}>
       <StatusBar style="light" />
-      {initialVideoId || keptClip ? (
+      {initialVideoId || keptClip || currentClip ? (
         <Animated.View
           style={[styles.playerLayer, { transform: [{ translateY: Animated.subtract(index * box.height, scrollY) }] }]}
           pointerEvents="none"
@@ -676,14 +696,27 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
               />
             </View>
           ) : null}
+          {/* Round a clip that is not vertical; the song's own player, which only sings now, is under it. */}
+          {currentClip && !isTall(currentClip) && currentCard ? <BlurredPicture song={currentCard} pictureId={currentCard.coverId ?? currentCard.videoId} width={box.width} height={box.height} /> : null}
+          {currentClip?.file && isTall(currentClip) ? <View style={[StyleSheet.absoluteFill, styles.behindOwn]} /> : null}
+          {currentClip?.file ? (
+            <OwnClipLayer
+              clip={{ ...currentClip, file: currentClip.file }}
+              frame={frameOf(currentClip)}
+              playing={focused && !userPaused}
+              loop={!reduced}
+              onShown={setClipShown}
+              onFailed={(id) => setFilesFailed((ids) => (ids.includes(id) ? ids : [...ids, id]))}
+            />
+          ) : null}
           {keptClip && clipsFailed.length < MAX_FAILED ? (
             <FancamLayer
               clipId={keptClip.id}
-              visible={currentClip !== null}
-              playing={currentClip !== null && focused && !userPaused}
+              visible={tubeClip !== null}
+              playing={tubeClip !== null && focused && !userPaused}
               loop={!reduced}
-              width={box.width}
-              height={box.height}
+              frame={frameOf(keptClip)}
+              clear={!isTall(keptClip)}
               onShown={setClipShown}
               onFailed={(id, everything) => setClipsFailed((ids) => (everything ? [...ids, ...Array<string>(MAX_FAILED).fill(id)] : ids.includes(id) ? ids : [...ids, id]))}
             />
@@ -695,7 +728,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         onScroll={onScroll}
         scrollEventThrottle={1}
         data={cards}
-        extraData={{ index, footage, clipShown, clipsFailed, knowledge, furigana, answering, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, english, insets, picked, panelHeight, cue: cues.shown }}
+        extraData={{ index, footage, clipShown, clipsFailed, filesFailed, knowledge, furigana, answering, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, english, insets, picked, panelHeight, cue: cues.shown }}
         keyExtractor={(_, i) => String(i)}
         renderItem={renderItem}
         pagingEnabled
@@ -861,6 +894,9 @@ const styles = StyleSheet.create({
   playerLayer: {
     ...StyleSheet.absoluteFill as object,
     overflow: 'hidden',
+    backgroundColor: R.background,
+  },
+  behindOwn: {
     backgroundColor: R.background,
   },
   band: {

@@ -1,6 +1,6 @@
 import type { VideoInfo } from '@/utils/videoSong';
 import { isYouTubeId } from '@/utils/youtubeId';
-import { videoFromOembed, videoFromPage } from '@/utils/youtubePage';
+import { clipFromOembed, videoFromOembed, videoFromPage } from '@/utils/youtubePage';
 
 /**
  * What a pasted YouTube link is (docs/songs.md 17): one request for its page, made when the learner searches with a link.
@@ -10,7 +10,7 @@ import { videoFromOembed, videoFromPage } from '@/utils/youtubePage';
 
 export const YOUTUBE_TIMEOUT_MS = 10_000;
 
-export type VideoErrorCode = 'offline' | 'timeout' | 'not-found';
+export type VideoErrorCode = 'offline' | 'timeout' | 'not-found' | 'not-allowed';
 
 export class VideoError extends Error {
   readonly code: VideoErrorCode;
@@ -28,7 +28,10 @@ interface VideoOptions {
 }
 
 /** The body, or null when YouTube answers with an error. Throws `VideoError` for no network and for a slow one. */
-async function read<T>(url: string, body: (response: Response) => Promise<T>, { fetchFn = fetch, timeoutMs = YOUTUBE_TIMEOUT_MS }: VideoOptions): Promise<T | null> {
+const read = <T>(url: string, body: (response: Response) => Promise<T>, options: VideoOptions): Promise<T | null> =>
+  send(url, async (response) => (response.ok ? body(response) : null), options);
+
+async function send<T>(url: string, take: (response: Response) => Promise<T>, { fetchFn = fetch, timeoutMs = YOUTUBE_TIMEOUT_MS }: VideoOptions): Promise<T | null> {
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -37,14 +40,42 @@ async function read<T>(url: string, body: (response: Response) => Promise<T>, { 
   }, timeoutMs);
   try {
     const response = await fetchFn(url, { signal: controller.signal, credentials: 'omit' });
-    return response.ok ? await body(response) : null;
+    return await take(response);
   } catch (error) {
     if (timedOut) throw new VideoError('timeout');
+    if (error instanceof VideoError) throw error;
     if (error instanceof SyntaxError) return null; // an answer that is not JSON
     throw new VideoError('offline');
   } finally {
     clearTimeout(timer);
   }
+}
+
+export interface ClipInfo {
+  title: string;
+  /** Its shape, not its real size. */
+  width: number;
+  height: number;
+}
+
+/**
+ * A video to play behind a song (docs/songs.md 20): its title and shape, and whether it may play in an app at all, which
+ * oEmbed refuses to answer for (401) otherwise. Asked for as a Short: only then does a vertical video say it is one.
+ */
+export async function readYouTubeClip(videoId: string, options: VideoOptions = {}): Promise<ClipInfo> {
+  if (!isYouTubeId(videoId)) throw new VideoError('not-found');
+  const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/shorts/${videoId}`)}`;
+  const answer = await send(
+    url,
+    async (response) => {
+      if (response.status === 401 || response.status === 403) throw new VideoError('not-allowed');
+      return response.ok ? ((await response.json()) as unknown) : null;
+    },
+    options,
+  );
+  const clip = clipFromOembed(answer);
+  if (!clip) throw new VideoError('not-found');
+  return clip;
 }
 
 export async function readYouTubeVideo(videoId: string, options: VideoOptions = {}): Promise<VideoInfo> {

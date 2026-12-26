@@ -5,6 +5,8 @@ import type { ExplainPair, FollowKind, FollowUp, LineExplanation } from '@/utils
 import { isPracticeLogKind, type PracticeLogEntry } from '@/types/practice';
 import { isLessonNoteKind, type LessonNote } from '@/utils/lessonNotes';
 import { likedKey, isSavedLineSource, type SavedLine, type LikedLine } from '@/utils/savedLines';
+import { isClipFile, type SongClip } from '@/utils/songClips';
+import { isYouTubeId } from '@/utils/youtubeId';
 
 import { upgradeTombstoneKey } from './tombstones';
 
@@ -12,7 +14,7 @@ import { upgradeTombstoneKey } from './tombstones';
  * Backups reference kanji by literal rather than id, so they stay readable and portable; words by their
  * JMdict-derived id, which is stable across dictionary builds.
  * Older versions are still accepted: v1 (Stage 1) had no review log or timestamps; v1-v2 had per-kanji
- * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. v1-v13 had no daily game results (`dailyResults`, KanjiApp 2.12.0); an older app would drop them on a restore or a sync, so it can't read v14. v1-v14 had no lesson notes (`lessonNotes`, KanjiApp 2.15.0: a course lesson's words and lines from the learner's own notes, merged in from a partial backup holding only them); an older app would drop them, so it can't read v15. v1-v15 had no practice log (`practiceLog`, docs/practice.md 5: Practice's answers in Readings, Listening, Fill the gap and Compounds, which count for the streak and the journey); an older app would drop the rows, so it can't read v16. v1-v16 had no grammar drill answers (practice log rows of format `grammar` with a `patternId`, docs/grammar-drill.md; other rows carry no `patternId`); an older app would refuse or drop them, so it can't read v17. v1-v17 had no words answered in songs (practice log rows of format `song`, docs/songs.md 13.7); an older app would refuse them, so it can't read v18. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review. So is a list's `namedAt` (user.db migration 23: when it got its name, by a rename; a file without it uses `createdAt`), and tombstone keys joined by NUL in older files are read with today's separator (services/db/tombstones.ts). So are `explanations` and `followUps` (25 Dec 2026): an app that doesn't know them leaves its own alone, and a new version would only have stopped the sync with Onigi Reader until both were updated.
+ * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. v1-v13 had no daily game results (`dailyResults`, KanjiApp 2.12.0); an older app would drop them on a restore or a sync, so it can't read v14. v1-v14 had no lesson notes (`lessonNotes`, KanjiApp 2.15.0: a course lesson's words and lines from the learner's own notes, merged in from a partial backup holding only them); an older app would drop them, so it can't read v15. v1-v15 had no practice log (`practiceLog`, docs/practice.md 5: Practice's answers in Readings, Listening, Fill the gap and Compounds, which count for the streak and the journey); an older app would drop the rows, so it can't read v16. v1-v16 had no grammar drill answers (practice log rows of format `grammar` with a `patternId`, docs/grammar-drill.md; other rows carry no `patternId`); an older app would refuse or drop them, so it can't read v17. v1-v17 had no words answered in songs (practice log rows of format `song`, docs/songs.md 13.7); an older app would refuse them, so it can't read v18. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review. So is a list's `namedAt` (user.db migration 23: when it got its name, by a rename; a file without it uses `createdAt`), and tombstone keys joined by NUL in older files are read with today's separator (services/db/tombstones.ts). So are `explanations`, `followUps`, `likedLines` (25 Dec 2026), `songClips` and `hiddenClips` (26 Dec 2026): an app that doesn't know them leaves its own alone, and a new version would only have stopped the sync with Onigi Reader until both were updated.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
 export const BACKUP_VERSION = 18;
@@ -126,6 +128,9 @@ export interface BackupSnapshot {
   followUps?: FollowUp[];
   /** Liked song lines, kept and added back as the AI's answers are. */
   likedLines?: LikedLine[];
+  /** The videos put on songs for Reels (never the video files) and the app's own clips turned off, kept and added back the same way. */
+  songClips?: SongClip[];
+  hiddenClips?: string[];
 }
 
 type JsonObject = Record<string, unknown>;
@@ -441,6 +446,8 @@ export function parseBackupData(parsed: unknown): BackupSnapshot {
     ...(root.explanations === undefined ? {} : { explanations: requireArray(root, 'explanations').flatMap(parseExplanation) }),
     ...(root.followUps === undefined ? {} : { followUps: requireArray(root, 'followUps').flatMap(parseFollowUp) }),
     ...(root.likedLines === undefined ? {} : { likedLines: requireArray(root, 'likedLines').flatMap(parseLikedLine) }),
+    ...(root.songClips === undefined ? {} : { songClips: requireArray(root, 'songClips').flatMap(parseSongClip) }),
+    ...(root.hiddenClips === undefined ? {} : { hiddenClips: requireArray(root, 'hiddenClips').filter(isYouTubeId) }),
   };
 }
 
@@ -491,6 +498,29 @@ function parseLikedLine(value: unknown): LikedLine[] {
       startMs: typeof startMs === 'number' ? startMs : null,
       endMs: typeof endMs === 'number' ? endMs : null,
       likedAt: normalizeTimestamp(likedAt),
+    },
+  ];
+}
+
+const pixels = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null);
+
+function parseSongClip(value: unknown): SongClip[] {
+  if (!isObject(value)) return [];
+  const { id, lrclibId, songTitle, name, videoId, file, width, height, fill, addedAt } = value;
+  if (typeof id !== 'string' || !id || typeof lrclibId !== 'number' || !Number.isSafeInteger(lrclibId)) return [];
+  if (typeof addedAt !== 'string' || Number.isNaN(Date.parse(addedAt)) || (!isYouTubeId(videoId) && !isClipFile(file))) return [];
+  return [
+    {
+      id,
+      lrclibId,
+      songTitle: typeof songTitle === 'string' ? songTitle : '',
+      name: typeof name === 'string' ? name : '',
+      videoId: isYouTubeId(videoId) ? videoId : null,
+      file: !isYouTubeId(videoId) && isClipFile(file) ? file : null,
+      width: pixels(width),
+      height: pixels(height),
+      fill: fill === true,
+      addedAt: normalizeTimestamp(addedAt),
     },
   ];
 }

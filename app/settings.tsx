@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
@@ -236,6 +237,12 @@ export default function SettingsScreen() {
     ]);
   };
 
+  /** Hidden on purpose, as the learner asked: held down, the last row opens the videos behind the songs. */
+  const openReelVideos = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    router.push('/reel-videos' as Href);
+  };
+
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       <Section title="Reviews">
@@ -301,7 +308,7 @@ export default function SettingsScreen() {
       <YourData counts={counts} />
       <DictionaryData counts={counts} info={info} />
 
-      <ListRow title="Problem log" value={problems || 'None'} onPress={() => router.push('/problem-log' as Href)} />
+      <ListRow title="Problem log" value={problems || 'None'} onPress={() => router.push('/problem-log' as Href)} onLongPress={openReelVideos} />
 
       <OptionSheet<string>
         visible={copies !== null}
