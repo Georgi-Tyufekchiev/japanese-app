@@ -15,10 +15,10 @@ account.
 
 ```
 GitHub Actions (Mac)                         iPhone
-  npm ci, type-check, SDK check               Safari: download artifact .zip
+  npm ci, type-check, dictionary check               Safari: download artifact .zip
   expo prebuild  -> generates ios/ project     Files: unzip -> KanjiApp-<version>-unsigned.ipa
-  xcodebuild archive (Release, no signing)     SideStore: "+" -> pick the .ipa
-  zip Payload/KanjiApp.app -> .ipa               -> signs with your Apple ID, installs
+  Build or reuse the native Release app     SideStore: "+" -> pick the .ipa
+  Bundle JS and assets, sign and zip               -> signs with your Apple ID, installs
   upload artifact                              SideStore: "Refresh All" every 7 days
 ```
 
@@ -39,10 +39,12 @@ inside it is kept.
 
 ### Each build
 
-0. **Before building:** bump `expo.version` in `app.json` (and `version` in `package.json`), e.g. 1.1.0 →
-   1.2.0, commit and `git push origin main`. The version names the artifact, so you can tell builds apart
-   on the phone. If you rebuilt the dictionary, commit `assets/dict.db` and `assets/dict-version.json` too.
-1. **Actions** → **iOS unsigned IPA** (left sidebar) → **Run workflow** → branch `main` → **Run workflow**.
+0. Push your changes to `main`. For test builds, keep the current version. GitHub numbers each
+   artifact separately. For a new release, bump `expo.version` in `app.json` and `version` in
+   `package.json`. This triggers a full native build. If you rebuilt the dictionary, commit
+   `assets/dict.db` and `assets/dict-version.json` too.
+1. **Actions** → **iOS unsigned IPA** → **Run workflow** → branch `main` → **Run workflow**.
+   Leave **Force an Xcode archive** unchecked for automatic reuse.
 2. Click the new run to follow it. The steps, in order:
    | Step | What it does | Typical time |
    |---|---|---|
@@ -51,8 +53,9 @@ inside it is kept.
    | Type-check | `npm run typecheck`, so a broken commit fails before the long native build | ~30 s |
    | Check the bundled dictionary | Fails early if `assets/dict.db` isn't committed | seconds |
    | Generate the native iOS project | Expo recreates `ios/` before any native downloads are restored | seconds |
-   | Restore caches and install pods | Restore CocoaPods and React Native downloads and compiler results, then run `pod install` | varies |
-   | Build a Release archive | Compiles the app and bundles the JavaScript, with code signing off | 10–20 min |
+   | Resolve native dependencies | Restore CocoaPods downloads and run `pod install` to identify the exact dependencies | varies |
+   | Build or reuse native code | Reuse a matching app and rebuild the JS and assets, or run the full Xcode archive | varies |
+   | Verify the bundle | Check the version, JS bundle and byte-for-byte match with the committed dictionary | seconds |
    | Record the App Group for SideStore | Ad-hoc signs the app and its widget with their entitlements | seconds |
    | Package the .ipa | Zips `Payload/KanjiApp.app` into `KanjiApp-<version>-unsigned.ipa` | seconds |
 3. When the run shows a green tick, scroll to **Artifacts** at the bottom of the run page and download
@@ -61,12 +64,21 @@ inside it is kept.
 
 ### Checking cache reuse
 
-Open the run summary and look for **IPA build cache**. The first run populates the caches. On a
-second build with the same Xcode and dependencies, check for a restored compiler key and nonzero
-Clang hits. A restored key alone does not show that the compiler reused anything. Swift still builds
-normally. Changes to Xcode start a fresh compiler cache. Changes to native inputs can reuse compatible
-objects from the same Xcode build. Each run generates the project, bundles the current JavaScript and
-creates a fresh archive. The caches exclude the IPA, signing material and build products from DerivedData.
+The run summary shows which path ran and the commit used.
+
+- **Reused native app** means Xcode compilation and linking were skipped. The workflow copies
+  the unsigned app and widget, rebuilds the current Expo assets and Hermes bytecode, checks
+  the result, and signs and packages a fresh IPA. Changes to lessons, screens and the dictionary
+  normally take this path.
+- **Full Xcode archive** runs on the first build, after cache eviction, or when native inputs
+  change. These include the Xcode build, runner architecture, resolved pods, npm manifests,
+  app configuration, generated native resources, local modules, widget and build scripts.
+  The **IPA build cache** section shows Clang hits and misses for this path. Swift compiles
+  normally. After a successful automatic build, the cache holds the unsigned native app without
+  the Metro assets or JS bundle.
+
+For a comparison build, select **Force an Xcode archive**. This bypasses the native app cache
+for one run and leaves the existing entry alone. Download and compiler caches can still be used.
 
 If a step fails, open it to read the log; the last red lines usually name the problem (see
 Troubleshooting).
