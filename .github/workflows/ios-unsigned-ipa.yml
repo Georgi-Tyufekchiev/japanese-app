@@ -21,16 +21,8 @@ jobs:
           node-version: 24
           cache: npm
 
-      # Compile cache: React Native and the native libraries are C/C++/Objective-C that barely change between builds.
-      # The first run fills the cache (as slow as before); later runs reuse it. Swift is not cached.
-      - name: Compile cache (ccache)
-        uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: ios-release
-          max-size: 2G
-
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       # Cheap checks first, so a broken commit fails in a minute instead of after the native build.
       - name: Type-check
@@ -42,13 +34,56 @@ jobs:
       - name: Check the bundled dictionary is committed
         run: test -s assets/dict.db && test -s assets/dict-version.json
 
-      # Continuous Native Generation: the ios/ folder is generated from app.json, never committed.
+      # --clean deletes ios/. Restore the downloads after generation and let CocoaPods
+      # regenerate the workspace, Pods project and build settings on every run.
       - name: Generate the native iOS project
-        run: npx expo prebuild --platform ios --clean
+        run: npx expo prebuild --platform ios --clean --no-install
         env:
           CI: '1'
-          # React Native's pod install switches the compiler and linker to ccache (react_native_post_install).
+
+      - name: Identify the native toolchain
+        id: tools
+        run: |
+          command -v ccache >/dev/null || brew install ccache
+          echo "xcode=$(xcodebuild -version | awk '/Build version/{print $3}')" >> "$GITHUB_OUTPUT"
+          echo "pods=$(pod --version)" >> "$GITHUB_OUTPUT"
+          echo "CCACHE_DIR=$HOME/Library/Caches/kanjiapp-ccache" >> "$GITHUB_ENV"
+
+      - name: CocoaPods and React Native downloads
+        id: pods
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/.cocoapods/repos/trunk
+            ios/Pods/ReactNativeCore-artifacts/*.tar.gz
+            ios/Pods/ReactNativeDependencies-artifacts/*.tar.gz
+            ios/Pods/hermes-engine-artifacts/*.tar.gz
+          key: ipa-pods-v1-${{ runner.arch }}-${{ steps.tools.outputs.pods }}-${{ hashFiles('package-lock.json', 'ios/Podfile', 'ios/Podfile.properties.json', 'modules/**/*.podspec') }}
+
+      - name: Restore native compiler cache
+        uses: actions/cache/restore@v5
+        id: native
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ipa-clang-v1-${{ runner.arch }}-${{ steps.tools.outputs.xcode }}-${{ hashFiles('package-lock.json', 'modules/**', 'ios/Podfile', 'ios/Podfile.properties.json') }}
+          restore-keys: |
+            ipa-clang-v1-${{ runner.arch }}-${{ steps.tools.outputs.xcode }}-
+
+      - name: Configure React Native and install pods
+        env:
           USE_CCACHE: '1'
+          CI: '1'
+        run: |
+          # RN's clang wrappers set CCACHE_CONFIGPATH, bypassing ccache's user
+          # config. Set their config too, even if Xcode strips the job environment.
+          config="$PWD/node_modules/react-native/scripts/xcode/ccache.conf"
+          test -s "$config"
+          printf '\ncache_dir = %s\nmax_size = 2G\ncompiler_check = content\n' "$CCACHE_DIR" >> "$config"
+          mkdir -p "$CCACHE_DIR"
+          ccache --zero-stats
+          (cd ios && pod install)
+          grep -q 'ccache-clang.sh' ios/Pods/Pods.xcodeproj/project.pbxproj || echo "::warning::React Native did not configure the ccache compiler wrapper"
 
       - name: Build a Release archive without code signing
         run: |
@@ -67,15 +102,40 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             -quiet
-          ccache -s
-        # React Native's recommended ccache settings, so a fresh checkout still hits the cache.
         env:
-          CCACHE_SLOPPINESS: clang_index_store,file_stat_matches,include_file_ctime,include_file_mtime,ivfsoverlay,pch_defines,modules,system_headers,time_macros
-          CCACHE_FILECLONE: 'true'
-          CCACHE_DEPEND: 'true'
-          CCACHE_INODECACHE: 'true'
           CCACHE_BASEDIR: ${{ github.workspace }}
-          CCACHE_COMPILERCHECK: content
+
+      - name: Report IPA cache usage
+        if: always() && steps.native.outcome == 'success'
+        id: stats
+        env:
+          RESTORED: ${{ steps.native.outputs.cache-matched-key }}
+          POD_HIT: ${{ steps.pods.outputs.cache-hit }}
+        run: |
+          ccache --show-stats --verbose
+          ccache --print-stats > "$RUNNER_TEMP/ccache.stats"
+          hits=$(awk '$1 == "direct_cache_hit" || $1 == "preprocessed_cache_hit" {n+=$2} END {print n+0}' "$RUNNER_TEMP/ccache.stats")
+          misses=$(awk '$1 == "cache_miss" {n+=$2} END {print n+0}' "$RUNNER_TEMP/ccache.stats")
+          {
+            echo "### IPA build cache"
+            echo "- CocoaPods downloads restored: ${POD_HIT:-false}"
+            echo "- Compiler cache restored: ${RESTORED:-none}"
+            echo "- Clang hits: $hits, misses: $misses (Swift excluded)"
+            echo "- Compiler cache size: $(du -sh "$CCACHE_DIR" | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "misses=$misses" >> "$GITHUB_OUTPUT"
+          if (( hits + misses == 0 )); then
+            echo "::warning::No cacheable compiler calls. Check the React Native wrappers and ccache statistics."
+          elif [[ -n "$RESTORED" && "$hits" == 0 ]]; then
+            echo "::warning::A compiler cache was restored but there were no hits."
+          fi
+
+      - name: Save native compiler cache
+        if: success() && steps.native.outputs.cache-hit != 'true' && steps.stats.outputs.misses != '0'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.native.outputs.cache-primary-key }}
 
       # An unsigned build carries no entitlements, so SideStore wouldn't know the app and its widget share an
       # App Group and the widget would stay empty. A throwaway ad-hoc signature records them; SideStore

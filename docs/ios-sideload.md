@@ -49,15 +49,24 @@ inside it is kept.
    | Set up Xcode | Selects the newest stable Xcode on the runner | seconds |
    | Install dependencies | `npm ci` from `package-lock.json` | 1–2 min |
    | Type-check | `npm run typecheck`, so a broken commit fails before the long native build | ~30 s |
-   | Check dependencies match the Expo SDK | `npx expo install --check` | seconds |
    | Check the bundled dictionary | Fails early if `assets/dict.db` isn't committed | seconds |
-   | Generate the native iOS project | `expo prebuild` creates `ios/` and installs CocoaPods | 3–6 min |
+   | Generate the native iOS project | Expo recreates `ios/` before any native downloads are restored | seconds |
+   | Restore caches and install pods | Restore CocoaPods and React Native downloads and compiler results, then run `pod install` | varies |
    | Build a Release archive | Compiles the app and bundles the JavaScript, with code signing off | 10–20 min |
    | Record the App Group for SideStore | Ad-hoc signs the app and its widget with their entitlements | seconds |
    | Package the .ipa | Zips `Payload/KanjiApp.app` into `KanjiApp-<version>-unsigned.ipa` | seconds |
 3. When the run shows a green tick, scroll to **Artifacts** at the bottom of the run page and download
    `KanjiApp-<version>-build-<run number>` (e.g. `KanjiApp-1.1.0-build-4`). Artifacts are kept for
    14 days.
+
+### Checking cache reuse
+
+Open the run summary and look for **IPA build cache**. The first run populates the caches. On a
+second build with the same Xcode and dependencies, check for a restored compiler key and nonzero
+Clang hits. A restored key alone does not show that the compiler reused anything. Swift still builds
+normally. Changes to Xcode start a fresh compiler cache. Changes to native inputs can reuse compatible
+objects from the same Xcode build. Each run generates the project, bundles the current JavaScript and
+creates a fresh archive. The caches exclude the IPA, signing material and build products from DerivedData.
 
 If a step fails, open it to read the log; the last red lines usually name the problem (see
 Troubleshooting).
