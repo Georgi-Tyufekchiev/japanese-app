@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FilledButton } from '@/components/FilledButton';
 import { FeedbackBurst } from '@/components/Celebrate';
 import { DrillSummary, type SummaryMiss } from '@/components/DrillSummary';
 import { GrammarQuestion } from '@/components/drills/GrammarQuestion';
@@ -22,7 +23,7 @@ import { getGrammarMisses } from '@/services/db/practiceLog';
 import { createRandom } from '@/utils/daily/seed';
 import { grammarDrillTitle, grammarMissChip, resolveDrillStart, type DrillMode } from '@/utils/grammarDrillView';
 import type { GrammarDrillItem } from '@/utils/grammarDrillSession';
-import { prepareExercise, skills, workbookRound, type WorkbookItem } from '@/utils/grammarWorkbook';
+import { prepareExercise, skills, targetedWorkbookRound, workbookRound, type WorkbookItem } from '@/utils/grammarWorkbook';
 import { workbook } from '@/utils/workbook';
 
 type Item = GrammarDrillItem | WorkbookItem;
@@ -153,7 +154,9 @@ export default function GrammarDrillScreen() {
   }
 
   if (phase === 'done' || !item) {
-    const chips: SummaryMiss[] = [...new Set(missed.map((q) => q.patternId))].flatMap((id) => {
+    const patterns = [...new Set(missed.map((q) => q.patternId))];
+    const fresh = targetedWorkbookRound(workbook, lesson, patterns, round, items.map((i) => i.key));
+    const chips: SummaryMiss[] = patterns.flatMap((id) => {
       const chip = grammarMissChip(id);
       return chip ? [{ key: id, ...chip, onPress: () => openPattern(id) }] : [];
     });
@@ -169,7 +172,19 @@ export default function GrammarDrillScreen() {
         onRetry={missed.length ? retry : undefined}
         onMenu={() => setPhase('menu')}
         onClose={close}
-      />
+      >
+        {fresh.length ? (
+          <FilledButton
+            label="New questions on missed grammar"
+            variant="outline"
+            size="small"
+            onPress={() => {
+              setMode('mixed');
+              begin(fresh);
+            }}
+          />
+        ) : null}
+      </DrillSummary>
     );
   }
 

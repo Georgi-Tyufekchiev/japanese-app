@@ -9,6 +9,7 @@ import { TextLink } from '@/components/drills/drillPieces';
 import { ExampleBlock } from '@/components/ExampleBlock';
 import { FilledButton } from '@/components/FilledButton';
 import { GrammarDiagram } from '@/components/GrammarDiagram';
+import { GrammarPractice } from '@/components/GrammarPractice';
 import { ListRow } from '@/components/ListRow';
 import { RubyNote } from '@/components/RubyNote';
 import { RubyText } from '@/components/RubyText';
@@ -50,16 +51,20 @@ export default function GrammarPatternScreen() {
   const pattern = getPattern(id);
   const mine = useMyLesson();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [practising, setPractising] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const practiceOpen = practising === id;
 
   useEffect(() => {
     if (!pattern) return;
     let active = true;
-    Promise.all([getPatternExamples(pattern), getPatternInHistory(pattern), getPatternInSavedLines(pattern)])
+    Promise.all([
+      getPatternExamples(pattern, 12).catch(() => []),
+      getPatternInHistory(pattern).catch(() => []),
+      getPatternInSavedLines(pattern).catch(() => []),
+    ])
       .then(([corpus, mine, saved]) => {
         if (active) setLoaded({ id: pattern.id, corpus, mine, saved });
-      })
-      .catch(() => {
-        if (active) setLoaded({ id: pattern.id, corpus: [], mine: [], saved: [] });
       });
     return () => {
       active = false;
@@ -140,27 +145,40 @@ export default function GrammarPatternScreen() {
 
         {!examples ? <ActivityIndicator style={styles.loading} color={colors.indigo} /> : null}
 
-        {examples && examples.saved.length > 0 ? (
+        {examples ? (
+          <GrammarPractice
+            key={pattern.id}
+            examples={examples.corpus.filter((e) => e.breakdown.text !== exampleText)}
+            open={practiceOpen}
+            onOpenChange={(open) => setPractising(open ? pattern.id : null)}
+            onBreakdown={openSentence}
+          />
+        ) : null}
+
+        {examples && !practiceOpen && examples.saved.length > 0 ? (
           <Section title="Saved">
             {examples.saved.map((example) => (
-              <ExampleBlock key={example.breakdown.text} example={example} onOpen={openSentence} />
+              <ExampleBlock key={example.savedKey ?? example.breakdown.text} example={example} onOpen={openSentence} />
             ))}
           </Section>
         ) : null}
 
-        {examples && examples.mine.length > 0 ? (
+        {examples && !practiceOpen && examples.mine.length > 0 ? (
           <Section title="Your sentences">
             {examples.mine.map((example) => (
-              <ExampleBlock key={example.breakdown.text} example={example} onOpen={openSentence} />
+              <ExampleBlock key={example.savedKey ?? example.breakdown.text} example={example} onOpen={openSentence} />
             ))}
           </Section>
         ) : null}
 
-        {examples && examples.corpus.length > 0 ? (
+        {examples && examples.corpus.length > 0 && !practiceOpen ? (
           <Section title="Real sentences">
-            {examples.corpus.map((example) => (
-              <ExampleBlock key={example.breakdown.text} example={example} onOpen={openSentence} />
+            {examples.corpus.slice(0, expanded === id ? undefined : 5).map((example) => (
+              <ExampleBlock key={example.savedKey ?? example.breakdown.text} example={example} onOpen={openSentence} />
             ))}
+            {examples.corpus.length > 5 ? (
+              <TextLink label={expanded === id ? 'Show fewer examples' : 'Show more examples'} onPress={() => setExpanded(expanded === id ? null : id)} />
+            ) : null}
             <Text style={[styles.attribution, { color: colors.textSecondary }]}>
               Tanaka Corpus / Tatoeba (CC BY). Highlighted: where the pattern appears.
             </Text>

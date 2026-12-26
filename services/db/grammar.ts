@@ -26,6 +26,9 @@ export interface PatternExample {
   english: string | null;
   /** The English was written by the AI (a saved line's model translation): shown with the amber ✦. */
   englishAi?: boolean;
+  /** Link to this specific occurrence, including its source, clip and offline explanation. */
+  savedKey?: string;
+  sourceTitle?: string;
 }
 
 /** How many corpus sentences to break down per pattern (and per query): the best by quality that contain its text. */
@@ -210,7 +213,10 @@ async function savedLineExamplesFor(searches: readonly Search[]): Promise<Patter
     lines[i]
       .map((line) => {
         const breakdown = broken.get(line.text) as SentenceBreakdown;
-        return { breakdown, highlight: s.match(breakdown), english: line.translation, englishAi: isAiTranslation(line.translationBy) };
+        return {
+          breakdown, highlight: s.match(breakdown), english: line.translation, englishAi: isAiTranslation(line.translationBy),
+          savedKey: line.key, sourceTitle: line.sourceTitle,
+        };
       })
       .filter((e) => e.highlight.length > 0)
       .slice(0, s.limit),

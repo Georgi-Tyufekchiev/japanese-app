@@ -8,6 +8,7 @@ import { act } from 'react';
 import { Alert, Linking } from 'react-native';
 import { createRoot, type TestInstance } from 'test-renderer';
 
+import { ExampleBlock } from '@/components/ExampleBlock';
 import SavedLineScreen from '@/app/(tabs)/words/saved-line/[key]';
 import SavedLinesScreen from '@/app/(tabs)/words/saved-lines';
 import * as explanations from '@/services/db/explanations';
@@ -601,6 +602,14 @@ describeIfBuilt('saved lines on screen', () => {
     await savedLines.saveLine({ ...LINE, text: '月を見てください', wordId: words[0].id }, at(1));
     await savedLines.saveLine({ ...LINE, text: '月を見てください', wordId: words[1].id }, at(2));
     const pattern = GRAMMAR_PATTERNS.find((p) => p.search.includes('てください'))!;
-    expect(await getPatternInSavedLines(pattern, 5)).toHaveLength(1);
+    const examples = await getPatternInSavedLines(pattern, 5);
+    expect(examples).toHaveLength(1);
+    const [example] = examples;
+    const open = jest.fn();
+    const screen = await render(<ExampleBlock example={example} onOpen={open} />);
+    await press(labelled(screen, `Open saved line from ${LINE.sourceTitle}`)[0]);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/words/saved-line/[key]', params: { key: example.savedKey } });
+    expect((await savedLines.getSavedLine(example.savedKey!))?.text).toBe('月を見てください');
+    expect(open).not.toHaveBeenCalled();
   });
 });

@@ -35,6 +35,8 @@ jest.mock('@/services/db', () => {
   return {
     countTroubleKanji: jest.fn(async () => 0),
     getCustomLists: jest.fn(async () => []),
+    getGrammarMisses: jest.fn(async () => ['dake']),
+    getGrammarLastPractised: jest.fn(async () => new Map()),
     getGrammarSettings: jest.fn(async () => ({ lesson: 11 })),
     getJourney: jest.fn(async () => ({ plan })),
     getKanjiOfTheDay: jest.fn(async () => null),
@@ -58,5 +60,40 @@ it('"Your lesson" opens the learner’s own lesson, whatever the Lessons tab was
   await act(async () => row.props.onClick({ stopPropagation: () => {}, nativeEvent: {} }));
   expect(useLessonPreview.getState().preview).toBeNull();
   expect(mockNavigate).toHaveBeenCalledWith('/lessons');
+  await act(async () => root.unmount());
+});
+
+async function tapSuggestion(screen: TestInstance, label: string) {
+  const button = screen.queryAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onClick === 'function'
+    && (n.props.accessibilityLabel === label || texts(n).join(' ') === label))[0];
+  await act(async () => button.props.onClick({ stopPropagation: () => {}, nativeEvent: {} }));
+}
+
+it('starts the current lesson and suggests the recent mistake with a route back to Today', async () => {
+  const root = createRoot();
+  await act(async () => root.render(<TodayScreen />));
+  await tapSuggestion(root.container, 'Practise');
+  expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/grammar-drill', params: { lesson: '11', mode: 'start' } });
+  expect(texts(root.container)).toContain('Revisit a recent mistake');
+  await tapSuggestion(root.container, 'Explore');
+  expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/over/grammar/[id]', params: { id: 'dake' } });
+  await act(async () => root.unmount());
+});
+
+it('offers a previous pattern and the daily song without starting a drill on Next', async () => {
+  const db = jest.requireMock('@/services/db');
+  db.getGrammarMisses.mockResolvedValueOnce([]);
+  db.getGrammarLastPractised.mockResolvedValueOnce(new Map([['dake', '2025-01-01T10:00:00Z']]));
+  jest.requireMock('@/services/dailyLines').getLyricOfTheDay.mockResolvedValueOnce({ songTitle: 'Sky', link: '/reels?songId=3&line=4' });
+  mockRouter.push.mockClear();
+  const root = createRoot();
+  await act(async () => root.render(<TodayScreen />));
+  await tapSuggestion(root.container, 'Next suggestion');
+  expect(texts(root.container)).toContain('Recall an earlier pattern');
+  await tapSuggestion(root.container, 'Next suggestion');
+  expect(texts(root.container)).toContain('Sky');
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  await tapSuggestion(root.container, 'Listen');
+  expect(mockRouter.push).toHaveBeenLastCalledWith('/reels?songId=3&line=4');
   await act(async () => root.unmount());
 });

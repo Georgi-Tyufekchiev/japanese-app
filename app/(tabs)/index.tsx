@@ -13,6 +13,7 @@ import { ErrorView, LoadingView } from '@/components/StateView';
 import { TodayCard } from '@/components/TodayCard';
 import { GreetingRow } from '@/components/today/GreetingRow';
 import { KanjiOfTheDay } from '@/components/today/KanjiOfTheDay';
+import { LessonStep } from '@/components/today/LessonStep';
 import { OfTheDay } from '@/components/today/OfTheDay';
 import { PrintBand } from '@/components/today/PrintBand';
 import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
@@ -247,6 +248,7 @@ export default function TodayScreen() {
                 router.navigate('/lessons');
               }}
             />
+            {lesson.lesson ? <LessonStep key={lesson.lesson} lesson={lesson.lesson} lyric={lyricOfTheDay} /> : null}
           </Section>
         ) : null}
 

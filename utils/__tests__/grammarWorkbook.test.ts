@@ -1,6 +1,6 @@
 import { createRandom } from '@/utils/daily/seed';
 import { getPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
-import { chooseSlot, gradeExercise, prepareExercise, skills, workbookRound, type Skill } from '@/utils/grammarWorkbook';
+import { chooseSlot, gradeExercise, prepareExercise, skills, targetedWorkbookRound, workbookRound, type Skill } from '@/utils/grammarWorkbook';
 import { parseRubyText, stripRuby } from '@/utils/ruby';
 import { workbook } from '@/utils/workbook';
 
@@ -109,4 +109,16 @@ describe('lesson workbook', () => {
     expect(round.length).toBeGreaterThan(1);
     expect(workbookRound(workbook, 4, 'pattern:duration', 1)).toEqual([]);
   });
+});
+
+it('builds a fresh round only from missed patterns and keeps the questions eligible for the lesson', () => {
+  const first = targetedWorkbookRound(workbook, 12, ['dake', 'counter-placement'], 19);
+  expect(first.length).toBeGreaterThan(0);
+  expect(first.every((item) => ['dake', 'counter-placement'].includes(item.patternId))).toBe(true);
+  expect(first.every((item) => item.lesson <= 12)).toBe(true);
+  const next = targetedWorkbookRound(workbook, 12, ['dake', 'counter-placement'], 21, first.map((item) => item.key));
+  expect(next.every((item) => item.lesson <= 12)).toBe(true);
+  expect(next.some((item) => ['dake', 'counter-placement'].includes(item.patternId))).toBe(true);
+  expect(next.some((item) => first.some((prior) => prior.key === item.key))).toBe(false);
+  expect(targetedWorkbookRound(workbook, 2, ['gurai-goro'], 12)).toEqual([]);
 });

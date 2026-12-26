@@ -119,7 +119,7 @@ export function LinesPart({ view, loaded, lines, songLines, failed, retrying, on
                 i,
                 line.example.breakdown.text,
                 <>
-                  {line.source === 'saved' ? <Text style={[styles.source, { color: colors.textSecondary }]}>Your saved line</Text> : null}
+                  {line.source === 'saved' && !line.example.savedKey ? <Text style={[styles.source, { color: colors.textSecondary }]}>Your saved line</Text> : null}
                   {/* Every line, the notes' too (they are not saved lines), opens its breakdown. */}
                   <ExampleBlock example={line.example} onOpen={openSentence} />
                 </>,

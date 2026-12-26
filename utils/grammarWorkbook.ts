@@ -123,3 +123,29 @@ export function workbookRound(
   }
   return picked.map((e) => prepareExercise(e, random));
 }
+
+/** A short, fresh round made only from missed patterns that have exercises at or before this lesson. */
+export function targetedWorkbookRound(
+  bank: readonly Exercise[], lesson: number, patternIds: readonly string[], seed: number, exclude: readonly string[] = [],
+): WorkbookItem[] {
+  const patterns = [...new Set(patternIds)];
+  const rounds = patterns.map((id) => workbookRound(
+    bank.filter((exercise) => exercise.patternId === id && exercise.lesson <= lesson && !exclude.includes(exercise.key)),
+    lesson, `pattern:${id}`, seed ^ id.length,
+  ));
+  const fresh: WorkbookItem[] = [];
+  let cursor = 0;
+  while (fresh.length < GRAMMAR_DRILL_LENGTH) {
+    let added = false;
+    for (const round of rounds) {
+      if (round[cursor]) {
+        fresh.push(round[cursor]);
+        added = true;
+        if (fresh.length === GRAMMAR_DRILL_LENGTH) break;
+      }
+    }
+    if (!added) break;
+    cursor += 1;
+  }
+  return fresh;
+}

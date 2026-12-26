@@ -4,6 +4,28 @@ Open **Lessons → a lesson → Grammar → Practise grammar**. Practice stays o
 A workbook round or a sentence drill gives up to ten questions. Each checked question records one
 grammar answer for its main pattern. Neither mode creates due cards.
 
+## From Today to real sentences
+
+Once you choose a lesson, **Today → Your lesson** offers one activity at a time.
+**Practise** opens the current lesson's default round. **Next** skips a suggestion.
+When you return, **Explore** opens a recently missed pattern, or a previously practised
+pattern you have gone longest without using. The suggestions stay within the selected
+course level and fall back to a current pattern when there is no history. **Listen**
+opens the daily lyric in Reels when available. Moving past a suggestion records no grade.
+
+On a grammar page, **Practise examples** lets you listen and repeat or use English as a
+cue to speak Japanese. Reveal one possible sentence, open its breakdown, or try the
+next example. These prompts use the existing corpus and exclude AI translations.
+Practice hides the example lists until you close it. The page shows five corpus examples
+initially and up to twelve when expanded, depending on available matches. A saved
+example's source opens the saved line, while the sentence still opens its breakdown.
+
+After a round, **New questions on missed grammar** appears only for missed patterns that
+have other workbook questions through your current lesson. It alternates patterns and
+excludes the round's question keys. **Retry missed questions** repeats the original
+items. Both rounds record grammar answers as usual. The ungraded listening and English
+cues never create practice records or due cards.
+
 ## Phone workbook
 
 **Entry.** `/grammar-drill?lesson=N` opens **Practice options**. With `mode` it starts a round at once, and Close or Done

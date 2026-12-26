@@ -162,3 +162,36 @@ describe('grammar pattern page', () => {
     expect(mockReplace).toHaveBeenCalledWith({ pattern: next!.id });
   });
 });
+
+it('practises only human examples and hides the answer again when switching cues or sentences', async () => {
+  mockId = 'dake';
+  const example = (text: string, english: string, englishAi = false) => ({
+    breakdown: { text, pieces: [{ kind: 'unknown', text, start: 0, end: text.length }] }, highlight: [], english, englishAi,
+  });
+  const db = jest.requireMock('@/services/db');
+  db.getPatternExamples.mockResolvedValueOnce([
+    example('水だけです。', 'Just water.'),
+    example('パンだけです。', 'Just bread.', true),
+    example('一つだけです。', 'Just one.'),
+  ]);
+  const screen = await render(<GrammarPatternScreen />);
+  const read = (node: TestInstance): string => node.children.map((c) => typeof c === 'string' ? c : read(c)).join('');
+  const tap = async (label: string) => {
+    const matches = screen.queryAll((n) => typeof n.props.onClick === 'function' && (read(n) === label || n.props.accessibilityLabel === label));
+    await press(matches[matches.length - 1]);
+  };
+  await tap('Practise examples');
+  expect(read(screen)).not.toContain('Just water.');
+  await tap('English cue');
+  expect(read(screen)).toContain('Just water.');
+  expect(labelled(screen, '水だけです。')).toBeUndefined();
+  await tap('Reveal answer');
+  expect(labelled(screen, '水だけです。')).toBeDefined();
+  await tap('Next example');
+  expect(read(screen)).toContain('Just one.');
+  expect(read(screen)).not.toContain('One possible answer');
+  await tap('Reveal answer');
+  await tap('Close practice');
+  await tap('Practise examples');
+  expect(read(screen)).not.toContain('One possible answer');
+});
