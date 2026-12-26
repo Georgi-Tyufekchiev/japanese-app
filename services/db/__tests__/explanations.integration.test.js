@@ -141,6 +141,10 @@ describeIfBuilt('explanations and their ledger', () => {
       body: ['に shows the goal.'],
       compare: [{ japanese: '星へ', says: 'towards the star' }],
       remember: 'に can show a goal.',
+      usage: 'everyday',
+      natural: { japanese: '星に歌う', says: 'sing to the stars' },
+      example: { japanese: '友だちに話す', says: 'talk to a friend' },
+      bridge: 'The に phrase names the target.',
       unsure: true,
       model: 'claude-opus-5-6',
       createdAt: NOW.toISOString(),
@@ -224,7 +228,7 @@ describeIfBuilt('explanations and their ledger', () => {
   describe('in a backup', () => {
     const { mergeAndApply } = require('../syncApply');
     const TITLE = '架空 · 星の歌';
-    const line = (text, body, day) => ({ key: explainKey(text, TITLE), text, body: [body], compare: [{ japanese: '星が', says: 'a star' }, { japanese: '星は', says: 'as for a star' }], remember: 'One.', unsure: true, model: 'gpt-6.2-sol', createdAt: at(12, day).toISOString() });
+    const line = (text, body, day) => ({ key: explainKey(text, TITLE), text, body: [body], compare: [{ japanese: '星が', says: 'a star' }, { japanese: '星は', says: 'as for a star' }], remember: 'One.', usage: 'casual', natural: { japanese: '星が見える', says: 'you can see the stars' }, example: { japanese: '星が光る', says: 'the stars shine' }, bridge: 'The subject is explicit.', unsure: true, model: 'gpt-6.2-sol', createdAt: at(12, day).toISOString() });
     const asked = (text, about, body, day) => ({ key: explainKey(text, TITLE), kind: 'question', about, body: [body], lines: [{ japanese: '星だ', says: 'it is a star' }], model: 'gpt-6.2-sol', createdAt: at(12, day).toISOString() });
     const file = async () => JSON.stringify(await backup.createBackup());
 

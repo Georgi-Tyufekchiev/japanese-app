@@ -2,6 +2,8 @@ import { ChevronDown, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View, type TextStyle } from 'react-native';
 
+import { TryIt } from '@/components/explain/TryIt';
+import type { LessonHelp } from '@/utils/explanationLesson';
 import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
 import { RubyNote } from '@/components/RubyNote';
@@ -122,6 +124,7 @@ function Answer({ answer, open, onToggle, ...drawn }: Drawn & { answer: FollowUp
 }
 
 interface ExplanationProps {
+  help: LessonHelp;
   explanation: LineExplanation;
   followUps: readonly FollowUp[];
   /** The line's particles, each once. */
@@ -139,7 +142,7 @@ interface ExplanationProps {
 }
 
 /** The lesson about one line, what was asked about it since, and what can still be asked. Flat text, no boxes. */
-export function Explanation({ explanation, followUps, particles, asking, busy, problem, onAsk, text, onCopy, colors }: ExplanationProps) {
+export function Explanation({ help, explanation, followUps, particles, asking, busy, problem, onAsk, text, onCopy, colors }: ExplanationProps) {
   const drawn: Drawn = { ruby: text.ruby, onCopy, colors };
   const { body, compare, remember, unsure } = explanation;
   const model = MODELS.find((m) => m.id === explanation.model)?.name ?? explanation.model;
@@ -193,10 +196,27 @@ export function Explanation({ explanation, followUps, particles, asking, busy, p
     <View style={[styles.all, !text.ready && styles.waiting]}>
       {text.before ? <Around label="Line before" line={text.before} {...drawn} /> : null}
       {text.after ? <Around label="Next line" line={text.after} {...drawn} /> : null}
+      {help.usage ? (
+        <Text style={[styles.heading, { color: explanation.usage === 'transcription' || explanation.usage === 'unusual' ? colors.amberText : colors.textSecondary }]}>
+          {help.usage}
+        </Text>
+      ) : null}
       {empty ? <Text style={[styles.says, { color: colors.textSecondary }]}>No explanation returned.</Text> : null}
       {body.length > 0 ? (
         <View style={styles.group}>
           <Paragraphs body={body} {...drawn} />
+        </View>
+      ) : null}
+      {explanation.natural && !unsure && explanation.usage !== 'transcription' ? (
+        <View style={styles.group}>
+          <Heading text="In conversation" colors={colors} />
+          <Pairs pairs={[explanation.natural]} {...drawn} />
+        </View>
+      ) : null}
+      {explanation.bridge && !unsure && explanation.usage !== 'transcription' ? (
+        <View style={styles.group}>
+          <Heading text="From your lessons" colors={colors} />
+          <Paragraphs body={[explanation.bridge]} {...drawn} />
         </View>
       ) : null}
       {compare.length > 0 ? (
@@ -211,9 +231,23 @@ export function Explanation({ explanation, followUps, particles, asking, busy, p
           <Paragraphs body={[remember]} {...drawn} />
         </View>
       ) : null}
+      {help.practice ? (
+        <TryIt
+          key={explanation.key}
+          example={help.practice}
+          colors={colors}
+          fromLesson={!!help.lessonRuby}
+          ruby={(value) => help.lessonRuby ?? text.ruby(value)}
+        />
+      ) : null}
       {followUps.map((f) => (
         <Answer key={idOf(f.kind, f.about)} answer={f} open={open.has(idOf(f.kind, f.about))} onToggle={() => toggle(idOf(f.kind, f.about))} {...drawn} />
       ))}
+      {help.usage ? (
+        <Text style={[styles.heading, { color: explanation.usage === 'transcription' || explanation.usage === 'unusual' ? colors.amberText : colors.textSecondary }]}>
+          {help.usage}
+        </Text>
+      ) : null}
       {empty ? null : (
         <View style={styles.buttons}>
           {BUTTONS.map((kind) => (had(kind) ? null : button(HEADINGS[kind](''), own === kind, () => ask(kind))))}
@@ -236,7 +270,7 @@ export function Explanation({ explanation, followUps, particles, asking, busy, p
           text={[
             'Asked only when you tap. The line, the lines around it, its English, its breakdown and your lesson are sent to the service you chose; a follow-up also sends the explanation and your question.',
             'Kept on this phone, to read offline, and in your backups. The AI may be wrong.',
-            'Each request counts toward your limit.',
+            'Try it yourself uses a saved example or a lesson example. It costs nothing and does not affect reviews. Asking for another example sends a new request.',
           ]}
         />
       </View>

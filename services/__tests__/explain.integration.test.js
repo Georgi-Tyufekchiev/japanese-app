@@ -458,7 +458,7 @@ describeIfBuilt('explanations', () => {
       const before = (await service.prepareEstimate([1])).worstUsd;
       expect(await style().getExplainStyle()).toBe(DEFAULT_STYLE);
       expect(await service.explainLine(line(1), 'Invented')).toBeNull();
-      expect(JSON.stringify(system())).toContain('They help most.');
+      expect(JSON.stringify(system())).toContain(DEFAULT_STYLE.split('\n')[0]);
 
       await style().setExplainStyle(' Say it like a pirate. ' + 'a'.repeat(MAX_STYLE));
       expect((await style().getExplainStyle()).length).toBe(MAX_STYLE);

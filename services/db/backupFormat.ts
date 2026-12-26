@@ -1,7 +1,7 @@
 import { isLeitnerBox, type LeitnerBox, type ReviewMode } from '@/types/kanji';
 import { isDailyGame, isDailyLevel, type DailyResult } from '@/types/daily';
 import type { StoredCardKind } from '@/types/review';
-import type { ExplainPair, FollowKind, FollowUp, LineExplanation } from '@/utils/explain';
+import { readTeachingExtras, type ExplainPair, type FollowKind, type FollowUp, type LineExplanation } from '@/utils/explain';
 import { isPracticeLogKind, type PracticeLogEntry } from '@/types/practice';
 import { isLessonNoteKind, type LessonNote } from '@/utils/lessonNotes';
 import { likedKey, isSavedLineSource, type SavedLine, type LikedLine } from '@/utils/savedLines';
@@ -473,7 +473,7 @@ function parseExplanation(value: unknown): LineExplanation[] {
   const answer = parseAnswer(value);
   if (!answer || typeof answer.item.text !== 'string') return [];
   const { text, compare, remember, unsure } = answer.item;
-  return [{ ...answer.common, text, compare: pairsOf(compare), remember: typeof remember === 'string' ? remember : '', unsure: unsure === true }];
+  return [{ ...answer.common, text, compare: pairsOf(compare), remember: typeof remember === 'string' ? remember : '', unsure: unsure === true, ...readTeachingExtras(answer.item) }];
 }
 
 function parseFollowUp(value: unknown): FollowUp[] {

@@ -6,15 +6,21 @@ The learner: "in a breakdown I don't really understand what this particle is the
 leaked", explanations made ahead "and then go offline", and in Saved lines "for a line I want, so not automatically to do for all".
 
 This changes one older decision: the AI "only translates" (breakdown.md 5, pc-reader.md D6) still holds for the PC's local models and for
-the breakdown itself, which stays code. An explanation is an extra beside it: asked for, marked ✦, never used for grading, drills, the
+the breakdown itself, which stays code. An explanation is an extra beside it: asked for, marked ✦, never used for grading, scheduled reviews, the
 grammar pages or evals.
 
 ## 1. What there is
 
 - **Explain** (`components/explain/LineExplain.tsx`: the breakdown sheet in Reels and the gap game, a saved line's page): a short lesson about that
   one line, by the learner's rule "the app already tells you what the grammar is; the AI should teach you why the speaker chose to say it that
-  way". One or two short paragraphs, then nearly always **Notice the difference** (the line's expression and one alternative) and **Remember** (one
-  sentence): the learner finds those two the most useful.
+  way". The tutor can add an everyday rewrite, a connection to a studied pattern, a short comparison and a reminder when useful.
+- **Usage** helps answer “Could I say this to a friend?” The tutor can identify everyday speech, casual speech, poetic phrasing,
+  unusual wording or a possible transcription error. A missing label means there was insufficient evidence. The tutor sees text only.
+  A suspected transcription error counts as uncertain. The app hides practice, rewrites and lesson connections on uncertain answers.
+  On older answers a recognised contraction can still show its full form locally. Opening an answer never regenerates it.
+- **Try it yourself** offers an English cue. Think of the Japanese, reveal one possible answer with readings, listen and try again.
+  It uses a saved example, then a saved example follow-up, then a course example if exactly one supported construction matches.
+  This works offline and never calls the tutor, records a grade or changes the review queue. **Another example** still asks the provider.
 - **It can be read where it is** (`services/explainText.ts`, `utils/explainText.ts`): every kanji in an answer has its reading over it, from the line's own
   breakdown or the dictionary, never from the AI, so older answers have it too, offline. When the explanation speaks of the line before or
   the next one, that line shows above it, with a person's English if there is one. A long-press copies a text.

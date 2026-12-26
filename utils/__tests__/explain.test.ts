@@ -15,6 +15,7 @@ import {
   MAX_STYLE,
   readExplanations,
   readFollowUp,
+  readTeachingExtras,
 } from '../explain';
 import { GRAMMAR_PATTERNS } from '../grammarPatterns';
 import type { LineBlock } from '../lineBreakdown';
@@ -156,6 +157,37 @@ describe('explain', () => {
     }
   });
 
+  it('asks for grounded usage labels and optional teacher extras', () => {
+    const { system } = explainPrompt(lines, null, null, DEFAULT_STYLE);
+    expect(system).toContain('everyday, casual, poetic, unusual or transcription');
+    expect(system).toContain('Use an empty pair if uncertain or unhelpful');
+    expect(system).toContain('explicitly marked studied in breakdown');
+    expect(system).toContain('not merely a contraction');
+    expect(system).toContain('suspected transcription error');
+    expect(EXPLAIN_SCHEMA.properties.lines.items.required).toContain('usage');
+    expect(EXPLAIN_SCHEMA.properties.lines.items.properties.usage.enum).toEqual(['everyday', 'casual', 'poetic', 'unusual', 'transcription', '']);
+  });
+
+  it('treats a possible transcription error as uncertain even when the provider forgets', () => {
+    expect(readExplanations(answer([entry({ usage: 'transcription' })]), lines).get(0)?.unsure).toBe(true);
+  });
+
+  it('sanitizes optional teaching extras and leaves empty or invalid values absent', () => {
+    expect(readTeachingExtras({
+      usage: 'everyday',
+      natural: pair('星に歌を送る', '送る is an everyday rewrite of 届ける here.'),
+      example: pair('友だちに手紙を送る', 'I send a letter to a friend.'),
+      bridge: 'The に goal you studied in this breakdown.',
+    })).toEqual({
+      usage: 'everyday',
+      natural: pair('星に歌を送る', '送る is an everyday rewrite of 届ける here.'),
+      example: pair('友だちに手紙を送る', 'I send a letter to a friend.'),
+      bridge: 'The に goal you studied in this breakdown.',
+    });
+    expect(readTeachingExtras({ usage: 'unsafe', natural: pair('', ''), example: pair('English only'), bridge: 'www.example.invalid' })).toEqual({});
+    expect(readTeachingExtras(null)).toEqual({});
+  });
+
   it('reads the lesson of each line', () => {
     const read = readExplanations(
       answer([
@@ -170,6 +202,11 @@ describe('explain', () => {
     expect([...read.keys()]).toEqual([0, 1]);
     expect(read.get(0)).toEqual({ body: ['に shows where the song goes.'], compare: [pair('星に'), pair('星へ')], remember: 'に can show a goal.', unsure: false });
     expect(read.get(1)!.unsure).toBe(true);
+    expect(read.get(0)).not.toHaveProperty('usage');
+    const extrasAnswer = answer([entry({ usage: 'casual', natural: pair('星へ', 'This changes the destination nuance.'), example: pair('駅へ行く', 'I go to the station.'), bridge: 'This reuses studied に.' })]);
+    const withExtras = readExplanations(extrasAnswer, [{ ...lines[0], blocks: [block('星に', early.id)] }], early.mnn).get(0)!;
+    expect(withExtras).toMatchObject({ usage: 'casual', natural: pair('星へ', 'This changes the destination nuance.'), example: pair('駅へ行く', 'I go to the station.'), bridge: 'This reuses studied に.' });
+    expect(readExplanations(extrasAnswer, lines, early.mnn).get(0)).not.toHaveProperty('bridge');
   });
 
   it('makes each paragraph plain text, and drops what has a link or runs on', () => {
@@ -215,6 +252,7 @@ describe('explain', () => {
 
   it('asks the chat apps', () => {
     const question = askQuestion(lines[0], 'Invented song');
+    expect(question).toContain('Could I say this to a friend?');
     expect(question).toContain('星に歌を届ける。');
     expect(question).toContain('I send a song to the star.');
     expect(askUrl('openai', question)).toBe(`https://chatgpt.com/?q=${encodeURIComponent(question)}`);

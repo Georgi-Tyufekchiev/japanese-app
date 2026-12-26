@@ -195,7 +195,7 @@ async function ask(lines: readonly ExplainLine[], title: string | null, timeoutM
   const reply = await request({ use, timeoutMs, mostUsd, build: (model, effort) => linesCall(model, effort, lines, title, lesson, style) });
   if (!reply.answered) return reply;
   const { answer, model, usd } = reply;
-  const read = answer.text === null ? new Map<number, never>() : readExplanations(answer.text, lines);
+  const read = answer.text === null ? new Map<number, never>() : readExplanations(answer.text, lines, lesson);
   const createdAt = new Date().toISOString();
   const found = [...read].map(([n, r]): LineExplanation => ({ key: explainKey(lines[n].text, title), text: lines[n].text, ...r, model: model.id, createdAt }));
   return { answered: true, problem: answer.problem ?? (found.length > 0 ? null : 'bad'), found, usd };

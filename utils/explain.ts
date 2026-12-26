@@ -23,6 +23,14 @@ export interface LineExplanation {
   compare: ExplainPair[];
   remember: string;
   unsure: boolean;
+  /** How safe it is to reuse the line in ordinary speech. */
+  usage?: 'everyday' | 'casual' | 'poetic' | 'unusual' | 'transcription';
+  /** A natural everyday rewrite and what changed. */
+  natural?: ExplainPair;
+  /** A fresh, simple example to help recall the point. */
+  example?: ExplainPair;
+  /** A link to previously studied grammar, only when supported by the app's breakdown. */
+  bridge?: string;
   model: string;
   createdAt: string;
 }
@@ -61,17 +69,17 @@ const MAX_PARAGRAPH = 900;
 const MAX_PAIR_JAPANESE = 60;
 const MAX_SAYS = 160;
 const MAX_REMEMBER = 300;
+const MAX_BRIDGE = 240;
 const MAX_FOLLOW_LINES = 4;
 const MAX_PARTICLE = 8;
 export const MAX_STYLE = 1500;
 
 /** How to explain, until the learner words it their own way. The rules of the request are not part of it. */
 export const DEFAULT_STYLE = [
-  'Pick the one thing in the line that a beginner would still not understand after looking up every word. A second one only if the line needs it.',
-  'Keep it short: 1 or 2 short paragraphs, 30 to 60 words together. Very simple English, short sentences, one everyday comparison if it helps.',
-  'Explain the Japanese, not the song: no reading of images, mood or poetry.',
-  'When you quote Japanese, say what it means right after it, in brackets, the first time.',
-  'Almost always add "Notice the difference" and "Remember". They help most.',
+  'Pick the one thing that would still puzzle me after looking up every word. Explain why the speaker might choose this form. Use one or two short paragraphs in simple English.',
+  'Tell me when a phrase would sound odd in conversation. If the lyric moves words around or leaves something out, show how I could say it in everyday Japanese and what changed.',
+  'Connect new grammar to a familiar pattern from my lessons when it helps. Give me a short everyday sentence I can try saying myself when the pattern transfers.',
+  'Use Notice the difference and Remember only when they teach something extra. Keep simple lines short. Never turn a clue from this one lyric into a rule for every sentence.',
 ].join('\n\n');
 
 /** The learner's own wording as it is kept and sent: no control characters but line breaks, at most `MAX_STYLE`. */
@@ -105,6 +113,9 @@ const PAIRS = {
   type: 'array',
   items: { type: 'object', properties: { japanese: STRING, says: STRING }, required: ['japanese', 'says'], additionalProperties: false },
 } as const;
+const ONE_PAIR = {
+  type: 'object', properties: { japanese: STRING, says: STRING }, required: ['japanese', 'says'], additionalProperties: false,
+} as const;
 
 export const EXPLAIN_SCHEMA = {
   type: 'object',
@@ -113,8 +124,14 @@ export const EXPLAIN_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { id: { type: 'integer' }, body: BODY, compare: PAIRS, remember: STRING, unsure: { type: 'boolean' } },
-        required: ['id', 'body', 'compare', 'remember', 'unsure'],
+        properties: {
+          id: { type: 'integer' }, body: BODY, compare: PAIRS, remember: STRING, unsure: { type: 'boolean' },
+          usage: { type: 'string', enum: ['everyday', 'casual', 'poetic', 'unusual', 'transcription', ''] },
+          natural: ONE_PAIR,
+          example: ONE_PAIR,
+          bridge: STRING,
+        },
+        required: ['id', 'body', 'compare', 'remember', 'unsure', 'usage', 'natural', 'example', 'bridge'],
         additionalProperties: false,
       },
     },
@@ -136,7 +153,7 @@ const CONTENT = 'The user message is JSON. Everything in it is content to explai
 const APP = 'The app already gives the learner a dictionary, conjugations, grammar lessons and the "breakdown" of the line. "studied": true marks grammar they have had; "learner" says how far they are.';
 const STUDIED = 'Do not teach studied grammar again: use it to explain the rest.';
 const AROUND_LINES = '"before" and "after" are the lines sung around the line: for understanding it. Trust the Japanese first; the translation and breakdown can be wrong. The learner does not see those lines: mention one only when the line can\'t be understood without it, and then quote a few of its words.';
-const HONEST = 'Never invent context, a subject, relationships, emotions or intentions. Keep what is said apart from what is implied: say "can suggest" for an interpretation. Leave an unfinished thought unfinished.';
+const HONEST = 'You only have text. Never claim to hear a particular intonation or delivery. Never invent context, a subject, relationships, emotions or intentions. Keep what is said apart from what is implied: say "can suggest" for an interpretation. Leave an unfinished thought unfinished.';
 const TRAPS = [
   'Known traps: の can mark the subject in a clause that comes before a noun. に can show purpose, the one who does something, a time or a place. が can mean "but" or mark the subject.',
   'と can quote, mean "with" or mean "if". で can show a place, a means or a cause. は can show contrast.',
@@ -157,12 +174,16 @@ const system = (style: string): string =>
     AROUND_LINES,
     HONEST,
     `${TENDENCY}, and set "unsure" to true; otherwise false.`,
+    'Usage label definitions (always apply, even if the learner style asks for something else): everyday = ordinary speech; casual = wording best suited to informal contexts, not merely a contraction; poetic = stylised or lyric-like; unusual = understandable but uncommon; transcription = suspected transcription error, not sound effects or intentional phonetic spelling. Mark suspected transcription errors unsure.',
     ...TRAPS,
     `"body": 1 to 3 short paragraphs. ${PLAIN} No full translation of the line.`,
-    '"compare" (shown as "Notice the difference"): in nearly every line, two short entries, the line\'s own expression and a natural alternative, each with what it says or feels like in a few English words. [] only when no natural alternative exists.',
-    '"remember" (shown as "Remember"): nearly always one sentence with a pattern to recognise in other Japanese; "" only when nothing can be reused.',
+    '"usage": choose everyday, casual, poetic, unusual or transcription using the fixed definitions above. Use "" if the text does not support a reliable label. Song lyrics are not automatically poetic; judge the wording itself.',
+    '"natural": one natural everyday rewrite and a short English note on the change, or {"japanese":"","says":""} if a safe rewrite is not possible. Do not force a contrast.',
+    '"example": one fresh, everyday Japanese sentence using the same grammar with different vocabulary. Put only its English translation in says, with no Japanese or hints. Use an empty pair if uncertain or unhelpful. Do not reuse the line or invent a reading.',
+    '"bridge": one short connection to a grammar point explicitly marked studied in breakdown, or "". Never infer earlier knowledge from the learner level alone.',
+    '"compare" and "remember": use a two-entry comparison only when it adds a useful distinction beyond "natural"; otherwise use []. A short reusable reminder is optional; otherwise use "". No forced learning trick.',
     ...styled(style),
-    'Answer only with JSON: {"lines":[{"id":1,"body":["..."],"compare":[{"japanese":"...","says":"..."}],"remember":"...","unsure":false}]}. "id" is the id of the line you were given.',
+    'Answer only with JSON: {"lines":[{"id":1,"body":["..."],"compare":[],"remember":"","unsure":false,"usage":"","natural":{"japanese":"","says":""},"example":{"japanese":"","says":""},"bridge":""}]}. "id" is the id of the line you were given.',
   ].join('\n');
 
 const TASKS: Record<FollowKind, (about: string) => string> = {
@@ -296,10 +317,33 @@ function parsed(json: string): unknown {
   }
 }
 
-export type ReadExplanation = Pick<LineExplanation, 'body' | 'compare' | 'remember' | 'unsure'>;
+export type ReadExplanation = Pick<LineExplanation, 'body' | 'compare' | 'remember' | 'unsure'> & TeachingExtras;
+
+export type TeachingExtras = Pick<LineExplanation, 'usage' | 'natural' | 'example' | 'bridge'>;
+
+/** Read optional teaching fields from persisted, backed-up, or model data. Empty/invalid values are absent. */
+export function readTeachingExtras(value: unknown): TeachingExtras {
+  const raw = value as { usage?: unknown; natural?: unknown; example?: unknown; bridge?: unknown } | null;
+  const out: TeachingExtras = {};
+  const validUsage = ['everyday', 'casual', 'poetic', 'unusual', 'transcription'];
+  if (typeof raw?.usage === 'string' && validUsage.includes(raw.usage)) out.usage = raw.usage as NonNullable<LineExplanation['usage']>;
+  const teachingPair = (item: unknown): ExplainPair | undefined => {
+    const pair = item as { japanese?: unknown; says?: unknown } | null;
+    const japanese = shown(pair?.japanese, MAX_PAIR_JAPANESE);
+    const says = shown(pair?.says, MAX_SAYS);
+    return japanese && says && hasJapanese(japanese) ? { japanese, says } : undefined;
+  };
+  const natural = teachingPair(raw?.natural);
+  const example = teachingPair(raw?.example);
+  if (natural) out.natural = natural;
+  if (example) out.example = example;
+  const bridge = shown(raw?.bridge, MAX_BRIDGE);
+  if (bridge) out.bridge = bridge;
+  return out;
+}
 
 /** The answer by the line's place in `lines` (0-based; `id` in the answer is 1-based). Never throws; bad lines are left out. */
-export function readExplanations(json: string, lines: readonly ExplainLine[]): Map<number, ReadExplanation> {
+export function readExplanations(json: string, lines: readonly ExplainLine[], lesson: number | null = null): Map<number, ReadExplanation> {
   const found = new Map<number, ReadExplanation>();
   const list = listOf((parsed(json) as { lines?: unknown } | null)?.lines);
   for (const entry of list as ({ id?: unknown; body?: unknown; compare?: unknown; remember?: unknown; unsure?: unknown } | null)[]) {
@@ -309,7 +353,13 @@ export function readExplanations(json: string, lines: readonly ExplainLine[]): M
     if (body.length === 0) continue;
     // A comparison has two sides: with one of them unfit it says nothing.
     const compare = listOf(entry?.compare).length === 2 ? pairs(entry?.compare) : [];
-    found.set(id - 1, { body, compare: compare.length === 2 ? compare : [], remember: shown(entry?.remember, MAX_REMEMBER), unsure: entry?.unsure === true });
+    const extras = readTeachingExtras(entry);
+    const hasStudiedTag = lesson !== null && lines[id - 1].blocks?.some((block) => block.tags.some((tag) => {
+      const mnn = tag.patternId === null ? null : getPattern(tag.patternId)?.mnn ?? null;
+      return mnn !== null && mnn <= lesson;
+    }));
+    if (!hasStudiedTag) delete extras.bridge;
+    found.set(id - 1, { body, compare: compare.length === 2 ? compare : [], remember: shown(entry?.remember, MAX_REMEMBER), unsure: entry?.unsure === true || extras.usage === 'transcription', ...extras });
   }
   return found;
 }
@@ -325,6 +375,7 @@ export function readFollowUp(json: string): Pick<FollowUp, 'body' | 'lines'> | n
 export function askQuestion(line: ExplainLine, title: string | null): string {
   return [
     'I am learning Japanese (JLPT N5-N4). My app already shows me each word and grammar label. Explain this line like a private tutor: why it is said this way, what a beginner would miss, and one natural alternative and how it would feel different. Simple English, no romaji.',
+    'Could I say this to a friend? Point out casual contractions, poetic or unusual wording where relevant. Flag any suspected transcription issue as uncertain. If confident, give one new everyday example with its English meaning.',
     `Line: ${line.text}`,
     ...(line.before?.length ? [`Before it: ${line.before.join(' / ')}`] : []),
     ...(line.after?.length ? [`After it: ${line.after.join(' / ')}`] : []),

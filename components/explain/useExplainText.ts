@@ -29,8 +29,8 @@ const NOTHING: ReadonlyMap<string, FuriganaSegment[]> = new Map();
 
 /** Furigana for a line's explanation and follow-ups, and the lines around it that it mentions. */
 export function useExplainText(line: string, title: string | null, blocks: readonly LineBlock[], explanation: LineExplanation | null, followUps: readonly FollowUp[]): ExplainText {
-  const said = explanation ? [...explanation.body, explanation.remember] : [];
-  const rest = explanation ? explanation.compare : [];
+  const said = explanation ? [...explanation.body, explanation.remember, explanation.bridge ?? ''] : [];
+  const rest = explanation ? [...explanation.compare, ...[explanation.natural, explanation.example].flatMap((pair) => pair ? [pair] : [])] : [];
   const texts = [...said, ...[...rest, ...followUps.flatMap((f) => f.lines)].flatMap((p) => [p.japanese, p.says]), ...followUps.flatMap((f) => f.body)];
   const wanted = explanation ? JSON.stringify([said, texts]) : null;
   const [read, setRead] = useState<Read | null>(null);

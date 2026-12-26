@@ -328,6 +328,26 @@ describeIfBuilt('saved lines on screen', () => {
       expect(asked()).not.toHaveBeenCalled();
     });
 
+    it('shows usage, a rewrite and a lesson link, and lets me practise the saved example offline', async () => {
+      keep(LINE.text, LINE.sourceTitle, {
+        unsure: false, usage: 'poetic', bridge: 'The subject marker from your lesson.',
+        natural: { japanese: '月が出ている。', says: 'This describes what you see now.' },
+        example: { japanese: '猫が来た。', says: 'A cat came.' },
+      });
+      const screen = await render(<SavedLineScreen />);
+      expect(textOf(screen)).toContain('Poetic phrasing');
+      expect(textOf(screen)).toContain('This describes what you see now.');
+      expect(textOf(screen)).toContain('The subject marker from your lesson.');
+      expect(textOf(screen)).not.toContain('A cat came.');
+      await press(named(screen, 'Try it yourself')[0]);
+      expect(textOf(screen)).toContain('A cat came.');
+      expect(labelled(screen, 'Pronounce answer')).toHaveLength(0);
+      await press(named(screen, 'Reveal answer')[0]);
+      expect(textOf(screen)).toContain('One possible answer');
+      expect(asked()).not.toHaveBeenCalled();
+      expect(explainLine).not.toHaveBeenCalled();
+    });
+
     it('reads the answer’s kanji, shows the line around it speaks of, and copies plain text', async () => {
       const spy = jest.spyOn(explainText, 'lineContext').mockResolvedValue({
         line: [],

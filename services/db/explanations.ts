@@ -1,4 +1,4 @@
-import { explainKey, type FollowKind, type FollowUp, type LineExplanation } from '@/utils/explain';
+import { explainKey, readTeachingExtras, type FollowKind, type FollowUp, type LineExplanation } from '@/utils/explain';
 import { DEFAULT_EFFORTS, DEFAULT_MODELS, EFFORTS, MODELS, type AiModel, type AiUse, type Effort } from '@/utils/explainModels';
 
 import { getDatabase } from './connection';
@@ -81,19 +81,19 @@ interface LineRow {
   created_at: string;
 }
 
-type Kept = Pick<LineExplanation, 'body' | 'compare' | 'remember'>;
+type Kept = Pick<LineExplanation, 'body' | 'compare' | 'remember'> & Partial<Pick<LineExplanation, 'usage' | 'natural' | 'example' | 'bridge'>>;
 
 /**
- * `points` holds `{"v":2,body,compare,remember}`. A row from before is a list of reasons by particle, `[{text, why}]`: each
+ * `points` holds the v2 lesson, including any optional teaching fields. A row from before is a list of reasons by particle, `[{text, why}]`: each
  * reads as a paragraph, so nothing paid for is lost.
  */
 function keptOf(points: string): Kept {
   const value = JSON.parse(points) as Partial<Kept> | { text: string; why: string }[];
   if (Array.isArray(value)) return { body: value.map((p) => `${p.text}: ${p.why}`), compare: [], remember: '' };
-  return { body: value.body ?? [], compare: value.compare ?? [], remember: value.remember ?? '' };
+  return { body: value.body ?? [], compare: value.compare ?? [], remember: value.remember ?? '', ...readTeachingExtras(value) };
 }
 
-const pointsOf = (e: Kept): string => JSON.stringify({ v: 2, body: e.body, compare: e.compare, remember: e.remember });
+const pointsOf = (e: Kept): string => JSON.stringify({ v: 2, body: e.body, compare: e.compare, remember: e.remember, ...readTeachingExtras(e) });
 
 function explanationOf(row: LineRow): LineExplanation | null {
   try {
