@@ -27,6 +27,8 @@ jest.mock('@/services/explain', () => ({
   problemText: () => 'Problem.',
   useExplain: (pick: (state: object) => unknown) => pick({ version: 0, settings: { models: { line: 'gpt-6.2-sol', again: 'claude-opus-5-6', songs: 'gpt-6-luna' } }, keys: {}, busy: new Set() }),
 }));
+jest.mock('@/services/keptAnswers', () => ({ findKept: jest.fn() }));
+jest.mock('@/services/songReviews', () => ({ ...jest.requireActual<object>('@/services/songReviews'), getSongReviewEntries: jest.fn(async () => []) }));
 jest.mock('@/services/sfx', () => ({
   prepareSfx: jest.fn(),
   releaseSfx: jest.fn(),
@@ -83,6 +85,8 @@ const wordStates = jest.requireMock('@/services/db/wordStates') as { getWordKnow
 const practiceLog = jest.requireMock('@/services/db/practiceLog') as { recordSongAnswer: jest.Mock };
 const deviceState = jest.requireMock('@/services/db/deviceState') as Record<string, jest.Mock>;
 const sfx = jest.requireMock('@/services/sfx') as Record<'playHit' | 'playMiss' | 'playClear' | 'playTick', jest.Mock>;
+const kept = jest.requireMock('@/services/keptAnswers') as { findKept: jest.Mock };
+const wordings = jest.requireMock('@/services/songReviews') as { getSongReviewEntries: jest.Mock };
 const injectJavaScript = (globalThis as unknown as { __webViewInject: jest.Mock }).__webViewInject;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -201,6 +205,8 @@ beforeEach(() => {
   songsDb.undoSongWord.mockImplementation(async (receipt: { wordId: number }) => {
     know.set(receipt.wordId, 'new');
   });
+  kept.findKept.mockReset().mockResolvedValue({ exact: null, others: [], covered: false });
+  wordings.getSongReviewEntries.mockReset().mockResolvedValue([]);
   translations.getSongTranslation.mockReset();
   translations.getSongTranslation.mockResolvedValue(null);
   myWords.myWordIdsAmong.mockReset();
@@ -710,6 +716,51 @@ describe('Gap game Like and Pause', () => {
     expect(rightOf(root)).toBe(1);
     await press(root, 'Next line');
     expect(find(root, 'Skip line')).toHaveLength(1);
+  });
+
+  const english = (a: string, b: string, c: string) => translations.getSongTranslation.mockResolvedValue({ source: 'paste', lines: { 0: a, 1: b, 2: c } });
+  async function answeredFirst() {
+    const root = await textRound();
+    await press(root, 'あおぞら');
+    now += 1000;
+    await wait(420);
+    return root;
+  }
+  const openBreakdown = async (root: Root) => {
+    now += 1000;
+    await wait(2500);
+    await press(root, 'Breakdown');
+    await wait(400);
+  };
+
+  it('shows the learner’s wording on the answer card and in the Breakdown sheet', async () => {
+    english('Sky.', 'Light.', 'Cloud.');
+    wordings.getSongReviewEntries.mockResolvedValue([{
+      songId: 1, key: 'k', basis: 'b', i: 0, text: lines[0].text, title: 'Invented · Invented - Night Text', startMs: 10_000, before: [], after: [],
+      original: 'Sky.', english: 'My sky', target: null, review: null,
+      decision: { key: 'k', revision: 'root>1', kind: 'manual', text: 'My sky', basis: 'b', dismissed: null },
+    }]);
+    const root = await answeredFirst();
+    expect(texts(root)).toContain('My sky');
+    expect(texts(root)).not.toContain('Sky.');
+    await openBreakdown(root);
+    expect(texts(root)).toContain('1 of 1');
+    expect(texts(root).filter((t) => t === 'My sky').length).toBeGreaterThan(0);
+    expect(texts(root)).not.toContain('Sky.');
+    expect(texts(root)).toContain('Your wording');
+  });
+
+  it('shows the phrase’s kept answer for a line inside it, with nothing to pay for', async () => {
+    english('Both.', 'Both.', 'Cloud.');
+    const phrase = `${lines[0].text} ${lines[1].text}`;
+    const answer = { key: 'k', text: phrase, body: ['About the phrase.'], compare: [], remember: '', unsure: false, model: 'm', createdAt: '2025-12-24' };
+    kept.findKept.mockImplementation(async (text: string) => (text === phrase ? { exact: answer, others: [], covered: true } : { exact: null, others: [], covered: false }));
+    const root = await answeredFirst();
+    await openBreakdown(root);
+    expect(texts(root)).toContain(phrase);
+    expect(labelled(root, 'About the phrase.').length).toBeGreaterThan(0);
+    expect(find(root, 'Explain')).toHaveLength(0);
+    expect(find(root, '✦ Explain')).toHaveLength(0);
   });
 
   const SEEK = (sec: number) => `window.kp&&window.kp.seek(${sec});true;`;

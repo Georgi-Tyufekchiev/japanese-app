@@ -43,7 +43,7 @@ taught again. A follow-up also sends the explanation and the question.
 
 A new explanation can check a human translation in the same API request. This may use additional tokens. **AI help → Include private wording** is off by default. Enabling it allows the selected provider to compare PC or Apple English and your own edits too. The setting is local. Turning it off prevents future comparisons of that wording. It cannot retract data already sent.
 
-For a line that already has an explanation, a separate review sends the Japanese phrase, context, eligible English and available explanation text after a cost preview. It uses the Prepare songs model and spending limits. A review cannot rewrite the paid explanation. Results may flag incorrect meaning, awkward English or ambiguity. They are stored locally by context and wording. A matching saved suggestion costs nothing to view. Interrupted calls may still be charged. Review the remaining cost before retrying.
+For a line that already has an explanation, a separate review sends the Japanese phrase, context, eligible English and available explanation text after a cost preview. It uses the Prepare songs model and spending limits. A review cannot rewrite the paid explanation. Results may flag incorrect meaning, awkward English or ambiguity. They are stored locally by context and wording. A review with no verdict is kept too and not asked again. English that a review calls incorrect or ambiguous, or that you replaced, is not sent with an explanation request. A matching saved suggestion costs nothing to view. Interrupted calls may still be charged. Review the remaining cost before retrying.
 
 ## 2. The code
 
@@ -69,7 +69,8 @@ new one has come; a follow-up is added and never replaces another.
 
 An explanation is keyed by the song's name and the line as written (`explainKey`: only spacing, width and a last 。 are ignored), because a
 ？ or another song can change the answer. So a repeat in the song and the line saved from it share it; two songs don't. The English is not in
-the key: a translation found later doesn't hide what was paid for. Deleting a song or a saved line keeps it. An answer without a reason is
+the key: a translation found later doesn't hide what was paid for. It can group lines into other phrases, so a lyric without an answer of its own shows the
+ones kept for its lines or for a longer phrase, each under its own lyric, and nothing is asked for lines that have one (`services/keptAnswers.ts`). Deleting a song or a saved line keeps it. An answer without a reason is
 kept (it was paid for) but isn't marked Explained. An answer of the first version (a reason for each particle) reads as paragraphs (`keptOf`).
 
 The lines around a line come from its song in the library (`withContext` for a tap, a saved line and the Ask links; `songWork` for songs). They are

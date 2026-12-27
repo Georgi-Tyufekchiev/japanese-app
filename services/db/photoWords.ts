@@ -19,8 +19,8 @@ import type { Piece } from '@/utils/sentence';
 import { breakDownTexts } from './breakdown';
 import { getDatabase } from './connection';
 import { addMyWordsIn } from './myWords';
-import { addWordsToListIn, createCustomList, toWord } from './queries';
-import { saveLine } from './savedLines';
+import { addWordsToListIn, createCustomListIn, toWord } from './queries';
+import { saveLineIn } from './savedLines';
 import { runInTransactionAsync } from './transaction';
 
 /**
@@ -254,7 +254,7 @@ export async function addPhotoWords(
     if (destination.kind === 'mine') {
       added = await addMyWordsIn(txn, wordIds, now);
     } else {
-      if (destination.kind === 'newList') listId = await createCustomList(destination.name);
+      if (destination.kind === 'newList') listId = await createCustomListIn(txn, destination.name);
       else {
         const list = await txn.getFirstAsync<{ id: number }>('SELECT id FROM custom_lists WHERE id = ?', destination.listId);
         if (!list) throw new Error('This list no longer exists.');
@@ -265,7 +265,8 @@ export async function addPhotoWords(
     let examples = 0;
     for (const { wordId, example } of items) {
       if (!example) continue;
-      await saveLine(
+      await saveLineIn(
+        txn,
         {
           text: example.text,
           translation: example.translation,

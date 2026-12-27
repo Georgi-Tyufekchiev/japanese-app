@@ -3,6 +3,7 @@ import {
   ANSWER_ONLY,
   buildFormChoices,
   buildParticleChoices,
+  isFitSentence,
   CONFUSABLE_GROUPS,
   drillPoints,
   FORM_SHAPES,
@@ -383,5 +384,15 @@ describe('form blanks', () => {
     expect(drillPoints(pieces, 4, 'I go to school.').map((p) => p.kind)).toEqual(['particle', 'form']);
     expect(drillPoints(pieces, 4, null).map((p) => p.kind)).toEqual(['particle']);
     expect(drillPoints(pieces, 3, 'I go to school.')).toEqual([]);
+  });
+});
+
+describe('sentences the drill leaves out', () => {
+  it('drops a whole sentence, or only the blank named', () => {
+    expect(isFitSentence(79951)).toBe(false);
+    expect(isFitSentence(202152, 'で')).toBe(false);
+    expect(isFitSentence(202152)).toBe(true);
+    expect(isFitSentence(202152, 'ね')).toBe(true);
+    expect(isFitSentence(1)).toBe(true);
   });
 });

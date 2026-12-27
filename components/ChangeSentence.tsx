@@ -3,9 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { AudioButton } from '@/components/AudioButton';
 import { FilledButton } from '@/components/FilledButton';
+import { RubyNote } from '@/components/RubyNote';
 import { TextLink } from '@/components/drills/drillPieces';
 import { Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { stripRuby } from '@/utils/ruby';
 import type { Transformation } from '@/utils/transformations';
 
 /** A short, ungraded retrieval exercise using an authored sentence transformation. */
@@ -31,21 +33,21 @@ export function ChangeSentence({ items, onBreakdown, onOpenChange }: { onOpenCha
       {open ? (
         <View style={styles.content}>
           <View style={styles.sentence}>
-            <Text style={[styles.jp, { color: colors.text }]}>{item.source}</Text>
-            <AudioButton text={item.source} label="Listen to the starting sentence" />
+            <RubyNote text={item.source} style={[styles.jp, { color: colors.text }]} />
+            <AudioButton text={stripRuby(item.source)} label="Listen to the starting sentence" />
           </View>
-          <Text style={[TextStyles.body, { color: colors.text }]}>{item.task}</Text>
+          <RubyNote text={item.task} style={[TextStyles.body, { color: colors.text }]} />
           {!revealed ? (
             <FilledButton label="Reveal one possible answer" variant="outline" size="small" onPress={() => setRevealed(true)} />
           ) : (
             <>
               <Text style={[TextStyles.meta, { color: colors.textSecondary }]}>One possible answer</Text>
-              <Text style={[styles.jp, { color: colors.text }]}>{item.answer}</Text>
+              <RubyNote text={item.answer} style={[styles.jp, { color: colors.text }]} />
               <View style={styles.sentence}>
-                <AudioButton text={item.answer} label="Listen to the answer" />
-                <TextLink label="Break it down" onPress={() => onBreakdown(item.answer)} />
+                <AudioButton text={stripRuby(item.answer)} label="Listen to the answer" />
+                <TextLink label="Break it down" onPress={() => onBreakdown(stripRuby(item.answer))} />
               </View>
-              <Text style={[TextStyles.body, { color: colors.textSecondary }]}>{item.why}</Text>
+              <RubyNote text={item.why} style={[TextStyles.body, { color: colors.textSecondary }]} />
               <FilledButton label="Try again" variant="plain" size="small" onPress={() => setRevealed(false)} />
             </>
           )}

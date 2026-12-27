@@ -44,6 +44,53 @@ export function reviewReferences(lrclibId: number, lrc: string, phrases: readonl
   });
 }
 
+/**
+ * Every run of up to three of the song's lines with the key a wording made for it would have: a translation that arrives
+ * or changes groups the lines anew, and an earlier wording is then found here.
+ */
+export function reviewRuns(lrclibId: number, lrc: string, lines: readonly FeedLine[]) {
+  const runs = lines.flatMap((line, from) =>
+    [1, 2, 3].flatMap((n): FeedLine[] => {
+      const parts = lines.slice(from, from + n);
+      return parts.length < n ? [] : [{ ...line, jp: true, until: parts[n - 1].i, text: parts.map((p) => p.text).join(' ') }];
+    }),
+  );
+  return reviewReferences(lrclibId, lrc, runs).map(({ key, line }) => ({ key, i: line.i, until: line.until ?? line.i, text: line.text }));
+}
+
+/**
+ * The `group` this same lyric had under each other grouping of the lines around it. A review is kept by its surroundings,
+ * and a translation elsewhere in the song groups those anew: the lyric and its English unchanged, it is still its review.
+ */
+export function otherGroups(lrclibId: number, lrc: string, lines: readonly FeedLine[], phrase: FeedLine): string[] {
+  const revision = songKey(`lrclib:${lrclibId}`, rawSongLines(lrc).texts);
+  const from = lines.findIndex((l) => l.i === phrase.i);
+  const to = lines.findIndex((l) => l.i === (phrase.until ?? phrase.i));
+  if (from < 0 || to < 0) return [];
+  const own = phrase.text;
+  const join = (a: number, b: number) => lines.slice(a, b + 1).map((l) => l.text).join(' ');
+  /** The ways one side can be cut into phrases, as far as the two lines of context reach. */
+  const sides = (step: 1 | -1): string[][] => {
+    const found = new Map<string, string[]>();
+    const walk = (at: number, taken: string[]) => {
+      const ordered = step < 0 ? [...taken].reverse() : taken;
+      const around = step < 0 ? linesAround([...ordered, own], ordered.length).before : linesAround([own, ...ordered], 0).after;
+      if (around.length >= 2 || taken.length >= 4 || at < 0 || at >= lines.length) {
+        found.set(JSON.stringify(around), around);
+        return;
+      }
+      for (let n = 0; n < 3; n++) {
+        const end = at + step * n;
+        if (end >= 0 && end < lines.length) walk(end + step, [...taken, join(Math.min(at, end), Math.max(at, end))]);
+      }
+    };
+    walk(step < 0 ? from - 1 : to + 1, []);
+    return [...found.values()];
+  };
+  const after = sides(1);
+  return sides(-1).flatMap((before) => after.map((next) => hash('group-v1', revision, own, before, next)));
+}
+
 export function reviewBasis(group: string, source: string | null, english: string | null) {
   return hash('basis-v1', group, source, english);
 }

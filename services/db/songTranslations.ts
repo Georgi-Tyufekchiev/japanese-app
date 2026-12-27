@@ -143,7 +143,7 @@ export async function getSongTranslation(songId: number, { includeStale = false 
 
 export async function deleteSongTranslation(songId: number): Promise<void> {
   await ensureSongTranslationTable();
-  await getDatabase().runAsync('DELETE FROM song_translations WHERE song_id = ?', songId);
+  await runInTransactionAsync(getDatabase(), (txn) => txn.runAsync('DELETE FROM song_translations WHERE song_id = ?', songId));
 }
 
 /** The ids of the songs that have a translation. */

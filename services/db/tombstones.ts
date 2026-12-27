@@ -8,6 +8,12 @@ import type { Database } from './dbTypes';
  */
 export type TombstoneEntity =
   | 'list'
+  /** Not a deletion: what a list was renamed to, keyed tombstoneKey(from, to, createdAt, at) (listRenames.ts). */
+  | 'listRename'
+  /** A list deleted (not renamed away), keyed tombstoneKey(name, at, createdAt): a later list of the name is another one. */
+  | 'listGone'
+  /** Not a deletion: the newest addition of a My word or card, keyed tombstoneKey(entity, key) (syncMerge.ts). */
+  | 'readded'
   | 'listKanji'
   | 'listWord'
   | 'kanjiNote'

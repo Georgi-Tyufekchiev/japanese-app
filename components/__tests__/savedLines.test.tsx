@@ -242,6 +242,15 @@ describeIfBuilt('saved lines on screen', () => {
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: String(songId), line: '1' } });
   });
 
+  it('offers Open in Reels for an exact lyric without English, not a list of lyrics', async () => {
+    const songId = await blueMoon();
+    await loadReelSong(songId);
+    mockKey = (await savedLines.saveLine({ ...LINE, startMs: 19_400, endMs: 23_000, wordId: words[0].id }, at(1))).key;
+    const screen = await render(<SavedLineScreen />);
+    await until(() => withText(buttons(screen), 'Open in Reels')[0], '“Open in Reels”');
+    expect(destinations(screen)).toEqual([]);
+  });
+
   it('drops the way to Reels once the song is out of the library', async () => {
     const songId = await songs.addSong({ lrclibId: 4242, artist: 'Test Band', title: 'Blue Moon Road', durationSec: 200, synced: true, lrc: '[00:01.00]月が出た' });
     await songs.addSong({ lrclibId: 77, artist: 'Other', title: 'Song', durationSec: 200, synced: true, lrc: '[00:01.00]月が出た' });
@@ -314,6 +323,14 @@ describeIfBuilt('saved lines on screen', () => {
     expect(withText(all(screen, (n) => n.type === 'Text'), '✦ Explained')).toHaveLength(1);
     await press(labelled(screen, 'All')[0]);
     expect(rows(screen)).toHaveLength(3);
+  });
+
+  it('marks a line explained as part of a phrase', async () => {
+    await blueMoon();
+    keep('空を見る 月が出た', 'Test Band · Blue Moon Road');
+    await savedLines.saveLine({ ...LINE, wordId: null }, at(1));
+    const screen = await render(<SavedLinesScreen />);
+    await until(() => (rows(screen).includes('月が出た, explained') ? true : undefined), 'the mark');
   });
 
   describe('the explanation on a line’s page', () => {

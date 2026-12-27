@@ -1,5 +1,5 @@
 import { COURSE_PRESETS } from '@/utils/coursePresets';
-import { drillPoints, particleBlanks, particleDistractorCandidates, particleSlot } from '@/utils/grammarDrill';
+import { drillPoints, particleBlanks, particleDistractorCandidates, particleSlot, UNFIT_SENTENCES } from '@/utils/grammarDrill';
 import { usuallyKana } from '@/utils/grammarNotes';
 import { patternsInLine } from '@/utils/grammarPatterns';
 import { pieceKey, type Piece } from '@/utils/sentence';
@@ -108,6 +108,7 @@ const HAS_KANJI = /[\p{Script=Han}々]/u;
  * nothing the drill could blank at any lesson.
  */
 function entryOf(row: SentenceRow, pieces: readonly Piece[], context: PoolContext): GrammarDrillPoolEntry | null {
+  if (UNFIT_SENTENCES.get(row.id) === null) return null;
   const words: number[] = [];
   for (const piece of pieces) {
     if (piece.kind === 'unknown') return null;

@@ -9,6 +9,43 @@ import type { Piece } from '@/utils/sentence';
  * slot) is passed in. The tables are internal and pinned by tests (grammarDrill.test.ts); the app never shows them.
  */
 
+// ── Sentences the drill leaves out ───────────────────────────────────────────
+
+/**
+ * Corpus sentences read and found wanting, by id: null drops the whole sentence; a list names the particle blanks not to
+ * ask in it. Anything a rule can catch is a rule instead.
+ */
+export const UNFIT_SENTENCES: ReadonlyMap<number, readonly string[] | null> = new Map<number, readonly string[] | null>([
+  [79951, null], // 目やに cut into 目 + や + に
+  [1089547, null], // 会いしましょう is not Japanese
+  [85252, null], // a proverb
+  [187856, null], // far above N5
+  [7016618, null], // far above N5
+  [11871060, null], // far above N5
+  [187592, null], // するにも: far above N5
+  [11922043, null], // 耳にする: far above N5
+  [218174, null], // 頭にくる: an idiom
+  [79842, null], // an embedded question
+  [206045, null], // the English is garbled
+  [143886, null], // the English is not what the Japanese says
+  [229316, null], // 結構でした is as right
+  [229460, null], // nothing says the tense
+  [9944505, ['の', 'も']], // 黄色までもある, 黄色にもある
+  [9171527, ['の']], // このメガネ私から
+  [84184, ['の']], // 部屋まで掃除が終わりました
+  [124362, ['の']], // 冬で静かな夜
+  [202152, ['で']], // 後から会いましょう
+  [4569333, ['に']], // クラスで友達いる
+  [10918361, ['から']], // 来年に勤めます
+]);
+
+/** Whether the drill may blank this particle of sentence `id` (`null`: whether it may use the sentence at all). */
+export function isFitSentence(id: number, particle: string | null = null): boolean {
+  const out = UNFIT_SENTENCES.get(id);
+  if (out === undefined) return true;
+  return out !== null && (particle === null || !out.includes(particle));
+}
+
 // ── Fill the particle ────────────────────────────────────────────────────────
 
 /** The patterns whose blanked piece is a particle, with the particle pieces each one blanks (grammar-table texts). */
@@ -48,6 +85,13 @@ export const CONFUSABLE_GROUPS: readonly (readonly string[])[] = [
   ['が', 'で'], // who does it is often where it is done: どこで売っていますか, どこが売っていますか
   ['は', 'に'], // a time or a place as the topic: 冬は / 冬に雪が多い
   ['は', 'で'],
+  ['が', 'から'], // テストが / テストから始まる
+  ['まで', 'も'], // まで is "even" as well
+  ['まで', 'を'],
+  ['まで', 'が'],
+  ['まで', 'で'], // 月曜日で / 月曜日まで大丈夫
+  ['の', 'と', 'や'], // two nouns link either way: 私の兄, 私や兄
+  ['か', 'の'], // の asks too: 毎日飲みますの？
 ];
 
 /** Without English nothing says which way: 駅から歩きます, 駅まで歩きます. */
@@ -56,22 +100,54 @@ const DIRECTIONS: readonly string[] = ['に', 'へ', 'から', 'まで'];
 /** Particles that can stand in each other's slot before some words only, by the dictionary form of the verb or adjective. */
 const CONFUSABLE_BEFORE: readonly { pair: readonly [string, string]; verbs: ReadonlySet<string> }[] = [
   // where it is, and where it happens: 庭に / 庭で咲いている; 5時に / 5時で終わる
-  { pair: ['に', 'で'], verbs: new Set(['咲く', '立つ', '座る', '止まる', '停まる', '泊まる', '泊る', '寝る', '眠る', '集まる', '生まれる', '降る', '倒れる', '並ぶ', '浮かぶ', '書く', '勤める', '終わる', '閉まる', '分かれる', '見つける', '見つかる']) },
+  { pair: ['に', 'で'], verbs: new Set(['する', '願う', '忘れる', '咲く', '立つ', '座る', '止まる', '停まる', '泊まる', '泊る', '寝る', '眠る', '集まる', '生まれる', '降る', '倒れる', '並ぶ', '浮かぶ', '書く', '勤める', '終わる', '閉まる', '分かれる', '見つける', '見つかる']) },
   // near it, from whom, from when: ここに / ここから近い, 友達に / 友達から借りる, 8時に / 8時から始まる
-  { pair: ['に', 'から'], verbs: new Set(['近い', '遠い', '貰う', 'もらう', '頂く', 'いただく', '借りる', '習う', '教わる', '聞く', '届く', '来る', '始まる', '始める', '開く']) },
+  { pair: ['に', 'から'], verbs: new Set(['する', '乗る', '近い', '遠い', '貰う', 'もらう', '頂く', 'いただく', '借りる', '習う', '教わる', '聞く', '届く', '来る', '始まる', '始める', '開く']) },
   // where it is got or seen: どこで / どこから買う
   { pair: ['から', 'で'], verbs: new Set(['買う', '売る', '借りる', '入る', '入れる', '取る', '見る', '見える', '聞く', '始まる', '始める']) },
   // the way gone, and where: 川を / 川で泳ぐ
-  { pair: ['を', 'で'], verbs: new Set(['泳ぐ', '歩く', '走る', '飛ぶ', '散歩', '旅行', '滑る', '遊ぶ']) },
+  { pair: ['を', 'で'], verbs: new Set(['降りる', '下りる', '降る', '泳ぐ', '歩く', '走る', '飛ぶ', '散歩', '旅行', '滑る', '遊ぶ']) },
   { pair: ['を', 'に'], verbs: new Set(['登る', '上る', '触る', '触れる', '向く', '頼る', '頼む']) },
   // who can: 彼に / 彼ができる
   { pair: ['に', 'が'], verbs: new Set(['できる', '出来る', '分かる', '見える', '聞こえる']) },
+  // as far as, and from where: ここから / ここまで遠い
+  { pair: ['から', 'まで'], verbs: new Set(['近い', '遠い']) },
+  // 話が違う, 話と違う
+  { pair: ['が', 'と'], verbs: new Set(['違う']) },
 ];
 
 /** The only distractors of a lesson-notes line (it has no English to narrow it down). */
 export const NOTES_DISTRACTORS: readonly string[] = ['を', 'に', 'で', 'へ', 'が', 'と', 'から', 'まで', 'の'];
 
 const lessonOf = (id: string): number => getPattern(id)?.mnn ?? Infinity;
+
+/** A number or a count (四つ, 二人): も after one is "as many as", a later point. */
+const COUNT = /^[0-9０-９一二三四五六七八九十百千万何数]|つ$/;
+/** Words that と or に only turns into an adverb (いろいろと, お風呂先に入る). */
+const BEFORE_ADVERBIAL: Readonly<Record<string, readonly string[]>> = { 'to-and': ['ゆっくり', 'はっきり', 'しっかり', 'きちんと'], 'ni-target': ['先'] };
+/** Set phrases whose に is no target or place: [noun, verb]. */
+const NI_IDIOMS: readonly (readonly [string, string])[] = [
+  ['頭', '来る'],
+  ['耳', 'する'],
+  ['手', '入る'],
+  ['気', 'なる'],
+  ['気', 'する'],
+  ['気', '入る'],
+];
+
+/** The particle is part of an adverb, a set phrase or a copula, not the point `patternId` names. */
+function isOtherPoint(pieces: readonly Piece[], index: number, patternId: string): boolean {
+  const before = pieces[index - 1];
+  const next = pieces[index + 1];
+  // これが郵便局で、: the て-form of です.
+  if (patternId === 'de-place') return next?.text === '、';
+  if (patternId === 'mo-also') return COUNT.test(before.text);
+  if (patternId !== 'to-and' && patternId !== 'ni-target') return false;
+  if (BEFORE_ADVERBIAL[patternId].includes(before.text)) return true;
+  // な-adjectives: いろいろと, 簡単に.
+  if (before.kind === 'word' && wordGroup(before.match.word.conjugation) === 'na-adjective') return true;
+  return patternId === 'ni-target' && next?.kind === 'word' && NI_IDIOMS.some(([noun, verb]) => before.text === noun && next.match.word.word === verb);
+}
 
 export interface ParticleBlank {
   kind: 'particle';
@@ -127,6 +203,7 @@ export function isParticleBlank(pieces: readonly Piece[], index: number, pattern
   // の of "of" links two nouns: after a verb or an adjective it makes a noun of it (見るのも, 大変なのは), a later lesson.
   if (patternId === 'no-possessive' && !isNominal(before)) return false;
   if (patternId === 'ka-question' && !endsSentence(pieces, index)) return false;
+  if (isOtherPoint(pieces, index, patternId)) return false;
   return findPattern(pattern, pieces).includes(index);
 }
 
@@ -183,12 +260,18 @@ function verbAfter(pieces: readonly Piece[], index: number): Piece | null {
 
 /** The particles that would be as right as `answer` before this verb. */
 export function alsoRightBefore(pieces: readonly Piece[], index: number, answer: string): string[] {
+  // 何で is "why", 何と is "what?!": beside 何の.
+  const after = answer === 'の' && pieces[index - 1]?.text === '何' ? ['で', 'と'] : [];
+  // 角部屋で / に お願いします
+  const asks = (answer === 'で' || answer === 'に') && pieces[index + 1]?.text.startsWith('お願い');
+  if (asks) after.push(answer === 'で' ? 'に' : 'で');
   const verb = verbAfter(pieces, index);
-  if (verb?.kind !== 'word') return [];
+  if (verb?.kind !== 'word') return after;
+  // Before a verb or adjective: お皿は / まで ("even") / から ("starting with") 洗う.
+  if (answer === 'は') after.push('まで', 'から');
   const can = verb.match.steps.some((step) => step.startsWith('Potential'));
-  return CONFUSABLE_BEFORE.filter(({ pair, verbs }) => pair.includes(answer) && (verbs.has(verb.match.word.word) || verbs.has(verb.match.word.reading) || (can && pair.includes('が')))).map(
-    ({ pair }) => (pair[0] === answer ? pair[1] : pair[0]),
-  );
+  const before = CONFUSABLE_BEFORE.filter(({ pair, verbs }) => pair.includes(answer) && (verbs.has(verb.match.word.word) || verbs.has(verb.match.word.reading) || (can && pair.includes('が'))));
+  return [...after, ...before.map(({ pair }) => (pair[0] === answer ? pair[1] : pair[0]))];
 }
 
 /**
@@ -582,6 +665,7 @@ export function formBlank(pieces: readonly Piece[], english: string | null | und
 
 /** What will be done, said or offered: 行く, 行こう. */
 const isPlan = (s: FormShape): boolean => s.tense === 'present' && s.polarity === 'positive' && s.mood !== 'desire';
+const NEGATES = /\bnot\b|n['’]t\b/i;
 const INVITES = /\blet['’]?s\b|\blet us\b|\bshall we\b|\bwhy don['’]t we\b/i;
 
 const PAST_WORDS = new Set(
@@ -604,6 +688,8 @@ export function buildFormChoices(blank: FormBlank, upTo: number, rng: Random, en
   const answerShape = FORM_SHAPES[blank.form];
   // わかりました is "I understand" and 感動した "I admire": the English does not say it is past, so わかります is as right.
   if (answerShape.tense === 'past' && english !== null && !saysPast(english)) return null;
+  // "This coffee is not hot enough" for ぬるいです: the English points to the negative.
+  if (answerShape.polarity === 'positive' && english !== null && NEGATES.test(english)) return null;
   const invites = english !== null && INVITES.test(english);
   const taughtAt = formTaughtAt(blank.form);
   if (taughtAt === null || taughtAt > upTo) return null;

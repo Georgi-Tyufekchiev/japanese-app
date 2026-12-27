@@ -51,7 +51,7 @@ export type NewSavedLine = Omit<SavedLine, 'key' | 'createdAt' | 'updatedAt'>;
  * line is new, so an Undo takes back only a line this save made.
  */
 export async function saveLine(line: NewSavedLine, now: Date = new Date()): Promise<SavedLine & { created: boolean }> {
-  return saveLineIn(getDatabase(), line, now);
+  return runInTransactionAsync(getDatabase(), (txn) => saveLineIn(txn, line, now));
 }
 
 /** `saveLine` inside a transaction the caller runs (a song's Save puts the word, the list and the line in one). */

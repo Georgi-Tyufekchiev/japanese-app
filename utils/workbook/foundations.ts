@@ -60,7 +60,7 @@ export const foundations = [
   group(3, 'questions', '受付[うけつけ]はどこですか。あそこです。', ask)('toilet', 'koko-soko',
     'すみません。トイレは{どこ/だれ/いつ}ですか。\nあちらです。', 'あちら, “over there”, answers どこ, “where”.'),
   group(3, 'conversation', '受付[うけつけ]はどこですか。あそこです。', reply)('stairs', 'koko-soko',
-    'エレベーターはどこですか。\n{あそこ/あれ/あの}です。', 'あそこ is a place. あれ is a thing, and あの needs a noun after it.', { instruction: 'Point to where it is.' }),
+    'エレベーターはどこですか。\n{あそこ/あの/どこ}です。', 'あそこ points to a place over there. あの needs a noun after it, and どこ asks.', { instruction: 'Point to where it is.' }),
   group(3, 'questions', 'これはイタリアの靴[くつ]です。', ask)('origin', 'no-possessive',
     '{どこ/だれ/いくら}のワインですか。\n日本[にほん]のです。', 'どこの asks about the place of origin here.'),
   group(3, 'conversation', 'これはイタリアの靴[くつ]です。', 'Ask where the wine is from. Then buy it.')('wine', 'kore-sore',

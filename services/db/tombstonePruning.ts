@@ -26,10 +26,11 @@ const DAY_MS = 86_400_000;
 export const tombstoneCutoff = (now: Date): string => new Date(now.getTime() - TOMBSTONE_HORIZON_DAYS * DAY_MS).toISOString();
 
 /** SQL over `sync_tombstones t`, bound to the cutoff: the tombstones pruning removes. Keep `isPrunable` the same. */
-const PRUNABLE_SQL = `t.deleted_at < ? AND t.entity NOT IN ('writing', 'wordState', 'pruned')
+const PRUNABLE_SQL = `t.deleted_at < ? AND t.entity NOT IN ('writing', 'wordState', 'pruned', 'listRename', 'readded')
   AND NOT (t.entity = 'myWord' AND EXISTS (SELECT 1 FROM word_list_items i WHERE CAST(i.word_id AS TEXT) = t.key))`;
 
-const KEPT: ReadonlySet<string> = new Set(['writing', 'wordState', 'pruned']);
+// `listRename` and `readded` are no deletions: pruning one would raise the floor of what a merge refuses.
+const KEPT: ReadonlySet<string> = new Set(['writing', 'wordState', 'pruned', 'listRename', 'readded']);
 
 /** Whether pruning removes `t`; `listWords` are the words in a list (as text, the `myWord` key). `PRUNABLE_SQL` in JS. */
 function isPrunable(t: BackupSnapshot['tombstones'][number], cutoff: string, listWords: ReadonlySet<string>): boolean {

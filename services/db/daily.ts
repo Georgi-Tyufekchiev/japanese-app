@@ -1,6 +1,7 @@
 import type { DailyGame, DailyLevel, DailyResult } from '@/types/daily';
 
 import { getDatabase } from './connection';
+import { runInTransactionAsync } from './transaction';
 
 /**
  * Results of the daily games (docs/daily-games.md 7). KanjiApp has no game screens; Onigi Reader writes these and the
@@ -52,19 +53,22 @@ export type NewDailyResult = Pick<DailyResult, 'game' | 'day' | 'level' | 'solve
 export async function saveDailyResult(input: NewDailyResult, now: Date = new Date()): Promise<DailyResult> {
   const at = now.toISOString();
   const db = getDatabase();
-  await db.runAsync(
-    `INSERT INTO daily_results (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT (game, day, level) DO UPDATE SET solved = excluded.solved, score = excluded.score,
-       result = excluded.result, finished_at = excluded.finished_at, updated_at = excluded.updated_at
-     WHERE daily_results.finished_at IS NULL`,
-    input.game,
-    input.day,
-    input.level,
-    input.solved ? 1 : 0,
-    input.score === null ? null : Math.round(input.score),
-    input.result,
-    input.finished ? at : null,
-    at,
+  // Queued, so a sync's transaction can't take it down or write over it.
+  await runInTransactionAsync(db, (txn) =>
+    txn.runAsync(
+      `INSERT INTO daily_results (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (game, day, level) DO UPDATE SET solved = excluded.solved, score = excluded.score,
+         result = excluded.result, finished_at = excluded.finished_at, updated_at = excluded.updated_at
+       WHERE daily_results.finished_at IS NULL`,
+      input.game,
+      input.day,
+      input.level,
+      input.solved ? 1 : 0,
+      input.score === null ? null : Math.round(input.score),
+      input.result,
+      input.finished ? at : null,
+      at,
+    ),
   );
   const row = await db.getFirstAsync<DailyResultRow>(
     `SELECT ${COLUMNS} FROM daily_results WHERE game = ? AND day = ? AND level = ?`,

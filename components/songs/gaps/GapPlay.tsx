@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { useLineKeep } from '@/components/songs/useLineKeep';
 import { useLineLike } from '@/components/songs/useLineLike';
+import { useSongReviewEntries } from '@/components/songs/useSongReviewEntries';
 import type { PlayerState, YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { BreakdownSheet } from '@/components/songs/reels/BreakdownSheet';
 import { copyText } from '@/components/songs/reels/copy';
@@ -23,6 +24,7 @@ import { AlwaysDark } from '@/hooks/useTheme';
 import { recordSongAnswer } from '@/services/db/practiceLog';
 import type { ReelSong } from '@/services/db/songImport';
 import { songListName } from '@/services/db/songs';
+import { explainerEnglish, teacherContext } from '@/services/songReviews';
 import { lineEnd, type GapLevel } from '@/utils/gapGame';
 import {
   answer,
@@ -49,7 +51,9 @@ import {
   type RoundState,
   type RoundStep,
 } from '@/utils/gapRound';
+import { lineBreakdown } from '@/utils/lineBreakdown';
 import type { WordKnowledge } from '@/utils/reelsFeed';
+import { phraseTranslation, songPhrases } from '@/utils/reelsPhrases';
 import { songTitleOnly } from '@/utils/reelsView';
 import type { OffsetMark } from '@/utils/songTiming';
 
@@ -112,6 +116,20 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const routes = useStackRoutes();
   const videoCapable = playsWithVideo(song);
 
+  // The learner's wording shows here as in Reels. It belongs to a phrase: a single line takes it only when the line is the
+  // whole phrase, or already carried the phrase's English. The round itself is built from the source.
+  const phrases = useMemo(() => songPhrases(song.lines, translation ?? undefined), [song.lines, translation]);
+  const reviewAt = useSongReviewEntries(song.songId, translation);
+  const phraseOf = (i: number) => phrases.find((p) => p.i <= i && i <= (p.until ?? p.i));
+  const worded: Record<number, string> = {};
+  for (const phrase of phrases) {
+    const choice = reviewAt(phrase.i, phrase.text)?.decision;
+    if (!choice?.text || choice.kind === 'reset') continue;
+    const held = song.lines.filter((l) => l.i >= phrase.i && l.i <= (phrase.until ?? phrase.i));
+    if (held.every((l) => translation?.[l.i] === translation?.[phrase.i])) for (const l of held) worded[l.i] = choice.text;
+  }
+  const displayed: Readonly<Record<number, string>> | null = Object.keys(worded).length ? { ...translation, ...worded } : translation;
+
   // ---- the round ----
   const [textFallback, setTextFallback] = useState(false);
   const hasVideo = videoCapable && !textFallback;
@@ -161,7 +179,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     if (live.current.paused) goOnAfterHold.current = true;
     else api.current?.run(finishWait);
   };
-  const fx = useGapFx({ song, translation, reduceMotion, later, onGoOn: goOn });
+  const fx = useGapFx({ song, translation: displayed, reduceMotion, later, onGoOn: goOn });
   const video = useRoundVideo({ player, roundNow: roundRef, song, hasVideo, paused, later, onRangeEnd: () => api.current?.run(replayDone), onOffset });
 
   // ---- applying a step of the round ----
@@ -385,6 +403,16 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
   const shown = sheet === 'past' && shownAt >= 0 ? past[shownAt] : -1;
   const shownLine = shown >= 0 ? song.lines[shown] : null;
   const english = shownLine ? (translation?.[shownLine.i] ?? null) : null;
+  const shownEnglish = shownLine ? (displayed?.[shownLine.i] ?? null) : null;
+  const phrase = shownLine ? phraseOf(shownLine.i) : undefined;
+  const entry = phrase ? reviewAt(phrase.i, phrase.text) : undefined;
+  const single = !!phrase && phrase.until === undefined;
+  /** A line of a longer phrase: what is kept and asked about is the phrase, with its own English. */
+  const within = phrase && !single ? (() => {
+    const said = phraseTranslation(phrase, translation ?? undefined);
+    const choice = entry?.decision && entry.decision.kind !== 'reset' ? entry.decision.text : null;
+    return { text: phrase.text, english: said, ...teacherContext(entry), blocks: lineBreakdown(phrase.pieces, said), shown: choice ?? said };
+  })() : undefined;
   const likeTarget = (li: number) => ({ songId: song.songId, text: song.lines[li].text, span: () => video.savedSpan(li) });
   // One heart for the foot and the sheet: the line the sheet shows, else the one being sung.
   const liking = shown >= 0 ? shown : round.cur;
@@ -494,7 +522,7 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
           <GapEnd
             round={round}
             songId={song.songId}
-            translation={translation}
+            translation={displayed}
             knowledge={knowledge}
             refreshKnowledge={refreshKnowledge}
             reduceMotion={reduceMotion}
@@ -570,11 +598,13 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
           }}
           pieces={shownLine.pieces}
           text={shownLine.text}
-          translation={english}
+          entry={single ? entry : undefined}
+          translation={shownEnglish}
           glossFrom={english}
           machine={false}
           credit={null}
-          explainEnglish={english}
+          explainEnglish={explainerEnglish(entry, english)}
+          within={within}
           songName={songListName(song)}
           liked={like.liked}
           onLike={like.toggle}

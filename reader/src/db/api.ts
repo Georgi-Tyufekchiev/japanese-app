@@ -1,8 +1,8 @@
 import { breakDownTexts, type SentenceBreakdown } from '@/services/db/breakdown';
 import { getDatabase } from '@/services/db/connection';
 import { addMyWordsIn } from '@/services/db/myWords';
-import { deleteSavedLine, getMinedLineKeys, getSavedLine, saveLine } from '@/services/db/savedLines';
-import { addWordsToListIn, createCustomList, getCustomLists, getWordsPlaces } from '@/services/db/queries';
+import { deleteSavedLine, getMinedLineKeys, getSavedLine, saveLine, saveLineIn } from '@/services/db/savedLines';
+import { addWordsToListIn, createCustomListIn, getCustomLists, getWordsPlaces } from '@/services/db/queries';
 import { runInTransactionAsync } from '@/services/db/transaction';
 import { getWordKnowledge, setWordKnown, setWordsKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
@@ -79,10 +79,10 @@ export async function runApi(request: ApiCall): Promise<ApiResults[ApiCall['call
       await runInTransactionAsync(getDatabase(), async (txn) => {
         const existing = new Set((await txn.getAllAsync<{ id: number }>('SELECT id FROM custom_lists')).map((l) => l.id));
         const listIds = request.listIds.filter((id) => existing.has(id));
-        if (request.newList) listIds.push(await createCustomList(request.newList));
+        if (request.newList) listIds.push(await createCustomListIn(txn, request.newList));
         if (request.myWords) await addMyWordsIn(txn, wordIds);
         for (const listId of new Set(listIds)) await addWordsToListIn(txn, listId, wordIds);
-        if (line) await saveLine({ ...line, translationBy: line.translationBy ?? null, card: null, wordId: wordIds[0] });
+        if (line) await saveLineIn(txn, { ...line, translationBy: line.translationBy ?? null, card: null, wordId: wordIds[0] });
       });
       return placesOf(wordIds);
     }

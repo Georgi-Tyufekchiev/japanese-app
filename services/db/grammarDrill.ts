@@ -10,7 +10,7 @@ import {
   particleSlot,
   type FormId,
 } from '@/utils/grammarDrill';
-import { buildGrammarDrillSession, type GrammarDrillItem, type GrammarDrillSentence, type GrammarDrillSource } from '@/utils/grammarDrillSession';
+import { buildGrammarDrillSession, GRAMMAR_DRILL_FEW, type GrammarDrillItem, type GrammarDrillSentence, type GrammarDrillSource } from '@/utils/grammarDrillSession';
 import { getPattern, patternsInLine } from '@/utils/grammarPatterns';
 import { lessonListName } from '@/utils/lessonPage';
 import { pieceKey, type Piece } from '@/utils/sentence';
@@ -136,9 +136,10 @@ function offerableParticles(entry: GrammarDrillPoolEntry, lesson: number): strin
 }
 
 /**
- * Which pool sentences to break down: one per pattern first (missed, then lesson N's, then longest ago; from the best
- * source that has it, the richest), then the richest of the rest, lesson words first. Before the breakdown a pool entry's points are
- * guessed: its particle evidence, and its patterns that teach a form.
+ * Which pool sentences to break down: patterns in turn (missed, then lesson N's, then longest ago, the seed deciding
+ * between equals), one sentence each and round again, lesson words first unless they give a pattern too few. Which sentence is the seed's,
+ * the richer more often, so the next round brings others. Before the breakdown a pool entry's points are guessed: its
+ * particle evidence, and its patterns that teach a form.
  */
 function choosePoolSentences(
   candidates: readonly PoolCandidate[],
@@ -148,35 +149,44 @@ function choosePoolSentences(
   rng: Random,
 ): PoolCandidate[] {
   const forms = formPatternsUpTo(lesson);
-  const scored = rng
-    .shuffle(candidates)
+  // A weighted random order: larger keys first, key = u^(1 / weight).
+  const scored = candidates
     .map((c) => {
       const lessons = c.entry.p.map((id) => getPattern(id)?.mnn ?? 0);
       const points = [...new Set([...offerableParticles(c.entry, lesson), ...c.entry.p.filter((id) => forms.has(id))])];
-      return { c, points, score: new Set(c.entry.p).size + (lessons.includes(lesson) ? 1 : 0) };
+      const score = new Set(c.entry.p).size + (lessons.includes(lesson) ? 1 : 0);
+      return { c, points, key: rng.next() ** (1 / (score + 1) ** 2) };
     })
     .filter((s) => s.points.length > 0)
-    .sort((a, b) => b.score - a.score);
-  const patterns = [...new Set(scored.flatMap((s) => s.points))];
+    .sort((a, b) => Number(b.c.source === 'lesson') - Number(a.c.source === 'lesson') || b.key - a.key);
+  const byPattern = new Map<string, (typeof scored)[number][]>();
+  for (const s of scored) {
+    for (const id of s.points) {
+      const list = byPattern.get(id);
+      if (list) list.push(s);
+      else byPattern.set(id, [s]);
+    }
+  }
+  // Too few with the lesson words: the augmentation's take their turn among them.
+  for (const list of byPattern.values()) {
+    if (list.filter((s) => s.c.source === 'lesson').length < GRAMMAR_DRILL_FEW) list.sort((a, b) => b.key - a.key);
+  }
   const missRank = new Map(misses.map((id, i) => [id, i]));
-  patterns.sort(
+  const patterns = rng.shuffle([...byPattern.keys()]).sort(
     (a, b) =>
       (missRank.get(a) ?? Infinity) - (missRank.get(b) ?? Infinity) ||
       Number(getPattern(b)?.mnn === lesson) - Number(getPattern(a)?.mnn === lesson) ||
       (last.get(a) ?? '').localeCompare(last.get(b) ?? ''),
   );
   const picked = new Set<(typeof scored)[number]>();
-  for (const id of patterns) {
-    if (picked.size >= GRAMMAR_DRILL_POOL_PICKS) break;
-    const having = scored.filter((s) => s.points.includes(id));
-    const best = Math.min(...having.map((s) => (s.c.source === 'lesson' ? 1 : 2)));
-    const first = having.find((s) => (s.c.source === 'lesson' ? 1 : 2) === best && !picked.has(s));
-    if (first) picked.add(first);
-  }
-  // Then the richest, lesson words before the augmentation.
-  for (const s of [...scored.filter((x) => x.c.source === 'lesson'), ...scored.filter((x) => x.c.source === 'jlpt')]) {
-    if (picked.size >= GRAMMAR_DRILL_POOL_PICKS) break;
-    picked.add(s);
+  for (let grew = true; grew && picked.size < GRAMMAR_DRILL_POOL_PICKS; ) {
+    grew = false;
+    for (const id of patterns) {
+      const next = byPattern.get(id)?.find((s) => !picked.has(s));
+      if (!next || picked.size >= GRAMMAR_DRILL_POOL_PICKS) continue;
+      picked.add(next);
+      grew = true;
+    }
   }
   return [...picked].map((s) => s.c);
 }

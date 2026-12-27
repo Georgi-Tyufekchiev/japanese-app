@@ -77,7 +77,8 @@ describeIfBuilt('tombstone pruning', () => {
       await queries.saveWordNote(word, '');
       const recent = (await tombstones()).find((t) => t.entity === 'wordNote');
 
-      expect(await pruning.pruneTombstones(NOW)).toBe(3);
+      // The list (two rows: its name and `listGone`), the note and the My word.
+      expect(await pruning.pruneTombstones(NOW)).toBe(4);
       expect(await tombstones()).toEqual([
         { entity: 'myWord', key: String(listed), deleted_at: LONG_AGO },
         { entity: 'pruned', key: pruning.PRUNED_KEY, deleted_at: LONG_AGO },

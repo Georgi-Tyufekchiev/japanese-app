@@ -13,9 +13,9 @@ import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getSavedLines, getSavedLineWords } from '@/services/db';
-import { listExplainedKeys } from '@/services/db/explanations';
 import { savedLineEnglish, type SavedEnglish } from '@/services/db/savedLineEnglish';
 import { useExplain } from '@/services/explain';
+import { explainedAmong } from '@/services/keptAnswers';
 import type { Word } from '@/types/kanji';
 import { explainKey } from '@/utils/explain';
 import {
@@ -81,14 +81,14 @@ export default function SavedLinesScreen() {
     useCallback(() => {
       let active = true;
       // Only the ✦ marks and their filter depend on this, so the list shows without it.
-      listExplainedKeys()
+      explainedAmong(loaded?.lines ?? [])
         .then((keys) => active && setExplained(keys))
         .catch(() => undefined);
       return () => {
         active = false;
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` asks for the keys again
-    }, [version]),
+    }, [version, loaded]),
   );
 
   // With the song's English filled in where a line has none, as far as it has been looked up: shown and searched only.

@@ -3,16 +3,30 @@ import { create } from 'zustand';
 import { preparedSuggestion, type TranslationReview } from '@/utils/translationReview';
 import { saveTranslationDecisions, undoTranslationDecision } from './db/translationDecisions';
 import { getSongReviewData, type SongReviewData } from './songReviewData';
-import { getTranslationReviews } from './reviewCache';
+import { getNoVerdicts, getTranslationReviews } from './reviewCache';
 
 export interface TranslationEntry extends SongReviewData {
   review: TranslationReview | null;
+  /** The review was asked and had no verdict. */
+  noAnswer?: boolean;
 }
-/** Even when there is no review to send, preserve this occurrence's surrounding lyrics. */
+
+/** A learner's choice replaces the source's English, and a review may dispute it: then it is not to be taught from. */
+const replaced = (entry: TranslationEntry) => entry.decision?.kind === 'manual' || entry.decision?.kind === 'accepted';
+const disputed = (entry: TranslationEntry) => entry.review?.verdict === 'incorrect' || entry.review?.verdict === 'ambiguous';
+
+/** `english` as it may go to the explainer: none once rejected, replaced or doubted. */
+export const explainerEnglish = (entry: TranslationEntry | undefined, english: string | null): string | null =>
+  entry && (replaced(entry) || disputed(entry)) ? null : english;
+
+/** The doubted English, to say that a lesson made with it predates the doubt. */
+export const questionedEnglish = (entry: TranslationEntry | undefined): string | null => (entry && disputed(entry) ? entry.english : null);
+/** Even when there is no review to send, preserve this occurrence's surrounding lyrics. Spread after `english`. */
 export function teacherContext(entry?: TranslationEntry) {
   if (!entry) return {};
   const { target, before, after, review, decision } = entry;
-  return { before, after, review: target && !review && !decision?.conflict && decision?.dismissed !== target.basis ? target : undefined };
+  const sent = target && !review && !entry.noAnswer && !decision?.conflict && decision?.dismissed !== target.basis ? target : undefined;
+  return { before, after, review: sent, ...(explainerEnglish(entry, '') === null ? { english: null } : {}) };
 }
 
 export const useReviewVersion = create<number>(() => 0);
@@ -21,9 +35,11 @@ export const refreshReviews = () => useReviewVersion.setState((version) => versi
 export async function getSongReviewEntries(songId: number): Promise<TranslationEntry[]> {
   const data = await getSongReviewData(songId);
   const reviews = await getTranslationReviews(data.flatMap((e) => e.target ? [e.target.fingerprint] : []));
-  return data.map((e) => ({
-    ...e, review: e.target ? reviews.get(e.target.fingerprint) ?? preparedSuggestion(e.target) : null,
-  }));
+  const none = await getNoVerdicts(data.flatMap((e) => e.target ? [e.target.fingerprint] : []));
+  return data.map((e) => {
+    const review = e.target ? reviews.get(e.target.fingerprint) ?? preparedSuggestion(e.target) : null;
+    return { ...e, review, ...(e.target && !review && none.has(e.target.fingerprint) ? { noAnswer: true } : {}) };
+  });
 }
 
 export async function changeTranslation(entries: readonly TranslationEntry[], action: 'manual' | 'accepted' | 'reset' | 'dismiss' | 'undo', text?: string): Promise<void> {
@@ -65,12 +81,12 @@ export function reviewPreview(rows: readonly TranslationEntry[], allowPrivate: b
   const unique = new Map<string, NonNullable<TranslationEntry['target']>>();
   const repeats = new Map<string, number>();
   let protectedCount = 0, missing = 0, cached = 0, skipped = 0;
-  for (const { target, decision, review } of rows) {
+  for (const { target, decision, review, noAnswer } of rows) {
     if (!target) { missing++; continue; }
     repeats.set(target.fingerprint, (repeats.get(target.fingerprint) ?? 0) + 1);
     if (decision?.dismissed === target.basis || decision?.kind === 'manual' || decision?.kind === 'accepted' || decision?.conflict) {
       protectedCount++;
-    } else if (review) cached++;
+    } else if (review || noAnswer) cached++;
     else if (!allowPrivate && target.source !== 'human') skipped++;
     else unique.set(target.fingerprint, target);
   }

@@ -3,7 +3,7 @@ import { cleanArtistName, correctedNames } from '@/utils/songStarter';
 
 import { getDatabase } from './connection';
 import { addMyWordsIn, removeMyWord } from './myWords';
-import { createCustomList, getCustomList, addWordsToListIn, setWordInList } from './queries';
+import { createCustomListIn, getCustomList, addWordsToListIn, setWordInList } from './queries';
 import { deleteSavedLine, getMinedLineKeys, saveLine, saveLineIn } from './savedLines';
 import { ensureExplainTables } from './explanations';
 import { ensureSongHintsTable } from './songHints';
@@ -131,30 +131,37 @@ const toSong = (r: SongRow): Song => ({
 export const songListName = (song: Pick<Song, 'artist' | 'title'>): string =>
   [song.artist.trim(), song.title.trim()].filter(Boolean).join(' · ');
 
+/**
+ * A write that waits its turn: a bare statement run while a sync or a restore is open would go with its rollback.
+ * Never call one of these from inside a transaction: it would wait for itself.
+ */
+const write = (sql: string, ...params: (string | number | null)[]) => runInTransactionAsync(getDatabase(), (txn) => txn.runAsync(sql, ...params));
+
 /** Adds a song and returns its id; a song LRCLIB already gave once is the same song (its id is returned, nothing changes). */
 export async function addSong(song: NewSong, now: Date = new Date()): Promise<number> {
   await ensureSongTables();
-  const db = getDatabase();
-  const existing = await db.getFirstAsync<{ id: number }>('SELECT id FROM songs WHERE lrclib_id = ?', song.lrclibId);
-  if (existing) return existing.id;
-  const { lastInsertRowId } = await db.runAsync(
-    'INSERT INTO songs (lrclib_id, artist, title, duration_sec, synced, lrc, video_id, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    song.lrclibId,
-    cleanArtistName(song.artist),
-    song.title.trim(),
-    song.durationSec ?? 0,
-    song.synced ? 1 : 0,
-    song.lrc,
-    song.videoId ?? null,
-    now.toISOString(),
-  );
-  return lastInsertRowId;
+  return runInTransactionAsync(getDatabase(), async (txn) => {
+    const existing = await txn.getFirstAsync<{ id: number }>('SELECT id FROM songs WHERE lrclib_id = ?', song.lrclibId);
+    if (existing) return existing.id;
+    const { lastInsertRowId } = await txn.runAsync(
+      'INSERT INTO songs (lrclib_id, artist, title, duration_sec, synced, lrc, video_id, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      song.lrclibId,
+      cleanArtistName(song.artist),
+      song.title.trim(),
+      song.durationSec ?? 0,
+      song.synced ? 1 : 0,
+      song.lrc,
+      song.videoId ?? null,
+      now.toISOString(),
+    );
+    return lastInsertRowId;
+  });
 }
 
 /** Gives a song the artist and title the starter list uses (LRCLIB's artist may read "Twice (25)"). */
 export async function setSongNames(id: number, artist: string, title: string): Promise<void> {
   await ensureSongTables();
-  await getDatabase().runAsync('UPDATE songs SET artist = ?, title = ? WHERE id = ?', cleanArtistName(artist), title.trim(), id);
+  await write('UPDATE songs SET artist = ?, title = ? WHERE id = ?', cleanArtistName(artist), title.trim(), id);
 }
 
 /**
@@ -163,16 +170,17 @@ export async function setSongNames(id: number, artist: string, title: string): P
  */
 export async function correctSongNames(names: ReadonlyMap<number, { artist: string; title: string }>): Promise<number> {
   await ensureSongTables();
-  const db = getDatabase();
-  const rows = await db.getAllAsync<{ id: number; lrclib_id: number; artist: string; title: string }>('SELECT id, lrclib_id, artist, title FROM songs');
-  let changed = 0;
-  for (const row of rows) {
-    const next = correctedNames(row, names.get(row.lrclib_id));
-    if (!next) continue;
-    await db.runAsync('UPDATE songs SET artist = ?, title = ? WHERE id = ?', next.artist, next.title, row.id);
-    changed += 1;
-  }
-  return changed;
+  return runInTransactionAsync(getDatabase(), async (txn) => {
+    const rows = await txn.getAllAsync<{ id: number; lrclib_id: number; artist: string; title: string }>('SELECT id, lrclib_id, artist, title FROM songs');
+    let changed = 0;
+    for (const row of rows) {
+      const next = correctedNames(row, names.get(row.lrclib_id));
+      if (!next) continue;
+      await txn.runAsync('UPDATE songs SET artist = ?, title = ? WHERE id = ?', next.artist, next.title, row.id);
+      changed += 1;
+    }
+    return changed;
+  });
 }
 
 /** The songs, newest first. */
@@ -191,41 +199,42 @@ export async function getSong(id: number): Promise<Song | null> {
 /** The video behind the song, or null for no video. Another video has its own cuts, so the marks of the old one go. */
 export async function setSongVideo(id: number, videoId: string | null): Promise<void> {
   await ensureSongTables();
-  await getDatabase().runAsync('UPDATE songs SET offset_marks = CASE WHEN video_id IS ? THEN offset_marks END, video_id = ? WHERE id = ?', videoId, videoId, id);
+  await write('UPDATE songs SET offset_marks = CASE WHEN video_id IS ? THEN offset_marks END, video_id = ? WHERE id = ?', videoId, videoId, id);
 }
 
 /** Songs with the video `from` (null: the song `lrclibId` without one) get `to`; the timing set for the old one goes. */
 export async function replaceSongVideos(changes: readonly { lrclibId: number | null; from: string | null; to: string }[]): Promise<void> {
   await ensureSongTables();
-  const db = getDatabase();
-  for (const { lrclibId, from, to } of changes) {
-    if (from) await db.runAsync('UPDATE songs SET video_id = ?, offset_ms = NULL, offset_marks = NULL WHERE video_id = ?', to, from);
-    else if (lrclibId !== null) await db.runAsync('UPDATE songs SET video_id = ? WHERE lrclib_id = ? AND video_id IS NULL', to, lrclibId);
-  }
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    for (const { lrclibId, from, to } of changes) {
+      if (from) await txn.runAsync('UPDATE songs SET video_id = ?, offset_ms = NULL, offset_marks = NULL WHERE video_id = ?', to, from);
+      else if (lrclibId !== null) await txn.runAsync('UPDATE songs SET video_id = ? WHERE lrclib_id = ? AND video_id IS NULL', to, lrclibId);
+    }
+  });
 }
 
 /** How far the lyrics are shifted against the video (the Timing button), in milliseconds; null puts it back to unset. */
 export async function setSongOffset(id: number, offsetMs: number | null): Promise<void> {
   await ensureSongTables();
-  await getDatabase().runAsync('UPDATE songs SET offset_ms = ? WHERE id = ?', offsetMs === null ? null : Math.round(offsetMs), id);
+  await write('UPDATE songs SET offset_ms = ? WHERE id = ?', offsetMs === null ? null : Math.round(offsetMs), id);
 }
 
 /** From which lines on the lyrics are shifted otherwise ("From this line" in Timing). */
 export async function setSongOffsetMarks(id: number, marks: readonly OffsetMark[]): Promise<void> {
   await ensureSongTables();
-  await getDatabase().runAsync('UPDATE songs SET offset_marks = ? WHERE id = ?', marks.length > 0 ? JSON.stringify(marks) : null, id);
+  await write('UPDATE songs SET offset_marks = ? WHERE id = ?', marks.length > 0 ? JSON.stringify(marks) : null, id);
 }
 
 /** Lyrics that were not timed get their times; the lines are made again from them. */
 export async function setSongTimed(id: number, lrc: string): Promise<void> {
   await ensureSongTables();
-  await getDatabase().runAsync('UPDATE songs SET lrc = ?, synced = 1, lines_json = NULL WHERE id = ?', lrc, id);
+  await write('UPDATE songs SET lrc = ?, synced = 1, lines_json = NULL WHERE id = ?', lrc, id);
 }
 
 /** The broken-down lines, with the dictionary version they were made with (redone when `dict.db` changes). */
 export async function setSongLines(id: number, linesJson: string, dictVersion: string): Promise<void> {
   await ensureSongTables();
-  await getDatabase().runAsync('UPDATE songs SET lines_json = ?, dict_version = ? WHERE id = ?', linesJson, dictVersion, id);
+  await write('UPDATE songs SET lines_json = ?, dict_version = ? WHERE id = ?', linesJson, dictVersion, id);
 }
 
 /**
@@ -279,7 +288,7 @@ export async function getGroupSeen(): Promise<Map<string, number>> {
 /** The result of the latest quiz (or Remember test) on a word, at `now` (ms). */
 export async function recordWordQuiz(wordId: number, right: boolean, now: number): Promise<void> {
   await ensureSongTables();
-  await getDatabase().runAsync(
+  await write(
     'INSERT INTO reel_word_quiz (word_id, result, at) VALUES (?, ?, ?) ON CONFLICT (word_id) DO UPDATE SET result = excluded.result, at = excluded.at',
     wordId,
     right ? 'right' : 'wrong',
@@ -297,7 +306,7 @@ export async function getWordQuiz(): Promise<Map<number, { result: 'right' | 'wr
 /** The last group keys shown in the session that ended (oldest first), for the next session's start. */
 export async function setRecentKeys(keys: readonly string[]): Promise<void> {
   await ensureSongTables();
-  await getDatabase().runAsync(
+  await write(
     'INSERT INTO reel_recent (id, keys_json) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET keys_json = excluded.keys_json',
     JSON.stringify(keys.slice(-20)),
   );
@@ -348,8 +357,7 @@ export async function getBests(songIds?: readonly number[]): Promise<Map<number,
 export async function recordBest(songId: number, level: GapLevel, percent: number, now: Date = new Date()): Promise<boolean> {
   await ensureSongTables();
   if (!(percent > 0)) return false;
-  const db = getDatabase();
-  const { changes } = await db.runAsync(
+  const { changes } = await write(
     `INSERT INTO song_best (song_id, level, mode, score, rank, at) VALUES (?, ?, ?, ?, '', ?)
      ON CONFLICT (song_id, level, mode) DO UPDATE SET score = excluded.score, at = excluded.at
      WHERE excluded.score > song_best.score`,
@@ -381,14 +389,13 @@ export async function getMeets(wordIds: readonly number[]): Promise<Map<number, 
 /** One more meeting with the word, to at most `MAX_MEETS`. Returns the new count. */
 export async function bumpMeet(wordId: number): Promise<number> {
   await ensureSongTables();
-  const db = getDatabase();
-  await db.runAsync(
+  await write(
     `INSERT INTO song_meets (word_id, n) VALUES (?, 1)
      ON CONFLICT (word_id) DO UPDATE SET n = MIN(?, n + 1)`,
     wordId,
     MAX_MEETS,
   );
-  const row = await db.getFirstAsync<{ n: number }>('SELECT n FROM song_meets WHERE word_id = ?', wordId);
+  const row = await getDatabase().getFirstAsync<{ n: number }>('SELECT n FROM song_meets WHERE word_id = ?', wordId);
   return row?.n ?? 1;
 }
 
@@ -436,7 +443,7 @@ export async function saveSongWord(save: SongWordSave, now: Date = new Date()): 
     if (listId === null && to !== 'mine') {
       listId = song.listId !== null && (await getCustomList(song.listId)) ? song.listId : null;
       if (listId === null) {
-        listId = await createCustomList(songListName(song));
+        listId = await createCustomListIn(txn, songListName(song));
         await txn.runAsync('UPDATE songs SET list_id = ? WHERE id = ?', listId, song.id);
       }
     }

@@ -547,14 +547,22 @@ export async function setLeitnerStatus(kanjiId: number, status: LeitnerStatus): 
     return;
   }
   const scheduling = await writingScheduling();
-  const now = new Date();
-  await runInTransactionAsync(db, async (txn) => {
-    const { memory } = await readProgress(txn, kanjiId);
-    const next = memoryForBox(status, now, memory, scheduling);
-    await saveProgress(txn, kanjiId, next, now.toISOString());
-    await txn.runAsync('UPDATE writing_progress SET manual_memory = ? WHERE kanji_id = ?', JSON.stringify(next.memory), kanjiId);
-  });
+  await runInTransactionAsync(db, (txn) => putInBox(txn, kanjiId, status, scheduling));
 }
+
+async function putInBox(txn: Txn, kanjiId: number, box: LeitnerBox, scheduling: SchedulerOptions): Promise<void> {
+  const now = new Date();
+  const { memory } = await readProgress(txn, kanjiId);
+  const next = memoryForBox(box, now, memory, scheduling);
+  await saveProgress(txn, kanjiId, next, now.toISOString());
+  await txn.runAsync('UPDATE writing_progress SET manual_memory = ? WHERE kanji_id = ?', JSON.stringify(next.memory), kanjiId);
+}
+
+/**
+ * `setLeitnerStatus` to a box (of a kanji that exists) inside a transaction the caller runs. Get `scheduling`
+ * (`writingScheduling`) before it.
+ */
+export const setLeitnerBoxIn = putInBox;
 
 export async function updateLeitnerBox(kanjiId: number, box: number): Promise<void> {
   if (!isLeitnerBox(box)) throw new RangeError(`Invalid Leitner box: ${box}`);
@@ -667,7 +675,9 @@ function replayWriting(
   if (!last) return null;
   // A box changed by hand after the last review, from before manual_memory was kept: it stays.
   if (!row.manual_memory && row.updated_at > last.reviewed_at && row.stability !== null) return null;
-  if ((start?.reps ?? 0) + reviews.length < (row.reps ?? 0)) return null;
+  // Not after a Back to New: the row's count may still hold reviews from before it (the other device reviewed the kanji
+  // before it heard), and every review since is in the log.
+  if (!(resetAt && !start) && (start?.reps ?? 0) + reviews.length < (row.reps ?? 0)) return null;
   const options = { ...scheduling, seed: writingSeed(row.kanji_id) };
   let next: ScheduledWriting | null = null;
   for (const review of reviews) {

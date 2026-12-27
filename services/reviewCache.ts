@@ -4,12 +4,15 @@ import type { TranslationReview } from '@/utils/translationReview';
 const CONSENT_KEY = 'translation-review-consent-v1';
 const cacheKey = (fp: string) => 'review-v1:' + fp;
 const uncertainKey = (fp: string) => 'review-uncertain-v1:' + fp;
+const noneKey = (fp: string) => 'review-none-v1:' + fp;
 export async function getReviewConsent(): Promise<boolean> {
   return (await db.getAiState(CONSENT_KEY)) === 'true';
 }
 export async function setReviewConsent(value: boolean): Promise<void> {
   await db.setAiState(CONSENT_KEY, value ? 'true' : 'false');
 }
+
+export const hasReviewAnswers = (): Promise<boolean> => db.hasReviewRows();
 
 export async function getTranslationReviews(fingerprints: readonly string[]): Promise<Map<string, TranslationReview>> {
   const found = new Map<string, TranslationReview>();
@@ -39,4 +42,15 @@ export async function getUncertainReviews(fingerprints: readonly string[]): Prom
 
 export async function markUncertainReviews(fingerprints: readonly string[]): Promise<void> {
   await db.saveReviewRows(fingerprints.map((fp) => [uncertainKey(fp), fp]));
+}
+
+/** Asked, answered with no verdict: not asked again until the lyric or the English (the fingerprint) changes. */
+export async function getNoVerdicts(fingerprints: readonly string[]): Promise<Set<string>> {
+  const wanted = new Set(fingerprints);
+  return new Set((await db.getReviewRows([...wanted].map(noneKey))).filter((value) => wanted.has(value)));
+}
+
+export async function storeNoVerdicts(fingerprints: readonly string[]): Promise<void> {
+  await db.saveReviewRows(fingerprints.map((fp) => [noneKey(fp), fp]));
+  await db.saveReviewRows(fingerprints.map((fp) => [uncertainKey(fp), '']));
 }

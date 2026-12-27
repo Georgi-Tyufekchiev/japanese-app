@@ -3,6 +3,7 @@ import { getPattern, GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import { chooseSlot, gradeExercise, prepareExercise, skills, targetedWorkbookRound, workbookRound, type Skill } from '@/utils/grammarWorkbook';
 import { parseRubyText, stripRuby } from '@/utils/ruby';
 import { workbook } from '@/utils/workbook';
+import { practice } from '@/utils/workbook/practice';
 
 const get = (id: string) => prepareExercise(workbook.find((q) => q.key === 'w:' + id)!, createRandom(123));
 
@@ -57,6 +58,22 @@ describe('lesson workbook', () => {
       const own = workbook.filter((e) => e.patternId === id);
       expect([id, own.length >= 3, ['sou-desu-ka', 'ne-yo'].includes(id) || new Set(own.map((e) => e.skill)).size >= 2]).toEqual([id, true, true]);
     }
+  });
+
+  it('has at least six exercises for every pattern, and no practice sentence twice', () => {
+    const short = GRAMMAR_PATTERNS.filter((p) => p.mnn !== null && p.mnn <= 12)
+      .map((p) => [p.id, workbook.filter((e) => e.patternId === p.id).length] as const)
+      .filter(([, count]) => count < 6);
+    expect(short).toEqual([]);
+    // Compared as the learner reads them, filled in: two markups of one sentence count as one.
+    const filled = workbook.map((exercise) => {
+      const item = prepareExercise(exercise, createRandom(1));
+      return stripRuby(gradeExercise(item, item.slots.map((s) => s.accepted[0])).lines.join('\n'));
+    });
+    // A few of the source pages' sentences are asked two ways (hours / noon); a practice item never repeats any sentence.
+    const added = new Set(practice.map((e) => e.key));
+    expect(workbook.filter((e, i) => added.has(e.key) && filled.filter((text) => text === filled[i]).length > 1)
+      .map((e) => e.key)).toEqual([]);
   });
 
   it('keeps accepted variants intact, even when correcting a different gap', () => {

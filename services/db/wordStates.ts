@@ -75,7 +75,8 @@ const UPSERT_SQL = `INSERT INTO word_states (word_id, state, updated_at) VALUES 
  * knowledge afterwards.
  */
 export async function setWordKnown(wordId: number, known: boolean, now: Date = new Date()): Promise<WordKnowledge> {
-  await getDatabase().runAsync(UPSERT_SQL, wordId, known ? 'known' : 'unknown', now.toISOString());
+  // Queued, so an open sync or restore can't take it down with its rollback.
+  await runInTransactionAsync(getDatabase(), (db) => db.runAsync(UPSERT_SQL, wordId, known ? 'known' : 'unknown', now.toISOString()));
   return (await getWordKnowledge([wordId])).get(wordId) ?? 'new';
 }
 

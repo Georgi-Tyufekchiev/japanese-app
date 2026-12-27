@@ -40,6 +40,20 @@ const AMBIGUOUS = [
   ['友達に本を借りました。', 'に', ['から']],
   ['庭に花が咲いています。', 'に', ['で']],
   ['冬は雪が多い。', 'は', ['に', 'で']],
+  // Survey of every question (27 Dec 2026).
+  ['お皿は洗うから。', 'は', ['から', 'まで']],
+  ['いつも朝一にこれをします。', 'に', ['で', 'から']],
+  ['角部屋でお願いします。', 'で', ['に']],
+  ['私の兄は忙しくありませんよ。', 'の', ['と', 'や']],
+  ['月曜日で大丈夫？', 'で', ['まで']],
+  ['何の病気ですか。', 'の', ['で', 'と']],
+  ['次の駅で降ります。', 'で', ['を']],
+  ['次の駅を降ります。', 'を', ['で']],
+  ['話が違うじゃないか。', 'が', ['と']],
+  ['毎日お酒を飲みますか。', 'か', ['の']],
+  ['来週からテストが始まる。', 'が', ['から']],
+  ['友達の自転車のうしろに乗りました。', 'に', ['から']],
+  ['きのう教室にハンカチを忘れました。', 'に', ['で']],
 ];
 
 /** [sentence, the piece, the pattern it is not]: the same letters, another point. */
@@ -47,6 +61,13 @@ const NOT_THIS_POINT = [
   ['風邪を引かないでね。', 'で', 'de-place'],
   ['映画を見に行きます。', 'に', 'ni-target'],
   ['日本で一番高い山はどれですか。', 'で', 'de-place'],
+  ['いろいろとありがとうございました。', 'と', 'to-and'],
+  ['おじいさんはとてもゆっくりと話す。', 'と', 'to-and'],
+  ['今週、テストが四つもありました。', 'も', 'mo-also'],
+  ['これは頭にくる。', 'に', 'ni-target'],
+  ['どこで手に入りますか。', 'に', 'ni-target'],
+  ['お風呂先に入るね。', 'に', 'ni-target'],
+  ['これが郵便局で、あれが銀行です。', 'で', 'de-place'],
 ];
 /** What must still be asked, right beside it. */
 const STILL_THIS_POINT = [
@@ -133,6 +154,13 @@ describeIfBuilt('grammar drill rules on real breakdowns', () => {
       expect(result).not.toBeNull();
       for (const form of never) expect(result.choices).not.toContain(form);
     }
+  });
+
+  it('asks no affirmative form when the English negates', async () => {
+    const [made] = await breakDownCorpus([{ id: 900000998, japanese: 'このコーヒーはぬるいです。' }], { kanjiBoxes: false });
+    const ask = (english) => drill.buildFormChoices(drill.formBlank(made.pieces, english), 50, createRandom(1), english);
+    expect(ask('This coffee is not hot enough.')).toBeNull();
+    expect(ask('This coffee is lukewarm.')).not.toBeNull();
   });
 
   it('asks a past form only when the English says it is over', async () => {

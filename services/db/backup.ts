@@ -11,7 +11,7 @@ import { insertRowsInBulk } from './bulkInsert';
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
 import { DictionaryRefs } from './dictionaryRefs';
-import { setLastBackupAt } from './deviceState';
+import { setLastBackupAtIn } from './deviceState';
 import { addPaidAnswersIn, allPaidAnswers } from './explanations';
 import { addLikedLinesIn, getLikedLines } from './likedLines';
 import { addSongClipsIn, allSongClips } from './songClips';
@@ -550,7 +550,7 @@ export async function importUserDataSnapshot(
       await rebuildFlashcardMemoryIn(txn);
       await rebuildWritingMemoryIn(txn);
       await replayFlashcardsIn(txn, 'all');
-      await setLastBackupAt(snapshot.exportedAt);
+      await setLastBackupAtIn(txn, snapshot.exportedAt);
     }
     await afterReplace?.(txn);
   });

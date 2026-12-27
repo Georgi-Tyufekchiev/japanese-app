@@ -5,6 +5,7 @@ import { MAX_ASKED, type SongAsk, type SongReason } from '@/utils/songWire';
 
 import { getDatabase } from './connection';
 import { getSongTranslation } from './songTranslations';
+import { runInTransactionAsync } from './transaction';
 
 /**
  * The songs whose English the learner asked the PC for (docs/songs.md 18): one row per song, made on demand like `song_hints`.
@@ -32,6 +33,9 @@ export interface SongRequest extends SongAsk {
 
 export type AskResult = 'ok' | 'no-song' | 'no-lyrics' | 'full';
 
+/** A write that waits its turn, so an open transaction's rollback can't take it. Never from inside a transaction. */
+const write = (sql: string, ...params: (string | number | null)[]) => runInTransactionAsync(getDatabase(), (txn) => txn.runAsync(sql, ...params));
+
 /** What would be asked for the song. Undefined: no such song; null: no lyrics. */
 async function askOf(songId: number): Promise<SongAsk | null | undefined> {
   const song = await getDatabase().getFirstAsync<{ lrclib_id: number; lrc: string | null }>('SELECT lrclib_id, lrc FROM songs WHERE id = ?', songId);
@@ -56,7 +60,7 @@ export async function askSong(songId: number, now: Date = new Date()): Promise<A
   if (!ask) return ask === null ? 'no-lyrics' : 'no-song';
   const open = (await listSongRequests()).filter((r) => !r.problem && r.songId !== songId);
   if (open.length >= MAX_ASKED) return 'full';
-  await getDatabase().runAsync(
+  await write(
     `INSERT INTO song_requests (song_id, source, song_key, asked_at, problem) VALUES (?, ?, ?, ?, NULL)
      ON CONFLICT (song_id) DO UPDATE SET source = excluded.source, song_key = excluded.song_key, problem = NULL,
        asked_at = CASE WHEN problem IS NULL THEN asked_at ELSE excluded.asked_at END`,
@@ -70,13 +74,13 @@ export async function askSong(songId: number, now: Date = new Date()): Promise<A
 
 export async function deleteSongRequest(songId: number): Promise<void> {
   await ensureSongRequestsTable();
-  await getDatabase().runAsync('DELETE FROM song_requests WHERE song_id = ?', songId);
+  await write('DELETE FROM song_requests WHERE song_id = ?', songId);
 }
 
 /** Ends an open request with why. False when nothing open asked for that. */
 export async function failSongRequest(source: string, song: string, reason: SongReason): Promise<boolean> {
   await ensureSongRequestsTable();
-  const { changes } = await getDatabase().runAsync('UPDATE song_requests SET problem = ? WHERE source = ? AND song_key = ? AND problem IS NULL', reason, source, song);
+  const { changes } = await write('UPDATE song_requests SET problem = ? WHERE source = ? AND song_key = ? AND problem IS NULL', reason, source, song);
   return changes > 0;
 }
 

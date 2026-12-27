@@ -21,7 +21,8 @@ export function TranslationReviewPanel({ entry, dark = false }: { entry: Transla
   const { target, decision, review } = entry;
   const changed = decision && decision.kind !== 'reset';
   const dismissed = !!target && decision?.dismissed === target.basis;
-  const status = decision?.conflict ? 'Compare saved edits' : changed ? decision.kind === 'manual' ? 'Your wording' : 'Corrected'
+  const earlier = entry.earlier ?? [];
+  const status = !decision && earlier.length ? 'Earlier wording' : decision?.conflict ? 'Compare saved edits' : changed ? decision.kind === 'manual' ? 'Your wording' : 'Corrected'
     : dismissed ? 'Teacher’s reading' : review?.verdict === 'incorrect' ? 'Compare wording' : review?.verdict === 'awkward'
       ? 'More natural wording' : review?.verdict === 'ambiguous' ? 'Another reading' : entry.english ? 'Translation options' : 'Add English';
 
@@ -67,7 +68,8 @@ export function TranslationReviewPanel({ entry, dark = false }: { entry: Transla
     Alert.alert(estimate.retryUnknown ? 'Previous request may have been billed. Retry?' : 'Check this translation?', `Send the lyric, nearby lines, English and available explanation to your AI service for up to ${usdUp(estimate.usd)}?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: estimate.retryUnknown ? 'Approve retry' : 'Review', onPress: () => void run(async () => {
-        await requestReviews([target], estimate.usd, { retryUnknown: estimate.retryUnknown });
+        const done = await requestReviews([target], estimate.usd, { retryUnknown: estimate.retryUnknown });
+        if (done?.noAnswer) setMessage('The teacher had no verdict.');
         refreshReviews();
       }) },
     ]);
@@ -99,7 +101,7 @@ export function TranslationReviewPanel({ entry, dark = false }: { entry: Transla
           ) : null}
           <View style={styles.actions}>
             {link(expanded ? 'Hide details' : status, () => {
-              if (!entry.english && !decision) edit('');
+              if (!entry.english && !decision && !earlier.length) edit('');
               else setExpanded(!expanded);
             })}
             {entry.english ? link('Edit', () => edit(entry.english ?? '')) : null}
@@ -122,6 +124,13 @@ export function TranslationReviewPanel({ entry, dark = false }: { entry: Transla
                   {link('Use current source', () => save('reset'))}
                 </>
               ) : null}
+              {earlier.map((old) => (
+                <View key={`${old.i} ${old.text}`}>
+                  <Text style={note}>Yours for {old.text}</Text>
+                  <Text selectable style={body}>{old.wording}</Text>
+                  {link('Edit this wording', () => edit(old.wording))}
+                </View>
+              ))}
               {decision?.alternatives?.map((wording, i) => (
                 <View key={i}>
                   <Text selectable style={body}>{wording}</Text>
@@ -143,6 +152,8 @@ export function TranslationReviewPanel({ entry, dark = false }: { entry: Transla
                     {!dismissed && review.verdict !== 'accurate' ? link('Keep current', () => save('dismiss')) : null}
                   </View>
                 </>
+              ) : entry.noAnswer ? (
+                <Text style={note}>No verdict for this wording</Text>
               ) : target ? link('Check this translation', ask) : null}
             </View>
           ) : null}

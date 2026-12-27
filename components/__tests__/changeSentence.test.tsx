@@ -58,3 +58,15 @@ it('advances to the next item and renders nothing for missing examples', async (
   await act(async () => root.render(<ChangeSentence items={[]} onBreakdown={jest.fn()} />));
   expect(screen()).toBe('');
 });
+
+it('draws readings, and speaks and breaks down the sentence without the brackets', async () => {
+  const ruby: Transformation[] = [{ source: '水[みず]を飲[の]みます。', task: 'Say it in the past.', answer: '水[みず]を飲[の]みました。', why: 'ました makes the action polite past.' }];
+  await act(async () => root.render(<ChangeSentence items={ruby} onBreakdown={onBreakdown} />));
+  await press('Change the sentence');
+  await press('Reveal one possible answer');
+  expect(screen()).not.toContain('[');
+  expect(screen()).toContain('みず');
+  expect(screen()).toContain('水を飲みました。');
+  await press('Break it down');
+  expect(onBreakdown).toHaveBeenCalledWith('水を飲みました。');
+});
