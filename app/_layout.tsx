@@ -45,6 +45,7 @@ const OVER_PAGES = [
   ['reference/index', 'Reference'],
   ['reference/[key]', ''],
   ['lesson/[n]', 'Lesson'],
+  ['mistakes', 'Mistake notebook'],
   ['lists/index', 'Lists'],
   ['lists/[id]', ''],
   ['my-words', 'My words'],

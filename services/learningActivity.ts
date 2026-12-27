@@ -7,6 +7,7 @@ const screens: ReadonlyMap<string, string> = new Map([
   ['/lessons', 'lessons'],
   ['/lessons/[n]', 'lessons'],
   ['/lessons/mistakes', 'notebook'],
+  ['/over/mistakes', 'notebook'],
   ['/lessons/grammar/[id]', 'grammarPage'],
   ['/over/grammar/[id]', 'grammarPage'],
   ['/review', 'review'],

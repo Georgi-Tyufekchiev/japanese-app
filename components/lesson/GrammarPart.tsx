@@ -45,7 +45,7 @@ export function GrammarPart({ lesson, patterns, onOpen }: GrammarPartProps) {
   }, [asks, lesson]);
 
   const notebook = (
-    <FilledButton label="Mistake notebook" variant="plain" size="small" onPress={() => router.push('/lessons/mistakes')} />
+    <FilledButton label="Mistake notebook" variant="plain" size="small" onPress={() => router.push(routes.mistakes())} />
   );
 
   if (patterns.length === 0) {

@@ -59,6 +59,7 @@ export function stackRoutes(stack: StackName) {
         ? { pathname: '/lessons/grammar/level/[level]', params: { level } }
         : { pathname: '/over/grammar/level/[level]', params: { level } },
     /** The Reference page, and one of its topic pages. */
+    mistakes: (): Href => (inLessons ? '/lessons/mistakes' : '/over/mistakes'),
     references: (): Href => (inLessons ? '/lessons/reference' : '/over/reference'),
     reference: (page: { key: string; route: string }): Href =>
       inLessons ? (page.route as Href) : { pathname: '/over/reference/[key]', params: { key: page.key } },

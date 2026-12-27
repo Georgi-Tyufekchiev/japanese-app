@@ -47,6 +47,7 @@ function targets(stack: StackName): string[] {
     r.breakdown('国'),
     r.pattern('duration'),
     r.grammarLevel('5'),
+    r.mistakes(),
     r.references(),
     ...REFERENCE_PAGES.map((page) => r.reference(page)),
     r.lesson(1),
