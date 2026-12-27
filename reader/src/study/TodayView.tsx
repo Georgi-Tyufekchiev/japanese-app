@@ -141,7 +141,7 @@ function TodayPage({ start }: { start: StartRound }) {
                 ) : (
                   headline.en
                 )}
-                {hub.waiting > 0 ? <span className="muted"> · {hub.waiting} more tomorrow</span> : null}
+                {hub.waiting > 0 ? <span className="muted"> · {hub.waiting} more later</span> : null}
               </p>
               {next && (
                 <button className="button" onClick={next.start}>

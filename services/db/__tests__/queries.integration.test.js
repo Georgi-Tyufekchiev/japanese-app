@@ -779,6 +779,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         strokeFeedback: true,
         retention: 0.9,
         maxReviewsPerDay: 0,
+        relearnPerDay: 8,
         newWhenBacklog: true,
       });
       await writing.updateWritingSettings({ dailyNewLimit: 12, source: { kind: 'jlpt', level: 4 } });
@@ -793,6 +794,7 @@ describeIfBuilt('queries against the built dictionary', () => {
         strokeFeedback: true,
         retention: 0.9,
         maxReviewsPerDay: 0,
+        relearnPerDay: 8,
         newWhenBacklog: true,
       });
     });

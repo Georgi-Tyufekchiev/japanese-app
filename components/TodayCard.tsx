@@ -42,7 +42,7 @@ export function TodayCard({ plan }: { plan: TodayPlan }) {
   const also = [
     left > 0 && doneTotal > 0 ? `${doneTotal} done` : null,
     plan.done.practice > 0 ? `${plan.done.practice} practised` : null,
-    plan.waiting > 0 ? `${plan.waiting} more tomorrow` : null,
+    plan.waiting > 0 ? `${plan.waiting} more later` : null,
   ]
     .filter(Boolean)
     .join(' · ');

@@ -286,24 +286,27 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
   );
 
   // Portable learner decisions: retain every unresolved head, including the selected head, so a later device can
-  // flatten conflicts without depending on merge order. The selected head's revision is parentRevision while the
-  // row revision is a deterministic merge node; a deliberate local save creates a child of that merge node.
-  const decisions = new Map<string, NonNullable<BackupSnapshot['translationDecisions']>[number]>();
-  const alternatives = (value: string | null): Record<string, unknown>[] => {
+  // flatten conflicts without depending on merge order. A head another head came from is not unresolved: it is
+  // dropped. The selected head's revision is parentRevision while the row revision is a deterministic merge node;
+  // a deliberate local save creates a child of that merge node.
+  type Decision = NonNullable<BackupSnapshot['translationDecisions']>[number];
+  type Head = Omit<Decision, 'conflict' | 'alternative'>;
+  const headRow = ({ key, revision, parentRevision, kind, text, basis, dismissed }: Head): Head => ({ key, revision, parentRevision, kind, text, basis, dismissed });
+  const alternatives = (value: string | null): Head[] => {
     if (!value) return [];
-    try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed.filter(x => x && typeof x === 'object' && typeof x.revision === 'string' && typeof x.kind === 'string' && (x.text === null || typeof x.text === 'string')) : []; }
-    catch { return []; }
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed)
+        ? parsed.filter((x) => x && typeof x.revision === 'string' && (x.kind === 'manual' || x.kind === 'accepted' || x.kind === 'reset') && (x.text === null || typeof x.text === 'string') && typeof x.basis === 'string').map(headRow)
+        : [];
+    } catch { return []; }
   };
-  type Head = { key: string; revision: string; parentRevision: string | null; kind: 'manual' | 'accepted' | 'reset'; text: string | null; basis: string; dismissed: string | null };
-  const headOf = (item: NonNullable<BackupSnapshot['translationDecisions']>[number]): Head => ({
-    key: item.key, revision: item.conflict ? item.parentRevision ?? item.revision : item.revision,
-    parentRevision: item.conflict ? null : item.parentRevision, kind: item.kind, text: item.text, basis: item.basis, dismissed: item.dismissed,
-  });
-  const headsOf = (item: NonNullable<BackupSnapshot['translationDecisions']>[number]): Head[] => {
-    if (!item.conflict) return [headOf(item)];
-    const rows = alternatives(item.alternative).filter((x) => x.key === item.key && (x.kind === 'manual' || x.kind === 'accepted' || x.kind === 'reset') && typeof x.basis === 'string');
-    const all = [headOf(item), ...rows as Head[]];
-    return [...new Map(all.map((head) => [head.revision, head])).values()];
+  const headsOf = (item: Decision): Head[] => {
+    if (!item.conflict) return [headRow(item)];
+    const rows = alternatives(item.alternative).filter((x) => x.key === item.key);
+    const selected = item.parentRevision ?? item.revision;
+    // The selected head is normally among the alternatives, with its own parent.
+    return rows.some((x) => x.revision === selected) ? rows : [headRow({ ...item, revision: selected, parentRevision: null }), ...rows];
   };
   const digest = (value: string) => {
     let a = 0x811c9dc5;
@@ -311,31 +314,29 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     for (let i = 0; i < value.length; i += 1) { a = Math.imul(a ^ value.charCodeAt(i), 0x01000193); b = Math.imul(b ^ value.charCodeAt(i), 0x85ebca6b); }
     return `merge-${(a >>> 0).toString(16)}${(b >>> 0).toString(16)}`;
   };
+  // A revision is the path of its ancestors' ids, its own last.
   const isAncestor = (ancestor: string, revision: string) => {
     const token = ancestor.split('>').pop();
     return !!token && revision.split('>').slice(0, -1).includes(token);
   };
-  const mergeDecision = (left: NonNullable<BackupSnapshot['translationDecisions']>[number], right: NonNullable<BackupSnapshot['translationDecisions']>[number]) => {
+  const mergeDecision = (left: Decision, right: Decision): Decision => {
     const all = new Map<string, Head>();
     for (const head of [...headsOf(left), ...headsOf(right)]) all.set(head.revision, head);
-    const candidates = [...all.values()];
-    if (!candidates.length) return left;
+    // Code-unit order: `localeCompare` can differ between the phone's engine and another's.
+    const newest = [...all.values()].filter((head) => ![...all.keys()].some((other) => isAncestor(head.revision, other)));
+    // Two that name each other (only a damaged file has them): keep both rather than none.
+    const heads = (newest.length > 0 ? newest : [...all.values()]).sort((a, b) => compare(a.revision, b.revision));
     const rank = (kind: string) => kind === 'manual' || kind === 'reset' ? 3 : 2;
-    const winner = candidates.slice().sort((a, b) => rank(b.kind) - rank(a.kind) || b.revision.localeCompare(a.revision))[0];
-    if (candidates.length === 1) return { ...left, ...winner, revision: winner.revision, parentRevision: winner.parentRevision, conflict: false, alternative: null };
-    const heads = candidates.sort((a, b) => a.revision.localeCompare(b.revision));
+    const winner = heads.slice().sort((a, b) => rank(b.kind) - rank(a.kind) || compare(b.revision, a.revision))[0];
+    if (heads.length === 1) return { ...winner, conflict: false, alternative: null };
     const revTokens = [...new Set(heads.flatMap((h) => h.revision.split('>').filter((part) => part && part !== 'root')))].sort();
     const revision = ['root', ...revTokens, digest(heads.map((h) => h.revision).join('\n'))].join('>');
-    const alternative = JSON.stringify(heads);
-    return { ...left, ...winner, revision, parentRevision: winner.revision, conflict: true, alternative };
+    return { ...winner, revision, parentRevision: winner.revision, conflict: true, alternative: JSON.stringify(heads) };
   };
+  const decisions = new Map<string, Decision>();
   for (const item of [...(local.translationDecisions ?? []), ...(remote.translationDecisions ?? [])]) {
     const seen = decisions.get(item.key);
-    if (!seen) { decisions.set(item.key, item); continue; }
-    if (seen.revision === item.revision && !seen.conflict && !item.conflict) continue;
-    if (!seen.conflict && (seen.parentRevision === item.revision || isAncestor(item.revision, seen.revision))) continue;
-    if (!item.conflict && (item.parentRevision === seen.revision || isAncestor(seen.revision, item.revision))) { decisions.set(item.key, item); continue; }
-    decisions.set(item.key, mergeDecision(seen, item));
+    decisions.set(item.key, seen ? mergeDecision(seen, item) : item);
   }
 
   // Settings area by area: the newer, except those that belong to this device.
@@ -375,7 +376,7 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     lessonNotes,
     practiceLog,
     ...(local.translationDecisions === undefined && remote.translationDecisions === undefined ? {} : {
-      translationDecisions: [...decisions.values()].sort((a, b) => a.key.localeCompare(b.key)),
+      translationDecisions: [...decisions.values()].sort((a, b) => compare(a.key, b.key)),
     }),
     settings,
     settingsUpdatedAt,

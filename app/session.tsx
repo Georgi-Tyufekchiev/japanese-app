@@ -44,8 +44,9 @@ import {
   type LeitnerStatus,
 } from '@/types/kanji';
 import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND, type FlashcardDeck, type WritingSource } from '@/types/review';
-import { sessionProgress, withIntroductions, type Step } from '@/utils/introductions';
+import { sessionProgress, withIntroductions } from '@/utils/introductions';
 import { listedReadings } from '@/utils/kanjiReadings';
+import { afterMiss, afterRelearn, dropUnseen, partsLine, type RelearnStage, type SessionStep } from '@/utils/relearn';
 import { maskKanji, MASK, pickExampleWord, PROMPT_READINGS, spokenReadings } from '@/utils/reviewPrompt';
 import { speakAutomatically } from '@/utils/speech';
 import { holdSync } from '@/services/sync';
@@ -73,6 +74,16 @@ type Mode = 'review' | 'practice';
 
 const PRACTICE_DETAIL = 'Weakest first';
 
+/** The status line's lead on a relearning step. */
+const RELEARN_LEADS: Record<RelearnStage, string> = {
+  trace: 'Relearn · trace it',
+  copy: 'Relearn · without the outline',
+  recall: 'Relearn · from memory',
+  final: 'Once more · from memory',
+};
+
+const kanjiCount = (queue: SessionStep<KanjiSummary>[]) => new Set(queue.map((s) => s.item.id)).size;
+
 /** The two lines shown after grading: what happened to the box, and when it comes back. */
 function describeGraded(graded: Graded, mode: Mode): [string, string] {
   const where =
@@ -91,7 +102,8 @@ function intervalText(days: number): string {
 /**
  * Writing review session (Leitner). The prompt shows meaning, readings and a word with the kanji hidden;
  * the learner writes it, reveals the answer over their drawing and grades themselves. Each grade is
- * saved immediately, so closing mid-session loses nothing. When the day's kanji are done, the summary
+ * saved immediately, so closing mid-session loses nothing. A forgotten kanji (Forgot, or Fail after Reveal) is logged
+ * once and then relearned in the session (utils/relearn.ts), up to the day's limit. When the day's kanji are done, the summary
  * offers practice rounds (`?mode=practice` starts with one) and more new kanji than the daily limit.
  */
 export default function SessionScreen() {
@@ -140,8 +152,13 @@ export default function SessionScreen() {
   // Every kanji shown this session, so each practice round brings different ones.
   const [seen, setSeen] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
-  // The session's steps: a new kanji is introduced first and tested a few steps later (utils/introductions.ts).
-  const [queue, setQueue] = useState<Step<KanjiSummary>[]>([]);
+  // The session's steps: a new kanji is introduced first and tested a few steps later (utils/introductions.ts), a
+  // forgotten one relearned (utils/relearn.ts).
+  const [queue, setQueue] = useState<SessionStep<KanjiSummary>[]>([]);
+  // How many more kanji may be forgotten in today's review (null: no limit, as in the rounds after it).
+  const [forgetsLeft, setForgetsLeft] = useState<number | null>(null);
+  // Due kanji left for the next days.
+  const [waiting, setWaiting] = useState(0);
   const [autoAdvance, setAutoAdvance] = useState(false);
   const [index, setIndex] = useState(0);
   const [details, setDetails] = useState<Map<string, KanjiDetails>>(new Map());
@@ -150,6 +167,8 @@ export default function SessionScreen() {
   const [drawn, setDrawn] = useState(0);
   const [graded, setGraded] = useState<Graded | null>(null);
   const [saving, setSaving] = useState(false);
+  // State is too slow for two presses in one frame.
+  const savingNow = useRef(false);
   const [results, setResults] = useState<Graded[]>([]);
   const [burst, setBurst] = useState<Burst | null>(null);
   const [choosingCount, setChoosingCount] = useState(false);
@@ -204,20 +223,24 @@ export default function SessionScreen() {
       // Practice rounds are as long as the learner picked (`count`), else their last pick.
       const practiceCount = Number(params.count) || (await getUiSettings()).practiceCount;
       let practice = params.mode === 'practice';
-      let next = practice
-        ? await getWritingPracticeQueue(usable, [], practiceCount)
-        : await getWritingQueue(usable, settings.dailyNewLimit).then((q) =>
-            params.dueOnly === '1' ? q.due : [...q.due, ...q.fresh],
-          );
+      const today = practice ? null : await getWritingQueue(usable, settings.dailyNewLimit);
+      let next = today
+        ? params.dueOnly === '1'
+          ? today.due
+          : [...today.due, ...today.fresh]
+        : await getWritingPracticeQueue(usable, [], practiceCount);
       // Nothing due (e.g. "Review this list" after today's reviews): practise instead of a dead end.
-      // The Today tab's Study flow moves on to flashcards rather than practising.
-      if (next.length === 0 && !practice && params.then !== 'flashcards') {
+      // The Today tab's Study flow moves on to flashcards rather than practising, and a day whose limit is used up
+      // ends with what waits: a practice round's misses would be real ones.
+      if (next.length === 0 && !practice && params.then !== 'flashcards' && !today?.waiting) {
         practice = true;
         next = await getWritingPracticeQueue(usable, [], practiceCount);
       }
       if (!active) return;
       setSource(usable);
       setAutoAdvance(settings.autoAdvance);
+      setForgetsLeft(today?.forgetsLeft ?? null);
+      setWaiting(today?.waiting ?? 0);
       startRound(next, practice ? 'practice' : 'review');
     })().catch((e: unknown) => {
       if (active) fail(e);
@@ -265,6 +288,7 @@ export default function SessionScreen() {
   /** Another round from the summary: practice (kanji not seen this session) or more new kanji. */
   const nextRound = (kind: 'practice' | 'new', count = PRACTICE_ROUND) => {
     setPhase('loading');
+    setForgetsLeft(null);
     const load =
       kind === 'practice' ? getWritingPracticeQueue(source, seen, count) : getNewKanji(source, EXTRA_NEW_KANJI);
     load.then((next) => startRound(next, kind === 'practice' ? 'practice' : 'review')).catch(fail);
@@ -286,15 +310,19 @@ export default function SessionScreen() {
   const step = queue[index];
   const item = step?.item;
   const intro = step?.intro ?? false;
+  const relearn = step?.relearn;
+  // Met with the answer shown: a new kanji's introduction, or a forgotten one being traced.
+  const shown = intro || relearn === 'trace';
   const kanji = item ? details.get(item.literal) : undefined;
   const { startQuestion, answer: trackAnswer, finish: finishTracking } = useLearningSession('writing');
   useEffect(() => {
     if (phase === 'done') finishTracking();
-    else if (phase === 'writing' && kanji && !intro) startQuestion();
-  }, [phase, kanji, index, intro, startQuestion, finishTracking]);
+    else if (phase === 'writing' && kanji && !shown) startQuestion();
+  }, [phase, kanji, index, shown, startQuestion, finishTracking]);
   const justArrived = useArrivalGuard(kanji ? `${kanji.literal}:${index}` : null);
   // WritingBoard says the stroke feedback; this is the grade's result.
   useAnnounce(graded ? describeGraded(graded, mode).join('. ') : null);
+  useAnnounce(relearn ? RELEARN_LEADS[relearn] : null);
 
   // Each step (the introduction and, later, the test) starts its own timer and says the readings.
   useEffect(() => {
@@ -303,18 +331,40 @@ export default function SessionScreen() {
     speakAutomatically(spokenReadings(kanji));
   }, [kanji, index]);
 
-  const advance = useCallback(() => {
-    setGraded(null);
-    setRevealed(false);
-    setHintUsed(false);
-    setDrawn(0);
-    if (index + 1 >= queue.length) setPhase('done');
-    else setIndex(index + 1);
-  }, [index, queue.length]);
+  const goOn = useCallback(
+    (length: number) => {
+      setGraded(null);
+      setRevealed(false);
+      setHintUsed(false);
+      setDrawn(0);
+      if (index + 1 >= length) setPhase('done');
+      else setIndex(index + 1);
+    },
+    [index],
+  );
+  const advance = () => goOn(queue.length);
+
+  /** The miss is saved: relearn the kanji, and stop bringing others once the day's forgetting is used up. */
+  const forget = (missed: KanjiSummary) => {
+    let next = queue;
+    // A new kanji was never remembered, so it takes none of the day's limit.
+    if (forgetsLeft !== null && missed.leitnerBox !== null) {
+      setForgetsLeft(forgetsLeft - 1);
+      if (forgetsLeft <= 1) {
+        next = dropUnseen(queue, index);
+        const dropped = kanjiCount(queue) - kanjiCount(next);
+        setWaiting((n) => n + dropped);
+      }
+    }
+    next = afterMiss(next, index);
+    setQueue(next);
+    goOn(next.length);
+  };
 
   /** `slip`: a pass with every stroke there but one backwards or out of order (counts as Hard). */
   const grade = async (passed: boolean, slip = false) => {
-    if (!item || saving) return;
+    if (!item || savingNow.current) return;
+    savingNow.current = true;
     setSaving(true);
     try {
       const result =
@@ -329,13 +379,28 @@ export default function SessionScreen() {
       void Haptics.notificationAsync(
         passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
       );
-      if (autoAdvance) advance();
+      if (!passed) forget(item);
+      else if (autoAdvance) advance();
       else setGraded(entry);
     } catch (e) {
       Alert.alert('Could not save this review', e instanceof Error ? e.message : String(e));
     } finally {
+      savingNow.current = false;
       setSaving(false);
     }
+  };
+
+  /** A relearning try after the trace: nothing is logged, a miss only brings the kanji back sooner. */
+  const retried = (passed: boolean) => {
+    // Counted as practice answers, as a flashcard's Again repeats are.
+    trackAnswer('writing', passed);
+    setBurst((b) => nextBurst(b, passed, results.length));
+    void Haptics.notificationAsync(
+      passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
+    );
+    const next = afterRelearn(queue, index, passed);
+    setQueue(next);
+    goOn(next.length);
   };
 
   const close = () => router.back();
@@ -386,7 +451,13 @@ export default function SessionScreen() {
           }
           correct={passed}
           total={results.length}
-          emptyText={mode === 'practice' ? 'Every kanji here is practised.' : 'Nothing due, and today’s new kanji are done.'}
+          emptyText={
+            mode === 'practice'
+              ? 'Every kanji here is practised.'
+              : waiting > 0
+                ? ''
+                : 'Nothing due, and today’s new kanji are done.'
+          }
           missed={failed.map((r) => r.literal)}
           paddingTop={insets.top}
           paddingBottom={insets.bottom}
@@ -403,6 +474,9 @@ export default function SessionScreen() {
           {failed.length > 0 ? (
             <Text style={[styles.tomorrow, { color: colors.textSecondary }]}>{failed.length} again tomorrow</Text>
           ) : null}
+          {waiting > 0 ? (
+            <Text style={[styles.tomorrow, { color: colors.textSecondary }]}>{waiting} more waiting, for the next days</Text>
+          ) : null}
           <KeepGoing options={keepGoing} />
         </DrillSummary>
         <PracticeCountSheet
@@ -418,6 +492,8 @@ export default function SessionScreen() {
 
   const example = kanji ? pickExampleWord(kanji.words, kanji.literal) : null;
   const spoken = kanji ? spokenReadings(kanji) : '';
+  const parts = kanji && relearn === 'trace' ? partsLine(kanji) : null;
+  const answerShown = revealed || shown;
   // The header counts kanji, as the Review tab does, not steps (an introduction and its test share a number).
   const progress = sessionProgress(
     queue.map((s) => s.item.literal),
@@ -437,6 +513,7 @@ export default function SessionScreen() {
         <PracticeHeader
           index={progress.position - 1}
           total={progress.total}
+          count={relearn ? 'Again' : undefined}
           title={mode === 'practice' ? 'Practice' : 'Writing'}
           onClose={close}
         />
@@ -458,14 +535,14 @@ export default function SessionScreen() {
               {/* Before Reveal a 〇 holds the answer's place (as in the word below), so nothing moves when it comes. */}
               <View
                 style={styles.answerBox}
-                accessibilityElementsHidden={!(revealed || intro)}
-                importantForAccessibility={revealed || intro ? 'auto' : 'no-hide-descendants'}
+                accessibilityElementsHidden={!answerShown}
+                importantForAccessibility={answerShown ? 'auto' : 'no-hide-descendants'}
               >
                 <Text
-                  style={[styles.answer, { color: revealed || intro ? colors.text : colors.indigoText }]}
+                  style={[styles.answer, { color: answerShown ? colors.text : colors.indigoText }]}
                   maxFontSizeMultiplier={MaxScale.display}
                 >
-                  {revealed || intro ? kanji.literal : MASK}
+                  {answerShown ? kanji.literal : MASK}
                 </Text>
               </View>
               <View style={styles.promptText}>
@@ -497,16 +574,17 @@ export default function SessionScreen() {
             {example ? (
               <View>
                 <RubyText
-                  segments={revealed || intro ? example.furigana : maskKanji(example.furigana, kanji.literal)}
+                  segments={answerShown ? example.furigana : maskKanji(example.furigana, kanji.literal)}
                   fontSize={Type.lg}
-                  highlight={revealed || intro ? kanji.literal : MASK}
+                  highlight={answerShown ? kanji.literal : MASK}
                 />
                 <Text style={[styles.exampleMeaning, { color: colors.textSecondary }]}>{example.meaning}</Text>
               </View>
             ) : null}
-            {(revealed || intro) && kanji.note ? (
+            {answerShown && kanji.note ? (
               <Text style={[styles.exampleMeaning, { color: colors.textSecondary }]}>{kanji.note}</Text>
             ) : null}
+            {parts ? <Text style={[styles.exampleMeaning, { color: colors.textSecondary }]}>{parts}</Text> : null}
           </>
         ) : (
           <ActivityIndicator color={colors.indigo} />
@@ -520,7 +598,7 @@ export default function SessionScreen() {
           size={canvasSize}
           revealed={revealed}
           locked={revealed}
-          introduce={intro}
+          introduce={shown}
           onHint={() => {
             if (!revealed) setHintUsed(true);
           }}
@@ -544,7 +622,8 @@ export default function SessionScreen() {
                       {[
                         QUESTION,
                         drawn !== kanji.strokeCount ? `You drew ${drawn} of ${kanji.strokeCount} strokes.` : null,
-                        hintUsed ? 'You used a hint.' : null,
+                        // The outline changes nothing while relearning.
+                        hintUsed && !relearn ? 'You used a hint.' : null,
                       ]
                         .filter(Boolean)
                         .join(' ')}
@@ -555,11 +634,13 @@ export default function SessionScreen() {
                 <StrokeCount
                   // The kanji's stage and the stroke count.
                   lead={
-                    intro
-                      ? 'New kanji · trace it'
-                      : item.leitnerBox === null
-                        ? 'New kanji · from memory'
-                        : leitnerName(item.leitnerBox)
+                    relearn
+                      ? RELEARN_LEADS[relearn]
+                      : intro
+                        ? 'New kanji · trace it'
+                        : item.leitnerBox === null
+                          ? 'New kanji · from memory'
+                          : leitnerName(item.leitnerBox)
                   }
                   drawn={drawn}
                   expected={kanji.strokePaths.length}
@@ -573,16 +654,29 @@ export default function SessionScreen() {
       ) : null}
 
       <View style={styles.footer} onLayout={measure('footer')}>
-        {intro ? (
+        {shown ? (
             <View style={styles.gradeRow}>
               <FilledButton
                 label="Practice sheet"
                 variant="outline"
                 disabled={!kanji}
-                onPress={() => kanji && router.push({ pathname: '/sheet/[literal]', params: { literal: kanji.literal } })}
+                onPress={() => {
+                  // Forgot and Fail sit here just before a trace: a double tap must not land.
+                  if (!intro && justArrived()) return;
+                  if (kanji) router.push({ pathname: '/sheet/[literal]', params: { literal: kanji.literal } });
+                }}
                 style={styles.grade}
               />
-              <FilledButton label="Got it" disabled={!kanji} onPress={advance} chevron style={styles.grade} />
+              <FilledButton
+                label={intro ? 'Got it' : 'Next'}
+                disabled={!kanji}
+                onPress={() => {
+                  if (!intro && justArrived()) return;
+                  advance();
+                }}
+                chevron
+                style={styles.grade}
+              />
             </View>
         ) : graded ? (
           <View style={styles.resultRow}>
@@ -596,6 +690,17 @@ export default function SessionScreen() {
             </Text>
             <FilledButton label={index + 1 >= queue.length ? 'Finish' : 'Next'} onPress={advance} chevron />
           </View>
+        ) : revealed && relearn ? (
+            <View style={styles.gradeRow}>
+              <FilledButton
+                label="Missed"
+                accessibilityLabel="Missed, try it again"
+                tone="miss"
+                onPress={() => retried(false)}
+                style={styles.grade}
+              />
+              <FilledButton label="Got it" tone="pass" onPress={() => retried(true)} style={styles.grade} />
+            </View>
         ) : revealed ? (
             <View style={styles.gradeRow}>
               <FilledButton
@@ -624,15 +729,32 @@ export default function SessionScreen() {
             </View>
         ) : (
           // At the bottom, where the thumb already is (and the free hand on a tablet), where Pass and Fail come.
-          <FilledButton
-            label="Reveal"
-            disabled={!kanji}
-            onPress={() => {
-              if (justArrived()) return;
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-              setRevealed(true);
-            }}
-          />
+          <View style={styles.gradeRow}>
+            {relearn ? null : (
+              <FilledButton
+                label="Forgot"
+                accessibilityLabel="Forgot this kanji, relearn it"
+                tone="miss"
+                variant="outline"
+                disabled={!kanji || saving}
+                onPress={() => {
+                  if (justArrived()) return;
+                  void grade(false);
+                }}
+                style={styles.grade}
+              />
+            )}
+            <FilledButton
+              label="Reveal"
+              disabled={!kanji || saving}
+              onPress={() => {
+                if (justArrived()) return;
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                setRevealed(true);
+              }}
+              style={styles.reveal}
+            />
+          </View>
         )}
       </View>
       <FeedbackBurst burst={burst} />
@@ -722,6 +844,10 @@ const styles = StyleSheet.create({
   grade: {
     flex: 1,
     paddingHorizontal: Spacing.xs,
+  },
+  // The main button beside Forgot: twice its width.
+  reveal: {
+    flex: 2,
   },
   resultRow: {
     flexDirection: 'row',

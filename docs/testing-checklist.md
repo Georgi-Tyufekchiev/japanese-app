@@ -98,6 +98,11 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] A writing session with new kanji: each new kanji first shows as "New kanji · meet it, then trace it" (kanji,
       readings and example visible, outline on, stroke order plays). **Practice sheet** opens the sheet; Back returns
       to the same kanji. **Got it** moves on, and the kanji comes back about 3 kanji later as "now from memory".
+- [ ] **Forgot** (or Fail after Reveal): straight to "Relearn · trace it" with the parts under the prompt, then without
+      the outline, from memory a few kanji later and once more at the end; the header says "Again". A double tap on
+      Forgot does nothing extra. **Forgot** and **Reveal** both read on a narrow phone at the largest text size.
+- [ ] A pile past **Relearn a day**: after that many are forgotten no other kanji come, and the summary says how many
+      wait.
 - [ ] Flashcards with new cards: a "New ·" card shows both sides with **Got it** (and **Practice sheet** on kanji
       cards); the same card returns a few cards later to rate. The summary counts only rated cards.
 
@@ -176,7 +181,7 @@ What has never been checked at all is listed in work-plan.md section 4.
       Japanese on the back); never on the day the reading card is reviewed or due; the daily share caps them.
 - [ ] A practice sheet opened from a new card's introduction shows its squares every time (reported once as empty).
 - [ ] Review settings: **Most reviews a day** (No limit by default) and **Fewer new cards under a backlog**; the Today
-      card and the Review tab say how many reviews wait for tomorrow; the widget shows the same counts.
+      card and the Review tab say how many reviews wait for later; the widget shows the same counts.
 - [ ] Review settings show the remembered share next to the target once 100 reviews count, for writing, kanji
       cards, word cards and English to Japanese.
 - [ ] Review settings → English to Japanese: the switch, the target and the daily share (No limit at 0) change what

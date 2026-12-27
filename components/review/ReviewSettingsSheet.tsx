@@ -37,6 +37,7 @@ import {
   DAILY_NEW_LIMIT_MAX,
   MAX_REVIEWS_PER_DAY_MAX,
   FLASHCARD_NEW_MAX,
+  RELEARN_PER_DAY_MAX,
   type FlashcardSettings,
   type WritingSettings,
   PRODUCTION_RETENTION_RANGE,
@@ -242,7 +243,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
         </SettingRow>
         <SettingRow divider
           name="Most reviews a day"
-          info="Due kanji past this wait for the next day, the weakest first. No limit is the default."
+          info="Due kanji past this wait for the next day. No limit is the default."
         >
           <Stepper
             value={writing?.maxReviewsPerDay ?? null}
@@ -252,6 +253,19 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
             format={(v) => (v === 0 ? 'No limit' : String(v))}
             onChange={(maxReviewsPerDay) => changeWriting({ maxReviewsPerDay })}
             label="most writing reviews a day"
+          />
+        </SettingRow>
+        <SettingRow divider
+          name="Relearn a day"
+          info="After this many forgotten kanji the rest wait for the next days. Nothing is marked."
+        >
+          <Stepper
+            value={writing?.relearnPerDay ?? null}
+            min={0}
+            max={RELEARN_PER_DAY_MAX}
+            format={(v) => (v === 0 ? 'No limit' : String(v))}
+            onChange={(relearnPerDay) => changeWriting({ relearnPerDay })}
+            label="forgotten kanji relearned a day"
           />
         </SettingRow>
         <SettingRow divider name="Stroke feedback" note="Marks backwards or out-of-order strokes after Reveal">
@@ -425,7 +439,7 @@ export function ReviewSettingsSheet({ visible, onClose, onChanged }: ReviewSetti
           <Section title="Fewer new under a backlog">
             <SettingRow divider
               name="Writing"
-              info="While many reviews are due, new kanji are halved, then stop, until the pile is down. Learn more new still works."
+              info="While many reviews are due, new kanji are halved, then stop, until the pile is down. More late kanji than Relearn a day stops them too. Learn more new still works."
             >
               <Switch
                 value={writing?.newWhenBacklog ?? true}

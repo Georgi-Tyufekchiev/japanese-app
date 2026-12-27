@@ -100,6 +100,8 @@ const lessonAnswer = (page) => ({
   beforeAll(async () => {
     mockDb = createNodeDatabase();
     seed = await seedLearner(mockDb);
+    // The capture is of the whole writing queue: the seed forgot more today than a day relearns (rules.md 5).
+    await require('../writing').updateWritingSettings({ relearnPerDay: 0 });
     rows = await runBudgetPaths(seed, mockDb, (db) => {
       mockDb = db;
     });

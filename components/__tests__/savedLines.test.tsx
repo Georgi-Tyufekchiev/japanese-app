@@ -13,8 +13,10 @@ import SavedLineScreen from '@/app/(tabs)/words/saved-line/[key]';
 import SavedLinesScreen from '@/app/(tabs)/words/saved-lines';
 import * as explanations from '@/services/db/explanations';
 import * as savedLines from '@/services/db/savedLines';
+import * as savedLineReels from '@/services/db/savedLineReels';
 import { getPatternInSavedLines } from '@/services/db/grammar';
 import * as songs from '@/services/db/songs';
+import { loadReelSong } from '@/services/db/songImport';
 import { setSongTranslation, type TranslationSource } from '@/services/db/songTranslations';
 import { askFollowUp, explainLine, useExplain } from '@/services/explain';
 import * as explainText from '@/services/explainText';
@@ -117,6 +119,16 @@ const all = (from: TestInstance, test: (node: TestInstance) => boolean) => from.
 const links = (from: TestInstance) => all(from, (n) => n.props.accessibilityRole === 'link' && typeof n.props.onClick === 'function');
 const buttons = (from: TestInstance) => all(from, (n) => n.props.accessibilityRole === 'button' && typeof n.props.onClick === 'function');
 const withText = (nodes: TestInstance[], text: string) => nodes.filter((n) => textOf(n) === text);
+/** Lets the screen work until `find` has it: a fixed wait is too short on a slow machine. */
+async function until<T>(find: () => T | undefined, what: string, limitMs = 5_000): Promise<T> {
+  const deadline = Date.now() + limitMs;
+  for (;;) {
+    const found = find();
+    if (found !== undefined) return found;
+    if (Date.now() > deadline) throw new Error(`still no ${what} after ${limitMs} ms`);
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 20))));
+  }
+}
 const press = async (node: TestInstance, event = 'onClick') => {
   await act(async () => node.props[event]({ nativeEvent: {}, persist: () => undefined }));
   await settle();
@@ -134,6 +146,8 @@ const type = async (from: TestInstance, text: string) => {
 };
 
 const describeIfBuilt = hasDictionary ? describe : describe.skip;
+// Longer than a test's few waits under `until`, so a screen that never gets there says what was missing.
+jest.setTimeout(30_000);
 
 describeIfBuilt('saved lines on screen', () => {
   let words: { id: number; word: string }[];
@@ -193,30 +207,57 @@ describeIfBuilt('saved lines on screen', () => {
     expect(await mockDb.getAllAsync("SELECT key FROM sync_tombstones WHERE entity = 'savedLine'")).toHaveLength(2);
   });
 
-  it('links the line page to every word, and to the line in Reels while the song is there', async () => {
-    const songId = await songs.addSong({ lrclibId: 4242, artist: 'Test Band', title: 'Blue Moon Road', durationSec: 200, synced: true, lrc: '[00:01.00]空を見る\n[00:20.00]月が出た' });
+  /** The page's buttons that name a lyric to edit, when the saved line has no one occurrence. */
+  const destinations = (screen: TestInstance) => buttons(screen).map((n) => textOf(n)).filter((label) => / · \d+:\d\d · Line \d+$/.test(label));
+  const blueMoon = () =>
+    songs.addSong({ lrclibId: 4242, artist: 'Test Band', title: 'Blue Moon Road', durationSec: 200, synced: true, lrc: '[00:01.00]空を見る\n[00:20.00]月が出た' });
+
+  it('links the line page to every word, and to a named lyric when the saved time has no exact occurrence', async () => {
+    const songId = await blueMoon();
     await save(0);
     mockKey = (await save(1)).key;
     const screen = await render(<SavedLineScreen />);
     for (const word of words) {
-      const [link] = withText(links(screen), `Saved for ${word.word}`);
+      const link = await until(() => withText(links(screen), `Saved for ${word.word}`)[0], `link “Saved for ${word.word}”`);
       await press(link);
       expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/words/[id]', params: { id: String(word.id) } });
     }
-    const [open] = withText(buttons(screen), 'Open in Reels');
+    const to = await until(() => withText(buttons(screen), 'Test Band · Blue Moon Road · 0:20 · Line 2')[0], 'button for the lyric');
+    expect(destinations(screen)).toEqual(['Test Band · Blue Moon Road · 0:20 · Line 2']);
+    expect(withText(buttons(screen), 'Open in Reels')).toHaveLength(0);
+    await press(to);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: String(songId), line: '1' } });
+  });
+
+  it('offers Open in Reels when the saved line is one exact lyric of the song', async () => {
+    const songId = await blueMoon();
+    // A line saved in Reels: the song was opened there, so its lines are broken down.
+    await loadReelSong(songId);
+    await setSongTranslation({ songId, source: 'paste', lines: { 0: 'I look at the sky', 1: 'The moon came out' }, matched: 2, total: 2 });
+    mockKey = (await savedLines.saveLine({ ...LINE, startMs: 20_000, endMs: 23_000, wordId: words[0].id }, at(1))).key;
+    const screen = await render(<SavedLineScreen />);
+    const open = await until(() => withText(buttons(screen), 'Open in Reels')[0], '“Open in Reels”');
+    expect(destinations(screen)).toEqual([]);
     await press(open);
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/reels', params: { songId: String(songId), line: '1' } });
   });
 
-  it('drops the Reels link once the song is out of the library', async () => {
+  it('drops the way to Reels once the song is out of the library', async () => {
     const songId = await songs.addSong({ lrclibId: 4242, artist: 'Test Band', title: 'Blue Moon Road', durationSec: 200, synced: true, lrc: '[00:01.00]月が出た' });
     await songs.addSong({ lrclibId: 77, artist: 'Other', title: 'Song', durationSec: 200, synced: true, lrc: '[00:01.00]月が出た' });
     mockKey = (await save(0)).key;
-    expect(withText(buttons(await render(<SavedLineScreen />)), 'Open in Reels')).toHaveLength(1);
+    const before = await render(<SavedLineScreen />);
+    await until(() => destinations(before)[0], 'button for the lyric');
     await songs.deleteSong(songId);
+    // Open in Reels is looked for after the page shows: wait for the answer, or its absence proves nothing.
+    const lookup = jest.spyOn(savedLineReels, 'findReelsTarget');
     const screen = await render(<SavedLineScreen />);
+    const answer = await until(() => lookup.mock.results[0], 'look for the line in Reels');
+    await act(async () => void (await answer.value));
+    lookup.mockRestore();
     expect(textOf(screen)).toContain('Delete saved line');
     expect(buttons(screen).map((n) => n.props.accessibilityLabel)).toContain('More for this line');
+    expect(destinations(screen)).toEqual([]);
     expect(withText(buttons(screen), 'Open in Reels')).toHaveLength(0);
   });
 

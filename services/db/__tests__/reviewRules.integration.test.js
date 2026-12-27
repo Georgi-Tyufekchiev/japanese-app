@@ -24,6 +24,8 @@ describeIfBuilt('review rules', () => {
   const myWords = require('../myWords');
   const flashcards = require('../flashcards');
   const writing = require('../writing');
+  const reviewQueues = require('../reviewQueues');
+  const today = require('../today');
   const at = (day, hour = 12) => new Date(2026, 9, day, hour);
   /** Local noon `n` days from the real today (a box set by hand is stamped with the real clock). */
   const fromToday = (n, hour = 12) => {
@@ -155,6 +157,96 @@ describeIfBuilt('review rules', () => {
     const scoped = await flashcards.getFlashcardPracticeQueue([], 3, at(3), 'main', { scope: { kind: 'started' } });
     const soonest = await mockDb.getAllAsync("SELECT ref_id FROM srs_cards WHERE kind = 'kanji' ORDER BY due_date, id");
     expect(scoped.map((c) => c.refId)).toEqual(soonest.map((r) => r.ref_id));
+  });
+
+  describe('a pile of forgotten kanji', () => {
+    const all = { kind: 'all' };
+    const literals = (queue) => queue.due.map((k) => k.literal);
+    const queueOn = (day, newLimit = 5) => writing.getWritingQueue(all, newLimit, at(day, 18).toISOString());
+    const review = (literal, passed, day, options) =>
+      writing.recordWritingReview(kanjiId(literal), passed, { now: at(day).toISOString(), ...options });
+
+    /** `count` N5 kanji passed on day 1, so all late by day 30, from the weakest memory to the strongest. */
+    async function seedLate(count) {
+      const rows = await mockDb.getAllAsync('SELECT literal FROM kanji WHERE jlpt = 5 ORDER BY id LIMIT ?', count);
+      for (const [i, { literal }] of rows.entries()) {
+        await review(literal, true, 1);
+        await mockDb.runAsync('UPDATE writing_progress SET stability = ? WHERE kanji_id = ?', 2 + i, kanjiId(literal));
+      }
+      return rows.map((row) => row.literal);
+    }
+
+    it('serves the strongest few, holds new kanji back and counts down with each forgotten one', async () => {
+      const strongest = (await seedLate(40)).reverse();
+      let queue = await queueOn(30);
+      expect(literals(queue)).toEqual(strongest.slice(0, 8));
+      expect(queue).toMatchObject({ fresh: [], waiting: 32, forgetsLeft: 8 });
+
+      // A pass, a practice miss and a new kanji's miss use none of the eight.
+      await review(strongest[0], true, 30);
+      await review(strongest[39], false, 30, { practice: true });
+      await review('雨', false, 30);
+      queue = await queueOn(30);
+      expect(queue.forgetsLeft).toBe(8);
+      expect(literals(queue)).toEqual(strongest.slice(1, 9));
+
+      for (const literal of strongest.slice(1, 4)) await review(literal, false, 30);
+      queue = await queueOn(30);
+      expect(queue.forgetsLeft).toBe(5);
+      expect(literals(queue)).toEqual(strongest.slice(4, 9));
+
+      for (const literal of strongest.slice(4, 9)) await review(literal, false, 30);
+      queue = await queueOn(30);
+      // 39 was practised (missed), so it is due tomorrow: 40 less the one passed, the eight failed and that one.
+      expect(queue).toMatchObject({ due: [], fresh: [], forgetsLeft: 0, waiting: 30 });
+
+      // The next day the forgotten ones come back first, then the pile moves on.
+      queue = await queueOn(31);
+      const missed = strongest.slice(1, 9);
+      // 雨 and the practised one are due today too.
+      const today = [...missed, '雨', strongest[39]].sort();
+      expect(literals(queue).slice(0, 10).sort()).toEqual(today);
+      expect(literals(queue).slice(10)).toEqual(strongest.slice(9, 17));
+      expect(queue.forgetsLeft).toBe(8);
+    });
+
+    it('serves all of them as before with no limit, and lets new kanji follow its own rule', async () => {
+      const weakest = await seedLate(40);
+      await writing.updateWritingSettings({ relearnPerDay: 0 });
+      const queue = await queueOn(30);
+      expect(literals(queue)).toEqual(weakest);
+      expect(queue).toMatchObject({ waiting: 0, forgetsLeft: null });
+      expect(queue.fresh).toHaveLength(5);
+    });
+
+    it('is no pile while the late ones fit the day: weakest first, new kanji as usual', async () => {
+      const weakest = await seedLate(5);
+      const queue = await queueOn(30);
+      expect(literals(queue)).toEqual(weakest);
+      expect(queue).toMatchObject({ waiting: 0, forgetsLeft: 8 });
+      expect(queue.fresh).toHaveLength(5);
+    });
+
+    it('keeps a pile within the review limit, and lets new kanji in when fewer under a backlog is off', async () => {
+      const strongest = (await seedLate(40)).reverse();
+      await writing.updateWritingSettings({ maxReviewsPerDay: 3, newWhenBacklog: false });
+      const queue = await queueOn(30);
+      expect(literals(queue)).toEqual(strongest.slice(0, 3));
+      expect(queue.waiting).toBe(37);
+      expect(queue.fresh).toHaveLength(5);
+    });
+
+    it('counts only what a session would serve beside the chosen source and on Today', async () => {
+      const strongest = (await seedLate(40)).reverse();
+      const list = await queries.createCustomList('Weakest');
+      await queries.setKanjiInList(list, kanjiId(strongest[39]), true);
+      await writing.updateWritingSettings({ source: { kind: 'list', list: 'Weakest' } });
+      const lists = [{ id: list, name: 'Weakest' }];
+      const queues = await reviewQueues.getReviewWritingQueues(await writing.getWritingSettings(), lists, at(30));
+      expect(literals(queues.queue)).toEqual([strongest[39]]);
+      expect(queues).toMatchObject({ dueOutside: 8, allDue: 8 });
+      expect((await today.getTodayPlan(at(30))).writing.due).toBe(1);
+    });
   });
 
   it('rebuilds a writing memory from the reviews after the last Back to New only', async () => {

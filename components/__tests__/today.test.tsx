@@ -63,7 +63,7 @@ describe('TodayCard', () => {
     expect(out).toContain('97 due · 4 new');
     expect(out.replaceAll('|', '')).toContain('About 37 min');
     expect(out).toContain('Start studying');
-    expect(out).toContain('12 done · 5 practised · 8 more tomorrow');
+    expect(out).toContain('12 done · 5 practised · 8 more later');
     expect(out).not.toContain('Writing');
     expect(out).not.toContain('My words');
   });
