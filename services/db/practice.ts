@@ -7,6 +7,7 @@ import {
   type DrillSettings,
   type PracticeFormat,
 } from '@/types/review';
+import { createRandom } from '@/utils/daily/seed';
 import { buildSession, kanjiSubject, planQuotas, wordSubject, type SessionCandidate } from '@/utils/practiceSession';
 
 import { getDatabase } from './connection';
@@ -83,22 +84,32 @@ function poolSubjects(pool: PracticePools, format: PracticeFormat, count: number
   }
 }
 
-/** Orders tried by `practiceSessionSize`: a session is shuffled afresh, and its length can depend on the order. */
+/** Orders tried by `practiceSessionSize`. */
 const SIZE_SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /**
- * How many items a session of these choices holds, without building its questions (a subject comes at most twice, so
- * a small pool gives less than its formats add up to). null when it depends on the shuffle.
+ * How many items a session of these choices holds, without building its questions; null when that is not certain. The
+ * session draws its pools again, and words equally weak come in another order each time: so the number is only promised
+ * when the session is full in every order with some to spare, or asks one format of one word a question. Any other small
+ * pool gives less than its formats add up to (a subject comes at most twice, never close together; Fill the gap has two
+ * subjects), and how much less depends on the order.
  */
 export function practiceSessionSize(pool: PracticePools, formats: readonly PracticeFormat[], count: number): number | null {
   const chosen = PRACTICE_FORMATS.filter((format) => formats.includes(format));
   const heads = sessionHeads(pool, chosen, count);
-  const candidates: Partial<Record<PracticeFormat, SessionCandidate<null>[]>> = {};
-  for (const format of chosen) {
-    candidates[format] = poolSubjects(pool, format, heads(format)).map((subjects) => ({ item: null, subjects }));
-  }
-  const sizes = new Set(SIZE_SEEDS.map((seed) => buildSession(candidates, count, seed).length));
-  return sizes.size === 1 ? [...sizes][0] : null;
+  const asking = chosen.filter((format) => heads(format) > 0);
+  const subjects = new Map(asking.map((format) => [format, poolSubjects(pool, format, PRACTICE_COUNT_MAX)]));
+  const sizes = SIZE_SEEDS.map((seed) => {
+    const { shuffle } = createRandom(seed);
+    const candidates: Partial<Record<PracticeFormat, SessionCandidate<null>[]>> = {};
+    for (const format of asking) {
+      candidates[format] = shuffle(subjects.get(format) ?? []).slice(0, heads(format)).map((s) => ({ item: null, subjects: s }));
+    }
+    return buildSession(candidates, count, seed).length;
+  });
+  if (asking.length <= 1 && asking[0] !== 'cloze') return sizes[0];
+  const drawn = asking.reduce((sum, format) => sum + Math.min(heads(format), subjects.get(format)?.length ?? 0), 0);
+  return drawn > count && sizes.every((n) => n === count) ? count : null;
 }
 
 /**
