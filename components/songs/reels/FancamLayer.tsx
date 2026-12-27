@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { YouTubePlayer, type PlayerState, type YouTubePlayerHandle } from '@/components/songs/YouTubePlayer';
 import { LOOP_LEAD_MS } from '@/utils/footage';
+import { SEEK_GRACE_MS } from '@/utils/reelsPlay';
 import type { Rect } from '@/utils/reelsView';
 
 import { R } from './palette';
@@ -39,7 +40,7 @@ export function FancamLayer({ clipId, visible, playing, loop, frame, clear = fal
   const player = useRef<YouTubePlayerHandle>(null);
   const [firstId] = useState(clipId);
   /** What the player has now, and how far it is; a clip that comes back goes on where it was. */
-  const now = useRef({ id: firstId, started: false, shown: false, fromMs: 0, ms: 0, durationMs: 0, restarts: 0 });
+  const now = useRef({ id: firstId, started: false, shown: false, fromMs: 0, ms: 0, durationMs: 0, restarts: 0, againAt: 0 });
   const places = useRef(new Map<string, number>());
   const wants = useRef({ playing, loop });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -66,7 +67,7 @@ export function FancamLayer({ clipId, visible, playing, loop, frame, clear = fal
       hide();
       places.current.set(now.current.id, now.current.ms);
       const fromMs = places.current.get(clipId) ?? 0;
-      now.current = { id: clipId, started: false, shown: false, fromMs, ms: fromMs, durationMs: 0, restarts: 0 };
+      now.current = { id: clipId, started: false, shown: false, fromMs, ms: fromMs, durationMs: 0, restarts: 0, againAt: 0 };
       if (playing) player.current?.load(clipId, fromMs / 1000);
       else player.current?.cue(clipId, fromMs / 1000);
       return;
@@ -89,6 +90,7 @@ export function FancamLayer({ clipId, visible, playing, loop, frame, clear = fal
   );
 
   const again = () => {
+    now.current.againAt = Date.now();
     now.current.ms = 0;
     now.current.fromMs = 0;
     if (wants.current.loop) {
@@ -120,8 +122,11 @@ export function FancamLayer({ clipId, visible, playing, loop, frame, clear = fal
   const onTime = (ms: number) => {
     const at = now.current;
     if (!at.started) return;
+    const over = at.durationMs > 0 && ms >= at.durationMs - LOOP_LEAD_MS;
+    // The page answers a seek at once, with the time from before it: jumping again for that could go on without end and freeze the phone.
+    if (over && Date.now() - at.againAt < SEEK_GRACE_MS) return;
     at.ms = ms;
-    if (at.durationMs > 0 && ms >= at.durationMs - LOOP_LEAD_MS) {
+    if (over) {
       again();
       return;
     }

@@ -189,7 +189,7 @@ command). A position from before that seek must not move the round (`hearing`, d
 left open is no miss before the round ends, and every change of line goes through `enter`. `resume` (to just before
 the next line) is only for Wait for me turned off while waiting. No points or combo. Machine English never becomes a "Line meaning" question.
 
-**Fancams** (docs/songs.md 11.9; `FancamLayer.tsx`): behind the TWICE and MISAMO songs that have only a cover. The second player is `muted` and never unmuted (two players with sound stop each other on iOS). Clips are
+**Fancams** (docs/songs.md 11.9; `FancamLayer.tsx`): behind the TWICE and MISAMO songs that have only a cover. The second player is `muted` and never unmuted (two players with sound stop each other on iOS). A report right after a seek is the time from before it: never seek again for one (`SEEK_GRACE_MS`; it can freeze the phone). Clips are
 ids only (`utils/fancams.ts`), shown whole (`clipFrame`), picked by `utils/footage.ts`, the song's own first. A clip that goes on is loaded anew,
 never resumed (YouTube's marks).
 

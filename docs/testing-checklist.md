@@ -302,6 +302,7 @@ What has never been checked at all is listed in work-plan.md section 4.
       it with its video. Try an official video, a "Topic" one and a link shared from the YouTube app.
 - [ ] A long phrase in a Breakdown breaks between words, never inside one (喜び), and を stays with its word.
 - [ ] **No freeze after an update**: right after installing a build, open Reels and the gap game: the app answers at once while the songs are made again.
+- [ ] **Reels, no freeze**: stay on one reel with a fan clip until the clip has gone round a few times, then swipe on: still smooth.
 - [ ] **Problem log** (Settings, last row): open it. After a freeze or a crash it has an entry with the screen and the time; Share gives a text file without lyrics or keys.
       Closing the app yourself adds nothing.
 - [ ] **AI help** (ai-explanations.md; the first build with the keychain): Settings → AI help → Claude or ChatGPT → paste the key → Save key. It says Key saved
