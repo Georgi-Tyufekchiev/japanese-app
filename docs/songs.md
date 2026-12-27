@@ -567,6 +567,7 @@ songs, breakdown, player, offset, furigana setting, saved pool and `saveSongWord
 | timing | `songs.offset_ms` + `effectiveOffsetMs`, the Timing sheet | one offset for both games |
 | furigana | `getReelsFurigana` / `setReelsFurigana` | one setting for both games |
 | reviews | none | the game logs no reviews and touches no FSRS state; Keep hands words to flashcards |
+| a missed word | `recordWordQuiz(id, false)` (13.1) | a miss (the round's first answer) opens the next Reels session with the word; a hit writes nothing there: Reels' "right" means asked for its meaning |
 
 Rules kept: no AI text, no coins or shops, vermilion only for a miss, Reduce Motion (no
 flights or sweep), `typeScaleGuard`, colours from the theme (the Reels palette).

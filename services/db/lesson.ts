@@ -8,6 +8,7 @@ import { breakDownTexts } from './breakdown';
 import { getDatabase } from './connection';
 import { getGrammarSettings, getPatternLines, type PatternExample } from './grammar';
 import { getLessonNoteLines, getLessonNotes, type LessonNotesOfLesson } from './lessonNotes';
+import { myWordIdsAmong } from './myWords';
 import { getCustomLists, getKanjiSummaries, getWordsInList } from './queries';
 import { findWordsFor } from './words';
 import { getWordKnowledge } from './wordStates';
@@ -64,6 +65,8 @@ export interface LessonPage {
   words: LessonWord[];
   /** Preset entries the dictionary doesn't have (none, when the presets test passes). */
   missing: string[];
+  /** Words "Add course lists" would still bring into My words: in neither My words nor the lesson's list. */
+  wordsToAdd: number;
   /** The kanji of the words that the learner has started (a `writing_progress` row), in order of appearance. */
   kanji: LessonKanji[];
   /** The notes' lines, then per pattern the learner's saved lines and corpus sentences. Empty when asked without `lines`. */
@@ -95,6 +98,10 @@ export async function getLessonPage(
   const examples = new Map<number, string>();
   for (const { word, example } of notes.words) if (example && !examples.has(word.id)) examples.set(word.id, example);
   const knowledge = await getWordKnowledge(entries.map((e) => e.word.id));
+  // A list's word never joins My words again (the learner may have taken it out), so it isn't one to add.
+  const listed = new Set(listWords.map((w) => w.id));
+  const notListed = entries.map((e) => e.word.id).filter((id) => !listed.has(id));
+  const wordsToAdd = notListed.length - (await myWordIdsAmong(notListed)).size;
   const words: LessonWord[] = entries.map(({ word, source }) => ({
     word,
     form: fullForm(word),
@@ -128,6 +135,7 @@ export async function getLessonPage(
     patterns: content.patterns,
     words,
     missing,
+    wordsToAdd,
     kanji,
     lines,
     linkedListName,

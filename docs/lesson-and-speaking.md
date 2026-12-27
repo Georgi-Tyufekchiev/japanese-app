@@ -99,7 +99,7 @@ Chrome runs.
   choice, 19 November 2026).
 - **Add the lesson's word table** opens `photo-words.tsx` with the lesson and the destination "MNN N · words"
   (changeable); the link is then kept in `lessonLists`.
-- **Entry points:** the Lessons tab (your lesson; "Lesson N ⌄" for any other); Today's **Your lesson** row, which opens
+- **Entry points:** the Lessons tab (your lesson; "Lesson N ⌄" for any other); the lesson's name on Today's card, which opens
   the tab; and a lesson row on the Words → Lists page. The tab is built as `docs/navigation-redesign.md` 3.1 describes.
 
 ### 2.3 Lesson notes (19 November 2026)
@@ -113,6 +113,9 @@ build per lesson. The learner's choices:
   ("MNN N · words" unless `lessonLists` names another; `addCourseLists`, `getLessonWordsForList`), so they join My
   words and its flashcards like every list word. The course-wide lists of earlier versions ("MNN · verbs",
   "· adjectives", "· expressions") are left for the learner to delete. A lesson's notes show only on its own page.
+  While the page has words the action would still bring into My words (`LessonPage.wordsToAdd`: in neither My words
+  nor the lesson's list), its Words part has an **Add to My words** row that opens the same sheet with that lesson
+  first and ticked (27 December 2026); no second way in.
 - **Notes alone are never the learner's own words or lines:** not in word knowledge, `pickExampleWord`'s own words,
   drills or Saved lines (one exception since 2.21.0: the lesson grammar drill takes up to 8 of the lesson's notes lines
   per session, seeded, for particle items), until Add course lists has put their lesson's words in its list. The lesson's **Review

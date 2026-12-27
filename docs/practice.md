@@ -68,11 +68,13 @@ from `components/FilterSheet.tsx` as `FilterChip`, with a `multi` mode), so no n
 - **Formats** (multi-select, all on by default): Flashcards, English → Japanese, Readings, Listening, Fill the gap,
   Compounds. The last chip that is on can't be turned off. A selected chip shows a check as well as its fill (never
   colour alone); `accessibilityState={{ checked }}`. The row wraps; labels never shrink.
-- **Unavailable for the source** (`getPracticeReady`, 3.3): the chip is disabled (reduced opacity,
+- **Unavailable for the source** (`practiceReadyOf` over `getPracticeSessionPools`, 3.3): the chip is disabled (reduced opacity,
   `accessibilityState.disabled`, label "Compounds, none for this source"), keeps its saved on/off, and comes back
   when the source changes. No inline reason. The `?` (`InfoButton`, label "About practice") holds the rules, three lines:
   "Practice never does due or new cards." · "A card counts once a day." · "A missed compound kanji goes back to Starting."
-- **Start**: the one filled button, "Start · N", N = min(count, what the chosen formats have ready), tabular numbers.
+- **Start**: the one filled button, "Start · N", tabular numbers: N is what the session would really hold
+  (`practiceSessionSize`: `buildSession` over the pools' subjects, a subject at most twice); plain "Start" when that
+  depends on the shuffle.
   Nothing ready: disabled, with one line above it: "Nothing to practise here yet." It saves the choices, closes the
   sheet and navigates from `onDismiss` (section 8 of the UI standard). Haptics: `selectionAsync` on each chip.
 - **Remembered** in the `drills` setting (travels in backups and sync):
@@ -141,8 +143,8 @@ What each format draws from, per source (words always need a kanji; Readings and
 
 ### 3.3 Ready counts
 
-`getPracticeReady(source)` → a count per format (capped at 50), cheap `COUNT` queries with no sentence lookups. The
-sheet calls it on open and on each source change. Fill the gap may lack a sentence and is still an item (the word with
+`practiceReadyOf(getPracticeSessionPools(source))` → a count per format (capped at 50), from the pools alone, with
+no sentence lookups. The sheet reads the pools on open and on each source change. Fill the gap may lack a sentence and is still an item (the word with
 its kanji hidden), so the count never over-promises.
 
 ### 3.4 Misses first
@@ -152,7 +154,7 @@ its kanji hidden), so the count never over-promises.
 Flashcards need none: a practice Forgot is a real lapse, so the card is due again and belongs to its queue.
 
 Grammar answers (format `grammar`, the lesson grammar drill, grammar-drill.md) are left out: `getPracticeMisses` never
-returns them, and `getGrammarMisses` / `getGrammarLastPractised` give the drill its missed and longest-ago patterns.
+returns them, and `getGrammarMisses` / `getGrammarLastPractised` give the drill its missed (no 30-day limit) and longest-ago patterns.
 
 ## 4. The session
 

@@ -166,6 +166,10 @@ it('puts repeated misses first, explains the pattern and starts a focused round'
   ]));
   const { root, shown, press } = await openNotebook();
   expect(shown()).toMatch(/Try again.*3 misses.*1 miss.*Corrected.*Recalled on multiple days/);
+  // The date as other screens write it, never ISO; no intro above the groups.
+  expect(shown()).toContain(`Last missed ${new Date(2026, 2, 4).toLocaleDateString()}`);
+  expect(shown()).not.toContain('2026-03-04');
+  expect(shown()).not.toContain('graded grammar practice');
   expect(shown()).not.toMatch(/7 misses|0 misses/);
   await press('だけ');
   expect(shown()).toContain('I only drank water.');

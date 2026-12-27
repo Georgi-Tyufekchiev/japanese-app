@@ -10,7 +10,7 @@ import {
 } from '@/services/srs/outcomes';
 import { addLocalDays, localDateString } from '@/services/srs/dates';
 import { ratingFromQuality, retrievability, scheduleReview, type CardMemory } from '@/services/srs/fsrs';
-import { scheduleWriting, writingLoggedHard } from '@/services/srs/writingSchedule';
+import { scheduleWriting, WRITING_DUE_DATE_SQL, writingLoggedHard } from '@/services/srs/writingSchedule';
 import type { ForecastDay } from '@/types/review';
 
 import { getDatabase } from './connection';
@@ -209,6 +209,18 @@ export const getWritingForecast = (days = 30, now: Date = new Date()): Promise<F
  */
 export const getCardForecast = (days = 30, now: Date = new Date()): Promise<ForecastDay[]> =>
   dueByDay('srs_cards', `kind != 'wordprod' AND ${scheduledCardSql('srs_cards')} AND`, days, now);
+
+/** Kanji and flashcards overdue or due today: what is in none of the forecast's days (same cards as the forecasts). */
+export async function countDueNow(now: Date = new Date()): Promise<number> {
+  const today = localDateString(now);
+  const row = await getDatabase().getFirstAsync<{ n: number }>(
+    `SELECT (SELECT COUNT(*) FROM writing_progress wp WHERE ${WRITING_DUE_DATE_SQL} <= ?)
+          + (SELECT COUNT(*) FROM srs_cards WHERE kind != 'wordprod' AND ${scheduledCardSql('srs_cards')} AND due_date <= ?) AS n`,
+    today,
+    today,
+  );
+  return row?.n ?? 0;
+}
 
 /** Where a kind of review goes well or badly: how it fares as memories age, after the outline, and by kind of item. */
 export interface LearningProfile {

@@ -8,7 +8,8 @@ import { detailHeaderOptions } from '@/components/navigation/headerOptions';
 import { PhoneToast } from '@/components/PhoneToast';
 import { Colors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { DatabaseProvider, getSpeechSettings, getUiSettings, getWritingSettings } from '@/services/db';
+import { applyStoredSettings } from '@/services/applyStoredSettings';
+import { DatabaseProvider } from '@/services/db';
 import { loadExplain } from '@/services/explain';
 import { initProblemLog, setScreen } from '@/services/problemLog';
 import { saveDailySafetyCopy } from '@/services/safetyCopies';
@@ -16,12 +17,11 @@ import { initLink } from '@/services/link';
 import { loadSongRequests } from '@/services/songRequests';
 import { initSync } from '@/services/sync';
 import { refreshWidgets } from '@/services/widget';
-import { useCanvasStore } from '@/store/canvasStore';
 import { notifyDataChanged } from '@/store/dataRevision';
-import { useDisplayStore } from '@/store/displayStore';
+import { onStoredSettingsChanged } from '@/store/storedSettings';
 import { recordScreenOpen } from '@/services/learningActivity';
 import { routeOf } from '@/utils/problemLog';
-import { prepareSpeech, setSpeechOptions } from '@/utils/speech';
+import { prepareSpeech } from '@/utils/speech';
 
 // What is shown in place of the app when drawing it fails.
 export { CrashView as ErrorBoundary } from '@/components/CrashView';
@@ -98,20 +98,10 @@ export default function RootLayout() {
   const onDatabaseSettled = useCallback(() => {
     void SplashScreen.hideAsync();
     prepareSpeech();
-    // Speech settings live in the user database, so they can only be applied once it is open.
-    getSpeechSettings()
-      .then(setSpeechOptions)
-      .catch(() => undefined);
-    getWritingSettings()
-      .then((settings) => useCanvasStore.getState().setStrokeFeedback(settings.strokeFeedback))
-      .catch(() => undefined);
-    getUiSettings()
-      .then((ui) => {
-          useDisplayStore.getState().setPoliteVerbs(ui.politeVerbs);
-          useDisplayStore.getState().setListFurigana(ui.listFurigana);
-          useDisplayStore.getState().setCardFrontReading(ui.cardFrontReading);
-        })
-      .catch(() => undefined);
+    // Settings kept in memory live in the user database, so they can only be applied once it is open; and again after
+    // a restore, a merge or a sync.
+    onStoredSettingsChanged(applyStoredSettings);
+    void applyStoredSettings();
     void refreshWidgets();
     void saveDailySafetyCopy();
     initSync();
@@ -173,6 +163,7 @@ export default function RootLayout() {
           <Stack.Screen name="practice-session" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="drills/words" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="grammar-drill" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="guide" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen name="number-listening" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
         </Stack>
         <PhoneToast />

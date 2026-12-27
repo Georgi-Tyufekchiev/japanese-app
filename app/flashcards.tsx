@@ -13,6 +13,9 @@ import { DrillSummary } from '@/components/DrillSummary';
 import { PracticeHeader } from '@/components/drills/PracticeHeader';
 import { FilledButton, type ButtonTone } from '@/components/FilledButton';
 import { FlashcardBack, FlashcardFront, frontQuestion } from '@/components/FlashcardContent';
+import { GuideBar } from '@/components/guide/GuideBar';
+import { GuideStepDone } from '@/components/guide/StepEnd';
+import { useGuideStep } from '@/components/guide/thread';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { Section } from '@/components/Section';
@@ -35,10 +38,12 @@ import {
   getFlashcardSettings,
   getSlippingCards,
   getSpeechSettings,
+  getWritingQueue,
   hasPriorityLists,
   getUiSettings,
   recordFlashcardReview,
 } from '@/services/db';
+import { getGuide, updateGuideDay } from '@/services/db/guide';
 import { formatInterval } from '@/services/srs/dates';
 import { previewIntervals, ratedOnDay, RATING_LABELS, RATINGS, type Rating, type SchedulerOptions } from '@/services/srs/fsrs';
 import {
@@ -54,6 +59,7 @@ import {
 } from '@/types/review';
 import { useDisplayStore } from '@/store/displayStore';
 import { cardVoiceTarget } from '@/utils/cardVoice';
+import { GUIDE_BUDGETS, type GuideDay } from '@/utils/guide';
 import { sessionProgress, withIntroductions } from '@/utils/introductions';
 import { holdSync } from '@/services/sync';
 import { deviceEngine, prepareRecognition, voiceAvailability } from '@/services/voice';
@@ -64,6 +70,31 @@ type Mode = 'review' | 'practice';
 
 /** A card in this round: a word's English -> Japanese card is a card of its own. */
 const cardKey = (card: Flashcard) => `${card.kind}:${card.refId}${card.produce ? ':produce' : ''}`;
+
+/**
+ * The guided session's cards: due ones only, as many as are left of its share, a kanji and a word of My words in turn
+ * (one running out, the other fills). A kanji whose writing is also due today comes after the other kanji: its writing
+ * is the better test.
+ */
+async function guideCards(): Promise<Flashcard[]> {
+  const day = (await getGuide()).day;
+  if (!day) return [];
+  const settings = await getFlashcardSettings();
+  const now = new Date();
+  const [kanji, mine, writing] = await Promise.all([
+    getFlashcardQueue(settings, now, 'main'),
+    getFlashcardQueue(settings, now, 'mine'),
+    getWritingQueue({ kind: 'all' }, 0, now.toISOString()),
+  ]);
+  const left = GUIDE_BUDGETS[day.length].cards - day.remembered.filter((k) => k.startsWith('c:')).length;
+  const toDo = (cards: Flashcard[]) => cards.filter((c) => !day.remembered.includes(`c:${cardKey(c)}`));
+  const toWrite = new Set(writing.due.map((k) => k.id));
+  const decks = [[...toDo(kanji.due)].sort((a, b) => Number(toWrite.has(a.refId)) - Number(toWrite.has(b.refId))), toDo(mine.due)];
+  const inTurn = Array.from({ length: Math.max(...decks.map((d) => d.length)) }, (_, i) => decks.flatMap((d) => d.slice(i, i + 1))).flat();
+  return inTurn.slice(0, Math.max(0, left));
+}
+
+const remembered = (day: GuideDay): string | null => (day.remembered.length > 0 ? `${day.remembered.length} reviewed` : null);
 
 /** The longest rating label (Instant) at the standard text size: where four no longer fit it, they go two by two. */
 const RATING_LABEL_WIDTH = 60;
@@ -91,7 +122,10 @@ function dayLabel(date: string): string {
 export default function FlashcardSessionScreen() {
   // A sync from the other device waits until this session ends.
   useEffect(() => holdSync(), []);
-  const params = useLocalSearchParams<{ mode?: string; count?: string; deck?: string; slipping?: string; produce?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; count?: string; deck?: string; slipping?: string; produce?: string; guide?: string }>();
+  // The guided session's Remember (docs/guided-session.md).
+  const inGuide = params.guide === '1';
+  const guide = useGuideStep('remember', inGuide);
   // The cards that keep slipping (Review tab): due ones rated as usual, the others as practice.
   const isSlipping = params.slipping === '1';
   // English -> Japanese practice (Review tab, with `mode=practice`): only the production cards, both decks.
@@ -175,7 +209,9 @@ export default function FlashcardSessionScreen() {
     let active = true;
     (async () => {
       // Practice rounds are as long as the learner picked (`count`), else their last pick.
-      const next = isSlipping
+      const next = inGuide
+        ? await guideCards()
+        : isSlipping
         ? await getSlippingCards()
         : params.mode === 'practice'
           ? await practiceQueue([], Number(params.count) || (await getUiSettings()).practiceCount)
@@ -187,7 +223,7 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [isSlipping, deck, params.mode, params.count, practiceQueue, startRound, fail]);
+  }, [inGuide, isSlipping, deck, params.mode, params.count, practiceQueue, startRound, fail]);
 
   useEffect(() => {
     flashcardScheduling()
@@ -213,7 +249,7 @@ export default function FlashcardSessionScreen() {
 
   // On the summary: is there anything left to practise, or new cards beyond today's limit?
   useEffect(() => {
-    if (phase !== 'done' || isSlipping) return;
+    if (phase !== 'done' || isSlipping || inGuide) return;
     let active = true;
     (async () => {
       if (isProduce) {
@@ -243,7 +279,7 @@ export default function FlashcardSessionScreen() {
     return () => {
       active = false;
     };
-  }, [phase, seen, isSlipping, isProduce, deck, practiceQueue]);
+  }, [phase, seen, inGuide, isSlipping, isProduce, deck, practiceQueue]);
 
   /** Another round from the summary: practice (cards not seen this session) or more new cards. */
   const nextRound = (kind: 'practice' | 'new', count = PRACTICE_ROUND) => {
@@ -272,11 +308,11 @@ export default function FlashcardSessionScreen() {
   const justArrived = useArrivalGuard(card ?? null);
 
   useEffect(() => {
-    if (phase !== 'done') return;
+    if (phase !== 'done' || inGuide) return;
     getFlashcardForecast(7)
       .then(setForecast)
       .catch(() => undefined);
-  }, [phase]);
+  }, [phase, inGuide]);
 
   const close = () => router.back();
 
@@ -309,6 +345,7 @@ export default function FlashcardSessionScreen() {
       if (!rated.has(key)) {
         setRated(new Set(rated).add(key));
         setRatings((r) => [...r, rating]);
+        if (inGuide) await updateGuideDay((d) => ({ ...d, remembered: [...d.remembered, `c:${key}`] })).catch(() => undefined);
       }
       setBurst((b) => nextBurst(b, rating !== 'again', ratings.length));
       setShowBack(false);
@@ -324,6 +361,15 @@ export default function FlashcardSessionScreen() {
       setSaving(false);
     }
   };
+
+  if (inGuide && (phase === 'done' || phase === 'error')) {
+    return (
+      <View style={[styles.page, { backgroundColor: colors.background }]}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <GuideStepDone guide={guide} step="remember" detail={remembered} />
+      </View>
+    );
+  }
 
   if (phase === 'loading' || phase === 'error') {
     return (
@@ -343,7 +389,7 @@ export default function FlashcardSessionScreen() {
     const keepGoing: KeepGoingOption[] = [];
     if (extras && extras.myWords > 0) {
       keepGoing.push({
-        label: `Words · ${extras.myWords} waiting`,
+        label: `My words · ${extras.myWords} waiting`,
         detail: 'Its own daily limit',
         onPress: () => router.replace({ pathname: '/flashcards', params: { deck: 'mine' } }),
       });
@@ -439,7 +485,7 @@ export default function FlashcardSessionScreen() {
   // The header counts cards, as the Review tab does, not steps (an introduction and its test, an Again repeat).
   const progress = sessionProgress(cards.map(cardKey), index, rated);
   // The queue's name (Today's Study runs Kanji, then Words).
-  const queue = isSlipping ? 'Keeps slipping' : isProduce ? 'English → Japanese' : deck === 'mine' ? 'My words' : 'Kanji';
+  const queue = isSlipping ? 'Keeps slipping' : isProduce ? 'English → Japanese' : (inGuide ? card.kind !== 'kanji' : deck === 'mine') ? 'My words' : 'Kanji';
   const answered = showBack || card.intro === true;
   const shownStyle = card.intro ? 'read' : style;
   // Practice, or a card already rated today: only the day's first rating moves its memory, so all that is left
@@ -475,6 +521,7 @@ export default function FlashcardSessionScreen() {
           title={queue}
           onClose={close}
         />
+        {inGuide ? <GuideBar step="remember" position={guide.position} total={guide.total} onSkip={() => void guide.next()} /> : null}
       </View>
 
       <ScrollView key={at} contentContainerStyle={[styles.card, height < SHORT_SCREEN && styles.cardShort]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">

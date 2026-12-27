@@ -139,11 +139,14 @@ jest.mock('../connection', () => ({ getDatabase: () => mockDb }));
       await grammar('ni-time', false, at(12));
       await grammar('ni-time', true, at(13)); // put right later: dropped
       await grammar('de-place', true, at(12));
-      await grammar('to-with', false, new Date(2026, 9, 15)); // over 30 days before: forgotten
+      await grammar('to-with', false, new Date(2026, 9, 15)); // over 30 days before: still in the notebook, still first
       await answer('reading', 1, false, at(12));
-      expect(await practiceLog.getGrammarMisses(at(20))).toEqual(['wo-object', 'ga-subject']);
+      expect(await practiceLog.getGrammarMisses(at(20))).toEqual(['wo-object', 'ga-subject', 'to-with']);
       expect(await practiceLog.getPracticeMisses(at(20))).toEqual({ reading: [1], listening: [], cloze: [], compounds: [] });
-      expect(await practiceLog.getGrammarMisses(new Date(2026, 11, 25))).toEqual([]);
+      // The same patterns as the mistake notebook's "Try again", however old the miss.
+      const history = await require('../grammarRetention').getGrammarRetention(new Date(2026, 11, 25));
+      const tryAgain = [...history].filter(([, record]) => !record.lastCorrect).map(([id]) => id);
+      expect((await practiceLog.getGrammarMisses(new Date(2026, 11, 25))).sort()).toEqual(tryAgain.sort());
     });
 
     it("gives each pattern's latest answer, right or wrong, and none for a pattern never drilled", async () => {

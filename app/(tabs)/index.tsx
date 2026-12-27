@@ -8,12 +8,11 @@ import { ListRow } from '@/components/ListRow';
 import { FadeIn } from '@/components/Motion';
 import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { OptionSheet, type Option } from '@/components/OptionSheet';
-import { Section } from '@/components/Section';
 import { ErrorView, LoadingView } from '@/components/StateView';
-import { TodayCard } from '@/components/TodayCard';
+import { openGuide } from '@/components/guide/thread';
+import { startStudy, TodayCard } from '@/components/TodayCard';
 import { GreetingRow } from '@/components/today/GreetingRow';
 import { KanjiOfTheDay } from '@/components/today/KanjiOfTheDay';
-import { LessonStep } from '@/components/today/LessonStep';
 import { OfTheDay } from '@/components/today/OfTheDay';
 import { PrintBand } from '@/components/today/PrintBand';
 import { ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
@@ -23,11 +22,11 @@ import { useTheme } from '@/hooks/useTheme';
 import { getLyricOfTheDay, getSentenceOfTheDay } from '@/services/dailyLines';
 import { useDataRevision } from '@/store/dataRevision';
 import { useLessonPreview } from '@/store/lessonPreview';
+import { getGuideToday, setGuideLength, type GuideToday } from '@/services/db/guide';
 import {
   countTroubleKanji,
   exportUserDataToJson,
   getCustomLists,
-  getGrammarSettings,
   getJourney,
   getKanjiOfTheDay,
   getLastBackupAt,
@@ -42,19 +41,16 @@ import { decodeWritingSource, encodeWritingSource, type WritingSource } from '@/
 import { backupAgeText, needsBackup } from '@/utils/backupReminder';
 import type { DailyLyric, DailySentence } from '@/utils/dailyLines';
 import { greeting } from '@/utils/encouragement';
+import { nextStep } from '@/utils/guide';
 import { usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
-import { lessonHeading } from '@/utils/lessonHeadings';
 import { reviewTotals } from '@/utils/today';
 
-/** The learner's lesson on Today: none chosen (`lesson` null), or its number and, once counted, its known words. */
-interface LessonState {
-  lesson: number | null;
-  words?: { known: number; total: number };
-}
+/** The guided session on the card: null when it can't be read; `words` once the lesson's are counted. */
+type GuideState = (GuideToday & { words?: { known: number; total: number } }) | null;
 
 /**
- * The Today tab answers "what do I do now?": the print of where Tama has got to, the greeting with Tama, what is left
- * with its one Start button, the learner's lesson, the kanji, sentence and lyric of the day, then Tricky kanji and a
+ * The Today tab answers "what do I do now?": the print of where Tama has got to, the greeting with Tama, one card (the
+ * lesson, today's pattern and the one Start of the guided session, docs/guided-session.md), the kanji, sentence and lyric of the day, then Tricky kanji and a
  * backup reminder when there is something. The streak is the header's action; the queues are on the Review tab.
  * Flat: no boxes, `Spacing.lg` between groups, a hairline under each row.
  */
@@ -80,8 +76,8 @@ export default function TodayScreen() {
   // Sentence and Lyric of the day: read after the plan is on screen, and a failure only leaves them out.
   const [sentenceOfTheDay, setSentenceOfTheDay] = useState<DailySentence | null>(null);
   const [lyricOfTheDay, setLyricOfTheDay] = useState<DailyLyric | null>(null);
-  // Also after the plan, and only left out on failure.
-  const [lesson, setLesson] = useState<LessonState | null>(null);
+  // Also after the plan (undefined while read), so the card doesn't change under the learner's thumb.
+  const [guide, setGuide] = useState<GuideState | undefined>(undefined);
   const planReady = plan !== null;
 
   const streak = plan?.streak;
@@ -158,21 +154,23 @@ export default function TodayScreen() {
     }, [dataRevision]),
   );
 
-  // Again on focus: words marked known change the count.
+  // Again on focus: a step done, words marked known or another lesson chosen all change the card.
   useFocusEffect(
     useCallback(() => {
       if (!planReady) return undefined;
       let active = true;
-      getGrammarSettings()
-        .then(async ({ lesson: mine }) => {
+      getGuideToday()
+        .then(async (today) => {
           if (!active) return;
-          // The number first, so the row is there while the words are counted.
-          setLesson((now) => (now && now.lesson === mine ? now : { lesson: mine }));
-          if (mine === null) return;
-          const { counts } = await getLessonSummary(mine);
-          if (active) setLesson({ lesson: mine, words: { known: counts.wordsKnown, total: counts.wordsTotal } });
+          // The card first, so it is there while the words are counted.
+          setGuide((now) => ({ ...today, words: now?.lesson === today.lesson ? now.words : undefined }));
+          if (today.lesson === null) return;
+          const { counts } = await getLessonSummary(today.lesson);
+          if (active) setGuide({ ...today, words: { known: counts.wordsKnown, total: counts.wordsTotal } });
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (active) setGuide((now) => now ?? null);
+        });
       return () => {
         active = false;
       };
@@ -212,13 +210,22 @@ export default function TodayScreen() {
   const hello = greeting(new Date().getHours());
   const left = plan ? reviewTotals(plan.writing, plan.flashcards, plan.myWords).left : 0;
   // Today's counts are the plan's alone (below); the greeting only cheers a finished day.
+  // Not while a guided session is there to start or finish (or not read yet).
+  const underWay = guide === undefined || (guide?.day ? nextStep(guide.day) !== null : !!guide?.pattern);
   const subtitle =
-    plan && left === 0 && plan.done.writing + plan.done.flashcards > 0 ? `${hello.en} · all done for today, nice work` : hello.en;
+    plan && left === 0 && !underWay && plan.done.writing + plan.done.flashcards > 0 ? `${hello.en} · all done for today, nice work` : hello.en;
   const showBackup = lastBackupAt !== undefined && needsBackup(lastBackupAt, practised > 0, new Date());
-  const heading = lesson?.lesson ? lessonHeading(lesson.lesson) : null;
-  const known = lesson?.words ? `${lesson.words.known} of ${lesson.words.total} words known` : null;
-  // With a heading the row's second line says the number; without one the number is the title.
-  const lessonDetail = heading ? [`Lesson ${lesson?.lesson}`, known].filter(Boolean).join(' · ') : (known ?? undefined);
+  const openLesson = () => {
+    // The lesson the row names, not one left open as a preview.
+    useLessonPreview.getState().setPreview(null);
+    router.navigate('/lessons');
+  };
+  const startToday = (today: TodayPlan) =>
+    void openGuide(router, today).then((opened) => (opened ? undefined : startStudy(router, today)));
+  const chooseLength = (length: GuideToday['length']) => {
+    setGuide((now) => (now ? { ...now, length } : now));
+    setGuideLength(length).catch((e: unknown) => Alert.alert('Could not save setting', e instanceof Error ? e.message : String(e)));
+  };
 
   return (
     <ScrollView
@@ -234,23 +241,8 @@ export default function TodayScreen() {
         {/* The page's one entrance: the greeting and what to do now. */}
         <FadeIn style={styles.lead}>
           <GreetingRow greeting={hello.ja} subtitle={subtitle} journey={journey} />
-          {plan ? <TodayCard plan={plan} /> : null}
+          {plan && guide !== undefined ? <TodayCard plan={plan} guide={guide} onOpenLesson={openLesson} onLength={chooseLength} onStart={() => startToday(plan)} /> : null}
         </FadeIn>
-
-        {lesson ? (
-          <Section title="Your lesson">
-            <ListRow
-              title={lesson.lesson === null ? 'Choose your lesson' : (heading ?? `Lesson ${lesson.lesson}`)}
-              detail={lesson.lesson === null ? undefined : lessonDetail}
-              onPress={() => {
-                // The lesson this row names, not one left open as a preview.
-                useLessonPreview.getState().setPreview(null);
-                router.navigate('/lessons');
-              }}
-            />
-            {lesson.lesson ? <LessonStep key={lesson.lesson} lesson={lesson.lesson} lyric={lyricOfTheDay} /> : null}
-          </Section>
-        ) : null}
 
         {kanjiOfTheDay ? (
           <KanjiOfTheDay

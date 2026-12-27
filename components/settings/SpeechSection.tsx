@@ -40,7 +40,7 @@ export function SpeechSection({ speech, voices, onChange }: SpeechSectionProps) 
   return (
     <Section title="Speech">
       <View>
-        <SettingRow divider name="Auto-play in reviews" note="Readings in writing, answers in flashcards">
+        <SettingRow divider name="Auto-play in reviews" note="Readings and answers, not listening questions">
           <Switch
             value={speech?.autoPlay ?? true}
             onValueChange={(autoPlay) => onChange({ autoPlay })}

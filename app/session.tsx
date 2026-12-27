@@ -10,6 +10,8 @@ import { FeedbackBurst, nextBurst, type Burst } from '@/components/Celebrate';
 import { PracticeHeader } from '@/components/drills/PracticeHeader';
 import { DrillSummary } from '@/components/DrillSummary';
 import { FilledButton } from '@/components/FilledButton';
+import { GuideBar } from '@/components/guide/GuideBar';
+import { useGuideStep } from '@/components/guide/thread';
 import { KeepGoing, type KeepGoingOption } from '@/components/KeepGoing';
 import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { RubyText } from '@/components/RubyText';
@@ -34,6 +36,7 @@ import {
   recordWritingPractice,
   recordWritingReview,
 } from '@/services/db';
+import { getGuide, updateGuideDay } from '@/services/db/guide';
 import { useBrowserStore } from '@/store/browserStore';
 import {
   leitnerName,
@@ -44,6 +47,7 @@ import {
   type LeitnerStatus,
 } from '@/types/kanji';
 import { decodeWritingSource, EXTRA_NEW_KANJI, PRACTICE_ROUND, type FlashcardDeck, type WritingSource } from '@/types/review';
+import { GUIDE_BUDGETS } from '@/utils/guide';
 import { sessionProgress, withIntroductions } from '@/utils/introductions';
 import { listedReadings } from '@/utils/kanjiReadings';
 import { afterMiss, afterRelearn, dropUnseen, partsLine, type RelearnStage, type SessionStep } from '@/utils/relearn';
@@ -116,8 +120,12 @@ export default function SessionScreen() {
     mode?: string;
     count?: string;
     dueOnly?: string;
+    guide?: string;
   }>();
   const router = useRouter();
+  // The guided session's Remember (docs/guided-session.md): a few due kanji, then on to its cards.
+  const inGuide = params.guide === '1';
+  const guide = useGuideStep('remember', inGuide);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
@@ -224,7 +232,14 @@ export default function SessionScreen() {
       const practiceCount = Number(params.count) || (await getUiSettings()).practiceCount;
       let practice = params.mode === 'practice';
       const today = practice ? null : await getWritingQueue(usable, settings.dailyNewLimit);
-      let next = today
+      const day = inGuide ? (await getGuide()).day : null;
+      let next = today && inGuide
+        ? day
+          ? today.due
+              .filter((k) => !day.remembered.includes(`w:${k.id}`))
+              .slice(0, Math.max(0, GUIDE_BUDGETS[day.length].writing - day.remembered.filter((r) => r.startsWith('w:')).length))
+          : []
+        : today
         ? params.dueOnly === '1'
           ? today.due
           : [...today.due, ...today.fresh]
@@ -232,7 +247,7 @@ export default function SessionScreen() {
       // Nothing due (e.g. "Review this list" after today's reviews): practise instead of a dead end.
       // The Today tab's Study flow moves on to flashcards rather than practising, and a day whose limit is used up
       // ends with what waits: a practice round's misses would be real ones.
-      if (next.length === 0 && !practice && params.then !== 'flashcards' && !today?.waiting) {
+      if (next.length === 0 && !practice && !inGuide && params.then !== 'flashcards' && !today?.waiting) {
         practice = true;
         next = await getWritingPracticeQueue(usable, [], practiceCount);
       }
@@ -248,11 +263,18 @@ export default function SessionScreen() {
     return () => {
       active = false;
     };
-  }, [params.mode, params.then, params.count, params.dueOnly, routeSource, startRound, fail]);
+  }, [params.mode, params.then, params.count, params.dueOnly, inGuide, routeSource, startRound, fail]);
+
+  // Inside the session the writing hands straight on to the cards; so does a queue that can't be read.
+  const handOn = inGuide && (phase === 'done' || phase === 'error');
+  useEffect(() => {
+    if (handOn) router.replace({ pathname: '/flashcards', params: { guide: '1' } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the step ends
+  }, [handOn]);
 
   // On the summary: is there anything left to practise, or new kanji beyond today's limit?
   useEffect(() => {
-    if (phase !== 'done') return;
+    if (phase !== 'done' || inGuide) return;
     let active = true;
     Promise.all([countWritingPractice(source, seen), getNewKanji(source, 1)])
       .then(([practice, fresh]) => {
@@ -262,7 +284,7 @@ export default function SessionScreen() {
     return () => {
       active = false;
     };
-  }, [phase, source, seen]);
+  }, [phase, inGuide, source, seen]);
 
   // Today's Study goes on to the cards: to the Kanji queue, or to Words when the kanji are done (the writing just
   // reviewed holds its kanji's cards back until tomorrow, so the Kanji queue is often empty by now).
@@ -372,6 +394,7 @@ export default function SessionScreen() {
           ? await recordWritingPractice(item.id, passed, undefined, hintUsed, slip)
           : await recordWritingReview(item.id, passed, { durationMs: Date.now() - shownAt.current, hintUsed, slip });
       trackAnswer('writing', passed);
+      if (inGuide) await updateGuideDay((d) => ({ ...d, remembered: [...d.remembered, `w:${item.id}`] })).catch(() => undefined);
       const entry = { ...result, literal: item.literal, passed };
       setResults((r) => [...r, entry]);
       setBurst((b) => nextBurst(b, passed, results.length));
@@ -404,6 +427,8 @@ export default function SessionScreen() {
   };
 
   const close = () => router.back();
+
+  if (handOn) return <LoadingView />;
 
   if (phase === 'loading' || phase === 'error') {
     return (
@@ -470,6 +495,7 @@ export default function SessionScreen() {
               : close
           }
           closeLabel={toCards ? (nextDeck === 'mine' ? 'Continue to words' : 'Continue to flashcards') : undefined}
+          onDone={toCards ? close : undefined}
         >
           {failed.length > 0 ? (
             <Text style={[styles.tomorrow, { color: colors.textSecondary }]}>{failed.length} again tomorrow</Text>
@@ -517,6 +543,7 @@ export default function SessionScreen() {
           title={mode === 'practice' ? 'Practice' : 'Writing'}
           onClose={close}
         />
+        {inGuide ? <GuideBar step="remember" position={guide.position} total={guide.total} onSkip={() => void guide.next()} /> : null}
       </View>
 
       {/* Prompt: everything but the kanji itself (until revealed) */}

@@ -7,7 +7,7 @@ import { RubyWord, withNa } from '@/components/RubyWord';
 import { MaxScale, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import type { ReadingItem } from '@/types/review';
-import { speakJapanese } from '@/utils/speech';
+import { speakAutomatically } from '@/utils/speech';
 
 import { Verdict } from './drillPieces';
 import { Instruction, QuestionPage, useShortScreen, useWordSize } from './practicePieces';
@@ -32,7 +32,7 @@ export function ReadingQuestion({ item, header, last, onAnswer, onNext }: Questi
     picked.current = true;
     setChosen(reading);
     onAnswer({ correct: reading === item.word.reading });
-    void speakJapanese(item.word.reading);
+    speakAutomatically(item.word.reading);
   };
 
   return (

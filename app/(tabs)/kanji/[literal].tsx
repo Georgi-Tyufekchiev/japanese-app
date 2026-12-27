@@ -219,6 +219,13 @@ export default function KanjiDetailScreen() {
             alsoRead={alsoRead}
             literal={details.literal}
             onOpenWord={(word) => router.push(routes.kanji.word(word.id))}
+            onKnownChange={(wordId, knowledge) =>
+              setData((d) =>
+                d?.details
+                  ? { ...d, details: { ...d.details, words: d.details.words.map((w) => (w.id === wordId ? { ...w, knowledge } : w)) } }
+                  : d,
+              )
+            }
             hasMore={allWords || details.words.length > shown}
             showingAll={allWords}
             onToggleAll={() => setAllWords((v) => !v)}

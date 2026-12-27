@@ -1,4 +1,4 @@
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { BookMarked, FileUp, GraduationCap, ListPlus, Plus, Star } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
@@ -61,6 +61,9 @@ const ADD_OPTIONS: Option<AddAction | ''>[] = [
  */
 export default function ListsScreen() {
   const router = useRouter();
+  // A lesson page's "Add course lists": the sheet opens at that lesson, once.
+  const { addLesson } = useLocalSearchParams<{ addLesson?: string }>();
+  const [asked, setAsked] = useState<string | null>(null);
   const routes = useStackRoutes();
   const { colors } = useTheme();
   const [data, setData] = useState<Loaded | null>(null);
@@ -108,6 +111,12 @@ export default function ListsScreen() {
     }, [revision]),
   );
 
+  const lessonAsked = addLesson ? `${COURSE_PRESETS[0].id}:${addLesson}` : null;
+  if (lessonAsked && data && asked !== lessonAsked) {
+    setAsked(lessonAsked);
+    setPickingCourse(true);
+  }
+
   // Search the lists' words and kanji. Runs again when the lists reload (on focus, after a change elsewhere).
   const searching = query.trim().length > 0;
   useEffect(() => {
@@ -137,6 +146,8 @@ export default function ListsScreen() {
       label: `Core vocabulary · the ${size.toLocaleString()} most common words`,
     })),
   ];
+  // The lesson asked for comes first, ticked: the sheet is long.
+  if (lessonAsked) courseOptions.sort((a, b) => Number(b.value === lessonAsked) - Number(a.value === lessonAsked));
 
   const addCourse = async (value: string) => {
     setPickingCourse(false);
@@ -337,7 +348,7 @@ export default function ListsScreen() {
         visible={pickingCourse}
         title="Add lists for"
         options={courseOptions}
-        selected=""
+        selected={lessonAsked ?? ''}
         onSelect={(value) => void addCourse(value)}
         onClose={() => setPickingCourse(false)}
       />

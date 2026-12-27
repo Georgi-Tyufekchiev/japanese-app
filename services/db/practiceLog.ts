@@ -95,20 +95,20 @@ export async function getPracticeMisses(now: Date = new Date(), days = PRACTICE_
 }
 
 /**
- * The grammar patterns whose latest grammar answer (within `days`) was a miss, newest miss first; a right answer later
- * drops it, as in `getPracticeMisses`. The grammar drill blanks these first (docs/grammar-drill.md).
+ * The grammar patterns whose latest grammar answer was a miss, newest miss first; a right answer later drops it. No age
+ * limit: these are the mistake notebook's "Try again" (grammarRetention.ts), and the grammar drill blanks them first
+ * (docs/grammar-drill.md).
  */
-export async function getGrammarMisses(now: Date = new Date(), days = PRACTICE_MISS_DAYS): Promise<string[]> {
-  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
+export async function getGrammarMisses(now: Date = new Date()): Promise<string[]> {
   const rows = await getDatabase().getAllAsync<{ pattern_id: string; correct: number }>(
     `WITH latest AS (
        SELECT pattern_id, correct, answered_at, id,
               ROW_NUMBER() OVER (PARTITION BY pattern_id ORDER BY answered_at DESC, id DESC) AS rn
          FROM practice_log
-        WHERE format = 'grammar' AND answered_at BETWEEN ? AND ?
+        WHERE format = 'grammar' AND answered_at <= ?
      )
      SELECT pattern_id, correct FROM latest WHERE rn = 1 ORDER BY answered_at DESC, id DESC`,
-    since, now.toISOString(),
+    now.toISOString(),
   );
   // A correct answer under a renamed pattern must also clear the old name's miss.
   const seen = new Set<string>();

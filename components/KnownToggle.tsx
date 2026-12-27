@@ -1,6 +1,5 @@
 import * as Haptics from 'expo-haptics';
 import { Check } from 'lucide-react-native';
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { IconSize, PRESSED_OPACITY, Radius, Spacing } from '@/constants/theme';
@@ -11,7 +10,8 @@ import type { WordKnowledge } from '@/types/kanji';
 interface KnownToggleProps {
   wordId: number;
   knowledge: WordKnowledge | undefined;
-  onChange?: (knowledge: WordKnowledge) => void;
+  /** The mark was saved: the caller updates `knowledge`, which is all the tick follows. */
+  onChange: (knowledge: WordKnowledge) => void;
 }
 
 /**
@@ -20,14 +20,12 @@ interface KnownToggleProps {
  */
 export function KnownToggle({ wordId, knowledge, onChange }: KnownToggleProps) {
   const { colors } = useTheme();
-  const [state, setState] = useState<WordKnowledge | undefined>(knowledge);
-  const known = state === 'known';
+  const known = knowledge === 'known';
 
   const toggle = () => {
     setWordKnown(wordId, !known)
       .then((next) => {
-        setState(next);
-        onChange?.(next);
+        onChange(next);
         if (next === 'known') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         else void Haptics.selectionAsync();
       })

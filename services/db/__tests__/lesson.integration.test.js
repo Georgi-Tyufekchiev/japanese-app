@@ -84,6 +84,16 @@ describeIfBuilt('lesson page', () => {
     expect(page.summary).toMatch(/^1 of \d+ words known · 1 kanji started · \d+ patterns$/);
   });
 
+  it('counts the words "Add course lists" would still bring into My words', async () => {
+    const before = await lesson.getLessonPage(12, undefined, { lines: false });
+    expect(before.wordsToAdd).toBe(before.words.length);
+    await require('../coursePresets').addCourseLists(require('../../../utils/coursePresets').COURSE_PRESETS[0], 12);
+    expect((await lesson.getLessonPage(12, undefined, { lines: false })).wordsToAdd).toBe(0);
+    // Taken out of My words but still in the list: the action would not add it again, so it isn't counted.
+    await require('../myWords').removeMyWord(before.words[0].word.id);
+    expect((await lesson.getLessonPage(12, undefined, { lines: false })).wordsToAdd).toBe(0);
+  });
+
   it('adds the linked list words and kanji once each, and the saved lines before the corpus ones', async () => {
     // 簡単 is a preset word too and must not appear twice; 机 (desk) is only in the list.
     const found = await words.findWordsFor([{ text: '机' }, { text: '簡単', reading: 'かんたん' }]);

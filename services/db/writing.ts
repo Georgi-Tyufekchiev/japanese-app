@@ -131,6 +131,15 @@ function writtenTodaySql(day: string): string {
            WHERE graded_today = 1`;
 }
 
+/**
+ * SQL: the kanji (an id expression) was rated in `mode` on `day`, practice included: its writing and its flashcard are
+ * siblings, never asked the same day (here the writing waits; `notWrittenToday` holds back the card).
+ */
+function ratedTodaySql(mode: 'writing' | 'flashcard', kanjiId: string, day: string): string {
+  return `EXISTS (SELECT 1 FROM review_log s WHERE s.mode = '${mode}' AND s.kanji_id = ${kanjiId}
+                    AND ${inLocalDay('s.reviewed_at', day)})`;
+}
+
 /** What a writing queue counts of `now`'s local day (`writingDayCounts`). */
 export interface WritingDayCounts {
   /**
@@ -160,7 +169,8 @@ export async function writingDayCounts(now: string = new Date().toISOString()): 
  * most likely forgotten, by FSRS's predicted recall; with a daily review limit the limit takes the most likely
  * forgotten and the lists lead among those, the rest wait), then New kanji up to the remaining daily allowance (fewer under a backlog, `newUnderBacklog`; list order for a list, else the lists' kanji
  * first, then N5 -> N1 by frequency). With more late kanji than may be relearned today it is a pile, served the
- * other way round (`chooseWritingDue`).
+ * other way round (`chooseWritingDue`). A kanji whose flashcard was rated today waits for tomorrow and is not counted
+ * as `waiting` (the card has just shown its answer).
  */
 export async function getWritingQueue(
   source: WritingSource,
@@ -189,6 +199,7 @@ export async function getWritingQueue(
        FROM writing_progress wp
        JOIN kanji k ON k.id = wp.kanji_id
       WHERE ${where.sql} AND ${WRITING_DUE_DATE_SQL} <= date(?, 'localtime')
+        AND NOT ${ratedTodaySql('flashcard', 'k.id', localDateString(new Date(now)))}
       ORDER BY wp.box, wp.updated_at, k.id`,
     now,
     ...where.params,
@@ -268,21 +279,26 @@ async function writingPracticeFrom(source: WritingSource, excludeIds: number[], 
   const isList = source.kind === 'list';
   // A list is practised whole: its kanji that are not started yet come too (a lesson's are all started).
   const withNew = isList;
+  // One written today has just been asked: left out, or in a list (practised whole) taken last.
+  const writtenToday = ratedTodaySql('writing', 'k.id', localDateString(new Date(now)));
   return {
     isList,
+    writtenToday,
     sql: `FROM kanji k
        ${PROGRESS_JOIN}
        ${isList ? 'LEFT JOIN kanji_list_items i ON i.kanji_id = k.id AND i.list_id = ?' : ''}
       WHERE ${where.sql}
         AND k.id NOT IN (SELECT value FROM json_each(?))
-        AND (${withNew ? 'wp.kanji_id IS NULL OR ' : ''}${WRITING_DUE_DATE_SQL} > date(?, 'localtime'))`,
+        AND (${withNew ? 'wp.kanji_id IS NULL OR ' : ''}${WRITING_DUE_DATE_SQL} > date(?, 'localtime'))
+        ${isList ? '' : `AND NOT ${writtenToday}`}`,
     params: [...(isList ? [source.listId] : []), ...where.params, JSON.stringify(excludeIds), now],
   };
 }
 
 /**
  * Extra practice once today's reviews are done: started kanji from `source` that are not due (the lists' kanji
- * first, `priorityLists`, then the weakest), and for a list also its kanji not started yet. Kanji in `excludeIds` (already practised this
+ * first, `priorityLists`, then the weakest), and for a list also its kanji not started yet. A kanji written today is left
+ * out (a list's come last). Kanji in `excludeIds` (already practised this
  * session) are skipped, so each "Practice more" round brings new ones.
  */
 export async function getWritingPracticeQueue(
@@ -296,7 +312,7 @@ export async function getWritingPracticeQueue(
   const rows = await getDatabase().getAllAsync<KanjiSummaryRow>(
     `SELECT ${SUMMARY_COLUMNS}
        ${from.sql}
-      ORDER BY wp.kanji_id IS NULL, ${from.isList ? '' : `${inPriorityKanjiSql('k.id', lists)} DESC, `}wp.box, wp.updated_at, ${from.isList ? 'i.added_at, i.rowid, ' : ''}k.id
+      ORDER BY ${from.isList ? `${from.writtenToday}, ` : ''}wp.kanji_id IS NULL, ${from.isList ? '' : `${inPriorityKanjiSql('k.id', lists)} DESC, `}wp.box, wp.updated_at, ${from.isList ? 'i.added_at, i.rowid, ' : ''}k.id
       LIMIT ?`,
     ...from.params,
     limit,

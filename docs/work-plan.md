@@ -413,7 +413,7 @@ To release:
 - **The learner's naming and content choices**:
   - box 1 is "Starting", and the UI never says "Box N";
   - "Tricky kanji" and "Keeps slipping" stay as they are;
-  - no Numbers quiz in either app; grammar is reminders, drilled only from a lesson page (the lesson grammar drill,
+  - no Numbers quiz in either app; grammar is reminders, drilled only from a lesson page or the guided session on Today (the lesson grammar drill,
     30 November 2026); numbers drilled only by ear, from Counters & numbers, nothing logged (Number listening,
     7 December 2026);
   - daily games on the PC only for now;

@@ -50,7 +50,8 @@ const BUDGETS = {
   countKnownWords: 1,
   'setWordsKnown (100 words)': 3,
   // The lesson page of the busiest lesson (5 patterns), cold: 54 statements before they were batched (lesson page fix, 19 Nov 2026).
-  'getLessonPage (lesson 11)': 14,
+  // One more since 27 Dec 2026: which of its words are in My words already (`wordsToAdd`).
+  'getLessonPage (lesson 11)': 15,
   // What the Lessons tab's hub reads (words by id only, the kanji counted in one statement).
   'getLessonSummary (lesson 11)': 6,
   // Today keeps one count besides the plan, Tricky kanji; the lesson block, the grammar reminder and the saved-lines

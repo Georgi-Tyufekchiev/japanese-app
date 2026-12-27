@@ -388,13 +388,17 @@ function notReviewedToday(alias: string, today: string): string {
 /** SQL: the word id expression `wordId` is in My words. */
 const inMyWordsSql = (wordId: string) => `${wordId} IN (SELECT word_id FROM my_words)`;
 
+/** SQL: the learner has not marked the word known (`word_states`). */
+const notKnownSql = (wordId: string) => `${wordId} NOT IN (SELECT word_id FROM word_states WHERE state = 'known')`;
+
 /**
  * SQL: the card (alias `alias` of srs_cards) is scheduled: a kanji card, or a word's card (either direction) while
- * the word is in My words. Every query that counts, lists or forecasts cards to review goes through this (or
+ * the word is in My words and not marked known (marked not known, or the mark undone, it is back with its memory). Every query that counts, lists or forecasts cards to review goes through this (or
  * `inDeck`, built on it). A word card outside My words (one the app made by itself until November 2026, or one taken out of My words)
  * is never deleted by it: its memory and log stay, and it comes back with them when the word joins My words.
  */
-export const scheduledCardSql = (alias = 'c'): string => `(${alias}.kind = 'kanji' OR ${inMyWordsSql(`${alias}.ref_id`)})`;
+export const scheduledCardSql = (alias = 'c'): string =>
+  `(${alias}.kind = 'kanji' OR (${inMyWordsSql(`${alias}.ref_id`)} AND ${notKnownSql(`${alias}.ref_id`)}))`;
 
 /** SQL condition: the reading card (alias `c`) belongs to the deck: kanji cards (`main`), or My words' word cards. */
 function inDeck(deck: FlashcardDeck): string {
@@ -449,7 +453,7 @@ function dueRowsOf(deck: FlashcardDeck, today: string, lists: PriorityListIds): 
        LEFT JOIN words w ON c.kind = 'word' AND w.id = c.ref_id
       WHERE c.due_date <= ? AND COALESCE(k.literal, w.word) IS NOT NULL
         AND ${notHeldBySibling(today)}
-        AND ${inDeck(deck)}
+        AND ${inDeck(deck)} AND ${scheduledCardSql('c')}
       ORDER BY c.due_date, c.id`,
     today,
   );
@@ -470,7 +474,7 @@ function productionDueRows(today: string, lists: PriorityListIds): Promise<CardR
         AND NOT EXISTS (SELECT 1 FROM srs_cards r
                          WHERE r.kind = 'word' AND r.ref_id = c.ref_id
                            AND (${inLocalDay('r.last_reviewed_at', today)} OR r.due_date <= ?))
-        AND ${inMyWordsSql('c.ref_id')}
+        AND ${scheduledCardSql('c')}
       ORDER BY c.due_date, c.id`,
     today,
     today,
@@ -491,7 +495,7 @@ function productionNewRows(today: string, limit: number, lists: PriorityListIds)
       WHERE r.kind = 'word' AND r.stability >= ?
         AND NOT EXISTS (SELECT 1 FROM srs_cards p WHERE p.kind = 'wordprod' AND p.ref_id = r.ref_id)
         AND NOT ${inLocalDay('r.last_reviewed_at', today)} AND r.due_date > ?
-        AND r.ref_id NOT IN (SELECT word_id FROM word_states WHERE state = 'known')
+        AND ${notKnownSql('r.ref_id')}
         AND ${inMyWordsSql('r.ref_id')}
       ORDER BY in_list DESC, r.created_at, r.id
       LIMIT ?`,
@@ -727,7 +731,7 @@ async function newCards(deck: FlashcardDeck, today: string, limit: number, lists
          FROM my_words m
          JOIN words w ON w.id = m.word_id
         WHERE NOT EXISTS (SELECT 1 FROM srs_cards c WHERE c.kind = 'word' AND c.ref_id = w.id)
-          AND w.id NOT IN (SELECT word_id FROM word_states WHERE state = 'known')
+          AND ${notKnownSql('w.id')}
         ORDER BY ${inPriorityWordSql('w.id', lists)} DESC, m.added_at, m.word_id
         LIMIT ?`,
       limit,
@@ -891,12 +895,13 @@ export async function getProductionPracticeQueue(
                          WHERE r.kind = 'word' AND r.ref_id = c.ref_id
                            AND (${inLocalDay('r.last_reviewed_at', today)} OR r.due_date <= ?))
         AND ${notReviewedToday('c', today)}
-        AND ${inMyWordsSql('c.ref_id')}
+        AND ${inMyWordsSql('c.ref_id')} AND (c.due_date > ? OR ${notKnownSql('c.ref_id')})
         AND ${scope ? sourceWordsSql(scope, 'c.ref_id') : '1'}
       ORDER BY COALESCE(c.stability, 0), c.due_date, c.ref_id
       LIMIT ?`,
     JSON.stringify(exclude),
     JSON.stringify(inPlan),
+    today,
     today,
     limit,
   );
@@ -1081,13 +1086,14 @@ export async function getMixedFlashcards(
              JOIN words w ON w.id = i.word_id
              LEFT JOIN srs_cards c ON c.kind = 'word' AND c.ref_id = w.id
             WHERE i.list_id = ? AND ${kind === 'all' ? '1' : MIX_WORD_CLASSES[kind]}
-              AND ${inMyWordsSql('w.id')}
+              AND ${inMyWordsSql('w.id')} AND (c.due_date > ? OR ${notKnownSql('w.id')})
               AND w.id NOT IN (SELECT value FROM json_each(?))
               AND ${mixNotPractisedToday(today)}
             ORDER BY tier, c.due_date, i.added_at, w.id
             LIMIT ?`,
           today,
           listId,
+          today,
           JSON.stringify(taken),
           today,
           limit,

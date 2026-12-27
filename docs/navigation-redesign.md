@@ -72,12 +72,12 @@ Tapping the Lessons tab while on it pops to its first page.
 
 ### 3.2 Today (`app/(tabs)/index.tsx`, `components/today/`)
 
-Still "what do I do now?", still one filled primary (**Start studying**). Top to bottom:
+Still "what do I do now?", still one filled primary (**Start**; docs/guided-session.md). Top to bottom:
 1. The print of the station Tama last reached (`PrintBand`); a tap opens its postcard.
-2. The greeting with Tama (`GreetingRow`), then **the plan** (`TodayCard`: what is left, the minutes, "· N practised").
-3. **Your lesson**: one row with the lesson's heading and its known words, opening the Lessons tab.
-4. **Kanji of the day** (its source chosen at the title's end), then **Sentence** and **Lyric of the day** (`OfTheDay`).
-5. **Tricky kanji** and **Backup**, each only when there is something.
+2. The greeting with Tama (`GreetingRow`), then **one card** (`TodayCard`: the lesson's heading and known words, opening
+   the Lessons tab; today's pattern, the length and Start; "Study all · N"; the day's bar once the session is done).
+3. **Kanji of the day** (its source chosen at the title's end), then **Sentence** and **Lyric of the day** (`OfTheDay`).
+4. **Tricky kanji** and **Backup**, each only when there is something.
 
 The streak is the header's action and opens Tama's journey. `getLessonSummary` (`services/db/lesson.ts`) serves the lesson
 row; the page and the summary share `lessonEntries` / `loadLessonContent`.

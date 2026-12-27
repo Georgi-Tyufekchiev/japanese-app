@@ -13,7 +13,8 @@ jest.mock('@/components/CardVoice', () => ({ CardVoice: () => null }));
 jest.mock('@/components/FlashcardContent', () => ({
   FlashcardFront: () => null, FlashcardBack: () => null, frontQuestion: () => 'Recall.',
 }));
-jest.mock('@/utils/speech', () => ({ speakJapanese: jest.fn(async () => undefined) }));
+jest.mock('@/utils/speech', () => ({ speakAutomatically: jest.fn(), speakJapanese: jest.fn(async () => undefined) }));
+const speech = jest.requireMock('@/utils/speech') as { speakAutomatically: jest.Mock; speakJapanese: jest.Mock };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -56,6 +57,9 @@ it('logs one answer however fast the choices are tapped', async () => {
     view.click(right);
   });
   expect(onAnswer.mock.calls).toEqual([[{ correct: false }]]);
+  // The answer is read out only as far as "Auto-play in reviews" allows.
+  expect(speech.speakAutomatically.mock.calls).toEqual([['しょくじ']]);
+  expect(speech.speakJapanese).not.toHaveBeenCalled();
   expect(texts(view.root.container)).toContain('Check the answer');
   expect(view.labelled('Next')).toBeTruthy();
   await view.done();

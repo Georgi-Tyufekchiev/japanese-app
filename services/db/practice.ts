@@ -33,6 +33,75 @@ export function practiceSubjects(item: PracticeItem): string[] {
 }
 
 /**
+ * Each chosen format's pool as a session takes it: missed words first, then the weakest memory. The word drills put the
+ * missed words first; Readings and Listening keep their own misses, so each has its pool.
+ */
+export async function getPracticeSessionPools(
+  source: DrillSettings['source'],
+  formats: readonly PracticeFormat[] = PRACTICE_FORMATS,
+  now: Date = new Date(),
+  exclude: readonly string[] = [],
+): Promise<PracticePools> {
+  const misses = await getPracticeMisses(now);
+  const excludeWords = exclude.filter((s) => s.startsWith('w:')).map((s) => Number(s.slice(2)));
+  const pools = await Promise.all(
+    formats.map((format) =>
+      getPracticePools(
+        { source, prefer: format === 'flashcards' || format === 'produce' ? undefined : misses[format], exclude: excludeWords },
+        [format],
+        now,
+        { session: true },
+      ),
+    ),
+  );
+  return Object.assign({}, ...pools);
+}
+
+/** How many items of each format a session of `count` draws from the head of its pool (0: none). */
+function sessionHeads(pool: PracticePools, formats: readonly PracticeFormat[], count: number): (format: PracticeFormat) => number {
+  const ready = practiceReadyOf(pool);
+  const quotas = planQuotas(
+    count,
+    Object.fromEntries(formats.map((format) => [format, ready[format]])) as Partial<Record<PracticeFormat, number>>,
+  );
+  return (format) => ((quotas[format] ?? 0) > 0 ? Math.min((quotas[format] ?? 0) + SESSION_SPARE, PRACTICE_COUNT_MAX) : 0);
+}
+
+/** The subjects of the first `count` entries of a format's pool: those of the questions built from them. */
+function poolSubjects(pool: PracticePools, format: PracticeFormat, count: number): string[][] {
+  switch (format) {
+    case 'flashcards':
+    case 'produce':
+      return (pool[format] ?? []).slice(0, count).map((c) => [c.kind === 'kanji' ? kanjiSubject(c.refId) : wordSubject(c.refId)]);
+    case 'reading':
+    case 'listening':
+      return (pool[format] ?? []).slice(0, count).map((e) => [wordSubject(e.word.id)]);
+    case 'cloze':
+      return (pool.cloze ?? []).slice(0, count).map((p) => [wordSubject(p.word_id), kanjiSubject(p.kanji_id)]);
+    case 'compounds':
+      return (pool.compounds?.chosen ?? []).slice(0, count).map((w) => [wordSubject(w.id)]);
+  }
+}
+
+/** Orders tried by `practiceSessionSize`: a session is shuffled afresh, and its length can depend on the order. */
+const SIZE_SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+/**
+ * How many items a session of these choices holds, without building its questions (a subject comes at most twice, so
+ * a small pool gives less than its formats add up to). null when it depends on the shuffle.
+ */
+export function practiceSessionSize(pool: PracticePools, formats: readonly PracticeFormat[], count: number): number | null {
+  const chosen = PRACTICE_FORMATS.filter((format) => formats.includes(format));
+  const heads = sessionHeads(pool, chosen, count);
+  const candidates: Partial<Record<PracticeFormat, SessionCandidate<null>[]>> = {};
+  for (const format of chosen) {
+    candidates[format] = poolSubjects(pool, format, heads(format)).map((subjects) => ({ item: null, subjects }));
+  }
+  const sizes = new Set(SIZE_SEEDS.map((seed) => buildSession(candidates, count, seed).length));
+  return sizes.size === 1 ? [...sizes][0] : null;
+}
+
+/**
  * The practice session the sheet's choices ask for (docs/practice.md 3.2): each chosen format's items (missed words
  * first, then the weakest memory), mixed by `buildSession`. A short pool gives a short session. `seed` fixes the
  * order for tests; `exclude` (subjects, see `practiceSubjects`) leaves out what an earlier session already asked, for
@@ -47,30 +116,11 @@ export async function buildPracticeSession(
 ): Promise<PracticeItem[]> {
   const { source, count } = settings;
   const chosen = PRACTICE_FORMATS.filter((format) => settings.formats.includes(format));
-  const misses = await getPracticeMisses(now);
   const skip = new Set(exclude);
-  const excludeWords = exclude.filter((s) => s.startsWith('w:')).map((s) => Number(s.slice(2)));
-  // The word drills put the missed words first; Readings and Listening keep their own misses, so each has its pool.
-  const pools = await Promise.all(
-    chosen.map((format) =>
-      getPracticePools(
-        { source, prefer: format === 'flashcards' || format === 'produce' ? undefined : misses[format], exclude: excludeWords },
-        [format],
-        now,
-        { session: true },
-      ),
-    ),
-  );
-  const pool: PracticePools = Object.assign({}, ...pools);
-  const ready = practiceReadyOf(pool);
-  const quotas = planQuotas(
-    count,
-    Object.fromEntries(chosen.map((format) => [format, ready[format]])) as Partial<Record<PracticeFormat, number>>,
-  );
-  const asked = (format: PracticeFormat) => Math.min((quotas[format] ?? 0) + SESSION_SPARE, PRACTICE_COUNT_MAX);
-  const wanted = (format: PracticeFormat) => (quotas[format] ?? 0) > 0;
+  const pool = await getPracticeSessionPools(source, chosen, now, exclude);
+  const heads = sessionHeads(pool, chosen, count);
   const take = <F extends PracticeFormat>(format: F) =>
-    wanted(format) ? practiceItemsOf(pool, format, asked(format)) : practiceItemsOf({}, format, 0);
+    heads(format) > 0 ? practiceItemsOf(pool, format, heads(format)) : practiceItemsOf({}, format, 0);
 
   const [flashcards, produce, reading, listening, cloze, compounds] = await Promise.all([
     take('flashcards'),

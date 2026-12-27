@@ -249,6 +249,86 @@ describeIfBuilt('review rules', () => {
     });
   });
 
+  it('holds a kanji’s writing back on a day its flashcard was rated, without counting it as waiting', async () => {
+    for (const literal of ['一', '二']) await writing.recordWritingReview(kanjiId(literal), true, { now: at(1).toISOString() });
+    const list = await queries.createCustomList('Two');
+    for (const literal of ['一', '二']) await queries.setKanjiInList(list, kanjiId(literal), true);
+    const literals = async (day, source = { kind: 'all' }) => {
+      const queue = await writing.getWritingQueue(source, 0, at(day, 18).toISOString());
+      expect(queue.waiting).toBe(0);
+      return queue.due.map((k) => k.literal).sort();
+    };
+    expect(await literals(30)).toEqual(['一', '二'].sort());
+    await flashcards.recordFlashcardReview('kanji', kanjiId('一'), 'good', { now: at(30, 9) });
+    expect(await literals(30)).toEqual(['二']);
+    expect(await literals(30, { kind: 'list', listId: list })).toEqual(['二']);
+    expect((await today.getTodayPlan(at(30, 18))).writing.due).toBe(1);
+    // A practice rating holds it too.
+    await flashcards.recordFlashcardPractice('kanji', kanjiId('二'), true, at(30, 10));
+    expect(await literals(30)).toEqual([]);
+    expect(await literals(31)).toEqual(['一', '二'].sort());
+
+    // With one relearning a day, the held kanji is out of the pile and the other takes its place.
+    await writing.updateWritingSettings({ relearnPerDay: 1 });
+    await flashcards.recordFlashcardReview('kanji', kanjiId('一'), 'good', { now: at(40, 9) });
+    expect((await writing.getWritingQueue({ kind: 'all' }, 0, at(40).toISOString())).due.map((k) => k.literal)).toEqual(['二']);
+  });
+
+  it('leaves a kanji written today out of writing practice, and takes it last in a list', async () => {
+    for (const literal of ['一', '二']) await writing.recordWritingReview(kanjiId(literal), true, { now: at(1).toISOString() });
+    const list = await queries.createCustomList('Two');
+    for (const literal of ['一', '二']) await queries.setKanjiInList(list, kanjiId(literal), true);
+    await writing.recordWritingPractice(kanjiId('一'), true, at(2, 9).toISOString());
+    const practice = async (source) => (await writing.getWritingPracticeQueue(source, [], 20, at(2, 18).toISOString())).map((k) => k.literal);
+    expect(await practice({ kind: 'all' })).toEqual(['二']);
+    expect(await writing.countWritingPractice({ kind: 'all' }, [], at(2, 18).toISOString())).toBe(1);
+    expect(await practice({ kind: 'list', listId: list })).toEqual(['二', '一']);
+    expect(await writing.countWritingPractice({ kind: 'list', listId: list }, [], at(2, 18).toISOString())).toBe(2);
+  });
+
+  it('takes a word marked known out of the due queues and counts, and brings it back as it was', async () => {
+    const wordStates = require('../wordStates');
+    const stats = require('../stats');
+    const school = await find('学校');
+    await myWords.addMyWords([school.id], at(1));
+    await flashcards.recordFlashcardReview('word', school.id, 'good', { now: at(1) });
+    await flashcards.recordFlashcardReview('word', school.id, 'good', { now: at(1), produce: true });
+    await mockDb.runAsync('UPDATE srs_cards SET lapses = 6');
+    const later = at(60);
+    const settings = await flashcards.getFlashcardSettings();
+    const cards = () => mockDb.getAllAsync('SELECT * FROM srs_cards ORDER BY id');
+    const before = await cards();
+    const seen = async () => ({
+      queue: (await flashcards.getFlashcardQueue(settings, later, 'mine')).due.length,
+      due: await flashcards.getFlashcardDueCount(later),
+      now: await stats.countDueNow(later),
+      slipping: await flashcards.countSlippingCards(later),
+      forecast: (await flashcards.getFlashcardForecast(7, at(1))).reduce((n, d) => n + d.count, 0),
+      statsForecast: (await stats.getCardForecast(30, at(1))).reduce((n, d) => n + d.count, 0),
+    });
+    const all = await seen();
+    expect(Object.values(all).every((n) => n > 0)).toBe(true);
+    const mark = await wordStates.markWordKnown(school.id, at(59));
+    expect(Object.values(await seen())).toEqual([0, 0, 0, 0, 0, 0]);
+    // Practice neither gets a due card it would not have had.
+    expect(await flashcards.getProductionPracticeQueue([], 20, later)).toEqual([]);
+    expect((await flashcards.getMixedFlashcards({ kanji: 0, verbs: 0, adjectives: 0, verbListId: null, adjectiveListId: null, extraLists: [] }, later)).verbs).toEqual([]);
+    await wordStates.restoreWordMark(school.id, mark, at(59));
+    expect(await seen()).toEqual(all);
+    await wordStates.setWordKnown(school.id, true, at(59));
+    await wordStates.setWordKnown(school.id, false, at(59, 13));
+    expect(await seen()).toEqual(all);
+    expect(await cards()).toEqual(before);
+  });
+
+  it('counts each card once among today’s reviews, however often it was rated Again', async () => {
+    await flashcards.recordFlashcardReview('kanji', kanjiId('一'), 'again', { now: at(2, 9) });
+    await flashcards.recordFlashcardReview('kanji', kanjiId('一'), 'good', { now: at(2, 10) });
+    await flashcards.recordFlashcardPractice('kanji', kanjiId('一'), false, at(2, 11));
+    await flashcards.recordFlashcardPractice('kanji', kanjiId('一'), true, at(2, 11));
+    expect((await today.getTodayPlan(at(2))).done).toEqual({ writing: 0, flashcards: 1, practice: 1 });
+  });
+
   it('rebuilds a writing memory from the reviews after the last Back to New only', async () => {
     const id = kanjiId('火');
     for (let day = 1; day <= 3; day += 1) await writing.recordWritingReview(id, false, { now: at(day).toISOString() });

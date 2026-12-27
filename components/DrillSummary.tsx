@@ -48,6 +48,8 @@ interface DrillSummaryProps {
   onClose: () => void;
   /** The closing button's words, when it goes somewhere ("Continue to flashcards"). */
   closeLabel?: string;
+  /** A plain "Done" under a closing button that goes on: ends here instead. */
+  onDone?: () => void;
 }
 
 /**
@@ -70,6 +72,7 @@ export function DrillSummary({
   onMenu,
   onClose,
   closeLabel = 'Done',
+  onDone,
 }: DrillSummaryProps) {
   const { colors } = useTheme();
   const stamp = sessionStamp(correct, total);
@@ -126,6 +129,7 @@ export function DrillSummary({
       <View style={[styles.actions, { paddingBottom: Math.max(paddingBottom, Spacing.xl) }]}>
         {onRetry ? <FilledButton label="Retry missed questions" onPress={onRetry} /> : null}
         <FilledButton label={closeLabel} variant={onRetry ? 'outline' : 'filled'} onPress={onClose} />
+        {onDone ? <FilledButton label="Done" variant="plain" onPress={onDone} /> : null}
         {(onAgain && total > 0) || onMenu ? (
           <View style={styles.links}>
             {onAgain && total > 0 ? <FilledButton label="Another round" variant="plain" size="small" onPress={onAgain} /> : null}

@@ -31,7 +31,7 @@ code is, and the rules the code doesn't make obvious); feature detail is in `doc
 
 ## The learner's choices (don't "fix" these)
 - No notifications, no Speak section, no machine translation on the phone (song lines may show a human translation from LyricsTranslate / Color Coded Lyrics, docs/songs.md 14), no coins, shops or plants, no sync
-  code or pairing secret; grammar is drilled only from a lesson page. Numbers are drilled only by ear (Number listening, from Counters &
+  code or pairing secret; grammar is drilled only from a lesson page or the guided session on Today. Numbers are drilled only by ear (Number listening, from Counters &
   numbers; nothing logged). Tama is never given a pronoun.
 - Words in the UI: "list" not "tag", "Tricky kanji" not "problem", "keeps slipping" not "leech", box names
   (`leitnerName`) never "Box N". Vermilion only for a miss (and seal red); never praise or progress.

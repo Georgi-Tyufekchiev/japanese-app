@@ -12,6 +12,7 @@ import { HeaderAction } from '@/components/navigation/HeaderAction';
 import { RubyNote } from '@/components/RubyNote';
 import { Section } from '@/components/Section';
 import { LoadingView } from '@/components/StateView';
+import { openGuide } from '@/components/guide/thread';
 import { startStudy } from '@/components/TodayCard';
 import { Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
@@ -116,7 +117,8 @@ export default function JourneyScreen() {
           <FilledButton
             label="Study today"
             variant={state.kind === 'back' ? 'outline' : 'filled'}
-            onPress={() => startStudy(router, data.plan)}
+            // Today's one Start: the guided session, else (no lesson, or done) today's study.
+            onPress={() => void openGuide(router, data.plan).then((opened) => (opened ? undefined : startStudy(router, data.plan)))}
           />
         ) : null}
       </FadeIn>

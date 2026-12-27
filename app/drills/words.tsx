@@ -25,7 +25,7 @@ import type { Word } from '@/types/kanji';
 import { WORD_GROUP_LABELS, wordGroup } from '@/utils/conjugation';
 import { fullForm, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels } from '@/utils/partOfSpeech';
-import { speakJapanese } from '@/utils/speech';
+import { speakAutomatically } from '@/utils/speech';
 import { buildReviewCards, politeVerb, type ReviewCard, type ReviewMode } from '@/utils/wordReview';
 
 type Phase = 'loading' | 'error' | 'asking' | 'done';
@@ -106,7 +106,7 @@ export default function WordListReviewScreen() {
     if (!card || justArrived()) return;
     setRevealed(true);
     const polite = !card.form && politeVerbs ? politeVerb(card.word) : null;
-    void speakJapanese(card.form ? card.form.reading : (polite ?? card.word).reading);
+    speakAutomatically(card.form ? card.form.reading : (polite ?? card.word).reading);
   };
 
   const grade = (gotIt: boolean) => {

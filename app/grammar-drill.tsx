@@ -13,6 +13,9 @@ import { WorkbookMenu } from '@/components/drills/WorkbookMenu';
 import { WorkbookQuestion } from '@/components/drills/WorkbookQuestion';
 import type { QuestionAnswer } from '@/components/drills/question';
 import { GrammarSheet } from '@/components/GrammarSheet';
+import { GuideBar } from '@/components/guide/GuideBar';
+import { GuideStepDone } from '@/components/guide/StepEnd';
+import { useGuideStep } from '@/components/guide/thread';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { useSessionAnswers } from '@/hooks/useSessionAnswers';
 import { useLearningSession } from '@/hooks/useLearningSession';
@@ -20,8 +23,11 @@ import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { recordPracticeAnswer } from '@/services/db';
 import { buildGrammarDrill, getGrammarDrillReady } from '@/services/db/grammarDrill';
+import { buildGuideQuestions, getGuide, updateGuide } from '@/services/db/guide';
 import { getGrammarMisses } from '@/services/db/practiceLog';
 import { createRandom } from '@/utils/daily/seed';
+import { localDateString } from '@/services/srs/dates';
+import { questionAnswered, type GuideDay } from '@/utils/guide';
 import { grammarDrillTitle, grammarMissChip, resolveDrillStart, type DrillMode } from '@/utils/grammarDrillView';
 import type { GrammarDrillItem } from '@/utils/grammarDrillSession';
 import { prepareExercise, skills, targetedWorkbookRound, workbookRound, type WorkbookItem } from '@/utils/grammarWorkbook';
@@ -37,22 +43,32 @@ const newSeed = () => Math.floor(Math.random() * 0x7fffffff);
 const saveGrammarAnswer = (item: Item, answer: QuestionAnswer) =>
   recordPracticeAnswer({ format: 'grammar', wordId: null, patternId: item.patternId, correct: answer.correct });
 
+const practised = (day: GuideDay): string | null =>
+  day.asked.length > 0 ? `${day.asked.length} ${day.asked.length === 1 ? 'question' : 'questions'}` : null;
+
 /**
  * The grammar drill for a lesson (docs/grammar-drill.md). `?mode=` starts a round straight away
  * (`resolveDrillStart`); without it the options page opens first.
  */
 export default function GrammarDrillScreen() {
-  const { lesson: lessonParam, mode: modeParam, pattern } =
-    useLocalSearchParams<{ lesson?: string; mode?: string; pattern?: string }>();
+  const { lesson: lessonParam, mode: modeParam, pattern, guide: guideParam } =
+    useLocalSearchParams<{ lesson?: string; mode?: string; pattern?: string; guide?: string }>();
+  // The guided session's Practise (docs/guided-session.md): its own few questions, no options page or summary.
+  const inGuide = guideParam === '1';
+  const guide = useGuideStep('practise', inGuide);
   const lesson = Number(lessonParam);
   const router = useRouter();
   const routes = useStackRoutes();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const { answer, burst } = useSessionAnswers<Item>(saveGrammarAnswer);
+  const { answer, burst } = useSessionAnswers<Item>(async (item, given) => {
+    await saveGrammarAnswer(item, given);
+    if (!inGuide) return;
+    await updateGuide((s) => questionAnswered(s, item, localDateString(new Date()))).catch(() => undefined);
+  });
   const learning = useLearningSession('grammar');
 
-  const [phase, setPhase] = useState<Phase>(modeParam ? 'loading' : 'menu');
+  const [phase, setPhase] = useState<Phase>(modeParam || inGuide ? 'loading' : 'menu');
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [index, setIndex] = useState(0);
@@ -96,8 +112,23 @@ export default function GrammarDrillScreen() {
     if (direct) void start(direct);
     else setPhase('menu');
   });
+  const startGuided = useEffectEvent((next: Item[]) => begin(next));
   useEffect(() => {
-    if (!valid) return;
+    if (!inGuide) return;
+    let active = true;
+    getGuide()
+      .then(({ day }) => (day ? buildGuideQuestions(day) : []))
+      // Nothing to ask, or it can't be read: the step is passed over.
+      .catch(() => [])
+      .then((next) => {
+        if (active) startGuided(next);
+      });
+    return () => {
+      active = false;
+    };
+  }, [inGuide]);
+  useEffect(() => {
+    if (!valid || inGuide) return;
     let active = true;
     getGrammarDrillReady(lesson).then((ready) => {
       if (active) opened(ready);
@@ -105,7 +136,7 @@ export default function GrammarDrillScreen() {
       if (active) opened(false);
     });
     return () => { active = false; };
-  }, [lesson, valid]);
+  }, [lesson, valid, inGuide]);
 
   const retry = () => {
     const random = createRandom(newSeed());
@@ -114,7 +145,8 @@ export default function GrammarDrillScreen() {
 
   const close = () => router.back();
   /** A pattern's page takes the session's place (everything in it is saved), so Back returns to where it was started. */
-  const openPattern = (id: string) => router.replace(routes.pattern(id));
+  // In a guided session the page opens over it, so the step isn't lost.
+  const openPattern = (id: string) => (inGuide ? router.push(routes.pattern(id)) : router.replace(routes.pattern(id)));
 
   const item = items[index] as Item | undefined;
 
@@ -122,7 +154,7 @@ export default function GrammarDrillScreen() {
     if (!item || graded.current) return;
     graded.current = true;
     answer(item, given);
-    learning.answer(item.kind === 'workbook' ? 'workbook' : mode === 'classic' ? 'classic' : 'mixed', given.correct);
+    learning.answer(item.kind === 'workbook' ? 'workbook' : mode === 'classic' || inGuide ? 'classic' : 'mixed', given.correct);
     if (given.correct) setRight((n) => n + 1);
     else setMissed((list) => [...list, item]);
   };
@@ -153,6 +185,15 @@ export default function GrammarDrillScreen() {
       <View style={[frame, { paddingBottom: insets.bottom }]}>
         <Stack.Screen options={{ headerShown: false }} />
         <WorkbookMenu lesson={lesson} classic={classic === true} start={start} close={close} />
+      </View>
+    );
+  }
+
+  if (inGuide && phase === 'done') {
+    return (
+      <View style={frame}>
+        <Stack.Screen options={{ headerShown: false }} />
+        <GuideStepDone guide={guide} step="practise" detail={practised} />
       </View>
     );
   }
@@ -199,7 +240,14 @@ export default function GrammarDrillScreen() {
     : lesson > workbookEnd ? `Review of lessons 1–${workbookEnd}` : `Lesson ${item.lesson}`;
   const props = {
     meta,
-    header: <PracticeHeader index={index} total={items.length} title={title} onClose={close} />,
+    header: inGuide ? (
+      <View>
+        <PracticeHeader index={index} total={items.length} title={title} onClose={close} />
+        <GuideBar step="practise" position={guide.position} total={guide.total} onSkip={() => void guide.next()} />
+      </View>
+    ) : (
+      <PracticeHeader index={index} total={items.length} title={title} onClose={close} />
+    ),
     last: index + 1 >= items.length,
     onAnswer, onNext, onOpenPattern: setSheet,
   };

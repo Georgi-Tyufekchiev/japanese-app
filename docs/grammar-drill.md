@@ -22,12 +22,8 @@ The notebook refreshes on return. Opening it never records a grade or changes yo
 
 ## From Today to real sentences
 
-Once you choose a lesson, **Today → Your lesson** offers one activity at a time.
-**Practise** opens the current lesson's default round. **Next** skips a suggestion.
-When you return, **Explore** opens a mistake from today or a pattern ready to revisit.
-Overdue patterns rotate by day so one pattern cannot keep the others out. The suggestions stay within the selected
-course level and fall back to a current pattern when there is no history. **Listen**
-opens the daily lyric in Reels when available. Moving past a suggestion records no grade.
+Once you choose a lesson, Today's **Start** runs one pattern through a session: due cards, a few grammar questions,
+sentences said aloud and one real line (docs/guided-session.md). Its questions are answered and logged as below.
 
 On a grammar page, **Practise examples** lets you listen and repeat or use English as a
 cue to speak Japanese. Reveal one possible sentence, open its breakdown, or try the
@@ -246,7 +242,7 @@ The session is built in `utils/grammarDrillSession.ts` (pure, seeded with `creat
 - **Earlier grammar keeps coming back on its own.** The learner rarely goes back to earlier lessons, so lesson N's drill
   is where older grammar gets practised. Each item is chosen **pattern first**, then one of its sentences.
   - **Which pattern:**
-    1. A missed pattern (`getGrammarMisses`).
+    1. A missed pattern (`getGrammarMisses`: latest answer wrong, however long ago; the notebook's "Try again").
     2. Otherwise the one practised **longest ago** (its latest `practice_log` grammar row; never practised counts as
        oldest).
     3. Lesson N's patterns win ties, then the seed.

@@ -73,6 +73,30 @@ describeIfBuilt('buildPracticeSession', () => {
     }
   });
 
+  it('says how many a session will hold, from the pools alone', async () => {
+    await start([...N5_60], 2);
+    const all = ['flashcards', 'produce', 'reading', 'listening', 'cloze', 'compounds'];
+    for (const chosen of [settings(['reading', 'listening', 'cloze'], 12), settings(['reading'], 5), settings(all, 20)]) {
+      const pools = await practice.getPracticeSessionPools(chosen.source, undefined, NOW);
+      const size = practice.practiceSessionSize(pools, chosen.formats, chosen.count);
+      expect(size).not.toBeNull();
+      expect(await practice.buildPracticeSession(chosen, NOW, 99)).toHaveLength(size);
+    }
+  });
+
+  it('never promises more than a small pool gives: a subject comes at most twice', async () => {
+    await start([...'日本学生']);
+    await word('学生', 'がくせい');
+    await card('kanji', id('日'), 5);
+    const chosen = settings(['flashcards', 'produce', 'reading', 'listening', 'cloze', 'compounds'], 50);
+    const pools = await practice.getPracticeSessionPools(chosen.source, undefined, NOW);
+    const size = practice.practiceSessionSize(pools, chosen.formats, chosen.count);
+    const ready = Object.values(drills.practiceReadyOf(pools)).reduce((sum, n) => sum + n, 0);
+    const session = await practice.buildPracticeSession(chosen, NOW, 4);
+    if (size !== null) expect(session).toHaveLength(size);
+    expect(session.length).toBeLessThan(Math.min(ready, chosen.count));
+  });
+
   it('asks a word once, never the same one twice in a row, and the missed ones first', async () => {
     await start([...N5_60], 2);
     const missed = (await drills.getReadingDrill({ count: 40, source: STARTED })).slice(30, 33).map((q) => q.word.id);

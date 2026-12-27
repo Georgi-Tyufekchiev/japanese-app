@@ -23,7 +23,7 @@ import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { AlwaysDark } from '@/hooks/useTheme';
 import { recordSongAnswer } from '@/services/db/practiceLog';
 import type { ReelSong } from '@/services/db/songImport';
-import { songListName } from '@/services/db/songs';
+import { recordWordQuiz, songListName } from '@/services/db/songs';
 import { explainerEnglish, teacherContext } from '@/services/songReviews';
 import { lineEnd, type GapLevel } from '@/utils/gapGame';
 import {
@@ -189,12 +189,17 @@ export function GapPlay({ song, translation = null, knowledge, refreshKnowledge,
     setRound(state);
   };
 
-  /** A word counts once a round, by its first answer; one the song passed by (`late`) was not answered. */
+  /**
+   * A word counts once a round, by its first answer; one the song passed by (`late`) was not answered. A miss also goes
+   * to the reels' memory, so the next Reels session opens with it (docs/songs.md 12). A hit does not: there "right" means
+   * the word was asked for its meaning, which picking it by ear from four doesn't show.
+   */
   const keepAnswers = (events: readonly RoundEvent[]) => {
     for (const e of events) {
       if ((e.type !== 'hit' && e.type !== 'miss') || (e.type === 'miss' && e.reason === 'late') || kept.current.has(e.wordId)) continue;
       kept.current.add(e.wordId);
       void recordSongAnswer(e.wordId, e.type === 'hit');
+      if (e.type === 'miss') void recordWordQuiz(e.wordId, false, Date.now()).catch(() => undefined);
     }
   };
 
