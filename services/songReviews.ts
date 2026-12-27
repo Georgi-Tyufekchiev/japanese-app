@@ -8,6 +8,13 @@ import { getTranslationReviews } from './reviewCache';
 export interface TranslationEntry extends SongReviewData {
   review: TranslationReview | null;
 }
+/** Even when there is no review to send, preserve this occurrence's surrounding lyrics. */
+export function teacherContext(entry?: TranslationEntry) {
+  if (!entry) return {};
+  const { target, before, after, review, decision } = entry;
+  return { before, after, review: target && !review && !decision?.conflict && decision?.dismissed !== target.basis ? target : undefined };
+}
+
 export const useReviewVersion = create<number>(() => 0);
 export const refreshReviews = () => useReviewVersion.setState((version) => version + 1);
 

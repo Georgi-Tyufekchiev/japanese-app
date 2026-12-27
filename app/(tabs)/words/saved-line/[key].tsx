@@ -7,7 +7,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 
 import { TranslationReviewPanel } from '@/components/songs/TranslationReviewPanel';
 import { useSongReviewEntries } from '@/components/songs/useSongReviewEntries';
-import { useReviewVersion } from '@/services/songReviews';
+import { teacherContext, useReviewVersion } from '@/services/songReviews';
 import { AudioButton } from '@/components/AudioButton';
 import { confirmDeleteSavedLine } from '@/components/confirmDeleteSavedLine';
 import { LineExplain } from '@/components/explain/LineExplain';
@@ -19,7 +19,7 @@ import { IconSize, PRESSED_OPACITY, ReadingColumn, Spacing, TextStyles, Type } f
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { breakDownTexts, getSavedLines, getSavedLineWord, type SentenceBreakdown } from '@/services/db';
-import { savedLineEnglish, type SavedEnglish } from '@/services/db/savedLineEnglish';
+import { savedLineEnglish, savedOccurrences, type SavedOccurrence, type SavedEnglish } from '@/services/db/savedLineEnglish';
 import { findReelsTarget, type ReelsTarget } from '@/services/db/savedLineReels';
 import { toSongPieces } from '@/services/db/songImport';
 import type { Word } from '@/types/kanji';
@@ -35,6 +35,7 @@ interface Loaded {
   words: Word[];
   /** The song's English for a line saved without its own (`savedLineEnglish`); shown only. */
   song: SavedEnglish | null;
+  destinations: SavedOccurrence[];
 }
 
 /**
@@ -59,7 +60,8 @@ export default function SavedLineScreen() {
       const [breakdown] = entry ? await breakDownTexts([entry.line.text]) : [null];
       const words = await Promise.all((entry?.wordIds ?? []).map(getSavedLineWord));
       const song = entry ? ((await savedLineEnglish([entry.line]).catch(() => null))?.get(entry.line.key) ?? null) : null;
-      if (active) setLoaded({ key, entry, breakdown: breakdown ?? null, words: words.filter((w) => w !== null), song });
+      const destinations = entry && !song?.occurrence ? await savedOccurrences(entry.line).catch(() => []) : [];
+      if (active) setLoaded({ key, entry, destinations, breakdown: breakdown ?? null, words: words.filter((w) => w !== null), song });
     })().catch(() => active && setFailed(true));
     return () => {
       active = false;
@@ -148,14 +150,27 @@ export default function SavedLineScreen() {
         ) : null}
       </View>
 
+      {loaded.destinations.length ? (
+        <View style={{ gap: Spacing.sm }}>
+          <Text style={[TextStyles.rowDetail, { color: colors.textSecondary }]}>
+            {loaded.destinations.length > 1 ? 'Choose a lyric to edit in Reels' : 'Edit this lyric in Reels'}
+          </Text>
+          {loaded.destinations.map((to) => (
+            <FilledButton key={to.key} size="small" variant="outline"
+              label={`${to.title} · ${Math.floor(to.startMs / 60000)}:${String(Math.floor(to.startMs / 1000) % 60).padStart(2, '0')} · Line ${to.i + 1}`}
+              onPress={() => router.push({ pathname: '/reels', params: { songId: String(to.songId), line: String(to.i) } })} />
+          ))}
+        </View>
+      ) : null}
       {reviewEntry ? <TranslationReviewPanel key={reviewEntry.key} entry={reviewEntry} /> : null}
       <LineExplain
         key={key}
-        line={{ text: line.text, english: humanEnglish, review: reviewEntry?.target ?? undefined }}
+        displayedEnglish={english}
+        line={{ text: line.text, english: humanEnglish, ...teacherContext(reviewEntry) }}
         title={line.sourceTitle || null}
         blocks={blocks}
         lead={
-          reels?.key === key ? (
+          reels?.key === key && !loaded.destinations.length ? (
             <FilledButton
               label="Open in Reels"
               icon={Play}

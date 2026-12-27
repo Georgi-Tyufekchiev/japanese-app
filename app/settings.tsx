@@ -243,7 +243,7 @@ export default function SettingsScreen() {
   };
 
   const confirmImport = () => {
-    Alert.alert('Restore backup?', 'Replaces all current data. A safety copy is kept.', [
+    Alert.alert('Restore backup?', 'Replaces current data after saving a safety copy. Older backups without translation edits keep the edits on this device.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Choose file', style: 'destructive', onPress: () => void runImport() },
     ]);

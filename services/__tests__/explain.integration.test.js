@@ -185,6 +185,48 @@ describeIfBuilt('explanations', () => {
       await expect(reviews.requestReviews([personal], 1)).rejects.toThrow();
       expect(posts()).toHaveLength(1);
     });
+
+    it('saves completed review batches and resumes from the remaining uncached targets', async () => {
+      await useClaude();
+      const targets = range(1, 9).map((n) => ({ ...target, key: `line-${n}`, fingerprint: `review:batch:${n}`, text: textOf(n) }));
+      answer = (_url, request) => {
+        const asked = JSON.parse(JSON.parse(request.body).messages[0].content).lines;
+        return reply(200, { content: [{ type: 'text', text: JSON.stringify({ lines: asked.map((l) => ({ id: l.id, review: { id: l.id, verdict: 'accurate', suggestion: null, reason: 'に marks a relation.', evidence: '星に', uncertain: false } })) }) }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 50 } });
+      };
+      const api = require('../translationReview');
+      const estimate = await api.estimateReviews(targets);
+      let pause = false;
+      await api.requestReviews(targets, estimate.usd, { cancelled: () => pause, onProgress: () => { pause = true; } });
+      expect(posts()).toHaveLength(1);
+      const cached = await require('../reviewCache').getTranslationReviews(targets.map((t) => t.fingerprint));
+      expect(cached.size).toBe(8);
+      const rest = targets.filter((t) => !cached.has(t.fingerprint));
+      const restEstimate = await api.estimateReviews(rest);
+      await api.requestReviews(targets, restEstimate.usd);
+      expect(posts()).toHaveLength(2);
+      expect(JSON.parse(JSON.parse(posts()[1].body).messages[0].content).lines).toHaveLength(1);
+      expect((await require('../reviewCache').getTranslationReviews(targets.map((t) => t.fingerprint))).size).toBe(9);
+    });
+
+    it('requires explicit approval to retry a request whose response may have been lost', async () => {
+      await useClaude();
+      const api = require('../translationReview');
+      const cache = require('../reviewCache');
+      await cache.setReviewConsent(true);
+      const personal = { ...target, source: 'manual', fingerprint: 'review:uncertain:1' };
+      const estimate = await api.estimateReviews([personal]);
+      answer = async () => { throw new Error('simulated dropped response'); };
+      await expect(api.requestReviews([personal], estimate.usd)).rejects.toThrow(/may have incurred a charge/);
+      expect(posts()).toHaveLength(1);
+      answer = (_url, request) => {
+        const asked = JSON.parse(JSON.parse(request.body).messages[0].content).lines;
+        return reply(200, { content: [{ type: 'text', text: JSON.stringify({ lines: asked.map((l) => ({ id: l.id, review: { id: l.id, verdict: 'accurate', suggestion: null, reason: 'に marks a relation.', evidence: '星に', uncertain: false } })) }) }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 50 } });
+      };
+      await expect(api.requestReviews([personal], estimate.usd)).rejects.toThrow(/explicitly approve a retry/);
+      expect(posts()).toHaveLength(1);
+      await api.requestReviews([personal], estimate.usd, { retryUnknown: true });
+      expect(posts()).toHaveLength(2);
+    });
   });
 
   describe('keys', () => {

@@ -81,23 +81,24 @@ interface LineRow {
   created_at: string;
 }
 
-type Kept = Pick<LineExplanation, 'body' | 'compare' | 'remember'> & Partial<Pick<LineExplanation, 'usage' | 'natural' | 'example' | 'bridge'>>;
+type Kept = Pick<LineExplanation, 'body' | 'compare' | 'remember'> & Partial<Pick<LineExplanation, 'wordingHash' | 'usage' | 'natural' | 'example' | 'bridge'>>;
 
 /**
  * `points` holds the v2 lesson, including any optional teaching fields. A row from before is a list of reasons by particle, `[{text, why}]`: each
  * reads as a paragraph, so nothing paid for is lost.
  */
-function keptOf(points: string): Kept {
+function keptOf(points: string, local: boolean): Kept {
   const value = JSON.parse(points) as Partial<Kept> | { text: string; why: string }[];
   if (Array.isArray(value)) return { body: value.map((p) => `${p.text}: ${p.why}`), compare: [], remember: '' };
-  return { body: value.body ?? [], compare: value.compare ?? [], remember: value.remember ?? '', ...readTeachingExtras(value) };
+  const hash = local && typeof value.wordingHash === 'string' && /^[a-f0-9]{64}$/.test(value.wordingHash) ? value.wordingHash : null;
+  return { ...(hash ? { wordingHash: hash } : {}), body: value.body ?? [], compare: value.compare ?? [], remember: value.remember ?? '', ...readTeachingExtras(value) };
 }
 
-const pointsOf = (e: Kept): string => JSON.stringify({ v: 2, body: e.body, compare: e.compare, remember: e.remember, ...readTeachingExtras(e) });
+const pointsOf = (e: Kept, local = false): string => JSON.stringify({ v: 2, ...(local && e.wordingHash ? { wordingHash: e.wordingHash } : {}), body: e.body, compare: e.compare, remember: e.remember, ...readTeachingExtras(e) });
 
-function explanationOf(row: LineRow): LineExplanation | null {
+function explanationOf(row: LineRow, local = false): LineExplanation | null {
   try {
-    return { key: row.key, text: row.text, ...keptOf(row.points), unsure: row.unsure === 1, model: row.model, createdAt: row.created_at };
+    return { key: row.key, text: row.text, ...keptOf(row.points, local), unsure: row.unsure === 1, model: row.model, createdAt: row.created_at };
   } catch {
     return null;
   }
@@ -108,7 +109,7 @@ export async function getExplanations(keys: readonly string[]): Promise<Map<stri
   const rows = await db.getAllAsync<LineRow>('SELECT * FROM line_explanations WHERE key IN (SELECT value FROM json_each(?))', JSON.stringify(keys));
   const found = new Map<string, LineExplanation>();
   for (const row of rows) {
-    const explanation = explanationOf(row);
+    const explanation = explanationOf(row, true);
     if (explanation) found.set(row.key, explanation);
   }
   return found;
@@ -128,7 +129,7 @@ export async function saveExplanations(explanations: readonly LineExplanation[])
         'INSERT OR REPLACE INTO line_explanations (key, text, points, unsure, model, created_at) VALUES (?, ?, ?, ?, ?, ?)',
         e.key,
         e.text,
-        pointsOf(e),
+        pointsOf(e, true),
         e.unsure ? 1 : 0,
         e.model,
         e.createdAt,

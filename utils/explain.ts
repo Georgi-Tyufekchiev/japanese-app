@@ -18,6 +18,8 @@ export interface ExplainPair {
 }
 
 export interface LineExplanation {
+  /** Device-only fingerprint of the wording the teacher saw. */
+  wordingHash?: string;
   key: string;
   text: string;
   body: string[];

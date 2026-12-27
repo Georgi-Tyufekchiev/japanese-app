@@ -195,6 +195,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewMessage, setReviewMessage] = useState('');
   const [reviewProgress, setReviewProgress] = useState(0);
+  const [reviewPaused, setReviewPaused] = useState(false);
   const [disagreementsOnly, setDisagreementsOnly] = useState(false);
   const alive = useRef(true);
   const cancelReviewRef = useRef(false);
@@ -389,12 +390,16 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         setReviewMessage('');
         try {
           await requestReviews(targets, estimate.usd, {
+            retryUnknown: estimate.retryUnknown,
             cancelled: () => cancelReviewRef.current || !alive.current,
             onProgress: () => setReviewProgress((n) => n + 1),
           });
+          setReviewPaused(cancelReviewRef.current);
           setReviewMessage(cancelReviewRef.current ? 'Paused. Completed reviews are saved and ready to reuse.' : 'Review complete');
         } catch (e) {
-          setReviewMessage(e instanceof Error ? e.message : 'Review stopped');
+          const cancelled = cancelReviewRef.current;
+          setReviewPaused(cancelled);
+          setReviewMessage(cancelled ? 'Paused. Completed reviews are saved and ready to reuse.' : e instanceof Error ? e.message : 'Review stopped');
         } finally {
           refreshReviews();
           setReviewBusy(false);
@@ -407,12 +412,12 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         return;
       }
       Alert.alert(
-        'Review song translations?',
+        estimate.retryUnknown ? 'Previous request may have been billed. Retry?' : 'Review song translations?',
         `${reviewEntries.length} occurrences · ${targets.length} distinct review targets\n${estimate.requests} requests · maximum $${(Math.ceil(estimate.usd * 100) / 100).toFixed(2)}\n\nLyrics, context, English and available explanations are sent to the configured AI provider.`,
         [
           { text: 'Cancel', style: 'cancel' },
           {
-            text: 'Review',
+            text: estimate.retryUnknown ? 'Approve retry' : 'Review',
             onPress: () => {
               void go();
             },
@@ -444,7 +449,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         </Text>
         <FilledButton label={disagreementsOnly ? 'Show all lines' : 'Show disagreements'} variant="outline" onPress={() => setDisagreementsOnly((v) => !v)} />
         <FilledButton
-          label={reviewBusy ? `Reviewing ${reviewProgress}…` : 'Review eligible translations'}
+          label={reviewBusy ? `Reviewing ${reviewProgress}…` : reviewPaused ? 'Resume remaining reviews' : 'Review eligible translations'}
           disabled={reviewBusy || preview.targets.length === 0}
           onPress={() => void startReviewBatch()}
         />

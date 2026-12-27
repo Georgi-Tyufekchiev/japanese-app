@@ -3,6 +3,7 @@ import type { TranslationReview } from '@/utils/translationReview';
 
 const CONSENT_KEY = 'translation-review-consent-v1';
 const cacheKey = (fp: string) => 'review-v1:' + fp;
+const uncertainKey = (fp: string) => 'review-uncertain-v1:' + fp;
 export async function getReviewConsent(): Promise<boolean> {
   return (await db.getAiState(CONSENT_KEY)) === 'true';
 }
@@ -26,4 +27,16 @@ export async function getTranslationReviews(fingerprints: readonly string[]): Pr
 
 export async function storeTranslationReviews(rows: readonly TranslationReview[]): Promise<void> {
   await db.saveReviewRows(rows.map((r) => [cacheKey(r.fingerprint), JSON.stringify(r)]));
+  await db.saveReviewRows(rows.map((r) => [uncertainKey(r.fingerprint), '']));
+}
+
+export async function getUncertainReviews(fingerprints: readonly string[]): Promise<Set<string>> {
+  const wanted = new Set(fingerprints);
+  const rows = await db.getReviewRows([...wanted].map(uncertainKey));
+  // getReviewRows returns values; marker values are stored as the fingerprint for exact matching.
+  return new Set(rows.filter((value) => wanted.has(value)));
+}
+
+export async function markUncertainReviews(fingerprints: readonly string[]): Promise<void> {
+  await db.saveReviewRows(fingerprints.map((fp) => [uncertainKey(fp), fp]));
 }

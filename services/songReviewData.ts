@@ -1,3 +1,4 @@
+import { translationCredit } from '@/utils/dailyLines';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { songPhrases } from '@/utils/reelsPhrases';
 import { cardEnglish } from '@/utils/songEnglish';
@@ -17,7 +18,11 @@ export interface SongReviewData {
   text: string;
   title: string;
   startMs: number;
+  before: string[];
+  after: string[];
   original: string | null;
+  sourceCredit?: string | null;
+  sourceUrl?: string | null;
   english: string | null;
   decision: TranslationDecision | null;
   target: ReviewTarget | null;
@@ -38,6 +43,9 @@ export async function getSongReviewData(songId: number, loaded?: ReelSong): Prom
   return refs.map(({ key, group, line, before, after }) => {
     const base = cardEnglish(line, own, hints?.lines);
     const original = base?.text ?? null;
+    const sourceCredit = base?.by === 'human' && own ? translationCredit(own.source)
+      : base?.by === 'pc' ? 'Onigi Reader' : base?.by === 'apple' ? 'Apple' : null;
+    const sourceUrl = base?.by === 'human' ? own?.url ?? null : null;
     const basis = reviewBasis(group, base?.by ?? null, original);
     const decision = decisions.get(key) ?? null;
     const choice = decision && decision.kind !== 'reset' ? decision : null;
@@ -47,6 +55,6 @@ export async function getSongReviewData(songId: number, loaded?: ReelSong): Prom
     const target = english && source ? {
       key, basis: active, fingerprint: reviewFingerprint(active), title, text: line.text, english, source, before, after,
     } : null;
-    return { songId, key, basis, i: line.i, text: line.text, title, startMs: line.tMs ?? 0, original, english, decision, target };
+    return { songId, key, basis, before, after, sourceCredit, sourceUrl, i: line.i, text: line.text, title, startMs: line.tMs ?? 0, original, english, decision, target };
   });
 }

@@ -8,6 +8,7 @@ import { loadReelSong } from '@/services/db/songImport';
 import { withFittingGlosses } from '@/services/db/songGlosses';
 import { listSongs, songListName } from '@/services/db/songs';
 import { getSongTranslation } from '@/services/db/songTranslations';
+import { sha256 } from '@/utils/sha256';
 import { checkKey, reachable, send } from '@/services/explain/send';
 import * as keyStore from '@/services/explain/keys';
 import {
@@ -50,7 +51,7 @@ import { lineBreakdown } from '@/utils/lineBreakdown';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { phraseTranslation, songPhrases } from '@/utils/reelsPhrases';
 import { preparedSuggestion, type ReviewTarget } from '@/utils/translationReview';
-import { getReviewConsent, getTranslationReviews, storeTranslationReviews } from '@/services/reviewCache';
+import { getReviewConsent, getTranslationReviews, getUncertainReviews, markUncertainReviews, storeTranslationReviews } from '@/services/reviewCache';
 import { getSongReviewData } from '@/services/songReviewData';
 
 /**
@@ -155,16 +156,19 @@ interface Request {
   timeoutMs: number;
   /** What the learner still agreed to for the queue; null for a tap. */
   mostUsd: number | null;
+  /** Optional estimate snapshot for work whose model and effort were approved in advance. */
+  approval?: { modelId: string; effort: Effort };
 }
 
 /** The one way in: every request that costs money is made here. */
-async function request({ use, least = EFFORTS[0], build, timeoutMs, mostUsd }: Request): Promise<Reply> {
+async function request({ use, least = EFFORTS[0], build, timeoutMs, mostUsd, approval }: Request): Promise<Reply> {
   const no = (problem: AiProblem, usd = 0): Reply => ({ answered: false, problem, usd });
   const settings = await db.getAiSettings();
   const model = modelFor(settings.models, use, await keysNow());
   if (!model) return no((await keyStore.canStoreKeys()) ? 'no-key' : 'no-store');
   const provider = model.provider;
   const effort = EFFORTS[Math.max(EFFORTS.indexOf(settings.efforts[use]), EFFORTS.indexOf(least))];
+  if (approval && (approval.modelId !== model.id || approval.effort !== effort)) return no('approved');
   const { call, worst } = build(model, effort);
   if (mostUsd !== null && worst > mostUsd + 1e-9) return no('approved');
   if (!(await reachable(provider))) return no('offline');
@@ -211,7 +215,10 @@ async function ask(lines: readonly ExplainLine[], title: string | null, timeoutM
   const { answer, model, usd } = reply;
   const read = answer.text === null ? new Map<number, never>() : readExplanations(answer.text, sendable, lesson);
   const createdAt = new Date().toISOString();
-  const found = [...read].map(([n, r]): LineExplanation => ({ key: explainKey(lines[n].text, title), text: lines[n].text, ...r, model: model.id, createdAt }));
+  const found = [...read].map(([n, r]): LineExplanation => {
+    const wording = sendable[n].review?.english || sendable[n].english;
+    return { key: explainKey(lines[n].text, title), text: lines[n].text, ...r, model: model.id, createdAt, ...(wording ? { wordingHash: sha256(wording) } : {}) };
+  });
   try {
     if (answer.text !== null) {
       const reviews = readTranslationReviews(answer.text, sendable);
@@ -242,7 +249,7 @@ async function reviewExplanations(targets: readonly ReviewTarget[]) {
 }
 
 /** Review-only estimate uses the same model choice, ceiling and reservation calculation as all paid AI work. */
-export async function estimateReviewRequests(targets: readonly ReviewTarget[]): Promise<{ usd: number; requests: number }> {
+export async function estimateReviewRequests(targets: readonly ReviewTarget[]): Promise<{ usd: number; requests: number; modelId?: string; effort?: Effort }> {
   if (!targets.length) return { usd: 0, requests: 0 };
   const model = await songsModel(); if (!model) throw new Error('No AI provider key is available.');
   const effort = (await db.getAiSettings()).efforts.songs;
@@ -253,11 +260,11 @@ export async function estimateReviewRequests(targets: readonly ReviewTarget[]): 
     usd += priced(model, effort, batch.length, reviewPrompt(batch, explanations), REVIEW_ONLY_SCHEMA, 'translation_reviews').worst;
     requests++;
   }
-  return { usd, requests };
+  return { usd, requests, modelId: model.id, effort };
 }
 
 /** Review-only asks do not create or replace explanations. */
-export async function requestReviewRequests(targets: readonly ReviewTarget[], maxUsd: number, options?: { cancelled?: () => boolean; onProgress?: () => void }): Promise<void> {
+export async function requestReviewRequests(targets: readonly ReviewTarget[], maxUsd: number, options?: { cancelled?: () => boolean; onProgress?: () => void; retryUnknown?: boolean; validateBatch?: (targets: readonly ReviewTarget[]) => Promise<void>; modelId?: string; effort?: Effort }): Promise<void> {
   let remaining = maxUsd;
   for (let at = 0; at < targets.length; at += MAX_BATCH) {
     if (options?.cancelled?.()) return;
@@ -270,6 +277,11 @@ export async function requestReviewRequests(targets: readonly ReviewTarget[], ma
     const latest = await getTranslationReviews(needed.map((t) => t.fingerprint));
     const owned = needed.filter((t) => !latest.has(t.fingerprint) && !reviewFlights.has(t.fingerprint));
     if (!owned.length) { options?.onProgress?.(); continue; }
+    await options?.validateBatch?.(owned);
+    if (options?.cancelled?.()) return;
+    if (owned.some((t) => reviewFlights.has(t.fingerprint))) throw new Error('A review is already running.');
+    const uncertain = await getUncertainReviews(owned.map((t) => t.fingerprint));
+    if (uncertain.size && !options?.retryUnknown) throw new Error('A previous review request may have incurred a charge. Recheck the estimate and explicitly approve a retry.');
     const explanations = await reviewExplanations(owned);
     if (options?.cancelled?.()) return;
     if (owned.some((t) => reviewFlights.has(t.fingerprint))) throw new Error('A review is already running.');
@@ -277,15 +289,23 @@ export async function requestReviewRequests(targets: readonly ReviewTarget[], ma
     const prompt = reviewPrompt(owned, explanations);
     const shell: ExplainLine[] = owned.map((review) => ({ text: review.text, english: review.english, review, before: review.before, after: review.after }));
     let reply: Reply;
-    try { reply = await request({ use: 'songs', timeoutMs: BATCH_MS, mostUsd: remaining, build: (model, effort) => priced(model, effort, owned.length, prompt, REVIEW_ONLY_SCHEMA, 'translation_reviews') }); }
+    try { reply = await request({ use: 'songs', timeoutMs: BATCH_MS, mostUsd: remaining, approval: options?.modelId && options.effort ? { modelId: options.modelId, effort: options.effort } : undefined, build: (model, effort) => priced(model, effort, owned.length, prompt, REVIEW_ONLY_SCHEMA, 'translation_reviews') }); }
     catch (error) { owned.forEach((t) => reviewFlights.delete(t.fingerprint)); throw error; }
-    if (!reply.answered) { owned.forEach((t) => reviewFlights.delete(t.fingerprint)); throw new Error(`Translation review failed (${reply.problem}). An interrupted request may still have incurred a charge.`); }
+    if (!reply.answered) {
+      owned.forEach((t) => reviewFlights.delete(t.fingerprint));
+      if (reply.usd > 0) await markUncertainReviews(owned.map((t) => t.fingerprint));
+      throw new Error(`Translation review failed (${reply.problem}).${reply.usd > 0 ? ' A previous review request may have incurred a charge; approve a fresh estimate before retrying.' : ''}`);
+    }
     remaining = Math.max(0, remaining - reply.usd);
-    if (!reply.answer.text) { owned.forEach((t) => reviewFlights.delete(t.fingerprint)); throw new Error('The provider returned no usable translation review. The request may have incurred a charge.'); }
+    if (!reply.answer.text) { owned.forEach((t) => reviewFlights.delete(t.fingerprint)); if (reply.usd > 0) await markUncertainReviews(owned.map((t) => t.fingerprint)); throw new Error('The provider returned no usable translation review. The request may have incurred a charge.'); }
     const parsed = readTranslationReviews(reply.answer.text, shell);
     try { await storeTranslationReviews([...parsed.values()]); }
     finally { owned.forEach((t) => reviewFlights.delete(t.fingerprint)); }
-    if (parsed.size !== owned.length) throw new Error('Some lines could not be verified. Valid results were saved. Review the cost before retrying.');
+    if (parsed.size !== owned.length) {
+      const missing = owned.filter((t) => !parsed.has(owned.indexOf(t)));
+      await markUncertainReviews(missing.map((t) => t.fingerprint));
+      throw new Error('Some lines could not be verified. Valid results were saved. Review the cost before explicitly retrying missing lines.');
+    }
     options?.onProgress?.();
   }
 }
@@ -330,6 +350,7 @@ function shared(key: string, task: () => Promise<AiProblem | null>): Promise<AiP
  */
 export async function withContext(line: ExplainLine, title: string | null): Promise<ExplainLine> {
   if (line.review) return { ...line, before: line.review.before, after: line.review.after };
+  if (line.before && line.after) return line;
   const key = explainKey(line.text, null);
   try {
     for (const { id } of (await listSongs()).filter((song) => songListName(song) === title)) {

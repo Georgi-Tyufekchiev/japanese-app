@@ -68,3 +68,21 @@ export async function savedLineEnglish(lines: readonly SavedLine[]): Promise<Map
   }
   return found;
 }
+
+export type SavedOccurrence = Pick<SongReviewData, 'songId' | 'key' | 'i' | 'startMs' | 'title'>;
+
+/** Detail only. Offer explicit destinations if a timestamp or a song ID couldn't disambiguate a saved line. */
+export async function savedOccurrences(line: SavedLine): Promise<SavedOccurrence[]> {
+  if (line.translation.trim() || (line.sourceKind !== 'youtube' && line.sourceKind !== 'song')) return [];
+  const matches: SavedOccurrence[] = [];
+  for (const song of songsOfSavedLine(line, await listSongs())) {
+    if (!song.lrc) continue;
+    const rows = await getSongReviewData(song.id);
+    for (const row of rows) {
+      if (row.text.normalize('NFC') !== line.text.normalize('NFC')) continue;
+      const { songId, key, i, startMs, title } = row;
+      matches.push({ songId, key, i, startMs, title });
+    }
+  }
+  return matches;
+}

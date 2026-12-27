@@ -12,6 +12,7 @@ import { SegmentedControl } from '@/components/SegmentedControl';
 import { IconSize, PRESSED_OPACITY, Spacing, TextStyles, type ThemeColors } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
 import { isParticle } from '@/utils/breakdownTags';
+import { sha256 } from '@/utils/sha256';
 import type { ExplainLine } from '@/utils/explain';
 import type { LineBlock } from '@/utils/lineBreakdown';
 
@@ -23,6 +24,8 @@ const TABS = [
 interface LineExplainProps {
   /** `english` only from a human translation. */
   line: ExplainLine;
+  /** Compared locally only, never included in the prompt. */
+  displayedEnglish?: string | null;
   /** "Artist · Song". */
   title: string | null;
   blocks: readonly LineBlock[];
@@ -40,7 +43,7 @@ interface LineExplainProps {
  * A line's actions, then its explanation or its breakdown (the Reels sheet, the gap game's pause, a saved line's page).
  * One line per mount: give it another `key` for another line.
  */
-export function LineExplain({ line, title, blocks, colors: own, lead, onGrammar, onCopy, onNoKey, onExplained }: LineExplainProps) {
+export function LineExplain({ line, displayedEnglish, title, blocks, colors: own, lead, onGrammar, onCopy, onNoKey, onExplained }: LineExplainProps) {
   const theme = useTheme();
   const colors = own ?? theme.colors;
   const sent = { ...line, blocks };
@@ -75,6 +78,9 @@ export function LineExplain({ line, title, blocks, colors: own, lead, onGrammar,
       ) : null}
       {explanation ? <SegmentedControl segments={TABS} selected={tab} onSelect={setTab} accessibilityLabel="About this line" colors={colors} style={styles.under} /> : null}
       <View style={styles.under}>
+        {explanation?.wordingHash && displayedEnglish && tab === 'explanation' && sha256(displayedEnglish) !== explanation.wordingHash ? (
+          <Text style={[TextStyles.rowDetail, { color: colors.textSecondary, marginBottom: Spacing.sm }]}>Explained with earlier wording</Text>
+        ) : null}
         {explanation && tab === 'explanation' ? (
           <Explanation help={help} explanation={explanation} followUps={followUps} particles={particles} asking={asked} busy={working} problem={followProblem} onAsk={follow} text={text} onCopy={onCopy} colors={colors} />
         ) : (

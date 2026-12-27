@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { TranslationReviewPanel } from '@/components/songs/TranslationReviewPanel';
-import type { TranslationEntry } from '@/services/songReviews';
+import { teacherContext, type TranslationEntry } from '@/services/songReviews';
 import { LineExplain } from '@/components/explain/LineExplain';
 import { RubyNote } from '@/components/RubyNote';
 import { Fonts, IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
@@ -122,7 +122,8 @@ export function BreakdownSheet({ entry, pieces, text, translation, glossFrom, ma
       <ScrollView keyboardShouldPersistTaps="handled" key={`${songName}\n${text}`} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Spacing.md + bottomInset }}>
         {entry ? <TranslationReviewPanel dark key={entry.key} entry={entry} /> : null}
         <LineExplain
-          line={{ text, english: explainEnglish, review: entry?.target && !entry.review && !entry.decision?.conflict && entry.decision?.dismissed !== entry.target.basis ? entry.target : undefined }}
+          displayedEnglish={translation}
+          line={{ text, english: explainEnglish, ...teacherContext(entry) }}
           title={songName}
           blocks={blocks}
           colors={R}

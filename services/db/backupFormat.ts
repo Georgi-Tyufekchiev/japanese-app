@@ -550,9 +550,31 @@ function parseTranslationDecision(value: unknown, context: string): BackupTransl
       (kind === 'reset' ? text !== null : typeof text !== 'string' || !text.trim())) {
     throw new Error(`Invalid backup: ${context} has invalid fields.`);
   }
+  if ('original' in value) throw new Error(`Invalid backup: ${context} includes a device-local source snapshot.`);
+  let checkedAlternative: string | null = null;
+  if (alternative !== null) {
+    if (alternative.length > 65536) throw new Error(`Invalid backup: ${context}.alternative is too large.`);
+    let rows: unknown;
+    try { rows = JSON.parse(alternative); } catch { throw new Error(`Invalid backup: ${context}.alternative is not valid JSON.`); }
+    if (!Array.isArray(rows) || rows.length < 1 || rows.length > 256) throw new Error(`Invalid backup: ${context}.alternative must contain 1-256 choices.`);
+    const revisions = new Set<string>();
+    for (const [i, row] of rows.entries()) {
+      const at = `${context}.alternative[${i}]`;
+      if (!isObject(row) || 'original' in row || row.key !== key || typeof row.revision !== 'string' || !row.revision ||
+          !(row.parentRevision === null || typeof row.parentRevision === 'string') ||
+          (row.kind !== 'manual' && row.kind !== 'accepted' && row.kind !== 'reset') ||
+          !(row.text === null || typeof row.text === 'string') || !(row.kind === 'reset' ? row.text === null : typeof row.text === 'string' && !!row.text.trim()) ||
+          typeof row.basis !== 'string' || !row.basis || !(row.dismissed === null || typeof row.dismissed === 'string') ||
+          revisions.has(row.revision)) throw new Error(`Invalid backup: ${at} has invalid fields.`);
+      revisions.add(row.revision);
+    }
+    checkedAlternative = JSON.stringify(rows);
+  }
+  if (conflict === true && checkedAlternative === null) throw new Error(`Invalid backup: ${context} is marked conflicted without alternatives.`);
+  if (conflict !== true && checkedAlternative !== null) throw new Error(`Invalid backup: ${context} has hidden alternatives without a conflict.`);
   return { key, revision, parentRevision, kind, text, basis, dismissed,
-      conflict: conflict === true,
-    alternative: typeof alternative === 'string' ? alternative : null };
+    conflict: conflict === true,
+    alternative: checkedAlternative };
 }
 
 const pixels = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null);

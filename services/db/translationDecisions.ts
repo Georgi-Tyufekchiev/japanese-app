@@ -29,7 +29,9 @@ function alternatives(value: string | null): { revision: string; text?: string }
 const fromRow = (r: StoredDecision): TranslationDecision => ({
   key: r.key, revision: r.revision, kind: r.kind, text: r.text, basis: r.basis,
   dismissed: r.dismissed, original: r.original,
-  ...(r.conflict ? { conflict: true, alternatives: alternatives(r.alternative).flatMap((x) => typeof x.text === 'string' ? [x.text] : []) } : {}),
+  ...(r.conflict ? { conflict: true, alternatives: alternatives(r.alternative)
+    .filter((x) => x.revision !== r.parent_revision)
+    .flatMap((x) => typeof x.text === 'string' ? [x.text] : []) } : {}),
 });
 
 export async function getTranslationDecisions(keys: readonly string[]): Promise<Map<string, TranslationDecision>> {
@@ -89,10 +91,20 @@ export async function undoTranslationDecision(key: string, expected: string): Pr
   await runInTransactionAsync(db, async txn => {
     const current = await txn.getFirstAsync<StoredDecision>(`SELECT ${selectColumns} FROM translation_decisions WHERE key = ?`, key);
     if (!current || current.revision !== expected) throw new Error('Translation decision changed; refresh before undoing.');
-    const prior = await txn.getFirstAsync<{ decision: string }>('SELECT decision FROM translation_decision_history WHERE key = ? ORDER BY id DESC LIMIT 1', key);
+    if (current.conflict) throw new Error('Resolve the translation conflict before undoing.');
+    const prior = await txn.getFirstAsync<{ revision: string; decision: string }>('SELECT revision, decision FROM translation_decision_history WHERE key = ? ORDER BY id DESC LIMIT 1', key);
+    let previous: StoredDecision;
+    if (prior) {
+      try { previous = JSON.parse(prior.decision) as StoredDecision; }
+      catch { throw new Error('Local translation history is damaged; nothing was changed.'); }
+      if (previous.key !== key || previous.revision !== prior.revision || previous.conflict) {
+        throw new Error('Compare the prior translation before undoing this change.');
+      }
+    } else {
+      // Undo of the first learner choice means follow the current source again.
+      previous = { ...current, kind: 'reset', text: null, dismissed: null };
+    }
     if (prior) await txn.runAsync('DELETE FROM translation_decision_history WHERE id = (SELECT id FROM translation_decision_history WHERE key = ? ORDER BY id DESC LIMIT 1)', key);
-    // Undo of the first learner choice means follow the current source again.
-    const previous = prior ? JSON.parse(prior.decision) as StoredDecision : { ...current, kind: 'reset' as const, text: null, dismissed: null };
     const next = revision(current);
     await txn.runAsync(`UPDATE translation_decisions SET revision = ?, parent_revision = ?, kind = ?, text = ?, basis = ?, dismissed = ?, original = ?, conflict = ?, alternative = ? WHERE key = ?`,
       next, current.revision, previous.kind, previous.text, previous.basis, previous.dismissed, previous.original ?? null, previous.conflict ? 1 : 0, previous.alternative, key);

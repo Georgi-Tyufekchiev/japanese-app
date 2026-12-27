@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { Colors, Spacing, TextStyles } from '@/constants/theme';
@@ -64,10 +64,10 @@ export function TranslationReviewPanel({ entry, dark = false }: { entry: Transla
     }
     const estimate = await estimateReviews([target]);
     if (!estimate.requests) { refreshReviews(); return; }
-    Alert.alert('Check this translation?', `Send the lyric, nearby lines, English and available explanation to your AI service for up to ${usdUp(estimate.usd)}?`, [
+    Alert.alert(estimate.retryUnknown ? 'Previous request may have been billed. Retry?' : 'Check this translation?', `Send the lyric, nearby lines, English and available explanation to your AI service for up to ${usdUp(estimate.usd)}?`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Review', onPress: () => void run(async () => {
-        await requestReviews([target], estimate.usd);
+      { text: estimate.retryUnknown ? 'Approve retry' : 'Review', onPress: () => void run(async () => {
+        await requestReviews([target], estimate.usd, { retryUnknown: estimate.retryUnknown });
         refreshReviews();
       }) },
     ]);
@@ -112,6 +112,13 @@ export function TranslationReviewPanel({ entry, dark = false }: { entry: Transla
                   <Text style={note}>{decision.basis !== entry.basis ? 'Source updated' : 'Original English'}</Text>
                   <Text style={body} selectable>{entry.original ?? 'No source on this device'}</Text>
                   {decision.original && decision.original !== entry.original ? <Text style={note}>Earlier source · {decision.original}</Text> : null}
+                  {entry.sourceCredit ? (
+                    entry.sourceUrl ? (
+                      <Pressable accessibilityRole="link" accessibilityLabel={`Translation credit: ${entry.sourceCredit}`} onPress={() => void Linking.openURL(entry.sourceUrl!).catch(() => undefined)}>
+                        <Text style={note}>Credit · {entry.sourceCredit}</Text>
+                      </Pressable>
+                    ) : <Text style={note}>Credit · {entry.sourceCredit}</Text>
+                  ) : null}
                   {link('Use current source', () => save('reset'))}
                 </>
               ) : null}
