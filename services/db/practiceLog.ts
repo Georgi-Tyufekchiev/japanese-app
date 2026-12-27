@@ -5,6 +5,8 @@ import { canonicalPatternId } from '@/utils/grammarPatterns';
 import type { PracticeCount } from '@/utils/statsPage';
 
 import { getDatabase } from './connection';
+import { runInTransactionAsync } from './transaction';
+import type { Database } from './dbTypes';
 
 /**
  * Practice's answers in the formats with no card (docs/practice.md 5): Readings, Listening, Fill the gap and Compounds.
@@ -35,12 +37,12 @@ export interface PracticeAnswer {
 }
 
 /** Keeps one answer, as it is given. */
-export async function recordPracticeAnswer(answer: PracticeAnswer, now: Date = new Date()): Promise<void> {
+export async function recordPracticeAnswer(answer: PracticeAnswer, now: Date = new Date(), txn?: Database): Promise<void> {
   const kanjiId = answer.kanjiId ?? null;
   const patternId = answer.patternId ?? null;
   if ((answer.format === 'grammar') !== (patternId !== null)) throw new Error('A grammar answer, and only one, names a pattern.');
   if (answer.wordId === null && kanjiId === null && patternId === null) throw new Error('A practice answer needs a word or a kanji.');
-  await getDatabase().runAsync(
+  const write = (db: Database) => db.runAsync(
     'INSERT INTO practice_log (format, word_id, kanji_id, pattern_id, correct, answered_at) VALUES (?, ?, ?, ?, ?, ?)',
     answer.format,
     answer.wordId,
@@ -49,6 +51,8 @@ export async function recordPracticeAnswer(answer: PracticeAnswer, now: Date = n
     answer.correct ? 1 : 0,
     now.toISOString(),
   );
+  if (txn) await write(txn);
+  else await runInTransactionAsync(getDatabase(), write);
 }
 
 /** A word answered in Reels or the gap game. A failure to keep it never stops the song. */

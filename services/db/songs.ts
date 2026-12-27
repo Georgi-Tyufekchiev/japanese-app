@@ -5,10 +5,10 @@ import { getDatabase } from './connection';
 import { addMyWordsIn, removeMyWord } from './myWords';
 import { createCustomList, getCustomList, addWordsToListIn, setWordInList } from './queries';
 import { deleteSavedLine, getMinedLineKeys, saveLine, saveLineIn } from './savedLines';
-import { removeFromQueue } from './explanations';
-import { deleteSongHints } from './songHints';
-import { deleteSongRequest } from './songRequests';
-import { deleteSongTranslation } from './songTranslations';
+import { ensureExplainTables } from './explanations';
+import { ensureSongHintsTable } from './songHints';
+import { ensureSongRequestsTable } from './songRequests';
+import { ensureSongTranslationTable } from './songTranslations';
 import { runInTransactionAsync } from './transaction';
 import { fnv1a } from '@/utils/savedLines';
 
@@ -235,15 +235,20 @@ export async function setSongLines(id: number, linesJson: string, dictVersion: s
  */
 export async function deleteSong(id: number): Promise<void> {
   await ensureSongTables();
-  const db = getDatabase();
-  await db.runAsync('DELETE FROM songs WHERE id = ?', id);
-  await db.runAsync('DELETE FROM song_best WHERE song_id = ?', id);
-  await deleteSongTranslation(id);
-  await deleteSongHints(id);
-  await deleteSongRequest(id);
-  await removeFromQueue(id);
-  const prefix = `${id}:`;
-  await db.runAsync('DELETE FROM reel_group_seen WHERE substr(group_key, 1, ?) = ?', prefix.length, prefix);
+  await ensureSongTranslationTable();
+  await ensureSongHintsTable();
+  await ensureSongRequestsTable();
+  await ensureExplainTables();
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    await txn.runAsync('DELETE FROM songs WHERE id = ?', id);
+    await txn.runAsync('DELETE FROM song_best WHERE song_id = ?', id);
+    await txn.runAsync('DELETE FROM song_translations WHERE song_id = ?', id);
+    await txn.runAsync('DELETE FROM song_hints WHERE song_id = ?', id);
+    await txn.runAsync('DELETE FROM song_requests WHERE song_id = ?', id);
+    await txn.runAsync('DELETE FROM explain_queue WHERE song_id = ?', id);
+    const prefix = `${id}:`;
+    await txn.runAsync('DELETE FROM reel_group_seen WHERE substr(group_key, 1, ?) = ?', prefix.length, prefix);
+  });
 }
 
 // ---- what the reels remember (docs/songs.md 13.1; pure rules in utils/reelsMemory.ts) ----

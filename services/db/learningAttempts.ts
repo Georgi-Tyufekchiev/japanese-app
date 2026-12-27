@@ -77,17 +77,18 @@ export async function getLearningAttempts(now: Date): Promise<LearningAttemptsRe
     grouped.set(key, list);
   }
   const attempts: LearningAttempt[] = [];
-  const seriesByItem: { day: string; correct: boolean }[][] = [];
+  const seriesByItem: { day: string; correct: boolean; attempts: number }[][] = [];
   const featureCounts: LearningAttemptsReport['metrics']['featureCounts'] = {};
   let tokenN = 0;
   for (const history of grouped.values()) {
     const token = `item-${++tokenN}`;
     const seen = new Set<string>();
-    const series: { day: string; correct: boolean }[] = [];
+    const series: { day: string; correct: boolean; attempts: number }[] = [];
     for (const h of history) {
       const firstOfDay = !seen.has(h.day);
       seen.add(h.day);
-      if (firstOfDay) series.push({ day: h.day, correct: Boolean(h.row.correct) });
+      if (firstOfDay) series.push({ day: h.day, correct: Boolean(h.row.correct), attempts: 1 });
+      else series[series.length - 1].attempts++;
       const rawDuration = h.row.duration_ms;
       attempts.push({
         token,
@@ -137,6 +138,9 @@ export async function getLearningAttempts(now: Date): Promise<LearningAttemptsRe
         }
       }
       if (!a.correct) continue;
+      // Same-day retries can change the learner's state after the first answer. Do not
+      // report later success as uninterrupted retention from that day.
+      if (a.attempts > 1) continue;
       for (const gap of [1, 3, 7] as const) {
         const target = new Date(`${a.day}T12:00:00`);
         target.setDate(target.getDate() + gap);
@@ -157,7 +161,7 @@ export async function getLearningAttempts(now: Date): Promise<LearningAttemptsRe
       correct:
         'Practice answers use their correct flag; writing review grades above zero pass, flashcard and production grades of 3 or more pass. Practice-flagged review rows are excluded.',
       retention:
-        'For 1, 3 or 7 local days, a successful first-of-day attempt followed by the next first-of-day attempt exactly that many days later, with no attempt between. Eligible counts observed pairs.',
+        'For 1, 3 or 7 local days, a successful day with no same-day retries followed by the next first-of-day attempt exactly that many days later, with no attempt between. Eligible counts observed pairs.',
       recurringMisses:
         'Count / eligible missed first-of-day attempts with an earlier first-of-day attempt in the window; recurring means an earlier miss.',
       recoveredAfterMiss:

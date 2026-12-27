@@ -6,20 +6,21 @@ import { getDailyResults } from './daily';
 import { getAllLessonNotes } from './lessonNotes';
 import { PRACTICE_LOG_ORDER, toPracticeLogEntry, type PracticeLogRow } from './practiceLog';
 import { getSavedLines } from './savedLines';
-import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
+import { BACKUP_FORMAT, BACKUP_VERSION, parseBackupSnapshot, snapshotHasLearnerData, type BackupSnapshot } from './backupFormat';
 import { insertRowsInBulk } from './bulkInsert';
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
+import { DictionaryRefs } from './dictionaryRefs';
 import { setLastBackupAt } from './deviceState';
 import { addPaidAnswersIn, allPaidAnswers } from './explanations';
 import { addLikedLinesIn, getLikedLines } from './likedLines';
 import { addSongClipsIn, allSongClips } from './songClips';
-import { rebuildFlashcardMemory, replayFlashcardsAfterSync } from './flashcards';
+import { rebuildFlashcardMemoryIn, replayFlashcardsIn } from './flashcards';
 import { MARK_MEMORIES_TO_REPLAY_SQL } from './memoryReplay';
 import { addListWordsToMyWordsIn } from './myWords';
 import { DEVICE_LOCAL_SETTINGS, inMergeOrder } from './syncMerge';
 import { snapshotRows, TABLE_COLUMNS, type RefResolver, type Row } from './userTables';
-import { manualMemoryOf, rebuildWritingMemory } from './writing';
+import { manualMemoryOf, rebuildWritingMemoryIn } from './writing';
 import { runInTransactionAsync } from './transaction';
 
 export interface ImportResult {
@@ -55,6 +56,18 @@ export async function createBackup(): Promise<BackupSnapshot> {
 /** Reads all user data. Kanji ids are code points, so literals are derived without touching the dictionary. */
 export async function createUserDataSnapshot(): Promise<BackupSnapshot> {
   return (await readUserData(getDatabase())).snapshot;
+}
+
+/** Restore guard using the rows that can actually be inserted with this device's dictionary. */
+export async function restoreSnapshotWouldWipe(incoming: BackupSnapshot, local: BackupSnapshot): Promise<boolean> {
+  if (!snapshotHasLearnerData(local)) return false;
+  const refs = new DictionaryRefs();
+  await refs.check(getDatabase(), [incoming]);
+  const rows = snapshotRows(incoming, refs);
+  const hasRestorableLearnerData = Object.entries(rows).some(([table, entries]) =>
+    table !== 'lesson_notes' && table !== 'settings' && table !== 'sync_tombstones' && entries.length > 0,
+  );
+  return !hasRestorableLearnerData;
 }
 
 /**
@@ -368,6 +381,10 @@ export async function importUserDataFromJson(jsonString: string, options: Import
 
 export interface ImportOptions {
   fromSync?: boolean;
+  /** A destructive restore must not discard progress made while saving the safety copy. */
+  expectedLocal?: BackupSnapshot;
+  /** Sync fallback work that must succeed before the replacement can commit. */
+  afterReplace?: (txn: Database) => Promise<void>;
   /** A sync: what to store is this function of the local data, read inside the transaction right before it is
    * replaced, so nothing written meanwhile is lost (services/db/syncApply.ts). */
   mergeWithLocal?: (local: BackupSnapshot) => BackupSnapshot;
@@ -376,7 +393,7 @@ export interface ImportOptions {
 /** `importUserDataFromJson` for a snapshot already checked (`parseBackupSnapshot` / `parseBackupData`): no JSON again. */
 export async function importUserDataSnapshot(
   parsed: BackupSnapshot,
-  { fromSync = false, mergeWithLocal }: ImportOptions = {},
+  { fromSync = false, mergeWithLocal, afterReplace, expectedLocal }: ImportOptions = {},
 ): Promise<ImportResult> {
   let snapshot = parsed;
   const db = getDatabase();
@@ -406,6 +423,13 @@ export async function importUserDataSnapshot(
   let result!: ImportResult;
 
   await runInTransactionAsync(db, async (txn) => {
+    if (expectedLocal) {
+      const current = (await readUserData(txn)).snapshot;
+      current.exportedAt = expectedLocal.exportedAt;
+      if (JSON.stringify(current) !== JSON.stringify(expectedLocal)) {
+        throw new Error('Your progress changed during restore. Nothing was replaced. Please try again.');
+      }
+    }
     if (mergeWithLocal) snapshot = mergeWithLocal(await createUserDataSnapshot());
     // A restore's memories are the backup's, not what this device's replay would give (the writing ones are not replayed
     // below): the next sync replays every one (services/db/memoryReplay.ts).
@@ -501,19 +525,17 @@ export async function importUserDataSnapshot(
       await addPaidAnswersIn(txn, snapshot);
       await addLikedLinesIn(txn, snapshot.likedLines);
       await addSongClipsIn(txn, snapshot);
+      // Older backups may lack scheduling memory. A failed rebuild must roll
+      // back the replacement too, including the backup reminder timestamp.
+      await rebuildFlashcardMemoryIn(txn);
+      await rebuildWritingMemoryIn(txn);
+      await replayFlashcardsIn(txn, 'all');
+      await setLastBackupAt(snapshot.exportedAt);
     }
+    await afterReplace?.(txn);
   });
 
   result.unknownLiterals = [...unknownLiterals];
   result.unknownWords = unknownWords.size;
-  if (fromSync) return result;
-  // Cards from a backup made before FSRS get their memory from the restored review log.
-  await rebuildFlashcardMemory();
-  await rebuildWritingMemory();
-  // The backup's memories may come from an older scheduling rule (services/db/memoryRule.ts): replay them under this
-  // one, as a sync would.
-  await replayFlashcardsAfterSync();
-  // The restored data is as of that backup, so the reminder counts from it.
-  await setLastBackupAt(snapshot.exportedAt);
   return result;
 }

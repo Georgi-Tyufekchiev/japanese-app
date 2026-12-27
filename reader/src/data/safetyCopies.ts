@@ -1,5 +1,5 @@
 import { createBackup } from '@/services/db/backup';
-import { dailyCopyDue, safetyCopiesToPrune, safetyCopyName, type SafetyReason } from '@/utils/safetyCopies';
+import { dailyCopyDue, safetyCopiesToPrune, safetyCopyName, sortSafetyCopies, type SafetyReason } from '@/utils/safetyCopies';
 
 /**
  * Safety copies on the PC (docs/pc-reader.md 6.2): the whole user data, saved before a merge is applied and once a
@@ -28,13 +28,27 @@ export async function saveSafetyCopy(reason: SafetyReason, now: Date = new Date(
   const writable = await file.createWritable();
   await writable.write(JSON.stringify(snapshot));
   await writable.close();
+  if ((await file.getFile()).size === 0) {
+    await dir.removeEntry(safetyCopyName(now, reason));
+    throw new Error('Safety copy write was empty.');
+  }
   for (const name of safetyCopiesToPrune(await names(dir))) await dir.removeEntry(name);
 }
 
 /** Today's copy, if none was made in the last 20 hours. Never throws. */
 export async function saveDailySafetyCopy(now: Date = new Date()): Promise<void> {
   try {
-    if (dailyCopyDue(await names(await folder()), now)) await saveSafetyCopy('daily', now);
+    const dir = await folder();
+    const allNames = await names(dir);
+    const dailyNames = sortSafetyCopies(allNames).filter((copy) => copy.reason === 'daily').map((copy) => copy.name);
+    let hasFreshReadableCopy = false;
+    for (const name of dailyNames) {
+      if (dailyCopyDue([name], now)) break;
+      const file = await (await dir.getFileHandle(name)).getFile();
+      if (file.size === 0) continue;
+      try { JSON.parse(await file.text()); hasFreshReadableCopy = true; break; } catch { /* try another recent copy */ }
+    }
+    if (!hasFreshReadableCopy) await saveSafetyCopy('daily', now);
   } catch {
     // A missing safety copy must never get in the way of studying.
   }

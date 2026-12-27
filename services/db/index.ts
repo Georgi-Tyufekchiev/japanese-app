@@ -210,7 +210,7 @@ export {
 } from './fsrsParameters';
 export { pickAndLoadFsrsParameters, resetFsrsParameters } from './fsrsParameterLoading';
 export { BACKUP_VERSION, parseBackupData, parseBackupSnapshot, type BackupSnapshot } from './backupFormat';
-export { createBackup, createUserDataSnapshot, importUserDataFromJson, importUserDataSnapshot, type ImportResult } from './backup';
+export { createBackup, createUserDataSnapshot, importUserDataFromJson, importUserDataSnapshot, restoreSnapshotWouldWipe, type ImportResult } from './backup';
 export { exportUserDataToJson, pickAndImportBackup, RestoreRefusedError, type ExportResult } from './backupFiles';
 export { getCalibration, getLearningProfile, getReviewTime, getCardForecast, getWritingForecast } from './stats';
 

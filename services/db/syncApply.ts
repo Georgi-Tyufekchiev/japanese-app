@@ -1,20 +1,17 @@
-import { kanjiIdFromLiteral } from '@/types/kanji';
-
 import { createUserDataSnapshot, importUserDataSnapshot, readUserData } from './backup';
 import type { BackupSnapshot } from './backupFormat';
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
-import { addPaidAnswers } from './explanations';
-import { addLikedLines } from './likedLines';
-import { addSongClips } from './songClips';
-import { rebuildFlashcardMemory, rebuildFlashcardMemoryIn, replayFlashcardsAfterSync, replayFlashcardsIn } from './flashcards';
+import { addPaidAnswersIn } from './explanations';
+import { addLikedLinesIn } from './likedLines';
+import { addSongClipsIn } from './songClips';
+import { rebuildFlashcardMemoryIn, replayFlashcardsIn } from './flashcards';
 import { takeMemoriesToReplay } from './memoryReplay';
 import { addListWordsToMyWordsIn } from './myWords';
 import { applySnapshotDiff } from './syncDiff';
 import { mergeSnapshots } from './syncMerge';
 import {
   prunedBefore,
-  pruneTombstones,
   pruneTombstonesIn,
   resurrectionRisk,
   StaleDataError,
@@ -22,8 +19,8 @@ import {
   withoutPrunableTombstones,
 } from './tombstonePruning';
 import { runInTransactionAsync } from './transaction';
-import type { RefResolver } from './userTables';
-import { rebuildWritingMemory, rebuildWritingMemoryIn, replayWritingAfterSync, replayWritingIn } from './writing';
+import { DictionaryRefs } from './dictionaryRefs';
+import { rebuildWritingMemoryIn, replayWritingIn } from './writing';
 
 /**
  * Whether two JSON values would serialize the same (`JSON.stringify` equality, without building the strings): an
@@ -96,14 +93,11 @@ export async function mergeAndApplyWithLocal(
   remote: BackupSnapshot,
   { beforeApply, store = 'diff', fallback = true, now = new Date() }: MergeOptions = {},
 ): Promise<AppliedMerge> {
-  // Only a backup file has them; they are added also when it brings nothing else.
-  await addPaidAnswers(remote);
-  await addLikedLines(remote.likedLines);
-  await addSongClips(remote);
   const local = await createUserDataSnapshot();
   const merged = mergeSnapshots(local, remote);
   const cutoff = tombstoneCutoff(now);
-  if (sameData(withoutPrunableTombstones(merged, cutoff), withoutPrunableTombstones(mergeSnapshots(local, local), cutoff))) {
+  const supplemental = hasSupplementalData(remote);
+  if (!supplemental && sameData(withoutPrunableTombstones(merged, cutoff), withoutPrunableTombstones(mergeSnapshots(local, local), cutoff))) {
     return { merged, local };
   }
   if (resurrectionRisk(local, merged).length > 0) throw new StaleDataError(prunedBefore(local)!);
@@ -123,6 +117,15 @@ export async function mergeAndApplyWithLocal(
   return { merged: await createUserDataSnapshot(), local };
 }
 
+const hasSupplementalData = (snapshot: BackupSnapshot) =>
+  !!(snapshot.explanations?.length || snapshot.followUps?.length || snapshot.likedLines?.length || snapshot.songClips?.length || snapshot.hiddenClips?.length);
+
+async function addSupplementalIn(txn: Database, remote: BackupSnapshot): Promise<void> {
+  await addPaidAnswersIn(txn, remote);
+  await addLikedLinesIn(txn, remote.likedLines);
+  await addSongClipsIn(txn, remote);
+}
+
 /**
  * What to store: `merged`, unless this device's data changed while the sync ran (a word marked known, a note saved).
  * Then the data read inside the transaction, right before it is changed, is merged again, so that change is kept.
@@ -136,16 +139,16 @@ async function applyReplace(remote: BackupSnapshot, local: BackupSnapshot, merge
   await importUserDataSnapshot(remote, {
     fromSync: true,
     mergeWithLocal: (current) => mergeWithCurrent(current, local, merged, remote),
+    afterReplace: async (txn) => {
+      await addSupplementalIn(txn, remote);
+      await replayWritingIn(txn, 'all');
+      await replayFlashcardsIn(txn, 'all');
+      await takeMemoriesToReplay(txn);
+      await rebuildWritingMemoryIn(txn);
+      await rebuildFlashcardMemoryIn(txn);
+      await pruneTombstonesIn(txn, now);
+    },
   });
-  await replayWritingAfterSync();
-  await replayFlashcardsAfterSync();
-  // Every memory is its log's replay now.
-  await takeMemoriesToReplay(getDatabase());
-  // Rows that came without a memory (a pre-FSRS backup merged as a file) and too few logged reviews to replay get
-  // one now, as a restore does; the others already have theirs.
-  await rebuildWritingMemory();
-  await rebuildFlashcardMemory();
-  await pruneTombstones(now);
 }
 
 /**
@@ -157,6 +160,7 @@ async function applyDiff(remote: BackupSnapshot, local: BackupSnapshot, merged: 
   const refs = new DictionaryRefs();
   await refs.check(db, [local, remote]);
   await runInTransactionAsync(db, async (txn) => {
+    await addSupplementalIn(txn, remote);
     // Every memory is replayed when one may not be its log's (a retention changed, a restore since the last sync).
     const replayAll = await takeMemoriesToReplay(txn);
     const current = await readUserData(txn);
@@ -171,57 +175,4 @@ async function applyDiff(remote: BackupSnapshot, local: BackupSnapshot, merged: 
     await rebuildFlashcardMemoryIn(txn);
     await pruneTombstonesIn(txn, now);
   });
-}
-
-/**
- * Which of the kanji and words some snapshots refer to are in this dictionary, asked in one statement for just those
- * ids (a restore reads every id of the dictionary). Records of the others are skipped, as a restore skips them.
- */
-class DictionaryRefs implements RefResolver {
-  private readonly known = { kanji: new Set<number>(), words: new Set<number>() };
-  private readonly asked = { kanji: new Set<number>(), words: new Set<number>() };
-
-  async check(db: Pick<Database, 'getAllAsync'>, snapshots: readonly BackupSnapshot[]): Promise<void> {
-    const kanji = new Set<number>();
-    const words = new Set<number>();
-    const ref = (literal: string | null, wordId: number | null) => {
-      if (literal !== null) kanji.add(kanjiIdFromLiteral(literal));
-      else if (wordId !== null) words.add(wordId);
-    };
-    for (const s of snapshots) {
-      for (const r of s.leitner) ref(r.literal, null);
-      for (const c of s.srsCards) ref(c.literal, c.wordId);
-      for (const r of s.reviewLog) ref(r.literal, r.wordId);
-      for (const r of s.customSentences) ref(r.literal, null);
-      for (const l of s.customLists) {
-        for (const k of l.kanji) ref(k, null);
-        for (const w of l.words) ref(null, w);
-      }
-      for (const n of s.kanjiNotes) ref(n.literal, null);
-      for (const n of s.wordNotes) ref(null, n.wordId);
-      for (const w of s.myWords) ref(null, w.wordId);
-      for (const w of s.wordStates) ref(null, w.wordId);
-    }
-    const newKanji = [...kanji].filter((id) => !this.asked.kanji.has(id));
-    const newWords = [...words].filter((id) => !this.asked.words.has(id));
-    if (newKanji.length === 0 && newWords.length === 0) return;
-    const rows = await db.getAllAsync<{ word: number; id: number }>(
-      `SELECT 0 AS word, id FROM kanji WHERE id IN (SELECT value FROM json_each(?))
-       UNION ALL SELECT 1 AS word, id FROM words WHERE id IN (SELECT value FROM json_each(?))`,
-      JSON.stringify(newKanji),
-      JSON.stringify(newWords),
-    );
-    for (const id of newKanji) this.asked.kanji.add(id);
-    for (const id of newWords) this.asked.words.add(id);
-    for (const row of rows) (row.word === 0 ? this.known.kanji : this.known.words).add(row.id);
-  }
-
-  kanji(literal: string): number | null {
-    const id = kanjiIdFromLiteral(literal);
-    return this.known.kanji.has(id) ? id : null;
-  }
-
-  word(wordId: number): number | null {
-    return this.known.words.has(wordId) ? wordId : null;
-  }
 }

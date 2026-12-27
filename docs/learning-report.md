@@ -14,7 +14,9 @@ is the only way this feature sends the report elsewhere.
   review log is excluded. Writing passes use the recorded grade and include the hint flag.
 - Retention measures how often the next day's first answer for that item was correct,
   **when the next observed practice day was exactly 1, 3 or 7 days after a correct first
-  answer**. Check eligible counts. A missing rate means no qualifying observations.
+  answer on a day with no same-day retries**. Same-day retries are counted separately in
+  the attempt rows and disqualify that day as a retention starting point. Check eligible
+  counts. A missing rate means no qualifying observations.
   These are observational results and depend on what the scheduler showed you.
 - Recovery requires a correct first answer on a later day after a miss. Misses without a
   later attempt in the window stay out of the denominator. A repeated miss means a prior

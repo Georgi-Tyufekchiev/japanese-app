@@ -43,6 +43,6 @@ export async function buildLearningReport(now: Date = new Date()) {
     activity,
     sessions,
     scope:
-      'Graded history may include synced answers. Activity and session timing are device-local since tracking began. Missing observations do not imply failure.',
+      'Graded history may include synced or restored answers. Activity and session timing stay on this device across restores and may cover a different history. Missing observations do not imply failure.',
   };
 }

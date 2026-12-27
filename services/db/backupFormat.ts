@@ -19,6 +19,13 @@ import { upgradeTombstoneKey } from './tombstones';
 export const BACKUP_FORMAT = 'kanjiapp-backup';
 export const BACKUP_VERSION = 18;
 
+const incompleteRestoreSnapshots = new WeakSet<object>();
+
+/** True when the file omitted collections that existed in its declared format version. */
+export function isCompleteRestoreSnapshot(snapshot: BackupSnapshot): boolean {
+  return !incompleteRestoreSnapshots.has(snapshot);
+}
+
 export interface BackupSrsCard {
   kind: StoredCardKind;
   /** Kanji cards. */
@@ -207,7 +214,7 @@ export function parseBackupData(parsed: unknown): BackupSnapshot {
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
 
-  return {
+  const snapshot: BackupSnapshot = {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt,
@@ -449,6 +456,21 @@ export function parseBackupData(parsed: unknown): BackupSnapshot {
     ...(root.songClips === undefined ? {} : { songClips: requireArray(root, 'songClips').flatMap(parseSongClip) }),
     ...(root.hiddenClips === undefined ? {} : { hiddenClips: requireArray(root, 'hiddenClips').filter(isYouTubeId) }),
   };
+  const version = Number(root.version);
+  const required: [number, string][] = [
+    [1, 'leitner'], [1, 'customSentences'], [1, 'customLists'],
+    [2, 'reviewLog'], [4, 'kanjiNotes'], [5, 'wordNotes'],
+    [6, 'breakdownHistory'], [9, 'myWords'], [9, 'wordStates'], [10, 'tombstones'],
+    [11, 'minedSentences'],
+    [14, 'dailyResults'], [15, 'lessonNotes'], [16, 'practiceLog'],
+  ];
+  if ((version < 3 ? !Array.isArray(root.srsItems) : !Array.isArray(root.srsCards)) ||
+      (version >= 3 && !isObject(root.settings)) ||
+      (version >= 10 && !isObject(root.settingsUpdatedAt)) ||
+      required.some(([since, key]) => version >= since && !Array.isArray(root[key]))) {
+    incompleteRestoreSnapshots.add(snapshot);
+  }
+  return snapshot;
 }
 
 // An explanation that can't be read is left out: it must never keep the learner's own data from coming back.
@@ -651,9 +673,9 @@ export function snapshotHasLearnerData(s: BackupSnapshot): boolean {
  * that exists. A real empty backup onto an empty app is fine.
  */
 export function restoreWouldWipe(incoming: BackupSnapshot, local: BackupSnapshot): boolean {
-  return !snapshotHasLearnerData(incoming) && snapshotHasLearnerData(local);
+  return snapshotHasLearnerData(local) && (!isCompleteRestoreSnapshot(incoming) || !snapshotHasLearnerData(incoming));
 }
 
 export const RESTORE_REFUSED_MESSAGE =
-  'This file holds only lesson notes or is empty, so restoring it would erase your data. Nothing was changed. ' +
+  'This file is incomplete or has no learner data that this app can restore, so restoring it would erase your data. Nothing was changed. ' +
   'Use Merge a backup file to add it.';

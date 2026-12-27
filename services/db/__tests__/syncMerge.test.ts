@@ -97,7 +97,7 @@ describe('mergeSnapshots: the practice log', () => {
     expect(merged([reading, cloze], [reading])).toEqual([cloze, reading]);
     const right = { ...reading, correct: true };
     expect(merged([reading], [right])).toEqual(merged([right], [reading]));
-    expect(merged([reading], [right])).toHaveLength(1);
+    expect(merged([reading], [right])).toHaveLength(2);
   });
 
   it('is idempotent and associative', () => {
@@ -113,10 +113,11 @@ describe('mergeSnapshots: the practice log', () => {
     const ga: PracticeLogEntry = { format: 'grammar', literal: null, wordId: null, patternId: 'ga-subject', correct: false, answeredAt: '2026-11-23T09:00:00.000Z' };
     const wo: PracticeLogEntry = { ...ga, patternId: 'wo-object', correct: true };
 
-    it("keeps the older rows' keys as they were", () => {
-      expect(practiceKey(reading)).toBe('reading||100|2026-11-23T09:00:00.000Z');
-      expect(practiceKey(compound1)).toBe('compounds|学|300|2026-11-23T10:00:00.000Z');
-      expect(practiceKey(ga)).toBe('grammar|||2026-11-23T09:00:00.000Z|ga-subject');
+    it('uses outcome as a final tie breaker in event identity', () => {
+      expect(practiceKey(reading)).toBe('reading||100|2026-11-23T09:00:00.000Z|0');
+      expect(practiceKey(compound1)).toBe('compounds|学|300|2026-11-23T10:00:00.000Z|1');
+      expect(practiceKey(ga)).toBe('grammar|||2026-11-23T09:00:00.000Z|ga-subject|0');
+      expect(merged([ga], [{ ...ga, correct: true }])).toHaveLength(2);
     });
 
     it('keeps two patterns answered at one moment apart, commutative, idempotent and associative', () => {
