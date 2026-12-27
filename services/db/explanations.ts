@@ -246,6 +246,27 @@ export async function addPaidAnswers(answers: Partial<PaidAnswers>): Promise<voi
 
 // ---- state and settings ----
 
+// Review candidates are local cache entries, never part of paid-explanation backup or sync.
+export async function getReviewRows(keys: readonly string[]): Promise<string[]> {
+  if (!keys.length) return [];
+  const db = await database();
+  const rows = await db.getAllAsync<{ value: string }>(
+    'SELECT value FROM ai_state WHERE key IN (SELECT value FROM json_each(?))', JSON.stringify(keys),
+  );
+  return rows.map((row) => row.value);
+}
+
+export async function saveReviewRows(rows: readonly [string, string][]): Promise<void> {
+  if (!rows.length) return;
+  await write(async (db) => {
+    await db.runAsync(
+      `INSERT OR REPLACE INTO ai_state (key, value)
+       SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)`,
+      JSON.stringify(rows),
+    );
+  });
+}
+
 export async function getAiState(key: string): Promise<string | null> {
   const row = await (await database()).getFirstAsync<{ value: string }>('SELECT value FROM ai_state WHERE key = ?', key);
   return row?.value ?? null;

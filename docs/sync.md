@@ -143,3 +143,11 @@ to update. There is no pairing secret (the learner's choice): it is plain, on th
   (with the reason) or Looking (`services/__tests__/sync.test.ts`).
 - `modules/kanji-sync/`: the native Multipeer module (installed app only).
 - `services/db/__tests__/sync.integration.test.js`: two devices as two databases.
+
+## Translation decisions (backup 19, user schema 26)
+
+Update both the phone and Onigi Reader before syncing. The compatibility check refuses earlier schema or backup versions. Reader carries the learner's decisions even when the song isn't available on the PC. Importing an older backup without a decisions collection preserves existing choices. A complete new backup includes the collection, even when empty.
+
+Manual English, accepted wording, dismissal fingerprints and resets travel with the learner data. This includes text you choose to save. No original translation snapshots, cached verdicts, unaccepted suggestions, provider credentials or undo history are added to sync. The PC song-English file format is unchanged.
+
+A later revision supersedes its ancestor. Concurrent choices are merged deterministically and a conflict is marked so the learner can review alternate wording. Restoring a backup replaces the local undo history for choices in the new format. A reset is a new revision, preventing an older copy of the edited line from restoring the old wording on the next merge.

@@ -35,9 +35,15 @@ grammar pages or evals.
 - **AI help** (`/ai-help`, Settings): the keys, the model for each use, the limit, what was spent, and **How it explains**.
 - **How it explains** (`/ai-style`): the learner's own part of the prompt, to tune without a new build; **Use the default** brings `DEFAULT_STYLE` back.
 
-**Nothing is sent without a tap on Explain or a song ticked in Prepare songs.** Sent: the line, the two lines before and after
+**Paid requests start from an explicit explanation, preparation, follow-up or translation review action.** An explanation can include the line, the two lines before and after
 it (`linesAround`), its human English, the song's name, the app's breakdown of it and the learner's lesson number, so that studied grammar isn't
 taught again. A follow-up also sends the explanation and the question.
+
+### Checking translations
+
+A new explanation can check a human translation in the same API request. This may use additional tokens. **AI help → Include private wording** is off by default. Enabling it allows the selected provider to compare PC or Apple English and your own edits too. The setting is local. Turning it off prevents future comparisons of that wording. It cannot retract data already sent.
+
+For a line that already has an explanation, a separate review sends the Japanese phrase, context, eligible English and available explanation text after a cost preview. It uses the Prepare songs model and spending limits. A review cannot rewrite the paid explanation. Results may flag incorrect meaning, awkward English or ambiguity. They are stored locally by context and wording. A matching saved suggestion costs nothing to view. Interrupted calls may still be charged. Review the remaining cost before retrying.
 
 ## 2. The code
 

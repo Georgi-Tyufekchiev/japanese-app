@@ -132,6 +132,61 @@ describeIfBuilt('explanations', () => {
     jest.useRealTimers();
   });
 
+  describe('translation reviews', () => {
+    const target = { key: 'local-line', title: 'Invented', basis: 'basis', fingerprint: 'review:music:1',
+      source: 'human', text: textOf(1), english: 'Sing tonight.', before: [], after: [] };
+    const review = { id: 1, verdict: 'incorrect', suggestion: 'Send a song to the stars.', reason: 'に marks the destination.', evidence: '星に', uncertain: false };
+    const respond = () => {
+      answer = (_url, request) => {
+        const response = claudeAnswer(request);
+        const parsed = JSON.parse(response.content[0].text);
+        parsed.lines[0].review = review;
+        response.content[0].text = JSON.stringify(parsed);
+        return reply(200, response);
+      };
+    };
+
+    it('saves a combined review in one billed call and can reuse it offline', async () => {
+      await useClaude();
+      respond();
+      const reviews = require('../translationReview');
+      expect(await service.explainLine({ ...line(1), english: target.english, review: target }, target.title)).toBeNull();
+      expect(posts()).toHaveLength(1);
+      expect(await ledger()).toHaveLength(1);
+      expect((await require('../reviewCache').getTranslationReviews([target.fingerprint])).get(target.fingerprint)?.suggestion).toBe(review.suggestion);
+      expect(await reviews.estimateReviews([target])).toEqual({ usd: 0, requests: 0 });
+      await reviews.requestReviews([target], 0);
+      expect(posts()).toHaveLength(1);
+    });
+
+    it('estimates repeats once, enforces the ceiling, and keeps the existing lesson', async () => {
+      await useClaude();
+      await service.explainLine(line(1), target.title);
+      const lesson = await store.getExplanation(target.text, target.title);
+      const reviews = require('../translationReview');
+      respond();
+      const estimate = await reviews.estimateReviews([target, target]);
+      expect(estimate.requests).toBe(1);
+      await expect(reviews.requestReviews([target], 0)).rejects.toThrow();
+      expect(posts()).toHaveLength(1);
+      await reviews.requestReviews([target, target], estimate.usd);
+      expect(posts()).toHaveLength(2);
+      expect(posts()[1].body).toContain('existingExplanation');
+      expect(await store.getExplanation(target.text, target.title)).toEqual(lesson);
+    });
+
+    it('does not send unapproved private wording in an explanation or a review', async () => {
+      await useOpenAi();
+      const reviews = require('../translationReview');
+      const personal = { ...target, source: 'manual', english: 'PRIVATE_TRANSLATION' };
+      await service.explainLine({ ...line(1), review: personal }, target.title);
+      expect(posts()).toHaveLength(1);
+      expect(posts()[0].body).not.toContain('PRIVATE_TRANSLATION');
+      await expect(reviews.requestReviews([personal], 1)).rejects.toThrow();
+      expect(posts()).toHaveLength(1);
+    });
+  });
+
   describe('keys', () => {
     it('deletes what an earlier install left, once', async () => {
       mockKeychain.items.set('ai-key-claude', KEY).set('ai-key-openai', KEY);

@@ -15,6 +15,7 @@ import { setLastBackupAt } from './deviceState';
 import { addPaidAnswersIn, allPaidAnswers } from './explanations';
 import { addLikedLinesIn, getLikedLines } from './likedLines';
 import { addSongClipsIn, allSongClips } from './songClips';
+import { allPortableTranslationDecisions } from './translationDecisions';
 import { rebuildFlashcardMemoryIn, replayFlashcardsIn } from './flashcards';
 import { MARK_MEMORIES_TO_REPLAY_SQL } from './memoryReplay';
 import { addListWordsToMyWordsIn } from './myWords';
@@ -96,7 +97,6 @@ export async function readUserData(db: Database): Promise<{ snapshot: BackupSnap
     listItems,
     settings,
     notes,
-    wordNotes,
     history,
     listWords,
     myWords,
@@ -106,6 +106,7 @@ export async function readUserData(db: Database): Promise<{ snapshot: BackupSnap
     dailyResults,
     lessonNotes,
     practiceLog,
+    translationDecisions,
   ] = await Promise.all([
     db.getAllAsync<{
       kanji_id: number;
@@ -164,11 +165,10 @@ export async function readUserData(db: Database): Promise<{ snapshot: BackupSnap
     ),
     // Each area's value and when it changed, in one statement.
     db.getAllAsync<{ key: string; value: string; updated_at: string | null }>('SELECT key, value, updated_at FROM settings ORDER BY key'),
-    db.getAllAsync<{ kanji_id: number; note: string; updated_at: string }>(
-      'SELECT kanji_id, note, updated_at FROM kanji_notes ORDER BY kanji_id',
-    ),
-    db.getAllAsync<{ word_id: number; note: string; updated_at: string }>(
-      'SELECT word_id, note, updated_at FROM word_notes ORDER BY word_id',
+    // Both note types share the same shape. Read them together to keep the sync round-trip budget.
+    db.getAllAsync<{ kind: number; id: number; note: string; updated_at: string }>(
+      `SELECT 0 AS kind, kanji_id AS id, note, updated_at FROM kanji_notes
+       UNION ALL SELECT 1, word_id, note, updated_at FROM word_notes ORDER BY kind, id`,
     ),
     db.getAllAsync<{ text: string; created_at: string; viewed_at: string }>(
       'SELECT text, created_at, viewed_at FROM breakdown_history ORDER BY viewed_at DESC, id DESC',
@@ -194,6 +194,7 @@ export async function readUserData(db: Database): Promise<{ snapshot: BackupSnap
     db.getAllAsync<PracticeLogRow & { id: number }>(
       `SELECT id, format, word_id, kanji_id, pattern_id, correct, answered_at FROM practice_log ${PRACTICE_LOG_ORDER}`,
     ),
+    allPortableTranslationDecisions(db),
   ]);
 
   // Each list's items in one pass over them (filtering them once per list was quadratic).
@@ -302,13 +303,13 @@ export async function readUserData(db: Database): Promise<{ snapshot: BackupSnap
         wordsAddedAt: words.map((item) => item.added_at),
       };
     }),
-    kanjiNotes: notes.map((r) => ({
-      literal: literalFromKanjiId(r.kanji_id),
+    kanjiNotes: notes.filter((r) => r.kind === 0).map((r) => ({
+      literal: literalFromKanjiId(r.id),
       note: r.note,
       updatedAt: r.updated_at,
     })),
-    wordNotes: wordNotes.map((r) => ({
-      wordId: r.word_id,
+    wordNotes: notes.filter((r) => r.kind === 1).map((r) => ({
+      wordId: r.id,
       note: r.note,
       updatedAt: r.updated_at,
     })),
@@ -335,6 +336,9 @@ export async function readUserData(db: Database): Promise<{ snapshot: BackupSnap
     dailyResults,
     lessonNotes,
     practiceLog: practiceLog.map(toPracticeLogEntry),
+    translationDecisions: translationDecisions.map((d) => ({ key: d.key, revision: d.revision, parentRevision: d.parent_revision,
+      kind: d.kind, text: d.text, basis: d.basis, dismissed: d.dismissed,
+      conflict: d.conflict === 1, alternative: d.alternative })),
     settings: withNamedLists(
       Object.fromEntries(
         settings.flatMap((row) => {
@@ -434,6 +438,18 @@ export async function importUserDataSnapshot(
     // A restore's memories are the backup's, not what this device's replay would give (the writing ones are not replayed
     // below): the next sync replays every one (services/db/memoryReplay.ts).
     const rows = snapshotRows(snapshot, refs);
+    if (rows.translation_decisions.length) {
+      // Only a matching revision can keep a device's historical source. Never export the source.
+      const prior = await txn.getAllAsync<{ key: string; revision: string; original: string }>(
+        'SELECT key, revision, original FROM translation_decisions WHERE original IS NOT NULL',
+      );
+      const sources = new Map(prior.map((r) => [r.key, r]));
+      const columns = TABLE_COLUMNS.translation_decisions;
+      for (const row of rows.translation_decisions) {
+        const saved = sources.get(String(row[columns.indexOf('key')]));
+        if (saved && saved.revision === row[columns.indexOf('revision')]) row[columns.indexOf('original')] = saved.original;
+      }
+    }
     result = {
       leitner: rows.writing_progress.length,
       srsCards: rows.srs_cards.length,
@@ -476,6 +492,7 @@ export async function importUserDataSnapshot(
       DELETE FROM daily_results;
       DELETE FROM lesson_notes;
       DELETE FROM practice_log;
+      ${snapshot.translationDecisions === undefined ? '' : 'DELETE FROM translation_decision_history; DELETE FROM translation_decisions;'}
       DELETE FROM settings WHERE key NOT IN (${DEVICE_LOCAL_SETTINGS.map((key) => `'${key}'`).join(', ')});
       ${fromSync ? '' : MARK_MEMORIES_TO_REPLAY_SQL}
     `);
@@ -516,6 +533,9 @@ export async function importUserDataSnapshot(
     await bulk('INSERT OR REPLACE', 'word_states');
     await bulk('INSERT OR REPLACE', 'settings');
     await bulk('INSERT OR REPLACE', 'sync_tombstones');
+    if (snapshot.translationDecisions !== undefined) {
+      await bulk('INSERT OR REPLACE', 'translation_decisions');
+    }
 
     // Words in the lists join My words, as words put in a list do: a backup from before that rule (or a device that
     // hasn't run the backfill yet) has them only in their lists. One the learner took out stays out (its tombstone).

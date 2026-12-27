@@ -2,11 +2,16 @@ import { lineTranslation, onSavedClock, songMatchLines, type MatchLine } from '@
 import { songsOfSavedLine } from '@/utils/savedLineReels';
 import type { SavedLine } from '@/utils/savedLines';
 
+import { getSongReviewData, type SongReviewData } from '../songReviewData';
 import { listSongs } from './songs';
 import { getSongTranslation, type SongTranslation } from './songTranslations';
 
 export interface SavedEnglish {
   english: string;
+  /** A learner display choice is never used for grammar or gloss evidence. */
+  choice?: 'accepted' | 'manual';
+  humanEnglish?: string | null;
+  occurrence?: { songId: number; i: number };
   /** "Translation: LyricsTranslate", with the page when it is known (docs/songs.md 14). */
   credit: string;
   url: string | null;
@@ -22,18 +27,42 @@ export async function savedLineEnglish(lines: readonly SavedLine[]): Promise<Map
   const wanted = lines.filter((l) => !l.translation.trim() && (l.sourceKind === 'youtube' || l.sourceKind === 'song'));
   if (wanted.length === 0) return found;
   const songs = await listSongs();
-  const read = new Map<number, { lines: MatchLine[]; translation: SongTranslation | null }>();
+  const read = new Map<number, { lines: MatchLine[]; translation: SongTranslation | null; choices?: SongReviewData[] }>();
   for (const line of wanted) {
-    for (const song of songsOfSavedLine(line, songs)) {
+    const candidates = songsOfSavedLine(line, songs);
+    for (const song of candidates) {
       let own = read.get(song.id);
       if (!own) {
-        own = { lines: onSavedClock(songMatchLines(song), song), translation: await getSongTranslation(song.id).catch(() => null) };
+        own = {
+          lines: onSavedClock(songMatchLines(song), song),
+          translation: await getSongTranslation(song.id).catch(() => null),
+
+        };
         read.set(song.id, own);
       }
       const english = lineTranslation(own.lines, own.translation, line.text, line.startMs);
+      const times = new Map(own.lines.map((l) => [l.i, l.tMs]));
+      const distance = (row: SongReviewData) => {
+        const at = times.get(row.i);
+        return at == null || line.startMs === null ? Infinity : Math.abs(at - line.startMs);
+      };
+      const choices = candidates.length === 1 && song.linesJson
+        ? (own.choices ??= await getSongReviewData(song.id).catch(() => [])) : [];
+      const matches = choices.filter((row) => row.text.normalize('NFC') === line.text.normalize('NFC'))
+        .sort((a, b) => distance(a) - distance(b));
+      const match = matches.length > 1 && distance(matches[0]) === distance(matches[1]) ? undefined : matches[0];
+      const decision = match?.decision;
+      const occurrence = match ? { songId: song.id, i: match.i } : undefined;
+      if (decision?.text && decision.kind !== 'reset') {
+        found.set(line.key, {
+          english: decision.text, humanEnglish: english?.text ?? null, choice: decision.kind, occurrence,
+          credit: decision.kind === 'manual' ? 'Your wording' : 'Accepted correction', url: null,
+        });
+        break;
+      }
       if (!english) continue;
       const by = english.by === 'Pasted' ? 'pasted' : english.by;
-      found.set(line.key, { english: english.text, credit: `Translation: ${by}`, url: own.translation?.url ?? null });
+      found.set(line.key, { english: english.text, occurrence, credit: `Translation: ${by}`, url: own.translation?.url ?? null });
       break;
     }
   }

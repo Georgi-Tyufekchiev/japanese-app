@@ -2,6 +2,8 @@ import { ChevronLeft, ChevronRight, Copy, Heart, type LucideIcon } from 'lucide-
 import { useMemo, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { TranslationReviewPanel } from '@/components/songs/TranslationReviewPanel';
+import type { TranslationEntry } from '@/services/songReviews';
 import { LineExplain } from '@/components/explain/LineExplain';
 import { RubyNote } from '@/components/RubyNote';
 import { Fonts, IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
@@ -24,6 +26,7 @@ export interface TranslationCredit {
 const FIXED_MAX_SCALE = 1.3;
 
 interface BreakdownSheetProps {
+  entry?: TranslationEntry;
   /** The card's line, as it is on the card. */
   pieces: readonly SongPiece[];
   text: string;
@@ -90,7 +93,7 @@ function Like({ liked, onPress }: { liked: boolean | null; onPress: () => void }
  * with it, then each phrase with its English and a label for each particle and ending. What a word means is a tap on the
  * line away, so it is not here.
  */
-export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion, explainEnglish, songName, liked, onLike, onExplained, nav, overlay }: BreakdownSheetProps) {
+export function BreakdownSheet({ entry, pieces, text, translation, glossFrom, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion, explainEnglish, songName, liked, onLike, onExplained, nav, overlay }: BreakdownSheetProps) {
   const blocks = useMemo(() => lineBreakdown(pieces, glossFrom), [pieces, glossFrom]);
   const url = credit?.url;
   const read = useMemo(() => rubyLine(text, segmentsOf(pieces)), [text, pieces]);
@@ -116,9 +119,10 @@ export function BreakdownSheet({ pieces, text, translation, glossFrom, machine, 
         </Text>
       ) : null}
       {/* Each line from its own top, with nothing of the last one open. */}
-      <ScrollView key={`${songName}\n${text}`} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Spacing.md + bottomInset }}>
+      <ScrollView keyboardShouldPersistTaps="handled" key={`${songName}\n${text}`} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: Spacing.md + bottomInset }}>
+        {entry ? <TranslationReviewPanel dark key={entry.key} entry={entry} /> : null}
         <LineExplain
-          line={{ text, english: explainEnglish }}
+          line={{ text, english: explainEnglish, review: entry?.target && !entry.review && !entry.decision?.conflict && entry.decision?.dismissed !== entry.target.basis ? entry.target : undefined }}
           title={songName}
           blocks={blocks}
           colors={R}

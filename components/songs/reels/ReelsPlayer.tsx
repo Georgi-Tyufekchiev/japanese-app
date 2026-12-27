@@ -41,6 +41,7 @@ import { songArt } from '@/utils/songStarter';
 import { offsetAt, videoAt, type SongOffset, type TimingScope } from '@/utils/songTiming';
 import { isSpeaking, speakAutomatically, speakJapanese, speakableReading, stopSpeaking } from '@/utils/speech';
 
+import { useSongReviewEntries } from '../useSongReviewEntries';
 import { BreakdownSheet } from './BreakdownSheet';
 import { BlurredPicture } from './CardBackdrop';
 import { FancamLayer } from './FancamLayer';
@@ -550,6 +551,10 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
 
   const current = cards[index];
   const currentSong = current ? feed.songBySlug.get(current.slug) : undefined;
+  const reviewAt = useSongReviewEntries(currentSong?.songId, current && english.get(current.slug));
+  const reviewFor = (card: FeedCard) => card.type === 'line' && card.slug === current?.slug
+    ? reviewAt(card.line.i, card.line.text) : undefined;
+  const entry = current && reviewFor(current);
   const currentOpen = !!current && (current.type === 'line' || (!!ui.get(current)?.open && answering !== current));
   const currentNew = current && currentOpen ? newWordIds(current.line, knowledge) : [];
   const currentSaved = current ? savedAll.get(current) : undefined;
@@ -560,7 +565,9 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
   const like = useLineLike(likeTarget, showToast);
   const keepLine = useLineKeep(likeTarget, showToast);
   /** What a card may show of its line in English: nothing on a question not answered yet, and no ✦ on a quiz or Remember card. */
-  const englishOf = (card: FeedCard): CardEnglish | null => {
+  const englishOf = (card: FeedCard): CardEnglish | { text: string; by: 'manual' | 'accepted' } | null => {
+    const choice = reviewFor(card)?.decision;
+    if (choice?.text && choice.kind !== 'reset') return { text: choice.text, by: choice.kind };
     const found = cardEnglish(card.line, english.get(card.slug), boot.hints.get(card.slug));
     return card.type === 'line' || (!!ui.get(card)?.open && found?.by === 'human') ? found : null;
   };
@@ -602,7 +609,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
     /** No clip that surely holds the line: the still stays, and the line is read aloud. */
     const quiet = !song.videoId || failed.includes(song.videoId) || (!!reel && timing.shown(reel).unsure);
     const found = englishOf(item);
-    const machine = !!found && found.by !== 'human';
+    const machine = !!found && found.by !== 'human' && found.by !== 'manual';
     const translated = showEn && opened ? (found?.text ?? null) : null;
     return (
       <ReelCard
@@ -728,7 +735,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         onScroll={onScroll}
         scrollEventThrottle={1}
         data={cards}
-        extraData={{ index, footage, clipShown, clipsFailed, filesFailed, knowledge, furigana, answering, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, english, insets, picked, panelHeight, cue: cues.shown }}
+        extraData={{ index, entry, footage, clipShown, clipsFailed, filesFailed, knowledge, furigana, answering, showEn, revealed, userPaused, reduced, box, fontSize, failed, ui, english, insets, picked, panelHeight, cue: cues.shown }}
         keyExtractor={(_, i) => String(i)}
         renderItem={renderItem}
         pagingEnabled
@@ -751,7 +758,7 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
         onBreakdown={() => actions.current?.breakdown()}
         liked={like.liked}
         onLike={like.toggle}
-        hasTranslation={english.size > 0 || boot.hints.size > 0}
+        hasTranslation={!!currentEnglish || english.size > 0 || boot.hints.size > 0}
         translation={showEn}
         translationHere={currentEnglish !== null}
         onTranslation={() => {
@@ -858,12 +865,13 @@ export function ReelsPlayer({ boot, focused, onBack, onOpenPattern }: PlayerProp
 
       {sheet === 'breakdown' && current ? (
         <BreakdownSheet
+          entry={entry}
           pieces={current.line.pieces}
           text={current.line.text}
           translation={currentEnglish?.text ?? null}
           glossFrom={storedEnglishOf(current)}
-          machine={!!currentEnglish && currentEnglish.by !== 'human'}
-          credit={currentEnglish?.by === 'pc' ? PC_CREDIT : (credits.get(current.slug) ?? null)}
+          machine={!!currentEnglish && currentEnglish.by !== 'human' && currentEnglish.by !== 'manual'}
+          credit={currentEnglish?.by === 'manual' || currentEnglish?.by === 'accepted' ? null : currentEnglish?.by === 'pc' ? PC_CREDIT : (credits.get(current.slug) ?? null)}
           onGrammar={setGrammarId}
           onCopy={(text) => void copyText(text, showToast)}
           onClose={() => setSheet(null)}

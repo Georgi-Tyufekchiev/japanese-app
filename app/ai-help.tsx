@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Linking, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
 import { InfoButton } from '@/components/InfoButton';
@@ -14,6 +14,7 @@ import { Section } from '@/components/Section';
 import { TextField } from '@/components/TextField';
 import { IconSize, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
+import { getReviewConsent, setReviewConsent } from '@/services/translationReview';
 import { getExplainStyle } from '@/services/db/explainStyle';
 import { LIMIT_CHOICES, loadExplain, removeAiKey, saveAiKey, setAiSettings, useExplain } from '@/services/explain';
 import { DEFAULT_STYLE, type ProviderId } from '@/utils/explain';
@@ -46,6 +47,15 @@ export default function AiHelpScreen() {
   const [loaded, setLoaded] = useState(false);
   // Kept while the sheet slides away, so its title and content stay.
   const [sheet, setSheet] = useState<{ service: Service; open: boolean } | null>(null);
+  const [reviewConsent, setConsent] = useState<boolean | null>(null);
+  const [savingConsent, setSavingConsent] = useState(false);
+  useEffect(() => {
+    void getReviewConsent().then(setConsent).catch(() => setConsent(false));
+  }, []);
+  const changeConsent = (allowed: boolean) => {
+    setSavingConsent(true);
+    save(setReviewConsent(allowed).then(() => setConsent(allowed)).finally(() => setSavingConsent(false)));
+  };
   const [limitOpen, setLimitOpen] = useState(false);
   const [choice, setChoice] = useState<{ use: AiUse; open: boolean }>({ use: 'line', open: false });
   const [style, setStyle] = useState<string | null>(null);
@@ -126,6 +136,17 @@ export default function AiHelpScreen() {
           <ListRow title="This month" value={`${usdUp(usage.monthUsd)} of ${money(settings.monthlyLimitUsd)}`} />
           <ListRow title="Requests today" value={today} last />
         </View>
+      </Section>
+
+      <Section title="Translation review">
+        <ListRow
+          title="Include private wording"
+          accessory={<Switch accessibilityLabel="Include private wording" value={reviewConsent === true} disabled={reviewConsent === null || savingConsent} onValueChange={changeConsent} />}
+          last
+        />
+        <Text style={[styles.note, { color: colors.textSecondary }]}>
+          When you ask for explanations or reviews, allow your AI service to see your edits and PC or Apple translations alongside the lyrics. Leave this off to compare only human translations. Suggestions never replace your wording automatically.
+        </Text>
       </Section>
 
       <Section title="Offline">

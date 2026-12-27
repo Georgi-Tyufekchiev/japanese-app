@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { TranslationReviewPanel } from '@/components/songs/TranslationReviewPanel';
 import { InfoButton } from '@/components/InfoButton';
 import { ListRow } from '@/components/ListRow';
 import { Fonts, PRESSED_OPACITY, Radius, Spacing, TextStyles, Type } from '@/constants/theme';
@@ -26,6 +27,8 @@ import {
 import { canLink, useLinkStore } from '@/services/link';
 import { pickHintFile } from '@/services/songHintFile';
 import { getSyncSettings } from '@/services/sync';
+import { getSongReviewEntries, refreshReviews, reviewPreview, useReviewVersion, type TranslationEntry } from '@/services/songReviews';
+import { estimateReviews, getReviewConsent, requestReviews } from '@/services/translationReview';
 import { askPc, cancelAsk, loadSongRequests, useSongRequests, type SongRequestView } from '@/services/songRequests';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { LINK_PORT } from '@/utils/link';
@@ -60,7 +63,12 @@ export function translationErrorMessage(status: Exclude<TranslationResult['statu
   }
 }
 
-const SOURCE_NAME = { lyricstranslate: 'LyricsTranslate', ccl: 'Color Coded Lyrics', paste: 'Pasted', machine: 'Apple' } as const;
+const SOURCE_NAME = {
+  lyricstranslate: 'LyricsTranslate',
+  ccl: 'Color Coded Lyrics',
+  paste: 'Pasted',
+  machine: 'Apple',
+} as const;
 
 /** "LyricsTranslate · 46 / 56 lines" ("Apple · 46 / 56 lines" for a machine translation, which the sheet marks ✦). */
 export function translationSummary(t: Pick<SongTranslation, 'source' | 'matched' | 'total'>): string {
@@ -149,7 +157,7 @@ function PcSummary({ count }: { count: number }) {
   );
 }
 
-type Pane = 'main' | 'versions' | 'paste' | 'link' | 'pc';
+type Pane = 'main' | 'versions' | 'paste' | 'link' | 'pc' | 'review';
 type Busy = 'find' | 'versions' | 'pick' | 'save' | 'pc' | null;
 
 interface PanelProps {
@@ -164,11 +172,15 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
   const [current, setCurrent] = useState<SongTranslation | null | undefined>(undefined);
   const [hints, setHints] = useState<SongHints | null>(null);
   /** A PC file that fits the song, shown before it is added. */
-  const [pcFile, setPcFile] = useState<{ file: HintFile; lines: number } | null>(null);
+  const [pcFile, setPcFile] = useState<{
+    file: HintFile;
+    lines: number;
+  } | null>(null);
   /** Whether the song has lyrics the PC could translate. */
   const [askable, setAskable] = useState(false);
   const request = useSongRequests((s) => s.songs.get(songId));
   const version = useSongRequests((s) => s.version);
+  const reviewVersion = useReviewVersion();
   const seen = useRef(version);
   const [view, setView] = useState<Pane>('main');
   const [busy, setBusy] = useState<Busy>(null);
@@ -178,12 +190,21 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
   const [link, setLink] = useState('');
   // Apple's on-device translation: offered when the phone has it (or could have it) and no translation exists yet.
   const [machine, setMachine] = useState<MachineAvailability>('unsupported');
+  const [reviewEntries, setReviewEntries] = useState<TranslationEntry[]>([]);
+  const [privateReviews, setPrivateReviews] = useState(false);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState('');
+  const [reviewProgress, setReviewProgress] = useState(0);
+  const [disagreementsOnly, setDisagreementsOnly] = useState(false);
   const alive = useRef(true);
+  const cancelReviewRef = useRef(false);
 
   useEffect(() => {
     alive.current = true;
+    cancelReviewRef.current = false;
     return () => {
       alive.current = false;
+      cancelReviewRef.current = true;
     };
   }, []);
 
@@ -201,12 +222,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
 
   /** The stored translation and the PC's English, read together: "No translation" never flashes beside the latter. */
   const read = useCallback(
-    () =>
-      Promise.all([
-        getSongTranslation(songId, { includeStale: true }).catch(() => null),
-        getSongHints(songId).catch(() => null),
-        canAskSong(songId).catch(() => false),
-      ]),
+    () => Promise.all([getSongTranslation(songId, { includeStale: true }).catch(() => null), getSongHints(songId).catch(() => null), canAskSong(songId).catch(() => false)]),
     [songId],
   );
   const reload = useCallback(async () => {
@@ -229,6 +245,14 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
     };
     // `version`: the PC's English came in while the sheet was open.
   }, [read, version]);
+  useEffect(() => {
+    if (view !== 'review') return;
+    let active = true;
+    void getSongReviewEntries(songId)
+      .then((rows) => { if (active) setReviewEntries(rows); })
+      .catch(() => { if (active) setReviewMessage('Could not reload translations.'); });
+    return () => { active = false; };
+  }, [reviewVersion, songId, view]);
   useEffect(() => {
     if (version === seen.current) return;
     seen.current = version;
@@ -343,6 +367,120 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         setMessage(error instanceof HintFileError ? HINT_PROBLEM[error.code] : 'Could not read the file');
       });
   };
+
+  const openReviews = async () => {
+    setReviewMessage('');
+    try {
+      setPrivateReviews(await getReviewConsent());
+      setView('review');
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Could not load song lines');
+    }
+  };
+  const preview = reviewPreview(reviewEntries, privateReviews);
+  const startReviewBatch = async () => {
+    const { targets } = preview;
+    if (!targets.length || reviewBusy) return;
+    try {
+      const estimate = await estimateReviews(targets);
+      const go = async () => {
+        setReviewBusy(true);
+        setReviewProgress(0);
+        setReviewMessage('');
+        try {
+          await requestReviews(targets, estimate.usd, {
+            cancelled: () => cancelReviewRef.current || !alive.current,
+            onProgress: () => setReviewProgress((n) => n + 1),
+          });
+          setReviewMessage(cancelReviewRef.current ? 'Paused. Completed reviews are saved and ready to reuse.' : 'Review complete');
+        } catch (e) {
+          setReviewMessage(e instanceof Error ? e.message : 'Review stopped');
+        } finally {
+          refreshReviews();
+          setReviewBusy(false);
+          cancelReviewRef.current = false;
+        }
+      };
+      const consent = await getReviewConsent();
+      if (!consent && targets.some((t) => t.source !== 'human')) {
+        setReviewMessage('Enable translation review consent in AI settings before sending private or machine English.');
+        return;
+      }
+      Alert.alert(
+        'Review song translations?',
+        `${reviewEntries.length} occurrences · ${targets.length} distinct review targets\n${estimate.requests} requests · maximum $${(Math.ceil(estimate.usd * 100) / 100).toFixed(2)}\n\nLyrics, context, English and available explanations are sent to the configured AI provider.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Review',
+            onPress: () => {
+              void go();
+            },
+          },
+        ],
+      );
+    } catch (e) {
+      setReviewMessage(e instanceof Error ? e.message : 'Could not estimate review');
+    }
+  };
+
+  if (view === 'review') {
+    const counted: Record<'accurate' | 'awkward' | 'incorrect' | 'ambiguous', number> = { accurate: 0, awkward: 0, incorrect: 0, ambiguous: 0 };
+    for (const e of reviewEntries) if (e.review) counted[e.review.verdict] += 1;
+    const visibleEntries = disagreementsOnly ? reviewEntries.filter((e) => e.review && e.review.verdict !== 'accurate' && e.decision?.dismissed !== e.target?.basis) : reviewEntries;
+    return (
+      <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={styles.body}>
+        <FilledButton label="Back to translation" variant="outline" size="small" disabled={reviewBusy} onPress={() => setView('main')} />
+        <Text style={[styles.current, { color: colors.text }]}>Review translations</Text>
+        <Text style={[styles.credit, { color: colors.textSecondary }]}>
+          {reviewEntries.length} occurrences · {preview.targets.length} new reviews · {preview.cached} cached
+        </Text>
+        <Text style={[styles.credit, { color: colors.textSecondary }]}>
+          {preview.protectedCount} kept or edited · {preview.missing} without English
+          {preview.skipped ? ` · ${preview.skipped} private lines skipped (AI help)` : ''}
+        </Text>
+        <Text style={[styles.credit, { color: colors.textSecondary }]}>
+          Accurate {counted.accurate} · Awkward {counted.awkward} · Incorrect {counted.incorrect} · Ambiguous {counted.ambiguous}
+        </Text>
+        <FilledButton label={disagreementsOnly ? 'Show all lines' : 'Show disagreements'} variant="outline" onPress={() => setDisagreementsOnly((v) => !v)} />
+        <FilledButton
+          label={reviewBusy ? `Reviewing ${reviewProgress}…` : 'Review eligible translations'}
+          disabled={reviewBusy || preview.targets.length === 0}
+          onPress={() => void startReviewBatch()}
+        />
+        {reviewBusy ? (
+          <FilledButton
+            label="Pause after current request"
+            variant="outline"
+            onPress={() => {
+              cancelReviewRef.current = true;
+            }}
+          />
+        ) : null}
+        {reviewMessage ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.note, { color: colors.textSecondary }]}>
+            {reviewMessage}
+          </Text>
+        ) : null}
+        {visibleEntries.map((entry) => (
+          <View key={entry.key} style={{ gap: Spacing.xs }}>
+            <Text style={[styles.credit, { color: colors.textSecondary }]}>
+              {entry.title} · {Math.floor(entry.startMs / 1000)}s
+              {entry.target && (preview.repeats.get(entry.target.fingerprint) ?? 0) > 1
+                ? ` · ${(preview.repeats.get(entry.target.fingerprint) ?? 0)} occurrences share review`
+                : ''}
+            </Text>
+            <Text selectable style={[styles.current, { color: colors.text }]}>
+              {entry.text}
+              {entry.english ? `\n${entry.english}` : ''}
+            </Text>
+            <TranslationReviewPanel entry={entry} />
+          </View>
+        ))}
+        <FilledButton label="Back" variant="outline" disabled={reviewBusy} onPress={() => setView('main')} />
+      </ScrollView>
+    );
+  }
 
   const addPcFile = () => {
     if (busy || !pcFile) return;
@@ -461,9 +599,16 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
           ...options.lyricstranslate.map((o, n) => ({
             key: `lt${n}`,
             label: o.label || (n === 0 ? 'English' : `English #${n + 1}`),
-            choice: { source: 'lyricstranslate', ref: o.ref } as TranslationChoice,
+            choice: {
+              source: 'lyricstranslate',
+              ref: o.ref,
+            } as TranslationChoice,
           })),
-          ...options.ccl.map((o) => ({ key: `ccl${o.ref}`, label: `Color Coded Lyrics: ${o.label}`, choice: { source: 'ccl', ref: o.ref } as TranslationChoice })),
+          ...options.ccl.map((o) => ({
+            key: `ccl${o.ref}`,
+            label: `Color Coded Lyrics: ${o.label}`,
+            choice: { source: 'ccl', ref: o.ref } as TranslationChoice,
+          })),
         ]
       : [];
     return (
@@ -473,14 +618,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         {rows.length > 0 ? (
           <View>
             {rows.map((row, n) => (
-              <ListRow
-                key={row.key}
-                title={row.label}
-                onPress={() => pick(row.choice)}
-                disabled={busy !== null}
-                chevron={false}
-                last={n === rows.length - 1}
-              />
+              <ListRow key={row.key} title={row.label} onPress={() => pick(row.choice)} disabled={busy !== null} chevron={false} last={n === rows.length - 1} />
             ))}
           </View>
         ) : null}
@@ -500,7 +638,14 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
           multiline
           placeholder="The page, Japanese and English"
           placeholderTextColor={colors.textSecondary}
-          style={[styles.input, { color: colors.text, backgroundColor: colors.background, borderColor: colors.textSecondary }]}
+          style={[
+            styles.input,
+            {
+              color: colors.text,
+              backgroundColor: colors.background,
+              borderColor: colors.textSecondary,
+            },
+          ]}
           autoCapitalize="none"
           autoCorrect={false}
           accessibilityLabel="Translation text"
@@ -523,7 +668,14 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
           onChangeText={setLink}
           placeholder="https://…"
           placeholderTextColor={colors.textSecondary}
-          style={[styles.field, { color: colors.text, backgroundColor: colors.background, borderColor: colors.textSecondary }]}
+          style={[
+            styles.field,
+            {
+              color: colors.text,
+              backgroundColor: colors.background,
+              borderColor: colors.textSecondary,
+            },
+          ]}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
@@ -578,18 +730,26 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         <Pressable
           onPress={current.url ? open : undefined}
           accessibilityRole={current.url ? 'link' : 'text'}
-          style={({ pressed }) => ({ opacity: pressed && current.url ? PRESSED_OPACITY : 1 })}
+          style={({ pressed }) => ({
+            opacity: pressed && current.url ? PRESSED_OPACITY : 1,
+          })}
         >
           {current.source === 'machine' ? (
             <Text style={[styles.current, { color: colors.text }]}>
               Machine translation <Text style={{ color: colors.amberText }}>✦</Text>
             </Text>
           ) : null}
-          <Text style={[styles.current, { color: colors.text }]}>
-            {current.stale ? `${SOURCE_NAME[current.source]} · out of date` : translationSummary(current)}
-          </Text>
+          <Text style={[styles.current, { color: colors.text }]}>{current.stale ? `${SOURCE_NAME[current.source]} · out of date` : translationSummary(current)}</Text>
           {translator || page ? (
-            <Text style={[styles.credit, { color: current.url ? colors.indigoText : colors.textSecondary }]} numberOfLines={2}>
+            <Text
+              style={[
+                styles.credit,
+                {
+                  color: current.url ? colors.indigoText : colors.textSecondary,
+                },
+              ]}
+              numberOfLines={2}
+            >
               {translator ? `by ${translator}` : page}
             </Text>
           ) : null}
@@ -605,6 +765,7 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         </View>
       ) : null}
       {note}
+      <FilledButton label="Review translations" variant="outline" disabled={busy !== null} onPress={() => void openReviews()} />
       <FilledButton label="Find" disabled={busy !== null} onPress={find} />
       <FilledButton label="Other versions" variant="outline" disabled={busy !== null} onPress={showVersions} />
       {!current && current !== undefined && machine !== 'unsupported' ? (

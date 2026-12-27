@@ -385,6 +385,20 @@ export const USER_MIGRATIONS: readonly string[] = [
   CREATE INDEX idx_practice_log_word ON practice_log (word_id, answered_at);
   CREATE INDEX idx_practice_log_pattern ON practice_log (pattern_id, answered_at);
   `,
+  // 25 -> 26: portable learner choices for song translations; history is deliberately local-only.
+  `
+  CREATE TABLE translation_decisions (
+    key TEXT PRIMARY KEY, revision TEXT NOT NULL, parent_revision TEXT,
+    kind TEXT NOT NULL CHECK (kind IN ('manual','accepted','reset')),
+    text TEXT, basis TEXT NOT NULL, dismissed TEXT, original TEXT,
+    conflict INTEGER NOT NULL DEFAULT 0, alternative TEXT
+  );
+  CREATE TABLE translation_decision_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, revision TEXT NOT NULL,
+    decision TEXT NOT NULL, created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_translation_decision_history_key ON translation_decision_history(key, id);
+  `,
 ];
 
 export const USER_SCHEMA_VERSION = USER_MIGRATIONS.length;

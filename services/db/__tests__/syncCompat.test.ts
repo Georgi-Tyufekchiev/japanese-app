@@ -24,7 +24,7 @@ describe('checkCompat', () => {
   });
 
   it('refuses a reader built before the practice log (backup 15, schema 21), both ways (docs/practice.md 5)', () => {
-    expect(mine).toMatchObject({ backup: 18, schema: 25 });
+    expect(mine).toMatchObject({ backup: 19, schema: 26 });
     const olderReader = { ...mine, backup: 15, schema: 21 };
     expect(checkCompat(mine, olderReader, names)).toEqual({
       ok: false,
@@ -41,6 +41,11 @@ describe('checkCompat', () => {
       ok: false,
       message: "Update Onigi Reader: the two can't read each other's data yet.",
     });
+  });
+
+  it('refuses a peer that cannot preserve learner translation decisions (backup 18, schema 25)', () => {
+    expect(mine).toMatchObject({ backup: 19, schema: 26 });
+    expect(checkCompat(mine, { ...mine, backup: 18, schema: 25 }, names)).toMatchObject({ ok: false });
   });
 
   it('refuses a reader built before grammar drill answers (backup 16, schema 23, docs/grammar-drill.md), both ways', () => {

@@ -17,7 +17,7 @@ import { upgradeTombstoneKey } from './tombstones';
  * `srsItems` instead of `srsCards`, and no settings; v1-v3 had no kanji notes; v1-v4 had no word notes; v1-v5 had no breakdown history; v1-v6 lists had no words; v1-v7 had no FSRS memory for cards and kanji (rebuilt from the review log after restoring); v1-v8 had no My words or known words; v1-v9 had no sync data (deletions, when settings and list items changed). v1-v11 had no English -> Japanese cards (card kind `wordprod`, review mode `produce`, KanjiApp 2.8.0); an older app can't read v12. v1-v12 saved lines had no `translationBy` (who wrote the English: null = the video's track, `ai:<model>` = the local AI, KanjiApp 2.10.0); an older app would show the AI's English as a human one, so it can't read v13. v1-v13 had no daily game results (`dailyResults`, KanjiApp 2.12.0); an older app would drop them on a restore or a sync, so it can't read v14. v1-v14 had no lesson notes (`lessonNotes`, KanjiApp 2.15.0: a course lesson's words and lines from the learner's own notes, merged in from a partial backup holding only them); an older app would drop them, so it can't read v15. v1-v15 had no practice log (`practiceLog`, docs/practice.md 5: Practice's answers in Readings, Listening, Fill the gap and Compounds, which count for the streak and the journey); an older app would drop the rows, so it can't read v16. v1-v16 had no grammar drill answers (practice log rows of format `grammar` with a `patternId`, docs/grammar-drill.md; other rows carry no `patternId`); an older app would refuse or drop them, so it can't read v17. v1-v17 had no words answered in songs (practice log rows of format `song`, docs/songs.md 13.7); an older app would refuse them, so it can't read v18. A kanji's `manualMemory` (KanjiApp 2.5.0) is optional and needs no new version: an app that doesn't know it ignores it, and a file without it replays from the first review. So is a list's `namedAt` (user.db migration 23: when it got its name, by a rename; a file without it uses `createdAt`), and tombstone keys joined by NUL in older files are read with today's separator (services/db/tombstones.ts). So are `explanations`, `followUps`, `likedLines` (25 Dec 2026), `songClips` and `hiddenClips` (26 Dec 2026): an app that doesn't know them leaves its own alone, and a new version would only have stopped the sync with Onigi Reader until both were updated.
  */
 export const BACKUP_FORMAT = 'kanjiapp-backup';
-export const BACKUP_VERSION = 18;
+export const BACKUP_VERSION = 19;
 
 const incompleteRestoreSnapshots = new WeakSet<object>();
 
@@ -138,6 +138,14 @@ export interface BackupSnapshot {
   /** The videos put on songs for Reels (never the video files) and the app's own clips turned off, kept and added back the same way. */
   songClips?: SongClip[];
   hiddenClips?: string[];
+  /** Learner-owned song wording choices. Local source snapshots and undo history are intentionally excluded. */
+  translationDecisions?: BackupTranslationDecision[];
+}
+
+export interface BackupTranslationDecision {
+  key: string; revision: string; parentRevision: string | null;
+  kind: 'manual' | 'accepted' | 'reset'; text: string | null; basis: string; dismissed: string | null;
+  conflict: boolean; alternative: string | null;
 }
 
 type JsonObject = Record<string, unknown>;
@@ -209,7 +217,7 @@ export function parseBackupSnapshot(jsonString: string): BackupSnapshot {
 export function parseBackupData(parsed: unknown): BackupSnapshot {
   const root = requireObject(parsed, 'backup');
   if (root.format !== BACKUP_FORMAT) throw new Error('This file is not a KanjiApp backup.');
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, BACKUP_VERSION].includes(Number(root.version)) || typeof root.version !== 'number') {
     throw new Error(`Unsupported backup version ${String(root.version)} (expected 1-${BACKUP_VERSION}).`);
   }
   const exportedAt = requireString(root, 'exportedAt', 'backup');
@@ -455,6 +463,7 @@ export function parseBackupData(parsed: unknown): BackupSnapshot {
     ...(root.likedLines === undefined ? {} : { likedLines: requireArray(root, 'likedLines').flatMap(parseLikedLine) }),
     ...(root.songClips === undefined ? {} : { songClips: requireArray(root, 'songClips').flatMap(parseSongClip) }),
     ...(root.hiddenClips === undefined ? {} : { hiddenClips: requireArray(root, 'hiddenClips').filter(isYouTubeId) }),
+    ...(root.translationDecisions === undefined ? {} : { translationDecisions: parseTranslationDecisions(requireArray(root, 'translationDecisions')) }),
   };
   const version = Number(root.version);
   const required: [number, string][] = [
@@ -462,7 +471,7 @@ export function parseBackupData(parsed: unknown): BackupSnapshot {
     [2, 'reviewLog'], [4, 'kanjiNotes'], [5, 'wordNotes'],
     [6, 'breakdownHistory'], [9, 'myWords'], [9, 'wordStates'], [10, 'tombstones'],
     [11, 'minedSentences'],
-    [14, 'dailyResults'], [15, 'lessonNotes'], [16, 'practiceLog'],
+    [14, 'dailyResults'], [15, 'lessonNotes'], [16, 'practiceLog'], [19, 'translationDecisions'],
   ];
   if ((version < 3 ? !Array.isArray(root.srsItems) : !Array.isArray(root.srsCards)) ||
       (version >= 3 && !isObject(root.settings)) ||
@@ -522,6 +531,28 @@ function parseLikedLine(value: unknown): LikedLine[] {
       likedAt: normalizeTimestamp(likedAt),
     },
   ];
+}
+
+function parseTranslationDecisions(values: unknown[]): BackupTranslationDecision[] {
+  const parsed = values.map((value, i) => parseTranslationDecision(value, `translationDecisions[${i}]`));
+  if (new Set(parsed.map(d => d.key)).size !== parsed.length) throw new Error('Invalid backup: translationDecisions has duplicate keys.');
+  return parsed;
+}
+
+function parseTranslationDecision(value: unknown, context: string): BackupTranslationDecision {
+  if (!isObject(value)) throw new Error(`Invalid backup: ${context} must be an object.`);
+  const { key, revision, parentRevision, kind, text, basis, dismissed, conflict, alternative } = value;
+  if (typeof key !== 'string' || !key || typeof revision !== 'string' || !revision || typeof basis !== 'string' ||
+      (kind !== 'manual' && kind !== 'accepted' && kind !== 'reset') ||
+      !(text === null || typeof text === 'string') || !(dismissed === null || typeof dismissed === 'string') ||
+      !(parentRevision === null || typeof parentRevision === 'string') || !(alternative === null || typeof alternative === 'string') ||
+      (conflict !== undefined && typeof conflict !== 'boolean') ||
+      (kind === 'reset' ? text !== null : typeof text !== 'string' || !text.trim())) {
+    throw new Error(`Invalid backup: ${context} has invalid fields.`);
+  }
+  return { key, revision, parentRevision, kind, text, basis, dismissed,
+      conflict: conflict === true,
+    alternative: typeof alternative === 'string' ? alternative : null };
 }
 
 const pixels = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.round(value) : null);
@@ -665,6 +696,7 @@ export function snapshotHasLearnerData(s: BackupSnapshot): boolean {
   return [
     s.leitner, s.srsCards, s.reviewLog, s.customSentences, s.customLists, s.kanjiNotes, s.wordNotes,
     s.breakdownHistory, s.myWords, s.wordStates, s.minedSentences, s.dailyResults, s.practiceLog,
+    s.translationDecisions ?? [],
   ].some((part) => part.length > 0);
 }
 

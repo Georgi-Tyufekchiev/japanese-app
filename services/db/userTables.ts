@@ -40,6 +40,7 @@ export const TABLE_COLUMNS = {
   word_states: ['word_id', 'state', 'updated_at'],
   settings: ['key', 'value', 'updated_at'],
   sync_tombstones: ['entity', 'key', 'deleted_at'],
+  translation_decisions: ['key', 'revision', 'parent_revision', 'kind', 'text', 'basis', 'dismissed', 'original', 'conflict', 'alternative'],
 } as const;
 
 export type UserTable = keyof typeof TABLE_COLUMNS;
@@ -241,5 +242,6 @@ export function snapshotRows(snapshot: BackupSnapshot, refs: RefResolver): Table
       .filter(([key]) => !DEVICE_LOCAL_SETTINGS.includes(key))
       .map(([key, value]) => [key, JSON.stringify(value), snapshot.settingsUpdatedAt[key] ?? null]),
     sync_tombstones: snapshot.tombstones.map((t) => [t.entity, t.key, t.deletedAt]),
+    translation_decisions: (snapshot.translationDecisions ?? []).map((d) => [d.key, d.revision, d.parentRevision, d.kind, d.text, d.basis, d.dismissed, null, d.conflict ? 1 : 0, d.alternative]),
   };
 }

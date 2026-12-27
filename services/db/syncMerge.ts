@@ -285,6 +285,43 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     x.answeredAt !== y.answeredAt ? compare(x.answeredAt, y.answeredAt) : compare(practiceKey(x), practiceKey(y)),
   );
 
+  // Portable learner decisions: descendants always beat their ancestors (including a reset). Concurrent heads
+  // use a stable explicit-choice priority then revision id, and retain the losing head as a recoverable alternative.
+  const decisions = new Map<string, NonNullable<BackupSnapshot['translationDecisions']>[number]>();
+  const ancestors = (ancestor: string, revision: string) => {
+    const id = ancestor.split('>').pop();
+    return !!id && revision.split('>').slice(0, -1).includes(id);
+  };
+  const alternatives = (value: string | null): Record<string, unknown>[] => {
+    if (!value) return [];
+    try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed.filter(x => x && typeof x === 'object' && typeof x.revision === 'string') : parsed && typeof parsed === 'object' && typeof parsed.revision === 'string' ? [parsed] : []; }
+    catch { return []; }
+  };
+  for (const item of [...(local.translationDecisions ?? []), ...(remote.translationDecisions ?? [])]) {
+    const seen = decisions.get(item.key);
+    if (!seen) { decisions.set(item.key, item); continue; }
+    if (seen.revision === item.revision) {
+      const mergedAlternatives = [...alternatives(seen.alternative), ...alternatives(item.alternative)];
+      const unique = new Map(mergedAlternatives.filter(x => typeof x.revision === 'string').map(x => [String(x.revision), x]));
+      const retained = [...unique.values()].sort((a, b) => String(a.revision).localeCompare(String(b.revision))).slice(-8);
+      decisions.set(item.key, { ...seen, conflict: seen.conflict || item.conflict, alternative: retained.length ? JSON.stringify(retained) : null });
+      continue;
+    }
+    if (item.parentRevision === seen.revision || ancestors(seen.revision, item.revision)) { decisions.set(item.key, item); continue; }
+    if (seen.parentRevision === item.revision || ancestors(item.revision, seen.revision)) continue;
+    const rank = (kind: string) => kind === 'manual' || kind === 'reset' ? 3 : 2;
+    const winner = rank(item.kind) > rank(seen.kind) || (rank(item.kind) === rank(seen.kind) && item.revision > seen.revision) ? item : seen;
+    const loser = winner === item ? seen : item;
+    const candidates = [
+      { key: loser.key, revision: loser.revision, parentRevision: loser.parentRevision, kind: loser.kind, text: loser.text, basis: loser.basis, dismissed: loser.dismissed },
+      ...alternatives(seen.alternative), ...alternatives(item.alternative),
+    ];
+    const compact = new Map<string, Record<string, unknown>>();
+    for (const candidate of candidates) if (typeof candidate.revision === 'string' && candidate.revision !== winner.revision) compact.set(candidate.revision, candidate);
+    const retained = [...compact.values()].sort((a, b) => String(a.revision).localeCompare(String(b.revision))).slice(-8);
+    decisions.set(item.key, { ...winner, conflict: true, alternative: retained.length ? JSON.stringify(retained) : null });
+  }
+
   // Settings area by area: the newer, except those that belong to this device.
   const settings: Record<string, unknown> = {};
   const settingsUpdatedAt: Record<string, string> = {};
@@ -321,6 +358,9 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     dailyResults,
     lessonNotes,
     practiceLog,
+    ...(local.translationDecisions === undefined && remote.translationDecisions === undefined ? {} : {
+      translationDecisions: [...decisions.values()].sort((a, b) => a.key.localeCompare(b.key)),
+    }),
     settings,
     settingsUpdatedAt,
     tombstones,

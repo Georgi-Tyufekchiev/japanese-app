@@ -16,6 +16,7 @@ const ALLOWED = [
   'services/db/songPatternLines.ts',
   'services/db/songs.ts',
   'services/songRequests.ts',
+  'services/songReviewData.ts', // Local comparison. Provider calls require separate consent in services/explain.ts.
 ];
 const NEVER = /gaps|dailyLines|savedLine|songGlosses|backup|sync|widget/i;
 

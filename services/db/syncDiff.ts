@@ -51,6 +51,7 @@ const KEYED: readonly { table: Keyed; key: readonly string[]; first?: boolean }[
   { table: 'word_states', key: ['word_id'] },
   { table: 'settings', key: ['key'] },
   { table: 'sync_tombstones', key: ['entity', 'key'] },
+  { table: 'translation_decisions', key: ['key'] },
 ];
 
 /** The tables with row ids only: matched by the merge's key for them, a row found twice here kept once. */
@@ -177,6 +178,24 @@ export async function applySnapshotDiff(
   for (const { table, key, first = false } of KEYED) {
     const at = indexes(table, key);
     const { upserts, deletes, changed } = keyedChanges(have[table], want[table], at, first);
+    if (table === 'translation_decisions' && upserts.length) {
+      // A synced edit starts its own local undo chain. A new alternative on the same head preserves its source.
+      const prior = await txn.getAllAsync<{key: string; revision: string; original: string | null}>(
+        'SELECT key, revision, original FROM translation_decisions WHERE key IN (SELECT value FROM json_each(?))',
+        JSON.stringify(upserts.map((row) => row[0])),
+      );
+      const old = new Map(prior.map((item) => [item.key, item]));
+      const replaced: string[] = [];
+      for (const row of upserts) {
+        const previous = old.get(String(row[0]));
+        if (!previous) continue;
+        if (previous.revision === row[1]) row[TABLE_COLUMNS.translation_decisions.indexOf('original')] = previous.original;
+        else replaced.push(previous.key);
+      }
+      if (replaced.length) await txn.runAsync(
+        'DELETE FROM translation_decision_history WHERE key IN (SELECT value FROM json_each(?))', JSON.stringify(replaced),
+      );
+    }
     await deleteRowsInBulk(txn, table, key, deletes);
     await upsertRowsInBulk(txn, table, TABLE_COLUMNS[table], key, upserts);
     count(table, upserts.length + deletes.length);

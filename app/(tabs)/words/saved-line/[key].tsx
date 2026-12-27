@@ -5,6 +5,9 @@ import { ExternalLink, Play } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { TranslationReviewPanel } from '@/components/songs/TranslationReviewPanel';
+import { useSongReviewEntries } from '@/components/songs/useSongReviewEntries';
+import { useReviewVersion } from '@/services/songReviews';
 import { AudioButton } from '@/components/AudioButton';
 import { confirmDeleteSavedLine } from '@/components/confirmDeleteSavedLine';
 import { LineExplain } from '@/components/explain/LineExplain';
@@ -46,6 +49,7 @@ export default function SavedLineScreen() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [pattern, setPattern] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const reviewVersion = useReviewVersion();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -60,7 +64,7 @@ export default function SavedLineScreen() {
     return () => {
       active = false;
     };
-  }, [key, attempt]);
+  }, [key, attempt, reviewVersion]);
 
   // The line in Reels, when its song is still in the library. Looked up after the page shows.
   const [reels, setReels] = useState<{ key: string; target: ReelsTarget } | null>(null);
@@ -80,7 +84,11 @@ export default function SavedLineScreen() {
 
   const pieces = useMemo(() => loaded?.breakdown?.pieces ?? [], [loaded]);
   // Only a person's English may choose what a particle means, or go to the AI: never a machine's.
-  const humanEnglish = loaded?.entry && !isAiTranslation(loaded.entry.line.translationBy) ? loaded.entry.line.translation || loaded.song?.english || null : null;
+  const occurrence = loaded?.song?.occurrence;
+  const reviewAt = useSongReviewEntries(occurrence?.songId);
+  const reviewEntry = occurrence && loaded?.entry ? reviewAt(occurrence.i, loaded.entry.line.text) : undefined;
+  const baseline = loaded?.song?.choice ? loaded.song.humanEnglish : loaded?.song?.english;
+  const humanEnglish = loaded?.entry && !isAiTranslation(loaded.entry.line.translationBy) ? loaded.entry.line.translation || baseline || null : null;
   const blocks = useMemo(() => lineBreakdown(toSongPieces(pieces), humanEnglish), [pieces, humanEnglish]);
 
   if (failed) {
@@ -140,9 +148,10 @@ export default function SavedLineScreen() {
         ) : null}
       </View>
 
+      {reviewEntry ? <TranslationReviewPanel key={reviewEntry.key} entry={reviewEntry} /> : null}
       <LineExplain
         key={key}
-        line={{ text: line.text, english: humanEnglish }}
+        line={{ text: line.text, english: humanEnglish, review: reviewEntry?.target ?? undefined }}
         title={line.sourceTitle || null}
         blocks={blocks}
         lead={

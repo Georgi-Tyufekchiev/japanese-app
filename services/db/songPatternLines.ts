@@ -2,6 +2,7 @@ import type { Knowledge } from '@/utils/reelsFeed';
 import { songTitleOnly } from '@/utils/reelsView';
 import { pickSongPatternLines, type PatternSong, type SongPatternLine } from '@/utils/songPatternLines';
 
+import { getSongReviewData } from '../songReviewData';
 import { getDatabase } from './connection';
 import { currentDictVersion, loadReelSong } from './songImport';
 import { getWordCosts } from './songGlosses';
@@ -38,7 +39,13 @@ export async function getSongPatternLines(patternIds: readonly string[], lesson:
     if (!song) continue;
     const translation = await getSongTranslation(id).catch(() => null);
     const hints = await getSongHints(id).catch(() => null);
+    const choices = new Map<number, { text: string; japanese: string; by: 'manual' | 'accepted' }>();
+    for (const row of await getSongReviewData(id, song).catch(() => [])) {
+      const d = row.decision;
+      if (d?.text && d.kind !== 'reset') choices.set(row.i, { text: d.text, japanese: row.text, by: d.kind });
+    }
     songs.push({
+      choices,
       slug: song.slug,
       lines: song.lines,
       artist: song.artist,

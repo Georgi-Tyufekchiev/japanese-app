@@ -1005,3 +1005,13 @@ picker's own copies are cleared afterwards. *Free up space* deletes the file and
 `expo-video` plays the files (`OwnClipLayer.tsx`), only in the installed app; muted and `mixWithOthers`, so it never takes the sound from the song.
 Pinned by `songClips.integration.test.js`, `footage.test.ts`, `reelVideos.test.tsx`, `ownClipLayer.test.tsx` and "Reels with the learner's own videos" in
 `reelsScreen.test.tsx`. Sound beside a playing file can only be heard on the phone.
+
+## Translation review and learner edits
+
+In a Reels lyric breakdown, use **Edit** to write your own English or **Translation options** to check it. A mismatch offers **Compare wording**. The explanation is a separate reading aid. A suggestion changes nothing until you accept it or save an edit. **Keep current** dismisses that comparison. **Undo** restores the previous local choice, and **Use current source** follows the English currently available for the song. Changing a source does not overwrite your edits.
+
+From the Library, open a song's Translation panel and choose **Review translations**. The list shows the Japanese, English, repeated occurrences and review counts. You can compare existing suggestions offline without an API key. A paid batch needs confirmation. Pause takes effect between requests. Reopening the list uses completed reviews and estimates the remaining work again. No automatic correction is enabled.
+
+A choice belongs to a phrase in a specific LRCLIB source and lyric revision. Matching repeats may share analysis, but you choose whether to edit multiple occurrences. The key uses raw line positions, including positions skipped by the reader. A change to timing alone keeps the choice. Different lyrics, a changed phrase boundary or a different song never get a guessed correction. If you delete a song and later reimport the same source and lyrics, matching choices can reappear.
+
+Linked lesson examples and unambiguously matched saved song lines can display the choice. A saved line's own English takes precedence. The original source is still used for learning evidence, question eligibility and gloss fitting. The review controls and edits are excluded from quiz and Remember cards, even after answering. See [AI help](ai-explanations.md) for what leaves the device and [sync](sync.md) for backup compatibility.

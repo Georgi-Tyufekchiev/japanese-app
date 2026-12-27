@@ -13,6 +13,7 @@ import { normaliseRepeat } from './songLines';
  */
 
 export interface PatternSong extends FeedSong {
+  choices?: ReadonlyMap<number, { text: string; japanese: string; by: 'manual' | 'accepted' }>;
   title: string;
   artist: string;
   /** The stored line translation, by line number (`source` 'machine': Apple's, shown with ✦). */
@@ -48,7 +49,7 @@ const NO_ENGLISH = 2;
 interface Found {
   song: PatternSong;
   line: FeedLine;
-  english: CardEnglish | null;
+  english: CardEnglish | {text: string; by: 'manual' | 'accepted'} | null;
   cost: number;
   nNew: number;
 }
@@ -85,7 +86,7 @@ function shown({ song, line, english }: Found, patternId: string): SongPatternLi
     segments,
     marks,
     english: english?.text ?? null,
-    machine: !!english && english.by !== 'human',
+    machine: !!english && english.by !== 'human' && english.by !== 'manual',
   };
 }
 
@@ -99,7 +100,8 @@ export function pickSongPatternLines(songs: readonly PatternSong[], patternIds: 
       const tagged = new Set(line.pieces.flatMap((p) => p.patterns ?? []).filter((id) => found.has(id)));
       const ids = [...tagged].filter((id) => clearFinds(id, line.pieces).length > 0);
       if (ids.length === 0) continue;
-      const english = cardEnglish(line, own, song.hints);
+      const choice = song.choices?.get(line.i);
+      const english = choice?.japanese === line.text ? choice : cardEnglish(line, own, song.hints);
       const entry: Found = { song, line, english, cost: costOf(line, knowledge, reach) + (english ? 0 : NO_ENGLISH), nNew: newCount(line, knowledge) };
       for (const id of ids) found.get(id)?.push(entry);
     }

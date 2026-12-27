@@ -78,6 +78,30 @@ describe('merging daily results', () => {
   });
 });
 
+describe('merging portable translation choices', () => {
+  const choice = (revision: string, parentRevision: string | null, kind: 'manual' | 'accepted' | 'reset', text: string | null) => ({
+    key: 'phrase:1', revision, parentRevision, kind, text, basis: 'fp', dismissed: null, conflict: false, alternative: null,
+  });
+  const withChoice = (translationDecisions: ReturnType<typeof choice>[]) => ({ ...empty, translationDecisions });
+
+  it('chooses a descendant reset over its ancestors and is order independent', () => {
+    const root = choice('root>a', 'root', 'manual', 'edited');
+    const child = choice('root>a>b', root.revision, 'reset', null);
+    expect(mergeSnapshots(withChoice([root]), withChoice([child])).translationDecisions).toEqual([child]);
+    expect(mergeSnapshots(withChoice([child]), withChoice([root])).translationDecisions).toEqual([child]);
+  });
+
+  it('keeps a deterministic conflict alternative for concurrent branches', () => {
+    const manual = choice('root>a', 'root', 'manual', 'handwritten');
+    const accepted = choice('root>b', 'root', 'accepted', 'suggested');
+    const first = mergeSnapshots(withChoice([manual]), withChoice([accepted])).translationDecisions![0];
+    const second = mergeSnapshots(withChoice([accepted]), withChoice([manual])).translationDecisions![0];
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({ kind: 'manual', text: 'handwritten', conflict: true });
+    expect(JSON.parse(first.alternative!)[0]).toMatchObject({ kind: 'accepted', text: 'suggested' });
+  });
+});
+
 describe('mergeSnapshots: the practice log', () => {
   const log = (practiceLog: PracticeLogEntry[]) => ({ ...empty, practiceLog });
   const reading: PracticeLogEntry = { format: 'reading', literal: null, wordId: 100, correct: false, answeredAt: '2026-11-23T09:00:00.000Z' };

@@ -1,6 +1,6 @@
 # Song translation review — implementation plan for Luna
 
-Status — planned only. Start after the usage reset. Baseline main at 6e7105f2. Recheck current code before editing. Ship in the order below, with a small tested commit per stage. Keep the existing phone design, offline use, spending controls and Reader compatibility.
+Status — suggestion-only implementation. Automatic changes remain gated. Device, live-provider and cross-device manual checks remain outstanding.
 
 ## The learner experience
 
