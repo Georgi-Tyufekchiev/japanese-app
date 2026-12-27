@@ -37,11 +37,13 @@ export function ForecastSection({ data }: { data: StatsPageData }) {
   const max = Math.max(1, ...bars.map((b) => b.cards + b.writing));
   const ahead = aheadLine(data.keeping.ahead);
   const picked = bars.find((b) => b.date === selected);
+  const waiting =
+    data.waiting > 0 ? <Text style={[styles.note, { color: colors.textSecondary }]}>{`${data.waiting} waiting`}</Text> : null;
 
   if (!ahead) {
     return (
       <StatsSection title="Next 14 days" info={INFO}>
-        <Text style={[styles.note, { color: colors.textSecondary }]}>Nothing scheduled yet</Text>
+        {waiting ?? <Text style={[styles.note, { color: colors.textSecondary }]}>Nothing scheduled yet</Text>}
       </StatsSection>
     );
   }
@@ -57,6 +59,7 @@ export function ForecastSection({ data }: { data: StatsPageData }) {
       <Text accessibilityLiveRegion="polite" style={[styles.headline, { color: colors.text }]}>
         {picked ? forecastDayLine(picked) : ahead}
       </Text>
+      {waiting}
       <View style={styles.bars}>
         {bars.map((bar) => {
           const on = bar.date === selected;

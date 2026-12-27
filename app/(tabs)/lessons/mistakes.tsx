@@ -59,9 +59,6 @@ export default function MistakesScreen() {
   ];
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
-      <Text style={[TextStyles.body, { color: colors.textSecondary }]}>
-        Your graded grammar practice across all lessons. Open a pattern to review the rule and try it again.
-      </Text>
       {groups.map(({ title, rows }) => rows.length > 0 && (
         <Section key={title} title={title}>
           <View>
@@ -72,7 +69,7 @@ export default function MistakesScreen() {
               return (
                 <View key={id}>
                   <ListRow title={stripRuby(pattern.title)} expanded={expanded}
-                    detail={`${misses} ${misses === 1 ? 'miss' : 'misses'} · Last missed ${lastMissDay}`}
+                    detail={`${misses} ${misses === 1 ? 'miss' : 'misses'} · Last missed ${new Date(`${lastMissDay}T00:00:00`).toLocaleDateString()}`}
                     value={mnn ? `L${mnn}` : undefined} last={expanded || i === rows.length - 1}
                     onPress={() => setOpen(expanded ? null : id)} />
                   {expanded && (

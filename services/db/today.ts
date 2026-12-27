@@ -18,7 +18,7 @@ export interface TodayPlan {
   /** My words: the learner's own flashcard deck (reviewed from the Review tab). */
   myWords: { due: number; fresh: number };
   /**
-   * Reviews already done today. `practice`: today's practice answers, card practice (review_log `practice = 1`) and
+   * Reviews already done today, each kanji or card once. `practice`: today's practice answers, card practice (review_log `practice = 1`) and
    * Practice's other formats (practice_log); they count for the streak, not as the day's reviews.
    */
   done: { writing: number; flashcards: number; practice: number };
@@ -72,8 +72,9 @@ export async function getTodayPlanWithStudyDays(now: Date = new Date()): Promise
     getFsrsParameters(),
     db.getAllAsync<{ mode: 'writing' | 'flashcard' | 'produce' | 'answer'; practice: number; count: number }>(
       // Today's set: practice rounds count for the streak but not as reviews done. Practice's other answers
-      // (practice_log) in the same statement, as mode 'answer'.
-      `SELECT mode, practice, COUNT(*) AS count FROM review_log
+      // (practice_log) in the same statement, as mode 'answer'. Cards and kanji are counted once each: Again repeats
+      // are logged too (a word's two directions are two modes).
+      `SELECT mode, practice, COUNT(DISTINCT COALESCE(kanji_id, -word_id)) AS count FROM review_log
         WHERE ${inLocalDay('reviewed_at', today)} GROUP BY mode, practice
        UNION ALL SELECT 'answer' AS mode, 1 AS practice, count FROM (${practiceAnswersOnDaySql(today)})`,
     ),

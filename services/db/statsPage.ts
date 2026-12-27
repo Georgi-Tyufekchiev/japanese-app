@@ -21,6 +21,7 @@ import { keepingUpAnswer, KINDS, type KeepingUpAnswer } from '@/utils/statsAnswe
 
 import { MEASURED_RETENTION_MIN, type RetentionKind } from './fsrsParameters';
 import {
+  countDueNow,
   getCalibration,
   getCardForecast,
   getLearningProfile,
@@ -35,6 +36,8 @@ export interface StatsPageData {
   keeping: KeepingUpAnswer;
   calendar: CalendarGrid;
   forecast: ForecastBar[];
+  /** Overdue or due today (in no forecast bar). */
+  waiting: number;
   sticking: StickingRow[];
   /** Per kind with enough reviews, in the PC's order. */
   slips: SlipsView[];
@@ -48,7 +51,7 @@ export async function loadStatsPage(now: Date = new Date()): Promise<StatsPageDa
   const today = localDateString(now);
   const sinceMonday = (now.getDay() + 6) % 7;
   const [y, m, d] = addLocalDays(now, -(sinceMonday + (CALENDAR_WEEKS - 1) * 7)).split('-').map(Number);
-  const [counts, studyDays, cards, writing, writingTime, kanjiTime, wordTime, calibrations, practice] = await Promise.all([
+  const [counts, studyDays, cards, writing, writingTime, kanjiTime, wordTime, calibrations, practice, waiting] = await Promise.all([
     getStudyDayCounts(new Date(y, m - 1, d)),
     getStudyDays(),
     getCardForecast(FORECAST_DAYS, now),
@@ -58,6 +61,7 @@ export async function loadStatsPage(now: Date = new Date()): Promise<StatsPageDa
     getReviewTime('word', 14, now),
     Promise.all(KINDS.map((kind) => getCalibration(kind, 90, now))),
     getPracticeCounts(PRACTICE_DAYS, now),
+    countDueNow(now),
   ]);
   const calibration = Object.fromEntries(KINDS.map((kind, i) => [kind, calibrations[i]])) as Record<RetentionKind, Calibration>;
   const time = { writing: writingTime, kanji: kanjiTime, word: wordTime };
@@ -89,6 +93,7 @@ export async function loadStatsPage(now: Date = new Date()): Promise<StatsPageDa
     keeping,
     calendar: calendarGrid(counts, now, CALENDAR_WEEKS),
     forecast,
+    waiting,
     sticking: stickingRows(calibration, STATS_MIN),
     slips,
     practice: practiceView(practice),

@@ -43,6 +43,7 @@ jest.mock('@/services/db/songs', () => ({
   listSongs: jest.fn(),
   getBests: jest.fn(),
   recordBest: jest.fn(),
+  recordWordQuiz: jest.fn(async () => undefined),
   bumpMeet: jest.fn(),
   saveSongWord: jest.fn(),
   undoSongWord: jest.fn(),
@@ -76,7 +77,7 @@ jest.mock('@/services/db/deviceState', () => ({
 
 const songImport = jest.requireMock('@/services/db/songImport') as { loadReelSong: jest.Mock };
 const songsDb = jest.requireMock('@/services/db/songs') as Record<
-  'listSongs' | 'getBests' | 'recordBest' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'setSongOffsetMarks' | 'getSongLineKey' | 'saveSongLine' | 'removeSongLine',
+  'listSongs' | 'getBests' | 'recordBest' | 'recordWordQuiz' | 'bumpMeet' | 'saveSongWord' | 'undoSongWord' | 'setSongOffset' | 'setSongOffsetMarks' | 'getSongLineKey' | 'saveSongLine' | 'removeSongLine',
   jest.Mock
 >;
 const myWords = jest.requireMock('@/services/db/myWords') as { myWordIdsAmong: jest.Mock };
@@ -185,6 +186,7 @@ beforeEach(() => {
   songsDb.getSongLineKey.mockResolvedValue(null);
   songsDb.saveSongLine.mockImplementation(async (save: { lineText: string }) => ({ key: `line:${save.lineText}`, created: true }));
   songsDb.removeSongLine.mockResolvedValue(undefined);
+  songsDb.recordWordQuiz.mockResolvedValue(undefined);
   Object.values(deviceState).forEach((m) => m.mockReset());
   Object.values(sfx).forEach((m) => m.mockClear());
   songsDb.listSongs.mockResolvedValue([{ id: 1 }, { id: 2 }]);
@@ -313,6 +315,21 @@ describe('Gap game start', () => {
 });
 
 describe('Gap game in text mode', () => {
+  it('tells the reels of a miss, so the next session brings the word back; a hit writes nothing there', async () => {
+    const hit = await mount();
+    await press(hit, 'Play');
+    await wait(40);
+    await press(hit, 'あおぞら');
+    expect(songsDb.recordWordQuiz).not.toHaveBeenCalled();
+
+    const miss = await mount();
+    await press(miss, 'Play');
+    await wait(40);
+    const wrong = ['ひかり', 'ゆうやけ', 'くもり', 'うみなり'].find((s) => find(miss, s).length > 0) as string;
+    await press(miss, wrong);
+    expect(songsDb.recordWordQuiz.mock.calls.map((c) => c.slice(1))).toEqual([[false, expect.any(Number)]]);
+  });
+
   it('shows a line with a gap and four choices; a right answer counts and shows the word card', async () => {
     const root = await mount();
     await press(root, 'Play');

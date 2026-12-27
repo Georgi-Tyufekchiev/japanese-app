@@ -18,6 +18,7 @@ import { trace } from '@/services/problemLog';
 import { saveSafetyCopy } from '@/services/safetyCopies';
 import { refreshWidgets } from '@/services/widget';
 import { notifyDataChanged } from '@/store/dataRevision';
+import { announceStoredSettingsChanged } from '@/store/storedSettings';
 
 /**
  * Syncing the app between the learner's own devices (iPhone and iPad) on the local network, with Apple's
@@ -280,7 +281,9 @@ export async function applyIncoming(incoming: IncomingSync): Promise<void> {
     // Undo is always possible: the data as it was before this sync is kept as a safety copy. If it can't
     // be saved, the sync doesn't happen. A sync that changes nothing writes nothing, and saves no copy.
     const merged = await mergeAndApply(incoming.snapshot, { beforeApply: () => saveSafetyCopy('sync') });
-    // Stored: Today and Review show the merged data without waiting to be opened again, whether or not the reply goes.
+    // Stored: the settings in memory are read again, and Today and Review show the merged data without waiting to be
+    // opened again, whether or not the reply goes. No review is open (`holdSync`).
+    await announceStoredSettingsChanged();
     notifyDataChanged();
     void refreshWidgets();
     try {
@@ -330,6 +333,7 @@ export async function pickAndMergeBackup(): Promise<MergeFileResult | null> {
   try {
     const { merged, local } = await mergeAndApplyWithLocal(remote, { beforeApply: () => saveSafetyCopy('sync') });
     const before = local.reviewLog.length;
+    await announceStoredSettingsChanged();
     notifyDataChanged();
     void refreshWidgets();
     return {

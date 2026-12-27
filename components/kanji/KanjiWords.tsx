@@ -7,7 +7,7 @@ import { RubyWord } from '@/components/RubyWord';
 import { Section } from '@/components/Section';
 import { Fonts, IconSize, PRESSED_OPACITY, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { READING_TYPE_LABELS, type KanjiWord } from '@/types/kanji';
+import { READING_TYPE_LABELS, type KanjiWord, type WordKnowledge } from '@/types/kanji';
 import { readingLabel, type ReadingGroup } from '@/utils/readingGroups';
 
 interface KanjiWordsProps {
@@ -17,6 +17,7 @@ interface KanjiWordsProps {
   alsoRead: ReadingGroup[];
   literal: string;
   onOpenWord: (word: KanjiWord) => void;
+  onKnownChange: (wordId: number, knowledge: WordKnowledge) => void;
   /** Whether there are more words than shown, and whether they are all showing. */
   hasMore: boolean;
   showingAll: boolean;
@@ -33,6 +34,7 @@ export function KanjiWords({
   alsoRead,
   literal,
   onOpenWord,
+  onKnownChange,
   hasMore,
   showingAll,
   onToggleAll,
@@ -57,7 +59,7 @@ export function KanjiWords({
     >
       {groups.map((group) => (
         <View key={groupKey(group)} onLayout={(event) => onGroupLayout(groupKey(group), event)}>
-          <ReadingWords group={group} literal={literal} onOpenWord={onOpenWord} />
+          <ReadingWords group={group} literal={literal} onOpenWord={onOpenWord} onKnownChange={onKnownChange} />
         </View>
       ))}
       <AlsoRead groups={alsoRead} />
@@ -65,7 +67,9 @@ export function KanjiWords({
   );
 }
 
-function ReadingWords({ group, literal, onOpenWord }: { group: ReadingGroup; literal: string; onOpenWord: (word: KanjiWord) => void }) {
+type ReadingWordsProps = Pick<KanjiWordsProps, 'literal' | 'onOpenWord' | 'onKnownChange'> & { group: ReadingGroup };
+
+function ReadingWords({ group, literal, onOpenWord, onKnownChange }: ReadingWordsProps) {
   const { colors } = useTheme();
   const label = group.type === 'special' ? 'Special readings' : readingLabel(group.reading ?? '');
   const accent =
@@ -107,7 +111,7 @@ function ReadingWords({ group, literal, onOpenWord }: { group: ReadingGroup; lit
           </Pressable>
           <AudioButton text={word.reading} size={IconSize.md} label={`Play ${word.word}`} box={44} />
           <View style={styles.known}>
-            <KnownToggle wordId={word.id} knowledge={word.knowledge} />
+            <KnownToggle wordId={word.id} knowledge={word.knowledge} onChange={(next) => onKnownChange(word.id, next)} />
           </View>
         </View>
       ))}

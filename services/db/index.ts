@@ -72,8 +72,9 @@ export {
   getCompoundDrill,
   getDrillSettings,
   getListeningDrill,
-  getPracticeReady,
   getReadingDrill,
+  practiceReadyOf,
+  type PracticePools,
   updateDrillSettings,
 } from './drills';
 export {
@@ -139,6 +140,8 @@ export { getCardExample, type CardExample } from './cardExample';
 export { getDailyResults, saveDailyResult, type NewDailyResult } from './daily';
 export {
   buildPracticeSession,
+  getPracticeSessionPools,
+  practiceSessionSize,
   getDrillRequest,
   practiceSubjects,
   savePracticeAnswer,

@@ -46,6 +46,7 @@ The architecture, data model and rules are in [rules.md](rules.md) (the essentia
 | Doc | What it is |
 |---|---|
 | [practice.md](practice.md) | The Choose a drill row and sheet, the shuffled session, `practice_log` |
+| [guided-session.md](guided-session.md) | The one Start on Today: Remember, Practise, Say it, For real around one grammar pattern |
 | [journey.md](journey.md) | Tama's journey (Tama, Yuki, postcards, souvenirs), and how to add a souvenir or road |
 | [widgets.md](widgets.md) | Home Screen and Lock Screen widgets |
 | [sync.md](sync.md) | iPhone ↔ iPad sync, and the link with Onigi Reader |

@@ -1823,6 +1823,25 @@ describe('Reels with fancams', () => {
     expect(covered(root)).toBe(false);
   });
 
+  it('the old time the page reports right after the jump to the start does not make it jump again', async () => {
+    const { clip } = await start();
+    await report(clip, { t: 'duration', sec: 20 });
+    await report(clip, { t: 'state', s: 1 });
+    await report(clip, { t: 'time', ms: 400 });
+    injectJavaScript.mockClear();
+    const seeks = () => sent().filter((c) => c.includes('.seek(')).length;
+    // YouTube's getCurrentTime keeps its old value until the player answers, and the page reports it on every seek
+    for (let i = 0; i < 20; i++) {
+      now += 20;
+      await report(clip, { t: 'time', ms: 19_500 });
+    }
+    expect(seeks()).toBe(1);
+    // a jump that was lost is asked for again
+    now += 1000;
+    await report(clip, { t: 'time', ms: 19_900 });
+    expect(seeks()).toBe(2);
+  });
+
   it('the next card has another clip; swiping back goes on where the first one was', async () => {
     const { root, clip } = await start();
     const first = posters(root)[0];

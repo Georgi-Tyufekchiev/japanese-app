@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
+import { BookMarked } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FilledButton } from '@/components/FilledButton';
+import { ListRow } from '@/components/ListRow';
 import { Section } from '@/components/Section';
 import { SectionTitle } from '@/components/SectionTitle';
 import { WordListRow } from '@/components/WordListRow';
@@ -72,6 +74,16 @@ export function WordsPart({ view }: { view: LessonPage }) {
               <FilledButton label="English to Japanese" variant="outline" size="small" onPress={() => review('produce')} style={styles.second} />
               <FilledButton label="Forms" variant="outline" size="small" onPress={() => review('forms')} style={styles.second} />
             </View>
+          ) : null}
+          {view.wordsToAdd > 0 ? (
+            // The one way a lesson's words enter study (docs/lesson-and-speaking.md 2.3), opened at this lesson.
+            <ListRow
+              icon={BookMarked}
+              title="Add to My words"
+              detail={`${view.wordsToAdd} ${view.wordsToAdd === 1 ? 'word' : 'words'}`}
+              onPress={() => router.push(routes.lists({ addLesson: String(view.lesson) }))}
+              last
+            />
           ) : null}
         </View>
       ) : (

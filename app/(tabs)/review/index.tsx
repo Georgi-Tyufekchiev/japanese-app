@@ -358,7 +358,7 @@ const REVIEW_INFO = [
   'Writing: write each kanji from its meaning, then check yourself.',
   'Kanji: recall a kanji you started, then rate how well you knew it.',
   'My words: words you add or put in a list, with their own daily limit.',
-  'Practice: extra practice whenever you like. It never moves kanji up.',
+  'Practice: writing and cards here are real reviews, so a miss counts.',
 ];
 
 const styles = StyleSheet.create({

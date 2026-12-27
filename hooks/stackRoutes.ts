@@ -67,7 +67,11 @@ export function stackRoutes(stack: StackName) {
       inLessons
         ? { pathname: '/lessons/[n]', params: { n: String(n) } }
         : { pathname: '/over/lesson/[n]', params: { n: String(n) } },
-    lists: (): Href => (inWords ? '/words/lists' : '/over/lists'),
+    /** The Lists screen; `addLesson` opens its "Add course lists" at that lesson. */
+    lists: (params?: { addLesson: string }): Href => {
+      const pathname = inWords ? '/words/lists' : '/over/lists';
+      return params ? { pathname, params } : pathname;
+    },
     list: (id: number): Href =>
       inWords
         ? { pathname: '/words/lists/[id]', params: { id: String(id) } }

@@ -23,7 +23,6 @@ import {
   getDataCounts,
   getLastBackupAt,
   getSpeechSettings,
-  getUiSettings,
   pickAndImportBackup,
   RestoreRefusedError,
   updateSpeechSettings,
@@ -37,7 +36,7 @@ import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } 
 import { pickAndMergeBackup } from '@/services/sync';
 import { getWidgetStatus } from '@/services/widget';
 import { notifyDataChanged } from '@/store/dataRevision';
-import { useDisplayStore } from '@/store/displayStore';
+import { announceStoredSettingsChanged } from '@/store/storedSettings';
 import { type SpeechOptions } from '@/types/speech';
 import { getInstalledVoices, setSpeechOptions } from '@/utils/speech';
 import { japaneseVoices, type VoiceInfo } from '@/utils/voices';
@@ -140,17 +139,9 @@ export default function SettingsScreen() {
       getDataCounts()
         .then(setCounts)
         .catch(() => undefined);
+      void announceStoredSettingsChanged();
       getSpeechSettings()
-        .then((next) => {
-          setSpeech(next);
-          setSpeechOptions(next);
-        })
-        .catch(() => undefined);
-      getUiSettings()
-        .then((ui) => {
-          useDisplayStore.getState().setPoliteVerbs(ui.politeVerbs);
-          useDisplayStore.getState().setListFurigana(ui.listFurigana);
-        })
+        .then(setSpeech)
         .catch(() => undefined);
       const skipped = [
         result.unknownLiterals.length > 0
@@ -316,6 +307,7 @@ export default function SettingsScreen() {
               'Merge combines a file with your data like a sync: reviews from both count and the newer change wins.',
               'Restore replaces your data with the file.',
               'A safety copy is made before each sync and restore, and daily.',
+              'Songs are not in backups or sync: add them again on another device or after reinstalling.',
             ]}
           />
         }

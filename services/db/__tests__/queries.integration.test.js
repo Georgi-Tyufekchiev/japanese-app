@@ -717,16 +717,12 @@ describeIfBuilt('queries against the built dictionary', () => {
       await writing.recordWritingReview(id('火'), true, { now: day(2) }); // box 2, due day 5
       const source = { kind: 'jlpt', level: 5 };
 
-      expect((await writing.getWritingPracticeQueue(source, [], 20, day(2))).map((k) => k.literal)).toEqual([
-        '日',
-        '月',
-        '火',
-      ]);
-      // Practised ones are skipped in the next round; due kanji belong to the review.
-      expect((await writing.getWritingPracticeQueue(source, [id('火')], 20, day(2))).map((k) => k.literal)).toEqual([
-        '日',
-        '月',
-      ]);
+      // 日 and 火 were written today: left out until tomorrow.
+      expect((await writing.getWritingPracticeQueue(source, [], 20, day(2))).map((k) => k.literal)).toEqual(['月']);
+      // The next day 日 is due, and belongs to the review.
+      expect((await writing.getWritingPracticeQueue(source, [], 20, day(3))).map((k) => k.literal)).toEqual(['月', '火']);
+      // Practised ones are skipped in the next round.
+      expect((await writing.getWritingPracticeQueue(source, [id('火')], 20, day(3))).map((k) => k.literal)).toEqual(['月']);
       expect((await writing.getWritingPracticeQueue(source, [], 20, day(4))).map((k) => k.literal)).toEqual(['火']);
 
       // Practice is a real review, logged as practice: an early pass is credited only a little.

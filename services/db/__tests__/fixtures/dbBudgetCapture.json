@@ -2,7 +2,7 @@
  "plan": {
   "writingSource": "all",
   "writing": {
-   "due": 315,
+   "due": 310,
    "fresh": 0
   },
   "flashcards": {
@@ -19,7 +19,7 @@
    "practice": 39
   },
   "waiting": 0,
-  "minutes": 223,
+  "minutes": 220,
   "streak": {
    "days": 500,
    "activeToday": true
@@ -28,7 +28,7 @@
  "planWithoutProduction": {
   "writingSource": "all",
   "writing": {
-   "due": 315,
+   "due": 310,
    "fresh": 0
   },
   "flashcards": {
@@ -45,7 +45,7 @@
    "practice": 39
   },
   "waiting": 0,
-  "minutes": 216,
+  "minutes": 213,
   "streak": {
    "days": 500,
    "activeToday": true
@@ -54,7 +54,7 @@
  "planWithLimit": {
   "writingSource": "all",
   "writing": {
-   "due": 315,
+   "due": 310,
    "fresh": 0
   },
   "flashcards": {
@@ -71,7 +71,7 @@
    "practice": 39
   },
   "waiting": 70,
-  "minutes": 211,
+  "minutes": 208,
   "streak": {
    "days": 500,
    "activeToday": true
@@ -84,12 +84,12 @@
    "studiedYesterday": true,
    "studiedToday": true,
    "postcardSeen": false,
-   "leftToday": 392
+   "leftToday": 387
   },
   "plan": {
    "writingSource": "all",
    "writing": {
-    "due": 315,
+    "due": 310,
     "fresh": 0
    },
    "flashcards": {
@@ -106,7 +106,7 @@
     "practice": 39
    },
    "waiting": 0,
-   "minutes": 223,
+   "minutes": 220,
    "streak": {
     "days": 500,
     "activeToday": true
@@ -8263,8 +8263,8 @@
    "kanjiStarted": 3,
    "patterns": 5
   },
-  "wordsToLearn": 2,
-  "startersOnly": true
+  "startersOnly": true,
+  "wordsToLearn": 2
  },
  "quietRows": {
   "tricky": 309

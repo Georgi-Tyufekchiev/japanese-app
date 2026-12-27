@@ -13,10 +13,12 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
+let mockParams: Record<string, string> = {};
+const mockRouter = { back: jest.fn(), push: jest.fn(), replace: jest.fn() };
 jest.mock('expo-router', () => ({
   Stack: { Screen: () => null },
-  useLocalSearchParams: () => ({}),
-  useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }),
+  useLocalSearchParams: () => mockParams,
+  useRouter: () => mockRouter,
 }));
 jest.mock('@/utils/speech', () => ({ speakAutomatically: jest.fn() }));
 jest.mock('@/services/sync', () => ({ holdSync: () => () => undefined }));
@@ -242,4 +244,18 @@ it('ends with what waits when the day’s limit was used up before, never a prac
   const root = await open();
   expect(practice.getWritingPracticeQueue).not.toHaveBeenCalled();
   expect(said(root.container)).toContain('32 more waiting, for the next days');
+});
+
+it('offers a plain Done beside Continue inside the study flow', async () => {
+  mockParams = { then: 'flashcards' };
+  mockDue = [];
+  const { getFlashcardQueue } = jest.requireMock('@/services/db');
+  getFlashcardQueue.mockResolvedValue({ due: [{}], fresh: [] });
+  const root = await open();
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  expect(find(root, 'Continue to flashcards')).toBeDefined();
+  await press(root, 'Done');
+  expect(mockRouter.back).toHaveBeenCalled();
+  expect(mockRouter.replace).not.toHaveBeenCalled();
+  mockParams = {};
 });

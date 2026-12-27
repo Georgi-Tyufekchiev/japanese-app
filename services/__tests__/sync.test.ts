@@ -35,11 +35,14 @@ jest.mock('../db', () => ({
 }));
 jest.mock('../safetyCopies', () => ({ saveSafetyCopy: jest.fn() }));
 jest.mock('../widget', () => ({ refreshWidgets: jest.fn() }));
+jest.mock('../../store/storedSettings', () => ({ announceStoredSettingsChanged: jest.fn(async () => undefined) }));
 jest.mock('../../store/dataRevision', () => ({ notifyDataChanged: jest.fn() }));
 
 const { native } = jest.requireMock('expo') as { native: Record<'connected' | 'send', jest.Mock> };
 const db = jest.requireMock('../db') as Record<'createUserDataSnapshot' | 'mergeAndApply' | 'readSettingObject' | 'writeSettingObject', jest.Mock>;
 const { notifyDataChanged } = jest.requireMock('../../store/dataRevision') as { notifyDataChanged: jest.Mock };
+
+const { announceStoredSettingsChanged: announced } = jest.requireMock('../../store/storedSettings') as { announceStoredSettingsChanged: jest.Mock };
 
 const mine = { exportedAt: 'mine' } as BackupSnapshot;
 const theirs = { exportedAt: 'theirs' } as BackupSnapshot;
@@ -84,6 +87,9 @@ describe('an incoming sync', () => {
     const sync = incoming({ done: jest.fn() });
     await applyIncoming(sync);
     expect(sync.reply).toHaveBeenCalledWith(merged);
+    // Settings held in memory are to be read again, after the merge was stored.
+    expect(announced).toHaveBeenCalledTimes(1);
+    expect(announced.mock.invocationCallOrder[0]).toBeGreaterThan(db.mergeAndApply.mock.invocationCallOrder[0]);
     expect(notifyDataChanged).toHaveBeenCalledTimes(1);
     expect(sync.done).toHaveBeenCalledWith(null);
     expect(card()).toEqual({ status: 'connected', message: null, lastSyncAt: new Date(clock).toISOString() });

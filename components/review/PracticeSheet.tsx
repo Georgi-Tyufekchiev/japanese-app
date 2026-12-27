@@ -8,18 +8,23 @@ import { InfoButton } from '@/components/InfoButton';
 import { SectionTitle } from '@/components/SectionTitle';
 import { Fonts, Spacing, Type } from '@/constants/theme';
 import { useTheme } from '@/hooks/useTheme';
-import { getDrillSettings, getPracticeReady, updateDrillSettings } from '@/services/db';
+import {
+  getDrillSettings,
+  getPracticeSessionPools,
+  practiceReadyOf,
+  practiceSessionSize,
+  updateDrillSettings,
+  type PracticePools,
+} from '@/services/db';
 import type { CustomList } from '@/types/kanji';
 import {
   PRACTICE_COUNTS,
   PRACTICE_FORMAT_LABELS,
   PRACTICE_FORMATS,
   type PracticeFormat,
-  type PracticeReady,
   type DrillSettings,
   type PracticeSource,
 } from '@/types/review';
-import { practiceStartCount } from '@/utils/practiceChoice';
 
 type SourceKind = PracticeSource['kind'];
 
@@ -56,8 +61,8 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
   const [listIds, setListIds] = useState<number[]>([]);
   const [formats, setFormats] = useState<PracticeFormat[]>([...PRACTICE_FORMATS]);
   const [count, setCount] = useState(20);
-  // What each format has, with the source it was counted for.
-  const [counted, setCounted] = useState<{ key: string; ready: PracticeReady } | null>(null);
+  // What each format has, with the source it was read for.
+  const [counted, setCounted] = useState<{ key: string; pools: PracticePools } | null>(null);
   const startPending = useRef(false);
   // The choices as they were read on opening: closing saves only when they changed.
   const opened = useRef<string | null>(null);
@@ -104,16 +109,17 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
   useEffect(() => {
     if (!visible || !loaded) return;
     let active = true;
-    getPracticeReady(JSON.parse(sourceKey) as PracticeSource)
-      .then((next) => {
-        if (active) setCounted({ key: sourceKey, ready: next });
+    getPracticeSessionPools(JSON.parse(sourceKey) as PracticeSource)
+      .then((pools) => {
+        if (active) setCounted({ key: sourceKey, pools });
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
   }, [visible, loaded, sourceKey]);
-  const ready = counted?.key === sourceKey ? counted.ready : null;
+  const pools = counted?.key === sourceKey ? counted.pools : null;
+  const ready = pools ? practiceReadyOf(pools) : null;
 
   const choices = (): DrillSettings => ({ source, formats, count });
   const unchanged = () => opened.current === JSON.stringify(choices());
@@ -148,8 +154,9 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
         : PRACTICE_FORMATS.filter((x) => x === format || current.includes(x)),
     );
 
-  const total = ready ? practiceStartCount(count, formats, ready) : 0;
-  const empty = ready !== null && total === 0;
+  // What the session would really hold; null when that depends on its shuffle, so no number is promised.
+  const total = pools ? practiceSessionSize(pools, formats, count) : null;
+  const empty = ready !== null && formats.every((format) => ready[format] === 0);
 
   const start = () => {
     (unchanged() ? Promise.resolve(null) : updateDrillSettings(choices()))
@@ -246,8 +253,8 @@ export function PracticeSheet({ visible, lists, onStart, onClose, onSaved }: Pra
             <Text style={[styles.empty, { color: colors.textSecondary }]}>Nothing to practise here yet.</Text>
           ) : null}
           <FilledButton
-            label={ready === null ? 'Start' : `Start · ${total}`}
-            disabled={ready === null || total === 0}
+            label={total === null ? 'Start' : `Start · ${total}`}
+            disabled={ready === null || empty}
             onPress={start}
             style={styles.start}
           />

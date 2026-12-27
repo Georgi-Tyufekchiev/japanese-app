@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ReelSong } from '@/services/db/songImport';
 import { recordSongAnswer } from '@/services/db/practiceLog';
+import { trace } from '@/services/problemLog';
 import { markGroupsSeen, recordWordQuiz, setRecentKeys } from '@/services/db/songs';
 import type { FeedCard } from '@/utils/reelsFeed';
 import { answerQuiz, FRESH_UI, quizUsable, type CardUi } from '@/utils/reelsQuiz';
@@ -125,6 +126,7 @@ export function useReelsFeed({ songs, boot, timing, words }: FeedOptions) {
     session.current = markShown(session.current, [shown.key], at);
     void markGroupsSeen([shown.key], at).catch(() => undefined);
     setIndex(i);
+    trace(`reel ${i + 1} ${shown.type}`);
     return true;
   };
 

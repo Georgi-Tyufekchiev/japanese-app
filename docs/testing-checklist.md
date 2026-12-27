@@ -22,6 +22,22 @@ What has never been checked at all is listed in work-plan.md section 4.
       holds only lesson notes (or is empty), so restoring would erase your data, and changes nothing (the Today counts are the same afterwards)
       and takes no safety copy; cancelling the file picker takes none either (the safety copy is made only once a file is accepted, just before it is applied).
 
+**Lessons, songs and settings**
+- [ ] A lesson's Words part with words not in My words shows **Add to My words**; it opens the Lists sheet with that
+      lesson first and ticked (lessons 1–N), and the row is gone after adding.
+- [ ] Gap game: miss a word, then open Reels: a question on it comes early.
+- [ ] Settings → Speech → Auto-play off: a list's review and Practice's Readings stay quiet; Listening still speaks.
+- [ ] Restore or merge a file with other Review settings: furigana, polite verbs and stroke feedback follow at once.
+
+**Guided session**
+- [ ] Today: one card with the pattern, 5 / 15 / 30 and Start. Start, then close in the middle of each step: Today says
+      "Continue · step n of 4" and nothing answered comes again. Skip works on every step.
+- [ ] Writing in the session: the canvas still fits under "Step 1 of 4 · Remember" on the small screen and at large text.
+- [ ] Break it down from Say it and For real, and Open in Reels, open over the session and Back returns to it.
+- [ ] Play the line in For real plays the right moment of a song; the end screen's minutes look right.
+- [ ] Tama's journey → Study today starts the same session.
+- [ ] Say it: the pattern (with furigana) stands above every prompt, and the English cues are ones you can say.
+
 **2.26.0** (8 December 2026; Kanji tab and kanji page polish)
 - [ ] JLPT colours: N5 blue, N4 indigo, N3 violet, N2 plum, N1 pink, in the rings, the card strips, the filter chips and
       the kanji page's chip; none looks like a box colour (orange, amber, gold, teal, green) or red. Light and dark.
@@ -108,15 +124,17 @@ What has never been checked at all is listed in work-plan.md section 4.
 
 **Today**
 - [ ] No gear on Today: Settings is under ☰ → More (the page has a back arrow; there is no Settings tab).
-- [ ] The print at the top opens its postcard. The greeting with Tama, then "N to review", the minutes and the bar; the
+- [ ] The print at the top opens its postcard. The greeting with Tama, then the one card (lesson, today’s grammar, the length, Start) and "Study all · N"; the
       streak is in the header and opens Tama's journey. No screen says "Box 1" (Compounds' result, Tricky kanji).
-- [ ] **Your lesson** opens the Lessons tab. Kanji of the day sits still; tapping it opens the kanji page and **Back**
+- [ ] The lesson's name on the card opens the Lessons tab. Kanji of the day sits still; tapping it opens the kanji page and **Back**
       returns to the kanji list. Its source (at the title's end) opens the picker.
 - [ ] **Sentence** and **Lyric of the day**: a tap on a word shows its meaning, the meaning row opens the word page; the
       speaker reads the sentence, the play button opens Reels at the line.
-- [ ] **Start studying** runs the writing review, then **Continue to flashcards**.
+- [ ] **Study all · N** runs the writing review, then **Continue to flashcards**, with a plain **Done** under it that ends there.
+- [ ] A kanji rated as a flashcard today is not in Writing until tomorrow. A word marked known leaves the Words queue;
+      marked not known it is back. Stats, Next 14 days: "N waiting" when something is due now.
 - [ ] Tricky kanji and Backup rows only when they have something.
-- [ ] Filled buttons (Start studying, the box bars) read clearly.
+- [ ] Filled buttons (Start, the box bars) read clearly.
 
 **Tama's journey** (`docs/journey.md`)
 - [ ] Tama's basket beside the greeting opens Tama's journey (or, the day after studying, the postcard), with Tama's line
@@ -284,6 +302,7 @@ What has never been checked at all is listed in work-plan.md section 4.
       it with its video. Try an official video, a "Topic" one and a link shared from the YouTube app.
 - [ ] A long phrase in a Breakdown breaks between words, never inside one (喜び), and を stays with its word.
 - [ ] **No freeze after an update**: right after installing a build, open Reels and the gap game: the app answers at once while the songs are made again.
+- [ ] **Reels, no freeze**: stay on one reel with a fan clip until the clip has gone round a few times, then swipe on: still smooth.
 - [ ] **Problem log** (Settings, last row): open it. After a freeze or a crash it has an entry with the screen and the time; Share gives a text file without lyrics or keys.
       Closing the app yourself adds nothing.
 - [ ] **AI help** (ai-explanations.md; the first build with the keychain): Settings → AI help → Claude or ChatGPT → paste the key → Save key. It says Key saved

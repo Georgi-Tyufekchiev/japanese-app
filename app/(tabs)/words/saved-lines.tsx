@@ -166,7 +166,7 @@ export default function SavedLinesScreen() {
     <InfoButton
       title="Saved lines"
       text={[
-        'Lines you like or explain in Reels and the gap game, and lines from Onigi Reader on your PC.',
+        'Lines you explain or save a word from in songs, examples from Words from a photo, and lines from Onigi Reader on your PC.',
         'Long-press a line to delete it. ✦ marks a line with an explanation.',
       ]}
     />
