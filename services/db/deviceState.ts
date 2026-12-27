@@ -1,14 +1,26 @@
 import type { SaveDestination } from './songs';
 import { getDatabase } from './connection';
+import type { Database } from './dbTypes';
 import { readSettingObject } from './settings';
+import { runInTransactionAsync } from './transaction';
 import { DEFAULT_EMBED_STRATEGY, parseEmbedStrategy, type EmbedStrategy } from '@/utils/youtubeBridge';
 
 /**
  * Per-device interface state in user.db `device_state` (the table the memory rule keeps, created on demand): never
  * backed up or synced, so the iPad's sidebar choice does not follow the learner to the iPhone. Not a migration.
  */
+const TABLE = 'CREATE TABLE IF NOT EXISTS device_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)';
+
 async function ensureTable(): Promise<void> {
-  await getDatabase().execAsync('CREATE TABLE IF NOT EXISTS device_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  await getDatabase().execAsync(TABLE);
+}
+
+const UPSERT = 'INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)';
+
+/** Queued, so an open sync or restore can't take it down with its rollback. Never from inside a transaction. */
+async function setDeviceValue(key: string, value: string): Promise<void> {
+  await ensureTable();
+  await runInTransactionAsync(getDatabase(), (txn) => txn.runAsync(UPSERT, key, value));
 }
 
 const SIDEBAR_KEY = 'sidebarOpen';
@@ -24,12 +36,7 @@ export async function getSidebarOpen(): Promise<boolean> {
 }
 
 export async function setSidebarOpen(open: boolean): Promise<void> {
-  await ensureTable();
-  await getDatabase().runAsync(
-    'INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)',
-    SIDEBAR_KEY,
-    open ? '1' : '0',
-  );
+  await setDeviceValue(SIDEBAR_KEY, open ? '1' : '0');
 }
 
 const LAST_BACKUP_KEY = 'lastBackupAt';
@@ -47,13 +54,19 @@ export async function getLastBackupAt(): Promise<string | null> {
   if (row) return row.value || null;
   const legacy = (await readSettingObject('ui')).lastBackupAt;
   const at = typeof legacy === 'string' && !Number.isNaN(Date.parse(legacy)) ? legacy : null;
-  await db.runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', LAST_BACKUP_KEY, at ?? '');
+  // IGNORE: a backup or a restore that stamped the date while this waited keeps its own.
+  await runInTransactionAsync(db, (txn) => txn.runAsync('INSERT OR IGNORE INTO device_state (key, value) VALUES (?, ?)', LAST_BACKUP_KEY, at ?? ''));
   return at;
 }
 
 export async function setLastBackupAt(at: string): Promise<void> {
-  await ensureTable();
-  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', LAST_BACKUP_KEY, at);
+  await setDeviceValue(LAST_BACKUP_KEY, at);
+}
+
+/** `setLastBackupAt` inside a transaction the caller runs (a restore's). */
+export async function setLastBackupAtIn(db: Database, at: string): Promise<void> {
+  await db.execAsync(TABLE);
+  await db.runAsync(UPSERT, LAST_BACKUP_KEY, at);
 }
 
 const REELS_FURIGANA_KEY = 'reelsFurigana';
@@ -66,8 +79,7 @@ export async function getReelsFurigana(): Promise<boolean> {
 }
 
 export async function setReelsFurigana(on: boolean): Promise<void> {
-  await ensureTable();
-  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', REELS_FURIGANA_KEY, on ? '1' : '0');
+  await setDeviceValue(REELS_FURIGANA_KEY, on ? '1' : '0');
 }
 
 const REELS_TRANSLATION_KEY = 'reelsTranslation';
@@ -80,8 +92,7 @@ export async function getReelsTranslation(): Promise<boolean> {
 }
 
 export async function setReelsTranslation(on: boolean): Promise<void> {
-  await ensureTable();
-  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', REELS_TRANSLATION_KEY, on ? '1' : '0');
+  await setDeviceValue(REELS_TRANSLATION_KEY, on ? '1' : '0');
 }
 
 const REELS_SONG_ORDER_KEY = 'reelsSongOrder';
@@ -107,8 +118,7 @@ export async function getSongVideosFixed(): Promise<number> {
 }
 
 export async function setSongVideosFixed(version: number): Promise<void> {
-  await ensureTable();
-  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', SONG_VIDEOS_KEY, String(version));
+  await setDeviceValue(SONG_VIDEOS_KEY, String(version));
 }
 
 const SONG_SAVE_TO_KEY = 'songSaveTo';
@@ -134,11 +144,6 @@ async function getDeviceValue(key: string): Promise<string | null> {
   await ensureTable();
   const row = await getDatabase().getFirstAsync<{ value: string }>('SELECT value FROM device_state WHERE key = ?', key);
   return row?.value ?? null;
-}
-
-async function setDeviceValue(key: string, value: string): Promise<void> {
-  await ensureTable();
-  await getDatabase().runAsync('INSERT OR REPLACE INTO device_state (key, value) VALUES (?, ?)', key, value);
 }
 
 /** Game sound effects (and their haptics): on until the learner turns them off. */

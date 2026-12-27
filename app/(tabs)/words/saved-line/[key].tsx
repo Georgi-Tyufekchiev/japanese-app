@@ -7,7 +7,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-na
 
 import { TranslationReviewPanel } from '@/components/songs/TranslationReviewPanel';
 import { useSongReviewEntries } from '@/components/songs/useSongReviewEntries';
-import { teacherContext, useReviewVersion } from '@/services/songReviews';
+import { questionedEnglish, teacherContext, useReviewVersion } from '@/services/songReviews';
 import { AudioButton } from '@/components/AudioButton';
 import { confirmDeleteSavedLine } from '@/components/confirmDeleteSavedLine';
 import { LineExplain } from '@/components/explain/LineExplain';
@@ -166,7 +166,9 @@ export default function SavedLineScreen() {
       <LineExplain
         key={key}
         displayedEnglish={english}
-        line={{ text: line.text, english: humanEnglish, ...teacherContext(reviewEntry) }}
+        questioned={questionedEnglish(reviewEntry)}
+        // The learner's wording replaced this English: it is not sent, also before the review data is read.
+        line={{ text: line.text, english: song?.choice ? null : humanEnglish, ...teacherContext(reviewEntry) }}
         title={line.sourceTitle || null}
         blocks={blocks}
         lead={

@@ -1,4 +1,5 @@
 import { GRAMMAR_PATTERNS } from '../grammarPatterns';
+import { parseRubyText } from '../ruby';
 import { transformations } from '../transformations';
 
 it('covers every course pattern through lesson 13 with distinct sentence changes', () => {
@@ -14,4 +15,12 @@ it('covers every course pattern through lesson 13 with distinct sentence changes
       expect(answer).toMatch(/[ぁ-んァ-ン一-龯]/u);
     }
   }
+});
+
+it('gives every kanji its reading', () => {
+  const bare = Object.values(transformations)
+    .flatMap((items) => items ?? [])
+    .flatMap(({ source, task, answer, why }) => [source, task, answer, why])
+    .filter((text) => parseRubyText(text).some((s) => s.reading === undefined && /[一-龯々]/u.test(s.text)));
+  expect(bare).toEqual([]);
 });

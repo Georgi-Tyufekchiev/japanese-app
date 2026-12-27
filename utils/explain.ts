@@ -73,6 +73,8 @@ export const MAX_BATCH = 8;
 export const MAX_QUESTION = 200;
 /** A lyric's sentence often runs over a line or two, and who it is about is said just before. */
 const AROUND = 2;
+/** The most lines a phrase has (`songPhrases`). */
+const MOST_LINES = 3;
 const MAX_LINE = 200;
 const MAX_BODY = 4;
 const MAX_PARAGRAPH = 900;
@@ -109,6 +111,70 @@ export const explainKey = (text: string, title: string | null): string =>
   normaliseRepeat(text) ? `${sameText(title ?? '')}\n${sameText(text).replace(/[。｡.]$/, '')}` : '';
 
 export const canExplain = (text: string): boolean => hasJapanese(text) && normaliseRepeat(text) !== '' && Array.from(text).length <= MAX_LINE;
+
+/** A lyric an answer about `text` may have been kept under; `covers`: which of `text`'s own lines it holds (0 = its first). */
+export interface Grouping {
+  text: string;
+  covers: number[];
+  /** Lines it holds that `text` does not. */
+  outside: number;
+}
+
+/**
+ * The other ways a song's lines could have been grouped around `text` (one line or a phrase of them). A translation that
+ * arrives, changes or goes moves where phrases end, and with them `explainKey`, so what was paid for is looked for under
+ * these too. `need`: the lines of `text` an answer can be about. Nothing when the song has no such lyric.
+ */
+export function groupingsOf(texts: readonly string[], text: string): { runs: Grouping[]; need: number[] } {
+  const same = (value: string) => explainKey(value, null);
+  const wanted = same(text);
+  const join = (from: number, to: number) => texts.slice(from, to + 1).join(' ');
+  const runs = new Map<string, Grouping>();
+  const need = new Set<number>();
+  for (let a = 0; a < texts.length; a++) {
+    let b = a;
+    while (b < texts.length && b - a < MOST_LINES && same(join(a, b)) !== wanted) b++;
+    if (!wanted || b >= texts.length || b - a >= MOST_LINES) continue;
+    for (let i = a; i <= b; i++) if (canExplain(texts[i])) need.add(i - a);
+    for (let x = Math.max(0, a - MOST_LINES + 1); x <= b; x++) {
+      for (let y = Math.max(a, x); y < Math.min(texts.length, x + MOST_LINES); y++) {
+        const run = join(x, y);
+        const key = same(run);
+        if (key === wanted || runs.has(key)) continue;
+        const covers: number[] = [];
+        for (let i = Math.max(a, x); i <= Math.min(b, y); i++) covers.push(i - a);
+        runs.set(key, { text: run, covers, outside: y - x + 1 - covers.length });
+      }
+    }
+  }
+  return { runs: [...runs.values()], need: [...need] };
+}
+
+/**
+ * The kept answers that best stand for a lyric that has none of its own: its own lines first, then a longer or
+ * overlapping phrase for what is left, in the order sung. Each is one answer about its own lyric: never merged.
+ * `covered`: every line has one, so nothing is to be paid for.
+ */
+export function keptElsewhere<T>({ runs, need }: { runs: Grouping[]; need: number[] }, title: string | null, kept: ReadonlyMap<string, T>): { found: T[]; covered: boolean } {
+  const left = new Set(need);
+  const picked: { at: number; value: T }[] = [];
+  const has = runs.flatMap((run) => {
+    const value = kept.get(explainKey(run.text, title));
+    return value === undefined ? [] : [{ ...run, value }];
+  });
+  for (const inside of [true, false]) {
+    for (;;) {
+      const gain = (run: Grouping) => run.covers.filter((i) => left.has(i)).length;
+      const best = has
+        .filter((run) => (inside ? run.outside === 0 : true) && gain(run) > 0)
+        .sort((a, b) => gain(b) - gain(a) || a.outside - b.outside)[0];
+      if (!best) break;
+      for (const i of best.covers) left.delete(i);
+      picked.push({ at: best.covers[0], value: best.value });
+    }
+  }
+  return { found: picked.sort((a, b) => a.at - b.at).map((p) => p.value), covered: need.length > 0 && left.size === 0 };
+}
 
 /** Keep occurrence indices so repeated lyrics retain their own readings and translations. */
 export function surroundingIndices(texts: readonly string[], at: number): { before: number[]; after: number[] } {
@@ -390,7 +456,10 @@ export function readTranslationReviews(json: string, lines: readonly ExplainLine
     const target = lines[id - 1].review, r = raw?.review;
     if (!target || !r || r.id !== id || !['accurate','awkward','incorrect','ambiguous'].includes(r.verdict) || typeof r.reason !== 'string' || typeof r.evidence !== 'string' || typeof r.uncertain !== 'boolean') continue;
     const reason = shown(r.reason, 260), evidence = shown(r.evidence, 120);
-    if (!reason || !evidence || !(target.text.includes(evidence) || target.before.some((x) => x.includes(evidence)) || target.after.some((x) => x.includes(evidence)))) continue;
+    // Both sides spaced the same way: a lyric's full-width space must not throw a paid review away.
+    const flat = (value: string) => value.normalize('NFKC').replace(/[\s\p{Cc}]+/gu, ' ').replace(/\p{Cf}/gu, '');
+    const quoted = flat(evidence);
+    if (!reason || !quoted || ![target.text, ...target.before, ...target.after].some((x) => flat(x).includes(quoted))) continue;
     const suggestion = r.suggestion === null ? null : shown(r.suggestion, 280);
     if (r.suggestion !== null && !suggestion) continue;
     if (r.verdict === 'incorrect' && (!suggestion || suggestion.toLowerCase() === target.english.toLowerCase())) continue;
@@ -398,6 +467,18 @@ export function readTranslationReviews(json: string, lines: readonly ExplainLine
     if (r.verdict === 'awkward' && !suggestion) continue;
     if (r.verdict === 'ambiguous' && !suggestion) continue;
     found.set(id - 1, { fingerprint: target.fingerprint, verdict: r.verdict, suggestion, reason, evidence, uncertain: r.uncertain });
+  }
+  return found;
+}
+
+/** The lines (0-based) whose review came back as null: asked and paid for, and the teacher had no verdict. */
+export function readNoVerdicts(json: string, lines: readonly ExplainLine[]): Set<number> {
+  const found = new Set<number>();
+  const entries = listOf((parsed(json) as { lines?: unknown } | null)?.lines) as ({ id?: unknown; review?: unknown } | null)[];
+  for (const raw of entries) {
+    const id = raw?.id;
+    if (typeof id !== 'number' || !Number.isInteger(id) || !lines[id - 1]?.review || raw?.review !== null) continue;
+    if (entries.filter((other) => other?.id === id).length === 1) found.add(id - 1);
   }
   return found;
 }

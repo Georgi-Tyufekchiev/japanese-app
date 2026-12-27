@@ -343,21 +343,22 @@ export async function breakDownCorpus(
 export async function addToBreakdownHistory(text: string, at = new Date()): Promise<void> {
   const clean = text.normalize('NFC').trim();
   if (!clean) return;
-  const db = getDatabase();
   const now = at.toISOString();
-  await db.runAsync(
-    `INSERT INTO breakdown_history (text, created_at, viewed_at) VALUES (?, ?, ?)
-     ON CONFLICT (text) DO UPDATE SET viewed_at = excluded.viewed_at`,
-    clean,
-    now,
-    now,
-  );
-  // Keep the history short; the oldest entries go first.
-  await db.runAsync(
-    `DELETE FROM breakdown_history
-      WHERE id NOT IN (SELECT id FROM breakdown_history ORDER BY viewed_at DESC, id DESC LIMIT ?)`,
-    BREAKDOWN_HISTORY_LIMIT,
-  );
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    await txn.runAsync(
+      `INSERT INTO breakdown_history (text, created_at, viewed_at) VALUES (?, ?, ?)
+       ON CONFLICT (text) DO UPDATE SET viewed_at = excluded.viewed_at`,
+      clean,
+      now,
+      now,
+    );
+    // Keep the history short; the oldest entries go first.
+    await txn.runAsync(
+      `DELETE FROM breakdown_history
+        WHERE id NOT IN (SELECT id FROM breakdown_history ORDER BY viewed_at DESC, id DESC LIMIT ?)`,
+      BREAKDOWN_HISTORY_LIMIT,
+    );
+  });
 }
 
 export async function getBreakdownHistory(): Promise<HistoryEntry[]> {

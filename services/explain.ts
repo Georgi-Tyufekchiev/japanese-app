@@ -24,6 +24,9 @@ import {
   linesAround,
   MAX_BATCH,
   readExplanations,
+  groupingsOf,
+  keptElsewhere,
+  readNoVerdicts,
   readTranslationReviews,
   readFollowUp,
   type ExplainLine,
@@ -51,7 +54,9 @@ import { lineBreakdown } from '@/utils/lineBreakdown';
 import { isHumanTranslation } from '@/utils/learningEvidence';
 import { phraseTranslation, songPhrases } from '@/utils/reelsPhrases';
 import { preparedSuggestion, type ReviewTarget } from '@/utils/translationReview';
-import { getReviewConsent, getTranslationReviews, getUncertainReviews, markUncertainReviews, storeTranslationReviews } from '@/services/reviewCache';
+import { getNoVerdicts, getReviewConsent, getTranslationReviews, getUncertainReviews, markUncertainReviews, storeNoVerdicts, storeTranslationReviews } from '@/services/reviewCache';
+import { findKept } from '@/services/keptAnswers';
+import { explainerEnglish } from '@/services/songReviews';
 import { getSongReviewData } from '@/services/songReviewData';
 
 /**
@@ -203,9 +208,10 @@ type Asked =
 async function ask(lines: readonly ExplainLine[], title: string | null, timeoutMs: number, use: AiUse, mostUsd: number | null): Promise<Asked> {
   const [lesson, style] = await Promise.all([lessonNow(), getExplainStyle()]);
   const cached = await getTranslationReviews(lines.flatMap((line) => line.review ? [line.review.fingerprint] : []));
+  const none = await getNoVerdicts(lines.flatMap((line) => line.review ? [line.review.fingerprint] : []));
   const consent = await getReviewConsent();
   const consentSafe = lines.map((line) => consentedReview(line, consent));
-  const sendable = consentSafe.map((line) => line.review && (preparedSuggestion(line.review) || cached.has(line.review.fingerprint) || reviewFlights.has(line.review.fingerprint)) ? { ...line, review: undefined } : line);
+  const sendable = consentSafe.map((line) => line.review && (preparedSuggestion(line.review) || cached.has(line.review.fingerprint) || none.has(line.review.fingerprint) || reviewFlights.has(line.review.fingerprint)) ? { ...line, review: undefined } : line);
   const claimed = sendable.flatMap((line) => line.review ? [line.review.fingerprint] : []);
   claimed.forEach((fingerprint) => reviewFlights.add(fingerprint));
   let reply: Reply;
@@ -223,6 +229,8 @@ async function ask(lines: readonly ExplainLine[], title: string | null, timeoutM
     if (answer.text !== null) {
       const reviews = readTranslationReviews(answer.text, sendable);
       if (reviews.size) await storeTranslationReviews([...reviews.values()]).catch(() => undefined);
+      const without = [...readNoVerdicts(answer.text, sendable)].map((n) => sendable[n].review!.fingerprint);
+      if (without.length) await storeNoVerdicts(without).catch(() => undefined);
     }
   } catch (error) { claimed.forEach((fingerprint) => reviewFlights.delete(fingerprint)); throw error; }
   claimed.forEach((fingerprint) => reviewFlights.delete(fingerprint));
@@ -264,13 +272,17 @@ export async function estimateReviewRequests(targets: readonly ReviewTarget[]): 
 }
 
 /** Review-only asks do not create or replace explanations. */
-export async function requestReviewRequests(targets: readonly ReviewTarget[], maxUsd: number, options?: { cancelled?: () => boolean; onProgress?: () => void; retryUnknown?: boolean; validateBatch?: (targets: readonly ReviewTarget[]) => Promise<void>; modelId?: string; effort?: Effort }): Promise<void> {
+export async function requestReviewRequests(targets: readonly ReviewTarget[], maxUsd: number, options?: { cancelled?: () => boolean; onProgress?: () => void; retryUnknown?: boolean; validateBatch?: (targets: readonly ReviewTarget[]) => Promise<void>; modelId?: string; effort?: Effort }): Promise<{ noAnswer: number }> {
   let remaining = maxUsd;
+  /** Lines answered with no verdict, and with an answer that could not be read: the other batches still go on. */
+  let noAnswer = 0;
+  let unread = 0;
   for (let at = 0; at < targets.length; at += MAX_BATCH) {
-    if (options?.cancelled?.()) return;
+    if (options?.cancelled?.()) return { noAnswer };
     const batch = targets.slice(at, at + MAX_BATCH);
     const cached = await getTranslationReviews(batch.map((t) => t.fingerprint));
-    const needed = batch.filter((t) => !cached.has(t.fingerprint) && !reviewFlights.has(t.fingerprint));
+    const none = await getNoVerdicts(batch.map((t) => t.fingerprint));
+    const needed = batch.filter((t) => !cached.has(t.fingerprint) && !none.has(t.fingerprint) && !reviewFlights.has(t.fingerprint));
     if (!needed.length) { options?.onProgress?.(); continue; }
     if (needed.some((t) => t.source !== 'human') && !(await getReviewConsent())) throw new Error('Consent is required before sending private or machine translations.');
     // The consent read above yielded; recheck cache and active work before claiming these fingerprints.
@@ -278,12 +290,12 @@ export async function requestReviewRequests(targets: readonly ReviewTarget[], ma
     const owned = needed.filter((t) => !latest.has(t.fingerprint) && !reviewFlights.has(t.fingerprint));
     if (!owned.length) { options?.onProgress?.(); continue; }
     await options?.validateBatch?.(owned);
-    if (options?.cancelled?.()) return;
+    if (options?.cancelled?.()) return { noAnswer };
     if (owned.some((t) => reviewFlights.has(t.fingerprint))) throw new Error('A review is already running.');
     const uncertain = await getUncertainReviews(owned.map((t) => t.fingerprint));
     if (uncertain.size && !options?.retryUnknown) throw new Error('A previous review request may have incurred a charge. Recheck the estimate and explicitly approve a retry.');
     const explanations = await reviewExplanations(owned);
-    if (options?.cancelled?.()) return;
+    if (options?.cancelled?.()) return { noAnswer };
     if (owned.some((t) => reviewFlights.has(t.fingerprint))) throw new Error('A review is already running.');
     owned.forEach((t) => reviewFlights.add(t.fingerprint));
     const prompt = reviewPrompt(owned, explanations);
@@ -299,15 +311,20 @@ export async function requestReviewRequests(targets: readonly ReviewTarget[], ma
     remaining = Math.max(0, remaining - reply.usd);
     if (!reply.answer.text) { owned.forEach((t) => reviewFlights.delete(t.fingerprint)); if (reply.usd > 0) await markUncertainReviews(owned.map((t) => t.fingerprint)); throw new Error('The provider returned no usable translation review. The request may have incurred a charge.'); }
     const parsed = readTranslationReviews(reply.answer.text, shell);
-    try { await storeTranslationReviews([...parsed.values()]); }
-    finally { owned.forEach((t) => reviewFlights.delete(t.fingerprint)); }
-    if (parsed.size !== owned.length) {
-      const missing = owned.filter((t) => !parsed.has(owned.indexOf(t)));
-      await markUncertainReviews(missing.map((t) => t.fingerprint));
-      throw new Error('Some lines could not be verified. Valid results were saved. Review the cost before explicitly retrying missing lines.');
+    const without = readNoVerdicts(reply.answer.text, shell);
+    try {
+      await storeTranslationReviews([...parsed.values()]);
+      await storeNoVerdicts(owned.filter((_, n) => without.has(n)).map((t) => t.fingerprint));
     }
+    finally { owned.forEach((t) => reviewFlights.delete(t.fingerprint)); }
+    const bad = owned.filter((_, n) => !parsed.has(n) && !without.has(n));
+    if (bad.length) await markUncertainReviews(bad.map((t) => t.fingerprint));
+    noAnswer += without.size;
+    unread += bad.length;
     options?.onProgress?.();
   }
+  if (unread) throw new Error(`${noAnswer + unread} ${noAnswer + unread === 1 ? 'line had' : 'lines had'} no answer. The rest were saved. Check the cost before trying again.`);
+  return { noAnswer };
 }
 
 async function keep(found: readonly LineExplanation[]): Promise<void> {
@@ -369,7 +386,7 @@ export async function withContext(line: ExplainLine, title: string | null): Prom
 export function explainLine(line: ExplainLine, title: string | null, opts?: { again?: boolean }): Promise<AiProblem | null> {
   if (!canExplain(line.text)) return Promise.resolve('bad');
   return shared(explainKey(line.text, title), async () => {
-    if (!opts?.again && (await db.getExplanation(line.text, title))) return null;
+    if (!opts?.again && ((await db.getExplanation(line.text, title)) || (await findKept(line.text, title)).covered)) return null;
     const asked = await ask([await withContext(line, title)], title, ONE_LINE_MS, opts?.again ? 'again' : 'line', null);
     if (!asked.answered) return asked.problem;
     await keep(asked.found);
@@ -439,20 +456,25 @@ async function songWork(songId: number): Promise<{ title: string; lines: Explain
     const key = explainKey(phrase.text, title);
     if (phrase.jp && !phrase.weak && canExplain(phrase.text) && !at.has(key)) at.set(key, n);
   }
-  const explained = await db.getExplanations([...at.keys()]);
+  // A lyric grouped otherwise when it was explained is explained: it is not asked, or priced, again.
+  const texts0 = song.lines.map((line) => line.text);
+  const others = new Map([...at].map(([key, n]) => [key, groupingsOf(texts0, phrases[n].text)]));
+  const explained = await db.getExplanations([...at.keys(), ...[...others.values()].flatMap((o) => o.runs.map((run) => explainKey(run.text, title)))]);
   const reviewData = await getSongReviewData(songId, loaded.song).catch(() => []);
   const targets = reviewData.filter((row) => row.target).map((row) => row.target!);
   const knownReviews = await getTranslationReviews(targets.map((target) => target.fingerprint));
   const consent = await getReviewConsent();
   const byIndex = new Map(reviewData.map((row) => [row.i, row]));
   const lines = [...at]
-    .filter(([key]) => !explained.has(key))
+    .filter(([key]) => !explained.has(key) && !keptElsewhere(others.get(key)!, title, explained).covered)
     .map(([, n]): ExplainLine => {
       const row = byIndex.get(phrases[n].i);
       const target = row?.target;
       // Reuse a cached review at zero cost. Private/machine wording is omitted without opt-in.
       const review = target && !row?.decision?.conflict && row?.decision?.dismissed !== target.basis && !preparedSuggestion(target) && !knownReviews.has(target.fingerprint) && (target.source === 'human' || consent) ? target : undefined;
-      return { text: texts[n], english: phraseTranslation(phrases[n], english), ...linesAround(texts, n), blocks: blocksOf(phrases[n], english), ...(review ? { review } : {}) };
+      const known = row?.target ? (knownReviews.get(row.target.fingerprint) ?? preparedSuggestion(row.target)) : null;
+      const said = explainerEnglish(row ? { ...row, review: known } : undefined, phraseTranslation(phrases[n], english));
+      return { text: texts[n], english: said, ...linesAround(texts, n), blocks: blocksOf(phrases[n], english), ...(review ? { review } : {}) };
     });
   return { title, total: at.size, lines };
 }

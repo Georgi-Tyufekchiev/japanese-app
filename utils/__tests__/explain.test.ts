@@ -1,4 +1,6 @@
 import {
+  groupingsOf,
+  keptElsewhere,
   askQuestion,
   askUrl,
   canExplain,
@@ -264,5 +266,22 @@ it('keeps questions next to statements and clips only the outgoing context', () 
   const long = '空'.repeat(205);
   expect(linesAround(['行くの？', '行くの。', '行く の', long], 1)).toEqual({
     before: ['行くの？'], after: ['空'.repeat(200)],
+  });
+});
+
+describe('answers kept under another grouping', () => {
+  const texts = ['雨が', '降る', '風が吹く'];
+  const kept = (...lyrics: string[]) => new Map(lyrics.map((text) => [explainKey(text, 'S'), text]));
+
+  it('takes the lines’ own answers first, in order, then a longer phrase for what is left', () => {
+    const of = groupingsOf(texts, '雨が 降る');
+    expect(keptElsewhere(of, 'S', kept('降る', '雨が', '雨が 降る 風が吹く'))).toEqual({ found: ['雨が', '降る'], covered: true });
+    expect(keptElsewhere(of, 'S', kept('雨が 降る 風が吹く'))).toEqual({ found: ['雨が 降る 風が吹く'], covered: true });
+    expect(keptElsewhere(of, 'S', kept('雨が'))).toEqual({ found: ['雨が'], covered: false });
+    expect(keptElsewhere(of, 'S', kept('風が吹く'))).toEqual({ found: [], covered: false });
+  });
+
+  it('has nothing for a lyric the song does not have', () => {
+    expect(groupingsOf(texts, '雪が舞う').runs).toEqual([]);
   });
 });

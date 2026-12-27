@@ -165,6 +165,48 @@ describeIfBuilt('the lesson grammar drill on a seeded learner', () => {
     for (const lesson of LESSONS) expect(await service.getGrammarDrillReady(lesson)).toBe(true);
   });
 
+  it.each([4, 5, 6, 7, 8, 9, 10, 11, 12])('lesson %i: every round has 10 items over many seeds', async (lesson) => {
+    const short = [];
+    for (let i = 0; i < 25; i += 1) {
+      const items = await service.buildGrammarDrill(lesson, { seed: i * 7919 + 1, now: NOW });
+      if (items.length !== 10) short.push([i, items.length]);
+    }
+    expect(short).toEqual([]);
+  });
+
+  it('asks every pattern over many rounds, and no corpus sentence in most of them', async () => {
+    // A learner with no history and no notes lines: what the seed alone brings.
+    await mockDb.runAsync("DELETE FROM practice_log WHERE format = 'grammar'");
+    await mockDb.runAsync('DELETE FROM lesson_notes');
+    const rounds = 100;
+    const patterns = new Set();
+    const sentences = new Map();
+    for (let i = 0; i < rounds; i += 1) {
+      for (const item of await service.buildGrammarDrill(12, { seed: i * 104729 + 7, now: NOW })) {
+        patterns.add(item.patternId);
+        if (item.key.startsWith('s:')) sentences.set(item.key, (sentences.get(item.key) ?? 0) + 1);
+      }
+    }
+    const askable = ['wa-topic', 'mo-also', 'no-possessive', 'ka-question', 'ni-target', 'to-and', 'kara-made', 'he-direction', 'wo-object', 'de-place', 'ga-subject', 'ya-nado', 'dake', 'yori-comparison', 'masu', 'masenka', 'desu', 'janai', 'adjectives'];
+    expect(askable.filter((id) => !patterns.has(id))).toEqual([]);
+    expect([...sentences].filter(([, n]) => n > rounds * 0.6)).toEqual([]);
+  });
+
+  it('brings other sentences in the rounds after, with the history carried over', async () => {
+    const practiceLog = require('../practiceLog');
+    const keys = new Set();
+    let asked = 0;
+    for (let round = 0; round < 10; round += 1) {
+      const at = new Date(NOW.getTime() + (round + 1) * 86_400_000);
+      for (const item of await service.buildGrammarDrill(12, { seed: round * 31 + 5, now: at })) {
+        keys.add(item.key);
+        asked += 1;
+        await practiceLog.recordPracticeAnswer({ format: 'grammar', wordId: null, patternId: item.patternId, correct: true }, at);
+      }
+    }
+    expect(keys.size).toBeGreaterThan(asked * 0.6);
+  });
+
   it('prints the sessions (for the report)', () => {
     for (const lesson of LESSONS) {
       process.stdout.write(`L${lesson}: ${sessions.get(lesson).map((s) => s.length).join(', ')} items; ` +

@@ -13,7 +13,7 @@ import { IconSize, PRESSED_OPACITY, Spacing, TextStyles, type ThemeColors } from
 import { useTheme } from '@/hooks/useTheme';
 import { isParticle } from '@/utils/breakdownTags';
 import { sha256 } from '@/utils/sha256';
-import type { ExplainLine } from '@/utils/explain';
+import type { ExplainLine, LineExplanation } from '@/utils/explain';
 import type { LineBlock } from '@/utils/lineBreakdown';
 
 const TABS = [
@@ -26,6 +26,10 @@ interface LineExplainProps {
   line: ExplainLine;
   /** Compared locally only, never included in the prompt. */
   displayedEnglish?: string | null;
+  /** English a review doubts: an answer made with it says so. */
+  questioned?: string | null;
+  /** The phrase `line` is part of, with the English shown for it: asked about when the line has no answer of its own. */
+  within?: ExplainLine & { shown?: string | null };
   /** "Artist · Song". */
   title: string | null;
   blocks: readonly LineBlock[];
@@ -43,14 +47,22 @@ interface LineExplainProps {
  * A line's actions, then its explanation or its breakdown (the Reels sheet, the gap game's pause, a saved line's page).
  * One line per mount: give it another `key` for another line.
  */
-export function LineExplain({ line, displayedEnglish, title, blocks, colors: own, lead, onGrammar, onCopy, onNoKey, onExplained }: LineExplainProps) {
+export function LineExplain({ line, displayedEnglish, questioned, within, title, blocks, colors: own, lead, onGrammar, onCopy, onNoKey, onExplained }: LineExplainProps) {
   const theme = useTheme();
   const colors = own ?? theme.colors;
   const sent = { ...line, blocks };
-  const { explanation, canAsk, working, problem, explain, more, followUps, asked, followProblem, follow, tab, setTab } = useLineExplain(sent, title, { onNoKey, onExplained });
-  const particles = useMemo(() => [...new Set(blocks.flatMap((b) => b.tags.map((t) => t.text)).filter(isParticle))], [blocks]);
-  const help = useMemo(() => explanation ? lessonHelp(explanation, blocks, followUps) : {}, [explanation, blocks, followUps]);
-  const text = useExplainText(line.text, title, blocks, explanation, followUps);
+  const { explanation, canAsk, others, about, working, problem, explain, more, followUps, asked, followProblem, follow, tab, setTab } = useLineExplain(sent, title, { within, onNoKey, onExplained });
+  const wide = within && about.text === within.text ? within : null;
+  // The blocks of the lyric the lesson is about; the phrase's are built anew on every render, so held by its text.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lessonBlocks = useMemo(() => wide?.blocks ?? blocks, [wide?.text, blocks]);
+  const particles = useMemo(() => [...new Set(lessonBlocks.flatMap((b) => b.tags.map((t) => t.text)).filter(isParticle))], [lessonBlocks]);
+  const help = useMemo(() => explanation ? lessonHelp(explanation, lessonBlocks, followUps) : {}, [explanation, lessonBlocks, followUps]);
+  const text = useExplainText(about.text, title, lessonBlocks, explanation, followUps);
+  const note = !explanation?.wordingHash ? null
+    : displayedEnglish && !wide && sha256(displayedEnglish) !== explanation.wordingHash ? 'Explained with earlier wording'
+      : questioned && sha256(questioned) === explanation.wordingHash ? 'Made with wording since questioned' : null;
+  const lesson = !!explanation || others.length > 0;
   const rows = <PhraseRows blocks={blocks} colors={colors} onGrammar={onGrammar} onCopy={onCopy} />;
 
   return (
@@ -76,13 +88,21 @@ export function LineExplain({ line, displayedEnglish, title, blocks, colors: own
           {problem}
         </Text>
       ) : null}
-      {explanation ? <SegmentedControl segments={TABS} selected={tab} onSelect={setTab} accessibilityLabel="About this line" colors={colors} style={styles.under} /> : null}
+      {lesson ? <SegmentedControl segments={TABS} selected={tab} onSelect={setTab} accessibilityLabel="About this line" colors={colors} style={styles.under} /> : null}
       <View style={styles.under}>
-        {explanation?.wordingHash && displayedEnglish && tab === 'explanation' && sha256(displayedEnglish) !== explanation.wordingHash ? (
-          <Text style={[TextStyles.rowDetail, { color: colors.textSecondary, marginBottom: Spacing.sm }]}>Explained with earlier wording</Text>
+        {wide && tab === 'explanation' ? (
+          <View style={styles.about}>
+            <Text style={[TextStyles.jpRow, { color: colors.text }]} accessibilityLanguage="ja-JP">{wide.text}</Text>
+            {wide.shown ? <Text style={[TextStyles.rowDetail, { color: colors.textSecondary }]}>{wide.shown}</Text> : null}
+          </View>
+        ) : null}
+        {note && tab === 'explanation' ? (
+          <Text style={[TextStyles.rowDetail, { color: colors.textSecondary, marginBottom: Spacing.sm }]}>{note}</Text>
         ) : null}
         {explanation && tab === 'explanation' ? (
           <Explanation help={help} explanation={explanation} followUps={followUps} particles={particles} asking={asked} busy={working} problem={followProblem} onAsk={follow} text={text} onCopy={onCopy} colors={colors} />
+        ) : others.length && tab === 'explanation' ? (
+          others.map((answer) => <Kept key={answer.key} answer={answer} title={title} blocks={blocks} colors={colors} onCopy={onCopy} />)
         ) : (
           rows
         )}
@@ -91,7 +111,36 @@ export function LineExplain({ line, displayedEnglish, title, blocks, colors: own
   );
 }
 
+interface KeptProps {
+  answer: LineExplanation;
+  title: string | null;
+  blocks: readonly LineBlock[];
+  colors: ThemeColors;
+  onCopy: (text: string) => void;
+}
+
+/** An answer kept for another grouping of these lines, under its own lyric, with what was asked about it. */
+function Kept({ answer, title, blocks, colors, onCopy }: KeptProps) {
+  const own = { text: answer.text, english: null };
+  const { explanation, working, followUps, asked, followProblem, follow } = useLineExplain(own, title, {});
+  const help = useMemo(() => explanation ? lessonHelp(explanation, blocks, followUps) : {}, [explanation, blocks, followUps]);
+  const particles = useMemo(() => [...new Set(blocks.filter((b) => answer.text.includes(b.text)).flatMap((b) => b.tags.map((t) => t.text)).filter(isParticle))], [blocks, answer.text]);
+  const text = useExplainText(answer.text, title, blocks, explanation, followUps);
+  return (
+    <View style={styles.about}>
+      <Text style={[TextStyles.jpRow, { color: colors.text }]} accessibilityLanguage="ja-JP">{answer.text}</Text>
+      {explanation ? (
+        <Explanation help={help} explanation={explanation} followUps={followUps} particles={particles} asking={asked} busy={working} problem={followProblem} onAsk={follow} text={text} onCopy={onCopy} colors={colors} />
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  about: {
+    gap: Spacing.xs,
+    marginBottom: Spacing.sm,
+  },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

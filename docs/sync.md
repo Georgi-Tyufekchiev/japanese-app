@@ -36,6 +36,9 @@ While a review session is open, an incoming sync waits until it ends ("Will sync
   other device added them again afterwards. A list made again under a deleted name, or one renamed to it (or renamed
   away and back), is a list of its own: it keeps its items, and the old list's copy on the other device brings only
   what was added to it after the deletion. A rename that only changes case is not a deletion.
+  A rename takes the other device's items and removals with it, made before or after.
+  Until a full round of syncs settles it, the order the devices sync in can change a list's made date, and whether items
+  a third device still holds under an old name (renamed by one, deleted or made again by another) end in the renamed list.
 - **Deletions are remembered for a year.** After a year a device forgets a deletion (at launch and after a sync), so
   the list of deletions doesn't grow forever. Three are never forgotten: a kanji sent back to New (its memory starts again
   there), a Known mark taken back with Undo (the word follows its flashcard again) and a word taken out of My words while it is still in a list (the list would put it back). A device or a backup
@@ -138,6 +141,9 @@ to update. There is no pairing secret (the learner's choice): it is plain, on th
   separator before, so those tombstones never matched; a file's NULs are read as the separator.
 - Lists: each copy's `namedAt` (user.db `custom_lists.named_at`, set by a rename; `createdAt` when absent) is compared
   with the name's tombstone, not its `createdAt`; the name given last wins.
+- Renames: a `listRename` record (from, to, the list's `createdAt`, when) moves a copy under an old name into the renamed
+  list, item removals too; a `listGone` marks a deletion, after which the name is another list's
+  (`services/db/listRenames.ts`). A backup from before has neither and merges by name.
 - `services/sync.ts`: the protocol (snapshot → merged), the review-session guard (`holdSync`) and settings. A reply or
   a send that fails is not a failed merge: the merged data stays and shows at once, and the card goes back to Connected
   (with the reason) or Looking (`services/__tests__/sync.test.ts`).

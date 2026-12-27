@@ -1,9 +1,9 @@
 import { ChevronLeft, ChevronRight, Copy, Heart, type LucideIcon } from 'lucide-react-native';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, type ComponentProps, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { TranslationReviewPanel } from '@/components/songs/TranslationReviewPanel';
-import { teacherContext, type TranslationEntry } from '@/services/songReviews';
+import { questionedEnglish, teacherContext, type TranslationEntry } from '@/services/songReviews';
 import { LineExplain } from '@/components/explain/LineExplain';
 import { RubyNote } from '@/components/RubyNote';
 import { Fonts, IconSize, Spacing, TextStyles, Type } from '@/constants/theme';
@@ -43,6 +43,8 @@ interface BreakdownSheetProps {
   reduceMotion: boolean;
   /** The human English that may go to the AI with the line. */
   explainEnglish: string | null;
+  /** The phrase the line is part of, where the sheet shows a single line of it (the gap game). */
+  within?: ComponentProps<typeof LineExplain>['within'];
   /** "Artist · Song". */
   songName: string | null;
   /** Whether the line is liked; null while that is read. */
@@ -93,7 +95,7 @@ function Like({ liked, onPress }: { liked: boolean | null; onPress: () => void }
  * with it, then each phrase with its English and a label for each particle and ending. What a word means is a tap on the
  * line away, so it is not here.
  */
-export function BreakdownSheet({ entry, pieces, text, translation, glossFrom, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion, explainEnglish, songName, liked, onLike, onExplained, nav, overlay }: BreakdownSheetProps) {
+export function BreakdownSheet({ entry, pieces, text, translation, glossFrom, machine, credit, onGrammar, onCopy, onClose, bottomInset, reduceMotion, explainEnglish, within, songName, liked, onLike, onExplained, nav, overlay }: BreakdownSheetProps) {
   const blocks = useMemo(() => lineBreakdown(pieces, glossFrom), [pieces, glossFrom]);
   const url = credit?.url;
   const read = useMemo(() => rubyLine(text, segmentsOf(pieces)), [text, pieces]);
@@ -123,7 +125,9 @@ export function BreakdownSheet({ entry, pieces, text, translation, glossFrom, ma
         {entry ? <TranslationReviewPanel dark key={entry.key} entry={entry} /> : null}
         <LineExplain
           displayedEnglish={translation}
+          questioned={questionedEnglish(entry)}
           line={{ text, english: explainEnglish, ...teacherContext(entry) }}
+          within={within}
           title={songName}
           blocks={blocks}
           colors={R}

@@ -83,9 +83,24 @@ const BIG = [
 const isLessonSix = (item: GrammarDrillItem) => getPattern(item.patternId)?.mnn === 6;
 
 describe('buildGrammarDrillSession', () => {
-  it('prefers richer sentences', () => {
-    const [first] = buildGrammarDrillSession(input([sentence('私 は 本 を 読みます 。', ['wa-topic', 'wo-object', 'masu']), sentence(RICH, ['wa-topic', 'de-place', 'wo-object', 'masu'], 'lesson', 's:rich')]));
-    expect(first.key).toBe('s:rich');
+  // The pattern is chosen first, then a sentence of it: richer ones more often, never the same one every time.
+  it('takes richer sentences more often, not always', () => {
+    const pool = [sentence('私 は 本 を 読みます 。', ['wa-topic', 'wo-object', 'masu']), sentence(RICH, ['wa-topic', 'de-place', 'wo-object', 'masu'], 'lesson', 's:rich')];
+    const firsts = Array.from({ length: 100 }, (_, seed) => buildGrammarDrillSession(input(pool, { seed, misses: ['wo-object'] }))[0].key);
+    const rich = firsts.filter((k) => k === 's:rich').length;
+    expect(rich).toBeGreaterThan(50);
+    expect(rich).toBeLessThan(100);
+  });
+
+  it('places lesson N apart, and never shortens the round for it', () => {
+    // Lesson 12 has one pattern here (より): two items at most, with the gap; the round stays full.
+    const older = BIG.map((s) => ({ ...s }));
+    const more = sentence('駅 より 学校 へ 行きます 。', ['yori-comparison', 'he-direction', 'masu']);
+    const again = sentence('家 より 駅 へ 帰ります 。', ['yori-comparison', 'he-direction', 'masu']);
+    for (let seed = 0; seed < 50; seed += 1) {
+      const items = buildGrammarDrillSession(input([...older, more, again], { lesson: 12, seed }));
+      expect([seed, items.length]).toEqual([seed, 10]);
+    }
   });
 
   it('blanks the missed point, else the one practised longest ago (never = oldest), lesson N on a tie', () => {
@@ -102,8 +117,8 @@ describe('buildGrammarDrillSession', () => {
     expect(buildGrammarDrillSession(input(rich, { ...at9, lastPractised: dates }))[0].patternId).toBe('wo-object');
     dates.delete('masu');
     expect(buildGrammarDrillSession(input(rich, { ...at9, lastPractised: dates }))[0].patternId).toBe('masu');
-    // Nothing practised: lesson 6's points win, the first in the sentence.
-    expect(buildGrammarDrillSession(input(rich))[0].patternId).toBe('de-place');
+    // Nothing practised: one of lesson 6's points wins (the seed's pick between equals).
+    expect(['de-place', 'wo-object']).toContain(buildGrammarDrillSession(input(rich))[0].patternId);
   });
 
   it('gives misses at most 3 items, and the missed patterns first', () => {

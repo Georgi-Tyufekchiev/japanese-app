@@ -38,7 +38,8 @@ example's source opens the saved line, while the sentence still opens its breakd
 
 **Change the sentence** offers 60 authored prompts across the 46 patterns in Lessons 1–13.
 Read or listen to the starting sentence, make the requested change aloud, and reveal one
-possible answer with a short explanation. The answer can be played or opened in Breakdown.
+possible answer with a short explanation. The answer can be played or opened in Breakdown. Every kanji there carries
+its reading (a test holds it).
 These examples are ungraded and stay separate from the workbook.
 
 Today derives its revisit dates from graded grammar answers in the existing practice log.
@@ -74,6 +75,7 @@ The exercise bank is static. No scan, remote service, generated corpus or dictio
 | `foundations.ts` | Introductions, shopping, Review B, L6–7 model sentences, the Saturday and Sunday diary | Topic, possession, hours, destinations, invitations, receiving and completion |
 | `descriptions.ts` | L8–10 substitutions, reasons and adverbs, the dance school reading, family picture | Noun modifiers, contrast, negatives, location, living things vs objects |
 | `review.ts` | L11–12, Review C, classroom picture and conversation roundup | Counters in context, duration, frequency, past descriptions and comparison |
+| `practice.ts` | L1–12, extra items so every pattern has at least six | Tiles, forms, particles and short exchanges |
 
 The exercises added in the review of 24 December 2026 are not from the pages. Each is a small substitution in one of the course's
 model sentences or in a pattern's own example, so no new construction is claimed. They still deserve a look by a teacher.
@@ -91,7 +93,7 @@ model, an unambiguous goal, a prompt and a reason. Keep a single grading target 
 Use the actual reply, time cue or speaker's intent to rule out other answers. If several choices fit,
 accept them all or leave the distractor out. Use ruby brackets on every kanji, including in choices,
 cues and feedback. Credit the pattern the gap tests, not one that only appears in the line: a miss opens that
-pattern. Every pattern taught in lessons 1–12 needs an exercise (a test holds it). Do not feed workbook material to the dictionary or the automatic blank generator.
+pattern. Every pattern taught in lessons 1–12 needs at least six exercises (a test holds it). Do not feed workbook material to the dictionary or the automatic blank generator.
 
 - In `utils/grammarWorkbook.ts`, `{へ=に/で/と}` accepts both へ and に. The text before the first
   slash lists accepted choices. Every shown choice is shuffled. Corrections preserve valid alternatives.
@@ -142,7 +144,7 @@ The vocabulary can't be filtered in SQL: `sentence_words` has about 1.2 links pe
 sentences down on the phone at session time is too slow (about 3 ms each on node; docs/db-performance.md D7).
 
 - `scripts/grammar-drill-pool.js` (a Jest runner like `scripts/daily-narabekae.js`; `npm run grammar:drill-pool`)
-  writes `assets/grammar-drill-pool.json`: **6,762 sentences, about 832 KB** (24 December 2026). The file records the `dictVersion`. Pattern
+  writes `assets/grammar-drill-pool.json`: **6,755 sentences, about 810 KB** (27 December 2026). The file records the `dictVersion`. Pattern
   ids are indices into a table in the header. Each entry holds the sentence id, `maxMnn`, its words and pattern indices,
   and the evidence below.
 - A sentence enters the pool when it:
@@ -198,6 +200,11 @@ These live in `utils/grammarDrill.ts` (pure). The tables are internal and pinned
   - two particles that both fit before the verb that follows (`CONFUSABLE_BEFORE`, `verbAfter`): 店で / 店に ある, 母に / 母から もらう, 山を / 山で 歩く;
   - a particle the corpus attests in that slot (the pool's evidence).
 - **The right particle for another reason is another point.** 忘れないで is no place で, 見に行く no destination に, 日本で一番 no place either: such a blank is not asked as that pattern.
+- Nor is a particle inside something else: に or と that make an adverb (いろいろと, お風呂先に), a set phrase (頭にくる, 耳にする,
+  手に入る, 気になる), も after a count (四つも), で before 、 (郵便局で、: the て-form of です).
+- Also never offered against each other: {が から}, {まで も を が で}, {の と や}, {か の}; before a verb, まで and から
+  against は; と and で against の after 何; に against で before お願い; and the verb pairs in `CONFUSABLE_BEFORE`.
+- Sentences no rule can catch are left out by id (`UNFIT_SENTENCES`): a whole sentence, or one particle blank of it.
 - A blank next to a word that could be cut another way is not asked (`cutIsSure`, docs/japanese-quality.md 5).
 - An item needs **3 or 4 choices**, otherwise it is dropped.
 - Notes lines take distractors only from {を に で へ が と から まで の}.
@@ -210,6 +217,7 @@ These live in `utils/grammarDrill.ts` (pure). The tables are internal and pinned
   adjective forms and the copula forms. Not asked: て-forms, ている, potential, conditionals.
 - All choices are in the answer's register (plain or polite), and no two share the same tense, polarity and mood, so
   食べた and 食べました never meet.
+- An affirmative form is not asked when the English says "not" (ぬるいです, "not hot enough").
 - **The English must tell the forms apart.** しよう and する are offered together only when it says "let's", "will" or the like (`isPlan`); a past answer needs a past in the English
   (`saysPast`), so わかりました / "Yes, I understand." is not asked.
 - Stative verbs (ある, いる, 分かる, できる) get no たい, ましょう or volitional choices.
@@ -236,27 +244,24 @@ The session is built in `utils/grammarDrillSession.ts` (pure, seeded with `creat
 
 - **Length:** 10 items, with no setting. A short pool gives a short session, never padding.
 - **Earlier grammar keeps coming back on its own.** The learner rarely goes back to earlier lessons, so lesson N's drill
-  is where older grammar gets practised. Nothing is forced: items are chosen **sentence first**, and the blank is any
-  drillable point in the sentence, old or new.
-  - **Sentences:** the drill prefers sentences with **more distinct grammar points** (all ≤ N), and a sentence that
-    also uses a lesson-N pattern gets a bonus. As the lessons advance, the sentences grow richer without any quota.
-  - **Which point is blanked:**
+  is where older grammar gets practised. Each item is chosen **pattern first**, then one of its sentences.
+  - **Which pattern:**
     1. A missed pattern (`getGrammarMisses`).
-    2. Otherwise the point practised **longest ago** (its latest `practice_log` grammar row; never practised counts as
+    2. Otherwise the one practised **longest ago** (its latest `practice_log` grammar row; never practised counts as
        oldest).
-    3. Lesson N's patterns win ties.
-  - So an old pattern the learner hasn't met for weeks surfaces inside a new lesson's sentence, and a recent one waits.
+    3. Lesson N's patterns win ties, then the seed.
+  - **Which sentence:** the seed's pick among that pattern's sentences, those with **more distinct grammar points**
+    (all ≤ N, one of lesson N's worth one more) more often. So the next round brings other sentences.
   - **Guards:**
-    - missed patterns get at most 3 items, and after 3 miss items a missed pattern isn't blanked again that session;
-    - lesson N gets at least 30% of the items when it has drillable patterns, but no upper limit, and the share is
-      capped at what lesson N can fill;
-    - every other pattern takes its turn by "longest ago".
+    - missed patterns get at most 3 items;
+    - lesson N gets at least 30% of the items when it can fill them, spread through the round; the round is never
+      made shorter for it.
 - **Limits and spacing:**
   - at most 2 items per pattern;
   - the same pattern never twice in a row, and its two items have at least two other items between them;
   - a sentence at most once per session.
-- **Fallback per pattern:** notes lines → corpus words of lessons 1..N → corpus with the JLPT augmentation → the
-  pattern's own example (✦) → the pattern is skipped.
+- **Fallback per pattern:** notes lines → corpus words of lessons 1..N → corpus with the JLPT augmentation (which also
+  joins when the lesson words give fewer than 5 sentences) → the pattern's own example (✦) → the pattern is skipped.
 - **Notes lines:** a seeded sample of 8 per session. Notes lines and pattern examples are checked against the corpus at
   session time.
 - **Again** leaves out this session's sentence keys (`s:`, `n:`, `e:`).

@@ -5,6 +5,7 @@ import { Alert, Linking } from 'react-native';
 
 import type { Asked } from '@/components/explain/Explanation';
 import { getExplanation, getFollowUps } from '@/services/db/explanations';
+import { findKept } from '@/services/keptAnswers';
 import { askFollowUp, explainLine, followBusyKey, loadExplain, problemText, useExplain, withContext } from '@/services/explain';
 import { askQuestion, askUrl, canExplain, explainKey, type ExplainLine, type FollowKind, type FollowUp, type LineExplanation, type ProviderId } from '@/utils/explain';
 import { modelFor, type AiProblem } from '@/utils/explainModels';
@@ -27,15 +28,24 @@ interface Options {
   onExplained?: () => void;
 }
 
+interface Lookup extends Options {
+  /** The phrase the line is part of: asked about when the line has no answer of its own. */
+  within?: ExplainLine;
+}
+
 /**
  * One line's explanation: the kept one with its follow-ups, asking for either (only ever on a tap) and the "⋯" menu. One
  * line per mount: give the component another `key` for another line, so nothing of one shows on the next.
  */
-export function useLineExplain(line: ExplainLine, title: string | null, { onNoKey, onExplained }: Options) {
+export function useLineExplain(own: ExplainLine, title: string | null, { within, onNoKey, onExplained }: Lookup) {
   const router = useRouter();
   const version = useExplain((s) => s.version);
   const first = useExplain((s) => modelFor(s.settings.models, 'line', s.keys));
   const second = useExplain((s) => modelFor(s.settings.models, 'again', s.keys));
+  /** Whether what shows and is asked is about `within`; settled by the first read. */
+  const [wide, setWide] = useState(false);
+  const line = wide && within ? within : own;
+  const [kept, setKept] = useState<{ others: LineExplanation[]; covered: boolean }>({ others: [], covered: false });
   const key = explainKey(line.text, title);
   const busy = useExplain((s) => s.busy.has(key));
   const out = useExplain((s) => {
@@ -61,15 +71,28 @@ export function useLineExplain(line: ExplainLine, title: string | null, { onNoKe
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getExplanation(line.text, title).catch(() => null), getFollowUps(line.text, title).catch(() => [])]).then(([found, asked]) => {
+    const none = { exact: null, others: [], covered: false };
+    void (async () => {
+      let text = own.text;
+      let found = await findKept(text, title).catch(() => none);
+      const wider = !found.exact && !!within && within.text !== own.text;
+      if (wider) {
+        text = within.text;
+        found = await findKept(text, title).catch(() => none);
+      }
+      const asked = await getFollowUps(text, title).catch(() => []);
       if (!active) return;
-      setExplanation(found ?? null);
+      setWide(wider);
+      setKept(found);
+      setExplanation(found.exact);
       setFollowUps(asked);
-    });
+    })();
     return () => {
       active = false;
     };
-  }, [line.text, title, version]);
+    // Both are rebuilt on every render; their text is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [own.text, within?.text, title, version]);
   useEffect(() => {
     loadExplain().catch(() => undefined);
   }, []);
@@ -130,9 +153,9 @@ export function useLineExplain(line: ExplainLine, title: string | null, { onNoKe
 
   /** The menu is the confirmation too: asking again is a second paid request. Not offered while one is out. */
   const more = () => {
-    const again = explanation && canExplain(line.text) && !working && !asked;
+    const again = (explanation || kept.covered) && canExplain(line.text) && !working && !asked;
     Alert.alert('More for this line', again ? `Asking again ${second ? `goes to ${second.name}` : 'sends the line again'} and counts toward your limit.` : undefined, [
-      ...(again ? [{ text: 'Ask again', onPress: () => void ask(true) }] : []),
+      ...(again ? [{ text: explanation ? 'Ask again' : 'Explain the whole line', onPress: () => void ask(true) }] : []),
       ...APPS.map(({ provider, name }) => ({ text: `Open ${name}`, onPress: () => void open(provider, name) })),
       { text: 'Cancel', style: 'cancel' as const },
     ]);
@@ -141,7 +164,11 @@ export function useLineExplain(line: ExplainLine, title: string | null, { onNoKe
   return {
     explanation: explanation ?? null,
     /** Explain shows only once it is known that there is none. */
-    canAsk: explanation === null && canExplain(line.text),
+    canAsk: explanation === null && !kept.covered && canExplain(line.text),
+    /** The answers about other groupings of these lines, when the lyric has none. */
+    others: explanation === null ? kept.others : [],
+    /** The lyric all of this is about: the line, or the phrase it is in. */
+    about: line,
     working,
     problem,
     explain: () => void ask(false),

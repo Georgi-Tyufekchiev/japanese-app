@@ -2,7 +2,9 @@ import { PRACTICE_ROUND, PRACTICE_ROUND_MAX, writingSourceSetting, type WritingS
 import { DEFAULT_SPEECH_OPTIONS, SPEECH_PITCH_RANGE, SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 
 import { getDatabase } from './connection';
+import type { Database } from './dbTypes';
 import { markMemoriesToReplay, SCHEDULING_SETTINGS } from './memoryReplay';
+import { runInTransactionAsync } from './transaction';
 
 /** A stored settings object (user.db `settings`, JSON values); empty when missing or unreadable. */
 export async function readSettingObject(key: string): Promise<Record<string, unknown>> {
@@ -23,8 +25,14 @@ export function parseSettingObject(value: string | null): Record<string, unknown
 }
 
 export async function writeSettingObject(key: string, value: object): Promise<void> {
+  // Queued: a write that joined an open sync or restore would be lost with its rollback or overwritten by it.
+  await runInTransactionAsync(getDatabase(), (txn) => writeSettingObjectIn(txn, key, value));
+}
+
+/** `writeSettingObject` inside a transaction the caller runs. */
+export async function writeSettingObjectIn(db: Database, key: string, value: object): Promise<void> {
   // When it changed: a sync keeps the newer of the two devices' settings, area by area.
-  await getDatabase().runAsync(
+  await db.runAsync(
     `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
      ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
     key,
@@ -32,7 +40,7 @@ export async function writeSettingObject(key: string, value: object): Promise<vo
     new Date().toISOString(),
   );
   // A retention or parameters changed: memories already worked out are not what their reviews now replay to.
-  if (SCHEDULING_SETTINGS.includes(key)) await markMemoriesToReplay();
+  if (SCHEDULING_SETTINGS.includes(key)) await markMemoriesToReplay(db);
 }
 
 /** An integer setting within [min, max], else the fallback. */

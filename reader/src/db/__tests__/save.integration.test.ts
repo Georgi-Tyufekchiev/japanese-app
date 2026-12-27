@@ -17,6 +17,7 @@ describe('Save to… from the overlay, on the real database', () => {
   beforeAll(async () => setDatabase(engineDatabase((await openTestConnection()).engine)));
   afterAll(() => setDatabase(null));
 
+  // A new list and a line in one transaction: a queued write called inside it would never end, hence the limit.
   it('saves a word to My words and the channel’s list, with its line', async () => {
     const [line] = (await runApi(checkApiRequest({ id: 1, kind: 'api', call: 'breakdown', lines: ['昨日は映画を見た。'] }))) as SentenceBreakdown[];
     const movie = line.pieces.find((p) => p.kind === 'word' && p.text === '映画');
@@ -42,7 +43,7 @@ describe('Save to… from the overlay, on the real database', () => {
     expect(await getSavedLines({ wordId })).toMatchObject([
       { text: '昨日は映画を見た。', translation: 'I saw a movie yesterday.', sourceRef: 'IxcAKhB3_HI', startMs: 61_000 },
     ]);
-  });
+  }, 30_000);
 
   it('keeps the mark of an English line the AI wrote, and refuses a mark on no English or a odd one', async () => {
     const [wordId] = [(await getMyWords())[0]?.id ?? 0];

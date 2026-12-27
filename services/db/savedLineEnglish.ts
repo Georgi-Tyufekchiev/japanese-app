@@ -2,7 +2,7 @@ import { lineTranslation, onSavedClock, songMatchLines, type MatchLine } from '@
 import { songsOfSavedLine } from '@/utils/savedLineReels';
 import type { SavedLine } from '@/utils/savedLines';
 
-import { getSongReviewData, type SongReviewData } from '../songReviewData';
+import { getSongReviewData, getSongWordings, type SongReviewData } from '../songReviewData';
 import { listSongs } from './songs';
 import { getSongTranslation, type SongTranslation } from './songTranslations';
 
@@ -15,6 +15,23 @@ export interface SavedEnglish {
   /** "Translation: LyricsTranslate", with the page when it is known (docs/songs.md 14). */
   credit: string;
   url: string | null;
+}
+
+/** A saved time this close to a lyric's is that lyric: it covers the clip's lead-in and a small timing nudge. */
+export const SAVED_TIME_SLACK_MS = 2000;
+
+/**
+ * The one of `items` (all of the saved line's text) that a saved time points to; undefined when it really is unclear:
+ * none near enough, two as near, or no time to tell several apart.
+ */
+function theOne<T>(items: readonly T[], startMs: number | null, at: (item: T) => number | null | undefined): T | undefined {
+  if (startMs === null || items.every((item) => at(item) == null)) return items.length === 1 ? items[0] : undefined;
+  const far = (item: T) => {
+    const ms = at(item);
+    return ms == null ? Infinity : Math.abs(ms - startMs);
+  };
+  const [first, second] = [...items].sort((a, b) => far(a) - far(b));
+  return first !== undefined && far(first) <= SAVED_TIME_SLACK_MS && (second === undefined || far(second) > far(first)) ? first : undefined;
 }
 
 /**
@@ -42,16 +59,14 @@ export async function savedLineEnglish(lines: readonly SavedLine[]): Promise<Map
       }
       const english = lineTranslation(own.lines, own.translation, line.text, line.startMs);
       const times = new Map(own.lines.map((l) => [l.i, l.tMs]));
-      const distance = (row: SongReviewData) => {
-        const at = times.get(row.i);
-        return at == null || line.startMs === null ? Infinity : Math.abs(at - line.startMs);
-      };
       const choices = candidates.length === 1 && song.linesJson
         ? (own.choices ??= await getSongReviewData(song.id).catch(() => [])) : [];
-      const matches = choices.filter((row) => row.text.normalize('NFC') === line.text.normalize('NFC'))
-        .sort((a, b) => distance(a) - distance(b));
-      const match = matches.length > 1 && distance(matches[0]) === distance(matches[1]) ? undefined : matches[0];
-      const decision = match?.decision;
+      const same = (row: { text: string }) => row.text.normalize('NFC') === line.text.normalize('NFC');
+      const at = (row: { i: number }) => times.get(row.i);
+      const match = theOne(choices.filter(same), line.startMs, at);
+      // The lines may be grouped otherwise by now: a wording made for exactly this lyric is still its wording.
+      const wordings = !match && choices.length ? await getSongWordings(song.id).catch(() => []) : [];
+      const decision = match?.decision ?? theOne(wordings.filter(same), line.startMs, at)?.decision;
       const occurrence = match ? { songId: song.id, i: match.i } : undefined;
       if (decision?.text && decision.kind !== 'reset') {
         found.set(line.key, {
@@ -71,18 +86,21 @@ export async function savedLineEnglish(lines: readonly SavedLine[]): Promise<Map
 
 export type SavedOccurrence = Pick<SongReviewData, 'songId' | 'key' | 'i' | 'startMs' | 'title'>;
 
-/** Detail only. Offer explicit destinations if a timestamp or a song ID couldn't disambiguate a saved line. */
+/** Detail only. Explicit destinations when a timestamp or a song ID can't tell which lyric a saved line is; else none. */
 export async function savedOccurrences(line: SavedLine): Promise<SavedOccurrence[]> {
   if (line.translation.trim() || (line.sourceKind !== 'youtube' && line.sourceKind !== 'song')) return [];
-  const matches: SavedOccurrence[] = [];
+  const matches: (SavedOccurrence & { at: number | null | undefined })[] = [];
   for (const song of songsOfSavedLine(line, await listSongs())) {
     if (!song.lrc) continue;
     const rows = await getSongReviewData(song.id);
+    const times = new Map(onSavedClock(songMatchLines(song), song).map((l) => [l.i, l.tMs]));
     for (const row of rows) {
       if (row.text.normalize('NFC') !== line.text.normalize('NFC')) continue;
       const { songId, key, i, startMs, title } = row;
-      matches.push({ songId, key, i, startMs, title });
+      matches.push({ songId, key, i, startMs, title, at: times.get(i) });
     }
   }
-  return matches;
+  // One exact lyric: "Open in Reels" does.
+  if (theOne(matches, line.startMs, (m) => m.at)) return [];
+  return matches.map(({ at: _at, ...match }) => match);
 }

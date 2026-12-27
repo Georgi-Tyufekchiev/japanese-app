@@ -9,6 +9,9 @@ import { prepareExercise, skills } from '@/utils/grammarWorkbook';
 import { stripRuby } from '@/utils/ruby';
 import { workbook } from '@/utils/workbook';
 
+// The walk through a lesson 5 round below answers its questions one by one, so it runs on the source pages' set; the
+// added practice items are checked in grammarWorkbook.test.ts.
+jest.mock('@/utils/workbook/practice', () => ({ practice: [] }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_, name) => name === '__esModule' ? true : String(name) }));
 let mockParams: Record<string, string> = { lesson: '5' };
 const mockRouter = { back: jest.fn(), push: jest.fn() };

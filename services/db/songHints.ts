@@ -115,7 +115,7 @@ export async function getSongHints(songId: number): Promise<SongHints | null> {
 
 export async function deleteSongHints(songId: number): Promise<void> {
   await ensureSongHintsTable();
-  await getDatabase().runAsync('DELETE FROM song_hints WHERE song_id = ?', songId);
+  await runInTransactionAsync(getDatabase(), (txn) => txn.runAsync('DELETE FROM song_hints WHERE song_id = ?', songId));
 }
 
 /** The ids of the songs whose PC English shows. */

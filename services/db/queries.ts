@@ -466,12 +466,14 @@ export async function saveKanjiNote(kanjiId: number, note: string): Promise<void
     });
     return;
   }
-  await db.runAsync(
-    `INSERT INTO kanji_notes (kanji_id, note, updated_at) VALUES (?, ?, ?)
-     ON CONFLICT (kanji_id) DO UPDATE SET note = excluded.note, updated_at = excluded.updated_at`,
-    kanjiId,
-    text,
-    new Date().toISOString(),
+  await runInTransactionAsync(db, (txn) =>
+    txn.runAsync(
+      `INSERT INTO kanji_notes (kanji_id, note, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT (kanji_id) DO UPDATE SET note = excluded.note, updated_at = excluded.updated_at`,
+      kanjiId,
+      text,
+      new Date().toISOString(),
+    ),
   );
 }
 
@@ -585,12 +587,14 @@ export async function saveWordNote(wordId: number, note: string): Promise<void> 
     });
     return;
   }
-  await db.runAsync(
-    `INSERT INTO word_notes (word_id, note, updated_at) VALUES (?, ?, ?)
-     ON CONFLICT (word_id) DO UPDATE SET note = excluded.note, updated_at = excluded.updated_at`,
-    wordId,
-    text,
-    new Date().toISOString(),
+  await runInTransactionAsync(db, (txn) =>
+    txn.runAsync(
+      `INSERT INTO word_notes (word_id, note, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT (word_id) DO UPDATE SET note = excluded.note, updated_at = excluded.updated_at`,
+      wordId,
+      text,
+      new Date().toISOString(),
+    ),
   );
 }
 
@@ -743,9 +747,13 @@ export async function getListsForKanji(kanjiId: number): Promise<CustomList[]> {
 
 /** Creates a list, or returns the existing one with the same name (case-insensitive). */
 export async function createCustomList(name: string): Promise<number> {
+  return runInTransactionAsync(getDatabase(), (txn) => createCustomListIn(txn, name));
+}
+
+/** `createCustomList` inside a transaction the caller runs. */
+export async function createCustomListIn(db: Database, name: string): Promise<number> {
   const trimmed = name.trim();
   if (!trimmed) throw new Error('List name cannot be empty.');
-  const db = getDatabase();
   const existing = await db.getFirstAsync<{ id: number }>(
     'SELECT id FROM custom_lists WHERE name = ? COLLATE NOCASE',
     trimmed,
@@ -771,34 +779,44 @@ export async function getCustomList(listId: number): Promise<CustomList | null> 
 export async function renameCustomList(listId: number, name: string): Promise<void> {
   const trimmed = name.trim();
   if (!trimmed) throw new Error('List name cannot be empty.');
-  const db = getDatabase();
-  const clash = await db.getFirstAsync<{ id: number }>(
-    'SELECT id FROM custom_lists WHERE name = ? COLLATE NOCASE AND id <> ?',
-    trimmed,
-    listId,
-  );
-  if (clash) throw new Error(`A list named "${trimmed}" already exists.`);
-  const old = await db.getFirstAsync<{ name: string }>('SELECT name FROM custom_lists WHERE id = ?', listId);
-  // When it got the name: a sync keeps it over a tombstone of that name from before (deleted, or renamed away).
-  const now = new Date().toISOString();
-  // One transaction: the new name, the old name's tombstone and the settings that follow it land together or not at all.
-  await runInTransactionAsync(db, async (txn) => {
+  // One transaction: the new name, what a sync needs to follow it and the settings that name it land together or not at all.
+  await runInTransactionAsync(getDatabase(), async (txn) => {
+    const clash = await txn.getFirstAsync<{ id: number }>(
+      'SELECT id FROM custom_lists WHERE name = ? COLLATE NOCASE AND id <> ?',
+      trimmed,
+      listId,
+    );
+    if (clash) throw new Error(`A list named "${trimmed}" already exists.`);
+    const old = await txn.getFirstAsync<{ name: string; created_at: string }>(
+      'SELECT name, created_at FROM custom_lists WHERE id = ?',
+      listId,
+    );
+    // When it got the name: a sync keeps it over a tombstone of that name from before (deleted, or renamed away).
+    const now = new Date().toISOString();
     await txn.runAsync('UPDATE custom_lists SET name = ?, named_at = ? WHERE id = ?', trimmed, now, listId);
-    // The other device knows it by its old name: that one is gone (lists match in any case, so not after a change of case).
-    if (old && old.name.toLowerCase() !== trimmed.toLowerCase()) await recordDeletion(txn, 'list', old.name, now);
-    // Settings point at lists by name: they follow it (renameListInSettings uses this same connection).
-    if (old) await renameListInSettings(old.name, trimmed);
+    // The other device knows it by its old name: that one is gone, and is this list (lists match in any case, so not
+    // after a change of case).
+    if (old && old.name.toLowerCase() !== trimmed.toLowerCase()) {
+      await recordDeletion(txn, 'list', old.name, now);
+      await recordDeletion(txn, 'listRename', tombstoneKey(old.name, trimmed, old.created_at, now), now);
+    }
+    // Settings point at lists by name: they follow it (renameListInSettings writes inside this transaction).
+    if (old) await renameListInSettings(txn, old.name, trimmed);
   });
 }
 
 /** Deletes a list and its memberships; the kanji and words themselves and their progress are untouched. */
 export async function deleteCustomList(listId: number): Promise<void> {
   await runInTransactionAsync(getDatabase(), async (tx) => {
-    const list = await tx.getFirstAsync<{ name: string }>('SELECT name FROM custom_lists WHERE id = ?', listId);
+    const list = await tx.getFirstAsync<{ name: string; created_at: string }>('SELECT name, created_at FROM custom_lists WHERE id = ?', listId);
     await tx.runAsync('DELETE FROM kanji_list_items WHERE list_id = ?', listId);
     await tx.runAsync('DELETE FROM word_list_items WHERE list_id = ?', listId);
     await tx.runAsync('DELETE FROM custom_lists WHERE id = ?', listId);
-    if (list) await recordDeletion(tx, 'list', list.name);
+    if (list) {
+      const at = new Date().toISOString();
+      await recordDeletion(tx, 'list', list.name, at);
+      await recordDeletion(tx, 'listGone', tombstoneKey(list.name, at, list.created_at), at);
+    }
   });
 }
 
@@ -861,11 +879,13 @@ export async function setKanjiInList(listId: number, kanjiId: number, member: bo
   const db = getDatabase();
   if (member) {
     await assertKanjiExists(kanjiId);
-    await db.runAsync(
-      'INSERT OR IGNORE INTO kanji_list_items (list_id, kanji_id, added_at) VALUES (?, ?, ?)',
-      listId,
-      kanjiId,
-      new Date().toISOString(),
+    await runInTransactionAsync(db, (txn) =>
+      txn.runAsync(
+        'INSERT OR IGNORE INTO kanji_list_items (list_id, kanji_id, added_at) VALUES (?, ?, ?)',
+        listId,
+        kanjiId,
+        new Date().toISOString(),
+      ),
     );
   } else {
     await runInTransactionAsync(db, async (txn) => {
@@ -1044,22 +1064,26 @@ export async function saveCustomSentence(input: {
   const now = new Date().toISOString();
   if (input.id === undefined) {
     await assertKanjiExists(input.kanjiId);
-    const result = await db.runAsync(
-      'INSERT INTO custom_sentences (kanji_id, sentence_ja, sentence_en, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
-      input.kanjiId,
-      text,
-      input.translation.trim(),
-      now,
-      now,
+    const result = await runInTransactionAsync(db, (txn) =>
+      txn.runAsync(
+        'INSERT INTO custom_sentences (kanji_id, sentence_ja, sentence_en, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        input.kanjiId,
+        text,
+        input.translation.trim(),
+        now,
+        now,
+      ),
     );
     return result.lastInsertRowId;
   }
-  const result = await db.runAsync(
-    'UPDATE custom_sentences SET sentence_ja = ?, sentence_en = ?, updated_at = ? WHERE id = ?',
-    text,
-    input.translation.trim(),
-    now,
-    input.id,
+  const result = await runInTransactionAsync(db, (txn) =>
+    txn.runAsync(
+      'UPDATE custom_sentences SET sentence_ja = ?, sentence_en = ?, updated_at = ? WHERE id = ?',
+      text,
+      input.translation.trim(),
+      now,
+      input.id!,
+    ),
   );
   if (result.changes !== 1) throw new Error(`No sentence with id ${input.id}`);
   return input.id;

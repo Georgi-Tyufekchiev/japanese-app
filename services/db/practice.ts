@@ -9,10 +9,12 @@ import {
 } from '@/types/review';
 import { buildSession, kanjiSubject, planQuotas, wordSubject, type SessionCandidate } from '@/utils/practiceSession';
 
+import { getDatabase } from './connection';
 import { getDrillSettings, getPracticePools, practiceItemsOf, practiceReadyOf, type PracticePools } from './drills';
 import { recordFlashcardReview } from './flashcards';
 import { getPracticeMisses, recordPracticeAnswer } from './practiceLog';
-import { setLeitnerStatus } from './writing';
+import { runInTransactionAsync } from './transaction';
+import { setLeitnerBoxIn, writingScheduling } from './writing';
 
 /** Each format is asked for this many more than its share, for what the spacing rules leave out (docs/practice.md 7). */
 export const SESSION_SPARE = 4;
@@ -146,12 +148,17 @@ export async function savePracticeAnswer(
       return { reset: false };
     case 'compounds': {
       const kanji = item.item.kanji.find((k) => k.id === answer.kanjiId);
-      await recordPracticeAnswer(
-        { format: 'compounds', wordId: item.item.word.id, kanjiId: kanji?.id ?? null, correct: answer.correct },
-        now,
-      );
-      if (answer.correct || !kanji || kanji.leitnerBox === 1) return { reset: false };
-      await setLeitnerStatus(kanji.id, 1);
+      const logged = { format: 'compounds', wordId: item.item.word.id, kanjiId: kanji?.id ?? null, correct: answer.correct } as const;
+      if (answer.correct || !kanji || kanji.leitnerBox === 1) {
+        await recordPracticeAnswer(logged, now);
+        return { reset: false };
+      }
+      // One transaction: the miss and the box it sends the kanji back to are both kept, or neither.
+      const scheduling = await writingScheduling();
+      await runInTransactionAsync(getDatabase(), async (txn) => {
+        await recordPracticeAnswer(logged, now, txn);
+        await setLeitnerBoxIn(txn, kanji.id, 1, scheduling);
+      });
       return { reset: true };
     }
   }

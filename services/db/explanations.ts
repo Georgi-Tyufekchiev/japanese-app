@@ -257,6 +257,11 @@ export async function getReviewRows(keys: readonly string[]): Promise<string[]> 
   return rows.map((row) => row.value);
 }
 
+/** Whether any review answer is kept at all. */
+export async function hasReviewRows(): Promise<boolean> {
+  return !!(await (await database()).getFirstAsync(`SELECT 1 AS n FROM ai_state WHERE key LIKE 'review-v1:%' OR key LIKE 'review-none-v1:%' LIMIT 1`));
+}
+
 export async function saveReviewRows(rows: readonly [string, string][]): Promise<void> {
   if (!rows.length) return;
   await write(async (db) => {

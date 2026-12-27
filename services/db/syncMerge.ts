@@ -1,7 +1,9 @@
 import type { DailyResult } from '@/types/daily';
+import { listNameKey, mapSettingListRefs } from '@/utils/listRefs';
 
 import { BREAKDOWN_HISTORY_LIMIT, type BackupSnapshot } from './backupFormat';
-import { tombstoneKey } from './tombstones';
+import { listRenames } from './listRenames';
+import { TOMBSTONE_KEY_SEPARATOR, tombstoneKey } from './tombstones';
 
 /**
  * Merging two devices' data (phone and iPad) for sync: both send their snapshot (the backup format), each
@@ -56,6 +58,43 @@ function earliestBy<T>(items: readonly T[], key: (item: T) => string, time: (ite
     earliest.set(k, seen === undefined ? time(item) : min(seen, time(item)));
   }
   return earliest;
+}
+
+/**
+ * Things added once and since removed only by a tombstone (My words, cards), `at` being when each row was added. One
+ * row is kept per thing, from its earliest addition, so an addition that came after a removal this merge hasn't seen
+ * yet would be forgotten with it, and the outcome would depend on who synced first. The newest addition is therefore
+ * remembered beside the rows (`readded`, a marker in the tombstones) while the row doesn't say it itself.
+ */
+function mergeAdded<T>(
+  entity: 'myWord' | 'card',
+  rows: readonly T[],
+  key: (row: T) => string,
+  at: (row: T) => string,
+  time: (row: T) => string,
+  deletedAt: ReadonlyMap<string, string>,
+  markers: Snapshot['tombstones'],
+): { row: T; addedAt: string }[] {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const group = groups.get(key(row));
+    if (group) group.push(row);
+    else groups.set(key(row), [row]);
+  }
+  return [...groups.entries()]
+    .sort(([x], [y]) => compare(x, y))
+    .flatMap(([k, group]) => {
+      const marker = tombstoneKey(entity, k);
+      const latest = group.reduce((t, row) => max(t, at(row)), deletedAt.get(tombstoneKey('readded', marker)) ?? '');
+      const deleted = deletedAt.get(tombstoneKey(entity, k)) ?? '';
+      // Added (again) at or after any removal of it; at the same moment, adding again wins.
+      if (latest < deleted) return [];
+      const since = group.filter((row) => at(row) >= deleted);
+      const addedAt = since.reduce((t, row) => min(t, at(row)), latest);
+      if (latest > addedAt) markers.push({ entity: 'readded', key: marker, deletedAt: latest });
+      const row = (since.length > 0 ? since : group).reduce((a, b) => newer(a, b, time));
+      return [{ row, addedAt }];
+    });
 }
 
 /**
@@ -168,13 +207,17 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     .filter((r) => alive('writing', r.literal, r.updatedAt))
     .map((r) => ({ ...r, manualMemory: manualMemory.get(r.literal) ?? null }));
 
+  const markers: Snapshot['tombstones'] = [];
   // Cards: the one reviewed last, from its earliest first review (since any deletion).
-  const cardRows = [...local.srsCards, ...remote.srsCards].filter((c) => alive('card', cardKey(c), c.createdAt));
-  const cardCreatedAt = earliestBy(cardRows, cardKey, (c) => c.createdAt);
-  const srsCards = mergeBy(cardRows, [], cardKey, (c) => c.lastReviewedAt ?? c.createdAt).map((card) => ({
-    ...card,
-    createdAt: cardCreatedAt.get(cardKey(card)) ?? card.createdAt,
-  }));
+  const srsCards = mergeAdded(
+    'card',
+    [...local.srsCards, ...remote.srsCards],
+    cardKey,
+    (c) => c.createdAt,
+    (c) => c.lastReviewedAt ?? c.createdAt,
+    deletedAt,
+    markers,
+  ).map(({ row, addedAt }) => ({ ...row, createdAt: addedAt }));
 
   const customSentences = mergeBy(
     local.customSentences,
@@ -183,18 +226,27 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     (s) => s.updatedAt,
   ).filter((s) => alive('sentence', tombstoneKey(s.literal, s.createdAt), s.updatedAt));
 
-  // Lists by name (any case); each item kept if added after any removal of it, in the order added.
-  const listKey = (name: string) => name.toLowerCase();
+  // Lists by name (any case), a copy under a name since renamed going to the list it now is (listRenames.ts); each
+  // item kept if added after any removal of it, in the order added.
   const listDeletedAt = new Map<string, string>();
-  for (const t of tombstones.filter((t) => t.entity === 'list')) {
-    listDeletedAt.set(listKey(t.key), max(listDeletedAt.get(listKey(t.key)) ?? '', t.deletedAt));
-  }
-  const listGroups = new Map<string, Snapshot['customLists']>();
-  for (const list of [...local.customLists, ...remote.customLists]) {
-    listGroups.set(listKey(list.name), [...(listGroups.get(listKey(list.name)) ?? []), list]);
+  const itemRemovals = new Map<string, string[]>();
+  for (const t of tombstones) {
+    if (t.entity === 'list') listDeletedAt.set(listNameKey(t.key), max(listDeletedAt.get(listNameKey(t.key)) ?? '', t.deletedAt));
+    if (t.entity !== 'listKanji' && t.entity !== 'listWord') continue;
+    // By the list's name in any case, as lists match: a change of case must not bring removed items back.
+    const cut = t.key.lastIndexOf(TOMBSTONE_KEY_SEPARATOR);
+    const k = tombstoneKey(t.entity, listNameKey(t.key.slice(0, cut)), t.key.slice(cut + 1));
+    itemRemovals.set(k, [...(itemRemovals.get(k) ?? []), t.deletedAt]);
   }
   /** When a copy got its name (a snapshot from before `namedAt`: when it was made). */
   const namedAt = (l: Snapshot['customLists'][number]) => l.namedAt ?? l.createdAt;
+  const renames = listRenames(tombstones);
+  const asNamed = [...local.customLists, ...remote.customLists].map((l) => ({ ...l, namedAt: namedAt(l) }));
+  const listGroups = new Map<string, Snapshot['customLists']>();
+  for (const copy of asNamed) {
+    const list = { ...copy, ...renames.now(copy.name, namedAt(copy)) };
+    listGroups.set(listNameKey(list.name), [...(listGroups.get(listNameKey(list.name)) ?? []), list]);
+  }
   const customLists = [...listGroups.entries()]
     .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
     .flatMap(([key, lists]) => {
@@ -208,6 +260,8 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
       // was added to it since. A copy named at or after it (made again, or renamed to it) is another list and keeps all.
       const deleted = listDeletedAt.get(key);
       const current = (l: (typeof lists)[number]) => deleted === undefined || namedAt(l) >= deleted;
+      // The names whose item removals are this list's: its own, and until they were used again those it had before.
+      const names = [...renames.earlier(key, asNamed), [key, '\uffff'] as const];
       const items = <T extends string | number>(pick: (l: (typeof lists)[number]) => [T, string][], entity: string) => {
         const added = new Map<T, string>();
         for (const l of lists) {
@@ -216,7 +270,11 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
           }
         }
         return [...added.entries()]
-          .filter(([item, at]) => lists.some((l) => alive(entity, tombstoneKey(l.name, item), at)))
+          .filter(([item, at]) =>
+            names.every(([name, until]) =>
+              (itemRemovals.get(tombstoneKey(entity, name, item)) ?? []).every((gone) => gone <= at || gone >= until),
+            ),
+          )
           .sort(([x, ax], [y, ay]) => (ax !== ay ? (ax < ay ? -1 : 1) : String(x) < String(y) ? -1 : 1));
       };
       const kanji = items((l) => l.kanji.map((k, i) => [k, l.kanjiAddedAt[i] ?? l.createdAt]), 'listKanji');
@@ -258,10 +316,16 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     .slice(0, BREAKDOWN_HISTORY_LIMIT);
 
   // My words: in it if added after any removal; since the earliest such addition.
-  const myWordRows = [...local.myWords, ...remote.myWords].filter((w) => alive('myWord', String(w.wordId), w.addedAt));
-  const myWordAddedAt = earliestBy(myWordRows, (w) => String(w.wordId), (w) => w.addedAt);
-  const myWords = mergeBy(myWordRows, [], (w) => String(w.wordId), (w) => w.addedAt)
-    .map((w) => ({ ...w, addedAt: myWordAddedAt.get(String(w.wordId)) ?? w.addedAt }))
+  const myWords = mergeAdded(
+    'myWord',
+    [...local.myWords, ...remote.myWords],
+    (w) => String(w.wordId),
+    (w) => w.addedAt,
+    (w) => w.addedAt,
+    deletedAt,
+    markers,
+  )
+    .map(({ row, addedAt }) => ({ ...row, addedAt }))
     .sort((x, y) => (x.addedAt < y.addedAt ? -1 : x.addedAt > y.addedAt ? 1 : x.wordId - y.wordId));
 
   const wordStates = mergeBy(local.wordStates, remote.wordStates, (s) => String(s.wordId), (s) => s.updatedAt).filter((s) =>
@@ -357,6 +421,17 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     if (pick.at) settingsUpdatedAt[key] = pick.at;
   }
 
+  // A setting still naming a list by a name it had before (changed on a device that hadn't heard of the rename).
+  const listed = new Set(customLists.map((l) => listNameKey(l.name)));
+  Object.assign(
+    settings,
+    mapSettingListRefs(settings, (ref) => {
+      if (typeof ref !== 'string' || listed.has(listNameKey(ref))) return ref;
+      const to = renames.latest(ref);
+      return to !== null && listed.has(listNameKey(to)) ? to : ref;
+    }),
+  );
+
   return {
     format: local.format,
     version: local.version,
@@ -380,6 +455,9 @@ export function mergeSnapshots(local: Snapshot, remote: Snapshot): Snapshot {
     }),
     settings,
     settingsUpdatedAt,
-    tombstones,
+    // The `readded` markers are worked out afresh from what is kept.
+    tombstones: [...tombstones.filter((t) => t.entity !== 'readded'), ...markers].sort((a, b) =>
+      compare(tombstoneKey(a.entity, a.key), tombstoneKey(b.entity, b.key)),
+    ),
   };
 }

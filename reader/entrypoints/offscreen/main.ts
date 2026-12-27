@@ -24,8 +24,8 @@ import {
   type ToWorker,
   type WorkerStatus,
 } from '../../src/db/protocol';
-import { countLinkHolds, whenNoSession } from '../../src/link/hold';
-import { linkBusy, startLinkLoop } from '../../src/link/loop';
+import { betweenSessions, countLinkHolds } from '../../src/link/hold';
+import { linkBusy, linkWaiting, startLinkLoop } from '../../src/link/loop';
 
 /**
  * The offscreen document (docs/pc-reader.md 6.1): starts the database worker and is the one place every client
@@ -73,12 +73,11 @@ void ready.then((status) => {
   // The home Wi-Fi link with KanjiApp (pc-reader.md 5.4): tries every 15 s while this document runs.
   startLinkLoop({
     compat: localCompat(bundledDictionaryVersion.version),
-    snapshot: createUserDataSnapshot,
-    apply: async (remote) => {
-      // Not under an open Study review session (its Undo points at rows a sync replaces): wait for it to end.
-      await whenNoSession();
-      return mergeAndApply(remote, { beforeApply: () => saveSafetyCopy('sync') });
-    },
+    // Neither sent nor applied under an open Study review session (its Undo points at rows a sync replaces, and a review
+    // it takes back would return): wait for it to end.
+    snapshot: () => betweenSessions(createUserDataSnapshot, linkWaiting),
+    apply: (remote) =>
+      betweenSessions(async () => undefined, linkWaiting).then(() => mergeAndApply(remote, { beforeApply: () => saveSafetyCopy('sync') })),
     applied: announceDataChanged,
     songs,
   });

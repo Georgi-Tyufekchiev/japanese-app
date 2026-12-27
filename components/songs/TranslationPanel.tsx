@@ -389,13 +389,14 @@ export function TranslationPanel({ songId, onChanged }: PanelProps) {
         setReviewProgress(0);
         setReviewMessage('');
         try {
-          await requestReviews(targets, estimate.usd, {
+          const done = await requestReviews(targets, estimate.usd, {
             retryUnknown: estimate.retryUnknown,
             cancelled: () => cancelReviewRef.current || !alive.current,
             onProgress: () => setReviewProgress((n) => n + 1),
           });
           setReviewPaused(cancelReviewRef.current);
-          setReviewMessage(cancelReviewRef.current ? 'Paused. Completed reviews are saved and ready to reuse.' : 'Review complete');
+          const without = done?.noAnswer ? ` · ${done.noAnswer} with no verdict` : '';
+          setReviewMessage(cancelReviewRef.current ? 'Paused. Completed reviews are saved and ready to reuse.' : `Review complete${without}`);
         } catch (e) {
           const cancelled = cancelReviewRef.current;
           setReviewPaused(cancelled);

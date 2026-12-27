@@ -140,6 +140,11 @@ async function attempt(deps: Omit<LinkDeps, 'connect'>): Promise<void> {
   }
 }
 
+/** A sync is held by an open review session (hold.ts): say so, or it would look like nothing is happening. */
+export function linkWaiting(): void {
+  void remote.setStatus({ state: 'connected', message: 'Waiting for the review to end.' });
+}
+
 /** The settings changed: close a connection they no longer allow, and try again at once. */
 async function settingsChanged(deps: Omit<LinkDeps, 'connect'>): Promise<void> {
   failures = 0;
