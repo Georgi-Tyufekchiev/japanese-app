@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+import { recordLessonChange } from '@/services/learningActivity';
 import { getGrammarSettings, updateGrammarSettings } from '@/services/db';
 
 /**
@@ -24,8 +25,11 @@ export function useLessonChoice(): [number | null | undefined, (lesson: number) 
   const set = useCallback((lesson: number) => {
     void Haptics.selectionAsync();
     setMine(lesson);
-    void updateGrammarSettings({ lesson }).then((s) => setMine(s.lesson));
-  }, []);
+    void updateGrammarSettings({ lesson }).then((s) => {
+      recordLessonChange(mine ?? null, s.lesson);
+      setMine(s.lesson);
+    });
+  }, [mine]);
 
   return [mine, set];
 }

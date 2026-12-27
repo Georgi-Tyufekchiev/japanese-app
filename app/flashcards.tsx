@@ -18,6 +18,7 @@ import { PracticeCountSheet } from '@/components/PracticeCountSheet';
 import { Section } from '@/components/Section';
 import { EmptyView, LoadingView } from '@/components/StateView';
 import { MaxScale, ReadingColumn, Spacing, TextStyles } from '@/constants/theme';
+import { useLearningSession } from '@/hooks/useLearningSession';
 import { useArrivalGuard } from '@/hooks/useArrivalGuard';
 import { useTheme } from '@/hooks/useTheme';
 import {
@@ -263,6 +264,11 @@ export default function FlashcardSessionScreen() {
   useEffect(() => {
     if (card) shownAt.current = Date.now();
   }, [card]);
+  const { startQuestion, answer: trackAnswer, finish: finishTracking } = useLearningSession('flashcards');
+  useEffect(() => {
+    if (phase === 'done') finishTracking();
+    else if (phase === 'reviewing' && card && !card.intro) startQuestion();
+  }, [phase, card, index, startQuestion, finishTracking]);
   const justArrived = useArrivalGuard(card ?? null);
 
   useEffect(() => {
@@ -294,6 +300,7 @@ export default function FlashcardSessionScreen() {
         produce: card.produce,
         style,
       });
+      trackAnswer(card.produce ? 'produce' : 'flashcard', rating !== 'again');
       void Haptics.notificationAsync(
         rating === 'again' ? Haptics.NotificationFeedbackType.Warning : Haptics.NotificationFeedbackType.Success,
       );

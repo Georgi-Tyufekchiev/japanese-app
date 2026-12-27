@@ -1,3 +1,4 @@
+import { recordFeatureOpen } from '@/services/learningActivity';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -154,7 +155,10 @@ export default function GrammarPatternScreen() {
           <ChangeSentence
             key={`changes-${pattern.id}`}
             items={transformations[pattern.id]!}
-            onOpenChange={(open) => setChanging(open ? pattern.id : null)}
+            onOpenChange={(open) => {
+              if (open) recordFeatureOpen('sentenceChanges');
+              setChanging(open ? pattern.id : null);
+            }}
             onBreakdown={openSentence}
           />
         ) : null}
@@ -164,7 +168,10 @@ export default function GrammarPatternScreen() {
             key={`examples-${pattern.id}`}
             examples={examples.corpus.filter((e) => e.breakdown.text !== exampleText)}
             open={practiceOpen}
-            onOpenChange={(open) => setPractising(open ? pattern.id : null)}
+            onOpenChange={(open) => {
+              if (open) recordFeatureOpen('examples');
+              setPractising(open ? pattern.id : null);
+            }}
             onBreakdown={openSentence}
           />
         ) : null}

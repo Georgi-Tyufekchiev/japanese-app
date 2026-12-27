@@ -8,6 +8,7 @@ import { DrillSummary, type SummaryMiss } from '@/components/DrillSummary';
 import { withNa } from '@/components/RubyWord';
 import { EmptyView, LoadingView } from '@/components/StateView';
 import { usePracticeAnswers } from '@/hooks/usePracticeAnswers';
+import { useLearningSession } from '@/hooks/useLearningSession';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { getFlashcardSettings, getSpeechSettings, practiceSubjects } from '@/services/db';
@@ -79,6 +80,7 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { answer, burst } = usePracticeAnswers();
+  const learning = useLearningSession('practice');
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +121,7 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
           itemMissed.current = false;
           leftAt.current = -1;
           shownAt.current = Date.now();
+          if (next.length) learning.startQuestion();
           setPhase(next.length > 0 ? 'asking' : 'done');
         })
         .catch((e: unknown) => {
@@ -126,7 +129,7 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
           setPhase('error');
         });
     },
-    [load, engine],
+    [load, engine, learning],
   );
 
   useEffect(() => {
@@ -144,6 +147,8 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
   const onAnswer = (given: QuestionAnswer) => {
     if (!item) return;
     answer(item, given, { style, durationMs: Date.now() - shownAt.current });
+    learning.answer(item.format === 'flashcards' ? 'flashcard' : item.format === 'produce' ? 'produce' : item.format, given.correct);
+    if (item.format === 'compounds') learning.startQuestion();
     if (given.correct) return;
     itemMissed.current = true;
     const miss = missOf(item, given);
@@ -156,8 +161,8 @@ export function PracticeRunner({ load }: { load: (exclude: readonly string[]) =>
     if (!itemMissed.current) setRight((n) => n + 1);
     itemMissed.current = false;
     shownAt.current = Date.now();
-    if (index + 1 >= items.length) setPhase('done');
-    else setIndex(index + 1);
+    if (index + 1 >= items.length) { learning.finish('completed'); setPhase('done'); }
+    else { setIndex(index + 1); learning.startQuestion(); }
   };
 
   if (phase === 'loading' || phase === 'error') {

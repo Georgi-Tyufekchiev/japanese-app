@@ -16,6 +16,7 @@ import { RubyText } from '@/components/RubyText';
 import { EmptyView, LoadingView } from '@/components/StateView';
 import { Fonts, MaxScale, ReadingColumn, Spacing, TextStyles, Type } from '@/constants/theme';
 import { useAnnounce } from '@/hooks/useAnnounce';
+import { useLearningSession } from '@/hooks/useLearningSession';
 import { useArrivalGuard } from '@/hooks/useArrivalGuard';
 import { useCanvasFit } from '@/hooks/useCanvasSize';
 import { useTheme } from '@/hooks/useTheme';
@@ -286,6 +287,11 @@ export default function SessionScreen() {
   const item = step?.item;
   const intro = step?.intro ?? false;
   const kanji = item ? details.get(item.literal) : undefined;
+  const { startQuestion, answer: trackAnswer, finish: finishTracking } = useLearningSession('writing');
+  useEffect(() => {
+    if (phase === 'done') finishTracking();
+    else if (phase === 'writing' && kanji && !intro) startQuestion();
+  }, [phase, kanji, index, intro, startQuestion, finishTracking]);
   const justArrived = useArrivalGuard(kanji ? `${kanji.literal}:${index}` : null);
   // WritingBoard says the stroke feedback; this is the grade's result.
   useAnnounce(graded ? describeGraded(graded, mode).join('. ') : null);
@@ -315,6 +321,7 @@ export default function SessionScreen() {
         mode === 'practice'
           ? await recordWritingPractice(item.id, passed, undefined, hintUsed, slip)
           : await recordWritingReview(item.id, passed, { durationMs: Date.now() - shownAt.current, hintUsed, slip });
+      trackAnswer('writing', passed);
       const entry = { ...result, literal: item.literal, passed };
       setResults((r) => [...r, entry]);
       setBurst((b) => nextBurst(b, passed, results.length));

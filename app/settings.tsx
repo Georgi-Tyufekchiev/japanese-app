@@ -32,6 +32,7 @@ import {
 } from '@/services/db';
 import { loadExplain, useExplain } from '@/services/explain';
 import { readProblems } from '@/services/problemLog';
+import { shareLearningReport } from '@/services/shareLearningReport';
 import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy, type SafetyCopy } from '@/services/safetyCopies';
 import { pickAndMergeBackup } from '@/services/sync';
 import { getWidgetStatus } from '@/services/widget';
@@ -116,6 +117,17 @@ export default function SettingsScreen() {
       void refreshLastBackup();
     } catch (error) {
       Alert.alert('Export failed', errorMessage(error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const runLearningReportExport = async () => {
+    setBusy('report');
+    try {
+      await shareLearningReport();
+    } catch (error) {
+      Alert.alert('Could not share learning report', errorMessage(error));
     } finally {
       setBusy(null);
     }
@@ -250,6 +262,23 @@ export default function SettingsScreen() {
           title="Review settings"
           detail="Daily limits, cards and retention"
           onPress={() => setReviewSettingsOpen(true)}
+        />
+      </Section>
+
+      <Section
+        title="Learning report"
+        action={
+          <InfoButton
+            title="Learning report privacy"
+            text="The last 14 days of learning activity are exported as JSON. It includes anonymized item results, grammar pattern IDs, and daily metrics. It does not include API keys, lyrics, or personal text. The report is built on this device and shared through the system share sheet."
+          />
+        }
+      >
+        <ListRow
+          title={busy === 'report' ? 'Preparing report…' : 'Export learning report'}
+          detail="Last 14 days · JSON"
+          disabled={busy !== null}
+          onPress={() => void runLearningReportExport()}
         />
       </Section>
 

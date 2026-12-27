@@ -15,6 +15,7 @@ import type { QuestionAnswer } from '@/components/drills/question';
 import { GrammarSheet } from '@/components/GrammarSheet';
 import { EmptyView, ErrorView, LoadingView } from '@/components/StateView';
 import { useSessionAnswers } from '@/hooks/useSessionAnswers';
+import { useLearningSession } from '@/hooks/useLearningSession';
 import { useStackRoutes } from '@/hooks/useStackRoutes';
 import { useTheme } from '@/hooks/useTheme';
 import { recordPracticeAnswer } from '@/services/db';
@@ -49,6 +50,7 @@ export default function GrammarDrillScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { answer, burst } = useSessionAnswers<Item>(saveGrammarAnswer);
+  const learning = useLearningSession('grammar');
 
   const [phase, setPhase] = useState<Phase>(modeParam ? 'loading' : 'menu');
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +73,7 @@ export default function GrammarDrillScreen() {
     setSheet(null);
     setRound((n) => n + 1);
     graded.current = false;
+    if (next.length) learning.startQuestion();
     setPhase(next.length ? 'asking' : 'done');
   };
 
@@ -119,6 +122,7 @@ export default function GrammarDrillScreen() {
     if (!item || graded.current) return;
     graded.current = true;
     answer(item, given);
+    learning.answer(item.kind === 'workbook' ? 'workbook' : mode === 'classic' ? 'classic' : 'mixed', given.correct);
     if (given.correct) setRight((n) => n + 1);
     else setMissed((list) => [...list, item]);
   };
@@ -126,8 +130,8 @@ export default function GrammarDrillScreen() {
   const onNext = () => {
     if (!graded.current) return;
     graded.current = false;
-    if (index + 1 >= items.length) setPhase('done');
-    else setIndex(index + 1);
+    if (index + 1 >= items.length) { learning.finish('completed'); setPhase('done'); }
+    else { setIndex(index + 1); learning.startQuestion(); }
   };
 
   const frame = [styles.page, { backgroundColor: colors.background, paddingTop: insets.top }];

@@ -19,6 +19,7 @@ import { refreshWidgets } from '@/services/widget';
 import { useCanvasStore } from '@/store/canvasStore';
 import { notifyDataChanged } from '@/store/dataRevision';
 import { useDisplayStore } from '@/store/displayStore';
+import { recordScreenOpen } from '@/services/learningActivity';
 import { routeOf } from '@/utils/problemLog';
 import { prepareSpeech, setSpeechOptions } from '@/utils/speech';
 
@@ -66,7 +67,10 @@ const OVER_SHEETS = [
 /** Tells the problem log which screen is up: the route's pattern, never its params. */
 function ScreenWatch() {
   const route = routeOf(useSegments());
-  useEffect(() => setScreen(route), [route]);
+  useEffect(() => {
+    setScreen(route);
+    recordScreenOpen(route);
+  }, [route]);
   return null;
 }
 

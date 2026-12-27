@@ -6,6 +6,7 @@ import { createRoot, type TestInstance } from 'test-renderer';
 import SettingsScreen from '@/app/settings';
 import { exportUserDataToJson, pickAndImportBackup } from '@/services/db';
 import { listSafetyCopies, restoreSafetyCopy, saveSafetyCopy } from '@/services/safetyCopies';
+import { shareLearningReport } from '@/services/shareLearningReport';
 import { pickAndMergeBackup } from '@/services/sync';
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_, name) => (name === '__esModule' ? true : String(name)) }));
@@ -39,6 +40,7 @@ jest.mock('@/services/safetyCopies', () => ({
   saveSafetyCopy: jest.fn(),
 }));
 jest.mock('@/services/sync', () => ({ pickAndMergeBackup: jest.fn(async () => null) }));
+jest.mock('@/services/shareLearningReport', () => ({ shareLearningReport: jest.fn(async () => undefined) }));
 jest.mock('@/services/explain', () => ({ loadExplain: jest.fn(async () => undefined), useExplain: (pick: (s: object) => unknown) => pick({ keys: {} }) }));
 jest.mock('@/services/voice', () => ({ voiceAvailability: () => ({ recognize: false }) }));
 jest.mock('@/services/widget', () => ({ getWidgetStatus: () => 'unavailable' }));
@@ -80,6 +82,19 @@ test('export runs at once', async () => {
   await press('Export progress');
   expect(exportUserDataToJson).toHaveBeenCalledTimes(1);
   expect(alert).not.toHaveBeenCalled();
+});
+
+test('learning report exports from Settings and explains its privacy scope', async () => {
+  await press('Export learning report');
+  expect(shareLearningReport).toHaveBeenCalledTimes(1);
+  expect(alert).not.toHaveBeenCalled();
+  expect(root.container.queryAll((n) => n.props.accessibilityLabel === 'About Learning report privacy')).toHaveLength(1);
+});
+
+test('learning report failures are shown to the learner', async () => {
+  (shareLearningReport as jest.Mock).mockRejectedValueOnce(new Error('Sharing is not available on this device.'));
+  await press('Export learning report');
+  expect(alert).toHaveBeenCalledWith('Could not share learning report', 'Sharing is not available on this device.');
 });
 
 test('merge asks first, and cancel does nothing', async () => {

@@ -3,7 +3,7 @@ import { Download, History, Merge, Upload } from 'lucide-react-native';
 import { ListRow } from '@/components/ListRow';
 import { backupAgeText } from '@/utils/backupReminder';
 
-export type BusyAction = 'export' | 'import' | 'merge' | null;
+export type BusyAction = 'export' | 'import' | 'merge' | 'report' | null;
 
 interface BackupRowsProps {
   /** What is running: every row waits for it, and its own row says so. */

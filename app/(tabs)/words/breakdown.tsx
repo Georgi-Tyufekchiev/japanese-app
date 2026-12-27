@@ -50,6 +50,7 @@ import {
   type HistoryEntry,
   type SentenceBreakdown,
 } from '@/services/db';
+import { recordBreakdown } from '@/services/learningActivity';
 import type { WordKnowledge } from '@/types/kanji';
 import { findPattern, GRAMMAR_PATTERNS, type GrammarPattern } from '@/utils/grammarPatterns';
 import { referenceLinksByPiece, type ReferenceLink } from '@/utils/referencePages';
@@ -167,18 +168,25 @@ export default function BreakdownScreen() {
   });
   const pieces = result?.pieces.filter((p) => p.kind !== 'punctuation') ?? [];
   const wordIds = pieces.flatMap((p) => (p.kind === 'word' ? [(picked[p.start] ?? p.match).word.id] : []));
+  const measured = useRef<SentenceBreakdown | null>(null);
   const wordKey = wordIds.join(',');
   useEffect(() => {
     let active = true;
-    getWordKnowledge(wordKey ? wordKey.split(',').map(Number) : [])
+    const ids = wordKey ? wordKey.split(',').map(Number) : [];
+    getWordKnowledge(ids)
       .then((found) => {
-        if (active) setKnowledge(found);
+        if (!active) return;
+        setKnowledge(found);
+        if (result && measured.current !== result) {
+          measured.current = result;
+          recordBreakdown(ids.length, ids.filter((id) => found.get(id) === 'known').length);
+        }
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [wordKey]);
+  }, [wordKey, result]);
   const knownCount = wordIds.filter((id) => knowledge.get(id) === 'known').length;
   const patterns = result ? patternsByPiece(result.pieces) : new Map<number, GrammarPattern[]>();
   const references = result ? referenceLinksByPiece(result) : new Map<number, ReferenceLink>();
