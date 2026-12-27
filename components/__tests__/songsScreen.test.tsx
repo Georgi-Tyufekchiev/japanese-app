@@ -114,8 +114,13 @@ const song = (over: Partial<Song>): Song => ({
 
 const piece = (wordId: number | null) => ({ surface: 'x', reading: null, kind: wordId ? 'word' : 'punct', wordId, gloss: null, furigana: [] });
 
+// Unmounted after each test: a list left mounted keeps its own timers running into the next one, or past the end.
+const roots: ReturnType<typeof createRoot>[] = [];
+afterEach(() => act(async () => roots.splice(0).forEach((root) => root.unmount())));
+
 async function mount() {
   const root = createRoot();
+  roots.push(root);
   await act(async () => {
     root.render(<SongsLibrary />);
   });

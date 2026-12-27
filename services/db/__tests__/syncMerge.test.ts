@@ -91,14 +91,81 @@ describe('merging portable translation choices', () => {
     expect(mergeSnapshots(withChoice([child]), withChoice([root])).translationDecisions).toEqual([child]);
   });
 
-  it('keeps a deterministic conflict alternative for concurrent branches', () => {
+  type Row = NonNullable<ReturnType<typeof mergeSnapshots>['translationDecisions']>[number];
+  const rows = (r: Row | null) => ({ ...empty, translationDecisions: r ? [r] : [] });
+  const merge = (a: Row | null, b: Row | null): Row | null => mergeSnapshots(rows(a), rows(b)).translationDecisions![0] ?? null;
+  const headsIn = (r: Row): { revision: string; text: string | null }[] => (r.alternative ? JSON.parse(r.alternative) : [r]);
+  /** The same three rows merged in every order and both bracketings. */
+  const everyOrder = (a: Row | null, b: Row | null, c: Row | null): (Row | null)[] =>
+    [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]].flatMap(([x, y, z]) => [merge(merge(x, y), z), merge(x, merge(y, z))]);
+
+  it('keeps every unresolved head of concurrent branches, the losing text included, whichever device merges', () => {
     const manual = choice('root>a', 'root', 'manual', 'handwritten');
     const accepted = choice('root>b', 'root', 'accepted', 'suggested');
     const first = mergeSnapshots(withChoice([manual]), withChoice([accepted])).translationDecisions![0];
     const second = mergeSnapshots(withChoice([accepted]), withChoice([manual])).translationDecisions![0];
     expect(first).toEqual(second);
-    expect(first).toMatchObject({ kind: 'manual', text: 'handwritten', conflict: true });
-    expect(JSON.parse(first.alternative!)[0]).toMatchObject({ kind: 'accepted', text: 'suggested' });
+    expect(first).toMatchObject({ kind: 'manual', text: 'handwritten', conflict: true, parentRevision: manual.revision });
+    // Every head, the selected one too, sorted by revision, as it was written.
+    const { conflict: _c, alternative: _a, ...a } = manual;
+    const { conflict: _d, alternative: _b, ...b } = accepted;
+    expect(JSON.parse(first.alternative!)).toEqual([a, b]);
+    expect(merge(first, first)).toEqual(first);
+    expect(merge(first, manual)).toEqual(first);
+    expect(merge(accepted, first)).toEqual(first);
+    // A file of it still imports.
+    const file = parseBackupSnapshot(JSON.stringify({ ...empty, version: 19, translationDecisions: [first] }));
+    expect(file.translationDecisions).toEqual([first]);
+  });
+
+  it('drops a head that another head came from, whatever order the devices merge in', () => {
+    const a = choice('root>a', 'root', 'manual', 'older');
+    const b = choice('root>b', 'root', 'accepted', 'other');
+    const c = choice('root>a>c', a.revision, 'accepted', 'newer');
+    const results = everyOrder(a, b, c);
+    for (const result of results) expect(result).toEqual(results[0]);
+    expect(headsIn(results[0]!).map((h) => h.text)).toEqual(['newer', 'other']);
+    // The older wording is manual, but it is not offered or chosen over its own child.
+    expect(results[0]!.text).not.toBe('older');
+    expect(merge(merge(a, b), c)).toEqual(merge(b, c));
+  });
+
+  it('gives the same row in every order for random histories of three devices', () => {
+    let seed = 20261227;
+    const random = (n: number) => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return Math.floor((seed / 0x100000000) * n);
+    };
+    for (let run = 0; run < 300; run += 1) {
+      const devices: (Row | null)[] = [null, null, null];
+      const made: { revision: string; text: string | null }[] = [];
+      for (let step = 0; step < 14; step += 1) {
+        const i = random(3);
+        if (random(2) === 0) {
+          devices[i] = merge(devices[i], devices[random(3)]);
+          continue;
+        }
+        // A save on device i, its revision as `services/db/translationDecisions.ts` makes it.
+        const current = devices[i];
+        const path = new Set((current?.revision ?? 'root').split('>'));
+        if (current) for (const h of headsIn(current)) for (const token of h.revision.split('>')) path.add(token);
+        const kind = (['manual', 'accepted', 'reset'] as const)[random(3)];
+        const row = choice([...path, `e${run}-${step}`].join('>'), current?.revision ?? 'root', kind, kind === 'reset' ? null : `text ${step}`);
+        made.push(row);
+        devices[i] = row;
+      }
+      const results = everyOrder(devices[0], devices[1], devices[2]);
+      for (const result of results) expect(result).toEqual(results[0]);
+      const result = results[0];
+      if (!result) continue;
+      expect(merge(result, result)).toEqual(result);
+      for (const device of devices) expect(merge(result, device)).toEqual(result);
+      // Its heads are exactly the saves some device still holds that no other of them came from.
+      const held = new Set(devices.flatMap((d) => (d ? headsIn(d).map((h) => h.revision) : [])));
+      const expected = [...held].filter((r) => ![...held].some((o) => o.split('>').slice(0, -1).includes(r.split('>').pop()!)));
+      expect(headsIn(result).map((h) => h.revision).sort()).toEqual(expected.sort());
+      for (const h of headsIn(result)) expect(h.text).toBe(made.find((m) => m.revision === h.revision)!.text);
+    }
   });
 });
 
