@@ -13,7 +13,7 @@ import {
   decodeWritingSource,
   encodeWritingSource,
   FLASHCARD_NEW_MAX,
-  MAX_REVIEWS_PER_DAY_MAX,
+  MAX_REVIEWS_PER_DAY_MAX, RELEARN_PER_DAY_MAX,
   PRODUCTION_RETENTION_RANGE,
   PRODUCTION_SHARE_MAX,
   type FlashcardSettings,
@@ -154,6 +154,9 @@ export function SettingsView() {
             </Setting>
             <Setting label="Most reviews a day" detail="The rest wait for tomorrow · 0: no limit">
               <NumberInput value={all.writing.maxReviewsPerDay} min={0} max={MAX_REVIEWS_PER_DAY_MAX} onChange={(n) => writing({ maxReviewsPerDay: n })} />
+            </Setting>
+            <Setting label="Relearn a day" detail="After this many forgotten kanji the rest wait · 0: no limit">
+              <NumberInput value={all.writing.relearnPerDay} min={0} max={RELEARN_PER_DAY_MAX} onChange={(n) => writing({ relearnPerDay: n })} />
             </Setting>
             <Toggle label="Fewer new under a backlog" detail="New kanji halve, then stop, while many are due" on={all.writing.newWhenBacklog} onChange={(on) => writing({ newWhenBacklog: on })} />
             <Toggle label="Stroke feedback" detail="After Reveal, flags backwards or out-of-order strokes" on={all.writing.strokeFeedback} onChange={(on) => writing({ strokeFeedback: on })} />

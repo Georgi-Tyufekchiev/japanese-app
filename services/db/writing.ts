@@ -19,6 +19,7 @@ import {
   MAX_REVIEWS_PER_DAY_MAX,
   newUnderBacklog,
   PRACTICE_ROUND,
+  RELEARN_PER_DAY_MAX,
   type WritingPracticeResult,
   type WritingQueue,
   type WritingReviewResult,
@@ -30,6 +31,7 @@ import {
   writingSourceSetting,
 } from '@/types/review';
 import { usableWritingSource, type NamedList } from '@/utils/listRefs';
+import { chooseWritingDue } from '@/utils/writingPile';
 
 import { updateRowsInBulk } from './bulkUpdate';
 import { getDatabase } from './connection';
@@ -58,6 +60,7 @@ export async function getWritingSettings(): Promise<WritingSettings> {
     strokeFeedback: boolSetting(stored.strokeFeedback, DEFAULT_WRITING_SETTINGS.strokeFeedback),
     retention: numberSetting(stored.retention, ...RETENTION_RANGE, DEFAULT_RETENTION),
     maxReviewsPerDay: intSetting(stored.maxReviewsPerDay, 0, MAX_REVIEWS_PER_DAY_MAX, DEFAULT_WRITING_SETTINGS.maxReviewsPerDay),
+    relearnPerDay: intSetting(stored.relearnPerDay, 0, RELEARN_PER_DAY_MAX, DEFAULT_WRITING_SETTINGS.relearnPerDay),
     newWhenBacklog: boolSetting(stored.newWhenBacklog, DEFAULT_WRITING_SETTINGS.newWhenBacklog),
   };
 }
@@ -109,13 +112,16 @@ async function sourceClause(source: WritingSource): Promise<{ sql: string; param
  * SQL: each kanji written in a graded review on `day`, with whether that made it new today (`is_new`): its first
  * writing review since it was last sent back to New was today, and it was not put in a box by hand before that (a
  * kanji with a memory given by hand, `manual_memory`, was started then; its first review is a review). The new-kanji
- * allowance counts the new ones, the daily review limit the others, so every kanji counts once.
+ * allowance counts the new ones, the daily review limit the others, so every kanji counts once. `failed_today`: a
+ * graded Fail on `day`, what the daily relearning limit counts.
  */
 function writtenTodaySql(day: string): string {
   return `SELECT ${inLocalDay('first_review', day)}
-                 AND (manual_at IS NULL OR manual_at <= reset_at OR manual_at >= first_review) AS is_new
+                 AND (manual_at IS NULL OR manual_at <= reset_at OR manual_at >= first_review) AS is_new,
+                 failed_today
             FROM (SELECT r.kanji_id, MIN(r.reviewed_at) AS first_review,
                          MAX(r.practice = 0 AND ${inLocalDay('r.reviewed_at', day)}) AS graded_today,
+                         MAX(r.practice = 0 AND r.grade = 0 AND ${inLocalDay('r.reviewed_at', day)}) AS failed_today,
                          ${writingResetAtSql('r.kanji_id')} AS reset_at,
                          (SELECT json_extract(wp.manual_memory, '$.lastReview') FROM writing_progress wp
                            WHERE wp.kanji_id = r.kanji_id AND json_valid(wp.manual_memory)) AS manual_at
@@ -135,22 +141,26 @@ export interface WritingDayCounts {
   /** Kanji (not new today) written today in a graded review: what the daily review limit counts. A kanji put in a box
    * by hand counts here from its first review. */
   reviewedToday: number;
+  /** Kanji (not new today) failed today in a graded review: what the daily relearning limit counts. */
+  forgottenToday: number;
 }
 
-/** Both of the day's writing counts in one statement; queues for the same moment can share them (`getWritingQueue`'s `known`). */
+/** The day's writing counts in one statement; queues for the same moment can share them (`getWritingQueue`'s `known`). */
 export async function writingDayCounts(now: string = new Date().toISOString()): Promise<WritingDayCounts> {
-  const row = await getDatabase().getFirstAsync<{ fresh: number | null; reviewed: number | null }>(
-    `SELECT SUM(CASE WHEN is_new THEN 1 ELSE 0 END) AS fresh, SUM(CASE WHEN NOT is_new THEN 1 ELSE 0 END) AS reviewed
+  const row = await getDatabase().getFirstAsync<{ fresh: number | null; reviewed: number | null; forgotten: number | null }>(
+    `SELECT SUM(CASE WHEN is_new THEN 1 ELSE 0 END) AS fresh, SUM(CASE WHEN NOT is_new THEN 1 ELSE 0 END) AS reviewed,
+            SUM(CASE WHEN failed_today AND NOT is_new THEN 1 ELSE 0 END) AS forgotten
        FROM (${writtenTodaySql(localDateString(new Date(now)))})`,
   );
-  return { newToday: row?.fresh ?? 0, reviewedToday: row?.reviewed ?? 0 };
+  return { newToday: row?.fresh ?? 0, reviewedToday: row?.reviewed ?? 0, forgottenToday: row?.forgotten ?? 0 };
 }
 
 /**
  * Kanji for a writing session from `source`: everything due today (the learner's lists' kanji first, then the ones
  * most likely forgotten, by FSRS's predicted recall; with a daily review limit the limit takes the most likely
  * forgotten and the lists lead among those, the rest wait), then New kanji up to the remaining daily allowance (fewer under a backlog, `newUnderBacklog`; list order for a list, else the lists' kanji
- * first, then N5 -> N1 by frequency).
+ * first, then N5 -> N1 by frequency). With more late kanji than may be relearned today it is a pile, served the
+ * other way round (`chooseWritingDue`).
  */
 export async function getWritingQueue(
   source: WritingSource,
@@ -166,19 +176,21 @@ export async function getWritingQueue(
 ): Promise<WritingQueue> {
   const db = getDatabase();
   const where = await sourceClause(source);
-  const [{ newToday, reviewedToday }, settings, lists] = await Promise.all([
+  const [{ newToday, reviewedToday, forgottenToday }, settings, lists] = await Promise.all([
     known.dayCounts ?? writingDayCounts(now),
     known.settings ?? getWritingSettings(),
     known.priorityListIds ?? getPriorityListIds(),
   ]);
   let allowance = Math.max(0, dailyNewLimit - newToday);
 
-  const dueRows = await db.getAllAsync<KanjiSummaryRow & MemoryColumns & { in_list: number }>(
-    `SELECT ${SUMMARY_COLUMNS}, ${MEMORY_COLUMNS}, ${inPriorityKanjiSql('k.id', lists)} AS in_list
+  const dueRows = await db.getAllAsync<KanjiSummaryRow & MemoryColumns & { in_list: number; late: number }>(
+    `SELECT ${SUMMARY_COLUMNS}, ${MEMORY_COLUMNS}, ${inPriorityKanjiSql('k.id', lists)} AS in_list,
+            ${WRITING_DUE_DATE_SQL} < date(?, 'localtime') AS late
        FROM writing_progress wp
        JOIN kanji k ON k.id = wp.kanji_id
       WHERE ${where.sql} AND ${WRITING_DUE_DATE_SQL} <= date(?, 'localtime')
       ORDER BY wp.box, wp.updated_at, k.id`,
+    now,
     ...where.params,
     now,
   );
@@ -186,21 +198,27 @@ export async function getWritingQueue(
     known.settings && known.parameters !== undefined
       ? { retention: known.settings.retention, parameters: known.parameters }
       : await writingScheduling();
-  const recall = new Map(dueRows.map((row) => [row, retrievability(memoryOf(row), new Date(now), scheduling)]));
-  const weakest = [...dueRows].sort((a, b) => (recall.get(a) ?? 0) - (recall.get(b) ?? 0));
-  const room =
-    settings.maxReviewsPerDay > 0 ? Math.max(0, settings.maxReviewsPerDay - reviewedToday) : Infinity;
-  // The review limit takes the ones most likely forgotten; among those the learner's lists first (a stable sort), so
-  // the lists never starve the rest. Without a limit: the lists first, then the weakest.
-  const due = weakest
-    .slice(0, room)
-    .sort((a, b) => b.in_list - a.in_list)
-    .map(toKanjiSummary);
-  if (settings.newWhenBacklog) allowance = newUnderBacklog(allowance, weakest.length, dailyNewLimit);
+  const chosen = chooseWritingDue(
+    dueRows.map((row) => ({
+      row,
+      recall: retrievability(memoryOf(row), new Date(now), scheduling),
+      inList: row.in_list > 0,
+      late: row.late > 0,
+    })),
+    {
+      relearnPerDay: settings.relearnPerDay,
+      forgottenToday,
+      room: settings.maxReviewsPerDay > 0 ? Math.max(0, settings.maxReviewsPerDay - reviewedToday) : Infinity,
+      newWhenBacklog: settings.newWhenBacklog,
+    },
+  );
+  const due = chosen.due.map(({ row }) => toKanjiSummary(row));
+  if (!chosen.newAllowed) allowance = 0;
+  else if (settings.newWhenBacklog) allowance = newUnderBacklog(allowance, dueRows.length, dailyNewLimit);
 
   const fresh = allowance === 0 ? [] : await getNewKanji(source, allowance, where, lists);
 
-  return { due, fresh, newToday, waiting: weakest.length - due.length };
+  return { due, fresh, newToday, waiting: dueRows.length - due.length, forgetsLeft: chosen.forgetsLeft };
 }
 
 /**

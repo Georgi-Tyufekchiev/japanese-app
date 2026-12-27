@@ -149,7 +149,7 @@ export default function ReviewScreen() {
   const cards = count(state?.cards);
   const mine = count(state?.myWords);
   const totals = reviewTotals(writing, cards, mine);
-  // Due reviews past the daily limit (Review settings): they wait for the next day.
+  // Due reviews past a daily limit or a writing pile (Review settings): they wait, not all of them for tomorrow only.
   const waiting = state ? state.queue.waiting + state.cards.waiting + state.myWords.waiting : 0;
   const started = stats ? stats.totalKanji - stats.newCount : 0;
   const { verb, split } = studyWords(totals);
@@ -158,7 +158,7 @@ export default function ReviewScreen() {
   // "All done" is for a day with reviews in it; a day that had none due says just that.
   const nothingDue = totals.left === 0 && started > 0 && doneToday === 0;
   const headline = reviewHeadline(totals.left, started);
-  const tail = waiting > 0 ? ` · ${waiting} wait for tomorrow` : '';
+  const tail = waiting > 0 ? ` · ${waiting} wait for later` : '';
 
   const noKanji = started === 0;
   const practiceDetail = state ? practiceChoiceDetail(state.practice, state.lists) : undefined;
@@ -195,7 +195,7 @@ export default function ReviewScreen() {
         {state && (!nothingDue || waiting > 0) ? (
           <Text style={[styles.headlineEn, { color: colors.textSecondary }]} lineBreakStrategyIOS="push-out">
             {nothingDue
-              ? `${waiting} wait for tomorrow`
+              ? `${waiting} wait for later`
               : `${totals.left > 0 ? `About ${totals.minutes} ${totals.minutes === 1 ? 'minute' : 'minutes'}` : headline.en}${tail}`}
           </Text>
         ) : null}

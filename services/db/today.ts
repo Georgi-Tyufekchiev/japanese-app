@@ -22,7 +22,7 @@ export interface TodayPlan {
    * Practice's other formats (practice_log); they count for the streak, not as the day's reviews.
    */
   done: { writing: number; flashcards: number; practice: number };
-  /** Due reviews past the daily limits (Review settings): they wait for the next day. */
+  /** Due reviews past the daily limits or a writing pile (Review settings): they wait for another day. */
   waiting: number;
   minutes: number;
   streak: Streak;

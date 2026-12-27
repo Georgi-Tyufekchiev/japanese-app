@@ -38,6 +38,8 @@ export interface WritingSettings {
   retention: number;
   /** Most due kanji reviewed a day (0: no limit); the rest wait, weakest first next time. */
   maxReviewsPerDay: number;
+  /** Most forgotten kanji relearned a day (0: no limit); once a pile is bigger than that, the rest wait unmarked. */
+  relearnPerDay: number;
   /** Fewer new kanji while many reviews are due (`newUnderBacklog`). */
   newWhenBacklog: boolean;
 }
@@ -49,11 +51,15 @@ export const DEFAULT_WRITING_SETTINGS: WritingSettings = {
   strokeFeedback: true,
   retention: 0.9,
   maxReviewsPerDay: 0,
+  relearnPerDay: 8,
   newWhenBacklog: true,
 };
 
 /** The highest daily review limit that can be set (writing or flashcards). */
 export const MAX_REVIEWS_PER_DAY_MAX = 1000;
+
+/** The highest number of forgotten kanji a day that can be set. */
+export const RELEARN_PER_DAY_MAX = 50;
 
 /** Under a backlog: past this many due reviews per daily new item, new ones are halved; past twice that, none come. */
 export const BACKLOG_PER_NEW = 10;
@@ -92,8 +98,10 @@ export interface WritingQueue {
   fresh: KanjiSummary[];
   /** New kanji already introduced today (counted against the daily limit). */
   newToday: number;
-  /** Due kanji held back by the daily review limit (they wait for the next day). */
+  /** Due kanji held back by the daily review limit or a pile (they wait for the next day). */
   waiting: number;
+  /** How many more kanji may be forgotten today; null = no limit. */
+  forgetsLeft: number | null;
 }
 
 export interface WritingReviewResult {
