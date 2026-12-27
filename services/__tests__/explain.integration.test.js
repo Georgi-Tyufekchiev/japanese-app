@@ -37,12 +37,6 @@ jest.mock('react-native', () => ({
 }));
 jest.mock('../db/songImport', () => ({ loadReelSong: async (id) => mockSongs.get(id) ?? null }));
 jest.mock('../db/songGlosses', () => ({ withFittingGlosses: async (songs) => songs }));
-jest.mock('../db/songTranslations', () => ({
-  getSongTranslation: async () => null,
-  deleteSongTranslation: async () => undefined,
-  ensureSongTranslationTable: async () => undefined,
-}));
-
 const describeIfBuilt = hasDictionary ? describe : describe.skip;
 
 const KEY = 'sk-' + 'ant-' + 'x'.repeat(20);
