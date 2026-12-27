@@ -90,11 +90,17 @@ describeIfBuilt('buildPracticeSession', () => {
     await card('kanji', id('日'), 5);
     const chosen = settings(['flashcards', 'produce', 'reading', 'listening', 'cloze', 'compounds'], 50);
     const pools = await practice.getPracticeSessionPools(chosen.source, undefined, NOW);
-    const size = practice.practiceSessionSize(pools, chosen.formats, chosen.count);
+    // Which ones are left out depends on the order they are drawn in: no number is promised.
+    expect(practice.practiceSessionSize(pools, chosen.formats, chosen.count)).toBeNull();
     const ready = Object.values(drills.practiceReadyOf(pools)).reduce((sum, n) => sum + n, 0);
     const session = await practice.buildPracticeSession(chosen, NOW, 4);
-    if (size !== null) expect(session).toHaveLength(size);
     expect(session.length).toBeLessThan(Math.min(ready, chosen.count));
+    // One format alone asks each word once, in any order.
+    const alone = settings(['reading'], 50);
+    const words = await practice.getPracticeSessionPools(alone.source, ['reading'], NOW);
+    const size = practice.practiceSessionSize(words, alone.formats, alone.count);
+    expect(size).toBe(drills.practiceReadyOf(words).reading);
+    expect(await practice.buildPracticeSession(alone, NOW, 4)).toHaveLength(size);
   });
 
   it('asks a word once, never the same one twice in a row, and the missed ones first', async () => {

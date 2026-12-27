@@ -74,7 +74,7 @@ from `components/FilterSheet.tsx` as `FilterChip`, with a `multi` mode), so no n
   "Practice never does due or new cards." · "A card counts once a day." · "A missed compound kanji goes back to Starting."
 - **Start**: the one filled button, "Start · N", tabular numbers: N is what the session would really hold
   (`practiceSessionSize`: `buildSession` over the pools' subjects, a subject at most twice); plain "Start" when that
-  depends on the shuffle.
+  is not certain (a small pool: it can depend on the order drawn).
   Nothing ready: disabled, with one line above it: "Nothing to practise here yet." It saves the choices, closes the
   sheet and navigates from `onDismiss` (section 8 of the UI standard). Haptics: `selectionAsync` on each chip.
 - **Remembered** in the `drills` setting (travels in backups and sync):
