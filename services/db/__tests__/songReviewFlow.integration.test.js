@@ -10,7 +10,7 @@ jest.mock('expo-sharing', () => ({}));
   const source = require('../songTranslations');
   const { getSongReviewEntries, changeTranslation } = require('../../songReviews');
   const { storeTranslationReviews } = require('../../reviewCache');
-  const { savedLineEnglish } = require('../savedLineEnglish');
+  const { savedOccurrences, savedLineEnglish } = require('../savedLineEnglish');
   const { createUserDataSnapshot, importUserDataFromJson } = require('../backup');
   const { mergeAndApply } = require('../syncApply');
   const { parseBackupSnapshot } = require('../backupFormat');
@@ -26,6 +26,13 @@ jest.mock('expo-sharing', () => ({}));
     await source.setSongTranslation({ songId: id, source: 'paste', lines: { 0: 'Original A', 1: 'Original B' }, matched: 2, total: 2 });
   });
   afterEach(() => mockDb._sqlite.close());
+
+  it('offers both choruses without assuming which untimed line should be edited', async () => {
+    const saved = { key: 'saved', sourceKind: 'song', sourceRef: `lrclib:${input.lrclibId}`, text: '雨が降る。', translation: '', startMs: null };
+    expect((await savedLineEnglish([saved])).get('saved')).toMatchObject({ occurrence: undefined });
+    expect((await savedOccurrences(saved)).map(row => row.i)).toEqual([0, 1]);
+    expect(await savedOccurrences({ ...saved, translation: 'Independent' })).toEqual([]);
+  });
 
   it('keeps edits on the selected occurrence, keeps the source and rejects stale writes', async () => {
     const [a, b] = await getSongReviewEntries(id);

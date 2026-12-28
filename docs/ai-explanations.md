@@ -1,13 +1,6 @@
-# AI explanations (phone, 25 Dec 2026)
+# AI explanations on the phone
 
-The learner: "in a breakdown I don't really understand what this particle is there, can the AI explain it", with Claude and ChatGPT
-(Gemini was in the first version; the learner had it removed the same day),
-"if we add keys let's not risk high spending even by my own mistake, it has to have limit", "make sure no keys, secrets and passwords are
-leaked", explanations made ahead "and then go offline", and in Saved lines "for a line I want, so not automatically to do for all".
-
-This changes one older decision: the AI "only translates" (breakdown.md 5, pc-reader.md D6) still holds for the PC's local models and for
-the breakdown itself, which stays code. An explanation is an extra beside it: asked for, marked ✦, never used for grading, scheduled reviews, the
-grammar pages or evals.
+Open a line in Reels or Saved lines to read its breakdown. **Explain** asks the selected provider for a lesson. You can prepare lessons in advance and read them offline. See [song translation review](songs.md#translation-review-and-learner-edits) to compare the English with the teacher’s reading. Explanations never grade an answer or schedule a review.
 
 ## 1. What there is
 

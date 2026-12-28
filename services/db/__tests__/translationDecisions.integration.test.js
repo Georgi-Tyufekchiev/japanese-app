@@ -11,6 +11,8 @@ describe('translation decisions', () => {
     decisions = require('../translationDecisions');
   });
 
+  afterEach(() => mockDb._sqlite.close());
+
   it('saves atomically with optimistic revisions, supports first edit undo and local history', async () => {
     await decisions.saveTranslationDecisions([{ key: 'phrase:a', expected: null, kind: 'manual', text: 'My wording', basis: 'fp1', dismissed: null, original: 'Source' }]);
     let rows = await decisions.getTranslationDecisions(['phrase:a']);

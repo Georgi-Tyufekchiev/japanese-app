@@ -180,3 +180,9 @@ full screen, Crunchyroll's English left on, `startWatchRecorder`, Jimaku in a cl
 the page side's "send it again" (V2) and a `player()` with the clock loop (V3), and a checklist block.
 **Done when** an episode plays with a Jimaku file found in a click or two, and the next one starts with the right file
 and timing.
+
+## Automatic correction of machine translations
+
+[Song reviews](songs.md#translation-review-and-learner-edits) currently require an explicit choice. Before adding an opt-in automatic mode, have a bilingual reviewer evaluate a held-out set of negations, requests, fragments, ambiguous subjects, metaphors, repeated choruses and intentional paraphrases. Record the model and prompt versions, proposed changes, useful corrections and false corrections. Require zero harmful changes and repeat the evaluation after changing either version.
+
+Limit any future automatic choice to an unchanged PC or Apple translation with a concrete meaning error supported by the Japanese. Exclude uncertain readings, style suggestions, human or pasted English, learner choices, dismissals and resets. A later human translation must win. Show the change and offer Undo. Turning off automatic changes must preserve explicit choices.

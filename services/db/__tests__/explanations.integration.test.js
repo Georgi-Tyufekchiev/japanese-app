@@ -4,6 +4,7 @@
  *
  * @jest-environment node
  */
+const { sha256 } = require('../../../utils/sha256');
 const { explainKey } = require('../../../utils/explain');
 const { createNodeDatabase, hasDictionary } = require('../__testSupport__/nodeDatabase');
 
@@ -32,6 +33,8 @@ describeIfBuilt('explanations and their ledger', () => {
   beforeEach(() => {
     mockDb = createNodeDatabase();
   });
+
+  afterEach(() => mockDb._sqlite.close());
 
   it('starts at 20 dollars, counting money', async () => {
     expect(await store.getAiSettings()).toEqual({
@@ -132,6 +135,18 @@ describeIfBuilt('explanations and their ledger', () => {
     expect((await store.setAiSettings({ efforts: { line: 'max' } })).efforts.line).toBe('low');
     await putSettings('{"models":{"line":"invented-model","again":3},"provider":"gemini","geminiFree":true}');
     expect(await store.getAiSettings()).toEqual(store.DEFAULT_SETTINGS);
+  });
+
+  it('only carries the English fingerprint on the device that asked', async () => {
+    const text = '雨だ。';
+    const lesson = { key: explainKey(text, 'Clouds'), text, model: 'test', body: ['Plain form.'], compare: [],
+      remember: '', unsure: false, createdAt: NOW.toISOString(), wordingHash: sha256('Rain.') };
+    await store.saveExplanations([lesson]);
+    expect(await store.getExplanation(text, 'Clouds')).toEqual(lesson);
+    expect((await store.allPaidAnswers()).explanations[0]).not.toHaveProperty('wordingHash');
+    const { wordingHash, ...legacy } = lesson;
+    await store.saveExplanations([legacy]);
+    expect(await store.getExplanation(text, 'Clouds')).not.toHaveProperty('wordingHash');
   });
 
   it('keeps an explanation by the line’s key', async () => {
@@ -238,6 +253,7 @@ describeIfBuilt('explanations and their ledger', () => {
       await store.saveExplanations([explanation]);
       for (const q of questions) await store.saveFollowUp(q);
       const json = await file();
+      mockDb._sqlite.close();
       mockDb = createNodeDatabase();
       await backup.importUserDataFromJson(json);
       expect(await store.getExplanation('星が出た', TITLE)).toEqual(explanation);
@@ -252,6 +268,7 @@ describeIfBuilt('explanations and their ledger', () => {
       await store.saveExplanations([line('星が出た', 'old', 1), line('月が出た', 'newer in the file', 9), line('空', 'only in the file', 2)]);
       await store.saveFollowUp(asked('星が出た', 'from the file?', 'yes', 2));
       const json = await file();
+      mockDb._sqlite.close();
       mockDb = createNodeDatabase();
       await store.saveExplanations([line('星が出た', 'asked again', 5), line('月が出た', 'older here', 3), line('雨', 'only here', 4)]);
       await store.saveFollowUp(asked('星が出た', 'from here?', 'yes', 4));

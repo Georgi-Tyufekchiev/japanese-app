@@ -1,5 +1,5 @@
 /**
- * From a song import to a graded answer and a saved word, on a real database (docs/claude-reels.md Q3): importSong,
+ * From a song import to a graded answer and a saved word, on a real database (docs/reels-next.md Q3): importSong,
  * loadReelSong, loadBoot, the Reels screen and every write. Only the network and the native modules are stand-ins.
  * The lines are invented, never real lyrics. Against the built dict.db; skipped until `npm run db:build`.
  */

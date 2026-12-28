@@ -6,8 +6,6 @@ decisions behind them.
 - Designs not built yet are in `docs/later.md`.
 - The architecture and rules are in docs/rules.md (essentials in CLAUDE.md).
 
-Consolidated on 18 November 2026; versions and next steps brought up to date on 22 December 2026.
-
 ## 1. How we work
 
 - **One branch, `main`**, in `C:\japanese-app` (KanjiApp and Onigi Reader together; the old `reader` branch's tip is
@@ -44,7 +42,7 @@ Consolidated on 18 November 2026; versions and next steps brought up to date on 
 
 ## 2. Built
 
-**KanjiApp** (3.0.0 next, 2.29.0 build 70 before it; 2.28.1 is the last recorded as installed, section 5):
+**KanjiApp 3.0.0**
 - **One look** (3.0, `phone-ui-overhaul.md`, `ui-standard-phone.md`): the dark indigo standard on every screen, sheet and session.
 - **Writing**: stroke feedback, introductions before tests, the FSRS writing schedule with stages Starting → Mastered,
   the practice sheet (docs/rules.md 5).
@@ -62,16 +60,13 @@ Consolidated on 18 November 2026; versions and next steps brought up to date on 
   kanji (only those started) and lines, Review these words, Practise writing (`lesson:N`), and the lesson's word table
   from a photo; faster (`getLessonSummary`); the learner's **lesson notes** (`lesson_notes`, merged from a file,
   `lesson-and-speaking.md` 2).
-- **Navigation** (2.15.0, built 19 November 2026, `navigation-redesign.md`): five tabs Today / Lessons / Kanji / Words /
-  Review (six since 2.28.1, with Songs before Review); Settings is the gear on Today; Today leads with Your lesson, a grammar reminder and quiet rows; Lists live
-  under Words; Tricky kanji is a row on the Kanji tab; the tab bar is a left column on iPad; old routes redirect
-  (`routes.test.ts`).
+- **Navigation** uses six tabs on the phone and a left column on iPad. Today starts a [guided session](guided-session.md). Find Lists under Words and Tricky kanji under Kanji. See [navigation](navigation-redesign.md) for routes and redirects.
 - **Grammar notes and examples** (2.15.0, built 19 November 2026): "Good to know" notes, seven new N5 patterns and the
   learner-aware example choice, items 3 and 3a below; the kana-only `matchImportRows` fix; Restore refuses a file with
   no learner data (`restoreWouldWipe`).
 - **The breakdown and the sentence card**, with spoken forms and card rules for spoken lines (`breakdown.md` 1–4, 7.4,
   7.5).
-- **Data and devices**: backup v18 (lesson notes from v15, `lesson-and-speaking.md` 2.3), Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
+- **Data and devices**: backup v19 with translation decisions (lesson notes from v15, `lesson-and-speaking.md` 2.3), Merge a backup file, safety copies (item 14); iPhone ↔ iPad sync (`sync.md`);
   widgets (`widgets.md`); Pencil detection and text from photos (item 16); the link with Onigi Reader over home Wi-Fi;
   daily results stored and synced.
 - **Streamlining** (KanjiApp 2.17.0, built 23 November 2026; the learner's decisions of 22 November): the queues are
@@ -100,7 +95,9 @@ Consolidated on 18 November 2026; versions and next steps brought up to date on 
   `MaxScale` and the type-scale guard, `Section`, VoiceOver fixes, Today and Review rebuilt around one question each, the
   JLPT rings and box ladder on the Kanji tab, sentence-case section titles, no combo badge.
 
-**Onigi Reader** (0.16.2, to rebuild; 0.10.0 is the last recorded in use; the link and sync carry backup v18, which only a rebuilt reader reads):
+**Onigi Reader 0.16.2**
+
+Rebuild the extension and update the phone together before syncing. See [sync compatibility](sync.md).
 - **The foundation**: one Chrome extension, the database in an offscreen worker, the security baseline (`pc-reader.md` 6,
   10).
 - **Study**: Today, Practice, Read and watch, Mined lines, Library (Words, Kanji, Grammar, Lists), Stats, Journey, Daily,
@@ -129,12 +126,12 @@ Planned. Start with the shared frame and Today, then reading and mining. This is
 
 In order. Each line names its model and effort.
 
-0. **Songs: install 2.29.0 and check lyric reels and the gap game** (the learner; video plays since 2.28.1): the
+0. **Check Songs on the installed build.** Open the
    Songs tab (bottom bar, between Words and Review) → Library → Add a song, a video link, then Reels → Play reels. Then Songs → Gap game: the sound mixes with the video (no
    cut-out), wait and replay timing, Listen, the review and end screen, Keep and Undo. Corrections become steps
    (docs/songs.md 11, 12). Next: the "livelier app" rules proposal (docs/songs.md 10). Opus plans, Sonnet builds.
 
-1. **Check what came before Songs** (the learner, on the same 2.29.0 install): go through the new lines of
+1. **Check lessons and sync on the same build.** Follow
    `testing-checklist.md` and the lesson grammar drill's checks (`grammar-drill.md` Verification). If the lesson notes are
    not on a device yet, merge `kanjiapp-lesson-notes.json` (Settings → Sync & backups → Merge a backup file; the other device
    gets it by sync). Rebuild Onigi Reader 0.16.2 (`npm run reader:build`, ↻ in `chrome://extensions`). Corrections from
@@ -294,7 +291,7 @@ In order. Each line names its model and effort.
 - **P1** — All three [reported cases](reels-next.md) have song regression tests. Format 8 refreshed old imports.
 - **Word meanings in Reels, second reading** — Done. All 1,325 word meanings of the 74 songs read again on the new dictionary; 73 corrected, on 117 lines (docs/songs.md 11.10). Format 9 refreshes old imports. The owner's next build needs `npm run tatoeba:link` (link rules 5 since 24 Dec 2026). Known and not fixed: 君の声開くと, a typo in the lyrics file for 聞く.
 - **D4b word review** — [27 flags across 26 IDs](n5-word-review.md) checked. D5 settled all of them.
-- **Q3** — Done. One test runs a song from its import to a graded answer, a saved word and a reopened app on a real database ([results](claude-reels.md)). It led to two fixes: Save all leaves out every word in doubt, and the Words sheet lists the word chosen on an open line with that line.
+- **Q3** — Done. One test runs a song from its import to a graded answer, a saved word and a reopened app on a real database ([regression checks](reels-next.md#q3)). It led to two fixes: Save all leaves out every word in doubt, and the Words sheet lists the word chosen on an open line with that line.
 - **Next** — [Roadmap](reels-roadmap.md). V1 baseline capture, U2 and P2 can start on separate phone profiles. Only the V1 upgrade check depends on the D4a candidate passing.
 - **D5** — Done. All 27 word flags have their own row on the N5 source page, so no level changes; `scripts/auditN5/reviewedWords.json` keeps the verdicts and the audit reports only new ones. Found on the way: わたくし had five examples that read わたし, and 零時半 stood under ゼロ. Both are rejected now and move at the rebuild. 零 (れい) keeps no example.
 - **D6** — Done. Read all 1,491 example links of the N5 words that share their kanji with another word, and 118 suspicious ones of all common words: 96 were wrong (生 "raw" with 生徒, 実 "fruit" with 実は, 一月 "one month" with January) and are rejected ([review](n5-link-review.md)). The audit checks this from now on (`link-read-otherwise`). They move to the right word at the owner's rebuild.

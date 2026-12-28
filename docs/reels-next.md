@@ -12,7 +12,7 @@ Use the [roadmap](reels-roadmap.md) for priorities. This file keeps the rebuild 
 | `7f33597`, `fb10fcd` | Rebuilt dictionary and derived data | Installed dictionary upgrade, saved history and the next review batch |
 | `a0698a9` | U2 album picker, introductory cues and Met/Recognised | First launch and returning learners on iPhone |
 
-Later work through PR #21 includes [Q3](claude-reels.md), [D5](n5-word-review.md) and [D6](n5-link-review.md). Only the owner generates the dictionary. Keep reports and private lyrics local.
+Later work through PR #21 includes [Q3](#q3), [D5](n5-word-review.md) and [D6](n5-link-review.md). Only the owner generates the dictionary. Keep reports and private lyrics local.
 
 ## D4 · Close the gap after the rebuild
 
@@ -61,6 +61,18 @@ All three cases have song import tests. Format 8 refreshes older songs on load. 
 | あとは任せた | “The rest” in あとは任せる and “after” in 雨のあとは晴れ |
 
 Trace the shared breakdown, song corrections, word panel, graded choice and saved ID. A missing particle or colloquial form can leave more than one defensible answer. Preserve ambiguity when necessary. Use invented lines for tests. Require a second example outside the development set. Replay the existing 20 seeds and check actual wrong feedback, questions retained, skipped targets and practice logging. Keep ordinary grammar, reading and Reader tests green. If the shared parser changes, follow the evaluation and relinking steps in [rules.md](rules.md) before the next dictionary build.
+
+## Q3
+
+The [Reels integration test](../components/__tests__/reelsChain.integration.test.tsx) covers import through a graded answer, a saved word and reopening. The network and native modules use stand-ins. The Words sheet matches an open line by song list name and text. If either changes, check My words before concluding the saved word is gone.
+
+1. Start in `services/db/__tests__/songImport.integration.test.js`. Run the unchanged 40-line fixture and its 20 seeds. Record actual question count, uncertain targets and wrong IDs. Preserve the existing baseline and coverage floor. Add a separate small fixture so the old comparison stays meaningful.
+2. Use このままいる, このままいれたら, これをこのままいれたら, あとは任せた and 雨のあとは晴れ. Include an older format-7 song with manual timing, a new import and one misleading English translation. Use the actual import, gloss fitting and session builders. Check the word panel and choices use the same meaning. The same 後 ID can mean “the rest” or “after”, so assert the displayed text as well as the ID.
+3. In `utils/reelsSession.ts`, `utils/reelsQuiz.ts` and `utils/reelsView.ts`, trace what can become a question, a distractor and a bulk save. Exercise a correct answer, a wrong answer and a retry. Trace the write to `services/db/practiceLog.ts` using its integration tests. If the random feed never picks a target, add a deterministic card test and report coverage separately.
+4. Require no question, automatic save or practice credit for an unresolved いれたら. Choosing いる or 入れる explicitly must save exactly that ID. A clear control must still generate a question with exactly one accepted choice. Confirm first-try recognition survives reopening and a retry cannot earn it.
+5. For each failure, pin the smallest contrasting pair before changing code. Fix one cause at a time. Recheck the original seeds and report skipped targets, retained questions and incorrect feedback. Keep spelling, reading and sense errors separate. Do not count a test with no eligible questions as proof of correctness.
+
+Start with `npx jest --runInBand songImport.integration songBreakdown.integration reelsQuiz reelsSession reelsView practiceLog.integration`. Follow the repository checks in CLAUDE.md before release.
 
 ## Phone work
 

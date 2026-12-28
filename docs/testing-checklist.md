@@ -1,9 +1,10 @@
 # Testing checklist
 
-What to try by hand. **KanjiApp**: the short pass after installing a new build (see [ios-sideload.md](ios-sideload.md)),
-or after a change that touches many screens; about 15 minutes, in dark mode as you normally use the app. **Onigi
-Reader**: what the e2e can't reach (real sites, Chrome's own prompts, real files). Note anything odd next to the item.
-What has never been checked at all is listed in work-plan.md section 4.
+For automated checks run `bash scripts/check.sh` from the repository root. CI also runs `npm --prefix reader run build`.
+For a focused check run `npm test -- --runInBand songReviewFlow explanations.integration translationDecisions`.
+Use the sections below that match the change. The full list includes device, browser and multi-day checks.
+
+For a new [iOS build](ios-sideload.md), start in dark mode with startup, data and the guided session. Use a disposable profile for restore checks. For Reader, check real sites, browser prompts and local files manually. Record the build and device with each failure. See [outstanding checks](work-plan.md) for areas still awaiting verification.
 
 ## KanjiApp
 
@@ -38,7 +39,7 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Tama's journey → Study today starts the same session.
 - [ ] Say it: the pattern (with furigana) stands above every prompt, and the English cues are ones you can say.
 
-**2.26.0** (8 December 2026; Kanji tab and kanji page polish)
+**Kanji colours and layout**
 - [ ] JLPT colours: N5 blue, N4 indigo, N3 violet, N2 plum, N1 pink, in the rings, the card strips, the filter chips and
       the kanji page's chip; none looks like a box colour (orange, amber, gold, teal, green) or red. Light and dark.
 - [ ] Kanji → **Progress**: one "N kanji started" line (no "on the stairs" row, no "Started per level"); the boxes are bars,
@@ -53,12 +54,12 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] The header is empty at the top of a kanji page and shows the kanji once the glyph scrolls away; a word opened
       from the page still has ‹ 国 as its back button.
 
-**2.19.0** (30 November 2026; speaking reduced to cards answered aloud, Swift pruned, so look at the IPA workflow first)
+**Answering cards aloud**
 - [ ] The navigation panel has no Speak row; Settings → Speech has **Answer cards aloud** and no Speaking test.
 - [ ] A word page, a kanji page's example words, a saved line and the breakdown show only the speaker, no mic.
 - [ ] Cards answered aloud still work (the item under 2.17.0): the ring follows your voice, a tap stops, "Heard: …".
 
-**2.17.0** (23 November 2026; the installed build must compile the new Swift of `modules/kanji-input`, so look at the IPA workflow first)
+**Review queues and native input**
 - [ ] **Three queues** (Review tab): Writing, Kanji, My words, each with its own count and action; the header total is their
       sum and matches Today. The Kanji queue holds kanji cards only; the Words queue only words that are in My words.
 - [ ] **The app adds no words**: a fresh kanji never brings a word card; a word appears in Words only after ★ Add to My
@@ -94,7 +95,7 @@ What has never been checked at all is listed in work-plan.md section 4.
       the question; speaking turns the card and the back says "Heard: … · same word"; you still grade. 食べます counts
       for 食べる. Settings → Speech → **Answer cards aloud** off hides the mic; kanji cards never show it.
 
-**2.16.4 fixes** (22 November 2026)
+**Lists, navigation and readings**
 - [ ] **Lists ↔ Words:** fresh launch on Today, tap Lists in the sidebar, then Words: Words opens on its first page.
       Go back and forth a few times (Lists, Words, a word, Lists again): Words always responds, Lists never needs
       several Backs.
@@ -479,6 +480,17 @@ What has never been checked at all is listed in work-plan.md section 4.
 - [ ] Reels: meaning choices are whole ("no, thank you"), fit their buttons, and no card shows an empty choice.
 - [ ] Remember and the gap game's review still ask words; a word that is not asked is just shown.
 - [ ] A flashcard whose saved line does not hold the word shows the dictionary's example; the saved line is still in its list.
+
+### Song translations and explanations
+
+Use invented lyrics with a repeated chorus. Before a restore test, export a backup and use a disposable profile.
+
+- [ ] In Library → Translation, try a supported page link, pasted text and a missing translation. Check the first verse, chorus and a split line for drift. Check the source link.
+- [ ] In Reels, check a listening question starts at the right word. At the end of a clip, check playback continues. Check grammar on a known word and the destination of Save and Save all.
+- [ ] In Breakdown, compare a disagreement. Keep one original, accept another suggestion and edit only the second chorus. Check Undo and restore the current source.
+- [ ] Reopen offline. Check the chosen English in Reels, a lesson and a linked saved line. Independent saved English should remain intact. Check a quiz and the gap game for answer leaks.
+- [ ] With mocked responses, pause a multi-request review. Resume with a fresh estimate. Completed lines should cost nothing. Confirm a retry warning for an interrupted charge and check private wording stays local without consent.
+- [ ] Sync with an updated Reader and a second phone. Resolve two offline edits, sync again and verify the losing edit stays resolved. Check an older backup preserves the decision.
 
 ## Onigi Reader
 
