@@ -18,8 +18,8 @@ export function BackupFolderSection() {
 
   return (
     <section className="data-action" aria-label="Backup folder">
-      <div className="settings-heading">
-        <h2 className="section-title">Backup folder</h2>
+      <div className="section-head">
+        <h2>Backup folder</h2>
         <InfoButton label="Backup folder">
           Pick a folder on another drive or a synced folder. The copies are still there if the extension is removed.
         </InfoButton>
@@ -27,7 +27,7 @@ export function BackupFolderSection() {
       <p className="muted">Saves a KanjiApp backup and the PC file here once a day, keeping the newest week.</p>
       {state.kind === 'none' && (
         <div className="data-buttons">
-          <button className="button outline" disabled={busy} onClick={() => void chooseBackupFolder()}>
+          <button className="button" disabled={busy} onClick={() => void chooseBackupFolder()}>
             Choose a backup folder…
           </button>
         </div>

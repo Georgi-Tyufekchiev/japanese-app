@@ -46,12 +46,12 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en
 
 /**
  * The top of Stats (docs/pc-redesign.md 3, P7): three plain answers, the first one larger. How much of what I watch do
- * I know (with the ten words to learn next, each opening in Words), is it sticking, am I keeping up. The graphs are
- * below; nothing here is a box, a hairline closes the block.
+ * I know (with the ten words to learn next, each opening in Words), is it sticking, am I keeping up. With nothing
+ * watched yet the first is one quiet line under the other two. The graphs are below; nothing here is a box.
  */
 export function StatsAnswers({ answers, insights }: { answers: Answers; insights: Insights }) {
   return (
-    <section className="st-answers" aria-label="Is this working?">
+    <section className={`st-answers${answers.know ? ' with-lead' : ''}`} aria-label="Is this working?">
       <KnowBlock know={answers.know} />
       <StickingBlock sticking={answers.sticking} insights={insights} />
       <KeepingBlock keeping={answers.keeping} />
@@ -62,7 +62,7 @@ export function StatsAnswers({ answers, insights }: { answers: Answers; insights
 function KnowBlock({ know }: { know: KnowAnswer | null }) {
   if (!know) {
     return (
-      <div className="st-answer st-answer-lead">
+      <div className="st-answer st-answer-empty">
         <Question>How much of what I watch do I know?</Question>
         <p className="st-a st-a-quiet">Nothing watched yet</p>
         <p className="st-d">Fills as you watch with the overlay on.</p>

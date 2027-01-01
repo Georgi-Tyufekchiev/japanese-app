@@ -189,7 +189,7 @@ function Round({
             </button>
           </form>
           <p className="muted" role="status">
-            {note || 'The rarer a valid answer, the more it scores.'}
+            {note}
           </p>
           <p className="chinto-dots" aria-hidden="true">
             {play.rounds.map((r, i) => (

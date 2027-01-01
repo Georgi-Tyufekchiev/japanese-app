@@ -23,7 +23,7 @@ import { ShareButton } from './ShareButton';
 import { useSavedPlay } from './useSavedPlay';
 
 const MESSAGES: Record<NakamaOutcome, string> = {
-  correct: 'Yes!',
+  correct: 'A group.',
   oneAway: 'One away…',
   wrong: 'Not a group.',
   repeat: 'You already tried that set.',
@@ -153,7 +153,7 @@ function Board({
         {!over && (
           <>
             <p className="nakama-status muted" role="status">
-              {message || 'Pick four words that belong together.'}
+              {message}
             </p>
             <div className="nakama-lives" aria-label={`${mistakesLeft(play)} mistakes left`}>
               {Array.from({ length: NAKAMA_MISTAKES }, (_, i) => (

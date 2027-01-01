@@ -1,10 +1,3 @@
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-}
-
 .source-picker {
   max-width: 16rem;
   color: var(--text-secondary);
@@ -25,29 +18,6 @@
 
 .hint a {
   color: var(--indigo-text);
-}
-
-/* Data */
-.data-action {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding-top: var(--space-lg);
-  border-top: 1px solid var(--border);
-}
-
-.data-action p {
-  margin: 0;
-}
-
-.data-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.backup-notice {
-  margin: 0;
 }
 
 /* Shared bits */
@@ -321,8 +291,8 @@ kbd {
   stroke-linejoin: round;
 }
 
-.outline path,
-.reference path,
+.stroke-outline path,
+.stroke-reference path,
 .stroke-replay path,
 .flagged-stroke path {
   fill: none;
@@ -331,15 +301,15 @@ kbd {
   stroke-linejoin: round;
 }
 
-.outline path {
+.stroke-outline path {
   stroke: var(--border);
 }
 
-.reference {
+.stroke-reference {
   opacity: 0.55;
 }
 
-.reference path {
+.stroke-reference path {
   stroke: var(--sage);
 }
 
@@ -402,72 +372,6 @@ kbd {
   text-align: center;
 }
 
-/* Settings */
-.settings-columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: var(--space-lg) var(--space-xl);
-  align-items: start;
-}
-
-/* Two columns that each flow down on their own, so a short group leaves no hole beside a tall one */
-.settings-col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-}
-
-.settings-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding-top: var(--space-lg);
-  border-top: 1px solid var(--border);
-}
-
-.setting {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-xs) 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.setting p {
-  margin: 0;
-}
-
-.setting-label {
-  font-weight: 600;
-}
-
-.setting-detail {
-  font-size: var(--text-sm);
-}
-
-.setting-control select,
-.setting-control input[type='number'] {
-  max-width: 15rem;
-}
-
-.setting-control input[type='number'] {
-  width: 5rem;
-}
-
-.retention {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.switch {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--sage);
-}
-
 /* A kanji's preview on hover */
 .kanji-hover {
   position: fixed;
@@ -479,7 +383,7 @@ kbd {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  box-shadow: var(--shadow-popup);
   pointer-events: none;
 }
 
@@ -503,37 +407,9 @@ kbd {
   margin-top: var(--space-xs) !important;
 }
 
-.settings-subtitle {
-  margin-top: var(--space-md);
-}
-
 .settings-heading {
   display: flex;
   align-items: center;
-}
-
-/* Settings → Lists first: one switch per list, wrapping. */
-.priority-lists {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  padding: var(--space-xs) 0;
-}
-
-.toggle-chip {
-  padding: var(--space-xs) var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.toggle-chip.on {
-  border-color: var(--amber);
-  background: var(--amber-soft);
-  color: var(--text);
-  font-weight: 600;
 }
 
 /* The Keys panel (?): every shortcut, over the page, in as many columns as fit. */
@@ -723,7 +599,7 @@ kbd {
   color: var(--vermilion-text);
 }
 
-/* Mined's own layout is in mined.css; the chosen line's pane (saved-line-study) and its row styles are here. */
+/* Mined's own layout is in mined.css; the styles its line rows share with the word page are here. */
 .saved-line.choosable {
   padding-right: var(--space-sm);
   padding-left: var(--space-sm);
@@ -740,110 +616,15 @@ kbd {
   background: var(--indigo-soft);
 }
 
-.saved-line-study {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  max-height: calc(100vh - 2 * var(--space-xl));
-  overflow-y: auto;
-}
-
-.saved-line-study .section-title {
-  margin: 0 0 var(--space-sm);
-}
-
-.saved-line-study .phrase {
-  cursor: default;
-}
-
-.saved-line-study .token:disabled {
-  color: inherit;
-  cursor: default;
-}
-
-.saved-line-study .token:disabled:hover {
-  background: transparent;
-}
-
 /* 1× / 0.75× / 0.5× beside ▶: the same width whatever it says, so the row doesn't shift as it changes. */
 .clip-speed {
   font-variant-numeric: tabular-nums;
   min-width: 5ch;
 }
 
-/* The chosen word, under the line: Breakdown's details, set off by a hairline rather than a box. */
-.saved-line-piece {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  padding-left: var(--space-md);
-  border-left: 1px solid var(--border);
-}
-
-.saved-line-piece p {
-  margin: 0;
-}
-
 .saved-line-study-english {
   margin: 0;
   font-size: var(--text-lg);
-}
-
-.saved-line-study .saved-line-source {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
-  margin: 0;
-}
-
-.line-patterns {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--space-sm);
-}
-
-.line-pattern {
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--indigo);
-  border-radius: var(--radius-md);
-}
-
-.line-pattern p {
-  margin: var(--space-xs) 0;
-}
-
-.line-pattern-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-xs) var(--space-sm);
-}
-
-.line-pattern-head > * {
-  white-space: nowrap;
-}
-
-.line-pattern-title {
-  font-weight: 700;
-}
-
-.line-pattern-open {
-  margin-left: auto;
-  font-size: var(--text-sm);
-}
-
-.line-pattern-formation {
-  color: var(--text-secondary);
-}
-
-.line-pattern-points {
-  margin: var(--space-xs) 0 0;
-  padding-left: var(--space-md);
-  font-size: var(--text-sm);
 }
 
 /* The star before an English line the AI wrote (saved lines, card backs), and before an AI-written example's English. */

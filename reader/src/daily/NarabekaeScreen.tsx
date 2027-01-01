@@ -308,10 +308,6 @@ function Board({
                     Take back <kbd>Backspace</kbd>
                   </button>
                 </div>
-                <p className="muted">
-                  Click or press <kbd>1</kbd>–<kbd>4</kbd> to fill the blanks in order; drag a chunk to a blank to put it there, or a placed one
-                  out to take it back. The ★ blank is the one the exam scores.
-                </p>
               </>
             )}
 
@@ -365,7 +361,6 @@ function Board({
             <h2 className="section-title">
               ★ {counts.stars} of {items.length} · in order {counts.orders}
             </h2>
-            <p className="muted">Click a number above to read any sentence again.</p>
             <ShareButton text={narabekaeShare(play)} />
           </section>
           <GameWords title="The words" wordIds={wordIds} marks={marks} openId={openId} onOpenWord={onOpenWord} />

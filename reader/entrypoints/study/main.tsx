@@ -8,6 +8,7 @@ import '../../src/ui/controls.css';
 import '../../src/study/shell.css';
 import '../../src/study/study.css';
 import '../../src/study/stats.css';
+import '../../src/study/settings.css';
 import '../../src/study/breakdown.css';
 import '../../src/study/today.css';
 import '../../src/study/review/practice.css';

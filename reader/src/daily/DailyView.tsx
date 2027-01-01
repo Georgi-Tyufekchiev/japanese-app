@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { localDateString } from '@/services/srs/dates';
 import { DAILY_GAMES, type DailyGame, type DailyLevel } from '@/types/daily';
@@ -7,6 +7,8 @@ import { addDays } from '@/utils/daily/rotation';
 import { isDone, puzzlesWaiting } from '@/utils/daily/schedule';
 import { GAME_TITLES, levelLabel } from '@/utils/daily/share';
 
+import { InfoButton } from '../ui/InfoButton';
+import { PageHeader } from '../ui/PageHeader';
 import { useDataStore } from '../study/dataStore';
 import { useLoad } from '../study/useLoad';
 import { WordPane } from '../study/words/WordPane';
@@ -33,12 +35,34 @@ import { WadoScreen } from './WadoScreen';
 
 const BLURB: Record<DailyGame, string> = {
   nakama: '16 words, 4 hidden groups',
-  wado: 'the kanji that fits all four',
-  hive: 'compounds from seven kanji',
-  chinto: 'the rarer your answer, the more it scores',
-  crossword: 'a kana crossword',
-  narabekae: 'order the chunks, find the ★',
+  wado: 'The kanji that fits all four',
+  hive: 'Compounds from seven kanji',
+  chinto: 'Rarer answers score more',
+  crossword: 'A kana crossword',
+  narabekae: 'Order the chunks, find the ★',
 };
+
+/** How each game is played, behind the ? beside its title. */
+const HELP: Record<DailyGame, ReactNode> = {
+  nakama: 'Pick four words that belong together, then Submit. Four mistakes are allowed.',
+  wado: 'Type the kanji, or its reading and pick it. A hint costs 25 points, a wrong try 10.',
+  hive: 'Make words from these kanji, each using the middle one, and type the reading. Longer lists earn higher ranks.',
+  chinto: 'Seven prompts, 25 seconds each unless Relaxed. The rarer a valid answer, the more it scores.',
+  crossword: (
+    <>
+      Type romaji or kana; it becomes katakana. <kbd>Tab</kbd> next clue, <kbd>Space</kbd> across or down, arrows move,{' '}
+      <kbd>Backspace</kbd> steps back, <kbd>-</kbd> is ー.
+    </>
+  ),
+  narabekae: (
+    <>
+      Click or press <kbd>1</kbd>–<kbd>4</kbd> to fill the blanks in order; drag a chunk to a blank, or a placed one out to take it
+      back. The ★ blank is the one the exam scores.
+    </>
+  ),
+};
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const shortDate = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -68,12 +92,17 @@ function Calendar({
   const cells: (number | null)[] = [...Array<null>(lead).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   return (
     <div className="daily-calendar" aria-label={`${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}: days played`}>
+      {WEEKDAYS.map((name) => (
+        <span key={name} className="weekday" aria-hidden="true">
+          {name}
+        </span>
+      ))}
       {cells.map((n, i) => {
         if (n === null) return <span key={`b${i}`} className="blank" />;
         const key = `${from.slice(0, 8)}${String(n).padStart(2, '0')}`;
         const mark = marks.get(key);
         const level = !mark ? 0 : mark.solved >= 3 ? 3 : mark.solved >= 1 ? 2 : 1;
-        const className = `day l${level}${key === overview.day ? ' today' : ''}${key === selected ? ' selected' : ''}`;
+        const className = `day l${level}${key === overview.day ? ' is-today' : ''}${key === selected ? ' selected' : ''}`;
         const title = mark ? `${key}: ${mark.solved} solved, ${mark.played} played` : key;
         return mark ? (
           <button key={key} className={className} title={title} aria-pressed={key === selected} onClick={() => onSelect(key === selected ? null : key)}>
@@ -114,7 +143,7 @@ function PlayedList({
             </span>
             <span lang="ja">{summarize(r)}</span>
             {PLAYABLE.includes(r.game) && (
-              <button className="button" onClick={() => onOpen(r.game, r.day, r.level)}>
+              <button className="button outline small" onClick={() => onOpen(r.game, r.day, r.level)}>
                 Open
               </button>
             )}
@@ -142,12 +171,12 @@ function TileCard({
   const playable = PLAYABLE.includes(tile.game);
   return (
     <section className={`card daily-tile ${tile.state}${playable ? '' : ' soon'}`}>
-      <h2 className="section-title">
+      <h2>
         <span lang="ja">{title.ja}</span> {title.name}
       </h2>
       <p className="muted">{BLURB[tile.game]}</p>
       <p className="tile-summary" lang="ja">
-        {playable ? (tile.summary || '—') : 'coming soon'}
+        {playable ? tile.summary || <span className="muted">Not played</span> : 'Coming soon'}
       </p>
       {playable && tile.waiting > 0 && (
         <p className="muted tile-waiting">
@@ -224,25 +253,17 @@ export function DailyView() {
   return (
     <div className={`words daily${openWord !== null ? ' with-pane' : ''}`}>
       <div className="words-main view daily-main">
-        <header className="view-header">
-          <h1>
-            Daily
-            {game && (
-              <>
-                {' '}
-                · <span lang="ja">{GAME_TITLES[game].ja}</span> {GAME_TITLES[game].name} · {levelLabel(level(game))}
-                {openDay !== day && <> · {shortDate(openDay)}</>}
-              </>
-            )}
-          </h1>
-          <p className="muted">
-            {new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · {solved} of{' '}
-            {DAILY_GAMES.length} solved · Auto level {levelLabel(prefs.auto)}
-          </p>
-        </header>
-
         {game === null ? (
           <>
+            <PageHeader
+              title="Daily"
+              aside={
+                <p className="muted">
+                  {new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · {solved} of{' '}
+                  {DAILY_GAMES.length} solved · Auto level {levelLabel(prefs.auto)}
+                </p>
+              }
+            />
             <div className="daily-tiles">
               {tiles.map((tile) => (
                 <TileCard
@@ -256,27 +277,29 @@ export function DailyView() {
               ))}
             </div>
             <section className="daily-month-block">
-              <div className="daily-month">
-                <button className="link" aria-label="Previous month" onClick={() => setMonth(shiftMonth(shownMonth, -1))}>
-                  ‹
-                </button>
-                <h2 className="section-title">
-                  {new Date(`${monthRange(shownMonth).from}T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
-                </h2>
-                <button
-                  className="link"
-                  aria-label="Next month"
-                  disabled={monthRange(shownMonth).from >= thisMonth}
-                  onClick={() => setMonth(shiftMonth(shownMonth, 1))}
-                >
-                  ›
-                </button>
+              <div>
+                <div className="daily-month">
+                  <button className="button small quiet" aria-label="Previous month" onClick={() => setMonth(shiftMonth(shownMonth, -1))}>
+                    ‹
+                  </button>
+                  <h2 className="section-title">
+                    {new Date(`${monthRange(shownMonth).from}T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+                  </h2>
+                  <button
+                    className="button small quiet"
+                    aria-label="Next month"
+                    disabled={monthRange(shownMonth).from >= thisMonth}
+                    onClick={() => setMonth(shiftMonth(shownMonth, 1))}
+                  >
+                    ›
+                  </button>
+                  <InfoButton label="the calendar">
+                    Days you played are filled in; click one to see its puzzles again. A puzzle you skip waits for you; it never costs
+                    you a streak.
+                  </InfoButton>
+                </div>
+                <Calendar overview={overview} month={shownMonth} selected={selected} onSelect={setSelected} />
               </div>
-              <Calendar overview={overview} month={shownMonth} selected={selected} onSelect={setSelected} />
-              <p className="muted">
-                Days you played are filled in; click one to see its puzzles again. A puzzle you skip waits for you; it never
-                costs you a streak.
-              </p>
               {selected && (
                 <PlayedList
                   overview={overview}
@@ -288,16 +311,21 @@ export function DailyView() {
           </>
         ) : (
           <>
-            <div className="daily-nav">
-              <button className="link" onClick={() => setOpened(null)}>
+            <header className="daily-bar">
+              <button className="button small quiet" onClick={() => setOpened(null)}>
                 ← All puzzles <kbd>Esc</kbd>
               </button>
+              <h1>
+                <span lang="ja">{GAME_TITLES[game].ja}</span> {GAME_TITLES[game].name} · {levelLabel(level(game))}
+                {openDay !== day && <> · {shortDate(openDay)}</>}
+              </h1>
+              <InfoButton label={GAME_TITLES[game].name}>{HELP[game]}</InfoButton>
               {opened?.current && waiting > 0 && isDone(openResult) && (
-                <button className="button" onClick={() => setOpened({ game, day: addDays(openDay, 1), level: level(game), current: true })}>
-                  Next puzzle → <span className="muted">{waiting} waiting</span>
+                <button className="button daily-next" onClick={() => setOpened({ game, day: addDays(openDay, 1), level: level(game), current: true })}>
+                  Next puzzle → <span className="daily-waiting">{waiting} waiting</span>
                 </button>
               )}
-            </div>
+            </header>
             {/* Keyed by level and day: each is another puzzle with its own result. The stage grows with the window (F17). */}
             <div className="daily-stage">
             {game === 'nakama' && <NakamaScreen key={screenKey} day={openDay} level={level(game)} openId={openWord} onOpenWord={setOpenWord} />}

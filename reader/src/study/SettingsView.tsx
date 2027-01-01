@@ -39,7 +39,9 @@ import { InfoButton } from '../ui/InfoButton';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { ANY_PAGE_ORIGINS } from '../anypage/messages';
 import { UNDERLINE_COMMAND, UNDERLINE_SHORTCUT } from '../anypage/command';
+import { PageHeader } from '../ui/PageHeader';
 import { useDataStore } from './dataStore';
+import { SectionIndex } from './SectionedPage';
 
 interface All {
   writing: WritingSettings;
@@ -66,6 +68,11 @@ async function loadAll(): Promise<All> {
   return { writing, cards, ui, speech, lists, measured: { writing: measuredWriting, kanji: measuredKanji, word: measuredWord, production: measuredProduction } };
 }
 
+type Part = 'writing' | 'cards' | 'lists' | 'speech' | 'look' | 'ai' | 'clips' | 'anypage';
+
+/** The section last shown, for as long as Study is open. */
+let lastPart: Part = 'writing';
+
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 /** "Remembered over 90 days: kanji cards 88%" once enough reviews count, else nothing. */
@@ -87,6 +94,7 @@ export function SettingsView() {
   const [all, setAll] = useState<All | null>(null);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Part>(lastPart);
 
   useEffect(() => {
     void loadAll().then(setAll, (e: unknown) => setError(String(e)));
@@ -113,17 +121,45 @@ export function SettingsView() {
       return next;
     });
 
+  const hasLists = all.lists.length > 0;
+  const part: Part = picked === 'lists' && !hasLists ? 'writing' : picked;
+  const pick = (next: Part) => {
+    lastPart = next;
+    setPicked(next);
+  };
+
   return (
-    <div className="view reading settings">
-      <header className="view-header">
-        <h1>Settings</h1>
-        <p className="muted">Shared with KanjiApp, except sections marked this PC</p>
-      </header>
+    <div className="view settings">
+      <PageHeader title="Settings" />
       {error && <p className="error">{error}</p>}
-      <div className="settings-columns">
-        <div className="settings-col">
-          <section className="settings-group">
-            <h2 className="section-title">Writing</h2>
+      <div className="sectioned">
+        <SectionIndex
+          label="Settings sections"
+          current={part}
+          onPick={pick}
+          groups={[
+            {
+              name: 'Shared with KanjiApp',
+              items: [
+                { id: 'writing', label: 'Writing' },
+                { id: 'cards', label: 'Flashcards' },
+                ...(hasLists ? [{ id: 'lists' as const, label: 'Lists first' }] : []),
+              ],
+            },
+            {
+              name: 'This PC',
+              items: [
+                { id: 'speech', label: 'Speech' },
+                { id: 'look', label: 'Appearance' },
+                { id: 'ai', label: 'Translation by AI' },
+                { id: 'clips', label: 'Audio clips' },
+                { id: 'anypage', label: 'Any web page' },
+              ],
+            },
+          ]}
+        />
+        <div className="sections">
+          <Section title="Writing" shared hidden={part !== 'writing'}>
             <Setting label="New kanji per day" detail="Their flashcards follow">
               <NumberInput value={all.writing.dailyNewLimit} min={0} max={DAILY_NEW_LIMIT_MAX} onChange={(n) => writing({ dailyNewLimit: n })} />
             </Setting>
@@ -161,10 +197,9 @@ export function SettingsView() {
             <Toggle label="Fewer new under a backlog" detail="New kanji halve, then stop, while many are due" on={all.writing.newWhenBacklog} onChange={(on) => writing({ newWhenBacklog: on })} />
             <Toggle label="Stroke feedback" detail="After Reveal, flags backwards or out-of-order strokes" on={all.writing.strokeFeedback} onChange={(on) => writing({ strokeFeedback: on })} />
             <Toggle label="Next kanji right after grading" on={all.writing.autoAdvance} onChange={(on) => writing({ autoAdvance: on })} />
-          </section>
+          </Section>
 
-          <section className="settings-group">
-            <h2 className="section-title">Speech · this PC</h2>
+          <Section title="Speech" hidden={part !== 'speech'}>
             <Setting
               label="Voice"
               info="The most natural voice is picked unless you choose one. Online voices send the spoken text to Google or Microsoft; Windows voices stay on this PC."
@@ -180,42 +215,48 @@ export function SettingsView() {
               </select>
             </Setting>
             {voices.length === 0 && (
-              <p className="muted">
+              <p className="muted settings-note">
                 No Japanese voice. Add one under Windows Settings → Time & language → Speech.
               </p>
             )}
-            <Setting label="Speed" detail={`${all.speech.rate.toFixed(2)}×`}>
-              <input
-                type="range"
-                min={SPEECH_RATE_RANGE[0]}
-                max={SPEECH_RATE_RANGE[1]}
-                step={0.05}
-                value={all.speech.rate}
-                onChange={(e) => speech({ rate: Number(e.target.value) })}
-              />
+            <Setting label="Speed">
+              <span className="retention">
+                <input
+                  type="range"
+                  aria-label="Speed"
+                  min={SPEECH_RATE_RANGE[0]}
+                  max={SPEECH_RATE_RANGE[1]}
+                  step={0.05}
+                  value={all.speech.rate}
+                  onChange={(e) => speech({ rate: Number(e.target.value) })}
+                />
+                <span>{`${all.speech.rate.toFixed(2)}×`}</span>
+              </span>
             </Setting>
             <Toggle label="Auto-play in reviews" detail="Plays readings on card backs and writing prompts" on={all.speech.autoPlay} onChange={(on) => speech({ autoPlay: on })} />
-            <div>
+            <div className="settings-actions">
               <button className="button outline" onClick={() => void speakJapanese('こんにちは。今日も漢字を勉強しましょう。')}>
                 Try the voice
               </button>
             </div>
-            <h2 className="section-title settings-subtitle">Appearance · this PC</h2>
+          </Section>
+
+          <Section title="Appearance" hidden={part !== 'look'}>
             <Setting label="Theme" detail="Light, dark, or as Windows">
               <ThemeSwitch />
             </Setting>
-          </section>
-        </div>
-        <div className="settings-col">
-          {all.lists.length > 0 && (
+          </Section>
+
+          {hasLists && (
             <ListsFirst
+              hidden={part !== 'lists'}
               lists={all.lists.map((l) => l.name)}
               value={all.cards.priorityLists}
               onChange={(priorityLists) => cards({ priorityLists })}
             />
           )}
-          <section className="settings-group">
-            <h2 className="section-title">Flashcards</h2>
+
+          <Section title="Flashcards" shared hidden={part !== 'cards'}>
             <Setting label="New cards per day" detail="Kanji you've started, then words made of them">
               <NumberInput value={all.cards.newPerDay} min={0} max={FLASHCARD_NEW_MAX} onChange={(n) => cards({ newPerDay: n })} />
             </Setting>
@@ -253,30 +294,32 @@ export function SettingsView() {
                   detail="Share of the day's reading reviews · 0: no limit"
                   info="At most this share of the day's reading reviews, and never fewer than 5. The rest wait for another day."
                 >
-                  <input
-                    type="number"
-                    min={0}
-                    max={PRODUCTION_SHARE_MAX}
-                    step={5}
-                    value={all.cards.productionShare}
-                    aria-label="Share of English to Japanese reviews a day, in percent"
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      if (Number.isInteger(n) && n >= 0 && n <= PRODUCTION_SHARE_MAX) cards({ productionShare: n });
-                    }}
-                  />
-                  <span className="muted"> %</span>
+                  <span className="unit-field">
+                    <input
+                      type="number"
+                      min={0}
+                      max={PRODUCTION_SHARE_MAX}
+                      step={5}
+                      value={all.cards.productionShare}
+                      aria-label="Share of English to Japanese reviews a day, in percent"
+                      onChange={(e) => {
+                        const n = Number(e.target.value);
+                        if (Number.isInteger(n) && n >= 0 && n <= PRODUCTION_SHARE_MAX) cards({ productionShare: n });
+                      }}
+                    />
+                    <span aria-hidden="true">%</span>
+                  </span>
                 </Setting>
                 <Toggle label="Known needs English to Japanese" detail="Known only when you can say it too" info="A word counts as known only when you can say it too (a few weeks of memory). Words you mark known stay known." on={all.cards.knownNeedsProduction} onChange={(on) => cards({ knownNeedsProduction: on })} />
               </>
             )}
             <Toggle label="Verbs in the ます form" detail="Until you meet the dictionary form" on={all.ui.politeVerbs} onChange={(on) => ui({ politeVerbs: on })} />
             <Toggle label="Reading on card fronts" detail={<>Furigana from the start, not on <kbd>F</kbd></>} on={all.ui.cardFrontReading} onChange={(on) => ui({ cardFrontReading: on })} />
-          </section>
+          </Section>
 
-          <AiSection />
-          <ClipsGroup />
-          <AnyPageGroup />
+          <AiSection hidden={part !== 'ai'} />
+          <ClipsGroup hidden={part !== 'clips'} />
+          <AnyPageGroup hidden={part !== 'anypage'} />
         </div>
       </div>
     </div>
@@ -287,7 +330,7 @@ export function SettingsView() {
  * Translation by the local AI (breakdown.md 5 Q6): kept in this PC's extension storage, read by the background
  * script, which is the only part that talks to Ollama.
  */
-function AiSection() {
+function AiSection({ hidden }: { hidden: boolean }) {
   const [settings, setSettings] = useState<AiSettings | null>(null);
   const [test, setTest] = useState<string | null>(null);
   useEffect(() => {
@@ -314,13 +357,11 @@ function AiSection() {
   };
   const model = AI_MODELS.find((m) => m.id === settings.model) ?? AI_MODELS[0];
   return (
-    <section className="settings-group">
-      <div className="settings-heading">
-        <h2 className="section-title">Translation by AI · this PC</h2>
-        <InfoButton label="Translation by AI">
-          Translations come from a model on this PC (Ollama), marked ✦. The model loads only when you click Translate, then unloads. Each translation is made once and kept. Nothing leaves the PC.
-        </InfoButton>
-      </div>
+    <Section
+      title="Translation by AI"
+      hidden={hidden}
+      info="Translations come from a model on this PC (Ollama), marked ✦. The model loads only when you click Translate, then unloads. Each translation is made once and kept. Nothing leaves the PC."
+    >
       <Toggle label="Translate lines without English" detail="Adds a Translate button · runs only when you click" on={settings.enabled} onChange={(on) => change({ enabled: on })} />
       <Setting label="Model" detail={model.detail}>
         <select value={settings.model} onChange={(e) => change({ model: e.target.value })}>
@@ -334,11 +375,15 @@ function AiSection() {
       <Setting label="Processor threads" detail="Used when the model doesn't fit the graphics card">
         <NumberInput value={settings.threads} min={AI_THREADS_RANGE[0]} max={AI_THREADS_RANGE[1]} onChange={(threads) => change({ threads })} />
       </Setting>
-      <div>
+      <div className="settings-actions">
         <button className="button outline" onClick={runTest}>
           Test
         </button>
-        {test && <span className="muted"> {test}</span>}
+        {test && (
+          <span className="muted" role="status">
+            {test}
+          </span>
+        )}
       </div>
       <details>
         <summary className="muted">Set up Ollama</summary>
@@ -347,12 +392,12 @@ function AiSection() {
           <code>chrome-extension://{browser.runtime.id}</code>, then restart Ollama.
         </p>
       </details>
-    </section>
+    </Section>
   );
 }
 
 /** The sound of lines (docs/pc-reader.md 4.7, audio clips): recorded while a video plays, kept only for lines you save. */
-function ClipsGroup() {
+function ClipsGroup({ hidden }: { hidden: boolean }) {
   const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
     browser.storage.local.get(CLIPS_KEY).then((stored) => setOn(readClipsOn(stored[CLIPS_KEY])), () => setOn(true));
@@ -362,8 +407,7 @@ function ClipsGroup() {
     void browser.storage.local.set({ [CLIPS_KEY]: next }).catch(() => undefined);
   };
   return (
-    <section className="settings-group">
-      <h2 className="section-title">Audio clips · this PC</h2>
+    <Section title="Audio clips" hidden={hidden}>
       <Setting
         label="Record the sound of lines"
         detail="Kept only for lines you save"
@@ -371,12 +415,12 @@ function ClipsGroup() {
       >
         <input type="checkbox" className="switch" checked={on !== false} disabled={on === null} aria-label="Record the sound of lines" onChange={(e) => change(e.target.checked)} />
       </Setting>
-    </section>
+    </Section>
   );
 }
 
 /** Shift + hover on every page (pc-sources.md V6): an optional permission, asked for from the click and removable. */
-function AnyPageGroup() {
+function AnyPageGroup({ hidden }: { hidden: boolean }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [key, setKey] = useState(UNDERLINE_SHORTCUT);
   useEffect(() => {
@@ -392,8 +436,7 @@ function AnyPageGroup() {
     done.then(setEnabled, () => undefined);
   };
   return (
-    <section className="settings-group">
-      <h2 className="section-title">Any web page · this PC</h2>
+    <Section title="Any web page" hidden={hidden}>
       <Setting
         label="Shift + hover on every page"
         detail={
@@ -412,37 +455,67 @@ function AnyPageGroup() {
       >
         <kbd>{key}</kbd>
       </Setting>
-    </section>
+    </Section>
   );
+}
+
+/** More lists than this get a filter field. */
+const FILTER_FROM = 12;
+
+/** The chosen lists first, each part in natural order (Lesson 2 before Lesson 10). */
+export function listOrder(names: string[], value: FlashcardSettings['priorityLists']): string[] {
+  const natural = [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  return [...natural.filter((n) => isPriorityList(value, n)), ...natural.filter((n) => !isPriorityList(value, n))];
 }
 
 /**
  * "Lists first" (the `flashcards` setting `priorityLists`, the phone's Review settings): these lists' kanji and words
  * lead the writing, Kanji and Words queues. Stored by name; every list on is "all lists", so a list made later is on too.
  */
-function ListsFirst({ lists, value, onChange }: { lists: string[]; value: FlashcardSettings['priorityLists']; onChange: (next: FlashcardSettings['priorityLists']) => void }) {
+function ListsFirst({ hidden, lists, value, onChange }: { hidden: boolean; lists: string[]; value: FlashcardSettings['priorityLists']; onChange: (next: FlashcardSettings['priorityLists']) => void }) {
   const all = value === 'all';
+  const [filter, setFilter] = useState('');
+  // The order holds while the section is open, so a pill never moves from under the pointer.
+  const key = JSON.stringify([hidden, lists]);
+  const [order, setOrder] = useState(() => ({ key, names: listOrder(lists, value) }));
+  if (order.key !== key) setOrder({ key, names: listOrder(lists, value) });
+  const wanted = filter.trim().toLocaleLowerCase();
+  const shown = order.names.filter((name) => name.toLocaleLowerCase().includes(wanted));
   return (
-    <section className="settings-group">
-      <div className="settings-heading">
-        <h2 className="section-title">Lists first</h2>
-        <InfoButton label="Lists first">
-          Kanji and words of these lists come first in writing and the flashcards: due ones, then new ones, then practice. When they are done, the rest as usual.
-        </InfoButton>
-      </div>
-      <div className="priority-lists" role="group" aria-label="Lists first">
-        <button className={`button outline small${all ? ' on' : ''}`} aria-pressed={all} onClick={() => onChange(all ? [] : 'all')}>
+    <Section
+      title="Lists first"
+      shared
+      hidden={hidden}
+      info="Kanji and words of these lists come first in writing and the flashcards: due ones, then new ones, then practice. When they are done, the rest as usual."
+    >
+      {lists.length > FILTER_FROM && (
+        <input type="search" className="priority-filter" value={filter} placeholder="Filter lists" aria-label="Filter lists" onChange={(e) => setFilter(e.target.value)} />
+      )}
+      <div className={`priority-lists${all ? ' all' : ''}`} role="group" aria-label="Lists first">
+        <button type="button" className="pill priority-all" aria-pressed={all} onClick={() => onChange(all ? [] : 'all')}>
           All lists
         </button>
-        {lists.map((name) => {
-          const on = isPriorityList(value, name);
-          return (
-            <button key={name} className={`button outline small${on ? ' on' : ''}`} aria-pressed={on} onClick={() => onChange(togglePriorityList(value, name, lists))}>
-              {name}
-            </button>
-          );
-        })}
+        {shown.map((name) => (
+          <button key={name} type="button" className="pill" aria-pressed={isPriorityList(value, name)} onClick={() => onChange(togglePriorityList(value, name, lists))}>
+            {name}
+          </button>
+        ))}
       </div>
+      {shown.length === 0 && <p className="muted settings-note">No list matches.</p>}
+    </Section>
+  );
+}
+
+/** One section of Settings: its name, whose setting it is, then its rows. */
+function Section({ title, shared, info, hidden, children }: { title: string; shared?: boolean; info?: ReactNode; hidden: boolean; children: ReactNode }) {
+  return (
+    <section className="settings-group" aria-label={title} hidden={hidden}>
+      <header className="section-head">
+        <h2>{title}</h2>
+        {info && <InfoButton label={title}>{info}</InfoButton>}
+        <span className="muted section-scope">{shared ? 'Shared with KanjiApp' : 'This PC'}</span>
+      </header>
+      {children}
     </section>
   );
 }

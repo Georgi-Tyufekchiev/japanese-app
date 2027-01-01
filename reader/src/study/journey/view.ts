@@ -19,29 +19,42 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 /** The whole sheet. */
 export const wholeSheet = (): View => ({ cx: PAPER.width / 2, cy: PAPER.height / 2, zoom: 1 });
 
-/** The part of the sheet a view shows: x, y, width, height in map units. Never outside the paper. */
-export function viewBox(view: View): { x: number; y: number; w: number; h: number } {
-  const w = PAPER.width / view.zoom;
-  const h = PAPER.height / view.zoom;
+/**
+ * The part of the sheet a view shows: x, y, width, height in map units. Never outside the paper. `aspect` is the shape of
+ * the stage (width / height): the view shows more of the paper on the longer side, as far as the paper goes.
+ */
+export function viewBox(view: View, aspect: number = PAPER.width / PAPER.height): { x: number; y: number; w: number; h: number } {
+  const paper = PAPER.width / PAPER.height;
+  const w0 = PAPER.width / view.zoom;
+  const h0 = PAPER.height / view.zoom;
+  const w = aspect > paper ? Math.min(h0 * aspect, PAPER.width) : w0;
+  const h = aspect < paper ? Math.min(w0 / aspect, PAPER.height) : h0;
   return { x: clamp(view.cx - w / 2, 0, PAPER.width - w), y: clamp(view.cy - h / 2, 0, PAPER.height - h), w, h };
 }
 
+/** Where that box sits on a stage of this size: it is fitted whole and centred (the svg's own rule), so one side may be spare. */
+export function fitOnStage(box: { w: number; h: number }, width: number, height: number) {
+  const scale = Math.min(width / box.w, height / box.h) || 1;
+  return { scale, left: (width - box.w * scale) / 2, top: (height - box.h * scale) / 2 };
+}
+
 /** The same view with its centre and zoom brought inside the paper. */
-export function clampView(view: View): View {
+export function clampView(view: View, aspect?: number): View {
   const zoom = clamp(view.zoom, MIN_ZOOM, MAX_ZOOM);
-  const box = viewBox({ ...view, zoom });
+  const box = viewBox({ ...view, zoom }, aspect);
   return { cx: box.x + box.w / 2, cy: box.y + box.h / 2, zoom };
 }
 
 /** Zoom by `factor`, keeping the map point `at` where it is on screen. */
-export function zoomAt(view: View, factor: number, at: Point): View {
+export function zoomAt(view: View, factor: number, at: Point, aspect?: number): View {
   const zoom = clamp(view.zoom * factor, MIN_ZOOM, MAX_ZOOM);
   const k = view.zoom / zoom;
-  return clampView({ cx: at.x + (view.cx - at.x) * k, cy: at.y + (view.cy - at.y) * k, zoom });
+  return clampView({ cx: at.x + (view.cx - at.x) * k, cy: at.y + (view.cy - at.y) * k, zoom }, aspect);
 }
 
 /** Drag by map units. */
-export const pan = (view: View, dx: number, dy: number): View => clampView({ ...view, cx: view.cx + dx, cy: view.cy + dy });
+export const pan = (view: View, dx: number, dy: number, aspect?: number): View =>
+  clampView({ ...view, cx: view.cx + dx, cy: view.cy + dy }, aspect);
 
 /**
  * How much the stamps shrink against the map: they grow only a little as the view zooms in, so zooming pulls the
@@ -64,9 +77,9 @@ export function frameStations(from: number, to: number): View {
 export const startingView = (legs: number): View => frameStations(Math.max(0, legs - 6), legs + 4);
 
 /** Slide a view just enough that `point` is inside it (with `margin` map units to spare); the zoom is kept. */
-export function keepVisible(view: View, point: Point, margin = 90): View {
-  const box = viewBox(view);
+export function keepVisible(view: View, point: Point, margin = 90, aspect?: number): View {
+  const box = viewBox(view, aspect);
   const dx = point.x < box.x + margin ? point.x - margin - box.x : point.x > box.x + box.w - margin ? point.x + margin - (box.x + box.w) : 0;
   const dy = point.y < box.y + margin ? point.y - margin - box.y : point.y > box.y + box.h - margin ? point.y + margin - (box.y + box.h) : 0;
-  return dx === 0 && dy === 0 ? view : pan(view, dx, dy);
+  return dx === 0 && dy === 0 ? view : pan(view, dx, dy, aspect);
 }

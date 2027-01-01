@@ -118,7 +118,7 @@ function Board({
     update(next);
     setText('');
     if (outcome === 'correct') {
-      setNote('Yes!');
+      setNote('Solved');
       const after = wadoNextOpen(next, active + 1);
       if (after !== null) setActive(after);
     } else setNote(`Not ${guessedKanji(value)}.`);
@@ -143,7 +143,7 @@ function Board({
 
   return (
     <div className="daily-game wado">
-      <div className="wado-tabs" role="tablist" aria-label="Puzzles">
+      <div className="segmented wado-tabs" role="tablist" aria-label="Puzzles">
         {play.puzzles.map((_, i) => (
           <button
             key={i}
@@ -164,7 +164,7 @@ function Board({
         <Cross puzzle={puzzle} reveal={!open} />
         {open ? (
           <>
-            <p className="muted">Which kanji goes in the square? Type it, or type its reading and pick.</p>
+            <p className="muted">Which kanji goes in the square?</p>
             <form
               className="daily-input"
               onSubmit={(e) => {

@@ -242,9 +242,6 @@ function Grid({
                 }}
                 onKeyDown={onKeyDown}
               />
-              <p className="muted">
-                <kbd>Tab</kbd> next clue · <kbd>Space</kbd> across/down · arrows move · <kbd>Backspace</kbd> steps back · <kbd>-</kbd> is ー
-              </p>
               <div className="daily-actions">
                 <button className="button outline" onClick={checkWord}>
                   Check word

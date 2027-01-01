@@ -19,7 +19,7 @@ import { dayLabel, reachedOn } from './days';
 import { isSeaAt, seaPoints, smoothPath } from './geography';
 import { PAPER, STATION_POINTS, routePath } from './route';
 import { tamaOnRoute } from './stamps';
-import { clampView, keepVisible, markScale, MAX_ZOOM, pan, startingView, viewBox, wholeSheet, zoomAt, type View } from './view';
+import { clampView, fitOnStage, keepVisible, markScale, MAX_ZOOM, pan, startingView, viewBox, wholeSheet, zoomAt, type View } from './view';
 
 /**
  * The Journey view (docs/pc-garden.md 12.2): the Tōkaidō as a painted sheet. It opens on the stretch walked and the
@@ -79,19 +79,24 @@ export function JourneyView({
     return () => observer.disconnect();
   }, []);
 
+  const aspect = size.w > 0 && size.h > 0 ? size.w / size.h : PAPER.width / PAPER.height;
   // The station in hand stays in sight when the arrow keys step to it.
   useEffect(() => {
-    setView((now) => keepVisible(now, STATION_POINTS[selected]));
-  }, [selected]);
+    setView((now) => keepVisible(now, STATION_POINTS[selected], undefined, aspect));
+  }, [selected, aspect]);
 
-  const box = viewBox(view);
+  const box = viewBox(view, aspect);
+  // Where the stage has spare room (the whole road), nothing is painted past the paper's edge.
+  const spare = fitOnStage(box, size.w, size.h);
   /** A point of the screen as a point of the map. */
   const toMap = (clientX: number, clientY: number) => {
     const rect = svg.current?.getBoundingClientRect();
     if (!rect || rect.width === 0) return { x: box.x + box.w / 2, y: box.y + box.h / 2 };
-    return { x: box.x + ((clientX - rect.left) / rect.width) * box.w, y: box.y + ((clientY - rect.top) / rect.height) * box.h };
+    const fit = fitOnStage(box, rect.width, rect.height);
+    return { x: box.x + (clientX - rect.left - fit.left) / fit.scale, y: box.y + (clientY - rect.top - fit.top) / fit.scale };
   };
-  const zoomBy = (factor: number, around?: { x: number; y: number }) => setView((now) => zoomAt(now, factor, around ?? { x: now.cx, y: now.cy }));
+  const zoomBy = (factor: number, around?: { x: number; y: number }) =>
+    setView((now) => zoomAt(now, factor, around ?? { x: now.cx, y: now.cy }, aspect));
 
   // The wheel zooms around the pointer (a listener of its own: React's is passive and can't stop the page scrolling).
   const latest = useRef({ toMap, zoomBy });
@@ -130,8 +135,6 @@ export function JourneyView({
   const seaPath = useMemo(() => smoothPath(seaPoints(), true), []);
   const tama = tamaOnRoute(cat, legs, minutes / 1440);
   const stop = TOKAIDO[selected];
-  const reached = selected <= legs;
-  const date = dayLabel(reachedOn(studyDays, selected));
   const point = STATION_POINTS[selected];
   const tip = hover !== null && hover <= legs ? hover : null;
   return (
@@ -143,7 +146,14 @@ export function JourneyView({
           viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
           role="group"
           aria-label="The Tōkaidō, 55 stations from 日本橋 to 京都"
-          style={{ ...paletteVars(season), '--journey-ink': night ? '#E3DCC8' : 'var(--g-ink)', '--journey-label': night ? '#CBD3E6' : 'var(--g-soft)' } as CSSProperties}
+          style={
+            {
+              ...paletteVars(season),
+              '--journey-ink': night ? '#E3DCC8' : 'var(--g-ink)',
+              '--journey-label': night ? '#CBD3E6' : 'var(--g-soft)',
+              clipPath: size.w > 0 ? `inset(${Math.max(0, spare.top)}px ${Math.max(0, spare.left)}px)` : undefined,
+            } as CSSProperties
+          }
           onPointerDown={(event) => {
             if (event.button !== 0 || view.zoom <= 1) return;
             drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
@@ -159,7 +169,8 @@ export function JourneyView({
             d.moved = true;
             d.x = event.clientX;
             d.y = event.clientY;
-            setView((now) => pan(now, (-dx * box.w) / rect.width, (-dy * box.h) / rect.height));
+            const { scale } = fitOnStage(box, rect.width, rect.height);
+            setView((now) => pan(now, -dx / scale, -dy / scale, aspect));
           }}
           onPointerUp={() => {
             // A drag that moved must not count as a click on the station under it.
@@ -214,7 +225,7 @@ export function JourneyView({
           ))}
         </svg>
         {size.w > 0 && <ParticleLayer season={season} weather={weather === 'wind' ? 'fair' : weather} width={size.w} height={size.h} />}
-        {tip !== null && <PrintCard station={tip} date={dayLabel(reachedOn(studyDays, tip))} box={box} />}
+        {tip !== null && <PrintCard station={tip} date={dayLabel(reachedOn(studyDays, tip))} box={box} size={size} />}
         <div className="journey-zoom" role="group" aria-label="Zoom">
           <button className="journey-zoom-button" onClick={() => zoomBy(1.4)} disabled={view.zoom >= MAX_ZOOM} aria-label="Zoom in" title="Zoom in (+)">
             +
@@ -222,35 +233,37 @@ export function JourneyView({
           <button className="journey-zoom-button" onClick={() => zoomBy(1 / 1.4)} disabled={view.zoom <= 1} aria-label="Zoom out" title="Zoom out (-)">
             −
           </button>
-          <button className="journey-zoom-button wide" onClick={() => setView(clampView(view.zoom > 1 ? wholeSheet() : startingView(legs)))} title="The whole road (0), or back to where you are (F)">
+          <button className="journey-zoom-button wide" onClick={() => setView(clampView(view.zoom > 1 ? wholeSheet() : startingView(legs), aspect))} title="The whole road (0), or back to where you are (F)">
             {view.zoom > 1 ? '全' : '今'}
           </button>
         </div>
       </div>
-      <p className="journey-caption" aria-live="polite">
-        <span lang="ja" className="journey-caption-name">
-          {stop.name}
-        </span>{' '}
-        <span lang="ja" className="muted">
-          ({stop.reading})
-        </span>{' '}
-        · {selected === 0 ? 'Home, where it starts' : selected >= TOTAL_LEGS ? 'The end of the road' : `Station ${selected} of ${TOTAL_LEGS - 1}`} ·{' '}
-        {reached ? (date ? `reached ${date}` : 'home') : `${selected - legs} ${selected - legs === 1 ? 'leg' : 'legs'} ahead`}
-        <span className="muted journey-caption-keys">
-          <kbd>←</kbd> <kbd>→</kbd> step · <kbd>Enter</kbd> postcard · wheel or <kbd>+</kbd> <kbd>-</kbd> zoom · <kbd>0</kbd> whole road · <kbd>R</kbd> where Tama is
-        </span>
+      <p className="muted journey-keys">
+        <kbd>←</kbd> <kbd>→</kbd> step · <kbd>Enter</kbd> postcard · wheel or <kbd>+</kbd> <kbd>-</kbd> zoom · <kbd>0</kbd> whole road · <kbd>R</kbd>{' '}
+        where Tama is
       </p>
     </div>
   );
 }
 
 /** The print of a reached station as a card beside it: name, reading, print title, the day reached. */
-function PrintCard({ station, date, box }: { station: number; date: string | null; box: { x: number; y: number; w: number; h: number } }) {
+function PrintCard({
+  station,
+  date,
+  box,
+  size,
+}: {
+  station: number;
+  date: string | null;
+  box: { x: number; y: number; w: number; h: number };
+  size: { w: number; h: number };
+}) {
   const stop = TOKAIDO[station];
   const p = STATION_POINTS[station];
   const url = printFor(station);
-  const fx = (p.x - box.x) / box.w;
-  const fy = (p.y - box.y) / box.h;
+  const fit = fitOnStage(box, size.w, size.h);
+  const fx = (fit.left + (p.x - box.x) * fit.scale) / (size.w || 1);
+  const fy = (fit.top + (p.y - box.y) * fit.scale) / (size.h || 1);
   const below = fy < 0.45;
   return (
     <div

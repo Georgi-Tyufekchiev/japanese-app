@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { PAPER, STATION_POINTS } from '../route';
-import { MAX_ZOOM, clampView, frameStations, keepVisible, markScale, pan, startingView, viewBox, wholeSheet, zoomAt } from '../view';
+import { MAX_ZOOM, clampView, fitOnStage, frameStations, keepVisible, markScale, pan, startingView, viewBox, wholeSheet, zoomAt } from '../view';
 
 describe('the map view', () => {
   it('shows the whole sheet at zoom 1', () => {
@@ -69,5 +69,22 @@ describe('the map view', () => {
     const box = viewBox(moved);
     expect(1200).toBeLessThanOrEqual(box.x + box.w);
     expect(moved.zoom).toBe(3);
+  });
+
+  it('takes the shape of a tall or wide stage without leaving the paper', () => {
+    const view = { cx: 900, cy: 380, zoom: 3 };
+    for (const aspect of [1, 4]) {
+      const box = viewBox(view, aspect);
+      expect(box.w / box.h).toBeCloseTo(aspect);
+      expect(box.w).toBeGreaterThanOrEqual(viewBox(view).w - 1e-9);
+      expect(box.h).toBeGreaterThanOrEqual(viewBox(view).h - 1e-9);
+    }
+    // The whole road stays whole: the spare side of the stage is left empty, split evenly.
+    const whole = viewBox(wholeSheet(), 1);
+    expect([whole.w, whole.h]).toEqual([PAPER.width, PAPER.height]);
+    const fit = fitOnStage(whole, 900, 900);
+    expect(fit.scale).toBeCloseTo(900 / PAPER.width);
+    expect(fit.left).toBeCloseTo(0);
+    expect(fit.top).toBeCloseTo((900 - PAPER.height * fit.scale) / 2);
   });
 });

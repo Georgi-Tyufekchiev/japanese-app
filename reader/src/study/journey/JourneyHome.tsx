@@ -7,20 +7,24 @@ import { giftLeg, giftsFor, nextGift } from '@/utils/gifts';
 import { catState, legsWalked, stationLabel, tamaLine, tamaStatus, type CatState } from '@/utils/journey';
 import { placeAt, TOTAL_LEGS } from '@/utils/roads';
 import { seasonFor, SEASON_LABEL, type Season } from '@/utils/seasons';
+import { TOKAIDO } from '@/utils/tokaido';
 import { solvedDays, teaBook, teaLegs, teaVisits } from '@/utils/teahouse';
 
+import { PageHeader } from '../../ui/PageHeader';
 import { isDark, useTheme } from '../../ui/theme';
 import { useDataStore } from '../dataStore';
 import { navigate, useNavTarget, type NavTarget } from '../nav';
 import { useLoad } from '../useLoad';
 import { TamaDefs, TamaFigure, YukiFigure } from './art/Tama';
 import { BookView } from './BookView';
+import { dayLabel, reachedOn } from './days';
 import { JourneyView } from './JourneyView';
 import { TIME_LABEL, TIME_NAME, timeOfDay, weatherFor, type TimeOfDay, type Weather } from './life';
 import { paletteVars } from './palette';
 import { GiftsPane, PostcardPane, type Panel } from './Panes';
 import { stepStation } from './route';
 import { loadSound, saveSound, useJourneySound } from './sound';
+import { SoundIcon } from './SoundIcon';
 
 /** Study days, the teahouse stops (docs/daily-games.md 6) and the journey itself: all derived, nothing stored. */
 async function loadJourney() {
@@ -66,7 +70,7 @@ export function JourneyHome() {
   const time = timeOfDay(hour, dark);
   const today = loaded.state === 'ready' ? loaded.value.today : new Date().toISOString().slice(0, 10);
   const weather = weatherFor(today);
-  // Sound is off until the learner turns it on (🔈, or M), and remembered on this PC.
+  // Sound is off until the learner turns it on (the button, or M), and remembered on this PC.
   const [sound, setSoundState] = useState(loadSound);
   const setSound = (on: boolean) => {
     setSoundState(on);
@@ -179,14 +183,14 @@ export function JourneyHome() {
     ) : null;
 
   return (
-    <div className="view garden">
+    <div className={`view garden${full && panel?.kind === 'postcard' ? ' pane-full' : ''}`}>
       <JourneyBar legs={legs} season={season} time={time} weather={weather} panel={panel} onPanel={openPanel} sound={sound} onSound={() => setSound(!sound)} />
       {panel?.kind === 'book' ? (
         <div className="garden-body">
           <BookView legs={legs} studyDays={data.studyDays} tea={teaBook(data.tea)} onOpen={(station) => openPanel({ kind: 'postcard', station })} onTurn={audio.page} onClose={() => openPanel(null)} />
         </div>
       ) : (
-        <div className={`garden-body${pane ? ' with-pane' : ''}${full && panel?.kind === 'postcard' ? ' pane-full' : ''}`}>
+        <div className="garden-body with-pane">
           <JourneyView
             legs={legs}
             selected={Math.min(journeyAt ?? legs, TOTAL_LEGS)}
@@ -201,14 +205,17 @@ export function JourneyHome() {
             onOpen={(station) => openPanel({ kind: 'postcard', station })}
             onTama={tapTama}
           />
-          {pane}
+          <div className="garden-inspector">
+            <StationHead station={Math.min(journeyAt ?? legs, TOTAL_LEGS)} legs={legs} studyDays={data.studyDays} />
+            {pane}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-/** One line of figures and the buttons for the book and the souvenirs. */
+/** The page's head: where Tama is, the season and the hour; the sound, the stamp book and the souvenirs. */
 function JourneyBar({
   legs,
   season,
@@ -230,35 +237,78 @@ function JourneyBar({
 }) {
   const here = placeAt(legs);
   return (
-    <header className="garden-bar">
-      <h1>
-        <span lang="ja">旅</span> Journey
-      </h1>
-      <p className="muted garden-figures">
-        <span>
-          <span lang="ja">{here.station.name}</span> · {here.road.english}
+    <PageHeader
+      title="Journey"
+      aside={
+        <>
+          <p className="muted garden-figures">
+            <span>
+              <span lang="ja">{here.station.name}</span> · {here.road.english}
+            </span>
+            <span lang="ja">{SEASON_LABEL[season]}</span>
+            <span>
+              <span lang="ja">{TIME_LABEL[time]}</span> {TIME_NAME[time]}
+              {weather !== 'fair' && (
+                <>
+                  {' · '}
+                  <span lang="ja">{weather === 'rain' ? '雨' : '風'}</span> {weather === 'rain' ? 'Rain' : 'Windy'}
+                </>
+              )}
+            </span>
+          </p>
+          <div className="garden-actions">
+            <button
+              className={`button outline garden-sound${sound ? ' on' : ''}`}
+              aria-label="Sound"
+              aria-pressed={sound}
+              onClick={onSound}
+              title={sound ? 'Sound on (M)' : 'Sound off (M)'}
+            >
+              <SoundIcon on={sound} />
+            </button>
+            <button
+              className={`button outline${panel?.kind === 'book' ? ' on' : ''}`}
+              aria-pressed={panel?.kind === 'book'}
+              onClick={() => onPanel(panel?.kind === 'book' ? null : { kind: 'book' })}
+              title="The stamp book of postcards (B)"
+            >
+              Stamp book <span lang="ja">御朱印</span> <kbd>B</kbd>
+            </button>
+            <button
+              className={`button outline${panel?.kind === 'gifts' ? ' on' : ''}`}
+              aria-pressed={panel?.kind === 'gifts'}
+              onClick={() => onPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' })}
+              title="The souvenirs Tama brought home (T)"
+            >
+              Souvenirs <span lang="ja">お土産</span> <kbd>T</kbd>
+            </button>
+          </div>
+        </>
+      }
+    />
+  );
+}
+
+/** The station the map has in hand. */
+function StationHead({ station, legs, studyDays }: { station: number; legs: number; studyDays: string[] }) {
+  const stop = TOKAIDO[station];
+  const date = dayLabel(reachedOn(studyDays, station));
+  return (
+    <section className="journey-caption" aria-live="polite">
+      <h2>
+        <span lang="ja" className="journey-caption-name">
+          {stop.name}
+        </span>{' '}
+        <span lang="ja" className="muted">
+          ({stop.reading})
         </span>
-        <span lang="ja">{SEASON_LABEL[season]}</span>
-        <span>
-          <span lang="ja">{TIME_LABEL[time]}</span> {TIME_NAME[time]}
-          {weather !== 'fair' && (
-            <>
-              {' · '}
-              <span lang="ja">{weather === 'rain' ? '雨' : '風'}</span> {weather === 'rain' ? 'Rain' : 'Windy'}
-            </>
-          )}
-        </span>
+      </h2>
+      <p className="muted">
+        {station === 0 ? 'Home, where it starts' : station >= TOTAL_LEGS ? 'The end of the road' : `Station ${station} of ${TOTAL_LEGS - 1}`}
+        <br />
+        {station <= legs ? (date ? `Reached ${date}` : 'Home') : `${station - legs} ${station - legs === 1 ? 'leg' : 'legs'} ahead`}
       </p>
-      <button className={`button outline${sound ? ' on' : ''}`} aria-pressed={sound} onClick={onSound} title={sound ? 'Sound on (M)' : 'Sound off (M)'}>
-        {sound ? '🔈' : '🔇'}
-      </button>
-      <button className={`button outline${panel?.kind === 'book' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'book' ? null : { kind: 'book' })} title="The stamp book of postcards (B)">
-        <span lang="ja">御朱印</span> · <kbd>B</kbd>
-      </button>
-      <button className={`button outline${panel?.kind === 'gifts' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' })} title="The souvenirs Tama brought home (T)">
-        <span lang="ja">お土産</span> · <kbd>T</kbd>
-      </button>
-    </header>
+    </section>
   );
 }
 
@@ -294,7 +344,7 @@ function TamaPane({
   const away = cat.kind === 'away';
   const pose = cat.kind === 'home' || cat.kind === 'rest' ? 'curled' : 'sit';
   return (
-    <aside className="card garden-pane garden-tama-pane" aria-label="Tama">
+    <aside className="garden-pane garden-tama-pane" aria-label="Tama">
       <button className="link garden-pane-close" onClick={onClose} aria-label="Close">
         ✕
       </button>

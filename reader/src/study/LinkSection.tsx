@@ -132,7 +132,7 @@ export function LinkSection() {
   return (
     <section className="data-action" aria-label="Link with KanjiApp">
       <div className="settings-heading">
-        <h2 className="section-title">Link with KanjiApp</h2>
+        <h3 className="section-title">Link with KanjiApp</h3>
         <InfoButton label="Link with KanjiApp">
           On the phone, open Settings → Onigi Reader and turn on Link. Then type the address it shows here. The link only reaches addresses on your home network.
         </InfoButton>
@@ -154,7 +154,7 @@ export function LinkSection() {
             Turn the link off
           </button>
         ) : (
-          <button className="button" disabled={!addressOk} onClick={() => void save(true)}>
+          <button className="button outline" disabled={!addressOk} onClick={() => void save(true)}>
             {settings.enabled ? 'Save' : 'Link'}
           </button>
         )}

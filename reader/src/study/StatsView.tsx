@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { getFlashcardForecast } from '@/services/db/flashcards';
 import { getDashboardStats } from '@/services/db/queries';
 import { getTodayPlan } from '@/services/db/today';
@@ -13,7 +15,7 @@ import { forecastMinutes, loadInsights, type Insights } from '../stats/insights'
 import { recordSnapshot } from '../stats/store';
 import { minutesByDay, showSummaries, type ShowSummary } from '../stats/watchLog';
 import { loadWatchLog } from '../stats/watchStore';
-import { Bars, dayLabel } from '../ui/Bars';
+import { Bars, Columns, dayLabel } from '../ui/Bars';
 import { StatBlock } from './StatBlock';
 import { StatsAnswers, type Answers } from './StatsAnswers';
 import { CalibrationSection, CoverageSection, ProfileSection, TimeSection } from './StatsLearning';
@@ -84,10 +86,32 @@ const weekLabel = (start: string) => {
   return `${d}/${m}`;
 };
 
+/** One of the page's questions: its heading over its charts, two to a row. */
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="st-part" aria-label={title}>
+      <h2>{title}</h2>
+      <div className="st-grid">{children}</div>
+    </section>
+  );
+}
+
+/** A weekly count as columns, or one line while there is nothing to draw. */
+function Weeks({ title, weeks, empty }: { title: string; weeks: WeekBucket[]; empty: string }) {
+  return (
+    <StatBlock title={title}>
+      {weeks.every((w) => w.count === 0) ? (
+        <p className="muted">{empty}</p>
+      ) : (
+        <Columns name={title} columns={weeks.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count }))} />
+      )}
+    </StatBlock>
+  );
+}
+
 /**
- * Stats (docs/pc-redesign.md 4, P7): is this working? Three plain answers on top (StatsAnswers), then every graph
- * behind them in rows of columns: the words and what to learn, the weeks, whether the schedule fits, where it slips,
- * the time it takes, and the shorter counts.
+ * Stats (docs/pc-redesign.md 4, P7): is this working? Three plain answers on top (StatsAnswers), then the graphs
+ * behind them in four parts: comprehension and words, retention, pace, progress.
  */
 export function StatsView() {
   const stats = useLoad(loadStats);
@@ -102,11 +126,9 @@ export function StatsView() {
 
       <StatsAnswers answers={answers} insights={insights} />
 
-      <h2 className="st-graphs-title">Graphs</h2>
+      <Part title="Comprehension and words">
+        <CoverageSection insights={insights} />
 
-      <CoverageSection insights={insights} />
-
-      <div className="st-row">
         <StatBlock title="Known words over time" info="A snapshot is taken each day you open Stats, so the line starts the day you first did.">
           <div className="st-figures">
             <p>
@@ -120,54 +142,49 @@ export function StatsView() {
               <span className="muted">{since ? `known words since ${since}` : 'needs a second day'}</span>
             </p>
           </div>
-          {points.length < 2 ? (
-            <p className="muted">Needs two days of snapshots.</p>
+          {points.length < 2 ? <p className="muted">Needs two days of snapshots.</p> : <Line points={points} />}
+        </StatBlock>
+
+        <StatBlock title="Comprehension by show" info="Each video’s known-word share is kept once its words are read.">
+          {shows.length === 0 ? (
+            <p className="muted">No videos yet.</p>
           ) : (
-            <Line points={points} />
+            <div className="st-shows">
+              {shows.map((show) => (
+                <div key={show.show} className="stats-show">
+                  <p>
+                    <strong>{show.show}</strong> <span className="muted">{show.minutes} min</span>
+                  </p>
+                  <Bars
+                    bars={show.episodes.slice(-8).map((e, i) => ({ key: String(i), label: e.title, value: e.percent, of: 100, detail: e.percent + '%' }))}
+                  />
+                </div>
+              ))}
+            </div>
           )}
         </StatBlock>
+      </Part>
 
-        <StatBlock title="Lines saved per week">
-          <Bars bars={lines.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count, color: 'var(--indigo)' }))} />
-        </StatBlock>
+      <Part title="Retention">
+        <CalibrationSection insights={insights} />
+        <ProfileSection insights={insights} />
+      </Part>
 
-        <StatBlock title="Minutes watched per week">
-          {minutes.every((w) => w.count === 0) ? (
-            <p className="muted">No minutes yet: counted while a video plays.</p>
+      <Part title="Pace">
+        <Weeks title="Reviews per week" weeks={reviews} empty="No reviews yet." />
+        <Weeks title="Lines saved per week" weeks={lines} empty="No lines saved yet." />
+        <Weeks title="Minutes watched per week" weeks={minutes} empty="No minutes yet: counted while a video plays." />
+        <StatBlock title="Cards due this week">
+          {forecast.every((day) => day.count === 0) ? (
+            <p className="muted">Nothing due this week.</p>
           ) : (
-            <Bars bars={minutes.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count, color: 'var(--amber)' }))} />
+            <Columns name="Cards due this week" pin="first" every={1} columns={forecast.map((day) => ({ key: day.date, label: dayLabel(day.date), value: day.count }))} />
           )}
         </StatBlock>
+        <TimeSection insights={insights} />
+      </Part>
 
-        <StatBlock title="Reviews per week">
-          <Bars bars={reviews.map((w) => ({ key: w.start, label: weekLabel(w.start), value: w.count }))} />
-        </StatBlock>
-      </div>
-
-      <CalibrationSection insights={insights} />
-      <ProfileSection insights={insights} />
-      <TimeSection insights={insights} />
-
-      <StatBlock title="Comprehension by show" info="Each video’s known-word share is kept once its words are read." className="st-wide">
-        {shows.length === 0 ? (
-          <p className="muted">No videos yet.</p>
-        ) : (
-          <div className="st-shows">
-            {shows.map((show) => (
-              <div key={show.show} className="stats-show">
-                <p>
-                  <strong>{show.show}</strong> <span className="muted">{show.minutes} min</span>
-                </p>
-                <Bars
-                  bars={show.episodes.slice(-8).map((e, i) => ({ key: String(i), label: e.title, value: e.percent, of: 100, detail: e.percent + '%' }))}
-                />
-              </div>
-            ))}
-          </div>
-        )}
-      </StatBlock>
-
-      <div className="st-row">
+      <Part title="Progress">
         <StatBlock title="Writing progress">
           <Bars
             bars={progress.byLeitnerBox.map(({ box, count }) => ({
@@ -194,11 +211,7 @@ export function StatsView() {
               }))}
           />
         </StatBlock>
-
-        <StatBlock title="Cards due this week">
-          <Bars bars={forecast.map((day) => ({ key: day.date, label: dayLabel(day.date), value: day.count }))} />
-        </StatBlock>
-      </div>
+      </Part>
     </div>
   );
 }

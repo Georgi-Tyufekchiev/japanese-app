@@ -125,7 +125,7 @@ function Hive({
             {nextRank && !over ? ` · ${Math.max(1, Math.ceil(nextRank.share * counts.total) - counts.found)} more for ${nextRank.name}` : ''}
           </p>
           <p className="muted">
-            Words written with these kanji, each using <span lang="ja">{play.puzzle.centre}</span> ({play.puzzle.centreMeanings.slice(0, 2).join(', ')}). Type the reading.
+            Every word uses <span lang="ja">{play.puzzle.centre}</span> · {play.puzzle.centreMeanings.slice(0, 2).join(', ')}
           </p>
           {!over && (
             <>

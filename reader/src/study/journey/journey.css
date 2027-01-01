@@ -1,42 +1,58 @@
 /* The journey (docs/journey.md): the header bar, the side pane, Tama and Yuki, the postcard, the stamp book, the souvenirs
    and the map. (The class names still start with garden-, from when this was the garden.) */
-/* The header bar (docs/pc-garden.md 4). */
-.garden-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  flex-wrap: wrap;
+/* The page fills the pane: the map takes what the head leaves, the chosen station and its pane stand beside it. */
+.garden {
+  --journey-inspector: 20rem;
+  --journey-min: 24rem;
+  --postcard-full: 50rem;
+  height: 100%;
+  min-height: calc(var(--journey-min) + 8rem);
+  padding-bottom: 0;
 }
 
-.garden-bar h1 {
-  margin: 0;
-  font-size: var(--text-2xl);
+.garden > .view-header {
+  align-items: center;
 }
 
 .garden-figures {
   display: flex;
-  flex: 1 1 auto;
-  white-space: nowrap;
-  gap: var(--space-md);
-  margin: 0;
-  font-size: var(--text-md);
+  flex-wrap: wrap;
+  gap: 0 var(--space-md);
+  margin-right: auto !important;
 }
 
-.garden-figures span + span::before {
+.garden-figures > span + span::before {
   content: '·';
   margin-right: var(--space-md);
 }
 
-/* The board: a column per stage, each scrolling inside so the whole garden is on one screen. */
+.garden-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
 .garden-body {
+  flex: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-md);
-  align-items: start;
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-lg);
+  min-height: var(--journey-min);
 }
 
 .garden-body.with-pane {
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) var(--journey-inspector);
+}
+
+.garden-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-height: 0;
+  padding-left: var(--space-lg);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
 }
 
 .garden-pane {
@@ -45,6 +61,8 @@
   flex-direction: column;
   gap: var(--space-sm);
   align-items: flex-start;
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border);
 }
 
 .garden-pane p {
@@ -54,13 +72,48 @@
 .garden-pane-close {
   position: absolute;
   top: var(--space-sm);
-  right: var(--space-sm);
+  right: 0;
+  min-width: 2rem;
+  min-height: 2rem;
+  text-decoration: none;
 }
 
 @media (max-width: 1200px) {
+  .garden {
+    height: auto;
+  }
+
   .garden-body.with-pane {
-      grid-template-columns: minmax(0, 1fr);
-    }
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(var(--journey-min), 70vh) auto;
+  }
+
+  .garden-inspector {
+    padding: var(--space-lg) 0 0;
+    border-top: 1px solid var(--border);
+    border-left: none;
+  }
+}
+
+/* The postcard at full width: it comes first, the map waits below. */
+.garden.pane-full {
+  height: auto;
+}
+
+.garden.pane-full .garden-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.garden.pane-full .garden-inspector {
+  order: -1;
+  padding: 0;
+  border: none;
+  overflow: visible;
+}
+
+.garden.pane-full .journey-wrap {
+  min-height: var(--journey-min);
 }
 
 /* Tama and Yuki (docs/pc-garden.md 4):breathing, a walking bob, a purr that floats up, a roll, a wagging tail. */
@@ -179,11 +232,7 @@
 
 .garden-tama-pane h2 {
   margin: 0;
-  font-size: var(--text-md);
-}
-
-.garden-tama-note {
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
 }
 
 /* Life: particles, fireflies, rain rings and the wind (kept from the garden, docs/journey.md). */
@@ -234,10 +283,6 @@
 }
 
 /* The road, the postcard, the stamp book and the gifts (docs/pc-garden.md 4.2, 4.3). */
-.garden-body.pane-full {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .garden-pane-actions {
   display: flex;
   flex-wrap: wrap;
@@ -269,8 +314,19 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: #fbf6ea;
+  /* Paper in both themes, as the stamp book: its ink is its own. */
+  --book-ink: #2a2622;
+  --book-ink-soft: #5c5346;
+  --text: var(--book-ink);
+  --text-secondary: var(--book-ink-soft);
   color: var(--book-ink);
   backface-visibility: hidden;
+}
+
+.garden-postcard-face .link,
+.garden-postcard-face a,
+.garden-postcard-face .garden-badge {
+  color: var(--book-ink);
 }
 
 .garden-postcard-face.back {
@@ -313,9 +369,10 @@
   font-size: var(--text-xs);
 }
 
-.garden-postcard-pane.full .garden-postcard {
-  max-width: 760px;
-  margin: 0 auto;
+.garden-postcard-pane.full {
+  width: 100%;
+  max-width: var(--postcard-full);
+  margin-inline: auto;
 }
 
 .garden-hanko {
@@ -355,20 +412,15 @@
   font-weight: 600;
 }
 
-.garden-book-pane,
 .garden-gifts-pane {
-  max-height: calc(100vh - 160px);
-  overflow-y: auto;
   align-items: stretch;
 }
 
-.garden-book-pane h2,
 .garden-gifts-pane h2 {
   margin: 0;
   font-size: var(--text-md);
 }
 
-.garden-book,
 .garden-gifts {
   display: flex;
   flex-direction: column;
@@ -378,7 +430,6 @@
   list-style: none;
 }
 
-.garden-book-page,
 .garden-gifts .garden-gift-row {
   display: flex;
   align-items: center;
@@ -392,31 +443,9 @@
   text-align: left;
 }
 
-.garden-book-page:disabled,
 .garden-gifts li.waiting .garden-gift-row {
   cursor: default;
   opacity: 0.55;
-}
-
-.garden-book-page img {
-  width: 54px;
-  height: 36px;
-  margin-left: auto;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
-}
-
-.garden-book-no {
-  min-width: 22px;
-  font-size: var(--text-sm);
-}
-
-.garden-book-blank {
-  font-family: var(--font-kanji);
-}
-
-.garden-book-date {
-  font-size: var(--text-xs);
 }
 
 .garden-gift-art {
@@ -453,11 +482,18 @@
   flex-direction: column;
   gap: var(--space-sm);
   min-width: 0;
+  min-height: 0;
 }
 
 .journey-stage {
   position: relative;
+  flex: 1;
+  min-height: 0;
   line-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .journey-label {
@@ -474,13 +510,12 @@
 }
 
 .journey-map {
+  position: absolute;
+  inset: 0;
   display: block;
   cursor: grab;
   width: 100%;
-  height: auto;
-  max-height: calc(100vh - 260px);
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
+  height: 100%;
 }
 
 .journey-route {
@@ -563,21 +598,28 @@
   font-family: var(--font-kanji);
 }
 
-.journey-caption {
+.journey-caption h2 {
   margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-xs);
-  align-items: baseline;
+  font-size: var(--text-2xl);
+  font-weight: 600;
+}
+
+.journey-caption h2 .muted {
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+
+.journey-caption p {
+  margin: 0;
 }
 
 .journey-caption-name {
   font-family: var(--font-kanji);
-  font-size: 1.2em;
 }
 
-.journey-caption-keys {
-  margin-left: auto;
+.journey-keys {
+  margin: 0;
+  font-size: var(--text-sm);
 }
 
 .journey-zoom {
@@ -955,11 +997,8 @@ button.book-cell:hover {
 .garden-tama-home {
   display: block;
   width: 100%;
-  max-width: 280px;
+  max-width: 17rem;
   height: auto;
   align-self: center;
 }
 
-.garden-book-page {
-  cursor: pointer;
-}

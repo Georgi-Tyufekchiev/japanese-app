@@ -24,15 +24,15 @@ export function UnreadLinesSection() {
 
   return (
     <section className="data-action" aria-label="Lines the breakdown couldn't read">
-      <div className="settings-heading">
-        <h2 className="section-title">Lines the breakdown couldn’t read</h2>
+      <div className="section-head">
+        <h2>Lines the breakdown couldn’t read</h2>
         <InfoButton label="Lines the breakdown couldn’t read">
           Kept as you watch: lines with a piece no dictionary word covers or a split the second opinion disagrees with, and lines you mark “Looks wrong”. Download them as a text file for fixing the breakdown.
         </InfoButton>
       </div>
       <p className="muted">{count === null ? 'Stays on this PC' : `${count === 0 ? 'None yet' : `${count} so far`} · stays on this PC`}</p>
       <div className="data-buttons">
-        <button className="button outline" disabled={!count} onClick={() => void download()}>
+        <button className={count ? 'button' : 'button outline'} disabled={!count} onClick={() => void download()}>
           Download
         </button>
         <button className="button quiet" disabled={!count} onClick={() => void clear()}>

@@ -10,6 +10,15 @@ const LOADED_KEY = 'onigi-reader:pc-file-loaded';
 
 type Status = { kind: 'idle' } | { kind: 'loaded'; summary: string } | { kind: 'error'; message: string };
 
+/** Whether the page opened because a PC file was just loaded. */
+export function pcFileJustLoaded(): boolean {
+  try {
+    return sessionStorage.getItem(LOADED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function loadedBeforeReload(): Status {
   try {
     const summary = sessionStorage.getItem(LOADED_KEY);
@@ -58,8 +67,8 @@ export function PcFileSection() {
 
   return (
     <section className="data-action" aria-label="PC file">
-      <div className="settings-heading">
-        <h2 className="section-title">PC file</h2>
+      <div className="section-head">
+        <h2>PC file</h2>
         <InfoButton label="PC file">
           Download it to keep it safe or move it to another PC. Loading one adds what it holds and never takes anything away, so loading the same file twice changes nothing.
         </InfoButton>
@@ -69,14 +78,14 @@ export function PcFileSection() {
       </p>
       <input ref={picker} type="file" accept="application/json,.json" hidden onChange={(e) => void load(e.target.files?.[0])} />
       <div className="data-buttons">
-        <button className="button outline" onClick={() => void download()}>
+        <button className="button" onClick={() => void download()}>
           Download the PC file
         </button>
         <button className="button outline" onClick={() => picker.current?.click()}>
           Load a PC file…
         </button>
       </div>
-      {status.kind === 'loaded' && <p>Loaded. {status.summary}</p>}
+      {status.kind === 'loaded' && <p role="status">Loaded. {status.summary}</p>}
       {status.kind === 'error' && <p className="error">{status.message}</p>}
     </section>
   );

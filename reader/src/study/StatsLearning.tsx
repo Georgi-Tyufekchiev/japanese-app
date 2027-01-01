@@ -4,7 +4,7 @@ import { calibrationVerdict, type Calibration } from '@/services/srs/calibration
 import { GAIN_STEPS, shareAfterLearning } from '../stats/coverage';
 import { forecastMinutes, KIND_NAMES, KINDS, type Insights } from '../stats/insights';
 import { sourceLabel } from '../stats/watchLog';
-import { Bars, dayLabel, type Bar } from '../ui/Bars';
+import { Bars, Columns, dayLabel, type Bar } from '../ui/Bars';
 import { navigate } from './nav';
 import { StatBlock } from './StatBlock';
 
@@ -45,6 +45,22 @@ export function CoverageSection({ insights }: { insights: Insights }) {
               </p>
             ))}
           </div>
+          {coverage.bySource.length > 1 && (
+            <>
+              <h4 className="stats-sub">By video or song</h4>
+              <Bars
+                bars={coverage.bySource.slice(0, 6).map((s) => ({
+                  key: s.source,
+                  label: sourceLabel(titles, s.source),
+                  value: Math.round((s.known / s.lines) * 100),
+                  of: 100,
+                  detail: `${Math.round((s.known / s.lines) * 100)}%`,
+                }))}
+              />
+            </>
+          )}
+        </div>
+        <div className="st-stack">
           {topWords.length > 0 && (
             <ol className="stats-words" aria-label="Unknown words that would add the most">
               {topWords.map(({ word, lines, cumulative }) => (
@@ -67,22 +83,6 @@ export function CoverageSection({ insights }: { insights: Insights }) {
                 </li>
               ))}
             </ol>
-          )}
-        </div>
-        <div className="st-stack">
-          {coverage.bySource.length > 1 && (
-            <>
-              <h3 className="stats-sub">By video or song</h3>
-              <Bars
-                bars={coverage.bySource.slice(0, 6).map((s) => ({
-                  key: s.source,
-                  label: sourceLabel(titles, s.source),
-                  value: Math.round((s.known / s.lines) * 100),
-                  of: 100,
-                  detail: `${Math.round((s.known / s.lines) * 100)}%`,
-                }))}
-              />
-            </>
           )}
         </div>
       </div>
@@ -185,9 +185,9 @@ export function ProfileSection({ insights }: { insights: Insights }) {
           const weak = profile.groups.flatMap((g) => g.weakest.map((w) => `${w.label} (${Math.round(w.rate * 100)}%)`));
           return (
             <div key={kind} className="stats-profile">
-              <h3 className="stats-sub">
+              <h4 className="stats-sub">
                 {KIND_NAMES[kind]} <span className="muted">· {percent(profile.overall)} of {profile.counted} reviews remembered</span>
-              </h3>
+              </h4>
               {weak.length > 0 && <p>Weakest: {weak.join(', ')}</p>}
               <Bars bars={rateBars(profile.maturity, 'Memory age')} />
               {profile.hint && (
@@ -241,7 +241,7 @@ export function TimeSection({ insights }: { insights: Insights }) {
         ) : (
           <>
             <div className="st-stack">
-              <h3 className="stats-sub">Median time a review takes</h3>
+              <h4 className="stats-sub">Median time a review takes</h4>
               <ul className="stats-times">
                 {KINDS.map((kind) => {
                   const t = insights.time[kind];
@@ -256,24 +256,32 @@ export function TimeSection({ insights }: { insights: Insights }) {
               </ul>
             </div>
             <div className="st-stack">
-              <h3 className="stats-sub">Minutes reviewing, last 14 days</h3>
-              <Bars
-                bars={perDay.map((d) => ({ key: d.date, label: dayLabel(d.date), value: Math.round(d.minutes * 10) / 10, detail: `${d.minutes.toFixed(0)} min` }))}
+              <h4 className="stats-sub">Minutes reviewing, last 14 days</h4>
+              <Columns
+                name="Minutes reviewing, last 14 days"
+                every={3}
+                columns={perDay.map((d) => ({ key: d.date, label: dayLabel(d.date), value: Math.round(d.minutes * 10) / 10, detail: `${d.minutes.toFixed(0)} min` }))}
               />
             </div>
           </>
         )}
         <div className="st-stack">
-          <h3 className="stats-sub">Already scheduled, next 14 days</h3>
-          <Bars
-            bars={insights.forecast.map((d, i) => ({
-              key: d.date,
-              label: dayLabel(d.date),
-              value: d.cards + d.writing,
-              detail: `${d.cards + d.writing}${minutes ? ` · ~${Math.round(minutes[i].minutes)} min` : ''}`,
-              color: 'var(--indigo)',
-            }))}
-          />
+          <h4 className="stats-sub">Already scheduled, next 14 days</h4>
+          {insights.forecast.every((d) => d.cards + d.writing === 0) ? (
+            <p className="muted">Nothing scheduled.</p>
+          ) : (
+            <Columns
+              name="Already scheduled, next 14 days"
+              pin="first"
+              every={3}
+              columns={insights.forecast.map((d, i) => ({
+                key: d.date,
+                label: dayLabel(d.date),
+                value: d.cards + d.writing,
+                detail: `${d.cards + d.writing}${minutes ? ` · ~${Math.round(minutes[i].minutes)} min` : ''}`,
+              }))}
+            />
+          )}
         </div>
       </div>
     </StatBlock>

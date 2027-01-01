@@ -60,7 +60,7 @@ export function PostcardPane({
   const writing = useLoad(() => getWritingBox(stop.kanji.codePointAt(0) ?? 0));
   const reached = dateLabel(reachedOn(studyDays, station));
   return (
-    <aside className={`card garden-pane garden-postcard-pane${full ? ' full' : ''}`} aria-label={`Postcard from ${stop.name}`}>
+    <aside className={`garden-pane garden-postcard-pane${full ? ' full' : ''}`} aria-label={`Postcard from ${stop.name}`}>
       <button className="link garden-pane-close" onClick={onClose} aria-label="Close">
         ✕
       </button>
@@ -183,7 +183,7 @@ function GiftDrawing({ gift }: { gift: Gift }) {
 export function GiftsPane({ legs, season, onClose }: { legs: number; season: Season; onClose: () => void }) {
   const earned = GIFTS.filter((g) => legs >= giftLeg(g)).length;
   return (
-    <aside className="card garden-pane garden-gifts-pane" aria-label="Souvenirs" style={paletteVars(season) as React.CSSProperties}>
+    <aside className="garden-pane garden-gifts-pane" aria-label="Souvenirs" style={paletteVars(season) as React.CSSProperties}>
       <button className="link garden-pane-close" onClick={onClose} aria-label="Close">
         ✕
       </button>
