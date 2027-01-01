@@ -118,11 +118,13 @@ Rebuild the extension and update the phone together before syncing. See [sync co
 - **The redesign** P0–P11 (`pc-redesign.md` 5): the brief's scales and frame with a CSS guard, the grouped rail, Today,
   Practice, Mined lines, the library pages, full-window sessions, Stats' answers, few keys, the overlay's sizes, Netflix's
   see-through drawer, the low pages; `pc-reader.md` 7 rewritten to the brief.
+- **The desktop redesign** D1–D7 (`pc-next/README.md`, January 2027, not released yet): one centred frame whose sizes grow with the
+  window, cool night neutrals, and a new layout for every Study page, the text reader and local video's start page.
 
 ## 3. Next
 
-**Onigi Reader desktop redesign** · [Claude handoff, D1–D7](pc-next/README.md) and [nine reference screens](pc-next/reference.html).
-Planned. Start with the shared frame and Today, then reading and mining. This is a separate PC track from the phone work below.
+**Onigi Reader desktop redesign** · [D1–D7](pc-next/README.md). Built; next, the learner looks at it in their own Chrome
+(`testing-checklist.md`, Onigi Reader, "The desktop redesign") and runs `npm run e2e`. Then a version bump.
 
 In order. Each line names its model and effort.
 

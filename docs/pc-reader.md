@@ -483,21 +483,21 @@ and the kanji hover work anywhere.
 
 | Section | What it is | Where (`reader/src/study/`) |
 |---|---|---|
-| Today | What do I do now: a lead line ("25 to review · about 5 min") and one Start; the queue table (Writing, Kanji, My words: due, new, left, with Review, Practice, "+ N more new" and the writing source); done today and the streak; the kanji of the day with its words; the review calendar from the first review; a quiet column with Tama, words known, Daily and Tricky kanji | `TodayView.tsx`, `today/calendar.ts` |
-| Practice | What can I practise: one table in three groups. Cards and words: Mixed review (set up in place), English → Japanese (only the production cards, the weakest first, logged as practice; `getProductionPracticeQueue`), a list's words, Keeps slipping. Drills: Compounds with the pen, Readings, Listening, Fill the gap (one keyboard frame: 1–4, Space, P, Esc), from the practice source picked on the group's heading (the `drills` setting, the phone's Practice sheet's), missed words first (`getDrillRequest`); each answer goes to `practice_log` as on the phone (`savePracticeAnswer`: a study day, a missed compound kanji back to Starting). Writing: Tricky kanji. `#review` lands here | `review/PracticeView.tsx`, `drills/` |
+| Today | What do I do now: how much is left ("25 to review · about 5 min") and one Start over a still drawing of Fuji; the review queue (Writing, Kanji, My words: due, new, left, with Review, Practice, "+ N more new" and the writing source) and what is done today; the kanji of the day with its words; beside them the review calendar with the streak, words known, Daily, Tricky kanji and Tama | `TodayView.tsx`, `today/` |
+| Practice | What can I practise: cards and words on the left, drills and writing beside them, each with its own Start. Cards and words: Mixed review (set up in place), English → Japanese (only the production cards, the weakest first, logged as practice; `getProductionPracticeQueue`), a list's words, Keeps slipping. Drills: Compounds with the pen, Readings, Listening, Fill the gap (one keyboard frame: 1–4, Space, P, Esc), from the practice source picked on the group's heading (the `drills` setting, the phone's Practice sheet's), missed words first (`getDrillRequest`); each answer goes to `practice_log` as on the phone (`savePracticeAnswer`: a study day, a missed compound kanji back to Starting). Writing: Tricky kanji. `#review` lands here | `review/PracticeView.tsx`, `drills/` |
 | · Flashcards | Both decks and the mixed review on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc (ending early says what is left and offers Carry on). A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`). The rail is hidden while a round runs | `review/FlashcardSession.tsx` |
 | · Writing | The prompt beside a canvas as large as the window allows (`ink/useBoardSize.ts`); the pen always draws and once used the mouse doesn't; U takes the last grade back (`undoWritingReview`: its log row, the progress and the card it moved); pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del | `review/WritingSession.tsx`, `src/ink/` |
-| Read and watch | Breakdown (the sentence as an interlinear gloss with furigana and known-word underlines, the patterns it uses, the card's type, phrases and notes, the chosen word beside it, recent sentences; six real sentences to try when empty), and links to Local video and the Text reader (pc-sources.md V3, V7) | `BreakdownView.tsx` |
-| Mined lines | What have I collected, and from where: sources (All lines, then Netflix, YouTube, Crunchyroll, Songs, Video files, Pages, Text reader), the chosen source's lines, the line studied in a pane (its words with furigana and glosses, a click showing the word's details under the line as in Breakdown, the English, how it is built, its grammar patterns as refreshers) | `MinedView.tsx`, `mined/`, `words/SavedLineStudy.tsx` |
-| Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, the lists and ★ My words as chips (drop rows on one to add them), sort by any column, file-manager selection, K, a bulk bar, a right-click menu, Looked up 3+ (pc-sources.md V8); the word's pane beside it (forms, the kanji, where it was met) | `words/` |
-| Kanji | The grid (box colours, filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board, and the full-screen practice sheet for the pen (never graded or logged; `utils/practiceSheet.ts`) | `kanji/` |
-| Grammar | Patterns: a searchable list by level and topic, or "From your videos" (breakdown.md 7.9), beside the chosen pattern (formation, note, example, corpus sentences with the pattern marked, the learner's own sentences); Making questions; Connectors; こそあど and pronouns; Counters & numbers | `grammar/` |
-| Lists | A list open straight away, the lists in a 400 px pane; each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
+| Read and watch | Breakdown (the sentence as an interlinear gloss with furigana and known-word underlines, the patterns it uses, the card's type, phrases and notes, the chosen word beside it, recent sentences in one row; six real sentences to try when empty), and links to Local video and the Text reader (pc-sources.md V3, V7) | `BreakdownView.tsx` |
+| Mined lines | What have I collected, and from where: sources in one row (All lines, the newest few, then More sources, searchable and grouped: Netflix, YouTube, Crunchyroll, Songs, Video files, Pages, Text reader), the chosen source's lines, the line studied beside them (its words with furigana and glosses, a click showing the word's details under the line as in Breakdown, the English, how it is built, its grammar patterns as refreshers) | `MinedView.tsx`, `mined/`, `words/SavedLineStudy.tsx` |
+| Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, My words and a few lists as chips, the rest under More lists (drop rows on one to add them; the menu opens while dragging), sort by any column, file-manager selection, K, a bulk bar, a right-click menu, Looked up 3+ (pc-sources.md V8); the word's pane beside it (forms, the kanji, where it was met) | `words/` |
+| Kanji | The grid, with a meaning and a writing-state dot on each tile (or Compact, the kanji alone), filters, and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board, and the full-screen practice sheet for the pen (never graded or logged; `utils/practiceSheet.ts`) | `kanji/` |
+| Grammar | Patterns: a searchable list by level and topic, or "From your videos" (breakdown.md 7.9), beside the chosen pattern (meaning, a worked example, formation, notes, corpus sentences with the pattern marked, the learner's own sentences); eight reference pages, from Particles to Counters & numbers. Coming back finds the same pattern, filters and scroll (`session.ts`, memory only) | `grammar/` |
+| Lists | A list open straight away, beside all the lists with their counts; each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
 | Stats | Is this working: three answers on top, the graphs below (4.10) | `StatsView.tsx`, `StatsAnswers.tsx`, `StatsLearning.tsx`, `src/stats/` |
-| Journey (旅) | Tama's journey: the painted Tōkaidō map, Tama's card with Yuki, the postcards, the stamp book (B), the souvenirs (T), sound off by default (`docs/pc-garden.md`); an old `#/garden` address lands here | `journey/` |
+| Journey (旅) | Tama's journey: the painted Tōkaidō map, beside it the chosen station and Tama's card with Yuki, the postcards, the stamp book (B), the souvenirs (T), sound off by default (`docs/pc-garden.md`); an old `#/garden` address lands here | `journey/` |
 | Daily | Six daily puzzles, practice only (`docs/daily-games.md`) | `src/daily/` |
-| Data | Merge a backup file (a safety copy first, `mergeAndApply`), Download a backup, the PC file and the backup folder (6.2), the link with KanjiApp (5.4), the lines the breakdown couldn't read (breakdown.md 7.6) | `DataView.tsx`, `PcFileSection.tsx`, `BackupFolderSection.tsx`, `LinkSection.tsx`, `UnreadLinesSection.tsx`, `src/data/` |
-| Settings | KanjiApp's review settings (travel with a merge); Speech for this PC (voice picker, online voices marked); Translation by AI · this PC (breakdown.md 5); Any web page; Appearance for this PC (System / Light / Dark; `ui/theme.ts`) | `SettingsView.tsx` |
+| Data | One section at a time from a list (Phone, PC file, Backup folder, Unread lines, Sources): merge a backup file (a safety copy first, `mergeAndApply`), Download a backup, the PC file and the backup folder (6.2), the link with KanjiApp (5.4), the lines the breakdown couldn't read (breakdown.md 7.6) | `DataView.tsx`, `PcFileSection.tsx`, `BackupFolderSection.tsx`, `LinkSection.tsx`, `UnreadLinesSection.tsx`, `src/data/` |
+| Settings | One section at a time from a list, grouped as Shared with KanjiApp and This PC: KanjiApp's review settings (travel with a merge); Speech for this PC (voice picker, online voices marked); Translation by AI · this PC (breakdown.md 5); Any web page; Appearance for this PC (System / Light / Dark; `ui/theme.ts`) | `SettingsView.tsx` |
 | Ctrl+K | Sections, Tama's journey, grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown. And the actions (7.5): start each round, open Local video and the Text reader, set the theme, show the keys | `CommandPalette.tsx`, `actions.ts`, `nav.ts` |
 | Hover | A kanji's preview wherever the mouse rests on one | `KanjiHover.tsx` |
 
@@ -523,7 +523,7 @@ Wi-Fi instead, 5.4).
 
 Study → Stats (`reader/src/study/StatsView.tsx`, `StatsLearning.tsx`, `reader/src/stats/`). On top, three answers
 (`StatsAnswers.tsx`, `stats/answers.ts`): how much of what I watch I know (with the ten words met most that aren't
-known), is it sticking, am I keeping up (pc-redesign.md 5, P7). Below, the graphs:
+known), is it sticking, am I keeping up (pc-redesign.md 5, P7). Below, the graphs; each has its numbers in words too, and what hasn't been measured yet says so:
 
 - **Activity**: known words over time (a daily snapshot kept on the PC), lines saved and reviews per week, minutes
   watched, comprehension per show.
@@ -1086,8 +1086,8 @@ Microsoft Japanese voices installed on Windows. The `speech` settings stay per d
 
 ## 7. UI
 
-The design and its reasons are in `docs/pc-redesign.md` (the brief, the scales, what each page is for). This section is
-the short form.
+The rules are in `docs/ui-standard-pc.md`; the brief and what each page is for in `docs/pc-redesign.md`; the desktop
+redesign that set today's frame, sizes and layouts in `docs/pc-next/README.md`. This section is the short form.
 
 ### 7.1 Principles
 
@@ -1096,7 +1096,8 @@ Nothing is copied from KanjiApp's phone screens because it exists there.
 
 - **A page answers one question, and the answer comes first** (pc-redesign.md 4).
 - **Structure from columns, headings and alignment.** A box is for a real object (a flashcard, a popup, a result).
-- **One frame.** Every page starts at the same edge; tables take the full width, reading pages a line length.
+- **One frame**, centred in the window, with sizes that grow with it (1700 and 2200 px). Every page starts at the same edge;
+  the source and its explanation stay in view together.
 - **Few keys** (7.5): what is done hundreds of times has a key; the rest is a click or Ctrl+K, which runs actions as well
   as searching.
 - **Hover, several panes, density where it helps**: previews of words and kanji wherever they appear; a list and its
@@ -1121,13 +1122,16 @@ What stays the same as KanjiApp is what the learner's data *means*:
   (`reader/scripts/theme-css.mjs`) writes them (light and dark) as CSS variables to `src/ui/theme.css`, and the dark
   palette plus `OVERLAY_COLORS` to `src/ui/overlay-theme.css` (both generated and gitignored, imported first). No hex
   literals in the reader's CSS. Small coloured text uses the `*Text` shades.
-- **Scales** (pc-redesign.md 3): type 12, 13, 15, 18, 22, 28 px (`--text-display` 40), `--ja-scale` 1.2 on Japanese beside
-  English, spacing 4, 8, 12, 16, 24, 40 px, `--reading-width` about 1,000 px, in `src/ui/tokens.css`; the overlay's scale,
+- **The reader's own colours**: cool night neutrals and the desktop roles (rail, hovered row, filled button) are in
+  `theme-css.mjs`, for Study, the text reader and the local player's page; the overlay keeps the shared dark palette.
+- **Scales** (ui-standard-pc.md 3 and 5): type 12, 13, 15, 18, 22, 28 px on a laptop, stepping up at 1700 and 2200 px wide
+  with the spacing, the rail and the controls (1rem = the body size), `--ja-scale` 1.2 on Japanese beside English, in
+  `src/ui/tokens.css`; the overlay's scale,
   measured from the line, in `src/ui/overlay-scale.css`. `ui/__tests__/cssScale.test.ts` fails on a literal outside them.
 - **One `.button`** (`src/ui/base.css`, variants set `--button-color`) on every page and in the word popups; the video
   controls stay their own.
-- **Fonts** (Hiragino isn't installed on Windows): headwords `"Yu Mincho", "Noto Serif JP", serif`; UI `"Yu Gothic UI",
-  "Meiryo", sans-serif`; Latin `system-ui`.
+- **Fonts** (Hiragino isn't installed on Windows): headwords `"Yu Mincho", "Noto Serif JP", serif`; UI `"Segoe UI",
+  "Yu Gothic UI", "Meiryo"`, so Japanese characters fall to Yu Gothic UI; a Japanese block takes Yu Gothic UI whole.
 - **Over video** the overlay is dark (light text on a translucent `#14120F` band) on any page. Study and the text reader
   follow the PC's theme (System / Light / Dark).
 
@@ -1186,7 +1190,8 @@ The panel beside the video (transcript, 30% of the window at first):
 └───────────┴──────────────────────────────────────────┴─────────────────────────────┘
 ```
 
-- A grouped rail (pc-redesign.md 3), the main pane, and a detail pane beside it (never over it).
+- A grouped rail with Search at its top (`RAIL`, `study/sections.ts`), the main pane, and a detail pane beside it (never over
+  it; at 1250 px and below the detail takes the page, with a way back).
 - Sessions (flashcards, writing, drills, a list's words) take the full window: the rail is hidden while a round runs
   and on its summary. The writing canvas gets most of the screen, with the prompt beside it.
 - Dialogs only for real choices (Save to…, Merge a file); everything else happens in place.

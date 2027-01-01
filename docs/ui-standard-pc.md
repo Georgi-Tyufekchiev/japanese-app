@@ -6,12 +6,12 @@ Netflix and Apple Music, the local player, the any-page card and the Study pages
 **Precedence**, highest first:
 
 1. docs/rules.md 18
-2. The brief, the scales and the page questions in pc-redesign.md 1, 2, 3 and 4
-3. This doc
+2. This doc, which holds the current frame, scales and colours (the desktop redesign, [pc-next/README.md](pc-next/README.md))
+3. The brief and the page questions in pc-redesign.md 1, 2 and 4
 4. The skills
 
-This doc adds the craft rules those don't spell out, and the places where the code doesn't follow them yet
-(section 14). It doesn't repeat the brief or the scales: read those first. The phone has its own standard:
+The scales and the left-edge frame in pc-redesign.md 3 are history: sections 3 to 5 here replaced them. The places where the
+code doesn't follow this doc yet are in section 14. The phone has its own standard:
 [ui-standard-phone.md](ui-standard-phone.md).
 
 It draws on three review skills, `make-interfaces-feel-better`, `ui-ux-pro-max` and `unslop`, applied to this app.
@@ -51,26 +51,28 @@ From the brief:
 - **Reviews**: use the skills' review formats with this doc as the direction.
 - **Parts of the skills that don't apply here**:
   - `unslop`'s landing heroes, generated scenes and story video don't apply.
-  - Its "app shell" proportions are already set: a 176 rail and `.view` from the left edge.
+  - Its "app shell" proportions are already set: the rail and the centred frame of section 3.
   - `ui-ux-pro-max`'s icon library default (Phosphor) and its mobile-only rules (safe areas, haptics, Dynamic Type) don't apply.
   - `make-interfaces-feel-better`'s 40 px hit areas and `scale(0.96)` do apply. Shadows for elevation apply only to floating objects (section 4).
 
 ## 3. Spacing and layout
 
 - **Scale**: spacing, padding, margin, gap and radius come from `reader/src/ui/tokens.css`:
-  - `--space-xs/sm/ms/md/lg/xl` = 4/8/12/16/24/40
+  - `--space-xs/sm/ms/md/lg/xl` = 4/8/12/16/24/40, a little more from 1700 and 2200 px wide
   - `--radius-sm/md/lg/pill`
   - over video, the `--ov-*` formulas in `overlay-scale.css`
 
   `cssScale.test.ts` fails on a px literal in those properties, and its allowlist stays empty.
-- **Widths and heights** aren't guarded. A page's fixed widths are named custom properties at the top of its CSS, as `mined.css` does (sources 232, lines 340–540). Never a bare px buried in a rule.
+- **One size for the window**: `tokens.css` steps the type, spacing, rail and control sizes at 1700 and 2200 px wide, once for every page. `1rem` is the body size (15 / 16 / 19 px), so a width in `rem` grows with the type. Never scale a page on its own. A round keeps its own scale, from the window's height (`review/session.css`).
+- **Widths and heights** aren't guarded. A page's fixed widths are named custom properties in `rem` at the top of its CSS. Never a bare px buried in a rule.
   - Reading text uses `--reading-width`.
   - Tables are full width.
 - **The frame**:
-  - Every page is a `.view`, starting at the same left edge, never centred. Its header is `.view-header` with one `h1` (28) and an optional muted line.
-  - Reading pages add `.reading`.
+  - `.main` (`study/shell.css`) centres one frame, at most `--frame-max` wide, for every page, so each starts at the same left edge and title baseline. Text inside is never centred.
+  - The header is `PageHeader` (`ui/PageHeader.tsx`): one `h1` (`--text-title`), a fact or an option opposite it, a second row for tabs.
+  - Two shapes: `.split` (content and its side column, about 2 : 1) and `.index-detail` (an index and what is chosen in it, about 1 : 3). A hairline parts the columns. Tracks are `minmax(0, …)`; nothing scrolls the page sideways.
   - Sessions take the full window with no rail.
-- **Breakpoints**: reuse the ones the shell and the page already use (1250 for stacking Today's columns, 1700 and 2200 for the wide layouts). A new breakpoint needs a reason in a comment.
+- **Breakpoints**: reuse 1250 (columns stack, or the detail takes the page with a Back), 1700 and 2200 (the sizes step up). A new breakpoint needs a reason in a comment.
 - **Grouping**: space inside a group is smaller than between groups. A section title sits 8 above its rows and 24 or more below the section before.
 - **Same thing, same size**:
   - All rows in a list share one height and one gap.
@@ -91,12 +93,12 @@ From the brief:
 ## 4. Colour and surfaces
 
 - **Source**: colours come only from the generated variables (`constants/colors.ts` → `npm run theme` → `theme.css` / `overlay-theme.css`). No hex or `rgb()` literals in `.css` or `.tsx`. The overlay and Study are clean today, so keep them that way.
-- **Changes**: a new colour role goes into `constants/colors.ts` and is generated, so the phone and the PC stay one palette.
+- **Changes**: a new colour that means something goes into `constants/colors.ts` and is generated, so the phone and the PC stay one palette. The reader's own night neutrals and desktop roles (`--rail`, `--surface-hover`, `--border-strong`, `--accent`) are in `scripts/theme-css.mjs`, for our own pages only, never for the overlay. Light keeps the warm paper.
 - **Meanings** (pc-reader.md 7.1):
   - **Word states**: new indigo, learning amber, known sage.
   - **Vermilion**: a miss, never a word state.
   - **Main ink**: primary ink for content, `--text-secondary` for side notes.
-  - **Accent**: one colour for the page's action.
+  - **Accent**: `--accent` for the page's one filled button.
   - **Small text**: small coloured text uses a `*-text` shade.
 - **Surfaces**: `--background` → `--surface` → the soft tints, with 1 px `--border` hairlines for structure.
   - A box (surface plus border or shadow) is for a real object: a flashcard, a popup, a result, a dialog.
@@ -106,7 +108,7 @@ From the brief:
   - Use one of two values:
     - `0 8px 28px` black at 45% for popups and menus
     - `0 16px 48px` for the palette and dialogs
-  - Only the first has a token, `--shadow-popup` (section 14).
+  - Their tokens are `--shadow-popup` (`base.css`) and `--shadow-dialog` (`tokens.css`).
   - Nothing else gets a shadow, a glow or a gradient. The one exception is Netflix's see-through drawer, which fades with `--shade` → `--shade-clear`.
 - **Over video**:
   - The line is light ink on the translucent `--scrim` band.
@@ -115,17 +117,17 @@ From the brief:
 
 ## 5. Type
 
-- **Sizes**: `--text-*` only (12, 13, 15 body, 18, 22, 28), `--text-display` 40 for the Words headword, and `--ja-scale` 1.2 for Japanese beside English. Over video, `--ov-head/body/small`, never less than `--ov-floor`.
+- **Sizes**: `--text-*` only (12, 13, 15 body, 18, 22, 28 on a laptop; 13, 16, 19, 23, 28, 36 at 2560), `--text-title` for the page's `h1`, `--text-sentence` for the Japanese sentence under study, `--text-display` for the Words headword, and `--ja-scale` 1.2 for Japanese beside English. Over video, `--ov-head/body/small`, never less than `--ov-floor`.
 - **Families**:
   - `--font-kanji` for headwords and the rail glyphs
-  - `--font-ui` for Japanese text
-  - `--font-latin` for English
+  - `--font-ui` for the interface: Segoe UI, with Yu Gothic UI for Japanese characters
+  - `--font-ja` for a Japanese block (`lang="ja"` on the `p`, `li`, `div` or `textarea`)
 - **Weights**: two weights, 400 and 600. Hierarchy comes from size and colour first. No 700 or 300 in new CSS.
 - **Line height**: 1.5 for body (the default) and 1.2 for headings and large numbers. Japanese reading text with furigana uses its page's own value (the text reader, the breakdown). Any other value needs a comment.
 - **Wrapping**: `text-wrap: balance` on headings, `pretty` on paragraphs. The shell sets both for `.view h1` and `.view p`, so new heading styles inherit or repeat them. Long tokens (URLs, file names) get `overflow-wrap: anywhere`.
 - **Numbers**: times, counts, stats and anything that changes use `font-variant-numeric: tabular-nums`, in one format per page.
 - **Smoothing**: `-webkit-font-smoothing: antialiased` on the root of every document and shadow root.
-- **Case**: sentence case. Uppercase only for tiny status tags. No negative tracking on small text, and no italic for emphasis.
+- **Case**: sentence case, section titles too (`.section-title`). Uppercase only for `.eyebrow`, the small label over a group of places, and tiny status tags. No negative tracking on small text, and no italic for emphasis.
 
 ## 6. Icons and glyphs
 
@@ -177,6 +179,7 @@ From the brief:
 
 ## 8. Controls
 
+- **Fields**: inputs, selects, checkboxes and sliders on our own pages get their look from `reader/src/ui/controls.css`. A page sets their width, never their border, padding or height. `.pill` is a filter that is on or off, `.segmented` a choice of a few, `TextTabs` the parts of a page.
 - **Buttons**: there is one `.button` (`reader/src/ui/base.css`).
   - **Colour variants** set `--button-color`: `.indigo`, `.sage`, `.amber`.
   - **Weight variants**: `.outline` (and `.outline.on` when switched on), `.quiet`, `.small`.
@@ -244,7 +247,7 @@ From the brief:
 
 - **The moments**:
   - **The line on the video**: the word-state underlines.
-  - **The breakdown's sentence**: `--sentence-size`, display × `--ja-scale`.
+  - **The breakdown's sentence**: `--text-sentence`.
   - **The Words headword**: `--text-display`.
   - **The journey's painted map**: painted plates and sprites, never watercolour faked in SVG.
 - **Around them**: a page has at most one moment. The chrome around it stays quiet: no extra colour, boxes or motion competing with it.
@@ -271,36 +274,25 @@ From the brief:
 Fix these when you are already in the file (section 2), then delete the line.
 
 - **Missing tokens** in `tokens.css`:
-  - shadows: `--shadow-popup` (`0 8px 28px`, in `base.css` so the overlay's shadow roots get it) now exists; the palette's larger shadow (`0 16px 48px`) still has no token
   - durations and easing
   - line heights
   - weights
   - `z-index` levels
-- **Hex literals**:
-  - `reader/src/daily/daily.css`: 10 literals, its own `--plum`, about 26 `rem` font sizes outside the scale.
-  - `reader/src/study/journey/journey.css`: 26 literals. The journey's TSX art holds about 35 more, plus 7 `rgb()` in `JourneyView.tsx`. Art colours belong in one named palette, not spread through the rules.
-- **Weights**: `font-weight: 700` (25 rules), plus 300 (1).
-- **Uppercase**: 10 `text-transform: uppercase` rules. One of them is `.section-title` in `tokens.css`, used about 89 times, and it conflicts with sentence case.
-  - **Ask the learner before changing it**: it changes every page's section labels.
-  - The others are in `lists.css`, `mined.css`, `today.css`, `breakdown.css`, `palette.css`, `overlay/grammar.css`, `player.css` and `panel.css`.
-- **Colour emoji**:
-  - 🔇 🔊 🗗 ⛶ in `reader/src/player/PlayerPage.tsx`
-  - 🔈 🔇 in `JourneyHome.tsx`
-
-  They become SVG icons.
+- **Hex literals**: 30 in `reader/src/study/journey/journey.css` and 14 in the journey's TSX art. Art colours belong in one named palette, not spread through the rules. (`daily.css` keeps `--plum`, the fourth Nakama colour, as a named one.)
+- **Weights**: `font-weight: 700` (20 rules, mostly the overlay's and the journey's), plus 300 (1, a round's).
+- **Uppercase**: besides `.eyebrow`, rules in `palette.css` (2), `overlay/grammar.css` and YouTube's `panel.css`.
 - **Button classes** outside `.button`: `.panel-close`, `.panel-scope`, `.link`, `.speak` (`.rail-item` is navigation and may stay its own).
 - **Reduced motion**: Study pages with transitions have no `prefers-reduced-motion` rule (only `base.css`'s `.button`, the session, Daily, lyrics, the journey and YouTube's panel do).
 - **Smoothing**: the overlay's shadow roots don't get `-webkit-font-smoothing: antialiased`.
-- **Shadows**: Study uses five different values (`study.css`, `palette.css`, `words.css`), not the two in section 4.
+- **Shadows**: two values of their own in `journey.css`, not the two in section 4.
 - **Sage**: dark `--sage` is #30A46C in `theme.css` but #3DD68C in `overlay-theme.css`. Find out whether that is meant (brighter over video) before relying on either. If it is meant, say so in `constants/colors.ts`.
-- **Inline styles**: a static inline layout style in `TextPage.tsx` (`flex`, `minWidth`). `base.css` also has a selector that matches inline styles (`.chip[style*='var(--jlpt-4)']`). A class should carry it.
-- **Copy**: "Yes!" in the daily games (`NakamaScreen.tsx`, `WadoScreen.tsx`).
+- **Inline styles**: `tokens.css` has selectors that match inline styles (`.chip[style*='var(--jlpt-5)']`). A class should carry it.
 - **Too much text** (section 7, "Say less"): the pass of November 2026 covered every page. Still long: the notices in `player/controller.ts`, the delete title in `ui/SavedLineItem.tsx`, and Apple Music's copies of the panel hints. New text follows section 7.
 
 ## 15. Checklist
 
 - [ ] The page still answers its one question from pc-redesign.md 4, and the answer comes first.
-- [ ] Spacing, sizes and radii from the tokens. Fixed widths are named custom properties. The `.view` frame is kept.
+- [ ] Spacing, sizes and radii from the tokens. Fixed widths are named custom properties in `rem`. The shared frame and header are kept.
 - [ ] Rows, icons and numbers line up. Equal things have equal sizes.
 - [ ] Colours only from the generated variables. Word states and vermilion keep their meanings. One filled primary.
 - [ ] A box only for a real object. A shadow only on something that floats, and one of the two values.
@@ -312,5 +304,5 @@ Fix these when you are already in the file (section 2), then delete the line.
 - [ ] Keys in `shortcuts.ts`, silent while typing, hinted only where they act.
 - [ ] Named transitions, no layout properties animated, a reduced-motion rule for anything that moves.
 - [ ] Over video: one line, nothing else on the picture, the shared family.
-- [ ] Dark at 2560 × 1440 looks right, and light and 1400 × 900 don't break (the learner checks in Chrome).
+- [ ] Dark at 2560 × 1440 and 1400 × 900 looks right, and light and 1280 × 720 don't break (the learner checks in Chrome).
 - [ ] From PowerShell: `npm run reader:test`, `npm run reader:typecheck`, `npm run reader:lint`, and `npm run build` in `reader/`.

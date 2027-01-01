@@ -1,6 +1,10 @@
 # Onigi Reader's design
 
-How the PC reader looks and why:
+**History since January 2027.** The desktop redesign ([pc-next/README.md](pc-next/README.md)) replaced the scales and the
+left-edge frame (3) and the page layouts (5). The brief (2) and each page's question (4) still hold. What applies now is
+[ui-standard-pc.md](ui-standard-pc.md).
+
+How the PC reader looked and why:
 - **The brief** (2): agreed with the learner on 16 November 2026, after a review of the real app with the learner's
   data (6).
 - **The scales** (3): picked by the learner.

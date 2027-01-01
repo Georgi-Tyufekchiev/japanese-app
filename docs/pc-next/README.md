@@ -1,6 +1,6 @@
 # Onigi Reader desktop redesign
 
-**Ready for Claude to implement.** The current reader is 0.16.2. This is a new pass over the whole PC product. P0–P11 in [the previous brief](../pc-redesign.md) describe the starting point. The layouts and measurements below are proposed targets. The extension is unchanged.
+**Built (D1–D6), January 2027, not released yet.** What was built, where it departs from this plan and what still needs the learner's Chrome is in [As built](#as-built). The rest of this page is the plan as it was written, against reader 0.16.2. P0–P11 in [the previous brief](../pc-redesign.md) describe the starting point.
 
 Open [reference.html](reference.html) from the checkout to see the nine screens. Use the sidebar or keys 1–9 in sidebar order. It runs offline with fictional study data. Only page navigation is live. The figures, vocabulary, Japanese, translations, progress, controls and smaller subsets of options illustrate layout. Do not copy any of them into the data or product. The footer and numeric shortcuts belong only to the sample.
 
@@ -121,3 +121,20 @@ npm --prefix reader run build
 ```
 
 Update selectors in `reader/scripts/e2e.mjs` and `look-tour.mjs` if a changed label or layout requires it. Preserve what each check proves. Do not substitute a static mockup pass for the actual extension. Record what passed, what was only inspected and what still needs the owner's Chrome. Reconcile `docs/ui-standard-pc.md`, `docs/pc-reader.md` section 7 and `docs/work-plan.md` as slices land. Keep versioning and publication separate from the design work.
+
+## As built
+
+**Departures**, each because the real page read better that way:
+
+- **Sizes** step at 1700 and 2200 px wide for every page at once (`ui/tokens.css`), with `1rem` as the body size, instead of a second set of desktop tokens. Rounds keep their own scale, from the window's height.
+- **Section titles** are in sentence case, as in the sample. Only the small group labels (`.eyebrow`) keep capitals.
+- **Today**: the writing source sits under Writing in the queue. The "New here?" line stands under the hero, and only for a library with nothing in it.
+- **Mined lines**: All lines are grouped under their sources, the newest source first.
+- **Grammar**: the gloss in a pattern's title is its second line in the index. Notes stay in view rather than behind a disclosure.
+- **Settings and Data** show one section at a time. The others stay mounted, so nothing half typed is lost.
+- **Daily**: how to play is behind the `?`.
+- **Overlays** on sites were left as they are.
+
+**Checked** in a container's headless Chrome with made-up study data: every page at 2560 × 1440, 1920 × 1080, 1400 × 900 and 1280 × 720 dark and at 1400 light, every page with an empty library and at the width 125% zoom leaves, and no page scrolled sideways. Ctrl+K and Esc on every page, the return from a linked grammar point, typing without firing a key, and entering and leaving a round. The unit tests, type-check and lint.
+
+**Not checked, for the learner's Chrome** (`testing-checklist.md`, Onigi Reader): real data, Windows' fonts and voices, `npm run e2e`, the pen, an IME, real video and song sites, audio clips, the AI, the backup folder's prompts and the phone link.

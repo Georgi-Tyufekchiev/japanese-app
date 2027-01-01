@@ -509,6 +509,21 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       (pc-reader.md 6.2). Close Chrome and reopen it, open Study: Today shows "Allow the backup folder" (unless you chose
       "Allow on every visit"); one click writes the day's copy. This needs a real Chrome: the e2e can't answer its prompt.
 
+**The desktop redesign** (`pc-next/README.md`; built and looked at with made-up data only)
+- [ ] With your own data, on your monitor: Today, Practice, Breakdown, Mined lines, Words, Kanji, Grammar and Lists read well, and
+      nothing scrolls sideways. Then the same at 125% zoom.
+- [ ] Japanese looks right with Windows' own fonts (Yu Mincho for big kanji, Yu Gothic UI for sentences), furigana clear of the line
+      above.
+- [ ] `npm run e2e` passes (its checks follow the new labels; it was not run while building).
+- [ ] The pen still lands where it touches on the writing canvas, and a round's rating buttons stay put from card to card.
+- [ ] Typing with the Japanese IME in Breakdown, Words, Grammar's search and the daily games: Enter that ends a conversion does
+      nothing else.
+- [ ] Words: drag rows over More lists; it opens, and dropping on a list adds them.
+- [ ] Mined lines → a line from a video: its clip, the jump back to the video and deleting the last line of a source.
+- [ ] Journey: wheel zoom and dragging the map, and a postcard at full width.
+- [ ] Data → Backup folder: choosing, "Allow the backup folder", and a failed copy each show in the new layout.
+- [ ] Over a video, a song and any page nothing changed.
+
 **Prepare song** (needs Ollama with the chosen model, and the AI on in Study → Settings)
 - [ ] A song with LRCLIB lyrics and no English: ✦ Prepare song (under the Timing row) says how many lines; nothing loads before
       Start. With "Found before song numbers were kept", press Look it up again.
