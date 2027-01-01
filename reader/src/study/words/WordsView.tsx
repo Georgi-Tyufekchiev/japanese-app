@@ -16,6 +16,7 @@ import { LOOKUP_MIN, readLookups, type Lookups } from '../../overlay/lookups';
 import { loadLookedUpWords, loadNextWords } from './nextWords';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
 import { WordPane } from './WordPane';
+import { PageHeader } from '../../ui/PageHeader';
 
 /** Words met are few enough to load at once; the dictionary is paged. */
 const MET_LIMIT = 5000;
@@ -252,9 +253,7 @@ export function WordsView() {
   return (
     <div className={`words${open !== null ? ' with-pane' : ''}`}>
       <div className="words-main">
-        <header className="view-header">
-          <h1>Words</h1>
-        </header>
+        <PageHeader title="Words" />
         <div className="words-toolbar">
           <input
             ref={search}

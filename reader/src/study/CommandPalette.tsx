@@ -153,6 +153,11 @@ const groupOf = (result: Result): string => (result.kind === 'action' ? 'Actions
 /** Whether a round (flashcards, writing, a drill) is running: Today and Practice are not there to start another. */
 const roundRunning = () => document.documentElement.dataset.session !== undefined;
 
+const OPEN_SEARCH = 'onigi:search';
+
+/** The rail's Search button: what Ctrl+K does. The button keeps the focus that Esc gives back. */
+export const openSearch = () => window.dispatchEvent(new Event(OPEN_SEARCH));
+
 /**
  * Ctrl+K from anywhere in Study (docs/pc-reader.md 4.9, 7.5): one search over the sections, grammar, kanji, words and
  * lists (the same search as KanjiApp) and the actions it can run (start a round, open Local video or the Text reader,
@@ -170,19 +175,26 @@ export function CommandPalette() {
   const theme = useTheme((s) => s.choice);
 
   useEffect(() => {
+    const flip = () => {
+      setShown((was) => {
+        if (!was) before.current = document.activeElement;
+        return !was;
+      });
+      setText('');
+      setActive(0);
+    };
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        setShown((was) => {
-          if (!was) before.current = document.activeElement;
-          return !was;
-        });
-        setText('');
-        setActive(0);
+        flip();
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener(OPEN_SEARCH, flip);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener(OPEN_SEARCH, flip);
+    };
   }, []);
 
   useEffect(() => {

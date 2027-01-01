@@ -18,6 +18,7 @@ import { StatBlock } from './StatBlock';
 import { StatsAnswers, type Answers } from './StatsAnswers';
 import { CalibrationSection, CoverageSection, ProfileSection, TimeSection } from './StatsLearning';
 import { useLoad } from './useLoad';
+import { PageHeader } from '../ui/PageHeader';
 
 const SERIES_DAYS = 90;
 const WEEKS = 12;
@@ -97,9 +98,7 @@ export function StatsView() {
   const since = points.length > 1 ? points[0].day : null;
   return (
     <div className="view stats">
-      <header className="view-header">
-        <h1>Stats</h1>
-      </header>
+      <PageHeader title="Stats" />
 
       <StatsAnswers answers={answers} insights={insights} />
 

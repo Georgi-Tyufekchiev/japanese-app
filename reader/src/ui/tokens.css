@@ -3,9 +3,11 @@
  * that carry meaning come from KanjiApp (theme.css, generated from constants/colors.ts); only layout is ours.
  */
 :root {
-  --font-ui: 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+  /* English first: Japanese characters fall through to Yu Gothic UI. A Japanese block takes --font-ja (below). */
+  --font-ui: 'Segoe UI', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+  --font-ja: 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
   --font-kanji: 'Yu Mincho', 'Noto Serif JP', serif;
-  --font-latin: system-ui, sans-serif;
+  --font-latin: 'Segoe UI', system-ui, sans-serif;
 
   /*
    * The system's scales (docs/pc-redesign.md 3). Every choice of that table is one value here, so R3 changes values
@@ -32,14 +34,22 @@
   --text-lg: 18px;
   --text-xl: 22px;
   --text-2xl: 28px;
+  /* Page titles (h1) and the Japanese sentence under study. */
+  --text-title: 30px;
+  --text-sentence: 32px;
   /* Kanji and headwords shown large: outside the reading scale. */
   --text-display: 40px;
 
   /* Japanese beside English: one step larger than the English (R3, choice B). */
   --ja-scale: 1.2;
 
-  /* Pages (base.css .view): a wide page takes the pane; a reading page takes this line length from the left edge. */
+  /* Pages (base.css .view): a wide page takes the frame; a reading page takes this line length from the left edge. */
   --reading-width: 1000px;
+  /* The frame (shell.css .main): centred in the pane, at most this wide, with these margins. */
+  --frame-max: 100rem;
+  --gutter: clamp(32px, 3.8vw, 80px);
+  --frame-top: 24px;
+  --control-height: 40px;
   /* A puzzle's board (Daily): about this wide before the window scales it up, tiles near square. */
   --board-width: 720px;
 
@@ -48,7 +58,68 @@
   --word-learning: var(--amber);
   --word-known: var(--sage);
 
-  --rail-width: 176px;
+  --rail-width: 216px;
+
+  /* The palette's and the Keys panel's elevation; popups use --shadow-popup (base.css). */
+  --shadow-dialog: 0 16px 48px rgb(0 0 0 / 0.45);
+}
+
+/* The scale grows with the window, once: 1rem is the body size, so rem widths follow. */
+@media (min-width: 1700px) {
+  :root {
+    --space-ms: 12px;
+    --space-md: 16px;
+    --space-lg: 28px;
+    --space-xl: 44px;
+    --text-xs: 12px;
+    --text-sm: 14px;
+    --text-md: 16px;
+    --text-lg: 20px;
+    --text-xl: 24px;
+    --text-2xl: 30px;
+    --text-title: 32px;
+    --text-sentence: 36px;
+    --text-display: 44px;
+    --rail-width: 250px;
+    --reading-width: 1060px;
+    --board-width: 770px;
+    --control-height: 42px;
+    --frame-top: 32px;
+  }
+}
+
+@media (min-width: 2200px) {
+  :root {
+    --space-ms: 14px;
+    --space-md: 20px;
+    --space-lg: 32px;
+    --space-xl: 52px;
+    --text-xs: 13px;
+    --text-sm: 16px;
+    --text-md: 19px;
+    --text-lg: 23px;
+    --text-xl: 28px;
+    --text-2xl: 36px;
+    --text-title: 38px;
+    --text-sentence: 42px;
+    --text-display: 52px;
+    --rail-width: 296px;
+    --reading-width: 1200px;
+    --board-width: 912px;
+    --control-height: 48px;
+    --frame-top: 40px;
+  }
+}
+
+/* A round keeps its own scale (review/session.css grows with the window's height), so nothing grows twice. */
+:root[data-session] {
+  --space-ms: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --text-title: 28px;
+  --text-display: 40px;
+  --control-height: 40px;
 }
 
 *,
@@ -85,15 +156,35 @@ textarea {
   outline-offset: 2px;
 }
 
-/* The small uppercase label over a card or section, as KanjiApp's SECTION_TITLE_STYLE. */
+/* A Japanese block takes the Japanese face (its punctuation too); spans inherit whatever holds them. */
+:where(p, li, div, textarea)[lang='ja'] {
+  font-family: var(--font-ja);
+}
+
+h1 {
+  font-size: var(--text-title);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+b,
+strong,
+th {
+  font-weight: 600;
+}
+
+/* The label over a section. The small uppercase form is .eyebrow (base.css), for group names only. */
 .section-title {
   margin: 0;
-  font-family: var(--font-latin);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: 600;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--text-secondary);
+  color: var(--text);
 }
 
 .card {

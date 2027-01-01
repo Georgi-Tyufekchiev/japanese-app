@@ -726,8 +726,9 @@
 
 /*
  * The open puzzle (F17): its screen sits on no box, and grows with the window. The boards are built in rem and px
- * for a laptop; zoom scales all of it at once (tiles, type, tap targets) so no game is redrawn. 1.25 from a
- * 1,000 px tall window, 1.6 from 1,300 (2560 x 1440). Light and 1400 x 900 keep 1.
+ * for a laptop; zoom scales all of it at once (tiles, type, tap targets) so no game is redrawn. 1rem already grows
+ * with a wide window (tokens.css), so zoom adds only the rest of 1.25 (from a 1,000 px tall window) and of 1.6 (from
+ * 1,300). Light and 1400 x 900 keep 1.
  */
 .daily-stage {
   display: flex;
@@ -742,11 +743,11 @@
 }
 @media (min-width: 1700px) and (min-height: 1000px) {
   .daily-stage {
-    zoom: 1.25;
+    zoom: 1.17;
   }
 }
 @media (min-width: 2200px) and (min-height: 1300px) {
   .daily-stage {
-    zoom: 1.6;
+    zoom: 1.26;
   }
 }

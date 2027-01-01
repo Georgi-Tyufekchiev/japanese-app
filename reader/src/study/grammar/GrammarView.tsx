@@ -19,6 +19,8 @@ import { NumbersTables } from './NumbersTables';
 import { Particles } from './Particles';
 import { Questions } from './Questions';
 import { VerbForms } from './VerbForms';
+import { PageHeader } from '../../ui/PageHeader';
+import { TextTabs } from '../../ui/TextTabs';
 
 type Tab = 'patterns' | 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'verbs' | 'kosoado' | 'numbers';
 
@@ -53,16 +55,9 @@ export function GrammarView() {
 
   return (
     <div className="view grammar">
-      <header className="view-header grammar-header">
-        <h1>Grammar</h1>
-        <div className="segmented" role="tablist" aria-label="Grammar pages">
-          {TABS.map((t) => (
-            <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : undefined} onClick={() => setTab(t.id)}>
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </header>
+      <PageHeader title="Grammar">
+        <TextTabs tabs={TABS} value={tab} onChange={setTab} label="Grammar pages" />
+      </PageHeader>
       {tab === 'patterns' && <Patterns selected={selected} onSelect={setSelected} />}
       {tab === 'particles' && <Particles />}
       {tab === 'questions' && <Questions />}

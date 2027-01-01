@@ -5,85 +5,114 @@
  */
 .shell {
   display: grid;
-  grid-template-columns: var(--rail-width) 1fr;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100%;
 }
 
 .rail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-lg) var(--space-sm);
+  gap: var(--space-ms);
+  min-width: 0;
+  padding: var(--space-md) var(--space-sm) var(--space-sm);
   overflow-y: auto;
+  scrollbar-width: thin;
   border-right: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--rail);
+}
+
+.rail > * {
+  flex: none;
 }
 
 .brand {
-  margin: 0 var(--space-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0 var(--space-sm);
   font-family: var(--font-latin);
-  font-weight: 700;
-  letter-spacing: 0.3px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
-/* Ctrl+K */
-.rail-hint {
-  margin: calc(-1 * var(--space-ms)) var(--space-sm) 0;
-  font-size: var(--text-xs);
+.brand svg {
+  width: 2rem;
+  flex: none;
+}
+
+/* The way into Ctrl+K, drawn as a field. */
+.rail-search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: var(--control-height);
+  padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-ms);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.rail-search:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.rail-search:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rail-search kbd {
+  white-space: nowrap;
 }
 
 /* The rail's groups, by what the learner does (sections.ts RAIL): a gap between groups, a quiet heading over some. */
 .rail-group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: 0;
 }
 
-.rail-heading {
-  margin: 0 var(--space-sm);
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-  letter-spacing: 0.4px;
+.rail-group > .eyebrow {
+  padding: 0 var(--space-sm) var(--space-xs);
 }
 
-/* Low and quiet: smaller, grey, at the foot. */
+/* At the foot, under a hairline. */
 .rail-group.quiet {
   margin-top: auto;
-}
-
-.rail-group.quiet .rail-item {
-  padding-top: var(--space-xs);
-  padding-bottom: var(--space-xs);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-}
-
-.rail-group.quiet .rail-item:hover {
-  color: var(--text);
-}
-
-.rail-group.quiet .rail-item.active {
-  color: var(--indigo-text);
-}
-
-.rail-group.quiet .rail-glyph {
-  font-size: var(--text-md);
+  padding-top: var(--space-ms);
+  border-top: 1px solid var(--border);
 }
 
 .rail-item {
   display: flex;
   align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm);
+  gap: var(--space-ms);
+  min-height: 2.5rem;
+  padding: 0 var(--space-sm);
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: transparent;
+  color: var(--text-soft);
   text-align: left;
   cursor: pointer;
+  transition-property: background-color, color;
+  transition-duration: 120ms;
 }
 
 .rail-item:hover {
-  background: var(--background);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.rail-item:focus-visible {
+  outline-offset: -2px;
 }
 
 .rail-item.active {
@@ -93,45 +122,73 @@
 }
 
 .rail-glyph {
-  width: 1.5em;
+  flex: none;
+  width: 1.5rem;
   font-family: var(--font-kanji);
   font-size: var(--text-lg);
+  font-weight: 400;
   text-align: center;
 }
 
-/* The rail's foot: the theme switch, out of the way under the sections. */
+/* Opens a tab of its own. */
+.rail-external {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-left: calc(-1 * var(--space-xs));
+  color: var(--text-secondary);
+}
+
 .rail-foot {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-sm);
-  padding: var(--space-sm);
+  padding: var(--space-sm) var(--space-xs) 0;
+  border-top: 1px solid var(--border);
 }
 
 .rail-foot .segmented button {
-  padding: var(--space-xs) var(--space-sm);
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 var(--space-sm);
   font-size: var(--text-sm);
 }
 
 .rail-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 32px;
   font-size: var(--text-sm);
   text-decoration: none;
 }
 
-/* The pane: every page's left edge is this padding (the frame, ui/base.css). */
+/* A short window: closer rows first, then the rail scrolls by itself. */
+@media (max-height: 820px) {
+  .rail {
+    gap: var(--space-sm);
+    padding-top: var(--space-sm);
+  }
+
+  .rail-item {
+    min-height: 2.2rem;
+  }
+
+  .rail-group.quiet {
+    padding-top: var(--space-sm);
+  }
+}
+
+/*
+ * The pane scrolls; the frame in it is centred and at most --frame-max wide. The side padding does the centring, so
+ * every page, whatever its root, starts at the same left edge and title baseline.
+ */
 .main {
+  min-width: 0;
   overflow-y: auto;
-  padding: var(--space-lg) var(--space-lg) var(--space-xl);
-}
-
-.view-header h1 {
-  margin: 0;
-  text-wrap: balance;
-  font-size: var(--text-2xl);
-}
-
-.view-header p {
-  margin: 0;
+  padding: var(--frame-top) max(var(--gutter), calc((100% - var(--frame-max)) / 2 + var(--gutter))) var(--space-xl);
 }
 
 /* Body text breaks without a lonely last word. */
@@ -141,11 +198,15 @@
   text-wrap: pretty;
 }
 
-/* A round (flashcards, writing, drills) takes the whole window: no rail while it runs (RoundHost sets data-session). */
+/* A round (flashcards, writing, drills) takes the whole window: no rail, no frame (RoundHost sets data-session). */
 :root[data-session] .shell {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 :root[data-session] .rail {
   display: none;
+}
+
+:root[data-session] .main {
+  padding: var(--space-lg) var(--space-lg) var(--space-xl);
 }

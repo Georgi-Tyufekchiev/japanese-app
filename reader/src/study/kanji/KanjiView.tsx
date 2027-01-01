@@ -7,6 +7,7 @@ import { useDataStore } from '../dataStore';
 import { useNavTarget } from '../nav';
 import { WordPane } from '../words/WordPane';
 import { KanjiPane, KanjiTiles } from './KanjiPane';
+import { PageHeader } from '../../ui/PageHeader';
 
 /** Kanji drawn at once; every Joyo + Jinmeiyo kanji is ~2,800. */
 const PAGE = 500;
@@ -87,9 +88,7 @@ export function KanjiView() {
   return (
     <div className={`words${open ? ' with-pane' : ''}`}>
       <div className="words-main">
-        <header className="view-header">
-          <h1>Kanji</h1>
-        </header>
+        <PageHeader title="Kanji" />
         <div className="words-toolbar">
           <input
             ref={search}

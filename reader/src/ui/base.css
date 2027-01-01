@@ -15,10 +15,154 @@
 }
 
 /*
- * The page frame (docs/pc-redesign.md 4): every page of Study starts at the same edge, the pane's left padding. A wide
- * page (a table, a board) takes the whole pane; a reading page (.reading) takes --reading-width from the same edge, so
- * a line of text is never longer than it reads. Nothing is centred and nothing stops at a window's width.
+ * The page frame: every page of Study starts at the same edge, the frame's left (shell.css centres the frame in the
+ * pane). A wide page takes the frame; a reading page (.reading) takes --reading-width from the same edge.
  */
+/* The pieces a page is laid out with (docs/ui-standard-pc.md 3). */
+.view-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-lg);
+}
+
+.view-header > h1 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.view-header > p {
+  min-width: 0;
+  margin: 0;
+}
+
+.view-header-more {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+/* A round's summary: what kind of round above its result, both on the left. */
+.summary > .view-header {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.toolbar > * {
+  min-height: var(--control-height);
+}
+
+/* Content and its side column, about 2 : 1. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-xl);
+  align-items: start;
+}
+
+.split > .side {
+  min-width: 0;
+  padding-left: var(--space-lg);
+  border-left: 1px solid var(--border);
+}
+
+/* An index and what is chosen in it, about 1 : 3. */
+.index-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+@media (max-width: 1250px) {
+  .split,
+  .index-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split > .side {
+    padding: var(--space-lg) 0 0;
+    border-top: 1px solid var(--border);
+    border-left: none;
+  }
+}
+
+.row-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row-list > * {
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Nothing yet: one line and at most one action. */
+:where(div, p).empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+/* The small uppercase label over a group's name. */
+.eyebrow {
+  margin: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-latin);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* A row of text tabs (ui/TextTabs.tsx): it scrolls sideways when narrow. */
+.text-tabs {
+  display: flex;
+  gap: var(--space-lg);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+
+.text-tabs > button {
+  flex: none;
+  min-height: var(--control-height);
+  padding: var(--space-sm) 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.text-tabs > button:hover {
+  color: var(--text);
+}
+
+.text-tabs > button:focus-visible {
+  outline-offset: -2px;
+}
+
+.text-tabs > button[aria-selected='true'] {
+  border-bottom-color: var(--accent, var(--indigo));
+  color: var(--indigo-text);
+  font-weight: 600;
+}
+
 .view {
   display: flex;
   flex-direction: column;

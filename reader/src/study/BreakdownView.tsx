@@ -14,6 +14,7 @@ import { TRY_SENTENCES } from './breakdownExamples';
 import { navigate, useNavTarget } from './nav';
 import { PieceDetail } from './PieceDetail';
 import { ReadsAs } from './ReadsAs';
+import { PageHeader } from '../ui/PageHeader';
 
 /** One line of Japanese at a time, as a subtitle line is (docs/pc-reader.md 10.2: a line at most 500 characters). */
 const MAX_LINE = 500;
@@ -107,9 +108,7 @@ export function BreakdownView() {
 
   return (
     <div className="view breakdown">
-      <header className="view-header">
-        <h1>Breakdown</h1>
-      </header>
+      <PageHeader title="Breakdown" />
       <div className="breakdown-bar">
         <textarea
           className="breakdown-input"

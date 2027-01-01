@@ -54,7 +54,7 @@ export interface RailGroup {
   id: string;
   /** A heading over the group; none for a group that speaks for itself. */
   label?: string;
-  /** Low and quiet: smaller, grey, at the foot of the rail. */
+  /** At the foot of the rail, under a hairline. */
   quiet?: boolean;
   items: readonly RailItem[];
 }
@@ -85,9 +85,9 @@ export const RAIL: readonly RailGroup[] = [
         href: '/text.html',
         title: 'Paste Japanese text or open a .txt file: underlined by what you know, with the share you know',
       },
+      item('mined'),
     ],
   },
-  { id: 'mined', items: [item('mined')] },
   { id: 'library', label: 'Library', items: [item('words'), item('kanji'), item('grammar'), item('lists')] },
   { id: 'quiet', quiet: true, items: [item('stats'), item('journey'), item('daily'), item('data'), item('settings')] },
 ];

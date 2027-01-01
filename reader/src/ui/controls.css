@@ -1,0 +1,170 @@
+/*
+ * Buttons and fields on the reader's own pages (Study, the text reader, the local player). Never loaded in the
+ * overlay's shadow roots, which keep base.css's button as it is over a video.
+ */
+
+.button {
+  --button-color: var(--accent);
+  justify-content: center;
+  min-height: var(--control-height);
+}
+
+.button.small {
+  min-height: 0;
+}
+
+.button.indigo {
+  --button-color: var(--accent);
+}
+
+/* Dark ink on the pale accent; sage and amber keep base.css's ink on their own colour. */
+.button:not(.outline, .quiet, .sage, .amber) {
+  color: var(--on-accent-fill);
+}
+
+/* The second action is a field-like surface with a line, not another blue outline. */
+.button.outline {
+  --button-soft: var(--surface-hover);
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--indigo-text);
+}
+
+.button.outline.sage {
+  color: var(--sage-text);
+}
+
+.button.outline.amber {
+  color: var(--amber-text);
+}
+
+.button.outline.on {
+  border-color: var(--accent);
+  background: var(--indigo-soft);
+}
+
+.button.outline.sage.on {
+  border-color: var(--sage);
+  background: var(--sage-soft);
+}
+
+.button.outline.amber.on {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+
+/* tokens.css does the same for button, input and textarea. */
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* A closed "?" popover hangs leftwards, so one near the right edge never widens the page (ui/InfoButton.tsx). */
+.info-popover:not([data-rightwards]) {
+  right: 0;
+  left: auto;
+}
+
+/* One look for fields. :where keeps it under any page's own rule. */
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), select, textarea) {
+  min-height: var(--control-height);
+  padding: var(--space-xs) var(--space-ms);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), select, textarea):focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 0;
+}
+
+:where(input, select, textarea):disabled {
+  opacity: 0.5;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-secondary);
+}
+
+:where(input[type='checkbox'], input[type='radio'], input[type='range']) {
+  accent-color: var(--accent);
+}
+
+/* The chevron, drawn in the text's colour. Specific enough that a page's `background` shorthand can't wipe it. */
+select:not([multiple], [size]) {
+  appearance: none;
+  padding-right: 2.2em;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right 1.05em center,
+    right 0.75em center;
+  background-size: 0.3em 0.3em;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+
+option,
+optgroup {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.segmented button {
+  min-height: calc(var(--control-height) - 2px);
+  padding: var(--space-xs) var(--space-md);
+  border: none;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.segmented button:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.segmented button:focus-visible {
+  /* Inside the control: the frame clips an outside ring to a thin line. */
+  outline-offset: -2px;
+}
+
+.segmented button.on {
+  background: var(--indigo-soft);
+  color: var(--indigo-text);
+  font-weight: 600;
+}
+
+/* A chip that is picked or not. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 32px;
+  padding: var(--space-xs) var(--space-ms);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.pill:hover {
+  background: var(--surface-hover);
+}
+
+.pill.on,
+.pill[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--indigo-soft);
+  color: var(--indigo-text);
+}

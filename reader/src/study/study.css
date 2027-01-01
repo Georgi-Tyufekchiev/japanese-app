@@ -6,11 +6,7 @@
 }
 
 .source-picker {
-  max-width: 240px;
-  padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  max-width: 16rem;
   color: var(--text-secondary);
   font-size: var(--text-sm);
 }
@@ -123,13 +119,14 @@ kbd {
   display: inline-block;
   min-width: 1.6em;
   padding: 0 var(--space-xs);
-  border: 1px solid currentColor;
+  /* A keycap in whatever ink it sits on. */
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
   border-radius: var(--radius-sm);
   font-family: var(--font-latin);
   font-size: var(--text-xs);
   line-height: 1.5;
   text-align: center;
-  opacity: 0.7;
+  opacity: 0.85;
 }
 
 .card-kanji {
@@ -451,15 +448,11 @@ kbd {
 
 .setting-control select,
 .setting-control input[type='number'] {
-  max-width: 220px;
-  padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--background);
+  max-width: 15rem;
 }
 
 .setting-control input[type='number'] {
-  width: 72px;
+  width: 5rem;
 }
 
 .retention {
@@ -561,7 +554,7 @@ kbd {
   max-height: calc(100vh - 2 * var(--space-xl));
   overflow-y: auto;
   padding: var(--space-lg) var(--space-xl);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-dialog);
 }
 
 .keys-head {

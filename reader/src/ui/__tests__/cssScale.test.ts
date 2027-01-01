@@ -132,6 +132,19 @@ describe('the tokens (the choices of docs/pc-redesign.md 3, one value each)', ()
     expect(['xs', 'sm', 'md', 'lg', 'xl', '2xl'].map((n) => value(`--text-${n}`))).toEqual(['12px', '13px', '15px', '18px', '22px', '28px']);
     expect(tokens).toMatch(/font-size:\s*var\(--text-md\)/);
   });
+  it('grows the scale once for a wide window, at 1700 and 2200', () => {
+    const step = (width: number) => {
+      const block = new RegExp(`@media \\(min-width: ${width}px\\) \\{\\s*:root \\{([^}]*)\\}`).exec(tokens)?.[1] ?? '';
+      return (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(block)?.[1].trim();
+    };
+    const names = ['--text-xs', '--text-sm', '--text-md', '--text-lg', '--text-xl', '--text-2xl', '--text-title', '--text-sentence', '--text-display'];
+    expect(['--text-title', '--text-sentence'].map(value)).toEqual(['30px', '32px']);
+    expect(names.map(step(1700))).toEqual(['12px', '14px', '16px', '20px', '24px', '30px', '32px', '36px', '44px']);
+    expect(names.map(step(2200))).toEqual(['13px', '16px', '19px', '23px', '28px', '36px', '38px', '42px', '52px']);
+    expect(['--space-ms', '--space-md', '--space-lg', '--space-xl'].map(step(1700))).toEqual(['12px', '16px', '28px', '44px']);
+    expect(['--space-ms', '--space-md', '--space-lg', '--space-xl'].map(step(2200))).toEqual(['14px', '20px', '32px', '52px']);
+    expect(['--rail-width', '--control-height', '--frame-top'].map(value)).toEqual(['216px', '40px', '24px']);
+  });
   it('has the reading line length and the frame that uses it', () => {
     expect(value('--reading-width')).toBe('1000px');
     expect(read('src/ui/base.css')).toMatch(/\.view\.reading\s*\{\s*max-width:\s*var\(--reading-width/);

@@ -1,7 +1,7 @@
 /* Lists: the lists in a narrow pane on the left, the chosen one (or the import, or the courses) open beside them. */
 .lists {
   /* The pane's width: one place for R3 to change (docs/pc-redesign.md 3). */
-  --lists-pane: 400px;
+  --lists-pane: clamp(17rem, 24vw, 26rem);
   display: grid;
   grid-template-columns: var(--lists-pane) minmax(0, 1fr);
   gap: var(--space-xl);
@@ -72,9 +72,8 @@
 }
 
 .lists-index-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .lists-index-count {

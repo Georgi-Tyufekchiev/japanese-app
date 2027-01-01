@@ -1,10 +1,4 @@
 /* Grammar: the patterns as a list beside the chosen one; こそあど and the counters as tables (pc-reader.md 7.4). */
-.grammar-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-lg);
-}
-
 .grammar-layout {
   display: grid;
   /* The list, then the pattern at a reading line length from its edge (docs/pc-redesign.md 3). */

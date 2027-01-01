@@ -7,6 +7,7 @@ import { useDataStore } from './dataStore';
 import { LinkSection } from './LinkSection';
 import { PcFileSection } from './PcFileSection';
 import { UnreadLinesSection } from './UnreadLinesSection';
+import { PageHeader } from '../ui/PageHeader';
 
 type Status = { kind: 'idle' } | { kind: 'working' } | { kind: 'merged'; result: MergeFileResult } | { kind: 'error'; message: string };
 
@@ -36,9 +37,7 @@ export function DataView() {
 
   return (
     <div className="view reading">
-      <header className="view-header">
-        <h1>Data</h1>
-      </header>
+      <PageHeader title="Data" />
 
       <LinkSection />
 

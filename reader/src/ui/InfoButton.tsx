@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { create } from 'zustand';
 
 /** Which InfoButton is open: one at a time, so opening a second closes the first. */
@@ -19,6 +19,14 @@ export function InfoButton({ label, children }: { label: string; children: React
   const open = useOpenInfo((s) => s.open === id);
   const wrapper = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const popover = useRef<HTMLSpanElement>(null);
+
+  // Rightwards from the button where there is room (the pages hang it leftwards otherwise: ui/controls.css).
+  useLayoutEffect(() => {
+    if (!open || !wrapper.current || !popover.current) return;
+    const fits = wrapper.current.getBoundingClientRect().left + popover.current.offsetWidth < document.documentElement.clientWidth;
+    popover.current.toggleAttribute('data-rightwards', fits);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +72,7 @@ export function InfoButton({ label, children }: { label: string; children: React
       >
         ?
       </button>
-      <span id={id} className={open ? 'info-popover open' : 'info-popover'}>
+      <span ref={popover} id={id} className={open ? 'info-popover open' : 'info-popover'}>
         {children}
       </span>
     </span>

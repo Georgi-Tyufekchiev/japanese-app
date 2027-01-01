@@ -5,7 +5,7 @@ import { boot } from './boot';
 import { watchDataChanges } from './dataChanges';
 import { BreakdownView } from './BreakdownView';
 import { DailyView } from '../daily/DailyView';
-import { ActionNotice, CommandPalette } from './CommandPalette';
+import { ActionNotice, CommandPalette, openSearch } from './CommandPalette';
 import { DataView } from './DataView';
 import { GrammarView } from './grammar/GrammarView';
 import { KanjiHover } from './KanjiHover';
@@ -20,6 +20,7 @@ import { SettingsView } from './SettingsView';
 import { StatsView } from './StatsView';
 import { TodayView } from './TodayView';
 import { WordsView } from './words/WordsView';
+import { OnigiMark } from '../ui/OnigiMark';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
 
 type Start = { kind: 'opening' } | WorkerStatus;
@@ -41,13 +42,20 @@ export function App() {
   return (
     <div className="shell">
       <nav className="rail" aria-label="Sections">
-        <p className="brand">Onigi Reader</p>
-        <p className="rail-hint muted">
-          <kbd>Ctrl</kbd> <kbd>K</kbd> search
+        <p className="brand">
+          <OnigiMark />
+          Onigi Reader
         </p>
+        <button type="button" className="rail-search" disabled={start.kind !== 'ready'} aria-keyshortcuts="Control+K" onClick={openSearch}>
+          Search <kbd aria-hidden="true">Ctrl K</kbd>
+        </button>
         {RAIL.map((group) => (
           <div key={group.id} className={`rail-group${group.quiet ? ' quiet' : ''}`} role={group.label ? 'group' : undefined} aria-label={group.label}>
-            {group.label && <p className="rail-heading">{group.label}</p>}
+            {group.label && (
+              <p className="eyebrow" aria-hidden="true">
+                {group.label}
+              </p>
+            )}
             {group.items.map((item) => {
               if (item.kind === 'page') {
                 return (
@@ -56,6 +64,9 @@ export function App() {
                       {item.glyph}
                     </span>
                     {item.label}
+                    <svg className="rail-external" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="(opens a tab)">
+                      <path d="M5 11l6-6M6 4.5h5.5V10" />
+                    </svg>
                   </button>
                 );
               }
