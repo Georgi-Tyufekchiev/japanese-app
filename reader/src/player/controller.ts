@@ -233,7 +233,7 @@ export async function startPlayer(): Promise<OverlayContext & { dispose(): void 
   startKeys(ctx);
   startWatchRecorder(ctx);
   startClips(ctx, { video: () => videoElement });
-  startSubtitleFiles(ctx, { video: () => videoElement, hideNative: () => undefined, restore: clearTrack, accept: acceptDroppedFile });
+  startSubtitleFiles(ctx, { video: () => videoElement, restore: clearTrack, accept: acceptDroppedFile });
 
   // Turned off: no subtitles on the video; turned on again: the file for this episode comes back.
   const unsubscribe = useOverlay.subscribe((state, previous) => {

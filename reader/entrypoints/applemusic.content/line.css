@@ -1,0 +1,5 @@
+/* The overlay on a music page: there is no picture, so only the keys' card and a key's note, over the whole window. */
+:host {
+  position: fixed !important;
+  z-index: 2147483001 !important;
+}

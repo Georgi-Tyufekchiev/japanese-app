@@ -14,7 +14,9 @@ export type OverlayStatus =
   | { kind: 'no-japanese'; tracks: number }
   | { kind: 'reading'; lines: number; asr: boolean }
   | { kind: 'loaded'; lines: number; asr: boolean; words: number; known: number }
-  | { kind: 'error'; message: string };
+  /** No track to read, said in one line: a live stream, say. */
+  | { kind: 'note'; message: string }
+  | { kind: 'error'; message: string; retry?: () => void };
 
 /** Furigana over the words not known yet (the default), over every word, or none. */
 export type FuriganaMode = 'unknown' | 'all' | 'none';
@@ -43,6 +45,8 @@ interface OverlayState {
   popup: { cue: number; piece: number; place?: 'line' | 'panel' } | null;
   /** Q: pause at the end of each line. */
   autoPause: boolean;
+  /** The line being repeated, and how often it still will be (repeat.ts). */
+  repeat: { cue: number; left: number } | null;
   /** W: the line hidden until the mouse is over it (for videos with Japanese burned into the picture). */
   hidden: boolean;
   /** A short note after a key (Auto-pause on), shown in the badge for a moment. */
@@ -51,9 +55,9 @@ interface OverlayState {
   enabled: boolean | null;
   /** The Keys card with the video keys, under the badge. */
   keysShown: boolean;
-  /** The transcript beside the video (G), above YouTube's recommendations; kept per PC (panelState.ts). */
+  /** The transcript beside the video, above YouTube's recommendations; kept per PC (panelState.ts). */
   panelOpen: boolean;
-  /** "Save to…" open in the word's card (V when nothing is remembered for this show, Shift+V). */
+  /** "Save to…" open in the word's card (X or Save to… when nothing is remembered for this show, or ▾). */
   savePicker: boolean;
   /** The line whose sentence card is open in the transcript (B, or the line's ⓘ). */
   explained: number | null;
@@ -84,6 +88,7 @@ export const useOverlay = create<OverlayState>(() => ({
   index: -1,
   popup: null,
   autoPause: false,
+  repeat: null,
   hidden: false,
   note: null,
   enabled: null,

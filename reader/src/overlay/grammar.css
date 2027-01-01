@@ -99,3 +99,18 @@
   color: var(--panel-muted, var(--text-secondary));
   font-size: 0.55em;
 }
+
+/* A word inside a set phrase: the phrase first, the word under it (here, as every place the popup opens loads this). */
+.popup-phrase {
+  margin-bottom: var(--space-sm, 8px);
+  padding-bottom: var(--space-sm, 8px);
+  border-bottom: 1px solid var(--divider);
+}
+
+.popup-phrase .button {
+  margin-top: var(--space-xs, 4px);
+}
+
+.popup-phrase ~ .popup-top .popup-head {
+  font-size: var(--ov-body);
+}

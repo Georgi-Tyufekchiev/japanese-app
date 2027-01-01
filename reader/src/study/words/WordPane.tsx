@@ -433,13 +433,10 @@ function NoteEditor({ wordId, note, onSaved }: { wordId: number; note: string | 
           setText(e.target.value);
           setSaved(false);
         }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && e.ctrlKey) save();
-        }}
       />
       {!saved && (
         <button className="button outline" onClick={save}>
-          Save note <kbd>Ctrl+Enter</kbd>
+          Save note
         </button>
       )}
     </section>

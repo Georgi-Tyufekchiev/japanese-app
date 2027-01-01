@@ -139,7 +139,7 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select') || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea, select') || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
       const index = listed.findIndex((p) => p.id === selected);
       const next = listed[index + (event.key === 'ArrowDown' ? 1 : -1)];
       if (!next) return;

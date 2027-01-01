@@ -43,3 +43,23 @@ describe('findLyrics and the cache', () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('LRCLIB out of reach', () => {
+  const other: LrclibRequest = { ...request, title: 'べつのうた' };
+  const answers = (response: () => Promise<unknown>) => vi.stubGlobal('fetch', vi.fn(response));
+
+  it('is not "no lyrics": no network, busy or down', async () => {
+    for (const response of [() => Promise.reject(new Error('offline')), async () => ({ ok: false, status: 429 }), async () => ({ ok: false, status: 503 })]) {
+      answers(response);
+      expect(await findLyrics(other)).toBe('offline');
+    }
+    expect(JSON.stringify(stored['onigi-reader:lrclib'] ?? [])).not.toContain('べつのうた');
+  });
+
+  it('is not said when it answered that it has nothing', async () => {
+    answers(async () => ({ ok: false, status: 404 }));
+    expect(await findLyrics(other)).toBeNull();
+    answers(async () => ({ ok: true, json: async () => [] }));
+    expect(await findLyrics(other)).toBeNull();
+  });
+});

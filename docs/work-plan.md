@@ -118,6 +118,12 @@ Rebuild the extension and update the phone together before syncing. See [sync co
 - **The redesign** P0–P11 (`pc-redesign.md` 5): the brief's scales and frame with a CSS guard, the grouped rail, Today,
   Practice, Mined lines, the library pages, full-window sessions, Stats' answers, few keys, the overlay's sizes, Netflix's
   see-through drawer, the low pages; `pc-reader.md` 7 rewritten to the brief.
+- **The January 2027 pass** (not released yet):
+  - YouTube, Netflix and Apple Music run on one shared base, and a new service is one adapter (`pc-reader.md` 6.6);
+  - one short key set (`pc-reader.md` 7.5), everything else a click;
+  - Breakdown and Mined lines share one sentence view;
+  - each phrase's English says what it means on that line, with set phrases, sentence kinds and endings (`breakdown.md` 7);
+  - the local AI is told the lines around, and its answers are checked (`breakdown.md` 5).
 
 ## 3. Next
 
@@ -332,6 +338,8 @@ The items are in `docs/testing-checklist.md`; this is what has never been seen a
 - **Daily**: a month of Narabekae at each level, and playing it with a pen.
 - **The PC file and the backup folder**: the real `showDirectoryPicker`, a folder on another drive, "Allow the backup
   folder" after a Chrome restart, removing and re-adding the extension.
+- **The January 2027 pass**: the shared overlay on the real YouTube, Netflix and Apple Music (`testing-checklist.md`, One
+  interface on every site); the new wording of grammar labels and phrase English against the learner's sources.
 - **The redesign's P0**: a song played in Apple Music showing its title in Stats, and the focus ring on a button inside a
   word's popup on a video.
 

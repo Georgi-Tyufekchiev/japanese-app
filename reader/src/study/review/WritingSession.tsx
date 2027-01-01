@@ -220,13 +220,13 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing || isTyping(event.target)) return;
       const key = event.key.toLowerCase();
       if (key === 'u') return void undo();
       if (!item || !kanji) return;
       if (key === 'escape') return setEnded(true);
       if (key === 'p') return void speakJapanese(spokenReadings(kanji));
-      if (key === ' ' || key === 'enter') {
+      if (key === ' ') {
         event.preventDefault();
         // A button focused by a click would act on the same key too.
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();

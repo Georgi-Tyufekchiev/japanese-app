@@ -128,7 +128,7 @@ export function startAnyPage(ctx: OverlayContext, host: Element, pointer: Pointe
 
   ctx.addEventListener(window, 'mousemove', (event) => {
     const e = event as MouseEvent;
-    // Only the learner's own input: a page can dispatch events too, and 1 / 3 / V in a card write to their data.
+    // Only the learner's own input: a page can dispatch events too, and X in a card writes to their data.
     if (!e.isTrusted) return;
     last = { x: e.clientX, y: e.clientY, shift: e.shiftKey };
     if (e.shiftKey) schedule();
@@ -144,7 +144,7 @@ export function startAnyPage(ctx: OverlayContext, host: Element, pointer: Pointe
       return;
     }
     if (e.ctrlKey || e.altKey || e.metaKey || isEditable(e.target instanceof Element ? e.target : null)) return;
-    // The popup's keys: Esc, 1 / 3, V. Nothing else is taken from the page.
+    // The popup's keys: Esc and X. Nothing else is taken from the page.
     popupKey(e, () => {
       e.preventDefault();
       e.stopImmediatePropagation();

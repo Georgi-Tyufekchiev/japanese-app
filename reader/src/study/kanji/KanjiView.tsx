@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { browseKanji, getCustomLists, searchKanji } from '@/services/db/queries';
 import { LEITNER_BOXES, leitnerName, type BoxFilter, type CustomList, type JlptFilter, type KanjiFilters, type KanjiSummary } from '@/types/kanji';
@@ -32,7 +32,6 @@ export function KanjiView() {
   const [lists, setLists] = useState<CustomList[]>([]);
   const [open, setOpen] = useState<Open | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const search = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setText(typed.trim()), 200);
@@ -67,11 +66,8 @@ export function KanjiView() {
         setOpen((o) => (o?.kind === 'word' ? { kind: 'kanji', literal: o.from } : null));
         return;
       }
-      if (isTyping(event.target) || event.altKey || event.ctrlKey) return;
-      if (event.key === '/') {
-        event.preventDefault();
-        search.current?.focus();
-      } else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && kanji && kanji.length > 0 && open?.kind !== 'word') {
+      if (isTyping(event.target) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && kanji && kanji.length > 0 && open?.kind !== 'word') {
         event.preventDefault();
         const at = open ? kanji.findIndex((k) => k.literal === open.literal) : -1;
         const next = kanji[Math.min(kanji.length - 1, Math.max(0, at + (event.key === 'ArrowRight' ? 1 : -1)))];
@@ -92,10 +88,9 @@ export function KanjiView() {
         </header>
         <div className="words-toolbar">
           <input
-            ref={search}
             type="search"
             className="search"
-            placeholder="Search: kanji, reading (kana or romaji) or meaning  ( / )"
+            placeholder="Search: kanji, reading (kana or romaji) or meaning"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />

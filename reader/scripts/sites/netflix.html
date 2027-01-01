@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>テストの番組 | Netflix</title>
+<!-- A stand-in for a Netflix watch page: the selectors, and the player object Onigi Reader's page side reads. -->
+<style>
+  body { margin: 0; background: #000; color: #fff; font: 14px sans-serif; }
+  [data-uia='player'] { position: fixed; inset: 0; }
+  [data-uia='video-canvas'], video { width: 100%; height: 100%; display: block; }
+  video { background: linear-gradient(135deg, #312, #654 60%, #123); }
+  [data-uia='controls-standard'] { position: absolute; left: 0; right: 0; bottom: 0; height: 135px; }
+  [data-uia='controls-standard'] > div { position: absolute; right: 40px; bottom: 30px; display: flex; align-items: center; gap: 20px; }
+  [data-uia='controls-standard'] button { width: 44px; height: 44px; color: #fff; background: #ffffff22; border: 0; }
+  .player-timedtext { position: absolute; bottom: 140px; left: 0; right: 0; text-align: center; color: #ff0; }
+</style>
+<div data-uia="player">
+  <div data-uia="video-canvas"><video></video></div>
+  <div class="player-timedtext"></div>
+  <div data-uia="controls-standard"><div><div><button data-uia="control-audio-subtitle">CC</button></div></div></div>
+</div>
+<script src="/fake.js"></script>
+<script>
+  const titles = /*DATA*/ null;
+  const video = document.querySelector('video');
+  const current = () => location.pathname.split('/')[2];
+  let chosen = null;
+  const trackList = (id) => titles[id].tracks.map((language) => ({ trackId: `${id}-${language}`, bcp47: language, rawTrackType: 'SUBTITLES', isImageBased: !!titles[id].image && language === 'ja' }));
+  const player = {
+    getMovieId: () => Number(current()),
+    getTimedTextTrackList: () => trackList(current()),
+    getTimedTextTrack: () => chosen,
+    setTimedTextTrack: async (t) => { chosen = t; },
+    seek: (ms) => { video.currentTime = ms / 1000; },
+    play: () => video.play(),
+    pause: () => video.pause(),
+  };
+  window.netflix = { appContext: { state: { playerApp: {
+    getAPI: () => ({
+      videoPlayer: { getAllPlayerSessionIds: () => [`watch-${current()}`], getVideoPlayerBySessionId: () => player },
+      getVideoMetadataByVideoId: (id) => {
+        const t = titles[id];
+        return t && { getCurrentVideo: () => ({ getTitle: () => t.title, isEpisodic: () => !!t.episode, getEpisodeTitle: () => t.episodeTitle, getEpisodeNumber: () => t.episode, getSeason: () => ({ _season: { seq: t.season } }) }) };
+      },
+    }),
+    getState: () => ({ videoPlayer: { cadmiumPlayerRepository: { playersById: { [`watch-${current()}`]: {
+      manifest: trackList(current()).map((t) => ({ type: 'timedtext', trackId: t.trackId, urls: [{ url: `/timedtext/${t.trackId}` }] })),
+    } } } } }),
+  } } } };
+  function show() {
+    const t = titles[current()];
+    document.title = `${t.title} | Netflix`;
+    chosen = null;
+    document.querySelector('.player-timedtext').textContent = 'native captions';
+    video.src = silence(40);
+    video.play().catch(() => {});
+  }
+  /** As Netflix goes to the next episode: only the URL and the player's video change. */
+  window.navigate = (id) => { history.pushState(null, '', `/watch/${id}`); show(); };
+  show();
+</script>

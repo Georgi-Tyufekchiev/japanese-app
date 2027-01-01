@@ -147,7 +147,7 @@ function Board({
     }
   };
 
-  // Keys: 1–4 place a chunk, Backspace takes one back, Enter submits or moves on. A button keeps its own Enter.
+  // Keys: 1–4 place a chunk, Space submits or moves on. A button keeps its own Space.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
@@ -156,7 +156,7 @@ function Board({
       const { play: p, update: set, viewing: v } = latest.current;
       const done = p.submitted.every(Boolean);
       const reading = v !== null || done;
-      if (event.key === 'Enter') {
+      if (event.key === ' ') {
         if (target?.closest('button, a')) return;
         if (v !== null) setViewing(null);
         else if (!done) {
@@ -168,9 +168,6 @@ function Board({
         event.preventDefault();
       } else if (!reading && event.key >= '1' && event.key <= '4') {
         set(narabekaePlace(p, Number(event.key) - 1));
-        event.preventDefault();
-      } else if (!reading && event.key === 'Backspace') {
-        set(narabekaeTakeBack(p));
         event.preventDefault();
       }
     };
@@ -302,10 +299,10 @@ function Board({
                 </div>
                 <div className="daily-actions">
                   <button className="button" disabled={placed.length !== NARABEKAE_CHUNKS} onClick={submit}>
-                    Submit <kbd>Enter</kbd>
+                    Submit <kbd>Space</kbd>
                   </button>
                   <button className="button outline" disabled={placed.length === 0} onMouseDown={noFocus} onClick={() => update(narabekaeTakeBack(play))}>
-                    Take back <kbd>Backspace</kbd>
+                    Take back
                   </button>
                 </div>
                 <p className="muted">
@@ -328,7 +325,7 @@ function Board({
                   </p>
                 )}
                 <button className="button" onClick={next} autoFocus>
-                  {finished ? 'Result' : 'Next sentence →'} <kbd>Enter</kbd>
+                  {finished ? 'Result' : 'Next sentence →'} <kbd>Space</kbd>
                 </button>
               </div>
             )}

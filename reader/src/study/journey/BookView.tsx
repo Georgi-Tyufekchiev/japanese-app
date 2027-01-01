@@ -40,19 +40,19 @@ export function BookView({
     setTurning(direction === 1 ? 'forward' : 'back');
     onTurn?.();
   };
+  const turnTo = (next: number) => {
+    if (next === spread) return;
+    setSpread(next);
+    setTurning(next > spread ? 'forward' : 'back');
+    onTurn?.();
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.key === 'ArrowRight' || event.key === 'PageDown') go(1);
-      else if (event.key === 'ArrowLeft' || event.key === 'PageUp') go(-1);
-      else if (event.key === 'Home') {
-        setSpread(0);
-        setTurning('back');
-      } else if (event.key === 'End') {
-        setSpread(spreadOf(legs));
-        setTurning('forward');
-      } else return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.key === 'ArrowRight') go(1);
+      else if (event.key === 'ArrowLeft') go(-1);
+      else return;
       event.preventDefault();
     };
     window.addEventListener('keydown', onKey);
@@ -99,7 +99,13 @@ export function BookView({
         </button>
       </div>
       <p className="muted book-caption">
-        Stations {shown[0]}-{shown[shown.length - 1]} · spread {spread + 1} of {SPREADS} · <kbd>←</kbd> <kbd>→</kbd> turn · <kbd>Home</kbd> first · <kbd>End</kbd> where you are · <kbd>B</kbd> back
+        Stations {shown[0]}-{shown[shown.length - 1]} · spread {spread + 1} of {SPREADS}{' '}
+        <button className="link" disabled={spread === 0} onClick={() => turnTo(0)}>
+          First page
+        </button>{' '}
+        <button className="link" disabled={spread === spreadOf(legs)} onClick={() => turnTo(spreadOf(legs))}>
+          Where you are
+        </button>
       </p>
     </section>
   );

@@ -1,5 +1,7 @@
 import { MAX_FILE_CHARS } from '../../subtitles/types';
-import { BRIDGE, pickEnglish, pickJapanese, readToPage, sameTrack, videoIdOf, type FromPage, type NetflixTrack } from './bridge';
+import type { Unmarked } from '../shared/messages';
+import { createReplay } from '../shared/pageSide';
+import { BRIDGE, isJapanese, pickEnglish, pickJapanese, readToPage, sameTrack, videoIdOf, type FromPage, type NetflixTrack } from './bridge';
 
 /**
  * Runs in the page's own JavaScript (MAIN world, docs/pc-reader.md 4.1.1). It reads the track list and the subtitle
@@ -126,29 +128,18 @@ async function download(s: { id: string; player: Player }, track: RawTrack): Pro
   }
 }
 
-type Body = FromPage extends infer M ? (M extends FromPage ? Omit<M, 'bridge' | 'from'> : never) : never;
-
 /** What was sent per video, sent again when the overlay is turned back on (no second download). */
-const sent = new Map<string, FromPage[]>();
-
-function post(message: Body): void {
-  const full = { bridge: BRIDGE, from: 'page', ...message } as FromPage;
-  const list = sent.get(message.videoId) ?? [];
-  list.push(full);
-  sent.set(message.videoId, list);
-  if (sent.size > 3) sent.delete(sent.keys().next().value!);
-  window.postMessage(full, location.origin);
-}
+const sent = createReplay<FromPage>(BRIDGE, 3, (m) => m.kind + (m.kind === 'timedtext' ? m.track.language + m.track.cc : ''));
+const post = (message: Unmarked<FromPage>) => sent.send(message);
 
 const working = new Set<string>();
 
 /** Finds the tracks of this video, then sends the Japanese file and the English one. */
 async function sendJapanese(videoId: string): Promise<void> {
-  const already = sent.get(videoId);
-  if (already?.some((m) => m.kind === 'timedtext' || m.kind === 'tracks')) {
-    for (const m of already) window.postMessage(m, location.origin);
-    return;
-  }
+  const already = sent.of(videoId);
+  // Everything there is to have is here. A Japanese file that didn't download is fetched again.
+  const listedBefore = already.find((m) => m.kind === 'tracks');
+  if (listedBefore && (!pickJapanese(listedBefore.tracks) || already.some((m) => m.kind === 'timedtext' && isJapanese(m.track)))) return sent.again(videoId);
   if (working.has(videoId)) return;
   working.add(videoId);
   try {

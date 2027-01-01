@@ -106,18 +106,17 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing || isTyping(event.target)) return;
       const k = event.key.toLowerCase();
       if (k === 'escape') return void (done ? onExit() : setDone(true));
       if (!item) return;
-      if (k === ' ' || k === 'enter') {
+      if (k === ' ') {
         event.preventDefault();
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         if (wordDone) return nextWord();
         if (!revealed) setRevealed(true);
         return;
       }
-      if (k === 'h' && item.level === 'normal') return setHint(true);
       if (k === 'p') return void speakJapanese(item.word.reading);
       if (revealed && (k === '1' || k === '3')) grade(k === '3');
     };
@@ -235,7 +234,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
               </p>
             ) : item.level === 'normal' ? (
               <button className="link" onClick={() => setHint(true)}>
-                Hint <kbd>H</kbd>
+                Hint
               </button>
             ) : null)}
           {wordDone && (

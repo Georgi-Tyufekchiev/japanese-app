@@ -13,6 +13,7 @@ import { CLOSE_DB, ENSURE_DB } from '../src/db/client';
 import { answerLinkRequest, forwardLinkChanges, probeLink } from '../src/link/loop';
 import { LRCLIB_MESSAGE, readRequest } from '../src/sites/lrclib';
 import { findLyrics, isAllowedSender } from '../src/sites/lrclibBackground';
+import { isSiteUrl } from '../src/sites/registry';
 
 /**
  * The toolbar button opens Study, or brings its tab to the front. Any client (Study, the overlay on a video site)
@@ -56,9 +57,10 @@ export default defineBackground(() => {
     // The local AI (pc-reader.md 10.6): our own pages, and our content scripts on the sites we run on.
     if (type === AI_TRANSLATE_MESSAGE || type === AI_CANCEL_MESSAGE || type === AI_TEST_MESSAGE) {
       const ownPage = sender.id === browser.runtime.id && !!sender.url?.startsWith(browser.runtime.getURL('/'));
-      if (sender.id !== browser.runtime.id || !(ownPage || (sender.tab && isAllowedSender(sender.url)))) return Promise.resolve(null);
+      if (sender.id !== browser.runtime.id || !(ownPage || (sender.tab && isSiteUrl(sender.url)))) return Promise.resolve(null);
       if (type === AI_CANCEL_MESSAGE) {
-        cancelAi();
+        const text = (message as { text?: unknown }).text;
+        cancelAi(typeof text === 'string' ? text : undefined);
         return Promise.resolve(true);
       }
       if (type === AI_TEST_MESSAGE) return ownPage ? testOllama() : Promise.resolve(null);

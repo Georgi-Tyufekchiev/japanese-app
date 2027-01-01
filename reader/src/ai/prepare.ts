@@ -12,6 +12,12 @@ export interface PrepareJob {
   context: LineContext | null;
 }
 
+/** What a script's lines are read with. `song`: a repeated line once, as where it is first sung. */
+export interface About {
+  title: string | null;
+  song?: boolean;
+}
+
 /**
  * The lines "Translate lines without English" makes English for: those with words to read and no English of their own.
  * With `about`, each is read with its neighbours, and a repeated line is done once for each different surrounding.
@@ -19,14 +25,14 @@ export interface PrepareJob {
 export function jobsToPrepare(
   lines: readonly (SentenceBreakdown | null)[],
   english: readonly (string | null | undefined)[],
-  about?: { title: string | null },
+  about?: About,
 ): PrepareJob[] {
   const texts = lines.map((line) => line?.text);
   const seen = new Set<string>();
   const wanted: PrepareJob[] = [];
   lines.forEach((line, i) => {
     if (!line || line.pieces.length === 0 || english[i]) return;
-    const context = about ? contextAt(texts, i, about.title) : null;
+    const context = about ? contextAt(texts, i, about.title, about.song) : null;
     const key = JSON.stringify([line.text, context]);
     if (seen.has(key)) return;
     seen.add(key);

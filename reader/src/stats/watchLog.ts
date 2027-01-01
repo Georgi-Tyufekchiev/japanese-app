@@ -1,3 +1,5 @@
+import { siteOfId } from '../sites/registry';
+
 /**
  * Watch history on this PC (docs/pc-reader.md 4.10): seconds watched per video and day, and how much of each
  * video's words the learner knew when its track was read. `chrome.storage.local`, key `watchLog`, written by the
@@ -39,8 +41,7 @@ export function entryLabel(e: Pick<WatchSource, 'title' | 'show'>): string {
 export function sourceLabel(titles: ReadonlyMap<string, string>, key: string): string {
   const title = titles.get(key);
   if (title) return title;
-  const site = key.slice(0, key.indexOf(':'));
-  return site === 'applemusic' ? 'A song in Apple Music' : site === 'netflix' ? 'A Netflix title' : site === 'youtube' ? 'A YouTube video' : 'A video';
+  return siteOfId(key.slice(0, key.indexOf(':')))?.untitled ?? 'A video';
 }
 
 /** Cuts a label to `max` characters with an ellipsis, never in the middle of a surrogate pair. */

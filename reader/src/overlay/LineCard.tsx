@@ -5,6 +5,7 @@ import { patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
 import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
 import { termPieceIndexes } from '@/utils/showTerms';
 
+import type { LineContext } from '../ai/context';
 import { LineTranslation } from '../ai/LineTranslation';
 import { TERM_LABEL } from '../ui/gloss';
 import { GrammarCard, GrammarRow } from './GrammarCard';
@@ -119,6 +120,7 @@ export function LineCard({
   line: own,
   english: ownEnglish,
   prepared,
+  context,
   song,
   join,
 }: {
@@ -126,6 +128,8 @@ export function LineCard({
   english: string | null;
   /** A song's prepared AI English for this line alone (docs/batch-c-song-translation.md C4). */
   prepared?: string | null;
+  /** What surrounds the line, for the AI's translation (`cardContext`); a joined sentence needs none. */
+  context?: LineContext | null;
   song?: boolean;
   join?: LineJoin;
 }) {
@@ -157,7 +161,7 @@ export function LineCard({
             <span className="line-card-ai-mark">✦</span> “{prepared}”
           </p>
         ) : (
-          <LineTranslation line={line} />
+          <LineTranslation line={line} context={whole ? null : context} />
         ))}
       {cards.map((card, n) => (
         <div key={n}>

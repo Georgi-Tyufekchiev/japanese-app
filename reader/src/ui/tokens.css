@@ -35,6 +35,9 @@
   /* Kanji and headwords shown large: outside the reading scale. */
   --text-display: 40px;
 
+  /* The Japanese sentence studied (docs/pc-next/README.md): 32, 36 and 42 as the window grows. */
+  --text-sentence: 32px;
+
   /* Japanese beside English: one step larger than the English (R3, choice B). */
   --ja-scale: 1.2;
 
@@ -49,6 +52,18 @@
   --word-known: var(--sage);
 
   --rail-width: 176px;
+}
+
+@media (min-width: 1700px) {
+  :root {
+    --text-sentence: 36px;
+  }
+}
+
+@media (min-width: 2200px) {
+  :root {
+    --text-sentence: 42px;
+  }
 }
 
 *,

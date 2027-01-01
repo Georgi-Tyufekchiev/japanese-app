@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { getNakamaPuzzle } from '@/services/db/dailyPools';
 import type { DailyLevel } from '@/types/daily';
@@ -101,20 +101,6 @@ function Board({
     update(next);
     setSelected([]);
   };
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const onOtherButton = event.target instanceof HTMLButtonElement && !event.target.classList.contains('nakama-tile');
-      if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !onOtherButton) {
-        event.preventDefault();
-        submit();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-    // `submit` reads the latest state through the ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const wordIds = play.puzzle.tiles.map((t) => t.wordId);
   const marks = useMemo(

@@ -11,6 +11,7 @@ export type NavTarget =
   | { section: 'words'; wordId: number }
   | { section: 'lists'; listId: number }
   | { section: 'breakdown'; text: string }
+  | { section: 'mined' }
   | { section: 'grammar'; patternId: string }
   /** A reference page's tab (Making questions, Connectors…), from a question word or starter in a line. */
   | { section: 'grammar'; page: ReferencePage['key'] }

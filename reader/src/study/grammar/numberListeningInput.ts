@@ -1,6 +1,6 @@
 import { type AnswerField, type NumberAnswer, type NumberItem } from '@/utils/numberListening';
 
-/** True while the learner is typing in a field: the letter keys (R, S) then belong to the field. */
+/** True while the learner is typing in a field: Space and P then belong to the field. */
 export const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
@@ -42,11 +42,11 @@ export function rightLabel(item: NumberItem, field: AnswerField): string {
   return field.type === 'choice' ? (field.options.find((o) => o.key === right)?.label ?? right) : right;
 }
 
-export type ListenKeyAction = 'check' | 'next' | 'again' | 'slower' | 'close' | null;
+export type ListenKeyAction = 'check' | 'next' | 'again' | 'close' | null;
 
 /**
- * What a key does in an item: Esc closes, Enter checks and then goes on, R plays again and S plays slower (never while
- * typing in a field: there only Enter, Tab and Esc act).
+ * What a key does in an item: Esc closes; Enter in a field checks, then goes on; outside a field Space does the same and
+ * P says it again. While typing only Enter, Tab and Esc act.
  */
 export function listenKeyAction(
   key: string,
@@ -54,9 +54,7 @@ export function listenKeyAction(
 ): ListenKeyAction {
   const k = key.toLowerCase();
   if (k === 'escape') return 'close';
-  if (k === 'enter') return checked ? 'next' : complete ? 'check' : null;
-  if (typing) return null;
-  if (k === 'r') return 'again';
-  if (k === 's') return 'slower';
+  if (k === (typing ? 'enter' : ' ')) return checked ? 'next' : complete ? 'check' : null;
+  if (!typing && k === 'p') return 'again';
   return null;
 }

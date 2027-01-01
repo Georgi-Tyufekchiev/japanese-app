@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type DragEvent, type MouseEvent } from 'react';
 
 import { addMyWords, countMyWords } from '@/services/db/myWords';
 import { addWordsToList, createCustomList, getCustomLists, getWordListIds } from '@/services/db/queries';
@@ -107,7 +107,6 @@ export function WordsView() {
   const [menu, setMenu] = useState<{ x: number; y: number; ids: number[] } | null>(null);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const search = useRef<HTMLInputElement>(null);
 
   useNavTarget('words', (target) => setOpen(target.wordId));
 
@@ -176,7 +175,7 @@ export function WordsView() {
       setNotice(`${added} added to ${listName.get(id) ?? 'the new list'}.`);
     });
 
-  // Keys: ↑ / ↓ move (Shift extends), Ctrl+A selects all, K marks known, Esc closes the pane, / searches.
+  // Keys: ↑ / ↓ move, Esc closes the pane. Ctrl+A is the system's select all.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -186,25 +185,18 @@ export function WordsView() {
         return;
       }
       if (isTyping(event.target) || event.altKey) return;
-      if (event.key === '/') {
-        event.preventDefault();
-        search.current?.focus();
-      } else if (event.ctrlKey && event.key.toLowerCase() === 'a') {
+      const ctrl = event.ctrlKey || event.metaKey;
+      if (ctrl && event.key.toLowerCase() === 'a') {
         event.preventDefault();
         setSelection({ ids: new Set(rowIds), anchor: rowIds[0] ?? null });
-      } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && rowIds.length > 0) {
+      } else if (!ctrl && !event.shiftKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp') && rowIds.length > 0) {
         event.preventDefault();
         const from = open !== null ? rowIds.indexOf(open) : -1;
         const to = Math.min(rowIds.length - 1, Math.max(0, from + (event.key === 'ArrowDown' ? 1 : -1)));
         const id = rowIds[to];
-        setSelection((s) => (event.shiftKey ? clickRow(s, rowIds, id, { shift: true }) : clickRow(s, rowIds, id)));
+        setSelection((s) => clickRow(s, rowIds, id));
         setOpen(id);
         document.querySelector(`[data-row="${to}"]`)?.scrollIntoView({ block: 'nearest' });
-      } else if (event.key.toLowerCase() === 'k' && !event.ctrlKey) {
-        const targets = selection.ids.size > 0 ? [...selection.ids] : open !== null ? [open] : [];
-        if (targets.length === 0) return;
-        const allKnown = targets.every((id) => words?.find((w) => w.id === id)?.knowledge === 'known');
-        markKnown(targets, !allKnown);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -257,10 +249,9 @@ export function WordsView() {
         </header>
         <div className="words-toolbar">
           <input
-            ref={search}
             type="search"
             className="search"
-            placeholder="Search words  ( / )"
+            placeholder="Search words"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />
@@ -361,7 +352,7 @@ export function WordsView() {
           <div className="bulk-bar">
             <strong>{selected.length} selected</strong>
             <button className="link" onClick={() => markKnown(selected, true)}>
-              Mark known <kbd>K</kbd>
+              Mark known
             </button>
             <button className="link" onClick={() => markKnown(selected, false)}>
               Not known

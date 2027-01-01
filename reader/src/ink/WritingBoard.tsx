@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { create } from 'zustand';
 
 import { analyseStrokes, describeFeedback } from '@/utils/strokeFeedback';
@@ -15,12 +15,9 @@ const useBoardStore = create<{ showGrid: boolean; toggleGrid: () => void }>((set
   toggleGrid: () => set((s) => ({ showGrid: !s.showGrid })),
 }));
 
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
-
 /**
  * The canvas with its tools (undo, clear, grid, outline, stroke-order replay), the `Drawn: X / Expected: Y` counter,
- * and after Reveal the reference over the drawing with KanjiApp's stroke feedback. Each tool has a key. Remount
+ * and after Reveal the reference over the drawing with KanjiApp's stroke feedback. Remount
  * (change `key`) for a new kanji.
  */
 export function WritingBoard({
@@ -68,24 +65,6 @@ export function WritingBoard({
     player.toggle();
   };
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.metaKey || isTyping(event.target)) return;
-      const key = event.key.toLowerCase();
-      if ((key === 'z' && event.ctrlKey) || (key === 'backspace' && !event.ctrlKey)) {
-        event.preventDefault();
-        undo();
-      } else if (event.ctrlKey) {
-        return;
-      } else if (key === 'delete') clear();
-      else if (key === 'o') toggleOutline();
-      else if (key === 'r') replay();
-      else if (key === 'g') toggleGrid();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
   // Only once revealed: feedback while writing would interrupt, and the answer is hidden until then.
   const feedback = useMemo(
     () =>
@@ -107,12 +86,12 @@ export function WritingBoard({
   return (
     <div className="board">
       <div className="board-tools">
-        <Tool label="Undo" keyLabel="⌫" disabled={drawn === 0 || revealed} onClick={undo} />
-        <Tool label="Clear" keyLabel="Del" disabled={(drawn === 0 && !player.fractions) || revealed} onClick={clear} />
-        <Tool label="Outline" keyLabel="O" active={outline} onClick={toggleOutline} />
-        <Tool label={player.playing ? 'Pause' : 'Stroke order'} keyLabel="R" active={player.playing} onClick={replay} />
+        <Tool label="Undo" disabled={drawn === 0 || revealed} onClick={undo} />
+        <Tool label="Clear" disabled={(drawn === 0 && !player.fractions) || revealed} onClick={clear} />
+        <Tool label="Outline" active={outline} onClick={toggleOutline} />
+        <Tool label={player.playing ? 'Pause' : 'Stroke order'} active={player.playing} onClick={replay} />
         <Tool label={`${player.speed}×`} onClick={player.cycleSpeed} />
-        <Tool label="Grid" keyLabel="G" active={showGrid} onClick={toggleGrid} />
+        <Tool label="Grid" active={showGrid} onClick={toggleGrid} />
       </div>
       <PenCanvas
         size={size}
@@ -151,20 +130,18 @@ export function WritingBoard({
 
 function Tool({
   label,
-  keyLabel,
   active = false,
   disabled = false,
   onClick,
 }: {
   label: string;
-  keyLabel?: string;
   active?: boolean;
   disabled?: boolean;
   onClick: () => void;
 }) {
   return (
     <button type="button" className={`tool${active ? ' on' : ''}`} disabled={disabled} onClick={onClick} aria-pressed={active}>
-      {label} {keyLabel && <kbd>{keyLabel}</kbd>}
+      {label}
     </button>
   );
 }

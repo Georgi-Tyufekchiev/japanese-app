@@ -151,10 +151,10 @@ number-listening.md).
   the whole transcript), and the model is unloaded from memory as soon as it is done.
 - Timing tools for subtitle files, whose timing often differs from the stream (different intro
   or recap):
-  - an offset in ±100 ms (`[` `]`) and ±1 s (Shift + `[` `]`) steps
+  - an offset in ±100 ms and ±1 s steps (the − / + buttons in the 鬼 menu, where the file is named)
   - **sync to this line**: click a line in the transcript the moment it is heard, and the offset is set from it
   - the offset is remembered per show
-- Hide the line until hovered (`W`): listen first, then check (also for videos with Japanese burned into
+- Hide the line until hovered (鬼 menu): listen first, then check (also for videos with Japanese burned into
   the picture).
 - Not built: a slow repeat of a line (0.75×).
 
@@ -275,7 +275,7 @@ Like the lyrics view in Spotify or Apple Music, next to the video:
 │                              │    understood everything"    │
 │                              │                              │
 │                              │   日が沈み出した空と君の姿     │  (next)
-│ ‹A  S↻  D›   R ふりがな        │ New words (12)  Save…  ⚙     │
+│ ‹A  S↻  D›     ふりがな        │ New words (12)  Save…  ⚙     │
 └──────────────────────────────┴──────────────────────────────┘
 ```
 
@@ -398,7 +398,7 @@ Built in steps S1–S6 (this track's own numbering; S1 was the spike, 4.6.1; S6 
   - `songController.ts` (pure): within 16 s, a Japanese caption track made by people means the captions are the lyrics;
     otherwise the learner's own file, else LRCLIB with the learner's corrected search. Lyrics on screen hide the
     transcript, and YouTube's own captions (from the moment they are being looked for, so a caption track the page side
-    turns on for a moment never shows through; `contentSide.ts` `keepCaptionsHidden`).
+    turns on for a moment never shows through; `sites/shared/videoSite.ts`).
   - Remembered per video or Apple song on this PC (`lyrics/memory.ts`, 80 songs): the corrected artist and title, the
     timing, a dropped `.lrc`. The panel offers "Wrong or missing lyrics?" (search, or "Use a .lrc file…", or drop a
     file) and a Timing row (−1 s, −0.1, +0.1, +1 s, Reset; ⏱ on a line says "this is being sung now"). Timing applies
@@ -421,8 +421,9 @@ Built in steps S1–S6 (this track's own numbering; S1 was the spike, 4.6.1; S6 
   counts only what is left, and leaves once the song is Ready. **Save for phone** downloads the shown English as a file for
   KanjiApp (songs.md 16): no lyrics in it, and only on a click.
 - **Not built**: Apple's DOM lyrics as a third fallback (`nolyrics` goes straight to LRCLIB), word-by-word timing for
-  LRCLIB's plain lines, a pick list when LRCLIB has several versions, keys A/S/D/R on Apple Music (they would fight its
-  own shortcuts).
+  LRCLIB's plain lines, a pick list when LRCLIB has several versions. (The video keys are built on Apple Music too
+  since 6.6: ours act only while lyrics are shown and never while typing. No published list of the web player's letter
+  shortcuts was found, so the learner checks that none clashes.)
 
 ### 4.7 Saving words and lines: "Save to…"
 
@@ -437,10 +438,10 @@ Save 食べる to
                      [ Save ]      remembered for Frieren
 ```
 
-- `V` saves to the same place as last time for this show, and `Shift+V` opens the picker. The first save for a
+- `X` (or **Save to…** in the word's card) saves to the same place as last time for this show; ▾ opens the picker. The first save for a
   show always opens it. The choice keeps its lists by name (`overlay/saveChoice.ts`): a list's id changes when a sync
   or a restore puts the lists back, so a list deleted or renamed since is dropped, and `save` leaves out a list id
-  that no longer exists. A V that fails says so in the overlay's note.
+  that no longer exists. A save that fails says so in the overlay's note.
 - A word put in a list joins My words (KanjiApp's rule), so with a list ticked My words is ticked too, can't be
   unticked, and the note names it.
 - My words and lists already exist and sync. On the phone, saved words come in as My words flashcards (their own
@@ -487,8 +488,8 @@ and the kanji hover work anywhere.
 | Practice | What can I practise: one table in three groups. Cards and words: Mixed review (set up in place), English → Japanese (only the production cards, the weakest first, logged as practice; `getProductionPracticeQueue`), a list's words, Keeps slipping. Drills: Compounds with the pen, Readings, Listening, Fill the gap (one keyboard frame: 1–4, Space, P, Esc), from the practice source picked on the group's heading (the `drills` setting, the phone's Practice sheet's), missed words first (`getDrillRequest`); each answer goes to `practice_log` as on the phone (`savePracticeAnswer`: a study day, a missed compound kanji back to Starting). Writing: Tricky kanji. `#review` lands here | `review/PracticeView.tsx`, `drills/` |
 | · Flashcards | Both decks and the mixed review on the keyboard: Space, 1–4 (practice 1 / 3), U undo, P hear, F furigana, Esc (ending early says what is left and offers Carry on). A split card (question left, answer right) with a rating bar along its bottom. The round's rules are KanjiApp's, as a pure, tested module (`session.ts`). The rail is hidden while a round runs | `review/FlashcardSession.tsx` |
 | · Writing | The prompt beside a canvas as large as the window allows (`ink/useBoardSize.ts`); the pen always draws and once used the mouse doesn't; U takes the last grade back (`undoWritingReview`: its log row, the progress and the card it moved); pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del | `review/WritingSession.tsx`, `src/ink/` |
-| Read and watch | Breakdown (the sentence as an interlinear gloss with furigana and known-word underlines, the patterns it uses, the card's type, phrases and notes, the chosen word beside it, recent sentences; six real sentences to try when empty), and links to Local video and the Text reader (pc-sources.md V3, V7) | `BreakdownView.tsx` |
-| Mined lines | What have I collected, and from where: sources (All lines, then Netflix, YouTube, Crunchyroll, Songs, Video files, Pages, Text reader), the chosen source's lines, the line studied in a pane (its words with furigana and glosses, a click showing the word's details under the line as in Breakdown, the English, how it is built, its grammar patterns as refreshers) | `MinedView.tsx`, `mined/`, `words/SavedLineStudy.tsx` |
+| Read and watch | Breakdown (a text studied sentence by sentence, the chosen word beside it; recent sentences; six real sentences to try when empty; "Save line" keeps the text as a saved line, `source_kind` `text`), and links to Local video and the Text reader (pc-sources.md V3, V7) | `BreakdownView.tsx` |
+| Mined lines | What have I collected, and from where: sources (All lines, then Netflix, YouTube, Crunchyroll, Songs, Video files, Pages, Text reader), the chosen source's lines, the line studied in a pane (as a Breakdown sentence; a click shows the word's details under its sentence, Esc closes them). Deleting the chosen line chooses the one beside it | `MinedView.tsx`, `mined/`, `words/SavedLineStudy.tsx` |
 | Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, the lists and ★ My words as chips (drop rows on one to add them), sort by any column, file-manager selection, K, a bulk bar, a right-click menu, Looked up 3+ (pc-sources.md V8); the word's pane beside it (forms, the kanji, where it was met) | `words/` |
 | Kanji | The grid (box colours, filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board, and the full-screen practice sheet for the pen (never graded or logged; `utils/practiceSheet.ts`) | `kanji/` |
 | Grammar | Patterns: a searchable list by level and topic, or "From your videos" (breakdown.md 7.9), beside the chosen pattern (formation, note, example, corpus sentences with the pattern marked, the learner's own sentences); Making questions; Connectors; こそあど and pronouns; Counters & numbers | `grammar/` |
@@ -500,6 +501,14 @@ and the kanji hover work anywhere.
 | Settings | KanjiApp's review settings (travel with a merge); Speech for this PC (voice picker, online voices marked); Translation by AI · this PC (breakdown.md 5); Any web page; Appearance for this PC (System / Light / Dark; `ui/theme.ts`) | `SettingsView.tsx` |
 | Ctrl+K | Sections, Tama's journey, grammar patterns (てもいい, must), kanji, words, lists; Japanese input opens its breakdown. And the actions (7.5): start each round, open Local video and the Text reader, set the theme, show the keys | `CommandPalette.tsx`, `actions.ts`, `nav.ts` |
 | Hover | A kanji's preview wherever the mouse rests on one | `KanjiHover.tsx` |
+
+**A sentence studied** (`study/SentenceStudy.tsx`, one component for Breakdown, a mined line and Narabekae's reveal),
+per sentence in reading order: its type; the words as one unit each with furigana and a gloss, 、。」 bound to the word
+before and 「 to the word after; the English (a saved line's or a dictionary example's own, else the ✦ Translate button,
+only on a click); How it's built (choosing a phrase marks its words and the other way round); Grammar (a row a pattern:
+meaning, the link to its page, formation and points folded); Notes. Then "✦ What it reads as" on Breakdown. ← → move
+between words. Back from Grammar, Words or Kanji returns to the same sentence, word and scroll position (kept in memory
+for the tab, `study/sessionMemory.ts`).
 
 **Not on the PC**: haptics, widgets, text from photos, iPhone ↔ iPad Multipeer sync (the reader links over home
 Wi-Fi instead, 5.4).
@@ -901,64 +910,74 @@ site adapter / file ──► Cue[] ──► clean ──► offset ──► b
 
 ### 6.6 Site adapters
 
-Each site is one module implementing:
+A site is one row in `reader/src/sites/registry.ts` (id, name, match patterns, video or music, what its saved lines
+are called, whether it has series and whether sound can be recorded), a small adapter, and three short entrypoints.
+Everything else is shared:
 
-```ts
-interface SiteAdapter {
-  matches(url: URL): boolean;
-  videoKey(): string | null; // video id, watch id, or file name
-  title(): { show: string; episode: number | null } | null; // for "Save to…" memory and Jimaku search
-  tracks(): Promise<TrackInfo[]>; // language, kind (manual / auto / forced / image / file), label
-  load(track: TrackInfo): Promise<Cue[]>;
-  clock(): { now(): number; seek(ms: number): void; play(): void; pause(): void; paused(): boolean };
-  hideNativeCaptions(hide: boolean): void;
-  onNavigate(cb: () => void): () => void; // the sites are single-page apps
-}
-```
+| Shared | Where | What it owns |
+|---|---|---|
+| A video site | `sites/shared/videoSite.ts` (`startVideoSite`) | Changing video, on / off, the English line, the caption events, the line following the clock, hiding the site's captions, subtitle files, the player for keys and saved lines, and what is said when nothing arrives |
+| A song | `sites/shared/songSession.ts`, `SongColumn.tsx`, `lrclibClient.ts` | Which lyrics win, LRCLIB, the corrected search, a `.lrc` file, timing, the column and its one-line notes |
+| The interface | `overlay/mount.tsx` (`mountOverlay`) | The line, the 鬼 button, the transcript and the lyrics, each in a closed shadow root at the place the site gives; the page's theme |
+| The page scripts | `sites/shared/messages.ts`, `pageSide.ts` | Tag, direction and shape of every message; reading the player's own requests; sending again what was seen |
 
-Sites change without notice, so each adapter is small, isolated and covered by a fixture test (section 11). Spikes S3
+A video adapter (`VideoAdapter`) gives `video()`, `videoId()`, `title()` and `show()`, and where they apply
+`adShowing()`, `captionCss`, `navigationEvent`, `songs` and `captions` (`read` a page message, `ask` for the Japanese
+track, `release` it, `parse` the file). **The adapter owns the clock**: `now()` and `seek(seconds)` default to the
+`<video>`'s time, and everything else reads the time through the player (`overlay/player.ts`), never from the video.
+An adapter without `captions` is a site we cannot read: it still gets the button, the transcript, the keys and the
+learner's own subtitle file (`sites/__tests__/fileOnlySite.test.ts`). `sites/__tests__/siteContract.test.ts` runs
+over the registry, so a new row fails until it is complete. `node scripts/sites.mjs` (in `reader/`, after a build)
+drives the built extension on stand-in pages for all three sites in headless Chrome; it proves our side, not that the
+real sites still behave as the stand-ins do.
+
+Sites change without notice, so each adapter is small and covered by a fixture test (section 11). Spikes S3
 (YouTube), S4 (Netflix) and S-AM (Apple Music) confirmed the approaches below. Crunchyroll and Jimaku are designed, not
 built (`docs/later.md` 5.3–5.5).
 
 - **YouTube**: the track list (`captionTracks`) is in the player response. Downloading a track now needs the
-  player's own proof-of-origin token (`pot`) on the timedtext URL; without it the response is empty. The options,
-  in order:
-  1. Turn on the Japanese track through the player API, then read the player's own json3 response with a
-     MAIN-world observer of `fetch` / XHR on `/api/timedtext`. This is the most robust, but it is a small patch of
-     the page.
-  2. ~~The service worker calls `youtubei/v1/player` as the Android client.~~ Dropped (28 October 2026): it means
-     posing as another app to get past YouTube's token check, which is getting around a bot check. Option 1 only
-     reads what the player already downloaded for the learner, in the learner's own browser.
-  3. Fallback: read the on-screen caption DOM (current line only, no transcript).
-
-  Auto-generated tracks (ASR) have no punctuation and more errors. They're labelled "auto-generated" and are
-  never the default when a manual track exists. Ads play in the same `<video>`, so time-following pauses while an
-  ad shows.
-- **Netflix**:
-  - A MAIN-world script reads the track list and the timed-text URLs from the player state: the player's
-    internal session objects, with no contract, so they can change.
-  - The page side downloads the IMSC 1.1 file from that URL (spike S4, 4.1.1): no host permission.
-  - The URLs of the profile's languages are there before any choice; for another track the page side selects it
-    briefly through the player and puts the learner's track back.
-  - Image-based tracks (`nflx-cmisc`) have no text. The adapter says so ("This title's Japanese subtitles are
-    images; Onigi Reader can't read them") and offers a subtitle file instead (4.4).
-- **Crunchyroll** (designed, `docs/later.md` 5.5):
-  - No Japanese tracks to read. The adapter finds the `<video>` (possibly inside the player's iframe, so the
-    content script runs in all frames of the player's origin) and gives its clock.
-  - The show title and episode number for the Jimaku search and per-show memory come from the page.
-  - It leaves Crunchyroll's own English subtitles on.
-- **Songs on YouTube**: the YouTube adapter also answers `song()`, `{ artist, title, seconds } | null`, from the
-  music metadata or the title. `reader/src/sites/lrclib.ts` searches LRCLIB (exact match first, then search,
-  filtered by length) and caches what it finds.
-- **Apple Music** (`reader/src/sites/applemusic/`, spike S-AM, 4.6.1): a MAIN-world hook keeps the
-  player's own `…/songs/{id}/syllable-lyrics` (or `…/lyrics`) TTML; `MusicKit.getInstance()` gives now-playing,
-  the account storefront and `seekToTime`; the clock is the page's `<audio>.currentTime` (MusicKit's time is
-  whole seconds). `song()` comes from `nowPlayingItem`. The panel takes the place of Apple's lyrics sidebar.
-  Fallbacks: Apple's lyrics DOM, then LRCLIB.
+  player's own proof-of-origin token (`pot`) on the timedtext URL; without it the response is empty. So the page side
+  turns the Japanese track on through the player API and reads the player's own json3 response (a `fetch` / XHR
+  observer on `/api/timedtext`). ~~Calling `youtubei/v1/player` as the Android client~~ was dropped (28 October 2026):
+  it means posing as another app to get past a bot check. Auto-generated tracks have no punctuation and more errors:
+  labelled "auto-generated", never chosen over a manual one. Ads play in the same `<video>`, so no line shows while one
+  does. Music videos get lyrics from LRCLIB (`sites/lrclib.ts`) when they have no Japanese captions made by people.
+- **Netflix**: the page side reads the track list and the subtitle files' URLs from the player state (internal
+  objects, with no contract) and downloads the IMSC 1.1 file itself: no host permission. Image-based tracks have no
+  text, which is said, and a subtitle file works instead (4.4). The video is encrypted, so no sound is recorded
+  (the registry's `clips: false`).
+- **Apple Music** (`sites/applemusic/`, spike S-AM, 4.6.1): a MAIN-world hook keeps the player's own
+  `…/songs/{id}/syllable-lyrics` (or `…/lyrics`) TTML; `MusicKit.getInstance()` gives now-playing, the account
+  storefront and `seekToTime`; the clock is the page's `<audio>.currentTime` (MusicKit's time is whole seconds). The
+  lyrics column takes the place of Apple's lyrics sidebar; the 鬼 button sits in the corner of the page. Same keys, on /
+  off and light or dark page as on the video sites (no line on a picture, so nothing to hide or repeat).
 - **Local file** (the `player` page): its own `<video>` with a file from disk; the title and episode come from
   the file name (`[Group] Show - 03.mkv`).
-- **Jimaku** (designed, `docs/later.md` 5.4; for Crunchyroll and local files): AniList search by title, then Jimaku
-  entries by AniList id, the files of an entry, and a download (unzipping `.zip`). It needs the learner's API key.
+
+**States**, each one line in the button's menu or the lyrics column: looking for subtitles; no Japanese subtitles (or
+none at all); no Japanese subtitles on a live stream; subtitles are images; they didn't load (after 25 s, ads not
+counted, with **Try again**); off; a song with no synced lyrics (with the search and file tools), with a hint to sign
+in when Apple Music says the learner isn't. LRCLIB out of reach (no network, 429 or 5xx) is said as that, with **Try again**,
+and nothing is kept.
+
+**Adding a service**
+
+1. A row in `sites/registry.ts`; its saved-line kind in `utils/savedLines.ts` (`SOURCES`, with the link back).
+2. `sites/<id>/contentSide.ts` with the adapter; `bridge.ts` and `pageSide.ts` only when the page must be asked.
+3. Entrypoints `<id>.content/index.tsx` (`mountOverlay` with its anchors) and, for a page script, `<id>-main.content.ts`.
+4. A line in `siteContract.test.ts`'s `PARTS`, fixtures of the real page's answers, and a stand-in page for the harness.
+5. A new match pattern is a new permission the learner sees: ask first (10.1).
+
+What the next three would need. What is said about them here was read (September–October 2026), **not tested**:
+
+- **Crunchyroll**: nearly all titles have no Japanese track (third-party sources; one says a small subset has Japanese
+  CC), so the file-only adapter with the learner's `.ass` / `.srt` is the real use. Still to find: which frame holds the
+  `<video>` (the content script must run there), the show and episode on the page, its own keys (S5).
+- **Disney+**: asbplayer's compatibility page (https://docs.asbplayer.dev/docs/compatibility/) says seeking and timing
+  are broken there: the `<video>`'s time is not the programme's. The adapter needs its own `now()` and `seek()` from
+  the player before anything else works; then the captions' source, and whether the picture is encrypted (`clips`).
+- **Prime Video**: the same page says timing can be about 30 s off, so also `now()` / `seek()`; then the captions'
+  source, the title and episode, and one match per country domain.
 
 #### 6.6.1 The overlay on YouTube, as built
 
@@ -991,8 +1010,8 @@ built (`docs/later.md` 5.3–5.5).
   button stays, dimmed, to turn the overlay back on. (A badge over the video, the first version, was in the way.) A
   key's note shows for a moment above the line.
 - **Save to…** (4.7, `src/overlay/save.ts`, `SavePicker.tsx`): in a word's card, My words and lists (the channel's
-  own, "<channel> · words", made on the first save; any other); the choice is remembered per channel, so V saves the
-  next word straight there and Shift+V asks again. Two `api` calls, `places` (one statement for where the words are)
+  own, "<channel> · words", made on the first save; any other); the choice is remembered per channel, so X saves the
+  next word straight there and ▾ asks again. Two `api` calls, `places` (one statement for where the words are)
   and `save` (adds only, never removes),
   over the shared `addMyWords` / `addWordsToList` / `createCustomList`, so the phone gets them with a merge.
 - **Saved lines** (5.2; KanjiApp 2.3): "Keep this line with it" in the picker (one word, on by default,
@@ -1017,7 +1036,7 @@ built (`docs/later.md` 5.3–5.5).
   sounds like [Music] dropped). Shown under the line, under each transcript line, and always in a line's card.
 - **Clicks inside**: a window listener can't see into a closed shadow root (the event's path stops at the host), so
   "inside the menu or card" means "on our host" (`src/overlay/inside.ts`).
-- **The transcript** (4.5, G or Lines; `src/overlay/Panel.tsx`, `panelState.ts`): at the top of YouTube's right
+- **The transcript** (4.5, the 鬼 menu; `src/overlay/Panel.tsx`, `panelState.ts`): at the top of YouTube's right
   column, the player's height, above the recommendations (hiding them makes YouTube rearrange the page: comments move
   right, recommendations under the video). Every line with its time, its words not known yet underlined, ● on lines
   with exactly one (i+1); a click jumps there; the line being spoken stays in view unless the learner has just
@@ -1029,13 +1048,14 @@ built (`docs/later.md` 5.3–5.5).
   `sentenceCards`: type and politeness, phrases with roles and English, notes, the grammar patterns found); the list
   stops following the video while a card is open. Follows YouTube's light or dark page. Anchored at `ytd-watch-flexy #secondary-inner`: a bare
   `#secondary` also matches the loading skeleton's.
-- **Keys** (7.5, captured before the page's own, never while typing): A / S / D previous, same and next line
-  (`jumpTarget`); H shadowing (the line three times, a pause to say it along before each repeat; again stops it; not
-  on songs); Q auto-pause at the end of each line; R furigana; W hide the line until the mouse is over it (for
-  videos with Japanese burned into the picture); in the popup 1 / 3 new / known, Esc.
-- **On / off** for this PC (`src/overlay/enabled.ts`): Off in the badge or Alt+O. Off, the overlay turns nothing on:
+- **Keys** (7.5, captured before the page's own, never while typing or composing, only with Japanese lines loaded):
+  A / S / D previous, same and next line (`jumpTarget`), E English, B the line's card, X save the open word (else the
+  line), Esc close. Everything else is in the 鬼 menu: furigana, transcript or lyrics, hide the line until pointed at
+  (for videos with Japanese burned into the picture), pause at the end of each line, **Repeat this line 3 times**
+  (shadowing, `overlay/repeat.ts`; not on songs), the subtitle file and its timing, off / on.
+- **On / off** for this PC (`src/overlay/enabled.ts`): **Turn Onigi Reader off** in the 鬼 menu. Off, the overlay turns nothing on:
   no line, no keys, and YouTube's captions go back to what they were before it turned Japanese on (off, or the
-  learner's own track; the page side remembers it per video). A faint 鬼 in the corner, with YouTube's controls,
+  learner's own track; the page side remembers it per video). The 鬼 button, dimmed,
   turns it back on. The setting is read before anything is turned on.
 - **Long transcripts follow the video**: from
   `FOLLOW_FROM_LINES` (150) the list shows 3 lines before the spoken one and 12 after (`followWindow`,
@@ -1071,7 +1091,7 @@ matches `www.netflix.com/*`, no new permission.
   rows). `cleanLine` now carries a file's ruby through every removal and join (each character keeps its offset in the
   raw line), and takes speaker labels at the start of any row.
 - **Where things sit**: the line in `[data-uia="player"]` (higher than on YouTube, clear of the 135 px control
-  bar); the 字 button before Netflix's audio-and-subtitles button (`autoMount`: the bar is only in the page while the
+  bar); the 鬼 button before Netflix's audio-and-subtitles button (`autoMount`: the bar is only in the page while the
   controls show); the transcript as a drawer over the right of the picture (Netflix has no column beside it), sized
   from its host (`Panel`'s `fitTo`).
 - Not seen yet: an image-only Japanese track.
@@ -1193,55 +1213,24 @@ The panel beside the video (transcript, 30% of the window at first):
 
 ### 7.5 Keyboard shortcuts
 
-Every key lives in one list, `reader/src/ui/shortcuts.ts`, which the app shows: **?** anywhere in Study (or Keys at
-the foot of the rail) opens all of them, and **Keys** in the 鬼 menu on a video shows the video's. A key added in code
-is added there. Keys never act while the learner types in a box, and on a video they avoid the sites' own (Space, K, J,
-L, F, M, C, the arrows, the digits outside the popup).
+Few keys, each meaning one thing everywhere; the only combination is Ctrl+K. The list lives in
+`reader/src/ui/shortcuts.ts` (**?** in Study, **Keys** in the 鬼 menu on a video); a key added in code is added there.
+`study/__tests__/keys.test.ts` fails on a key Study handles that is not listed.
 
-On a video (YouTube, Netflix, the local player; 6.6.1):
-
-| Key | Action |
+| Where | Keys |
 |---|---|
-| `A` / `S` / `D` | previous line / repeat line / next line |
-| `H` | shadowing: the line three times, with a pause to say it along (not on songs) |
-| `Q` | auto-pause at the end of each line |
-| `R` | cycle furigana mode (new words / all / off) |
-| `W` | hide the line until hovered |
-| `G` | the transcript beside the video (also in the 鬼 menu); on a song, the lyrics |
-| `L` | full-screen lyrics (or the side panel) off and on, on a song |
-| `B` | the spoken line's sentence card in the panel (again or Esc: close); it never pauses or plays the video |
-| `X` | save the line on its own (also ＋ at the end of the line): a saved line with no word |
-| click a word | its popup (pauses the video; closing it plays on) |
-| In the popup: `1` / `3` | mark not known / known |
-| In the popup: `V` / `Shift+V` | save as last time for this show or channel / choose where |
-| `Esc` | close the popup, the Keys card or a line's card |
-| `Alt` + `O` | Onigi Reader off / on (also in the 鬼 menu) |
-| `E` | English line on / off (the video's English track made by people; kept per PC) |
-| `[` / `]` (Shift: ×10) | subtitle file timing −100 ms / +100 ms (only while a file is on the video) |
-| `Shift` (hold) | show known words; with hover, the popup on any page (pc-sources.md V6) |
+| Everywhere in Study | Ctrl+K search and actions · ? the list · Esc close, end the round · ↑ ↓ ← → previous / next item · Enter in a text field |
+| In a round | Space show, then next · 1 2 3 4 answer or rate (of two: 1 and 3) · U undo the last rating · P hear it again |
+| On a video or song | A S D previous, same, next line · E English · B the line's card · X save the open word, else the line |
+| Local video also | Space play / pause · ← → seek · F full screen |
 
-**Study: few keys, the rest through Ctrl+K.** Ctrl+K and ? anywhere; in a session Space and 1 to 4, with the keys the
-session's own bar shows (U, P, F, O, R, G and the others). Ctrl+K finds places (sections, kanji, words, lists, grammar)
-and runs actions (`study/actions.ts`, one list that the palette, its tests and the Keys panel share):
+Everything else is a click: a button, a menu item or a Ctrl+K action. No key acts while the learner types or an IME
+composes, or takes a site's own key while our lines are not on screen. The browser command for underlining a page
+(Alt+Shift+U, changed at chrome://extensions/shortcuts) has no button yet and is not in the list.
 
-| Action (type a word of it) | What it does |
-|---|---|
-| Start flashcards, Start My words, Start writing | Today's round, or practice once none is left (the rules of the buttons on Today) |
-| Start mixed review, Practise English → Japanese, Practise a list's words, Practise tricky kanji | the round of Practice's row of that name |
-| Start Compounds, Readings, Listening, Fill the gap | the drills |
-| Open Local video, Open Text reader | the pages that open in a tab |
-| Dark theme, Light theme, Theme as Windows is set | the PC's theme (`ui/theme.ts`) |
-| Show keyboard shortcuts | the Keys panel |
-
-- **Starting a round**: a round starts on Today or Practice, the pages that hold the queues' facts. The palette leaves a
-  request (`review/roundRequest.ts`), opens Today unless one of the two is open, and the page starts the round. When
-  there is nothing to start it says so for a few seconds; no round is offered while one is running.
-- **Key hints** show only where a key is used: on a session's rating bar and controls, on the video's controls (the 鬼
-  menu), and by a field's own button (Esc, Ctrl+Enter).
-- **The palette**: ↑ ↓ choose, Enter opens or runs (not while an IME composes), Esc closes and gives the focus back,
-  Ctrl+K again closes; the mouse moves the choice only when it moves.
-- Study's other keys (flashcards, writing, drills, Words, Kanji, Grammar, Breakdown, Journey) are in the same file and in
-  the Keys panel.
+Ctrl+K finds places (sections, kanji, words, lists, grammar) and runs actions (`study/actions.ts`): start a round, open
+Local video or the Text reader, set the theme, show the keys. A round asked from the palette is left as a request
+(`review/roundRequest.ts`) for Today or Practice to start; none is offered while one is running.
 
 ---
 

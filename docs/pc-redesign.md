@@ -169,6 +169,7 @@ All of these were built between 16 and 18 November 2026.
   - **Am I keeping up** counts review days in the last 14 (Yes from 10, "Partly." from 5).
   - Long titles end in an ellipsis.
 - **P8 · Keys.**
+  - The key set is now the one in [pc-reader.md 7.5](pc-reader.md), which overrides the keys named here.
   - **Ctrl+K runs actions** (`study/actions.ts`, shared by the palette, its tests and the Keys panel): every round, Open
     Local video, Open Text reader, the theme, the shortcuts.
   - **Starting a round** from the palette leaves a request (`review/roundRequest.ts`) that Today or Practice takes. When
@@ -189,7 +190,8 @@ All of these were built between 16 and 18 November 2026.
   - **The panels' type**: the overlay's scale, from the window's height (18 / 13.5 px at 1440 tall). The lyrics are 1.2
     and 1.6 times the body. Targets are 32 px.
   - **The lyrics panel** is always dark with the shared `.button`. Its host's `pointer-events: none !important`.
-  - **The card** opens and closes without pausing (3). Apple Music has no B or Esc of ours: ⓘ and ×.
+  - **The card** opens and closes without pausing (3). Apple Music has no B or Esc of ours: ⓘ and ×
+    (since then it has them, while its lyrics are shown; pc-reader.md 6.6).
   - **The sentence card without the AI** says one quiet line (`CARD_PROBLEM_TEXT`, `ai/translate.ts`).
 - **P10 · Netflix's panel.** The see-through drawer (3). Built from the code only; the learner checks it on Netflix.
 - **P11 · The low pages.**

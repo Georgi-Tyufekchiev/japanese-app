@@ -219,14 +219,13 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target) || !round) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing || isTyping(event.target) || !round) return;
       const k = event.key.toLowerCase();
       if (k === 'u') return void undo();
       if (!card) return;
       if (k === 'escape') return setEnded(true);
       if (k === 'p' && spoken) return void speakJapanese(spoken);
-      if (k === 'f') return setHint((on) => !on);
-      if (k === ' ' || k === 'enter') {
+      if (k === ' ') {
         event.preventDefault();
         // A button focused by a click would act on the same key too.
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -307,7 +306,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
             <p className="hint-keys">
               {style === 'read' && !display.cardFrontReading && (
                 <button className={`hint-key${hint ? ' on' : ''}`} onClick={() => setHint((on) => !on)}>
-                  <kbd>F</kbd> <span lang="ja">ふりがな</span>
+                  <span lang="ja">ふりがな</span>
                 </button>
               )}
               {spoken && (

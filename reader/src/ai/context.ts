@@ -34,9 +34,11 @@ export function trimContext(context: unknown): LineContext | null {
 
 /**
  * The context of line `index` of a transcript or song. A card and "Translate lines" must both build it here, from the same
- * texts and title, or the card won't find the batch's answer.
+ * texts and title, or the card won't find the batch's answer. `song`: a repeated line is read where it is first sung,
+ * so a chorus has one English.
  */
-export function contextAt(texts: readonly (string | null | undefined)[], index: number, title?: string | null): LineContext | null {
+export function contextAt(texts: readonly (string | null | undefined)[], line: number, title?: string | null, song?: boolean): LineContext | null {
+  const index = song && texts[line] ? texts.indexOf(texts[line]) : line;
   const at = (from: number, to: number) => texts.slice(Math.max(0, from), Math.max(0, to)).filter((t): t is string => !!t);
   return trimContext({ title, before: at(index - CONTEXT_BEFORE, index), after: at(index + 1, index + 1 + CONTEXT_AFTER) });
 }

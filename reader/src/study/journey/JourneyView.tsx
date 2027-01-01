@@ -107,25 +107,6 @@ export function JourneyView({
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  // + / - / 0 (JourneyHome owns the other keys).
-  const keys = useRef<(event: KeyboardEvent) => void>(() => {});
-  keys.current = (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const target = event.target as HTMLElement | null;
-    if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
-    if (event.key === '+' || event.key === '=') zoomBy(1.4);
-    else if (event.key === '-') zoomBy(1 / 1.4);
-    else if (event.key === '0') setView(wholeSheet());
-    else if (event.key === 'f' || event.key === 'F') setView(startingView(legs));
-    else return;
-    event.preventDefault();
-  };
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => keys.current(event);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
   const k = markScale(view.zoom);
   const seaPath = useMemo(() => smoothPath(seaPoints(), true), []);
   const tama = tamaOnRoute(cat, legs, minutes / 1440);
@@ -216,13 +197,13 @@ export function JourneyView({
         {size.w > 0 && <ParticleLayer season={season} weather={weather === 'wind' ? 'fair' : weather} width={size.w} height={size.h} />}
         {tip !== null && <PrintCard station={tip} date={dayLabel(reachedOn(studyDays, tip))} box={box} />}
         <div className="journey-zoom" role="group" aria-label="Zoom">
-          <button className="journey-zoom-button" onClick={() => zoomBy(1.4)} disabled={view.zoom >= MAX_ZOOM} aria-label="Zoom in" title="Zoom in (+)">
+          <button className="journey-zoom-button" onClick={() => zoomBy(1.4)} disabled={view.zoom >= MAX_ZOOM} aria-label="Zoom in" title="Zoom in">
             +
           </button>
-          <button className="journey-zoom-button" onClick={() => zoomBy(1 / 1.4)} disabled={view.zoom <= 1} aria-label="Zoom out" title="Zoom out (-)">
+          <button className="journey-zoom-button" onClick={() => zoomBy(1 / 1.4)} disabled={view.zoom <= 1} aria-label="Zoom out" title="Zoom out">
             −
           </button>
-          <button className="journey-zoom-button wide" onClick={() => setView(clampView(view.zoom > 1 ? wholeSheet() : startingView(legs)))} title="The whole road (0), or back to where you are (F)">
+          <button className="journey-zoom-button wide" onClick={() => setView(clampView(view.zoom > 1 ? wholeSheet() : startingView(legs)))} title="The whole road, or back to where you are">
             {view.zoom > 1 ? '全' : '今'}
           </button>
         </div>
@@ -236,9 +217,11 @@ export function JourneyView({
         </span>{' '}
         · {selected === 0 ? 'Home, where it starts' : selected >= TOTAL_LEGS ? 'The end of the road' : `Station ${selected} of ${TOTAL_LEGS - 1}`} ·{' '}
         {reached ? (date ? `reached ${date}` : 'home') : `${selected - legs} ${selected - legs === 1 ? 'leg' : 'legs'} ahead`}
-        <span className="muted journey-caption-keys">
-          <kbd>←</kbd> <kbd>→</kbd> step · <kbd>Enter</kbd> postcard · wheel or <kbd>+</kbd> <kbd>-</kbd> zoom · <kbd>0</kbd> whole road · <kbd>R</kbd> where Tama is
-        </span>
+        {selected !== legs && (
+          <button className="link journey-caption-back" onClick={() => onSelect(legs)}>
+            Where Tama is
+          </button>
+        )}
       </p>
     </div>
   );

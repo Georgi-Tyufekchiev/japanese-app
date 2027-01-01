@@ -20,7 +20,7 @@ interface LyricsState {
   timing: LyricsTiming;
   /** The song's timing correction in ms (positive: the lyrics come later), remembered per song by the adapter. */
   offsetMs: number;
-  /** The line in Latin letters under the Japanese one (R); kept per PC by the adapter. */
+  /** The line in Latin letters under the Japanese one; kept per PC by the adapter. */
   romajiShown: boolean;
 }
 

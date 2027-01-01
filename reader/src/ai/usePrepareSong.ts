@@ -3,7 +3,7 @@ import { browser } from 'wxt/browser';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 
-import { jobsToPrepare, prepareLines, type PrepareProgress, type PrepareResult } from './prepare';
+import { jobsToPrepare, prepareLines, type About, type PrepareProgress, type PrepareResult } from './prepare';
 import { AI_CANCEL_MESSAGE, type AiAnswer, type AiTranslateRequest } from './translate';
 import { useAiEnabled } from './useAiEnabled';
 
@@ -26,7 +26,7 @@ export function usePrepareSong(
   lines: readonly (SentenceBreakdown | null)[],
   english: readonly (string | null | undefined)[],
   /** Present: each line is translated with its neighbours (and the title), as the cards that ask the same way. */
-  about?: { title: string | null },
+  about?: About,
 ): { state: PrepareState; start: () => void; stop: () => void } {
   const enabled = useAiEnabled();
   const [run, setRun] = useState<PrepareState | null>(null);
@@ -36,6 +36,7 @@ export function usePrepareSong(
   /** The line being translated now: Stop ends that one, not a card's. */
   const asking = useRef<string | null>(null);
   const title = about?.title;
+  const song = about?.song;
   const wanted = jobsToPrepare(lines, english, about);
   const cancel = useCallback(() => {
     if (asking.current) void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE, text: asking.current }).catch(() => undefined);
@@ -58,7 +59,7 @@ export function usePrepareSong(
   );
 
   const start = useCallback(() => {
-    const todo = jobsToPrepare(lines, english, title === undefined ? undefined : { title });
+    const todo = jobsToPrepare(lines, english, title === undefined ? undefined : { title, song });
     if (todo.length === 0) return;
     stopped.current = false;
     running.current = true;
@@ -80,7 +81,7 @@ export function usePrepareSong(
       }
       if (mine === runId.current) setRun({ status: 'finished', result });
     });
-  }, [lines, english, title]);
+  }, [lines, english, title, song]);
 
   // Stop: no more lines, and the line being translated is cut short (the model is then freed by the background script).
   const stop = useCallback(() => {

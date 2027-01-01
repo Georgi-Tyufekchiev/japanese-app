@@ -14,8 +14,7 @@ import { SpeakButton } from './SpeakButton';
  * A line saved from a video (docs/pc-reader.md 5.2), as in KanjiApp: the line, the video's English, where it is from
  * (a link to the video at that second), its sound, and delete. `word` shows the word it was saved for. "Grammar"
  * breaks the line down when asked and lists the patterns it uses as chips (level and Minna no Nihongo lesson);
- * `onOpenPattern` opens one on Study's Grammar page. With `onSelect` (Mined, where the chosen line is
- * studied beside the list) the row picks the line instead and has no Grammar toggle.
+ * `onOpenPattern` opens one on Study's Grammar page.
  */
 export function SavedLineItem({
   line,
@@ -23,16 +22,12 @@ export function SavedLineItem({
   onOpenWord,
   onDelete,
   onOpenPattern,
-  selected = false,
-  onSelect,
 }: {
   line: SavedLine;
   word?: string | null;
   onOpenWord?: () => void;
   onDelete?: () => void;
   onOpenPattern?: (patternId: string) => void;
-  selected?: boolean;
-  onSelect?: () => void;
 }) {
   const url = savedLineUrl(line);
   // null: not asked for yet; then the line's patterns.
@@ -42,14 +37,10 @@ export function SavedLineItem({
     void breakDownTexts([line.text]).then(([b]) => setPatterns(b ? patternsInLine(b.pieces) : []));
   };
   return (
-    <div
-      className={`card-sentence saved-line${onSelect ? ' choosable' : ''}${selected ? ' chosen' : ''}`}
-      aria-current={selected || undefined}
-      onClick={onSelect}
-    >
+    <div className="card-sentence saved-line">
       <div>
         {word && (
-          <button className="saved-line-word" lang="ja" onClick={(e) => (e.stopPropagation(), onOpenWord?.())}>
+          <button className="saved-line-word" lang="ja" onClick={() => onOpenWord?.()}>
             {word}
           </button>
         )}
@@ -62,18 +53,16 @@ export function SavedLineItem({
         )}
         <p className="muted saved-line-source">
           {url ? (
-            <a href={url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>
+            <a href={url} target="_blank" rel="noreferrer noopener">
               ▶ {savedLineSource(line)}
             </a>
           ) : (
             savedLineSource(line)
           )}
-          {!onSelect && ' · '}
-          {!onSelect && (
+          {' · '}
           <button className="saved-line-grammar" aria-expanded={patterns !== null} onClick={toggleGrammar}>
             Grammar {patterns ? '▴' : '▾'}
           </button>
-          )}
         </p>
         {patterns &&
           (patterns.length === 0 ? (
@@ -92,7 +81,7 @@ export function SavedLineItem({
             </div>
           ))}
       </div>
-      <span className="saved-line-actions" onClick={(e) => e.stopPropagation()}>
+      <span className="saved-line-actions">
         <ClipButton lineKey={line.key} />
         <SpeakButton text={line.text} label="Read the line aloud" />
         {onDelete && (

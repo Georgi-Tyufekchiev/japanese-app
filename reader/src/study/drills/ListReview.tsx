@@ -107,22 +107,21 @@ export function ListReview({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing || isTyping(event.target)) return;
       const k = event.key.toLowerCase();
       if (k === 'escape') return void (done ? onExit() : setDone(true));
       if (!card) return;
-      if (k === ' ' || k === 'enter') {
+      if (k === ' ') {
         event.preventDefault();
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         return reveal();
       }
       if (k === 'p') return void speakJapanese(spoken);
-      if (k === 'f' && mode === 'meaning') return toggleFurigana();
       if (revealed && (k === '1' || k === '3')) grade(k === '3');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [card, revealed, reveal, grade, spoken, mode, toggleFurigana, done, onExit]);
+  }, [card, revealed, reveal, grade, spoken, done, onExit]);
 
   if (error) {
     return (
@@ -204,7 +203,7 @@ export function ListReview({
         )}
         {mode === 'meaning' && (
           <button className={`toggle-chip${display.furigana ? ' on' : ''}`} aria-pressed={display.furigana} onClick={toggleFurigana}>
-            ふりがな <kbd>F</kbd>
+            ふりがな
           </button>
         )}
         <button className="link" onClick={() => setDone(true)}>

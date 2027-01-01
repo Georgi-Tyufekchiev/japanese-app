@@ -499,7 +499,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 
 **Study**
 - [ ] The toolbar button opens Study; Today shows your data (merge a phone backup in Data first, once).
-- [ ] ? (or Keys at the foot of the rail) lists every key; Esc closes it.
+- [ ] ? (or Keys at the foot of the rail) lists every key on one small card, three groups; Esc closes it.
 - [ ] The theme switch at the foot of the rail changes light / dark at once and stays after a reload.
 - [ ] Close Chrome completely and reopen it: Study still has your data.
 - [ ] Data → PC file → Download the PC file, then remove the unpacked extension at `chrome://extensions`, load it again and
@@ -538,19 +538,19 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 **YouTube** (a video with Japanese subtitles made by people, and one with only auto-generated ones)
 - [ ] The badge says "日本語 · N lines · X% of M words known"; the Japanese line follows the speech; YouTube's own
       captions don't show under it.
-- [ ] Furigana over the words not known yet; the badge's switch (or R) cycles new words / all / off.
-- [ ] A click on a word pauses the video and opens its card; "I know this word" (or 3) removes its underline and
+- [ ] Furigana over the words not known yet; the 鬼 menu's Furigana switch says new words / all / off.
+- [ ] A click on a word pauses the video and opens its card; "I know this word" removes its underline and
       raises the %; Esc or a click elsewhere plays on.
-- [ ] A / S / D go to the previous, same and next line; Q pauses at the end of each line; W hides the line until
-      the mouse is over it.
-- [ ] Full screen (F) keeps the line, larger; an ad shows no line; the next video (click a suggestion) loads its
+- [ ] A / S / D go to the previous, same and next line; in the 鬼 menu, Pause at the end of each line, Hide the line until pointed at and Repeat
+      this line 3 times each act.
+- [ ] Full screen keeps the line, larger; an ad shows no line; the next video (click a suggestion) loads its
       own track.
-- [ ] Typing in YouTube's search box doesn't trigger A / S / D / Q / R / W.
+- [ ] Typing in YouTube's search box doesn't trigger A / S / D / E / B / X, and every other key (F, M, K, J, L…) is YouTube's own.
 - [ ] The 鬼 button sits in YouTube's control bar beside CC; its menu's options all act (furigana, transcript, hide,
       auto-pause, all keys, off / on), and it closes on Esc or a click elsewhere.
 - [ ] In a word's card, Save to… (first time) shows the picker with My words and "<channel> · words"; Save puts the
-      word there (check Study → Words, ★ My words and the list); V on the next word saves straight there; Shift+V
-      asks again. Esc in the picker closes only the picker.
+      word there (check Study → Words, ★ My words and the list); X on the next word saves straight there; the
+      button's ▾ asks again. Esc in the picker closes only the picker.
 - [ ] In the transcript's New words, Select several…: pick words, ✓ Known takes them off the list (Undo brings them
       back); Save to… saves the selection; Invert selects the rest.
 - [ ] Save to… with "Keep this line with it": Study → Words → ▶ Saved lines shows the line with the video's
@@ -564,17 +564,26 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] On a video with Japanese and English subtitles (made by people), E shows the English under the line and in the
       transcript; it matches what is said; the CC button is left as it was (off stays off). On a video without English,
       E says so and the menu row is greyed.
-- [ ] G (or Lines) opens the transcript in the right column, as tall as the video: the spoken line is highlighted and
+- [ ] Transcript beside the video (the 鬼 menu) opens the transcript in the right column, as tall as the video: the spoken line is highlighted and
       stays in view; a click on a line jumps there; ● marks lines with one new word; New words in this video jumps to
-      a word and ✓ marks it known. It stays open on the next video, and G closes it.
-- [ ] Off in the badge (or Alt+O) turns the overlay off: the line goes, YouTube's captions are as they were before
-      (off if they were off), other videos stay untouched, and it is still off after a reload; the faint 鬼 or
-      Alt+O turns it back on.
+      a word and ✓ marks it known. It stays open on the next video, and its × closes it.
+- [ ] Turn Onigi Reader off (the 鬼 menu) turns the overlay off: the line goes, YouTube's captions are as they were before
+      (off if they were off), other videos stay untouched, and it is still off after a reload; the faint 鬼 turns
+      it back on.
+
+**One interface on every site** (January 2027; real sites, which the test pages only imitate)
+- [ ] YouTube, Netflix and Apple Music show the same 鬼 menu, word card and line card; the 鬼 button sits right in each
+      player's controls, on Apple Music at the foot of the lyrics.
+- [ ] Apple Music: A / S / D / E / B / X act on the lyrics and no other key of Apple's stops working; its lyrics column is dark.
+- [ ] With the network off, a song says "Couldn't reach LRCLIB" with Try again, and Try again works once it is back.
+- [ ] A live stream and a track that failed to load each say so, not "Looking…" for ever.
+- [ ] With Ollama open, translate a few lines of an episode: each fits the lines around it; a stopped Ollama or a missing
+      model says what to do.
 
 **Mining lines and the line's grammar** (YouTube, Netflix and Apple Music)
 - [ ] Hovering the line over the video shows a small ＋ at its end (nothing otherwise); a click saves the line,
       "✓ Line saved · Undo" shows for a moment, and Undo takes it back. ＋ is ✓ for a line already saved.
-- [ ] X saves the line on screen (or the line of the open word); in the transcript and the lyrics ＋ sits beside ⓘ.
+- [ ] X saves the line on screen (with a word's card open, the word); in the transcript and the lyrics ＋ sits beside ⓘ.
 - [ ] A mined line arrives on the phone (merge or link) in Saved lines without a word chip, and opens its page.
 - [ ] A word's popup ends with one small "Grammar:" row (only when the line uses a pattern); a name opens the
       refresher in the popup, ← goes back to the word. The ⓘ card's grammar names open it under the card.
@@ -586,10 +595,10 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       over names and rare kanji; Netflix's own captions are hidden; speaker labels （名前） and sounds （…音） are not
       in the line.
 - [ ] The 字 button sits before Netflix's audio-and-subtitles button whenever the controls show; its menu acts.
-- [ ] A / S / D / H seek through Netflix's player (no M7375 error); clicking a word pauses, closing the popup plays.
+- [ ] A / S / D seek through Netflix's player (no M7375 error); clicking a word pauses, closing the popup plays.
 - [ ] Your Netflix subtitle choice is the same after the episode loads as before (a track chosen for a moment is put back).
 - [ ] E shows the English line from plain English subtitles, never the signs-only (forced) track.
-- [ ] G opens the transcript drawer on the right, between the back button and the control bar: it scrolls, a line's ⓘ
+- [ ] Transcript beside the video (the 鬼 menu) opens the transcript drawer on the right, between the back button and the control bar: it scrolls, a line's ⓘ
       card opens without moving the page, and on an episode (150+ lines) it shows the lines around now with
       "↑ earlier / ↓ later" and Whole script.
 - [ ] Save to… saves a line whose link (Study → Mined lines) opens the episode at that second; Stats counts the minutes.
@@ -602,12 +611,12 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 - [ ] Dropping something else on the video (a picture) says "not a subtitle file" and the page doesn't navigate away.
 - [ ] The 鬼 menu has **Subtitle file…** (a chooser), the file's name, Timing ±0.1 / ±1 s buttons, and "Use the site's
       subtitles again", which brings the site's track back.
-- [ ] `[` and `]` move the file 0.1 s earlier / later (Shift: 1 s) with a note; the line on screen, A / S / D and the
-      transcript's times all follow; `[` does nothing on a video without a file.
+- [ ] The Timing buttons move the file 0.1 s or 1 s with a note; the line on screen, A / S / D and the transcript's times
+      all follow.
 - [ ] In the transcript each line has ⏱: play to where a line is said, click it, and that line now starts at the video's time.
 - [ ] Reload the video: the same file is on it with the same timing. On Netflix, dropping a file on the next episode of
       the show starts with the timing of the last one (the file itself is not carried over).
-- [ ] Holding `]` moves the timing smoothly; after letting go, reload: the last value is the one remembered.
+- [ ] Several clicks on Timing, then reload: the last value is the one remembered.
 - [ ] A Netflix title whose Japanese subtitles are images can be read from a file.
 - [ ] Lines mined or saved from a file's lines link to the right second.
 
@@ -618,7 +627,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
 
 **Text reader** (V7, V10; Study's rail → Read and watch → Text reader, or Ctrl+K "Open Text reader")
 - [ ] Paste a paragraph of Japanese (a news article, a graded reader page) and press Read: the share appears ("72% known · 84% with learning"),
-      new words are underlined solid, words being learned dotted. Clicking a word opens its card; 3 / V / Enter work as on a video.
+      new words are underlined solid, words being learned dotted. Clicking a word opens its card; X saves it as on a video.
 - [ ] Open a .txt file (choose it, and drop it on the page). One saved in Shift_JIS (from an old site) reads right, not as garbage.
 - [ ] ← Texts: the text is under Recent with its share; opening it again reads it with today's knowledge (the share has moved after
       you marked words). × removes it. A word saved from it is in KanjiApp's Saved lines as "Text" after the next link/merge.
@@ -658,7 +667,7 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       folder is on the video without being dropped.
 - [ ] Closing the page and opening it again lists the folder under "Folders you opened"; clicking it asks Chrome's
       permission once and plays the episode left off.
-- [ ] A subtitle file dropped on the picture, `[` `]`, ⏱ in the transcript, G, F (full screen keeps the line and the
+- [ ] A subtitle file dropped on the picture, its Timing buttons, ⏱ in the transcript, F (full screen keeps the line and the
       transcript), M, Space, ← → work as on the sites; a video dropped on the page plays.
 - [ ] A file Chrome can't decode (HEVC, or AC3 / DTS sound) says so in a notice over the picture instead of staying black.
 - [ ] The next day, Stats → Watching counts the minutes under the file's show; a line mined from it is in KanjiApp's Saved lines

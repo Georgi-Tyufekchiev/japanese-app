@@ -1,5 +1,6 @@
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 
+import type { About } from './prepare';
 import { PROBLEM_TEXT } from './translate';
 import { usePrepareSong, type PrepareState } from './usePrepareSong';
 
@@ -65,7 +66,7 @@ export function TranslateLinesButton({
   lines: readonly (SentenceBreakdown | null)[];
   english: readonly (string | null | undefined)[];
   /** Translate each line with its neighbours and this title; pass it only where the line cards get `contextAt` too. */
-  context?: { title: string | null };
+  context?: About;
 }) {
   const { state, start, stop } = usePrepareSong(lines, english, context);
   return <TranslateLinesView state={state} onStart={start} onStop={stop} />;

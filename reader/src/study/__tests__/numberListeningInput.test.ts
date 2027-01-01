@@ -7,18 +7,23 @@ import { cleanDigits, isAnswerComplete, listenKeyAction, rightAnswer, rightLabel
 const state = { typing: false, checked: false, complete: true };
 
 describe('number listening keys', () => {
-  it('checks on Enter only when the answer is complete, then goes on', () => {
-    expect(listenKeyAction('Enter', state)).toBe('check');
-    expect(listenKeyAction('Enter', { ...state, complete: false })).toBeNull();
-    expect(listenKeyAction('Enter', { ...state, checked: true })).toBe('next');
-    expect(listenKeyAction('Enter', { ...state, typing: true })).toBe('check');
+  it('checks on Enter in a field and Space outside one, only when complete, then goes on', () => {
+    const typing = { ...state, typing: true };
+    expect(listenKeyAction('Enter', typing)).toBe('check');
+    expect(listenKeyAction('Enter', { ...typing, complete: false })).toBeNull();
+    expect(listenKeyAction('Enter', { ...typing, checked: true })).toBe('next');
+    expect(listenKeyAction(' ', state)).toBe('check');
+    expect(listenKeyAction(' ', { ...state, checked: true })).toBe('next');
+    expect(listenKeyAction(' ', typing)).toBeNull();
+    // Enter outside a field is left to the focused button.
+    expect(listenKeyAction('Enter', state)).toBeNull();
   });
 
-  it('plays again on R and slower on S, but not while typing', () => {
-    expect(listenKeyAction('r', state)).toBe('again');
-    expect(listenKeyAction('S', state)).toBe('slower');
-    expect(listenKeyAction('r', { ...state, typing: true })).toBeNull();
-    expect(listenKeyAction('s', { ...state, typing: true })).toBeNull();
+  it('plays again on P but not while typing; R and S do nothing', () => {
+    expect(listenKeyAction('p', state)).toBe('again');
+    expect(listenKeyAction('p', { ...state, typing: true })).toBeNull();
+    expect(listenKeyAction('r', state)).toBeNull();
+    expect(listenKeyAction('s', state)).toBeNull();
   });
 
   it('closes on Esc, even in a field', () => {

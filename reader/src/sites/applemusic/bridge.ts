@@ -1,4 +1,6 @@
 import { MAX_FILE_CHARS } from '../../subtitles/types';
+import { APPLE_MUSIC } from '../registry';
+import { envelope, isText } from '../shared/messages';
 
 /**
  * Messages between the MAIN-world script (the page's own JavaScript, which sees MusicKit and the player's requests)
@@ -8,7 +10,7 @@ import { MAX_FILE_CHARS } from '../../subtitles/types';
  */
 export const BRIDGE = 'onigi-reader:applemusic';
 
-export const APPLE_MATCHES = ['*://music.apple.com/*'];
+export const APPLE_MATCHES = APPLE_MUSIC.matches;
 
 const SONG_ID = /^\d{1,20}$/;
 const STOREFRONT = /^[a-z]{2}$/;
@@ -26,6 +28,8 @@ export interface AppleSong {
   durationMs: number;
   /** The account's storefront (`MusicKit.storefrontCountryCode`), null while MusicKit has not said. */
   accountStorefront: string | null;
+  /** False when MusicKit says the learner is not signed in (Apple then gives no lyrics). */
+  signedIn?: boolean;
 }
 
 export type FromPage =
@@ -38,12 +42,10 @@ export type FromPage =
 export type Command = { kind: 'hello' | 'play' | 'pause' } | { kind: 'seek'; ms: number };
 export type ToPage = { bridge: typeof BRIDGE; from: 'content' } & Command;
 
-const isText = (v: unknown, max = TEXT_MAX): v is string => typeof v === 'string' && v.length <= max;
-
 /** A message from the page side, or null for anything else on the window (other scripts, fakes of the wrong shape). */
 export function readFromPage(data: unknown): FromPage | null {
-  const m = data as Partial<Record<string, unknown>> | null;
-  if (!m || m.bridge !== BRIDGE || m.from !== 'page') return null;
+  const m = envelope(data, BRIDGE, 'page');
+  if (!m) return null;
   if (m.kind === 'idle') return m as FromPage;
   if (typeof m.songId !== 'string' || !SONG_ID.test(m.songId)) return null;
   if (m.kind === 'nolyrics') return m as FromPage;
@@ -56,8 +58,9 @@ export function readFromPage(data: unknown): FromPage | null {
       : null;
   if (
     m.kind === 'song' &&
-    isText(m.title) &&
-    isText(m.artist) &&
+    isText(m.title, TEXT_MAX) &&
+    isText(m.artist, TEXT_MAX) &&
+    (m.signedIn === undefined || typeof m.signedIn === 'boolean') &&
     typeof m.durationMs === 'number' &&
     Number.isFinite(m.durationMs) &&
     m.durationMs >= 0 &&
@@ -69,8 +72,8 @@ export function readFromPage(data: unknown): FromPage | null {
 }
 
 export function readToPage(data: unknown): ToPage | null {
-  const m = data as Partial<Record<string, unknown>> | null;
-  if (!m || m.bridge !== BRIDGE || m.from !== 'content') return null;
+  const m = envelope(data, BRIDGE, 'content');
+  if (!m) return null;
   if (m.kind === 'hello' || m.kind === 'play' || m.kind === 'pause') return m as ToPage;
   if (m.kind === 'seek' && typeof m.ms === 'number' && Number.isFinite(m.ms) && m.ms >= 0 && m.ms <= 24 * 3600_000) return m as ToPage;
   return null;

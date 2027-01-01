@@ -175,9 +175,10 @@ and offer it in one click.
 
 ### 5.5 V5: the Crunchyroll adapter (after V4; Sonnet · high)
 
-`reader/src/sites/crunchyroll/` and a content script in the player's frames: the clock, title and episode, the overlay,
+A row in the site registry and an adapter without captions (pc-reader.md 6.6, "Adding a service"; nearly all titles
+have no Japanese track, read and not tested), in `reader/src/sites/crunchyroll/`, and a content script in the player's frames: the clock, title and episode, the overlay,
 full screen, Crunchyroll's English left on, `startWatchRecorder`, Jimaku in a click, the next episode ready. It needs
-the page side's "send it again" (V2) and a `player()` with the clock loop (V3), and a checklist block.
+the shared video site (`startVideoSite`), and a checklist block.
 **Done when** an episode plays with a Jimaku file found in a click or two, and the next one starts with the right file
 and timing.
 
