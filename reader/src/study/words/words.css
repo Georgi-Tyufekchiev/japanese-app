@@ -68,11 +68,6 @@
   cursor: pointer;
 }
 
-.list-hint {
-  margin-left: var(--space-sm);
-  font-size: var(--text-sm);
-}
-
 .bulk-bar {
   display: flex;
   flex-wrap: wrap;
@@ -181,14 +176,6 @@
 
 .cell-word {
   font-size: var(--text-lg);
-}
-
-.word-table.compact {
-  table-layout: auto;
-}
-
-.word-table.compact .cell-meaning {
-  max-width: 420px;
 }
 
 .cell-number {
@@ -396,7 +383,23 @@
   margin-top: var(--space-sm);
 }
 
-@media (max-width: 1400px) {
+/* The pane decides its own columns: two only when it is wide enough for both. */
+.detail-pane {
+  container-type: inline-size;
+}
+
+.pane-wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.pane-wide section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+@container (max-width: 52rem) {
   .pane-columns {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -563,7 +566,7 @@ th .irregular {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-popup);
 }
 
 .context-menu li {
@@ -595,4 +598,364 @@ th .irregular {
   border-color: var(--amber);
   background: var(--amber-soft);
   color: var(--text);
+}
+
+/*
+ * Words and Kanji (.browse): the list ~5 : the pane ~4, a hairline between, the pane its own full-height scroller so
+ * paging the list doesn't move it. Daily shares .words and keeps the rules above.
+ */
+.words.browse {
+  --search-min: 10rem;
+  --filter-width: 12rem;
+  --add-width: 9rem;
+  --col-state: 2.5rem;
+  --col-jlpt: 3.5rem;
+  --col-usage: 4rem;
+  --row-height: 3.25rem;
+  --pill-max: 19rem;
+  --popover-width: 24rem;
+  --popover-height: 22rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.words.browse.with-pane {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+}
+
+.browse .view-header > h1 {
+  margin-right: auto;
+}
+
+.search-field {
+  position: relative;
+  display: flex;
+  flex: 1 1 var(--search-min);
+  min-width: 0;
+}
+
+.browse .words-toolbar select {
+  padding-left: var(--space-sm);
+  /* As wide as what is picked, not as the longest name in it. */
+  field-sizing: content;
+  max-width: var(--filter-width);
+}
+
+.browse .search {
+  width: 100%;
+  min-width: 0;
+  padding-right: calc(var(--space-lg) + var(--space-sm));
+}
+
+.browse .search::-webkit-search-cancel-button {
+  margin-right: var(--space-xs);
+}
+
+.search-field kbd {
+  position: absolute;
+  top: 50%;
+  right: var(--space-sm);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.browse .detail-pane {
+  top: calc(-1 * var(--frame-top));
+  align-self: start;
+  height: 100vh;
+  max-height: none;
+  margin: calc(-1 * var(--frame-top)) 0 calc(-1 * var(--space-xl));
+  padding: var(--frame-top) var(--space-xs) var(--space-lg) var(--space-lg);
+  gap: var(--space-ms);
+  scrollbar-width: thin;
+}
+
+/* A list's name never makes the picker wider than its pane. */
+/* Sentences as rows, each English nearer its own Japanese than the next. */
+.detail-pane .card-sentence {
+  padding: var(--space-ms) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.detail-pane .section-title + .card-sentence {
+  border-top: 1px solid var(--border);
+}
+
+.browse .pane-actions select {
+  flex: 0 1 var(--add-width);
+  width: var(--add-width);
+  min-width: 0;
+}
+
+/* Their own height: the pane scrolls, nothing in it is squeezed. */
+.browse .detail-pane > * {
+  flex: none;
+}
+
+.browse .pane-headword > span[lang='ja'] {
+  min-width: 0;
+  font-family: var(--font-kanji);
+  overflow-wrap: anywhere;
+}
+
+.browse .pane-headword {
+  min-width: 0;
+}
+
+
+.pane-close {
+  flex: none;
+  min-height: var(--control-height);
+}
+
+.pane-close-narrow {
+  display: none;
+}
+
+@media (max-width: 1250px) {
+  .words.browse.with-pane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .words.browse.with-pane > .words-main {
+    display: none;
+  }
+
+  .browse .detail-pane {
+    position: static;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border-left: none;
+  }
+
+  /* "← Words" on its own line, over the headword. */
+  .browse .pane-header {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+
+  .pane-close.has-back .pane-close-wide {
+    display: none;
+  }
+
+  .pane-close.has-back .pane-close-narrow {
+    display: inline;
+  }
+}
+
+/* The lists: one row of pills, the rest behind More lists. */
+.lists-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.list-strip-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.browse .list-strip {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  /* Room for the focus ring inside the clip. */
+  padding: var(--space-xs);
+  margin: calc(-1 * var(--space-xs));
+  gap: var(--space-sm);
+}
+
+.browse .list-strip > .list-chip {
+  flex: none;
+  max-width: var(--pill-max);
+  min-height: 2rem;
+  padding: var(--space-xs) var(--space-ms);
+  white-space: nowrap;
+}
+
+.list-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-popover {
+  position: absolute;
+  z-index: 11;
+  top: calc(100% + var(--space-xs));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: min(var(--popover-width), 100%);
+  padding: var(--space-sm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-popup);
+}
+
+.list-popover ul {
+  max-height: min(var(--popover-height), 50vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.list-popover li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-ms);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.list-popover li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.list-popover li > .muted {
+  font-variant-numeric: tabular-nums;
+}
+
+.list-popover li:hover,
+.list-popover li.at {
+  background: var(--surface-hover);
+}
+
+.list-popover li[aria-selected='true'] {
+  background: var(--indigo-soft);
+}
+
+.list-popover li.drop {
+  background: var(--sage-soft);
+  color: var(--sage-text);
+}
+
+.list-popover p {
+  margin: 0;
+  padding: 0 var(--space-ms);
+}
+
+.list-popover-hint {
+  font-size: var(--text-sm);
+}
+
+/* The table: no box, hairline rows, its head held at the top of the pane that scrolls. */
+.word-table.browse-table {
+  border: none;
+  background: none;
+}
+
+.browse-table .col-state {
+  width: var(--col-state);
+}
+.browse-table .col-word {
+  width: 18%;
+}
+.browse-table .col-reading {
+  width: 16%;
+}
+.browse-table .col-jlpt {
+  width: var(--col-jlpt);
+}
+.browse-table .col-usage {
+  width: var(--col-usage);
+}
+.browse-table .col-kind {
+  width: 11%;
+}
+.browse-table .col-lists {
+  width: 15%;
+}
+
+.word-table.browse-table th {
+  top: calc(-1 * var(--frame-top));
+  padding: 0;
+  background: var(--background);
+}
+
+.word-table.browse-table th.th-plain {
+  padding: 0 var(--space-sm);
+}
+
+.browse-table th button {
+  min-height: var(--control-height);
+  white-space: nowrap;
+}
+
+.browse-table td {
+  height: var(--row-height);
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.browse-table .cell-word {
+  font-family: var(--font-kanji);
+  font-size: var(--text-xl);
+}
+
+/* The lookup count, small enough to stay beside its word in a narrow column. */
+.browse-table .cell-word .muted {
+  font-family: var(--font-latin);
+  font-size: var(--text-sm);
+}
+
+.browse-table tbody tr {
+  cursor: pointer;
+  /* Clear of the sticky head and of the floating bar when the arrows scroll to a row. */
+  scroll-margin: var(--control-height) 0 calc(2 * var(--row-height));
+}
+
+.browse-table tbody tr:hover {
+  background: var(--surface-hover);
+}
+
+.browse-table tbody tr.selected,
+.browse-table tbody tr.open {
+  background: var(--indigo-soft);
+  box-shadow: none;
+}
+
+.browse-table tbody tr:focus-visible {
+  outline-offset: -2px;
+}
+
+.words-dock {
+  position: sticky;
+  bottom: var(--space-sm);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  pointer-events: none;
+}
+
+.words-dock > * {
+  pointer-events: auto;
+}
+
+.words-dock .notice {
+  padding: var(--space-xs) var(--space-ms);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.browse .bulk-bar {
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-sm) var(--space-ms);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--indigo) 16%, var(--surface));
+  box-shadow: var(--shadow-popup);
+}
+
+.browse .bulk-bar select {
+  field-sizing: content;
+  width: auto;
 }

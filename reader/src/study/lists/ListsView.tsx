@@ -15,7 +15,7 @@ import {
   setWordInList,
 } from '@/services/db/queries';
 import { importWords, matchImportRows, type ImportMatch } from '@/services/db/wordImport';
-import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
+import type { CustomList, KanjiSummary, Word, WordKnowledge } from '@/types/kanji';
 import { COURSE_PRESETS } from '@/utils/coursePresets';
 import { listNameFromFile, parseWordExport } from '@/utils/wordImport';
 
@@ -25,6 +25,7 @@ import { useDataStore } from '../dataStore';
 import { KanjiTiles } from '../kanji/KanjiPane';
 import { navigate, useNavTarget } from '../nav';
 import { PageHeader } from '../../ui/PageHeader';
+import { byName } from './order';
 
 /** A word file this size or larger is not a Shirabe Jisho export (pc-reader.md 10.2). */
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -33,6 +34,8 @@ type Panel = { kind: 'list'; id: number } | { kind: 'import' } | { kind: 'course
 
 /** The list that was open last, kept while Study stays open so coming back lands where the learner was (nothing is stored). */
 let lastOpened: number | null = null;
+
+const STATE_LABEL: Record<WordKnowledge, string> = { new: 'New', learning: 'Learning', known: 'Known' };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -64,7 +67,7 @@ export function ListsView() {
   useEffect(() => {
     let active = true;
     getCustomLists().then(
-      (found) => active && setLists(found),
+      (found) => active && setLists(byName(found)),
       (e: unknown) => active && setError(message(e)),
     );
     return () => {
@@ -81,26 +84,33 @@ export function ListsView() {
     }, (e: unknown) => setError(message(e)));
   };
 
+  // The one filled button only while there is nothing here yet.
+  const none = lists !== null && lists.length === 0;
+
   return (
     <div className="lists">
+      <PageHeader
+        title="Lists"
+        aside={
+          <div className="lists-tools">
+            <button className={`button${none ? '' : ' outline'}`} onClick={newList}>
+              New list
+            </button>
+            <button className={`button quiet${panel?.kind === 'import' ? ' on' : ''}`} aria-pressed={panel?.kind === 'import'} onClick={() => setPanel({ kind: 'import' })}>
+              Import a word file
+            </button>
+            <button className={`button quiet${panel?.kind === 'courses' ? ' on' : ''}`} aria-pressed={panel?.kind === 'courses'} onClick={() => setPanel({ kind: 'courses' })}>
+              Add course lists
+            </button>
+          </div>
+        }
+      />
+      {error && <p className="error">{error}</p>}
       <nav className="lists-side" aria-label="Lists">
-        <PageHeader title="Lists" />
-        <div className="lists-tools">
-          <button className="button outline small" onClick={newList}>
-            New list
-          </button>
-          <button className={`button outline small${panel?.kind === 'import' ? ' on' : ''}`} onClick={() => setPanel({ kind: 'import' })}>
-            Import a word file
-          </button>
-          <button className={`button outline small${panel?.kind === 'courses' ? ' on' : ''}`} onClick={() => setPanel({ kind: 'courses' })}>
-            Add course lists
-          </button>
-        </div>
-        {error && <p className="error">{error}</p>}
         {lists === null ? (
           <p className="muted">Loading…</p>
         ) : lists.length === 0 ? (
-          <p className="muted">No lists yet</p>
+          <p className="empty">No lists yet</p>
         ) : (
           <div className="lists-index" role="list">
             <p className="lists-index-head" aria-hidden="true">
@@ -109,16 +119,22 @@ export function ListsView() {
               <span>Words</span>
             </p>
             {lists.map((list) => (
-              <button
-                key={list.id}
-                role="listitem"
-                className={panel?.kind === 'list' && panel.id === list.id ? 'on' : ''}
-                onClick={() => setPanel({ kind: 'list', id: list.id })}
-              >
-                <span className="lists-index-name">{list.name}</span>
-                <span className="lists-index-count">{list.kanjiCount || ''}</span>
-                <span className="lists-index-count">{list.wordCount || ''}</span>
-              </button>
+              <div key={list.id} role="listitem">
+                <button
+                  className={panel?.kind === 'list' && panel.id === list.id ? 'on' : ''}
+                  aria-current={panel?.kind === 'list' && panel.id === list.id}
+                  title={list.name}
+                  onClick={() => setPanel({ kind: 'list', id: list.id })}
+                >
+                  <span className="lists-index-name">{list.name}</span>
+                  <span className="lists-index-count" aria-label={list.kanjiCount ? `${list.kanjiCount} kanji` : undefined}>
+                    {list.kanjiCount || ''}
+                  </span>
+                  <span className="lists-index-count" aria-label={list.wordCount ? `${list.wordCount} words` : undefined}>
+                    {list.wordCount || ''}
+                  </span>
+                </button>
+              </div>
             ))}
           </div>
         )}
@@ -177,12 +193,35 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
   if (!data) return error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>;
   const { list, kanji, words } = data;
 
+  const empty = kanji.length === 0 && words.length === 0;
+  const paste = (
+    <div className="paste-kanji">
+      <textarea lang="ja" rows={2} value={pasted} aria-label="Paste text to add its kanji" placeholder="Paste text: its kanji are added" onChange={(e) => setPasted(e.target.value)} />
+      <button
+        className="button outline"
+        disabled={!pasted.trim()}
+        onClick={() =>
+          void act(
+            () => addKanjiFromText(list.id, pasted),
+            (r) => {
+              const result = r as Awaited<ReturnType<typeof addKanjiFromText>>;
+              setPasted('');
+              return `${result.added} kanji added${result.alreadyInList ? `, ${result.alreadyInList} already there` : ''}${result.unknown.length ? `; not in the dictionary: ${result.unknown.join(' ')}` : ''}.`;
+            },
+          )
+        }
+      >
+        Add kanji
+      </button>
+    </div>
+  );
+
   return (
     <div className="view list-panel">
       <header className="list-header">
         <h2>{list.name}</h2>
         <button
-          className="link"
+          className="button quiet small"
           onClick={() => {
             const name = window.prompt('New name', list.name)?.trim();
             if (name && name !== list.name) void act(() => renameCustomList(list.id, name));
@@ -191,7 +230,7 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
           Rename
         </button>
         <button
-          className="link"
+          className="button quiet small"
           onClick={() => {
             if (window.confirm(`Delete the list “${list.name}”? Its kanji and words stay in your study.`))
               void act(() => deleteCustomList(list.id)).then(onDeleted);
@@ -200,93 +239,86 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
           Delete
         </button>
       </header>
-      {note && <p className="notice" onAnimationEnd={() => setNote(null)}>{note}</p>}
+      {note && <p className="notice" role="status" onAnimationEnd={() => setNote(null)}>{note}</p>}
       {error && <p className="error">{error}</p>}
 
-      <section className="list-section">
-        <h3 className="section-title">Kanji · {kanji.length}</h3>
-        {kanji.length > 0 ? (
-          <KanjiTiles kanji={kanji} onOpen={(literal) => navigate({ section: 'kanji', literal })} />
-        ) : (
-          <p className="muted">No kanji yet</p>
-        )}
-        <div className="paste-kanji">
-          <textarea
-            lang="ja"
-            rows={2}
-            value={pasted}
-            placeholder="Paste text: its kanji are added"
-            onChange={(e) => setPasted(e.target.value)}
-          />
-          <button
-            className="button outline"
-            disabled={!pasted.trim()}
-            onClick={() =>
-              void act(
-                () => addKanjiFromText(list.id, pasted),
-                (r) => {
-                  const result = r as Awaited<ReturnType<typeof addKanjiFromText>>;
-                  setPasted('');
-                  return `${result.added} kanji added${result.alreadyInList ? `, ${result.alreadyInList} already there` : ''}${result.unknown.length ? `; not in the dictionary: ${result.unknown.join(' ')}` : ''}.`;
-                },
-              )
-            }
-          >
-            Add kanji
-          </button>
-        </div>
-        {kanji.length > 0 && (
-          <details>
-            <summary className="muted">Remove kanji</summary>
-            <div className="remove-chips">
-              {kanji.map((k) => (
-                <button key={k.id} className="list-chip" lang="ja" onClick={() => void act(() => setKanjiInList(list.id, k.id, false))}>
-                  {k.literal} ×
+      {empty ? (
+        <p className="empty">Nothing in this list yet: drag words from Words</p>
+      ) : (
+        <>
+          <section className="list-section">
+            <header className="list-header">
+              <h3 className="section-title">Words · {words.length}</h3>
+              {words.length > 0 && (
+                <button className="button quiet small" onClick={() => void act(() => addListToMyWords(list.id), (n) => `${String(n)} added to My words.`)}>
+                  Add all to My words
                 </button>
-              ))}
-            </div>
-          </details>
-        )}
-      </section>
+              )}
+            </header>
+            {words.length > 0 ? (
+              <table className="word-table list-words">
+                <colgroup>
+                  <col className="col-state" />
+                  <col className="col-word" />
+                  <col className="col-reading" />
+                  <col />
+                  <col className="col-remove" />
+                </colgroup>
+                <tbody>
+                  {words.map((w) => (
+                    <tr key={w.id}>
+                      <td>
+                        <span className={`state-dot ${w.knowledge ?? 'new'}`} role="img" aria-label={STATE_LABEL[w.knowledge ?? 'new']} title={STATE_LABEL[w.knowledge ?? 'new']} />
+                      </td>
+                      <td lang="ja" className="cell-word" title={w.word}>
+                        <button className="word-link" onClick={() => navigate({ section: 'words', wordId: w.id })}>
+                          {w.word}
+                          <Linker conjugation={w.conjugation} />
+                        </button>
+                      </td>
+                      <td lang="ja" title={w.reading}>
+                        {w.reading}
+                      </td>
+                      <td className="cell-meaning" title={w.meaning}>
+                        {w.meaning}
+                      </td>
+                      <td>
+                        <button className="remove" aria-label={`Remove ${w.word} from the list`} title="Remove from the list" onClick={() => void act(() => setWordInList(list.id, w.id, false))}>
+                          ×
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="empty">No words yet: drag them from Words</p>
+            )}
+          </section>
 
-      <section className="list-section">
-        <header className="list-header">
-          <h3 className="section-title">Words · {words.length}</h3>
-          {words.length > 0 && (
-            <button className="link" onClick={() => void act(() => addListToMyWords(list.id), (n) => `${String(n)} added to My words.`)}>
-              Add all to My words
-            </button>
-          )}
-        </header>
-        {words.length > 0 ? (
-          <table className="word-table compact">
-            <tbody>
-              {words.map((w) => (
-                <tr key={w.id}>
-                  <td>
-                    <span className={`state-dot ${w.knowledge ?? 'new'}`} />
-                  </td>
-                  <td lang="ja" className="cell-word">
-                    <button className="word-link" onClick={() => navigate({ section: 'words', wordId: w.id })}>
-                      {w.word}
-                      <Linker conjugation={w.conjugation} />
-                    </button>
-                  </td>
-                  <td lang="ja">{w.reading}</td>
-                  <td className="cell-meaning">{w.meaning}</td>
-                  <td>
-                    <button className="link" aria-label={`Remove ${w.word} from the list`} onClick={() => void act(() => setWordInList(list.id, w.id, false))}>
-                      ×
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="muted">No words yet: drag them from Words</p>
-        )}
-      </section>
+          <section className="list-section">
+            <h3 className="section-title">Kanji · {kanji.length}</h3>
+            {kanji.length > 0 ? (
+              <>
+                <KanjiTiles kanji={kanji} onOpen={(literal) => navigate({ section: 'kanji', literal })} />
+                <details>
+                  <summary className="muted">Remove kanji</summary>
+                  <div className="remove-chips">
+                    {kanji.map((k) => (
+                      <button key={k.id} className="list-chip" lang="ja" aria-label={`Remove ${k.literal} from the list`} onClick={() => void act(() => setKanjiInList(list.id, k.id, false))}>
+                        {k.literal} <span aria-hidden="true">×</span>
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              </>
+            ) : (
+              <p className="empty">No kanji yet</p>
+            )}
+          </section>
+        </>
+      )}
+      {paste}
     </div>
   );
 }

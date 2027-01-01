@@ -12,6 +12,10 @@ import { speakJapanese } from '../../speech';
 import { useDataStore } from '../dataStore';
 import { useNavTarget } from '../nav';
 import { Linker } from '../../ui/WordRuby';
+import { TextTabs } from '../../ui/TextTabs';
+import { byName } from '../lists/order';
+import { ListStrip } from './ListStrip';
+import { usePaneReturn } from './paneReturn';
 import { LOOKUP_MIN, readLookups, type Lookups } from '../../overlay/lookups';
 import { loadLookedUpWords, loadNextWords } from './nextWords';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
@@ -36,6 +40,12 @@ const GROUPS: { value: WordGroupFilter; label: string }[] = [
   { value: 'no-adjective', label: 'の-adjectives' },
   { value: 'adverb', label: 'Adverbs' },
   { value: 'suru-noun', label: 'Nouns + する' },
+];
+const SCOPES: { id: Scope; label: string; title?: string }[] = [
+  { id: 'met', label: "Words I've met" },
+  { id: 'next', label: 'Next to learn', title: 'Most met in videos and songs' },
+  { id: 'lookups', label: `Looked up ${LOOKUP_MIN}+`, title: `New words you opened ${LOOKUP_MIN}+ times` },
+  { id: 'dictionary', label: 'Dictionary' },
 ];
 const STATES: { value: WordKnownFilter; label: string }[] = [
   { value: 'all', label: 'Any state' },
@@ -106,9 +116,9 @@ export function WordsView() {
   const [open, setOpen] = useState<number | null>(null);
   const [shown, setShown] = useState(SHOWN);
   const [menu, setMenu] = useState<{ x: number; y: number; ids: number[] } | null>(null);
-  const [dropTarget, setDropTarget] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
+  const root = usePaneReturn(open === null ? null : String(open), (id) => `[data-id="${id}"]`);
 
   useNavTarget('words', (target) => setOpen(target.wordId));
 
@@ -125,7 +135,7 @@ export function WordsView() {
         if (!active) return;
         setLookups(looked);
         setWords(found);
-        setLists(allLists);
+        setLists(byName(allLists));
         setListIds(memberships);
         setMineCount(mine);
         setError(null);
@@ -146,6 +156,8 @@ export function WordsView() {
   const rows = useMemo(() => (words ? sortWords(words, sort) : []), [words, sort]);
   const rowIds = useMemo(() => rows.map((w) => w.id), [rows]);
   const listName = useMemo(() => new Map(lists.map((l) => [l.id, l.name])), [lists]);
+
+  const namesOf = (id: number) => (listIds.get(id) ?? []).map((list) => listName.get(list)).filter(Boolean).join(', ');
 
   const run = useCallback(
     (work: () => Promise<unknown>, done?: string) => {
@@ -237,7 +249,6 @@ export function WordsView() {
 
   const dropOn = (event: DragEvent, target: number | 'mine') => {
     event.preventDefault();
-    setDropTarget(null);
     try {
       const ids: unknown = JSON.parse(event.dataTransfer.getData(DRAG_TYPE) || '[]');
       if (!Array.isArray(ids) || !ids.every((id) => Number.isInteger(id))) return;
@@ -249,47 +260,29 @@ export function WordsView() {
   };
 
   const selected = [...selection.ids];
+  // With the pane open, Kind and Lists are in it: the table keeps its room for the meaning.
+  const wide = open === null;
 
   return (
-    <div className={`words${open !== null ? ' with-pane' : ''}`}>
+    <div ref={root} className={`words browse${open !== null ? ' with-pane' : ''}`}>
       <div className="words-main">
-        <PageHeader title="Words" />
+        <PageHeader title="Words">
+          <TextTabs tabs={SCOPES} value={query.scope} onChange={(scope) => change({ scope })} label="Which words" />
+        </PageHeader>
         <div className="words-toolbar">
-          <input
-            ref={search}
-            type="search"
-            className="search"
-            placeholder="Search words  ( / )"
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-          />
-          <div className="segmented" role="group" aria-label="Which words">
-            <button className={query.scope === 'met' ? 'on' : ''} onClick={() => change({ scope: 'met' })}>
-              Words I've met
-            </button>
-            <button
-              className={query.scope === 'next' ? 'on' : ''}
-              title="Most met in videos and songs"
-              onClick={() => change({ scope: 'next' })}
-            >
-              Next to learn
-            </button>
-            <button
-              className={query.scope === 'lookups' ? 'on' : ''}
-              title={`New words you opened ${LOOKUP_MIN}+ times`}
-              onClick={() => change({ scope: 'lookups' })}
-            >
-              Looked up {LOOKUP_MIN}+
-            </button>
-            <button className={query.scope === 'dictionary' ? 'on' : ''} onClick={() => change({ scope: 'dictionary' })}>
-              Dictionary
-            </button>
+          <div className="search-field">
+            <input
+              ref={search}
+              type="search"
+              className="search"
+              placeholder="Search words"
+              aria-label="Search words"
+              aria-keyshortcuts="/"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+            <kbd aria-hidden="true">/</kbd>
           </div>
-          {(query.scope === 'next' || query.scope === 'lookups') && rows.length > 0 && (
-            <button className="button outline" onClick={() => addToMine(rows.slice(0, 10).map((w) => w.id))}>
-              Add the top {Math.min(10, rows.length)} to My words
-            </button>
-          )}
           <select value={query.group} aria-label="Kind" onChange={(e) => change({ group: e.target.value as WordGroupFilter })}>
             {GROUPS.map((g) => (
               <option key={g.value} value={g.value}>
@@ -319,80 +312,20 @@ export function WordsView() {
           </select>
         </div>
 
-        <div className="list-strip" aria-label="Lists: click to filter, drop words to add them">
-          <button className={`list-chip${query.list === 'all' ? ' on' : ''}`} onClick={() => change({ list: 'all' })}>
-            All
-          </button>
-          <button
-            className={`list-chip mine${query.list === 'mine' ? ' on' : ''}${dropTarget === -1 ? ' drop' : ''}`}
-            title="Drop words here"
-            onClick={() => change({ list: query.list === 'mine' ? 'all' : 'mine' })}
-            onDragOver={(e) => {
-              if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
-              e.preventDefault();
-              setDropTarget(-1);
-            }}
-            onDragLeave={() => setDropTarget(null)}
-            onDrop={(e) => dropOn(e, 'mine')}
-          >
-            My words <span className="muted">{mineCount}</span>
-          </button>
-          {lists.map((list) => (
-            <button
-              key={list.id}
-              className={`list-chip${query.list === list.id ? ' on' : ''}${dropTarget === list.id ? ' drop' : ''}`}
-              onClick={() => change({ list: query.list === list.id ? 'all' : list.id })}
-              onDragOver={(e) => {
-                if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
-                e.preventDefault();
-                setDropTarget(list.id);
-              }}
-              onDragLeave={() => setDropTarget(null)}
-              onDrop={(e) => dropOn(e, list.id)}
-            >
-              {list.name} <span className="muted">{list.wordCount}</span>
+        <div className="lists-row">
+          <ListStrip lists={lists} value={query.list} mineCount={mineCount} dragType={DRAG_TYPE} onPick={(list) => change({ list })} onDrop={dropOn} />
+          {(query.scope === 'next' || query.scope === 'lookups') && rows.length > 0 && (
+            <button className="button outline small" onClick={() => addToMine(rows.slice(0, 10).map((w) => w.id))}>
+              Add the top {Math.min(10, rows.length)} to My words
             </button>
-          ))}
-          <span className="muted list-hint">Drag words onto a list</span>
+          )}
         </div>
-
-        {selected.length > 0 && (
-          <div className="bulk-bar">
-            <strong>{selected.length} selected</strong>
-            <button className="link" onClick={() => markKnown(selected, true)}>
-              Mark known <kbd>K</kbd>
-            </button>
-            <button className="link" onClick={() => markKnown(selected, false)}>
-              Not known
-            </button>
-            <button className="link" onClick={() => addToMine(selected)}>
-              Add to My words
-            </button>
-            <select value="" aria-label="Add the selected words to a list" onChange={(e) => e.target.value && addToList(e.target.value === 'new' ? 'new' : Number(e.target.value), selected)}>
-              <option value="">Add to list…</option>
-              {lists.map((list) => (
-                <option key={list.id} value={list.id}>
-                  {list.name}
-                </option>
-              ))}
-              <option value="new">New list…</option>
-            </select>
-            <button className="link" onClick={() => setSelection(NO_SELECTION)}>
-              Clear <kbd>Esc</kbd>
-            </button>
-          </div>
-        )}
-        {notice && (
-          <p className="notice" role="status" onAnimationEnd={() => setNotice(null)}>
-            {notice}
-          </p>
-        )}
         {error && <p className="error">{error}</p>}
 
         {words === null ? (
           <p className="muted">Loading words…</p>
         ) : rows.length === 0 ? (
-          <p className="muted">
+          <p className="empty">
             {query.scope === 'met' && !query.text
               ? 'No words met yet'
               : query.scope === 'next' && !query.text
@@ -403,26 +336,30 @@ export function WordsView() {
           </p>
         ) : (
           <>
-            <table className="word-table">
+            <table className="word-table browse-table">
               <colgroup>
                 {COLUMNS.map(({ column }) => (
                   <col key={column} className={`col-${column}`} />
                 ))}
-                <col className="col-kind" />
-                <col className="col-lists" />
+                {wide && <col className="col-kind" />}
+                {wide && <col className="col-lists" />}
               </colgroup>
               <thead>
                 <tr>
                   {COLUMNS.map(({ column, label }) => (
                     <th key={column} aria-sort={sort.column === column ? (sort.descending ? 'descending' : 'ascending') : undefined}>
-                      <button onClick={() => setSort(nextSort(sort, column))} title={column === 'state' ? 'State' : undefined}>
+                      <button
+                        onClick={() => setSort(nextSort(sort, column))}
+                        title={column === 'state' ? 'State' : undefined}
+                        aria-label={column === 'state' ? 'State' : undefined}
+                      >
                         {label || '●'}
                         {sort.column === column ? (sort.descending ? ' ▾' : ' ▴') : ''}
                       </button>
                     </th>
                   ))}
-                  <th>Kind</th>
-                  <th>Lists</th>
+                  {wide && <th className="th-plain">Kind</th>}
+                  {wide && <th className="th-plain">Lists</th>}
                 </tr>
               </thead>
               <tbody>
@@ -430,6 +367,9 @@ export function WordsView() {
                   <tr
                     key={w.id}
                     data-row={index}
+                    data-id={w.id}
+                    tabIndex={-1}
+                    aria-selected={selection.ids.has(w.id) || open === w.id}
                     className={`${selection.ids.has(w.id) ? 'selected' : ''}${open === w.id ? ' open' : ''}`}
                     draggable
                     onDragStart={(e) => onDragStart(e, w.id)}
@@ -437,19 +377,23 @@ export function WordsView() {
                     onContextMenu={(e) => onContextMenu(e, w.id)}
                   >
                     <td>
-                      <span className={`state-dot ${w.knowledge ?? 'new'}`} title={STATE_LABEL[w.knowledge ?? 'new']} />
+                      <span className={`state-dot ${w.knowledge ?? 'new'}`} role="img" aria-label={STATE_LABEL[w.knowledge ?? 'new']} title={STATE_LABEL[w.knowledge ?? 'new']} />
                     </td>
-                    <td lang="ja" className="cell-word">
+                    <td lang="ja" className="cell-word" title={w.word}>
                       {w.word}
                       <Linker conjugation={w.conjugation} />
                       {query.scope === 'lookups' && lookups[w.id] && <span className="muted"> ×{lookups[w.id].n}</span>}
                     </td>
-                    <td lang="ja">{w.reading}</td>
-                    <td className="cell-meaning">{w.meaning}</td>
+                    <td lang="ja" title={w.reading}>
+                      {w.reading}
+                    </td>
+                    <td className="cell-meaning" title={w.meaning}>
+                      {w.meaning}
+                    </td>
                     <td>{w.vocabJlpt ? `N${w.vocabJlpt}` : ''}</td>
                     <td className="cell-number">{w.usage}</td>
-                    <td className="muted">{wordType(w.senses, w.conjugation)}</td>
-                    <td className="muted">{(listIds.get(w.id) ?? []).map((id) => listName.get(id)).filter(Boolean).join(', ')}</td>
+                    {wide && <td className="muted">{wordType(w.senses, w.conjugation)}</td>}
+                    {wide && <td className="muted" title={namesOf(w.id)}>{namesOf(w.id)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -475,9 +419,46 @@ export function WordsView() {
             </p>
           </>
         )}
+
+        {/* Floating over the table's foot, so selecting a row moves nothing and the lists stay there to drop on. */}
+        {(selected.length > 0 || notice) && (
+          <div className="words-dock">
+            {notice && (
+              <p className="notice" role="status" onAnimationEnd={() => setNotice(null)}>
+                {notice}
+              </p>
+            )}
+            {selected.length > 0 && (
+              <div className="bulk-bar">
+                <strong>{selected.length} selected</strong>
+                <button className="link" onClick={() => markKnown(selected, true)}>
+                  Mark known <kbd>K</kbd>
+                </button>
+                <button className="link" onClick={() => markKnown(selected, false)}>
+                  Not known
+                </button>
+                <button className="link" onClick={() => addToMine(selected)}>
+                  Add to My words
+                </button>
+                <select value="" aria-label="Add the selected words to a list" onChange={(e) => e.target.value && addToList(e.target.value === 'new' ? 'new' : Number(e.target.value), selected)}>
+                  <option value="">Add to list…</option>
+                  {lists.map((list) => (
+                    <option key={list.id} value={list.id}>
+                      {list.name}
+                    </option>
+                  ))}
+                  <option value="new">New list…</option>
+                </select>
+                <button className="link" onClick={() => setSelection(NO_SELECTION)}>
+                  Clear <kbd>Esc</kbd>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {open !== null && <WordPane id={open} onOpenWord={setOpen} onClose={() => setOpen(null)} />}
+      {open !== null && <WordPane id={open} back="Words" onOpenWord={setOpen} onClose={() => setOpen(null)} />}
 
       {menu && (
         <>

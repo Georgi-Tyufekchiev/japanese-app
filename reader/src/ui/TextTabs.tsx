@@ -9,7 +9,7 @@ export function nextTab<T extends string>(ids: readonly T[], current: T, key: st
 }
 
 /** A row of text tabs: one tab stop, arrows move and choose, and the chosen one is scrolled into view. */
-export function TextTabs<T extends string>({ tabs, value, onChange, label }: { tabs: readonly { id: T; label: string }[]; value: T; onChange: (id: T) => void; label: string }) {
+export function TextTabs<T extends string>({ tabs, value, onChange, label }: { tabs: readonly { id: T; label: string; title?: string }[]; value: T; onChange: (id: T) => void; label: string }) {
   const list = useRef<HTMLDivElement>(null);
   const chosen = () => list.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]');
 
@@ -30,7 +30,7 @@ export function TextTabs<T extends string>({ tabs, value, onChange, label }: { t
   return (
     <div ref={list} className="text-tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
       {tabs.map((tab) => (
-        <button key={tab.id} type="button" role="tab" aria-selected={tab.id === value} tabIndex={tab.id === value ? 0 : -1} onClick={() => onChange(tab.id)}>
+        <button key={tab.id} type="button" role="tab" aria-selected={tab.id === value} tabIndex={tab.id === value ? 0 : -1} title={tab.title} onClick={() => onChange(tab.id)}>
           {tab.label}
         </button>
       ))}

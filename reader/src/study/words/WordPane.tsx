@@ -68,10 +68,21 @@ async function load(id: number): Promise<Loaded | null> {
 }
 
 /**
- * A word beside the table (docs/pc-reader.md 7.4): KanjiApp's word page (components/WordPage.tsx) laid out in two
- * columns. Its known state, My words and lists change here; related words open in the same pane.
+ * A word beside the table (docs/pc-reader.md 7.4): KanjiApp's word page (components/WordPage.tsx), in two columns
+ * when the pane is wide enough. Its known state, My words and lists change here; related words open in the same pane.
  */
-export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: (id: number) => void; onClose: () => void }) {
+export function WordPane({
+  id,
+  back,
+  onOpenWord,
+  onClose,
+}: {
+  id: number;
+  /** What closing goes back to, named where the pane has taken its place. */
+  back?: string;
+  onOpenWord: (id: number) => void;
+  onClose: () => void;
+}) {
   const changed = useDataStore((s) => s.changed);
   const revision = useDataStore((s) => s.revision);
   const [loaded, setLoaded] = useState<{ id: number; value: Loaded | null } | null>(null);
@@ -94,8 +105,8 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
     work().then(changed, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
 
-  if (!loaded || loaded.id !== id) return <aside className="word-pane muted">Loading…</aside>;
-  if (!loaded.value) return <aside className="word-pane error">This word could not be loaded.</aside>;
+  if (!loaded || loaded.id !== id) return <aside className="word-pane detail-pane muted">Loading…</aside>;
+  if (!loaded.value) return <aside className="word-pane detail-pane error">This word could not be loaded.</aside>;
   const { word, mine, knowledge, lists, savedLines, met, examples } = loaded.value;
 
   const kana = usuallyKana(word.senses);
@@ -119,15 +130,13 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
   };
 
   return (
-    <aside className="word-pane" aria-label={`Word: ${word.word}`}>
+    <aside className="word-pane detail-pane" aria-label={`Word: ${word.word}`}>
       <header className="pane-header">
         <p className="pane-headword">
-          {kana ? <span lang="ja">{word.reading}</span> : <WordRuby segments={word.furigana} conjugation={word.conjugation} />}
+          <span lang="ja">{kana ? word.reading : <WordRuby segments={word.furigana} conjugation={word.conjugation} />}</span>
           <SpeakButton text={word.reading} />
         </p>
-        <button className="link" onClick={onClose} aria-label="Close the word">
-          Close <kbd>Esc</kbd>
-        </button>
+        <PaneClose back={back} label="Close the word" onClose={onClose} />
       </header>
       <p className="muted">
         {[
@@ -245,52 +254,6 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
               ))}
             </section>
           )}
-          <NoteEditor key={id} wordId={id} note={word.note} onSaved={changed} />
-        </div>
-        <div className="pane-column">
-          {forms.length > 0 && (
-            <section>
-              <h3 className="section-title">Forms</h3>
-              <ConjugationTable key={word.id} forms={forms} base={{ written: word.word, reading: word.reading }} kana={kana} />
-            </section>
-          )}
-          {word.kanji.length > 0 && (
-            <section>
-              <h3 className="section-title">The kanji</h3>
-              <ul className="pane-kanji">
-                {word.kanji.map((k) => (
-                  <li key={k.id}>
-                    <button
-                      className="pane-kanji-row"
-                      style={{ borderColor: `var(--box-${k.leitnerBox ?? 'new'})` }}
-                      title="Open the kanji"
-                      onClick={() => navigate({ section: 'kanji', literal: k.literal })}
-                    >
-                      <span className="pane-kanji-char" lang="ja">
-                        {k.literal}
-                      </span>
-                      <span className="pane-kanji-info">
-                        <span>{k.meanings.slice(0, 3).join(', ')}</span>
-                        <span className="muted">
-                          {k.onyomi.length > 0 && (
-                            <span className="reading-on" lang="ja">
-                              {k.onyomi.slice(0, 3).join('・')}
-                            </span>
-                          )}
-                          {k.kunyomi.length > 0 && (
-                            <span className="reading-kun" lang="ja">
-                              {k.kunyomi.slice(0, 3).join('・')}
-                            </span>
-                          )}
-                          <span>{leitnerName(k.leitnerBox)}</span>
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
           <section>
             <h3 className="section-title">Where you met it</h3>
             {met.lines > 0 && (
@@ -380,8 +343,74 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
             </section>
           )}
         </div>
+        <div className="pane-column">
+          {forms.length > 0 && (
+            <section>
+              <h3 className="section-title">Forms</h3>
+              <ConjugationTable key={word.id} forms={forms} base={{ written: word.word, reading: word.reading }} kana={kana} />
+            </section>
+          )}
+          {word.kanji.length > 0 && (
+            <section>
+              <h3 className="section-title">The kanji</h3>
+              <ul className="pane-kanji">
+                {word.kanji.map((k) => (
+                  <li key={k.id}>
+                    <button
+                      className="pane-kanji-row"
+                      style={{ borderColor: `var(--box-${k.leitnerBox ?? 'new'})` }}
+                      title="Open the kanji"
+                      onClick={() => navigate({ section: 'kanji', literal: k.literal })}
+                    >
+                      <span className="pane-kanji-char" lang="ja">
+                        {k.literal}
+                      </span>
+                      <span className="pane-kanji-info">
+                        <span>{k.meanings.slice(0, 3).join(', ')}</span>
+                        <span className="muted">
+                          {k.onyomi.length > 0 && (
+                            <span className="reading-on" lang="ja">
+                              {k.onyomi.slice(0, 3).join('・')}
+                            </span>
+                          )}
+                          {k.kunyomi.length > 0 && (
+                            <span className="reading-kun" lang="ja">
+                              {k.kunyomi.slice(0, 3).join('・')}
+                            </span>
+                          )}
+                          <span>{leitnerName(k.leitnerBox)}</span>
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+        <div className="pane-wide">
+          <NoteEditor key={id} wordId={id} note={word.note} onSaved={changed} />
+        </div>
       </div>
     </aside>
+  );
+}
+
+/** Closing a pane: "Close" beside its list, "← Words" (the page's name) where it took the list's place. */
+export function PaneClose({ back, label, onClose }: { back?: string; label: string; onClose: () => void }) {
+  // With a way back, the name is the words showing ("Close", or "← Words" in a narrow window).
+  return (
+    <button className={`link pane-close${back ? ' has-back' : ''}`} onClick={onClose} aria-label={back ? undefined : label}>
+      <span className="pane-close-wide">
+        Close <kbd>Esc</kbd>
+      </span>
+      {back && (
+        <span className="pane-close-narrow">
+          <span aria-hidden="true">← </span>
+          {back}
+        </span>
+      )}
+    </button>
   );
 }
 

@@ -36,6 +36,7 @@ import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
+import { PaneClose } from '../words/WordPane';
 
 /** Words shown under each reading, as on the phone's kanji page. */
 const WORDS_PER_READING = 4;
@@ -61,11 +62,13 @@ async function load(literal: string): Promise<Loaded | null> {
  */
 export function KanjiPane({
   literal,
+  back,
   onOpenKanji,
   onOpenWord,
   onClose,
 }: {
   literal: string;
+  back: string;
   onOpenKanji: (literal: string) => void;
   onOpenWord: (id: number) => void;
   onClose: () => void;
@@ -91,12 +94,13 @@ export function KanjiPane({
     work().then(changed, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
 
-  if (!loaded || loaded.literal !== literal) return <aside className="word-pane muted">Loading…</aside>;
-  if (!loaded.value) return <aside className="word-pane error">This kanji could not be loaded.</aside>;
-  return <KanjiDetailsPane key={literal} loaded={loaded.value} act={act} error={error} onOpenKanji={onOpenKanji} onOpenWord={onOpenWord} onClose={onClose} />;
+  if (!loaded || loaded.literal !== literal) return <aside className="word-pane detail-pane muted">Loading…</aside>;
+  if (!loaded.value) return <aside className="word-pane detail-pane error">This kanji could not be loaded.</aside>;
+  return <KanjiDetailsPane key={literal} back={back} loaded={loaded.value} act={act} error={error} onOpenKanji={onOpenKanji} onOpenWord={onOpenWord} onClose={onClose} />;
 }
 
 function KanjiDetailsPane({
+  back,
   loaded,
   act,
   error,
@@ -104,6 +108,7 @@ function KanjiDetailsPane({
   onOpenWord,
   onClose,
 }: {
+  back: string;
   loaded: Loaded;
   act: (work: () => Promise<unknown>) => void;
   error: string | null;
@@ -133,7 +138,7 @@ function KanjiDetailsPane({
   };
 
   return (
-    <aside className="word-pane kanji-pane" aria-label={`Kanji: ${kanji.literal}`}>
+    <aside className="word-pane detail-pane kanji-pane" aria-label={`Kanji: ${kanji.literal}`}>
       <header className="pane-header">
         <div className="kanji-head">
           <KanjiGlyph strokePaths={kanji.strokePaths} strokeStarts={kanji.strokeStarts} size={180} player={player} />
@@ -179,9 +184,7 @@ function KanjiDetailsPane({
             </p>
           </div>
         </div>
-        <button className="link" onClick={onClose}>
-          Close <kbd>Esc</kbd>
-        </button>
+        <PaneClose back={back} label="Close the kanji" onClose={onClose} />
       </header>
 
       {sheetOpen && (
@@ -352,19 +355,43 @@ function KanjiDetailsPane({
   );
 }
 
-/** Kanji as small tiles with their writing box colour; a click opens one. */
-export function KanjiTiles({ kanji, onOpen, selected }: { kanji: KanjiSummary[]; onOpen: (literal: string) => void; selected?: string | null }) {
+/**
+ * Kanji as tiles, with their writing box as a colour along the bottom; a click opens one. With `meanings` (the Kanji
+ * page) each shows its first meaning and the box as a dot, hollow while New.
+ */
+export function KanjiTiles({
+  kanji,
+  onOpen,
+  selected,
+  meanings = false,
+}: {
+  kanji: KanjiSummary[];
+  onOpen: (literal: string) => void;
+  selected?: string | null;
+  meanings?: boolean;
+}) {
   return (
-    <div className="kanji-tiles">
+    <div className={`kanji-tiles${meanings ? ' meanings' : ''}`}>
       {kanji.map((k) => (
         <button
           key={k.id}
+          data-literal={k.literal}
           className={`kanji-tile${selected === k.literal ? ' open' : ''}`}
+          aria-pressed={selected === undefined ? undefined : selected === k.literal}
+          aria-label={[k.literal, k.meanings[0], leitnerName(k.leitnerBox)].filter(Boolean).join(', ')}
           style={{ '--box': `var(--box-${k.leitnerBox ?? 'new'})` } as CSSProperties}
           title={`${k.meanings.slice(0, 2).join(', ')} · ${leitnerName(k.leitnerBox)}`}
           onClick={() => onOpen(k.literal)}
         >
-          <span lang="ja">{k.literal}</span>
+          <span className="kanji-tile-glyph" lang="ja">
+            {k.literal}
+          </span>
+          {meanings && (
+            <>
+              <span className="kanji-tile-meaning">{k.meanings[0]}</span>
+              <span className={`box-dot${k.leitnerBox === null ? ' new' : ''}`} />
+            </>
+          )}
         </button>
       ))}
     </div>

@@ -1,49 +1,69 @@
-/* Lists: the lists in a narrow pane on the left, the chosen one (or the import, or the courses) open beside them. */
+/* Lists: the index of lists and the chosen one (or the import, or the courses) beside it, about 1 : 2.5. */
 .lists {
-  /* The pane's width: one place for R3 to change (docs/pc-redesign.md 3). */
-  --lists-pane: clamp(17rem, 24vw, 26rem);
+  --lists-count: 2.5rem;
+  --lists-index-min: 22rem;
+  --col-state: 2.5rem;
+  --col-remove: 3rem;
   display: grid;
-  grid-template-columns: var(--lists-pane) minmax(0, 1fr);
-  gap: var(--space-xl);
+  grid-template-columns: minmax(var(--lists-index-min), 1fr) minmax(0, 2.5fr);
+  gap: var(--space-lg) var(--space-xl);
   align-items: start;
 }
 
-.lists-side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
+.lists > .view-header,
+.lists > .error {
+  grid-column: 1 / -1;
+}
+
+.lists > .view-header > h1 {
+  margin-right: auto;
 }
 
 .lists-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
 }
 
-/* The index: one line per list, its counts in aligned columns (empty when none). */
+.lists-tools .button.on {
+  background: var(--indigo-soft);
+}
+
+/* A long index scrolls by itself, so the open list stays beside it. */
+.lists-side {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  max-height: calc(100vh - var(--frame-top) - var(--space-md));
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* The index: one row per list, its counts in aligned columns (empty when none). */
 .lists-index {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 
 .lists-index-head,
 .lists-index button {
   display: grid;
-  grid-template-columns: 1fr 48px 52px;
-  gap: var(--space-sm);
+  grid-template-columns: minmax(0, 1fr) var(--lists-count) var(--lists-count);
+  gap: var(--space-xs);
   align-items: center;
-  padding: var(--space-sm) var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm);
 }
 
 .lists-index-head {
+  position: sticky;
+  top: 0;
   margin: 0;
   border-bottom: 1px solid var(--border);
+  background: var(--background);
   color: var(--text-secondary);
   font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
 }
 
 .lists-index-head span:not(:first-child) {
@@ -51,6 +71,7 @@
 }
 
 .lists-index button {
+  min-height: var(--control-height);
   border: none;
   border-bottom: 1px solid var(--border);
   background: transparent;
@@ -58,21 +79,25 @@
   cursor: pointer;
 }
 
-.lists-index button:last-child {
-  border-bottom: none;
+.lists-index button:hover {
+  background: var(--surface-hover);
 }
 
-.lists-index button:hover {
-  background: var(--background);
+.lists-index button:focus-visible {
+  outline-offset: -2px;
 }
 
 .lists-index button.on {
   background: var(--indigo-soft);
-  box-shadow: inset 3px 0 0 var(--indigo);
 }
 
+/* Two lines at most; the whole name is the row's title. */
 .lists-index-name {
+  display: -webkit-box;
   min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
 }
 
@@ -88,12 +113,19 @@
 
 .list-header {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-md);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
 }
 
 .list-header h2 {
-  margin: 0;
+  min-width: 0;
+  margin: 0 var(--space-sm) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.list-header .section-title {
+  margin-right: var(--space-sm);
 }
 
 .list-section + .list-section {
@@ -105,6 +137,49 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+}
+
+/* The list's words: hairline rows, no box. */
+.word-table.list-words {
+  border: none;
+  background: none;
+}
+
+.list-words .col-state {
+  width: var(--col-state);
+}
+.list-words .col-word {
+  width: 22%;
+}
+.list-words .col-reading {
+  width: 20%;
+}
+.list-words .col-remove {
+  width: var(--col-remove);
+}
+
+.list-words td {
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.list-words .cell-word .word-link {
+  font-family: var(--font-kanji);
+}
+
+.list-words .remove {
+  width: var(--control-height);
+  height: var(--control-height);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+
+.list-words .remove:hover {
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .paste-kanji {
@@ -123,15 +198,17 @@
   resize: vertical;
 }
 
+.remove-chips .list-chip {
+  min-height: var(--control-height);
+  min-width: var(--control-height);
+  justify-content: center;
+}
+
 .remove-chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-xs);
   margin-top: var(--space-xs);
-}
-
-.word-table.compact td {
-  padding: var(--space-xs) var(--space-sm);
 }
 
 .import-summary {
@@ -170,4 +247,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+}
+
+@media (max-width: 900px) {
+  .lists {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lists-side {
+    position: static;
+    max-height: 40vh;
+  }
 }
