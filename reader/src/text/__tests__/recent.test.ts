@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cleanText, countsLabel, RECENT_MAX, TEXT_MAX_CHARS, textId, titleOf, withCounts, withEntry, type RecentText } from '../recent';
+import { cleanText, countsLabel, dateLabel, RECENT_MAX, TEXT_MAX_CHARS, textId, titleOf, withCounts, withEntry, type RecentText } from '../recent';
 
 const item = (id: string, at = 0): RecentText => ({ id, title: id, text: id, at, counts: null });
 
@@ -48,5 +48,13 @@ describe('the recent list', () => {
     expect(countsLabel(list[1].counts)).toBe('50% known · 70% with learning');
     expect(countsLabel(null)).toBeNull();
     expect(countsLabel({ words: 0, known: 0, learning: 0 })).toBe('no words');
+  });
+});
+
+describe('dateLabel', () => {
+  it('adds the year only for another year', () => {
+    const now = Date.UTC(2026, 10, 30);
+    expect(dateLabel(Date.UTC(2026, 10, 17, 12), now)).toBe('17 Nov');
+    expect(dateLabel(Date.UTC(2025, 0, 2, 12), now)).toBe('2 Jan 2025');
   });
 });

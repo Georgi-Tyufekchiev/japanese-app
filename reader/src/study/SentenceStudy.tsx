@@ -3,50 +3,48 @@ import { useMemo, type ReactNode } from 'react';
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 import { getPattern, patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
-import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
+import { sentenceCards } from '@/utils/sentenceCard';
 
 import { patternName } from '../overlay/GrammarCard';
-import { gloss } from '../ui/gloss';
 import { RubyText } from '../ui/RubyText';
+import { Interlinear, roleClass } from './Interlinear';
 import { navigate } from './nav';
 
-function roleClass(role: PhraseRole): string {
-  if (role === 'predicate') return 'role-core';
-  if (role === 'topic' || role === 'subject' || role === 'object') return 'role-main';
-  if (role === 'describes' || role === 'of') return 'role-describes';
-  return '';
-}
-
-function PatternBlock({ pattern, label }: { pattern: GrammarPattern; label?: string }) {
+/** A pattern of the line: its name and meaning, and folded under them its formation and what to keep in mind. */
+function PatternBlock({ pattern, label, open, onToggle }: { pattern: GrammarPattern; label?: string; open?: boolean; onToggle?: (open: boolean) => void }) {
   return (
-    <div className={`line-pattern${label ? ' line-pattern-main' : ''}`}>
-      <div className="line-pattern-head">
-        {label && <span className="pattern-chip-tag">{label}</span>}
-        <span className="line-pattern-title" lang="ja">
-          {patternName(pattern)}
-        </span>
-        <span className="pattern-chip-tag" style={{ color: `var(--jlpt-${pattern.level})` }}>
-          N{pattern.level}
-        </span>
-        {pattern.mnn !== null && <span className="pattern-chip-tag">MNN {pattern.mnn}</span>}
-        <button className="link line-pattern-open" onClick={() => navigate({ section: 'grammar', patternId: pattern.id })}>
-          Grammar page →
-        </button>
-      </div>
-      <p>
-        <RubyText text={pattern.meaning} />
-      </p>
-      <p className="line-pattern-formation" lang="ja">
-        <RubyText text={pattern.formation} />
-      </p>
-      <ul className="line-pattern-points">
-        {pattern.points.map((point) => (
-          <li key={point}>
-            <RubyText text={point} />
-          </li>
-        ))}
-      </ul>
-    </div>
+    <li className={`line-pattern${label ? ' line-pattern-main' : ''}`}>
+      <details open={open ?? Boolean(label)} onToggle={(e) => onToggle?.(e.currentTarget.open)}>
+        <summary>
+          <span className="line-pattern-head">
+            {label && <span className="pattern-chip-tag">{label}</span>}
+            <span className="line-pattern-title" lang="ja">
+              {patternName(pattern)}
+            </span>
+            <span className="pattern-chip-tag" style={{ color: `var(--jlpt-${pattern.level})` }}>
+              N{pattern.level}
+            </span>
+            {pattern.mnn !== null && <span className="pattern-chip-tag">MNN {pattern.mnn}</span>}
+          </span>
+          <span className="line-pattern-meaning muted">
+            <RubyText text={pattern.meaning} />
+          </span>
+        </summary>
+        <p className="line-pattern-formation" lang="ja">
+          <RubyText text={pattern.formation} />
+        </p>
+        <ul className="line-pattern-points">
+          {pattern.points.map((point) => (
+            <li key={point}>
+              <RubyText text={point} />
+            </li>
+          ))}
+        </ul>
+      </details>
+      <button className="arrow-link line-pattern-open" onClick={() => navigate({ section: 'grammar', patternId: pattern.id })}>
+        Grammar page →
+      </button>
+    </li>
   );
 }
 
@@ -60,7 +58,7 @@ export function SentenceStudy({
   breakdown,
   knowledge,
   english,
-  afterEnglish,
+  before,
   song = false,
   pattern = null,
   patternLabel = 'This sentence’s pattern',
@@ -68,12 +66,14 @@ export function SentenceStudy({
   chosenPiece = null,
   onChoose,
   detail,
+  openPatterns,
+  onTogglePattern,
 }: {
   breakdown: SentenceBreakdown;
   knowledge: ReadonlyMap<number, WordKnowledge>;
   english?: ReactNode;
-  /** Shown between the English and "How it is built" (the saved line's source row). */
-  afterEnglish?: ReactNode;
+  /** Shown over the sentence (the saved line's source row). */
+  before?: ReactNode;
   song?: boolean;
   pattern?: string | null;
   patternLabel?: string;
@@ -84,8 +84,11 @@ export function SentenceStudy({
    */
   chosenPiece?: number | null;
   onChoose?: (index: number) => void;
-  /** The chosen piece's details, under the line. */
+  /** The chosen piece's details, under the English. */
   detail?: ReactNode;
+  /** Which patterns are unfolded, when the caller keeps them. */
+  openPatterns?: readonly string[];
+  onTogglePattern?: (id: string, open: boolean) => void;
 }) {
   const cards = useMemo(() => sentenceCards(breakdown.pieces, { song, phrases: breakdown.phrases }), [breakdown, song]);
   const chosen = pattern ? getPattern(pattern) : undefined;
@@ -98,35 +101,44 @@ export function SentenceStudy({
     [breakdown, chosen],
   );
 
+  const block = (p: GrammarPattern, label?: string) => (
+    <PatternBlock
+      key={p.id}
+      pattern={p}
+      label={label}
+      open={openPatterns?.includes(p.id)}
+      onToggle={onTogglePattern && ((open) => onTogglePattern(p.id, open))}
+    />
+  );
+
   return (
     <>
+      {before}
       {cards[0] && <p className="sentence-type">{cards.map((c) => c.type.label).join(' · ')}</p>}
-      <p className="interlinear" lang="ja">
-        {breakdown.pieces.map((piece, index) =>
-          piece.kind === 'punctuation' ? (
-            <span key={index} className="token punctuation">
-              <span className="token-text">{piece.text}</span>
-            </span>
-          ) : (
-            <button
-              key={index}
-              className={`token token-${piece.kind}${piece.kind === 'word' ? ` known-${knowledge.get(piece.match.word.id) ?? 'new'}` : ''}${onChoose && index === chosenPiece ? ' chosen' : ''}`}
-              disabled={onChoose ? false : piece.kind !== 'word'}
-              aria-pressed={onChoose ? index === chosenPiece : undefined}
-              title={onChoose ? undefined : piece.kind === 'word' ? 'Open the word' : undefined}
-              onClick={() => (onChoose ? onChoose(index) : piece.kind === 'word' && onOpenWord(piece.match.word.id))}
-            >
-              <RubyText segments={piece.furigana} className="token-text" />
-              <span className="token-gloss" lang="en">
-                {gloss(piece)}
-              </span>
-            </button>
-          ),
-        )}
-      </p>
-      {detail}
+      <Interlinear
+        pieces={breakdown.pieces}
+        knowledge={knowledge}
+        selected={onChoose ? chosenPiece : undefined}
+        onSelect={(index) => {
+          if (onChoose) return onChoose(index);
+          const piece = breakdown.pieces[index];
+          if (piece.kind === 'word') onOpenWord(piece.match.word.id);
+        }}
+      />
       {english}
-      {afterEnglish}
+      {detail}
+
+      <section>
+        <h2 className="section-title">Grammar in this line</h2>
+        {!chosen && patterns.length === 0 ? (
+          <p className="muted">No pattern from the grammar list.</p>
+        ) : (
+          <ul className="line-patterns">
+            {chosen && block(chosen, patternLabel)}
+            {patterns.map((p) => block(p))}
+          </ul>
+        )}
+      </section>
 
       {cards.map((card, n) => (
         <section key={n}>
@@ -151,22 +163,6 @@ export function SentenceStudy({
           )}
         </section>
       ))}
-
-      <section>
-        <h2 className="section-title">Grammar in this line</h2>
-        {chosen && <PatternBlock pattern={chosen} label={patternLabel} />}
-        {!chosen && patterns.length === 0 ? (
-          <p className="muted">No pattern from the grammar list.</p>
-        ) : (
-          patterns.length > 0 && (
-            <div className="line-patterns">
-              {patterns.map((p) => (
-                <PatternBlock key={p.id} pattern={p} />
-              ))}
-            </div>
-          )
-        )}
-      </section>
     </>
   );
 }

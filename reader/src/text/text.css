@@ -1,6 +1,6 @@
 /*
- * The text reader page: a reading column over Study's colours (theme.css). The text is the page (docs/pc-redesign.md 4,
- * F12): a reading size and the reading line length (--reading-width), from the page's left edge like Study's reading pages.
+ * The text reader page. Its start is Study's frame (a title row, the paste area with the recent texts beside it);
+ * reading is one comfortable column in the middle, and the text is the page.
  */
 body {
   margin: 0;
@@ -10,68 +10,60 @@ body {
 }
 
 .tx-page {
-  box-sizing: border-box;
-  max-width: calc(var(--reading-width) + 2 * var(--space-xl));
-  min-height: 100vh;
-  margin: 0;
-  padding: var(--space-lg) var(--space-xl) var(--space-xl);
-}
-
-.tx-top {
+  /* About 40 full-width characters, in the article's own size. */
+  --article-width: 40em;
+  --paste-min: 20rem;
   display: flex;
-  align-items: baseline;
-  gap: var(--space-md);
-  margin-bottom: var(--space-md);
+  flex-direction: column;
+  gap: var(--space-lg);
+  max-width: var(--frame-max);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--frame-top) var(--gutter) var(--space-xl);
 }
 
-.tx-top h1 {
-  flex: 1;
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-
-/* On the text page the second choice sits on the card colour. */
-.button.quiet {
-  background: var(--surface);
+.tx-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-ms);
+  min-width: 0;
 }
 
 .tx-input {
-  box-sizing: border-box;
   width: 100%;
-  padding: var(--space-ms);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-  font-family: var(--font-kanji);
-  font-size: var(--text-md);
+  font-family: var(--font-ja);
 }
 
-textarea.tx-input {
-  min-height: 220px;
+textarea.tx-paste {
+  height: 55vh;
+  min-height: var(--paste-min);
+  padding: var(--space-md);
+  font-size: var(--text-lg);
+  line-height: 1.8;
   resize: vertical;
-  line-height: 1.7;
 }
 
 .tx-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-sm);
-  margin: var(--space-sm) 0 var(--space-lg);
 }
 
-.tx-note {
-  margin: 0 0 var(--space-md);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  line-height: 1.5;
+.tx-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.tx-actions .button {
+  flex: none;
+}
+
+.tx-editor .error {
+  margin: 0;
 }
 
 .tx-drop {
-  outline: 2px dashed var(--indigo);
-  outline-offset: 4px;
+  outline: 2px dashed var(--accent);
+  outline-offset: -8px;
 }
 
 .tx-recent h2 {
@@ -95,18 +87,29 @@ textarea.tx-input {
 
 .tx-recent li button.open {
   flex: 1;
-  padding: var(--space-ms) 0;
+  min-width: 0;
+  padding: var(--space-ms) var(--space-sm);
   border: none;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
+}
+
+.tx-recent li button.open:hover {
+  background: var(--surface);
+}
+
+.tx-recent li button.open[aria-current] {
+  background: var(--indigo-soft);
 }
 
 .tx-recent .title {
   display: block;
-  font-family: var(--font-kanji);
+  font-family: var(--font-ja);
   font-size: var(--text-md);
 }
 
@@ -114,38 +117,69 @@ textarea.tx-input {
   display: block;
   color: var(--text-secondary);
   font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .tx-recent li button.remove {
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
   border: none;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text-secondary);
   font-size: var(--text-lg);
   cursor: pointer;
 }
 
-.tx-score {
-  margin: 0 0 var(--space-md);
-  padding: var(--space-ms) var(--space-md);
-  border-radius: var(--radius-sm);
+.tx-recent li button.remove:hover {
   background: var(--surface);
-  border: 1px solid var(--border);
-  font-size: var(--text-md);
+  color: var(--text);
+}
+
+/* Reading and chapters: one column in the middle of the window. */
+.tx-reading {
+  /* The article's size, so the column's em is the article's. */
+  --reading-size: var(--text-xl);
+  max-width: calc(40 * var(--reading-size) + 2 * var(--gutter));
+}
+
+.tx-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--border);
+}
+
+.tx-top h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-ja);
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.tx-score {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .tx-score small {
-  display: block;
-  margin-top: var(--space-xs);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
+  font-size: inherit;
 }
 
 .tx-article {
-  /* The Japanese of a reading page: one token, so R3 can change it (--ja-scale above 1 sets it one step larger). */
-  --reading-size: calc(var(--text-2xl) * var(--ja-scale));
   font-family: var(--font-kanji);
   font-size: var(--reading-size);
   line-height: 2;
+  overflow-wrap: anywhere;
 }
 
 .tx-article p {

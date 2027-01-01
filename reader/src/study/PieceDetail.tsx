@@ -39,7 +39,7 @@ export function PieceDetail({
     <>
       {detail}
       <p>
-        <button className="link" onClick={() => navigate({ section: 'grammar', page: reference.page.key })}>
+        <button className="arrow-link" onClick={() => navigate({ section: 'grammar', page: reference.page.key })}>
           {reference.page.title} →
         </button>
       </p>
@@ -127,28 +127,38 @@ function WordDetail({
   return (
     <>
       <RubyText segments={piece.furigana} className="pane-headword" />
-      {steps.length > 0 && (
-        <>
-          <p className="card-meaning indigo-text">{gloss(piece)}</p>
-          <p className="muted">
-            <WordRuby segments={word.furigana} conjugation={word.conjugation} /> → {steps.join(' → ')}
-          </p>
-        </>
-      )}
-      <p className="muted">
-        {word.word !== piece.text && steps.length === 0 && (
-          <>
-            Dictionary form <span lang="ja">{word.word}</span> ·{' '}
-          </>
-        )}
+      <p className="piece-reading muted">
         <span lang="ja">{word.reading}</span>
         {word.jlpt ? ` · ≈ N${word.jlpt}` : ''} <SpeakButton text={word.reading} />
       </p>
-      <ol className="card-senses">
-        {word.senses.slice(0, 4).map((sense, index) => (
-          <li key={index}>{sense.glosses.join('; ')}</li>
-        ))}
-      </ol>
+      <p className="card-meaning">{gloss(piece)}</p>
+      {steps.length > 0 && (
+        <p className="muted">
+          <WordRuby segments={word.furigana} conjugation={word.conjugation} /> → {steps.join(' → ')}
+        </p>
+      )}
+      {word.word !== piece.text && steps.length === 0 && (
+        <p className="muted">
+          Dictionary form <span lang="ja">{word.word}</span>
+        </p>
+      )}
+      {piece.cut && <p className="muted">The split here is uncertain.</p>}
+      <p className="pane-actions">
+        <button className={`button outline small sage${knowledge === 'known' ? ' on' : ''}`} onClick={() => onToggleKnown(word.id)}>
+          ✓ {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
+        </button>
+        <button className="button quiet small" onClick={() => navigate({ section: 'words', wordId: word.id })}>
+          Open in Words
+        </button>
+      </p>
+      <section>
+        <h3 className="section-title">Meanings</h3>
+        <ol className="card-senses">
+          {word.senses.slice(0, 4).map((sense, index) => (
+            <li key={index}>{sense.glosses.join('; ')}</li>
+          ))}
+        </ol>
+      </section>
       {kanji.length > 0 && (
         <section>
           <h3 className="section-title">Kanji</h3>
@@ -168,15 +178,6 @@ function WordDetail({
           </div>
         </section>
       )}
-      <p className="pane-actions">
-        <button className={`button outline small sage${knowledge === 'known' ? ' on' : ''}`} onClick={() => onToggleKnown(word.id)}>
-          ✓ {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
-        </button>
-        <button className="button quiet small" onClick={() => navigate({ section: 'words', wordId: word.id })}>
-          Open in Words
-        </button>
-      </p>
-      {piece.cut && <p className="muted">The split here is uncertain.</p>}
       {piece.alternatives.length > 0 && (
         <section>
           <h3 className="section-title">Could also be</h3>

@@ -1,0 +1,76 @@
+/* The Text reader's and Local video's head (ReaderHeader.tsx). */
+.rd-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md) var(--space-lg);
+}
+
+.rd-brand {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-sm);
+  width: fit-content;
+  color: var(--text);
+  font-family: var(--font-latin);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.rd-brand svg {
+  width: 2rem;
+  flex: none;
+}
+
+.rd-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.rd-title h1 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rd-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+/* One line: the name, the page, then what is playing and its controls. */
+.rd-header.compact {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: var(--space-md);
+}
+
+.rd-header.compact .rd-brand {
+  flex: none;
+  font-size: var(--text-md);
+}
+
+.rd-header.compact .rd-title {
+  flex: none;
+}
+
+.rd-header.compact h1 {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.rd-header.compact .rd-aside {
+  flex: 1;
+  flex-wrap: nowrap;
+  min-width: 0;
+}

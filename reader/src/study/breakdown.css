@@ -1,98 +1,209 @@
 /*
- * Breakdown (and the sentence parts Mined shares: the interlinear gloss and the phrases). The page is a reading page
- * (docs/pc-redesign.md 4, F12): the text at a reading size and a line length from the page's left edge, the chosen
- * word's details beside it, structure from headings and hairlines, no boxes.
+ * Breakdown, and the sentence parts Mined and Narabekae share (the interlinear gloss, the phrases, the line's grammar).
+ * The sentence is the page: large, with the chosen word's details beside it, structure from columns and hairlines.
  */
-.breakdown-bar,
-.recent-strip,
-.try {
-  max-width: var(--reading-width);
+.breakdown {
+  --recent-chip-width: 16rem;
+  --prose-width: 46rem;
+  --grammar-title-width: 16rem;
 }
 
 .breakdown-bar {
   display: flex;
+  align-items: flex-start;
   gap: var(--space-sm);
-  align-items: stretch;
 }
 
 .breakdown-input {
   flex: 1;
+  min-width: 0;
+  max-height: 8rem;
   padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
   font-size: var(--text-lg);
   resize: none;
+  /* Grows with a long sentence instead of hiding it. */
+  field-sizing: content;
 }
 
-.recent ul {
+.breakdown-bar > .button {
+  flex: none;
+  min-height: calc(var(--control-height) + var(--space-sm));
+}
+
+.breakdown-bar textarea {
+  min-height: calc(var(--control-height) + var(--space-sm));
+}
+
+/* Recent sentences on one line, scrolled sideways. */
+.recent-strip {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.recent-label {
+  flex: none;
+  font-size: var(--text-sm);
+}
+
+.recent-chips {
+  --fade-width: 3rem;
+  display: flex;
   gap: var(--space-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-lg);
+  min-width: 0;
+  overflow-x: auto;
+  /* Room for the focus ring, which the scroller would clip. */
+  padding: var(--space-xs);
+  /* A chip focused from the keyboard stops clear of the fade. */
+  scroll-padding-inline: var(--fade-width);
+  scrollbar-width: none;
 }
 
-.breakdown-layout {
-  display: grid;
-  grid-template-columns: minmax(0, var(--reading-width)) minmax(320px, 440px);
-  gap: var(--space-xl);
-  align-items: start;
+.recent-chips.more-right {
+  mask-image: linear-gradient(to right, black calc(100% - var(--fade-width)), transparent);
 }
 
-.breakdown-reading {
+.recent-chips.more-left {
+  mask-image: linear-gradient(to left, black calc(100% - var(--fade-width)), transparent);
+}
+
+.recent-chips.more-left.more-right {
+  mask-image: linear-gradient(to right, transparent, black var(--fade-width), black calc(100% - var(--fade-width)), transparent);
+}
+
+.recent-chip {
+  flex: none;
+  max-width: var(--recent-chip-width);
+}
+
+.recent-chip span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sentence and grammar on the left, the chosen word on the right. */
+.split.breakdown-split {
+  grid-template-areas:
+    'sentence inspector'
+    'more inspector';
+  grid-template-rows: auto 1fr;
+  row-gap: var(--space-xl);
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border);
+}
+
+.bd-sentence {
+  grid-area: sentence;
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
   min-width: 0;
 }
 
+.split > .side.bd-inspector {
+  grid-area: inspector;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: calc(100vh - 2 * var(--space-xl));
+  overflow-y: auto;
+  /* A speaker's target sticks out at the right edge: clip it, never scroll sideways. */
+  overflow-x: clip;
+  scrollbar-width: thin;
+}
+
+.bd-more {
+  grid-area: more;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  min-width: 0;
+}
+
+.bd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.speak-shown {
+  flex: none;
+  margin-left: auto;
+}
+
+.speak-shown svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+/* Narabekae's reveal (daily.css owns its card): the same air between the sentence's parts as elsewhere. */
+.nb-study {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
 .sentence-type {
   margin: 0;
   color: var(--amber-text);
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
+/* Each word is one column: furigana and text, a line in its known-word colour, a few words of English. */
 .interlinear {
+  --gloss-width: 9rem;
   display: flex;
   flex-wrap: wrap;
-  /* Bottoms aligned: the underlines and glosses form one line, with or without furigana above. */
-  align-items: flex-end;
+  /* The texts share a baseline, with or without furigana above or a second line of gloss below. */
+  align-items: baseline;
   gap: var(--space-md) var(--space-xs);
   margin: 0;
-  /* The sentence's size: the Japanese of a reading page (R3 may set --ja-scale above 1). */
-  --sentence-size: calc(var(--text-display) * var(--ja-scale));
+  font-family: var(--font-ja);
+  font-size: var(--text-sentence);
+  line-height: 1.7;
 }
 
-/* One column per word: its furigana and text, a line in its known-word colour, and a few words of English. */
 .token {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-sm) var(--space-sm);
+  max-width: 100%;
+  padding: var(--space-xs) var(--space-xs) var(--space-sm);
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: transparent;
+  color: var(--text);
+  font: inherit;
   cursor: pointer;
 }
 
-.token:hover {
-  background: var(--surface);
+.token:hover:not(:disabled) {
+  background: var(--surface-hover);
 }
 
-.token.chosen {
+.token[aria-pressed='true'],
+.token[aria-pressed='true']:hover {
   background: var(--indigo-soft);
 }
 
+.token:disabled {
+  cursor: default;
+}
+
+.token-line {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .token-text {
-  white-space: nowrap;
   padding-bottom: var(--space-xs);
   border-bottom: 3px solid transparent;
-  font-size: var(--sentence-size);
-  line-height: 1.5;
 }
 
 .token.known-new .token-text {
@@ -107,38 +218,34 @@
   border-bottom-color: var(--word-known);
 }
 
-.token-grammar .token-text {
-  color: var(--text-secondary);
+.token-grammar {
+  color: var(--text-soft);
 }
 
 .token-unknown .token-text {
-  border-bottom: 3px dotted var(--border);
+  border-bottom: 3px dotted var(--border-strong);
 }
 
 .token-gloss {
+  display: -webkit-box;
+  max-width: var(--gloss-width);
   overflow: hidden;
-  max-width: 12em;
   color: var(--text-secondary);
   font-family: var(--font-latin);
   font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.token.punctuation {
-  cursor: default;
-}
-
-.token.punctuation:hover {
-  background: transparent;
-}
-
-.breakdown-meta {
+.underline-key {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-xs) var(--space-ms);
   margin: 0;
+  font-size: var(--text-sm);
 }
 
 .key-new {
@@ -153,6 +260,135 @@
   border-bottom: 3px solid var(--word-known);
 }
 
+.reads-as {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  max-width: var(--prose-width);
+}
+
+.reads-as p {
+  margin: 0;
+}
+
+/* The chosen word. */
+.bd-inspector .piece-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-ms);
+  padding-bottom: var(--space-lg);
+}
+
+.bd-inspector .piece-pane p {
+  margin: 0;
+}
+
+.bd-steps {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  /* Beside the headword, not over it. */
+  float: right;
+  margin-left: var(--space-sm);
+}
+
+.button.small.bd-step {
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+}
+
+.bd-step svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.piece-pane .pane-headword {
+  display: block;
+  margin: 0;
+  font-family: var(--font-kanji);
+  font-size: var(--text-display);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.mined-detail-piece.piece-pane .pane-headword {
+  font-size: var(--text-2xl);
+}
+
+.piece-reading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.piece-pane section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.piece-pane .pane-actions {
+  margin: 0;
+}
+
+.alternatives {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+/* The grammar this sentence uses: one row each, the whole row its way to Grammar. */
+.sentence-grammar .row-list {
+  margin-top: var(--space-xs);
+}
+
+.sentence-grammar .row-list > li {
+  padding: 0;
+}
+
+.grammar-link {
+  display: grid;
+  grid-template-columns: minmax(0, var(--grammar-title-width)) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-xs) var(--space-md);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-ms) var(--space-sm);
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.grammar-link:hover {
+  background: var(--surface-hover);
+}
+
+.grammar-link:focus-visible {
+  outline-offset: -2px;
+}
+
+.grammar-link-title {
+  font-weight: 600;
+}
+
+/* A way to another page: quiet, named with an arrow. */
+.arrow-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--indigo-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button.arrow-link:hover {
+  text-decoration: underline;
+}
+
 .sentence-card {
   display: flex;
   flex-direction: column;
@@ -162,23 +398,28 @@
 .phrases {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-sm);
+  gap: var(--space-sm) var(--space-md);
 }
 
 .phrase {
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-md);
+  max-width: 100%;
+  padding: var(--space-xs) var(--space-ms);
   border: none;
   border-left: 3px solid var(--border);
   background: transparent;
+  color: inherit;
   text-align: left;
+}
+
+button.phrase {
   cursor: pointer;
 }
 
-.phrase:hover {
-  background: var(--background);
+button.phrase:hover {
+  background: var(--surface-hover);
 }
 
 .phrase.role-core {
@@ -196,131 +437,28 @@
 .phrase-label {
   color: var(--text-secondary);
   font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
 }
 
 .phrase-text {
-  font-size: calc(var(--text-lg) * var(--ja-scale));
+  font-family: var(--font-ja);
+  font-size: var(--text-xl);
 }
 
-.phrase-english {
+.phrase-english,
+.phrase-attaches {
   font-size: var(--text-sm);
 }
 
 .phrase-attaches {
-  font-size: var(--text-sm);
   color: var(--text-secondary);
 }
 
-.piece-pane .pane-headword {
-  font-size: var(--text-display);
+.sentence-card .notes {
+  max-width: var(--prose-width);
 }
 
-.indigo-text {
-  color: var(--indigo-text);
-}
-
-.alternatives {
-  margin: 0;
-  padding-left: 1.2em;
-}
-
-
-/* Breakdown: recent sentences as one strip under the input; the grammar this sentence uses. */
-.recent-strip {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  overflow: hidden;
-}
-
-.recent-strip .section-title {
-  flex-shrink: 0;
-  margin-right: var(--space-xs);
-}
-
-.recent-chip {
-  max-width: 260px;
-  overflow: hidden;
-  padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: inherit;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.recent-chip:hover,
-.recent-chip.on {
-  border-color: var(--indigo);
-}
-
-.recent-chip.on {
-  background: var(--indigo-soft);
-}
-
-.sentence-grammar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.grammar-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.grammar-link {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: var(--space-xs) var(--space-md);
-  border: 1px solid color-mix(in srgb, var(--amber) 50%, var(--border));
-  border-radius: var(--radius-md);
-  background: var(--amber-soft);
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.grammar-link:hover {
-  border-color: var(--amber);
-}
-
-.grammar-link [lang='ja'] {
-  font-weight: 600;
-}
-
-.grammar-link .muted {
-  font-size: var(--text-sm);
-}
-
-
-/* Structure without boxes: the parts under the sentence are told apart by a hairline and a heading. */
-.breakdown .breakdown-reading .card {
-  padding: var(--space-md) 0 0;
-  border: none;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: none;
-}
-
-/* The empty page: real sentences to start from. */
-.try {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.try p {
-  margin: 0;
-}
-
-.try ul {
+/* A saved line's (and Narabekae's) grammar: a row per pattern, its formation and points folded under it. */
+.line-patterns {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -328,14 +466,76 @@
   list-style: none;
 }
 
+.line-pattern {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-md);
+  padding: var(--space-ms) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.line-pattern summary {
+  display: list-item;
+  cursor: pointer;
+}
+
+.line-pattern summary::marker {
+  color: var(--text-secondary);
+}
+
+.line-pattern-head {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.line-pattern-head > * {
+  white-space: nowrap;
+}
+
+.line-pattern-title {
+  font-weight: 600;
+}
+
+.line-pattern-meaning {
+  display: block;
+}
+
+.line-pattern p {
+  margin: var(--space-sm) 0 0;
+}
+
+.line-pattern-formation {
+  color: var(--text-secondary);
+}
+
+.line-pattern-points {
+  margin: var(--space-xs) 0 0;
+  padding-left: var(--space-md);
+  font-size: var(--text-sm);
+}
+
+/* The empty page: real sentences to start from. */
+.try {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-width: var(--prose-width);
+}
+
+.try .row-list > li {
+  padding: 0;
+}
+
 .try-sentence {
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
   width: 100%;
-  padding: var(--space-sm) var(--space-sm);
+  padding: var(--space-ms) var(--space-sm);
   border: none;
-  border-bottom: 1px solid var(--border);
   background: none;
   color: inherit;
   font: inherit;
@@ -344,10 +544,26 @@
 }
 
 .try-sentence:hover {
-  background: var(--surface);
+  background: var(--surface-hover);
 }
 
 .try-sentence [lang='ja'] {
-  font-family: var(--font-kanji);
-  font-size: calc(var(--text-xl) * var(--ja-scale));
+  font-size: var(--text-xl);
+}
+
+/* The chosen word goes straight under the sentence. */
+@media (max-width: 1250px) {
+  .split.breakdown-split {
+    grid-template-areas:
+      'sentence'
+      'inspector'
+      'more';
+    grid-template-rows: auto;
+  }
+
+  .split > .side.bd-inspector {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
 }

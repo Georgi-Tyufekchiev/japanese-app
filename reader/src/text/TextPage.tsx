@@ -10,7 +10,8 @@ import { decodeSubtitleBytes } from '../subtitles/decode';
 import { TRY_TEXTS } from '../study/breakdownExamples';
 import { InfoButton } from '../ui/InfoButton';
 import { isEpubName, readEpub, type EpubBook } from './epub';
-import { cleanText, countsLabel, loadRecent, saveRecent, textId, titleOf, withCounts, withEntry, type RecentText } from './recent';
+import { ReaderHeader } from './ReaderHeader';
+import { cleanText, countsLabel, dateLabel, loadRecent, saveRecent, textId, titleOf, withCounts, withEntry, type RecentText } from './recent';
 
 /**
  * The text reader (docs/pc-sources.md V7): a pasted text or a `.txt` file, read with the same underlines, word cards and
@@ -145,82 +146,77 @@ function Start({
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
     >
-      <div className="tx-top">
-        <h1 lang="en">
-          Text reader
+      <ReaderHeader
+        title="Text reader"
+        info={
           <InfoButton label="the text reader">
             Paste text or drop a .txt or .epub. Words are underlined by what you know: new solid, learning dotted. Click one for its card.
           </InfoButton>
-        </h1>
-      </div>
-      <textarea
-        className="tx-input"
-        lang="ja"
-        aria-label="Japanese text"
-        placeholder="ここに日本語の文章を貼り付けます"
-        value={pasted}
-        onChange={(e) => setPasted(e.target.value)}
-      />
-      <div className="tx-actions" lang="en">
-        <input
-          className="tx-input"
-          style={{ flex: 1, minWidth: 160, width: 'auto' }}
-          aria-label="Title (optional)"
-          placeholder="Title (optional)"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <button className="button" disabled={!pasted.trim()} onClick={() => onOpen(pasted, title)}>
-          Read
+        }
+      >
+        <button className="button outline" onClick={chooseFile}>
+          Open .txt or .epub
         </button>
-        <button className="button quiet" onClick={chooseFile}>
-          Open a .txt or .epub…
-        </button>
+      </ReaderHeader>
+      <div className="split tx-split">
+        <div className="tx-editor">
+          <textarea
+            className="tx-input tx-paste"
+            lang="ja"
+            aria-label="Japanese text"
+            placeholder="ここに日本語の文章を貼り付けます"
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+          />
+          <div className="tx-actions">
+            <input className="tx-input tx-title" aria-label="Title (optional)" placeholder="Title (optional)" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <button className="button" disabled={!pasted.trim()} onClick={() => onOpen(pasted, title)}>
+              Read
+            </button>
+          </div>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+        {recent.length === 0 ? (
+          <div className="side tx-recent tx-try">
+            <h2>Try one of these</h2>
+            <ul>
+              {TRY_TEXTS.map((sample) => (
+                <li key={sample.title}>
+                  <button className="open" onClick={() => onOpen(sample.text, sample.title)}>
+                    <span className="title">{sample.title}</span>
+                    <span className="meta" lang="ja">
+                      {sample.text.split('\n')[0]}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <div className="side tx-recent">
+            <h2>Recent</h2>
+            <ul>
+              {recent.map((item) => (
+                <li key={item.id}>
+                  <button className="open" onClick={() => onOpen(item.text, item.title)}>
+                    <span className="title" lang="ja">
+                      {item.title}
+                    </span>
+                    <span className="meta">{[`${item.text.length.toLocaleString()} characters`, dateLabel(item.at), countsLabel(item.counts)].filter(Boolean).join(' · ')}</span>
+                  </button>
+                  <button className="remove" aria-label={`Remove ${item.title}`} title="Remove from recent" onClick={() => onRemove(item.id)}>
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
-      {error && (
-        <p className="tx-note" role="alert" lang="en">
-          {error}
-        </p>
-      )}
-      {recent.length === 0 && !pasted.trim() && (
-        <div className="tx-recent tx-try" lang="en">
-          <h2>Try one of these</h2>
-          <ul>
-            {TRY_TEXTS.map((sample) => (
-              <li key={sample.title}>
-                <button className="open" onClick={() => onOpen(sample.text, sample.title)}>
-                  <span className="title">{sample.title}</span>
-                  <span className="meta" lang="ja">
-                    {sample.text.split('\n')[0]}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {recent.length > 0 && (
-        <div className="tx-recent" lang="en">
-          <h2>Recent</h2>
-          <ul>
-            {recent.map((item) => (
-              <li key={item.id}>
-                <button className="open" onClick={() => onOpen(item.text, item.title)}>
-                  <span className="title" lang="ja">
-                    {item.title}
-                  </span>
-                  <span className="meta">
-                    {[countsLabel(item.counts), `${item.text.length.toLocaleString()} characters`, new Date(item.at).toLocaleDateString()].filter(Boolean).join(' · ')}
-                  </span>
-                </button>
-                <button className="remove" aria-label={`Remove ${item.title}`} title="Remove from recent" onClick={() => onRemove(item.id)}>
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }
@@ -228,16 +224,16 @@ function Start({
 /** An EPUB's chapters: one opens like a pasted text (and is listed under Recent on its own). */
 function Chapters({ book, current, onOpen, onBack }: { book: EpubBook; current: number; onOpen: (chapter: number) => void; onBack: () => void }) {
   return (
-    <div className="tx-page">
-      <div className="tx-top">
-        <h1 lang="ja">{book.title}</h1>
-        <button className="button quiet" onClick={onBack} lang="en">
+    <div className="tx-page tx-reading">
+      <header className="tx-top" lang="en">
+        <button className="button quiet small" onClick={onBack}>
           ← Texts
         </button>
-      </div>
-      <p className="tx-note" lang="en">
-        {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}
-      </p>
+        <h1 lang="ja">{book.title}</h1>
+        <span className="muted">
+          {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}
+        </span>
+      </header>
       <div className="tx-recent" lang="en">
         <ul>
           {book.chapters.map((chapter, i) => (
@@ -311,32 +307,33 @@ function Reader({
   }, [reading.id, reading.title, onCounts]);
 
   return (
-    <div className="tx-page">
-      <div className="tx-top">
-        <h1 lang="ja">{reading.title}</h1>
-        <button className="button quiet" onClick={onBack} lang="en">
+    <div className="tx-page tx-reading">
+      <header className="tx-top" lang="en">
+        <button className="button quiet small" onClick={onBack}>
           ← {backLabel}
         </button>
+        <h1 lang="ja">{reading.title}</h1>
         {onNext && (
-          <button className="button quiet" onClick={onNext} lang="en">
+          <button className="button quiet small" onClick={onNext}>
             Next chapter →
           </button>
         )}
-      </div>
-      <p className="tx-score" lang="en" aria-live="polite">
-        {score.state === 'reading' || score.state === 'off'
-          ? 'Reading…'
-          : score.state === 'error'
-            ? 'The words could not be read.'
-            : score.words === 0
-              ? 'No dictionary words found.'
-              : `${percent(score.known, score.words)}% known · ${percent(score.known + score.learning, score.words)}% with learning`}
-        {score.state === 'done' && score.words > 0 && (
-          <small>
-            {score.words} different words{score.truncated || reading.cut ? ' · only the start of a long text' : ''}
-          </small>
-        )}
-      </p>
+        <p className="tx-score" aria-live="polite">
+          {score.state === 'reading' || score.state === 'off'
+            ? 'Reading…'
+            : score.state === 'error'
+              ? 'The words could not be read.'
+              : score.words === 0
+                ? 'No dictionary words found.'
+                : `${percent(score.known, score.words)}% known · ${percent(score.known + score.learning, score.words)}% with learning`}
+          {score.state === 'done' && score.words > 0 && (
+            <small>
+              {' · '}
+              {score.words} different words{score.truncated || reading.cut ? ' · only the start of a long text' : ''}
+            </small>
+          )}
+        </p>
+      </header>
       <div className="tx-article" lang="ja" ref={article}>
         {paragraphs.map((line, i) => (
           <p key={i}>{line}</p>

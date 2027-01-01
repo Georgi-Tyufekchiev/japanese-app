@@ -1,5 +1,11 @@
 /* The local video page (docs/pc-sources.md V3): always dark, like a cinema; the overlay's line, transcript and 鬼
    button bring their own CSS in shadow roots. */
+.pl-page {
+  --screen-width: 64rem;
+  --recents-width: 34rem;
+  --episodes-width: 18rem;
+}
+
 html,
 body {
   margin: 0;
@@ -20,29 +26,22 @@ body {
   min-height: 0;
 }
 
+/* The start page's head sits in the Text reader's frame; over a video it is a bar. */
 .pl-top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm, 8px);
-  padding: var(--space-sm, 8px) var(--space-md, 16px);
+  width: 100%;
+  max-width: var(--frame-max);
+  margin: 0 auto;
+  padding: var(--frame-top) var(--gutter) 0;
+}
+
+.pl-top.playing {
+  max-width: none;
+  padding: var(--space-sm) var(--space-md);
   border-bottom: 1px solid var(--border);
   background: var(--surface-deep);
 }
 
-.pl-mark {
-  color: var(--vermilion-text);
-  font-family: 'Yu Mincho', serif;
-  font-size: var(--text-lg, 18px);
-  font-weight: 700;
-}
-
-.pl-brand {
-  color: var(--text-secondary);
-  font-size: var(--text-sm, 13px);
-}
-
 .pl-title {
-  margin-left: var(--space-ms, 12px);
   min-width: 0;
   overflow: hidden;
   font-size: var(--text-md, 15px);
@@ -66,8 +65,13 @@ body {
   cursor: pointer;
 }
 
+.pl-button {
+  flex: none;
+}
+
 .pl-select {
-  max-width: 260px;
+  min-width: 0;
+  max-width: var(--episodes-width);
 }
 
 .pl-button:hover:not(:disabled) {
@@ -79,89 +83,87 @@ body {
   cursor: default;
 }
 
-.pl-button.primary {
-  padding: var(--space-sm, 8px) var(--space-lg, 24px);
-  border-color: var(--indigo-fill);
-  background: var(--indigo-fill);
-  font-size: var(--text-md, 15px);
-  color: var(--on-solid);
-}
-
+/* Nothing open: where the picture will be, with the choice in the middle of it. */
 .pl-start {
   display: flex;
   flex: 1;
   flex-direction: column;
   align-items: center;
+  gap: var(--space-lg);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-lg) var(--gutter) var(--space-xl);
+}
+
+.pl-screen {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: var(--space-md, 16px);
-  padding: var(--space-lg, 24px);
+  gap: var(--space-md);
+  width: min(var(--screen-width), 100%);
+  aspect-ratio: 16 / 9;
+  max-height: 60vh;
+  padding: var(--space-lg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--video-black);
   text-align: center;
-  border: 2px dashed transparent;
-  margin: var(--space-md, 16px);
-  border-radius: var(--radius-lg, 16px);
 }
 
-.pl-start.dragging {
-  border-color: var(--indigo-fill);
-  background: var(--indigo-wash);
+.pl-screen.dragging {
+  border: 2px dashed var(--accent);
 }
 
-.pl-start h1 {
+.pl-screen p,
+.pl-recents p {
   margin: 0;
-  font-size: var(--text-2xl, 28px);
-  font-weight: 600;
-}
-
-.pl-start p {
-  max-width: 560px;
-  margin: 0;
-  color: var(--text-dim);
-  line-height: 1.6;
 }
 
 .pl-start-actions {
   display: flex;
-  gap: var(--space-ms, 12px);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-ms);
 }
 
 .pl-hint {
-  color: var(--text-secondary) !important;
-  font-size: var(--text-sm, 13px);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
 }
 
 .pl-notice-line {
-  color: var(--amber-text) !important;
+  color: var(--amber-text);
 }
 
 .pl-recents {
-  width: min(520px, 100%);
-  margin-top: var(--space-ms, 12px);
-  text-align: left;
+  width: min(var(--recents-width), 100%);
 }
 
 .pl-recents h2 {
-  margin: 0 0 var(--space-sm, 8px);
-  color: var(--text-secondary);
-  font-size: var(--text-xs, 12px);
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-md);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .pl-recents ul {
-  margin: 0;
+  margin: 0 0 var(--space-sm);
   padding: 0;
   list-style: none;
+}
+
+.pl-recents li {
+  border-bottom: 1px solid var(--border);
 }
 
 .pl-recent {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs, 4px);
+  gap: var(--space-xs);
   width: 100%;
-  padding: var(--space-sm, 8px) var(--space-ms, 12px);
+  padding: var(--space-ms) var(--space-sm);
   border: none;
-  border-radius: var(--radius-sm, 8px);
   background: none;
   color: inherit;
   font: inherit;
@@ -173,12 +175,16 @@ body {
   background: var(--surface-input);
 }
 
+.pl-recent-name,
 .pl-recent-last {
   overflow: hidden;
-  color: var(--text-secondary);
-  font-size: var(--text-xs, 12px);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pl-recent-last {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
 }
 
 /* The picture and its bar, with the transcript beside them. */
@@ -265,14 +271,24 @@ body {
 }
 
 .pl-bar-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   width: 34px;
   height: 34px;
+  padding: 0;
   border: none;
   border-radius: var(--radius-sm, 8px);
   background: none;
   color: var(--text);
   font-size: var(--text-md, 15px);
   cursor: pointer;
+}
+
+.pl-bar-button svg {
+  width: 20px;
+  height: 20px;
 }
 
 .pl-bar-button:hover {
@@ -298,6 +314,8 @@ body {
 }
 
 .pl-control-host {
+  display: flex;
+  align-items: center;
   height: 44px;
 }
 

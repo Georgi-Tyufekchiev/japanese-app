@@ -1,138 +1,220 @@
 /*
- * Mined (docs/pc-redesign.md P4): three columns, the sources, the chosen source's lines and the chosen line's pane. The
- * widths are the page's choices (R3 may change them), so they are here and nowhere else. Structure comes from the columns
- * and headings; the only box is the pane, the line's own card.
+ * Mined (docs/pc-redesign.md P4): a row of sources, then the lines and the chosen line side by side, each scrolling by
+ * itself. Widths are the page's choices, so they are here and nowhere else. No boxes: columns and hairlines.
  */
 .mined {
-  --mined-sources-width: 232px;
-  --mined-lines-min: 340px;
-  --mined-lines-max: 540px;
-  --mined-pane-max: 960px;
+  --mined-index-width: 24rem;
+  --mined-pill-width: 14rem;
+  --mined-picker-width: 24rem;
+  --mined-detail-max: 56rem;
+  --mined-empty-max: 42rem;
 }
 
-.mined-body {
-  display: grid;
-  grid-template-columns: var(--mined-sources-width) minmax(var(--mined-lines-min), var(--mined-lines-max)) minmax(0, var(--mined-pane-max));
-  gap: var(--space-lg);
-  align-items: start;
+/* The page fills the pane, so the two columns are what scrolls. */
+.view.mined-full {
+  height: 100%;
+  min-height: 0;
+  padding-bottom: 0;
 }
 
-/* The sources. */
-.mined-sources {
+.mined-title {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: var(--space-xs);
   min-width: 0;
 }
 
-.mined-sources section {
+.mined-title h1 {
+  margin: 0;
+}
+
+.mined-lead {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.mined-adding-item {
+  display: block;
+}
+
+.mined-adding-item + .mined-adding-item {
+  margin-top: var(--space-sm);
+}
+
+.mined-adding-item b {
+  display: block;
+}
+
+/* The sources, on one row: long titles are clipped, and shrink before anything wraps. */
+.mined-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.mined-filters > .pill {
+  min-height: var(--control-height);
+}
+
+.mined-all {
+  flex: none;
+}
+
+/* Room is shared out evenly, so a short name stays whole while long ones are clipped. */
+.mined-source {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: max-content;
+}
+
+.mined-source-title {
+  min-width: 0;
+  max-width: var(--mined-pill-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mined-count {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.mined-more {
+  position: relative;
+  flex: none;
+}
+
+.mined-more > .pill {
+  min-height: var(--control-height);
+}
+
+.mined-picker {
+  position: absolute;
+  top: calc(100% + var(--space-xs));
+  right: 0;
+  z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
+  width: var(--mined-picker-width);
+  max-width: 80vw;
+  padding: var(--space-sm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-popup);
 }
 
-.mined-group-title {
-  margin: var(--space-md) 0 0;
-  padding: 0 var(--space-sm);
-  font-family: var(--font-latin);
+.mined-picker input {
+  width: 100%;
+}
+
+.mined-picker-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mined-picker-kind {
+  margin: 0;
+  padding: var(--space-sm) var(--space-sm) var(--space-xs);
   font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--text-secondary);
 }
 
-.mined-source {
+.mined-option {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-sm);
+  gap: var(--space-ms);
+  min-height: var(--control-height);
   padding: var(--space-xs) var(--space-sm);
-  border: none;
   border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  text-align: left;
   cursor: pointer;
 }
 
-.mined-source:hover {
-  background: var(--surface);
+.mined-option > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.mined-source[aria-current] {
+.mined-option.active {
+  background: var(--surface-hover);
+}
+
+.mined-option[aria-selected='true'] {
   background: var(--indigo-soft);
   color: var(--indigo-text);
   font-weight: 600;
 }
 
-.mined-source-title {
-  min-width: 0;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+.mined-picker-none {
+  margin: 0;
+  padding: var(--space-sm);
 }
 
-.mined-count {
-  flex: none;
-  font-size: var(--text-sm);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
-}
-
-/* How lines get here: a place, and under it what to press; quiet. The empty page sets it in two columns. */
-.mined-adding dl {
-  display: grid;
+/* The lines and the chosen line. */
+.index-detail.mined-body {
+  flex: 1;
+  grid-template-columns: minmax(0, var(--mined-index-width)) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
   gap: 0;
-  margin: 0;
-  padding: 0 var(--space-sm);
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
+  min-height: 0;
+  border-top: 1px solid var(--border);
 }
 
-.mined-adding dt {
-  margin-top: var(--space-sm);
-  color: var(--text);
-}
-
-.mined-adding dd {
-  margin: 0;
-}
-
-.mined-sources > .mined-adding {
-  margin-top: var(--space-lg);
-}
-
-/* The lines of the chosen source. */
-.mined-lines {
+.mined-lines,
+.mined-detail {
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.mined-lines-head h2 {
+.mined-lines {
+  padding: 0 var(--space-ms) var(--space-xl) 0;
+  border-right: 1px solid var(--border);
+}
+
+/* The source over its lines, staying at the top while they pass. */
+.mined-source-head {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: var(--space-md) var(--space-ms) var(--space-sm);
+  background: var(--background);
+}
+
+.mined-source-head h2 {
+  display: -webkit-box;
   margin: 0;
-  font-size: var(--text-lg);
+  overflow: hidden;
+  font-size: var(--text-md);
   font-weight: 600;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.mined-lines-head p {
-  margin: var(--space-xs) 0 0;
-  font-size: var(--text-sm);
+.mined-source-head p {
+  margin: 0;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .mined-line-list {
-  margin: var(--space-md) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .mined-line {
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
   border-radius: var(--radius-sm);
 }
 
@@ -145,38 +227,58 @@
 }
 
 .mined-line-main {
-  flex: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
-  min-width: 0;
-  padding: var(--space-sm);
+  width: 100%;
+  padding: var(--space-ms);
   border: none;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text);
   text-align: left;
   cursor: pointer;
 }
 
-.mined-line-ja {
-  font-size: calc(var(--text-md) * var(--ja-scale));
+.mined-line-main:focus-visible {
+  outline-offset: -2px;
 }
 
-.mined-line-en,
-.mined-line-meta {
+.mined-line-ja,
+.mined-line-en {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mined-line-ja {
+  font-family: var(--font-ja);
+  font-size: var(--text-lg);
+}
+
+.mined-line-en {
   font-size: var(--text-sm);
 }
 
+/* As tall as the row's actions, which sit over its right end: showing them moves nothing. */
 .mined-line-meta {
+  min-height: 2rem;
   font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 2rem;
 }
 
-/* The word it was saved with, the sound and delete: quiet until the row is looked at. */
 .mined-line-aside {
+  position: absolute;
+  right: var(--space-sm);
+  bottom: var(--space-ms);
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-ms);
-  padding: var(--space-sm) var(--space-sm) 0 0;
+  min-height: 2rem;
+  max-width: 75%;
   opacity: 0;
 }
 
@@ -187,12 +289,16 @@
 }
 
 .mined-line-word {
+  min-width: 0;
+  overflow: hidden;
   padding: 0 var(--space-xs);
   border: none;
   background: none;
   color: var(--text-secondary);
-  font-size: calc(var(--text-sm) * var(--ja-scale));
+  font-size: var(--text-sm);
   text-decoration: underline dotted;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -202,6 +308,7 @@
 
 .mined-line-delete {
   position: relative;
+  flex: none;
   width: 28px;
   height: 28px;
   padding: 0;
@@ -215,7 +322,7 @@
 
 /* The visible box is 28 px; the target is 40. */
 .mined-line-delete::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: -6px;
 }
@@ -224,12 +331,72 @@
   color: var(--vermilion-text);
 }
 
-/* Nothing mined yet: a reading page that says what Mined is and how lines get here. */
+/* The chosen line. */
+.mined-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding: var(--space-md) var(--space-sm) var(--space-xl) var(--space-lg);
+}
+
+.mined-detail > * {
+  flex: none;
+  max-width: var(--mined-detail-max);
+}
+
+.mined-detail > .mined-detail-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.mined-detail-source p {
+  flex: 1 1 18rem;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mined-detail-source a {
+  color: var(--indigo-text);
+  text-decoration: none;
+}
+
+.mined-detail-source a:hover {
+  text-decoration: underline;
+}
+
+.mined-detail-sound {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.mined-detail .section-title {
+  margin: 0 0 var(--space-sm);
+}
+
+/* The chosen word, under the English: set off by a line rather than a box. */
+.mined-detail-piece {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding-left: var(--space-md);
+  border-left: 3px solid var(--accent);
+}
+
+.mined-detail-piece p {
+  margin: 0;
+}
+
+/* Nothing mined yet: a reading page that says how lines get here. */
 .mined-empty {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
-  max-width: 640px;
+  gap: var(--space-lg);
+  max-width: var(--mined-empty-max);
 }
 
 .mined-empty h2 {
@@ -238,45 +405,55 @@
   font-weight: 600;
 }
 
-.mined-empty p {
+.mined-adding dl {
+  margin: var(--space-sm) 0 0;
+}
+
+.mined-adding dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-md);
+  padding: var(--space-ms) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.mined-adding dd {
   margin: 0;
+  color: var(--text-secondary);
 }
 
-.mined-empty .mined-adding dl {
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-sm) var(--space-lg);
-  padding: 0;
-  font-size: var(--text-md);
-}
-
-.mined-empty .mined-adding dt {
-  margin: 0;
-}
-
-.mined-empty .mined-group-title {
-  margin: var(--space-md) 0 0;
-  padding: 0;
-  font-size: var(--text-sm);
-}
-
-/* A smaller window (1400 and under): narrower sources and lines, so the pane keeps room to read. */
-@media (max-width: 1700px) {
+@media (min-width: 2200px) {
   .mined {
-    --mined-sources-width: 200px;
-    --mined-lines-min: 260px;
-    --mined-lines-max: 340px;
+    --mined-index-width: 28rem;
   }
 }
 
-/* A narrow window: the pane goes under the sources and lines. */
-@media (max-width: 1100px) {
-  .mined-body {
-    grid-template-columns: var(--mined-sources-width) minmax(0, 1fr);
+/* A narrow window: the chosen line goes under the list, which keeps a share of the height. */
+@media (max-width: 1000px) {
+  .view.mined-full {
+    height: auto;
   }
 
-  .mined-body > .saved-line-study {
-    grid-column: 1 / -1;
-    position: static;
-    max-height: none;
+  .index-detail.mined-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
   }
+
+  .mined-lines {
+    max-height: 45vh;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .mined-detail {
+    padding-left: 0;
+  }
+
+  .mined-filters {
+    flex-wrap: wrap;
+  }
+}
+
+.mined-detail .notes {
+  margin-top: var(--space-sm);
 }

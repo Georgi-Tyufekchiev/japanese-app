@@ -9,6 +9,8 @@ import grammarCss from '../overlay/grammar.css?inline';
 import mineCss from '../overlay/mine.css?inline';
 import baseCss from '../ui/base.css?inline';
 import { InfoButton } from '../ui/InfoButton';
+import { ReaderHeader } from '../text/ReaderHeader';
+import { FullscreenIcon, MutedIcon, SoundIcon } from './icons';
 import overlayThemeCss from '../ui/overlay-theme.css?inline';
 import controlCss from '../../entrypoints/youtube.content/control.css?inline';
 import panelCss from '../../entrypoints/youtube.content/panel.css?inline';
@@ -79,7 +81,8 @@ export function PlayerPage() {
     bindVideo(video.current);
     const ends = [
       mountShadow(overlayHost.current!, [overlayThemeCss, baseCss, overlayCss, grammarCss, mineCss].join('\n'), () => <Overlay />, 'onigi-root'),
-      mountShadow(controlHost.current!, [overlayThemeCss, controlCss].join('\n'), () => <ControlButton />),
+      // The shadow root's own box fills the bar, so the button in it sits in the middle like its neighbours.
+      mountShadow(controlHost.current!, [overlayThemeCss, controlCss, ':host > div { height: 100%; }'].join('\n'), () => <ControlButton />),
       mountShadow(panelHost.current!, [overlayThemeCss, baseCss, panelCss, grammarCss, mineCss].join('\n'), () => <Panel fitTo={fitToPicture} />),
     ];
     let stopped = false;
@@ -161,52 +164,70 @@ export function PlayerPage() {
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
     >
-      <header className="pl-top">
-        <span className="pl-mark">鬼</span>
-        <span className="pl-brand">Local video</span>
-        {playing && (
-          <span className="pl-title" title={fileName ?? undefined}>
-            {description?.title}
-          </span>
-        )}
-        <span className="pl-gap" />
-        {folder && episodes.length > 1 && (
-          <>
-            <button className="pl-button" disabled={!previous} title="Previous episode (P)" onClick={() => void playNeighbour(-1)}>
-              ‹
-            </button>
-            <select className="pl-select" value={fileName ?? ''} aria-label="Episodes" onChange={(event) => void playFolderFile(event.target.value)}>
-              {episodes.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <button className="pl-button" disabled={!next} title="Next episode (N)" onClick={() => void playNeighbour(1)}>
-              ›
-            </button>
-          </>
-        )}
-        <button className="pl-button" onClick={chooseVideo}>
-          Open video…
-        </button>
-        <button className="pl-button" onClick={() => void chooseFolder()}>
-          Open folder…
-        </button>
-      </header>
+      <div className={`pl-top${playing ? ' playing' : ''}`}>
+        <ReaderHeader
+          title="Local video"
+          compact={playing}
+          info={
+            !playing && (
+              <InfoButton label="local video">
+                Plays what Chrome plays. A subtitle file next to the video, or dropped on it, is used. In a folder, the next episode and its subtitle file are found for you.
+              </InfoButton>
+            )
+          }
+        >
+          {playing && (
+            <>
+              <span className="pl-title" title={fileName ?? undefined}>
+                {description?.title}
+              </span>
+              <span className="pl-gap" />
+              {folder && episodes.length > 1 && (
+                <>
+                  <button className="pl-button" disabled={!previous} title="Previous episode (P)" aria-label="Previous episode" onClick={() => void playNeighbour(-1)}>
+                    ‹
+                  </button>
+                  <select className="pl-select" value={fileName ?? ''} aria-label="Episodes" onChange={(event) => void playFolderFile(event.target.value)}>
+                    {episodes.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  <button className="pl-button" disabled={!next} title="Next episode (N)" aria-label="Next episode" onClick={() => void playNeighbour(1)}>
+                    ›
+                  </button>
+                </>
+              )}
+              <button className="pl-button" onClick={chooseVideo}>
+                Open video…
+              </button>
+              <button className="pl-button" onClick={() => void chooseFolder()}>
+                Open folder…
+              </button>
+            </>
+          )}
+        </ReaderHeader>
+      </div>
 
       {!playing && (
-        <main className={`pl-start${dragging ? ' dragging' : ''}`}>
-          <h1>Watch a video from your computer</h1>
-          <div className="pl-start-actions">
-            <button className="pl-button primary" onClick={chooseVideo}>
-              Open a video…
-            </button>
-            <button className="pl-button primary" onClick={() => void chooseFolder()}>
-              Open a folder…
-            </button>
+        <main className="pl-start">
+          <div className={`pl-screen${dragging ? ' dragging' : ''}`}>
+            <div className="pl-start-actions">
+              <button className="button" onClick={chooseVideo}>
+                Open a video…
+              </button>
+              <button className="button outline" onClick={() => void chooseFolder()}>
+                Open a folder…
+              </button>
+            </div>
+            {notice && (
+              <p className="pl-notice-line" role="status">
+                {notice}
+              </p>
+            )}
+            <p className="pl-hint">MP4, WebM, MKV (H.264 + AAC) · subtitles .srt, .vtt, .ass</p>
           </div>
-          {notice && <p className="pl-notice-line">{notice}</p>}
           {recents.length > 0 && (
             <section className="pl-recents">
               <h2>Folders you opened</h2>
@@ -223,12 +244,6 @@ export function PlayerPage() {
               <p className="pl-hint">Chrome asks again before reopening a folder.</p>
             </section>
           )}
-          <p className="pl-hint">
-            MP4, WebM, MKV (H.264 + AAC) · subtitles .srt, .vtt, .ass
-            <InfoButton label="local video">
-              Plays what Chrome plays. A subtitle file next to the video, or dropped on it, is used. In a folder, the next episode and its subtitle file are found for you.
-            </InfoButton>
-          </p>
         </main>
       )}
 
@@ -278,7 +293,7 @@ export function PlayerPage() {
               onPointerUp={(event) => event.currentTarget.blur()}
             />
             <button className="pl-bar-button" onClick={() => video.current && (video.current.muted = !video.current.muted)} aria-label={muted ? 'Unmute' : 'Mute'} title="Mute (M)">
-              {muted || volume === 0 ? '🔇' : '🔊'}
+              {muted || volume === 0 ? <MutedIcon /> : <SoundIcon />}
             </button>
             <input
               className="pl-volume"
@@ -297,7 +312,7 @@ export function PlayerPage() {
             />
             <div className="pl-control-host" ref={controlHost} />
             <button className="pl-bar-button" onClick={toggleFullscreen} aria-label={full ? 'Leave full screen' : 'Full screen'} title="Full screen (F)">
-              {full ? '🗗' : '⛶'}
+              <FullscreenIcon leave={full} />
             </button>
           </div>
         </div>

@@ -58,6 +58,13 @@ export function countsLabel(counts: RecentText['counts']): string | null {
   return `${percent(counts.known, counts.words)}% known · ${percent(counts.known + counts.learning, counts.words)}% with learning`;
 }
 
+/** "17 Nov", with the year once it is not this one. */
+export function dateLabel(at: number, now = Date.now()): string {
+  const date = new Date(at);
+  const otherYear = date.getFullYear() !== new Date(now).getFullYear();
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(otherYear && { year: 'numeric' }) });
+}
+
 export const isRecent = (value: unknown): value is RecentText => {
   const v = value as Partial<RecentText> | null;
   return (

@@ -33,7 +33,7 @@ export function ReadsAs({ text }: { text: string }) {
   };
 
   return (
-    <section className="card reads-as">
+    <section className="reads-as">
       <div className="settings-heading">
         <h2 className="section-title">What it reads as</h2>
         <InfoButton label="What it reads as">
