@@ -87,6 +87,18 @@ A correct surface spelling can still point to the wrong sense. Compare sentence 
 
 A pair is unresolved, never guessed, when both entries are in use for the sentence (104741 手を挙げる).
 
+## Spoken lines (Breakdown)
+
+| Kind | Was shown | Is |
+|---|---|---|
+| な after a dictionary form (なめるな) | nothing said | "don't …!" |
+| な after an adjective or ない (仕方ないな) | "don't" | "…, huh" |
+| ないで at the end | the particle で | a request not to |
+| A する noun with its verb (出発した) | "was departure" | "departed" |
+| A noun also a な-adjective (危険だ) | "is danger" | "is dangerous" |
+| ている after a passive (考えられている) | "can think" | "is thought" |
+| A set phrase (気をつけて) | its parts, one by one | one phrase |
+
 ## Checks for future builds
 
 **Translation regression (Q1b)** — Machine English could change the accepted word meaning even with EN off. The Reels translation cases in `components/__tests__/reelsScreen.test.tsx` check that only a human translation can change the selected gloss. The two original graded errors occurred without translation; Q2a fixed them.

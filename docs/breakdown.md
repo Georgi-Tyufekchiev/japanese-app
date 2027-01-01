@@ -1154,3 +1154,18 @@ Some readings of kana score well and cannot stand where they are. They keep a fi
 The bare stem of a verb gives its place to a noun written the same before が, を, の, は or たち: とげが is 刺, おれたち is 俺. いい has no forms but itself: いく is 行く.
 A meaning that is settled does not clear a `contested` cut. A neighbour that names the word does (かぎ before かける).
 Pinned by `gradingAudit.integration.test.js`.
+
+### 7.17 How a line ends, set phrases, and the English under each phrase
+
+Found by reading what beginners are shown for spoken and shop lines.
+
+- **The ending says what the sentence is** (`utils/endings.ts`): な after a dictionary form forbids, ないで at the end asks, もんか and たまるか deny, ば…いいのに wishes, ます-stem + な is a casual "go on".
+- **A set phrase is one phrase** (気になる, 気をつける; `services/db/setPhrases.ts`, `SentenceBreakdown.setPhrases`): labelled by its verb's part in the sentence, with the phrase's meaning. A grammar point that matches only its particle or verb is not shown.
+- **Words that say one thing are one phrase** (`chunk` in `utils/chipEnglish.ts`): もう一回, 飲み忘れた, 降り始めた, 必要ない, 人気のある, 行くことにした, 寝ればよかった.
+- **The part a phrase plays settles its English** (`englishByRole`): a request reads as one ("wait", "could you tell"), a て-form before thanks is "for …ing", a negative asked with ？ is "won't you …?".
+
+Where the analysis does not say which is meant, the dictionary's meaning stays. A kind gets a test with a line where it must not apply.
+
+- The English under a phrase keeps what turns the meaning: "isn't …" for じゃない, "don't have to …" for なくていい, "not" inside ふりをする.
+  と after a plain verb reads "when …" only when no verb of saying or thinking follows.
+- On the PC a word that is a phrase by itself shows the phrase's English under it and in its popup too (`reader/src/ui/lineGloss.ts`), so the line and the card never say two things.

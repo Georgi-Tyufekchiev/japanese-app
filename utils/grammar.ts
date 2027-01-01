@@ -36,6 +36,7 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('particle', 'より', 'than / from', 'Comparison (犬[いぬ]より猫[ねこ]が好[す]き: I like cats more than dogs).'),
   entry('particle', 'や', 'and (among others)', 'Lists examples, not a complete list (本[ほん]やペン).'),
   entry('particle', 'か', 'question / or', 'At the end, makes a question. Between nouns: "or" (お茶[ちゃ]かコーヒー).'),
+  entry('conjunction', '後ほど', 'later (polite)', 'A polite “later”, in shops and on the phone (後[のち]ほどご連絡[れんらく]します).', 'のちほど'),
   entry('particle', 'ね', "…, isn't it?", 'Seeks agreement or softens (いい天気[てんき]ですね).'),
   entry('particle', 'よ', 'I tell you', 'Gives new information or emphasis (おいしいよ).'),
   entry('particle', 'よね', '…, right?', 'Checks something you think is true.'),
@@ -46,6 +47,7 @@ export const GRAMMAR: readonly GrammarEntry[] = [
   entry('particle', 'ので', 'because / so', 'Gives a reason, softer and more polite than から.'),
   entry('particle', 'のに', 'although / in order to', 'Unexpected result (勉強[べんきょう]したのに…: even though I studied…).'),
   entry('particle', 'し', 'and also (reasons)', 'Lists reasons (安[やす]いし、おいしい).'),
+  entry('ending', 'ってば', 'I’m telling you!', 'At the end: insisting, a little impatiently (知[し]ってるってば: I know, I told you).'),
   entry('particle', 'って', 'quote / topic (casual)', 'Casual と言[い]う / は: 明日[あした]って何曜日[なんようび]? (as for tomorrow…).'),
   entry('particle', 'でも', 'even / but', 'At the start of a sentence: "but". After a noun: "even" or "… or something" (お茶[ちゃ]でも).'),
   entry('particle', 'だけ', 'only / just', 'Limits to that much (一[ひと]つだけ).'),
@@ -196,3 +198,14 @@ export const VOLITIONAL_TTO: GrammarEntry = entry(
   "I think I'll … (to oneself)",
   'After the volitional, deciding something to yourself (買[か]いに行[い]こうっと: I think I will go and buy some).',
 );
+
+// How a sentence ends (utils/endings.ts): placed there by what is before them, never looked up by their letters.
+export const PLEASE_DONT: GrammarEntry = entry('ending', 'で', "please don't …", '〜ないで at the end asks someone not to (気[き]にしないで). Short for 〜ないでください.');
+export const WITHOUT: GrammarEntry = entry('ending', 'で', 'without … ing', '〜ないで before more words: without doing it, or, with a request after it, don’t … and (傘[かさ]を持[も]たないで出[で]かけた).');
+export const NO_WAY: GrammarEntry = entry('ending', 'たまるか', 'no way!', '〜てたまるか: a strong “never” (負[ま]けてたまるか: like I’d lose!).');
+export const SUBJECT_NO: GrammarEntry = entry('particle', 'の', 'subject (in a description)', 'Inside words that describe a noun, の can mark the subject, like が (人気[にんき]のある歌手[かしゅ]: a singer who is popular).');
+export const WITH_LEFT: GrammarEntry = entry('ending', 'で', 'with … left so', 'After っぱなし or まま: the state something was left in (窓[まど]を開[あ]けっぱなしで寝[ね]た).');
+export const SO_THAT_IS_WHY: GrammarEntry = entry('ending', 'で', 'so, that’s why', 'そういうわけで: “so, for that reason”.');
+export const MONKA: GrammarEntry = entry('ending', 'もんか', 'no way!', 'A strong “never”: 負[ま]けるもんか means I will not lose. Also ものか.');
+export const NOTHING_MUCH: GrammarEntry = entry('ending', '何でもない', 'it’s nothing', 'Said to brush something aside (ううん、何[なん]でもない: no, it’s nothing).');
+export const SURE_YOU_DID: GrammarEntry = entry('ending', '嘘つけ', 'yeah, right!', 'Said to someone you do not believe. 嘘[うそ] is a lie.');

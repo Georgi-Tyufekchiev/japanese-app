@@ -65,7 +65,7 @@ describeIfBuilt('a song line broken down', () => {
     ['そう、君なら', [['そう', "that's right", ''], ['君なら', '[if] you', 'なら if']]],
     ['だって夏だもん', [['だって', '[after all]', ''], ['夏だもん', '[it is] summer', 'だ is · もん because']]],
     ['君のことを考える', [['君のことを', '[about] you', 'のこと about · を object'], ['考える', 'think', '']]],
-    ['駅まで走る', [['駅まで', '[all the way to] railway station', 'まで how far'], ['走る', 'run', '']]],
+    ['駅まで走る', [['駅まで', '[all the way to] train station', 'まで how far'], ['走る', 'run', '']]],
     ['朝まで走る', [['朝まで', '[until] morning', 'まで until when'], ['走る', 'run', '']]],
     ['誰よりも輝く', [['誰よりも', '[more than] anyone', 'よりも than'], ['輝く', 'shine', '']]],
     ['空を見て', [['空を', 'sky', 'を object'], ['見て', 'look [and]', 'て and']]],
@@ -161,7 +161,7 @@ describeIfBuilt('a song line broken down', () => {
   });
 
   it('する is not always "do"', async () => {
-    expect(await said('猫の形をしている')).toEqual(['form [of] cat', 'have']);
+    expect(await said('猫の形をしている')).toEqual(['shape [of] cat', 'have']);
     expect((await said('青い目をした猫')).slice(0, 2)).toEqual(['blue eyes', 'have']);
     expect(await down('歌にする')).toEqual([['歌に', 'song', 'に becomes'], ['する', 'make it', '']]);
     expect((await said('寂しくしないで')).at(-1)).toBe("[don't] make");
@@ -533,7 +533,7 @@ describeIfBuilt('the word the line says it is', () => {
     ['橋がかかる', 'かかる', SPAN, 'to span', false],
     ['月がかかる', 'かかる', KAKARU, 'to hang', false],
     ['エンジンがかかった', 'かかった', KAKARU, 'to start', false],
-    ['電話がかかってきた', 'かかってきた', KAKARU, 'to come in', true],
+    ['電話がかかってきた', 'かかってきた', KAKARU, 'to get a call', false],
     ['鍵がかかった', 'かかった', KAKARU, 'to be locked', false],
     ['かかってこい', 'かかってこい', KAKARU, 'to take', true],
     ['君にかかっている', 'かかっている', KAKARU, 'to take', true],
@@ -582,7 +582,7 @@ describeIfBuilt('the word the line says it is', () => {
     const row = await mockDb.getFirstAsync('SELECT reading, senses FROM words WHERE id = ?', piece.wordId);
     if (piece.reading && !piece.form) expect(piece.reading).toBe(row.reading);
     const glosses = JSON.parse(row.senses).flatMap((s) => s.glosses);
-    if (!/^to (?:put \(a spell|come under|lock|call out|cause|turn on|sit down|come in|be locked)/.test(piece.gloss)) expect(glosses.some((g) => g.startsWith(gloss.split(';')[0]))).toBe(true);
+    if (!/^to (?:put \(a spell|come under|get a call|lock|call out|cause|turn on|sit down|come in|be locked)/.test(piece.gloss)) expect(glosses.some((g) => g.startsWith(gloss.split(';')[0]))).toBe(true);
     for (const option of piece.options ?? []) expect(await mockDb.getFirstAsync('SELECT 1 AS n FROM words WHERE id = ?', option.wordId)).toBeTruthy();
     if (piece.options) expect(piece.options[0].wordId).toBe(piece.wordId);
   });

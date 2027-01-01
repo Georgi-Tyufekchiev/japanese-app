@@ -330,8 +330,11 @@ function buildRules(): Rule[] {
   const add = (rule: Rule) => {
     const key = `${rule.from}|${rule.to}|${rule.inType}|${rule.outType}`;
     const existing = rules.get(key);
+    // くれ, いらっしゃい: the order and the ます-stem look alike, and said on their own they are the order.
+    const both = existing ? [existing.label, rule.label] : [];
+    if (both.includes('Command') && both.includes('ます-stem')) existing!.label = 'Command';
     // ru-verbs' potential and passive are the same form.
-    if (existing && existing.label !== rule.label) existing.label = 'Potential / passive';
+    else if (existing && existing.label !== rule.label) existing.label = 'Potential / passive';
     else if (!existing) rules.set(key, rule);
   };
 

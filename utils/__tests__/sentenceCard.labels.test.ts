@@ -85,7 +85,7 @@ describe('a particle is not said to be left out', () => {
     ['a pause in a written line', () => [word(noun('留守中')), comma(), word(noun('家')), grammar('に'), word(verb('入られた', '入る')), grammar('よ')], '留守中'],
     // Parts of a compound.
     ['the first half of a compound noun (文法|形式)', () => [word(noun('文法')), word(noun('形式')), grammar('は'), word(noun('現在進行形')), grammar('だよ', 'copula')], '文法'],
-    ['the second noun of a chain of nouns before a verb', () => [word(noun('陳列')), word(noun('棟')), word(verb('壊れた', '壊れる')), grammar('よ')], '棟'],
+    ['the second noun of a chain of nouns before a verb', () => [word(noun('陳列')), word(noun('棟')), word(verb('壊れた', '壊れる')), grammar('よ')], '陳列'],
     // Prefixes, suffixes, numbers and counters are never a phrase alone.
     ['a prefix (お|会い)', () => [word({ text: 'お', pos: ['pref'] }), word(verb('会い', '会う', ['ます-stem']), '会う'), grammar('よ')], 'お'],
     ['a suffix', () => [word({ text: '度', pos: ['n', 'n-suf'] }), word(verb('当たる', '当たる', []), '当たる'), grammar('よ')], '度'],
@@ -112,15 +112,15 @@ describe('a particle is not said to be left out', () => {
     expect(label).not.toBe(TOPIC);
   });
 
-  it('gives a split compound no label at all, not a guessed one', () => {
-    expect(labelOf([word(noun('文法')), word(noun('形式')), grammar('は'), word(noun('現在進行形')), grammar('だよ', 'copula')], '文法')).toBe('');
+  it('makes a compound one phrase, which its particle labels (文法形式は)', () => {
+    expect(labelOf([word(noun('文法')), word(noun('形式')), grammar('は'), word(noun('現在進行形')), grammar('だよ', 'copula')], '文法形式は')).toBe('topic (as for …)');
   });
 });
 
 describe('the time label', () => {
   it('is not given to 時 as the suffix of a clock time', () => {
     const pieces = [word({ text: '六', pos: ['num'] }), word({ text: '時', pos: ['suf'] }), grammar('です', 'copula')];
-    expect(labelOf(pieces, '時')).not.toBe('when (time)');
+    expect(labelOf(pieces, '六時')).not.toBe('when (time)');
   });
 
   it('is still given to 時 as a noun', () => {
@@ -281,7 +281,7 @@ describe('an exclamation', () => {
   });
 
   it('is not said of そうです after another phrase (降ったそうです)', () => {
-    expect(labelOf([word(verb('降った', '降る')), word(hey('そうです'))], 'そうです')).toBe('');
+    expect(labelOf([word(verb('降った', '降る')), word(hey('そうです'))], 'そうです')).toBe('hearsay');
   });
 
   it('is not said of a verb after its が (穴があいた)', () => {
@@ -310,7 +310,7 @@ describe('by (who did it, passive)', () => {
   });
 
   it('is not said of a year after its number', () => {
-    expect(labelOf([word({ text: '1990', pos: ['num'] }), word(noun('年')), grammar('に'), praised()], '年')).toBe('to / at / in');
+    expect(labelOf([word({ text: '1990', pos: ['num'] }), word(noun('年')), grammar('に'), praised()], '1990年')).toBe('to / at / in');
   });
 });
 

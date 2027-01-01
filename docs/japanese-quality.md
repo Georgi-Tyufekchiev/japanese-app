@@ -22,6 +22,7 @@ looks at the nouns and particles before a word (`argsOf`), what follows, and the
 
 - a collocation gives verb and meaning together (先生に聞く "to ask", 音楽を聞く "to listen");
 - a short rule per word where the words around it decide (結構です after いいえ is a refusal, もう一杯 is "another", 熱が39度 is a fever);
+- a noun that is also a な-adjective reads as the use (安全な "safe", 安全が "safety"; `utils/naAdjectives.ts`), and a する noun as its verb (`utils/suruVerbs.ts`), never "is departure";
 - counters mean the count (二杯), 何 is なん or なに, a number and its counter are read together (三階 さんがい, 何分 なんぷん).
 
 What a rule decides stands first among the word's meanings and the piece is `settled`. Song lines then get the rules for

@@ -100,18 +100,28 @@ export function groupSavedLines(lines: readonly SavedLine[]): SavedLineGroup[] {
   });
 }
 
+/**
+ * What each kind of source is called, and how to link to a line of it: one row per kind, so a new site is one row here
+ * and one in the reader's site registry. Listed in the order Study's Mined shows them. Stored kinds never change.
+ */
+export const SOURCES: Record<SavedLineSource, { name: string; group: string; untitled: string; url?: (ref: string, seconds: number) => string | null }> = {
+  netflix: { name: 'Netflix', group: 'Netflix', untitled: 'A Netflix title', url: (ref, s) => (/^\d+$/.test(ref) ? `https://www.netflix.com/watch/${ref}?t=${s}` : null) },
+  youtube: { name: 'YouTube', group: 'YouTube', untitled: 'A YouTube video', url: (ref, s) => (/^[\w-]{11}$/.test(ref) ? `https://www.youtube.com/watch?v=${ref}&t=${s}s` : null) },
+  crunchyroll: { name: 'Crunchyroll', group: 'Crunchyroll', untitled: 'A Crunchyroll episode' },
+  // An Apple Music song (its catalog id): the page for the song, in the listener's own storefront. Apple's web player
+  // cannot start at a time, so the time is not in the link.
+  song: { name: 'Song', group: 'Songs', untitled: 'A song', url: (ref) => (/^\d{6,12}$/.test(ref) ? `https://music.apple.com/song/${ref}` : null) },
+  file: { name: 'Video file', group: 'Video files', untitled: 'A video file' },
+  // A web page or a text: its own address, when the reference is one (never a time, never another scheme).
+  web: { name: 'Web page', group: 'Pages', untitled: 'A page', url: (ref) => (isWebAddress(ref) ? ref : null) },
+  text: { name: 'Text', group: 'Text reader', untitled: 'A text', url: (ref) => (isWebAddress(ref) ? ref : null) },
+};
+
+const isWebAddress = (ref: string) => /^https?:\/\/[^\s]+$/i.test(ref);
+
 /** Where the line is said: the video at that second (YouTube `&t=`, Netflix `?t=`); null where no link can say it. */
 export function savedLineUrl(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 'startMs'>): string | null {
-  const seconds = Math.max(0, Math.floor((line.startMs ?? 0) / 1000));
-  if (line.sourceKind === 'youtube' && /^[\w-]{11}$/.test(line.sourceRef))
-    return `https://www.youtube.com/watch?v=${line.sourceRef}&t=${seconds}s`;
-  if (line.sourceKind === 'netflix' && /^\d+$/.test(line.sourceRef)) return `https://www.netflix.com/watch/${line.sourceRef}?t=${seconds}`;
-  // An Apple Music song (its catalog id): the page for the song, in the listener's own storefront. Apple's web
-  // player cannot start at a time, so the time is not in the link.
-  if (line.sourceKind === 'song' && /^\d{6,12}$/.test(line.sourceRef)) return `https://music.apple.com/song/${line.sourceRef}`;
-  // A web page or a text: its own address, when the reference is one (never a time, never another scheme).
-  if ((line.sourceKind === 'web' || line.sourceKind === 'text') && /^https?:\/\/[^\s]+$/i.test(line.sourceRef)) return line.sourceRef;
-  return null;
+  return SOURCES[line.sourceKind]?.url?.(line.sourceRef, Math.max(0, Math.floor((line.startMs ?? 0) / 1000))) ?? null;
 }
 
 /** A longer stretch is not a line. */
@@ -135,19 +145,9 @@ export function lineTime(ms: number | null): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
 }
 
-const SOURCE_NAMES: Record<SavedLineSource, string> = {
-  youtube: 'YouTube',
-  song: 'Song',
-  netflix: 'Netflix',
-  crunchyroll: 'Crunchyroll',
-  file: 'Video file',
-  web: 'Web page',
-  text: 'Text',
-};
-
 /** "Enjoy Japanese · YouTube · 1:02". */
 export function savedLineSource(line: Pick<SavedLine, 'sourceKind' | 'sourceTitle' | 'startMs'>): string {
-  return [line.sourceTitle, SOURCE_NAMES[line.sourceKind], hasLineTime(line.sourceKind) ? lineTime(line.startMs) : ''].filter(Boolean).join(' · ');
+  return [line.sourceTitle, SOURCES[line.sourceKind].name, hasLineTime(line.sourceKind) ? lineTime(line.startMs) : ''].filter(Boolean).join(' · ');
 }
 
 /** The lines of one video, song or page, as the list shows them. */
@@ -176,7 +176,7 @@ export const lineCount = (n: number): string => `${n} ${n === 1 ? 'line' : 'line
 
 /** "Song · 12 lines". */
 export const savedLineSectionFact = (section: Pick<SavedLineSection, 'kind' | 'data'>): string =>
-  `${SOURCE_NAMES[section.kind]} · ${lineCount(section.data.length)}`;
+  `${SOURCES[section.kind].name} · ${lineCount(section.data.length)}`;
 
 // Full-width letters and capitals match too.
 const forSearch = (text: string): string => text.normalize('NFKC').toLowerCase();

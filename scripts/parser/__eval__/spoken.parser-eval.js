@@ -41,14 +41,7 @@ const ruby = (p) => (p.furigana ?? []).map((f) => (f.reading ? `${f.text}(${f.re
     const { breakDownTexts } = require('../../../services/db/breakdown');
     const { analyse } = require('../../../utils/parse/lattice');
     const { sentenceCards } = require('../../../utils/sentenceCard');
-    const { baseGloss, englishForm } = require('../../../utils/formEnglish');
-    const isVerb = (c) => Boolean(c?.startsWith('v') && c !== 'vs');
-    // As the reader's gloss() (reader/src/ui/gloss.ts).
-    const english = ({ match: { word, steps } }) => {
-      const first = word.senses[0]?.glosses[0] ?? word.meaning;
-      const verb = isVerb(word.conjugation);
-      return (steps.length > 0 && word.conjugation ? englishForm(first, steps, verb) : null) ?? baseGloss(first, verb);
-    };
+    const { gloss } = require('../../../reader/src/ui/gloss');
     const { openMorphDictionary } = require('../nodeDictionary');
     mockDb = createNodeDatabase();
     const NAMES = path.join(CACHE, 'names.db');
@@ -63,7 +56,7 @@ const ruby = (p) => (p.furigana ?? []).map((f) => (f.reading ? `${f.text}(${f.re
       const cards = sentenceCards(b.pieces, { phrases: b.phrases });
       const card = cards
         .map((c) => {
-          const phrases = c.phrases.map((p) => `${p.text}[${p.label}${p.describes !== null ? ` ⇒${p.describes}` : ''}]`).join(' ');
+          const phrases = c.phrases.map((p) => `${p.text}[${p.label}${p.describes !== null ? ` ⇒${p.describes}` : ''}]${p.english ? `“${p.english}”` : ''}`).join(' ');
           const extra = [`type: ${c.type.label} (${c.type.politeness})`, ...c.notes.map((n) => `note: ${n}`), ...c.points.map((pt) => `point: ${pt.pattern ?? '-'} ${pt.text}`)];
           return [phrases, ...extra].join('\n    ');
         })
@@ -72,7 +65,8 @@ const ruby = (p) => (p.furigana ?? []).map((f) => (f.reading ? `${f.text}(${f.re
         text,
         `  phone:  ${plain[i].pieces.filter((p) => p.kind !== 'punctuation').map(show).join(' ')}`,
         `  pieces: ${b.pieces.filter((p) => p.kind !== 'punctuation').map(show).join(' ')}`,
-        `  shown:  ${b.pieces.filter((p) => p.kind === 'word').map((p) => `${ruby(p) || p.text} “${english(p)}”`).join(' ')}`,
+        `  shown:  ${b.pieces.filter((p) => p.kind === 'word').map((p) => `${ruby(p) || p.text} “${gloss(p)}”`).join(' ')}`,
+        ...(b.setPhrases ? [`  set:    ${b.setPhrases.map((s) => `${s.text}(${s.reading}) “${s.meaning}”`).join(' ')}`] : []),
         `  card:   ${card}`,
       ].join('\n');
     });
