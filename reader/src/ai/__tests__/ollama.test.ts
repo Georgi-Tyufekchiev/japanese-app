@@ -118,6 +118,14 @@ describe('the model is freed after the learner’s translations (breakdown.md 5)
     expect(calls.filter((u) => u.endsWith('/api/generate'))).toHaveLength(1);
   });
 
+  it('tells a slow Ollama from one that isn’t running', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_: string, init: RequestInit) => new Promise((_resolve, reject) => init.signal!.addEventListener('abort', () => reject(new Error('aborted'))))),
+    );
+    expect(await createOllama().post('/api/show', {}, 20)).toEqual({ problem: 'timeout' });
+  });
+
   it('unloads every model that was asked (the learner changed the model between runs)', async () => {
     const fake = fakeOllama();
     const ollama = createOllama();

@@ -62,7 +62,7 @@ function resultOf(status: SongPrepStatus, request: SongRequest): PhoneRunResult 
   if (state === 'off' || reason === 'off') return blocked('off');
   if (state === 'stale') return 'again';
   if (state === 'cancelled') return failed(reason === null ? 'stopped' : 'failed');
-  if (reason === 'unreachable') return blocked('ollama');
+  if (reason === 'unreachable' || reason === 'timeout') return blocked('ollama');
   if (reason === 'refused') return blocked('setup');
   if (reason === 'no-model' || reason === 'no-profile') return blocked('model');
   if (reason === 'no-english') return failed('no-english');

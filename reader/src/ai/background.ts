@@ -1,13 +1,16 @@
 import { browser } from 'wxt/browser';
 
+import { contextBlock, contextHash } from './context';
 import { ollama } from './ollama';
 import {
   AI_SETTINGS_KEY,
   chatBody,
   KEEP_ALIVE,
+  lastTranslationKey,
   modelOptions,
   readAiSettings,
   readTranslation,
+  RETRY_NOTE,
   translationKey,
   type AiAnswer,
   type AiProblem,
@@ -21,6 +24,7 @@ import {
   exampleKey,
   READS_SCHEMA,
   READS_SYSTEM,
+  readsPrompt,
   readExample,
   readReading,
   readsKey,
@@ -44,13 +48,32 @@ export async function loadAiSettings(): Promise<AiSettings> {
   }
 }
 
+/** Who may stop what: a line's translation is its own, so one card's Stop leaves the others running. */
+const owners = new Set<string>();
+const lineOwner = (text: string) => `line:${text}`;
+
+/**
+ * A call that loads the model, kept awake: Chrome ends an idle background script after half a minute, and a large model
+ * takes longer than that to load.
+ */
+async function runModel(body: { model: string }, owner: string) {
+  owners.add(owner);
+  const awake = setInterval(() => void browser.runtime.getPlatformInfo?.()?.catch(() => undefined), 20_000);
+  try {
+    return await ollama.run('/api/chat', body, owner);
+  } finally {
+    clearInterval(awake);
+  }
+}
+
 /** Lines being translated now: asking twice (the card closed and opened again) waits for the same answer. */
 const pending = new Map<string, Promise<AiAnswer>>();
 
 export async function translateLine(request: AiTranslateRequest): Promise<AiAnswer> {
   const settings = await loadAiSettings();
   if (!settings.enabled) return { ok: false, problem: 'off' };
-  const key = translationKey(settings.model, request.text);
+  const context = request.context ?? null;
+  const key = translationKey(settings.model, request.text, await contextHash(context));
   try {
     const kept = (await browser.storage.local.get(key))[key];
     if (typeof kept === 'string') return { ok: true, translation: kept, model: settings.model };
@@ -60,12 +83,20 @@ export async function translateLine(request: AiTranslateRequest): Promise<AiAnsw
   const running = pending.get(key);
   if (running) return running;
   const answer = (async (): Promise<AiAnswer> => {
-    const result = await ollama.run('/api/chat', chatBody(settings, request.prompt));
-    if ('problem' in result) return { ok: false, problem: result.problem };
-    const translation = readTranslation(result.json);
-    if (!translation) return { ok: false, problem: 'failed' };
-    await browser.storage.local.set({ [key]: translation }).catch(() => undefined);
-    return { ok: true, translation, model: settings.model };
+    const prompt = `${request.prompt}${contextBlock(context)}`;
+    const asked = { text: request.text, context };
+    // A refused answer is asked once more; then there is none.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const body = chatBody(settings, attempt ? `${prompt}${RETRY_NOTE}` : prompt, 42 + attempt);
+      const result = await runModel(body, lineOwner(request.text));
+      if ('problem' in result) return { ok: false, problem: result.problem };
+      const translation = readTranslation(result.json, asked);
+      if (!translation) continue;
+      const made = { [key]: translation, [lastTranslationKey(settings.model, request.text)]: translation };
+      await browser.storage.local.set(made).catch(() => undefined);
+      return { ok: true, translation, model: settings.model };
+    }
+    return { ok: false, problem: 'failed' };
   })().finally(() => pending.delete(key));
   pending.set(key, answer);
   return answer;
@@ -114,7 +145,7 @@ async function keptTask<T>(
   const running = pendingTasks.get(storageKey) as Promise<TaskAnswer<T>> | undefined;
   if (running) return running;
   const answer = (async (): Promise<TaskAnswer<T>> => {
-    const result = await ollama.run('/api/chat', body(settings));
+    const result = await runModel(body(settings), 'reader');
     if ('problem' in result) return { ok: false, problem: result.problem };
     const value = read(result.json);
     if (value === null) return { ok: false, problem: 'failed' };
@@ -128,11 +159,12 @@ async function keptTask<T>(
 const pendingTasks = new Map<string, Promise<unknown>>();
 
 /**
- * Stops what the AI is doing now (a Stop button); the model is freed once the stopped calls have ended. A song being
- * prepared has its own Stop (`song/background.ts`) and is left alone.
+ * Stops what the AI is doing now (a Stop button); the model is freed once the stopped calls have ended. With `text`, only
+ * that line's translation. A song being prepared has its own Stop (`song/background.ts`) and is left alone.
  */
-export function cancelAi(): void {
-  ollama.cancel('reader');
+export function cancelAi(text?: string): void {
+  if (text) return ollama.cancel(lineOwner(text));
+  for (const owner of owners) ollama.cancel(owner);
 }
 
 /** A written example sentence for a word (R8b); the page checks it against the breakdown and asks again if refused. */
@@ -148,5 +180,5 @@ export async function writeExample(request: ExampleRequest): Promise<TaskAnswer<
 /** What a learner's sentence literally reads as (R8d). */
 export async function readSentence(request: ReadsRequest): Promise<TaskAnswer<string>> {
   const settings = await loadAiSettings();
-  return keptTask(readsKey(settings.model, request.text), (s) => taskBody(s, READS_SYSTEM, request.text, READS_SCHEMA, 42), readReading);
+  return keptTask(readsKey(settings.model, request.text), (s) => taskBody(s, READS_SYSTEM, readsPrompt(request), READS_SCHEMA, 42), readReading);
 }

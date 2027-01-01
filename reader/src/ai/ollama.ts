@@ -67,15 +67,15 @@ export function createOllama(graceMs = UNLOAD_GRACE_MS): Ollama {
   /** A GET when there is no body. */
   async function send(path: string, body: unknown, timeoutMs: number, stop?: AbortSignal): Promise<Posted> {
     let response: Response;
+    const timeout = AbortSignal.timeout(timeoutMs);
     try {
-      const timeout = AbortSignal.timeout(timeoutMs);
       response = await fetch(`${OLLAMA_URL}${path}`, {
         ...(body === undefined ? { method: 'GET' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
         credentials: 'omit',
         signal: stop ? AbortSignal.any([timeout, stop]) : timeout,
       });
     } catch {
-      return { problem: stop?.aborted ? 'cancelled' : 'unreachable' };
+      return { problem: stop?.aborted ? 'cancelled' : timeout.aborted ? 'timeout' : 'unreachable' };
     }
     // 403: the extension's origin isn't in OLLAMA_ORIGINS. 404: the model isn't pulled.
     if (response.status === 403) return { problem: 'refused' };
@@ -84,7 +84,7 @@ export function createOllama(graceMs = UNLOAD_GRACE_MS): Ollama {
     try {
       return { json: await response.json() };
     } catch {
-      return { problem: stop?.aborted ? 'cancelled' : 'failed' };
+      return { problem: stop?.aborted ? 'cancelled' : timeout.aborted ? 'timeout' : 'failed' };
     }
   }
 

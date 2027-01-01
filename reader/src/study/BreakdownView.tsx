@@ -200,7 +200,7 @@ export function BreakdownView() {
               <span className="key-learning">learning</span>, <span className="key-known">known</span>
             </p>
 
-            <ReadsAs text={result.breakdown.text} />
+            <ReadsAs line={result.breakdown} />
 
             {patterns.length > 0 && (
               <section className="card sentence-grammar">

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 
 import { breakDownText, type SentenceBreakdown } from '@/services/db/breakdown';
@@ -42,21 +42,26 @@ async function analyse(japanese: string) {
 export function AiExample({ word, onKept }: { word: ExampleWord; onKept: () => void }) {
   const enabled = useAiEnabled();
   const [state, setState] = useState<State>({ status: 'idle' });
+  /** Another word: the old example is not about it, and a late one must not show under it. */
+  const shown = useRef(word.id);
+  shown.current = word.id;
+  useEffect(() => setState({ status: 'idle' }), [word.id]);
   if (!enabled) return null;
 
   const write = async () => {
     setState({ status: 'working' });
     try {
       const result = await findExample(word, (request) => browser.runtime.sendMessage(request), analyse);
+      if (shown.current !== word.id) return;
       if (!result.ok) {
         setState({ status: 'none', text: result.problem === 'none-passed' ? 'No example that fits what you know came out this time.' : PROBLEM_TEXT[result.problem] });
         return;
       }
       // The model's name is Settings' choice (the answer is kept under it), for the mark on a kept line.
       const model = readAiSettings((await browser.storage.local.get(AI_SETTINGS_KEY))[AI_SETTINGS_KEY]).model;
-      setState({ status: 'shown', result, model, kept: false });
+      if (shown.current === word.id) setState({ status: 'shown', result, model, kept: false });
     } catch {
-      setState({ status: 'none', text: PROBLEM_TEXT.failed });
+      if (shown.current === word.id) setState({ status: 'none', text: PROBLEM_TEXT.interrupted });
     }
   };
 

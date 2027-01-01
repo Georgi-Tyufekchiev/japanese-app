@@ -17,6 +17,7 @@ import type { SongPreparation } from './usePrepared';
 
 const REASONS: Record<string, string> = {
   unreachable: 'Ollama isn’t running on this PC.',
+  timeout: 'Ollama took too long',
   refused: 'The AI isn’t set up yet (Settings).',
   'no-model': 'The AI’s model isn’t installed yet (Settings).',
   'no-profile': 'Ollama can’t say which model this is',

@@ -3,8 +3,9 @@ import { browser } from 'wxt/browser';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 
-import { keptTranslationFor } from './kept';
-import { AI_CANCEL_MESSAGE, AI_TRANSLATE_MESSAGE, translationPrompt, type AiAnswer, type AiProblem } from './translate';
+import { trimContext, type LineContext } from './context';
+import { keptInContext } from './kept';
+import { AI_CANCEL_MESSAGE, AI_SETTINGS_KEY, AI_TRANSLATE_MESSAGE, translateFields, type AiAnswer, type AiProblem } from './translate';
 import { useAiEnabled } from './useAiEnabled';
 
 /**
@@ -26,11 +27,17 @@ export const answerIsForLine = (shown: string | null, asked: string): boolean =>
  * made before is read from storage (never from Ollama), and otherwise `ask` runs only when the learner clicks Translate;
  * `stop` ends it. Pass null for a line that has English (or none): `hidden`.
  */
-export function useAiTranslation(line: SentenceBreakdown | null): AiTranslationState & { ask: () => void; stop: () => void } {
+export function useAiTranslation(
+  line: SentenceBreakdown | null,
+  context?: LineContext | null,
+): AiTranslationState & { ask: () => void; stop: () => void } {
   const enabled = useAiEnabled();
   const text = line?.text ?? null;
-  const shown = useRef<string | null>(text);
-  shown.current = text;
+  // By value: a caller builds a new object on every render.
+  const about = JSON.stringify(trimContext(context));
+  const asked = text === null ? null : JSON.stringify([text, about]);
+  const shown = useRef<string | null>(asked);
+  shown.current = asked;
   const [kept, setKept] = useState<string | null>(null);
   const [asking, setAsking] = useState<{ status: 'idle' | 'working' } | { status: 'problem'; problem: AiProblem }>({ status: 'idle' });
 
@@ -42,34 +49,38 @@ export function useAiTranslation(line: SentenceBreakdown | null): AiTranslationS
     if (!text || !enabled) return;
     let live = true;
     const read = () =>
-      void keptTranslationFor(text).then((found) => {
+      void keptInContext(text, JSON.parse(about) as LineContext | null).then((found) => {
         if (live && found) setKept(found.translation);
       });
     read();
-    const changed = (_: unknown, area: string) => area === 'local' && read();
+    const changed = (changes: object, area: string) => {
+      if (area !== 'local') return;
+      // Another model: its English, or the button again.
+      if (AI_SETTINGS_KEY in changes) setKept(null);
+      read();
+    };
     browser.storage.onChanged.addListener(changed);
     return () => {
       live = false;
       browser.storage.onChanged.removeListener(changed);
     };
-  }, [text, enabled]);
+  }, [text, about, enabled]);
 
   const ask = useCallback(() => {
-    if (!line) return;
-    const asked = line.text;
+    if (!line || asked === null) return;
     setAsking({ status: 'working' });
     browser.runtime
-      .sendMessage({ type: AI_TRANSLATE_MESSAGE, text: asked, prompt: translationPrompt(line) })
+      .sendMessage({ type: AI_TRANSLATE_MESSAGE, ...translateFields(line, JSON.parse(about) as LineContext | null) })
       .then((answer: AiAnswer | null) => {
         if (!answerIsForLine(shown.current, asked)) return;
         if (answer?.ok) setKept(answer.translation);
         setAsking(!answer || answer.ok || answer.problem === 'cancelled' ? { status: 'idle' } : { status: 'problem', problem: answer.problem });
       })
       // The background script went away mid-request (or the extension was reloaded): say so rather than show nothing.
-      .catch(() => answerIsForLine(shown.current, asked) && setAsking({ status: 'problem', problem: 'failed' }));
-  }, [line]);
+      .catch(() => answerIsForLine(shown.current, asked) && setAsking({ status: 'problem', problem: 'interrupted' }));
+  }, [line, about, asked]);
 
-  const stop = useCallback(() => void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE }).catch(() => undefined), []);
+  const stop = useCallback(() => void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE, text }).catch(() => undefined), [text]);
 
   const state: AiTranslationState = !line || !enabled
     ? { status: 'hidden' }

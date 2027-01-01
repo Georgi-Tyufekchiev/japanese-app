@@ -1,4 +1,5 @@
 import type { LyricsSource } from '../../lyrics/store';
+import { sha256Json } from '../hash';
 
 /**
  * The identities of a song's preparation (docs/batch-c-song-translation.md C1). `songKey` and `contextKey` must stay
@@ -6,11 +7,7 @@ import type { LyricsSource } from '../../lyrics/store';
  * vectors in `offline-vectors.json` check both.
  */
 
-/** Lower-case hex SHA-256 of the UTF-8 JSON. */
-export async function sha256Json(data: unknown): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(data)));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
+export { sha256Json };
 
 export const songKey = (source: string, texts: readonly string[]) => sha256Json(['jp-song-v1', source, texts.map((t) => t.normalize('NFC'))]);
 

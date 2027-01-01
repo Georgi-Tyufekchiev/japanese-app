@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AI_EXAMPLE_MESSAGE, AI_READS_MESSAGE, checkExample, examplePrompt, readExample, readExampleRequest, readReading, readReadsRequest, type CheckPiece } from '../tasks';
+import { AI_EXAMPLE_MESSAGE, AI_READS_MESSAGE, checkExample, examplePrompt, readExample, readExampleRequest, readReading, readReadsRequest, readsPrompt, type CheckPiece } from '../tasks';
 
 const say = (value: unknown) => ({ message: { content: JSON.stringify(value) } });
 const word = (id: number, known: CheckPiece['known'] = 'known'): CheckPiece => ({ kind: 'word', wordId: id, known });
@@ -38,6 +38,11 @@ describe('readReading', () => {
   it('takes a plain reading, even an odd one: that is the point', () => {
     expect(readReading(say({ reads_as: 'Yesterday, I watch a movie.' }))).toBe('Yesterday, I watch a movie.');
   });
+  it('keeps readings that only sound like commentary', () => {
+    for (const reading of ['I was wrong.', 'It should have rained.', 'I’ll go instead of him.', 'That was my mistake.']) {
+      expect(readReading(say({ reads_as: reading }))).toBe(reading);
+    }
+  });
   it('drops commentary, Japanese and empty answers', () => {
     expect(readReading(say({ reads_as: "I met a friend (using the particle 'to' instead of 'wo')." }))).toBeNull();
     expect(readReading(say({ reads_as: 'This is wrong: it should be past tense.' }))).toBeNull();
@@ -55,6 +60,12 @@ describe('requests', () => {
     expect(readExampleRequest({ ...ok, word: '' })).toBeNull();
     expect(readReadsRequest({ type: AI_READS_MESSAGE, text: '食べるました。' })).toEqual({ type: AI_READS_MESSAGE, text: '食べるました。' });
     expect(readReadsRequest({ type: AI_READS_MESSAGE, text: 'x'.repeat(201) })).toBeNull();
+  });
+  it('carry the words the code read, when the page sends them', () => {
+    const request = { type: AI_READS_MESSAGE, text: '雨だ。', words: '1. 雨: 雨 (あめ); senses: [0] rain' } as const;
+    expect(readReadsRequest(request)).toEqual(request);
+    expect(readsPrompt(request)).toContain('雨 (あめ)');
+    expect(readsPrompt({ text: '雨だ。' })).toBe('雨だ。');
   });
   it('lists the sentences already refused in the prompt', () => {
     expect(examplePrompt({ word: '台風', reading: 'たいふう', meaning: 'typhoon', avoid: ['台風が来る。'] })).toContain('Do not write any of these: 台風が来る。');

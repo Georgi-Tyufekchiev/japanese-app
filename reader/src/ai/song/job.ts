@@ -175,7 +175,7 @@ export function createSongJobs(deps: SongJobDeps) {
       const posted = await ollama.run('/api/chat', songChatBody(settings, window), run.owner);
       if (!live(run)) return null;
       if ('problem' in posted) {
-        if (attempt === 0 && (posted.problem === 'unreachable' || posted.problem === 'failed')) continue;
+        if (attempt === 0 && (posted.problem === 'unreachable' || posted.problem === 'timeout' || posted.problem === 'failed')) continue;
         return { problem: posted.problem };
       }
       const reply = readReply(posted.json, window);

@@ -57,7 +57,16 @@ function TranslateLinesView({ state, onStart, onStop }: { state: PrepareState; o
  * translated, and only on this click. With the AI off, a quiet note of how many lines have no English; a quiet note
  * when every line has English; nothing runs before it.
  */
-export function TranslateLinesButton({ lines, english }: { lines: readonly (SentenceBreakdown | null)[]; english: readonly (string | null | undefined)[] }) {
-  const { state, start, stop } = usePrepareSong(lines, english);
+export function TranslateLinesButton({
+  lines,
+  english,
+  context,
+}: {
+  lines: readonly (SentenceBreakdown | null)[];
+  english: readonly (string | null | undefined)[];
+  /** Translate each line with its neighbours and this title; pass it only where the line cards get `contextAt` too. */
+  context?: { title: string | null };
+}) {
+  const { state, start, stop } = usePrepareSong(lines, english, context);
   return <TranslateLinesView state={state} onStart={start} onStop={stop} />;
 }
