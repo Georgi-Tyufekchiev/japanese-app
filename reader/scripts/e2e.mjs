@@ -67,7 +67,7 @@ function withEmbeddedSubtitles(webm) {
 async function playerChecks() {
   const origin = await ev('location.origin');
   await cmd('Page.navigate', { url: origin + '/player.html' });
-  check('the player opens at its start screen', await waitFor('Watch a video from your computer', 20000));
+  check('the player opens at its start screen', await waitFor('Open a video', 20000));
   await cmd('Page.bringToFront');
   await shot('40-player-start.png');
   // A 9 s clip, recorded from a canvas. MediaRecorder's WebM has no index, so it plays but may not seek.
@@ -94,7 +94,7 @@ async function playerChecks() {
     // Under load the first click right after a navigation can open no chooser (seen in full runs): click again.
     c.chooser = null;
     for (let attempt = 0; attempt < 3 && !c.chooser; attempt++) {
-      const [x, y] = await center('.pl-start-actions .pl-button');
+      const [x, y] = await center('.pl-start-actions .button');
       await mouse(x, y);
       for (let t = 0; t < 5000 && !c.chooser; t += 100) await sleep(100);
     }
@@ -213,7 +213,7 @@ async function playerChecks() {
   // Opening the same video again: the file and its timing come back by themselves.
   await sleep(800);
   await cmd('Page.navigate', { url: origin + '/player.html' });
-  await waitFor('Watch a video from your computer', 20000);
+  await waitFor('Open a video', 20000);
   await chooseVideo();
   check('the same video opens ready: its file and timing remembered', await loaded('2 lines'));
   await key('[');
@@ -222,7 +222,7 @@ async function playerChecks() {
   const mkv = join(OUT, 'clip2.mkv').split('\\').join('/');
   writeFileSync(mkv, withEmbeddedSubtitles(Buffer.from(b64, 'base64')));
   await cmd('Page.navigate', { url: origin + '/player.html' });
-  await waitFor('Watch a video from your computer', 20000);
+  await waitFor('Open a video', 20000);
   check('the file chooser opens for the .mkv', await chooseVideo(mkv));
   check('an .mkv opens', await waitFor('clip2', 10000));
   check('its embedded Japanese track is read: two lines', await loaded('2 lines'));
@@ -452,12 +452,12 @@ async function textChecks() {
   check('the text reader opens', await waitFor('Text reader', 20000));
   await cmd('DOM.enable');
   await cmd('Page.bringToFront');
-  check('Read waits for a text', await ev(`document.querySelector('.tx-actions .button:not(.quiet)').disabled`));
+  check('Read waits for a text', await ev(`document.querySelector('.tx-actions .button').disabled`));
   check('an empty text reader offers texts to try, real sentences', await ev(`!!document.querySelector('.tx-try') && document.querySelectorAll('.tx-try li').length === 2`));
   await ev(`document.querySelector('textarea').focus()`);
   await cmd('Input.insertText', { text: '今日は天気がいいので、公園で日本語を勉強しています。\n明日は雨が降るでしょう。' });
   await sleep(200);
-  const [rx, ry] = await center('.tx-actions .button:not(.quiet)');
+  const [rx, ry] = await center('.tx-actions .button');
   await mouse(rx, ry);
   check('the text is read with its share known', await waitFor('% known', 30000));
   check('its words are underlined', (await ev(`CSS.highlights.get('onigi-new')?.size ?? 0`)) >= 5);
@@ -511,12 +511,12 @@ async function textChecks() {
   const epub = join(OUT, 'book.epub').split('\\').join('/');
   writeFileSync(epub, makeEpub());
   await clickText('button', 'Texts');
-  await waitFor('Open a .txt or .epub', 5000);
+  await waitFor('Open .txt or .epub', 5000);
   await cmd('Page.setInterceptFileChooserDialog', { enabled: true });
   c.chooser = null;
-  await clickText('button', 'Open a .txt or .epub');
+  await clickText('button', 'Open .txt or .epub');
   for (let w = 0; w < 5000 && !c.chooser; w += 100) await sleep(100);
-  check('Open a .txt or .epub opens the file chooser', !!c.chooser);
+  check('Open .txt or .epub opens the file chooser', !!c.chooser);
   if (c.chooser) await cmd('DOM.setFileInputFiles', { files: [epub], backendNodeId: c.chooser.backendNodeId });
   await cmd('Page.setInterceptFileChooserDialog', { enabled: false });
   check('the book is listed with its two Japanese chapters (the cover is left out)', (await waitFor('2 chapters', 10000)) && (await body()).includes('テスト小説') && (await body()).includes('第二章'));
@@ -570,6 +570,9 @@ async function dataChecks() {
   check('Today opens', await waitFor('Kanji of the day', 60000));
   await ev(`location.hash = '/data'`);
   check('Data has the PC file and the backup folder', (await waitFor('Download the PC file', 20000)) && (await body()).includes('Choose a backup folder'));
+  // Data shows one section at a time, picked in the index on the left (the others stay in the page, hidden).
+  const part = (id) => ev(`document.querySelector('[data-part="${id}"]')?.click()`);
+  await part('pc');
   await shot('60-data-pc-file.png');
 
   // History in the extension's storage: two days of Stats, lookups, a watched video, a subtitle file, a text, a choice.
@@ -656,6 +659,7 @@ async function dataChecks() {
   check('the copied PC file is a PC file with the history', copy.format === 'onigi-pc' && !!copy.parts.stats && Object.keys(copy.parts.lookups ?? {}).length === 2);
   const backup = JSON.parse(await ev(`(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('e2e-backups'); return (await (await dir.getFileHandle('kanjiapp-backup-${today}.json')).getFile()).text(); })()`));
   check('the copied backup is a KanjiApp backup', typeof backup.exportedAt === 'string' && Array.isArray(backup.reviewLog));
+  await part('folder');
   await shot('62-data-backup-folder.png');
 
   // The next start finds the folder again and does not write a second copy for the same day.
@@ -802,7 +806,7 @@ try {
   check('the old #review hash lands on Practice (active in the rail, its practice kinds on the page, the queues not)', await ev(`(() => { const on = document.querySelector('.rail-item.active'); return !!on && on.textContent.trim().endsWith('Practice') && document.querySelectorAll('.practice .practice-row').length >= 7 && !document.querySelector('.deck'); })()`));
   await ev(`location.hash = '/practice'`);
   await sleep(500);
-  check('#practice shows the same page, with no filled button (one primary per screen)', await ev(`document.querySelector('.rail-item.active')?.textContent.trim().endsWith('Practice') === true && !!document.querySelector('.practice .practice-row') && !document.querySelector('.practice .button:not(.outline):not(.quiet)')`));
+  check('#practice shows the same page, with at most one filled button (the mixed review’s Start)', await ev(`document.querySelector('.rail-item.active')?.textContent.trim().endsWith('Practice') === true && !!document.querySelector('.practice .practice-row') && document.querySelectorAll('.practice .button:not(.outline):not(.quiet)').length <= 1`));
   check('the rail is grouped: Library and Read and watch headings, Local video, Text reader and Mined lines in the second', await ev(`(() => { const g = (name) => [...document.querySelectorAll('.rail-group')].find((x) => x.getAttribute('aria-label') === name); const t = (el) => [...el.querySelectorAll('.rail-item')].map((b) => b.textContent.trim()); const lib = g('Library'), read = g('Read and watch'); return !!lib && !!read && t(lib).join() === '語Words,字Kanji,法Grammar,帳Lists' && t(read).join() === '文Breakdown,映Local video,読Text reader,採Mined lines'; })()`));
   await shot('08-review.png');
   check('English → Japanese practice row, nothing to practise on a fresh profile', await ev(`(() => { const t = [...document.querySelectorAll('.practice-row')].find(d => d.textContent.includes('English → Japanese')); const b = t?.querySelector('.button'); return !!b && b.disabled; })()`));
@@ -966,7 +970,7 @@ try {
   await shot('journey-postcard-back.png');
   await key('f');
   await sleep(400);
-  check('F shows the postcard at full width', await ev(`!!document.querySelector('.garden-body.pane-full')`));
+  check('F shows the postcard at full width', await ev(`!!document.querySelector('.garden.pane-full')`));
   await shot('journey-postcard-full.png');
   await key('f');
   await sleep(200);
@@ -1006,10 +1010,10 @@ try {
   check('R puts the panes away and returns to where Tama is', (await stationAt()) === first && !(await ev(`!!document.querySelector('.garden-postcard-pane')`)));
 
   // The sound: off until M, remembered, off again.
-  check('sound starts off', await ev(`document.querySelector('.garden-bar [aria-pressed]')?.textContent === '🔇'`));
+  check('sound starts off', await ev(`document.querySelector('.garden-sound')?.getAttribute('aria-pressed') === 'false'`));
   await key('m');
   await sleep(300);
-  check('M turns the sound on and remembers it', await ev(`localStorage.getItem('onigi.garden.sound') === 'on' && document.querySelector('.garden-bar [aria-pressed]')?.textContent === '🔈'`));
+  check('M turns the sound on and remembers it', await ev(`localStorage.getItem('onigi.garden.sound') === 'on' && document.querySelector('.garden-sound')?.getAttribute('aria-pressed') === 'true'`));
   await key('m');
   await sleep(200);
   check('M turns it off again', await ev(`localStorage.getItem('onigi.garden.sound') === 'off'`));
@@ -1113,7 +1117,7 @@ try {
   await cmd('Input.insertText', { text: '明日は雨が降るかもしれません' });
   await sleep(1000);
   await key('Enter');
-  check('a sentence from Ctrl+K is broken down', await waitFor('underlines:'));
+  check('a sentence from Ctrl+K is broken down', await waitFor('Underlines:'));
   await shot('16-breakdown.png');
 
   // The morphological dictionary (docs/breakdown.md 6.4) reaches Study's breakdown: plain, もっている splits as もって
@@ -1235,22 +1239,22 @@ try {
   check('with the history merged Yuki is home, beside Tama', await ev(`!!document.querySelector('.garden-tama-home .garden-yuki')`));
   await shot('journey-yuki.png');
   await ev(`location.hash = '/mined'`);
-  await waitFor('Newest first');
+  await waitFor('Mined lines');
   check('Mined lists the saved lines, the newest studied beside them', (await ev(`document.querySelectorAll('.mined-line-list .mined-line').length === 2`)) && (await waitFor('Grammar in this line', 15000)));
-  check('Mined lists the sources: All lines (2) and the one video, under YouTube', await ev(`(() => { const s = [...document.querySelectorAll('.mined-sources .mined-source')]; return s.length === 2 && s[0].textContent.trim() === 'All lines2' && s[1].textContent.trim() === 'Lesson video2' && document.querySelector('.mined-sources .mined-group-title')?.textContent === 'YouTube' && document.querySelector('.view-header p')?.textContent.startsWith('2 lines from 1 source'); })()`));
-  await ev(`document.querySelectorAll('.mined-sources section .mined-source')[0].click()`);
+  check('Mined lists the sources: All lines (2) and the one video, under YouTube', await ev(`(() => { const s = [...document.querySelectorAll('.mined-filters .pill')]; return s.length === 2 && s[0].textContent.trim() === 'All lines 2' && s[1].textContent.trim() === 'Lesson video 2' && document.querySelector('.mined-source-head p')?.textContent.startsWith('YouTube · 2 lines') && document.querySelector('.view-header p')?.textContent.startsWith('2 lines from 1 source'); })()`));
+  await ev(`document.querySelector('.mined-filters .mined-source').click()`);
   await sleep(400);
-  check('choosing a source shows its lines in time order, with a line chosen and no source repeated on each', await ev(`(() => { const ja = [...document.querySelectorAll('.mined-line-ja')].map((e) => e.textContent); return document.querySelector('.mined-lines-head h2')?.textContent === 'Lesson video' && ja.join() === '窓を開けてもいいですか,雨が降ったら、家にいます' && [...document.querySelectorAll('.mined-line-meta')].map((e) => e.textContent).join() === '0:37,1:35' && document.querySelectorAll('.mined-line.chosen').length === 1; })()`));
+  check('choosing a source shows its lines in time order, with a line chosen and no source repeated on each', await ev(`(() => { const ja = [...document.querySelectorAll('.mined-line-ja')].map((e) => e.textContent); return document.querySelector('.mined-source-head h2')?.textContent === 'Lesson video' && ja.join() === '窓を開けてもいいですか,雨が降ったら、家にいます' && [...document.querySelectorAll('.mined-line-meta')].map((e) => e.textContent).join() === '0:37,1:35' && document.querySelectorAll('.mined-line.chosen').length === 1; })()`));
   await ev(`document.querySelectorAll('.mined-line-main')[1].click()`);
   await sleep(400);
-  check('clicking a line studies it in the pane', (await waitFor('Grammar in this line', 15000)) && (await ev(`document.querySelector('.mined-line.chosen .mined-line-ja')?.textContent === '雨が降ったら、家にいます' && document.querySelector('.saved-line-study .interlinear')?.textContent.includes('雨')`)));
-  await ev(`document.querySelectorAll('.mined-sources .mined-source')[0].click()`);
+  check('clicking a line studies it in the pane', (await waitFor('Grammar in this line', 15000)) && (await ev(`document.querySelector('.mined-line.chosen .mined-line-ja')?.textContent === '雨が降ったら、家にいます' && document.querySelector('.mined-detail .interlinear')?.textContent.includes('雨')`)));
+  await ev(`document.querySelector('.mined-filters .mined-all').click()`);
   await sleep(300);
   await ev(`location.hash = '/words'`);
   await sleep(500);
   check('Words has no Saved lines chip any more', await ev(`![...document.querySelectorAll('.list-chip')].some((c) => c.textContent.includes('Saved lines'))`));
   await ev(`location.hash = '/mined'`);
-  await waitFor('Newest first');
+  await waitFor('Mined lines');
   await waitFor('Grammar in this line', 15000);
   await sleep(800);
   await shot('04b-saved-lines.png');
@@ -1266,7 +1270,7 @@ try {
   // P7: the answers lead the page, the graphs come behind them, and nothing scrolls sideways.
   check('Stats opens with its three answers on top, above every graph', await ev(`(() => {
     const answers = document.querySelector('.st-answers');
-    const graphs = document.querySelector('.st-graphs-title');
+    const graphs = document.querySelector('.st-part > h2');
     if (!answers || !graphs) return false;
     const asked = ['How much of what I watch do I know?', 'Is it sticking?', 'Am I keeping up?'].map((q) => answers.textContent.indexOf(q));
     const first = document.querySelector('.st-block');
@@ -1478,7 +1482,7 @@ try {
   const solvedNow = Number(await ev(`(document.body.textContent.match(/(\\d) of 6 solved/) ?? [])[1] ?? -1`));
   check('the header counts the solved dailies', solvedNow >= 1);
   // The calendar: today is a button; it lists what was played, and Open shows a finished puzzle as it was left.
-  await ev(`document.querySelector('.daily-calendar button.day.today')?.click()`);
+  await ev(`document.querySelector('.daily-calendar button.day.is-today')?.click()`);
   check('a day on the calendar lists the puzzles played', (await waitFor('Played on', 5000)) && (await ev(`document.querySelectorAll('.daily-played li').length`)) >= 2);
   await shot('33-daily-calendar-day.png');
   await ev(`[...document.querySelectorAll('.daily-played li')].find((li) => li.textContent.includes('Crossword'))?.querySelector('button')?.click()`);
