@@ -1,0 +1,16 @@
+/* The 鬼 button in the corner of the page, under the lyrics column: Apple's player has no bar to sit in. */
+:host {
+  position: fixed !important;
+  right: 16px !important;
+  bottom: 12px !important;
+  z-index: 2147483001 !important;
+  height: 44px !important;
+}
+
+.onigi-control-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--menu-surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}

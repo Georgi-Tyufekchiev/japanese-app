@@ -1,4 +1,6 @@
 import { MAX_FILE_CHARS } from '../../subtitles/types';
+import { NETFLIX } from '../registry';
+import { envelope, isEnglishCode, isJapaneseCode, LANGUAGE } from '../shared/messages';
 
 /**
  * Messages between the MAIN-world script (which can see Netflix's player) and the content script, over
@@ -7,7 +9,7 @@ import { MAX_FILE_CHARS } from '../../subtitles/types';
  */
 export const BRIDGE = 'onigi-reader:netflix';
 
-export const NETFLIX_MATCHES = ['*://www.netflix.com/*'];
+export const NETFLIX_MATCHES = NETFLIX.matches;
 
 export interface NetflixTrack {
   language: string;
@@ -42,7 +44,6 @@ export type ToPage =
   | { bridge: typeof BRIDGE; from: 'content'; kind: 'seek'; videoId: string; ms: number };
 
 const VIDEO_ID = /^\d{1,12}$/;
-const LANGUAGE = /^[a-zA-Z]{2,3}(-[\w]{1,8})*$/;
 
 const isTrack = (t: unknown): t is NetflixTrack =>
   !!t &&
@@ -56,9 +57,8 @@ const isCount = (n: unknown) => n === null || (typeof n === 'number' && Number.i
 
 /** A message from the page side, or null for anything else on the window (other scripts, fakes of the wrong shape). */
 export function readFromPage(data: unknown): FromPage | null {
-  const m = data as Partial<Record<string, unknown>> | null;
-  if (!m || m.bridge !== BRIDGE || m.from !== 'page' || typeof m.videoId !== 'string' || !VIDEO_ID.test(m.videoId))
-    return null;
+  const m = envelope(data, BRIDGE, 'page');
+  if (!m || typeof m.videoId !== 'string' || !VIDEO_ID.test(m.videoId)) return null;
   if (m.kind === 'tracks' && Array.isArray(m.tracks) && m.tracks.length <= 200 && m.tracks.every(isTrack)) return m as FromPage;
   if (m.kind === 'timedtext' && isTrack(m.track) && typeof m.text === 'string' && m.text.length <= MAX_FILE_CHARS) return m as FromPage;
   if (
@@ -72,8 +72,8 @@ export function readFromPage(data: unknown): FromPage | null {
 }
 
 export function readToPage(data: unknown): ToPage | null {
-  const m = data as Partial<Record<string, unknown>> | null;
-  if (!m || m.bridge !== BRIDGE || m.from !== 'content' || typeof m.videoId !== 'string') return null;
+  const m = envelope(data, BRIDGE, 'content');
+  if (!m || typeof m.videoId !== 'string') return null;
   if (m.kind === 'seek') return typeof m.ms === 'number' && Number.isFinite(m.ms) && m.ms >= 0 ? (m as ToPage) : null;
   return m.kind === 'japanese' || m.kind === 'play' || m.kind === 'pause' ? (m as ToPage) : null;
 }
@@ -88,8 +88,8 @@ export function videoIdOf(href: string): string | null {
   }
 }
 
-export const isJapanese = (t: NetflixTrack) => t.language === 'ja' || t.language.startsWith('ja-');
-export const isEnglish = (t: NetflixTrack) => t.language === 'en' || t.language.startsWith('en-');
+export const isJapanese = (t: NetflixTrack) => isJapaneseCode(t.language);
+export const isEnglish = (t: NetflixTrack) => isEnglishCode(t.language);
 
 /**
  * The track to show: Japanese text, plain subtitles before closed captions; never a forced one. Null when there is
@@ -116,4 +116,4 @@ export function describeTitle(t: NetflixTitle): { title: string; show: string } 
   return { title: (episode ? `${t.title} · ${episode}` : t.title).slice(0, 200), show: t.title.slice(0, 60) };
 }
 
-export const sameTrack =(a: NetflixTrack, b: NetflixTrack) => a.language === b.language && a.cc === b.cc && a.forced === b.forced && a.image === b.image;
+export const sameTrack = (a: NetflixTrack, b: NetflixTrack) => a.language === b.language && a.cc === b.cc && a.forced === b.forced && a.image === b.image;

@@ -3,8 +3,8 @@ import { browser } from 'wxt/browser';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 
-import { linesToPrepare, prepareLines, type PrepareProgress, type PrepareResult } from './prepare';
-import { AI_CANCEL_MESSAGE, type AiAnswer } from './translate';
+import { jobsToPrepare, prepareLines, type About, type PrepareProgress, type PrepareResult } from './prepare';
+import { AI_CANCEL_MESSAGE, type AiAnswer, type AiTranslateRequest } from './translate';
 import { useAiEnabled } from './useAiEnabled';
 
 export type PrepareState =
@@ -25,13 +25,22 @@ export type PrepareState =
 export function usePrepareSong(
   lines: readonly (SentenceBreakdown | null)[],
   english: readonly (string | null | undefined)[],
+  /** Present: each line is translated with its neighbours (and the title), as the cards that ask the same way. */
+  about?: About,
 ): { state: PrepareState; start: () => void; stop: () => void } {
   const enabled = useAiEnabled();
   const [run, setRun] = useState<PrepareState | null>(null);
   const stopped = useRef(false);
   const runId = useRef(0);
   const running = useRef(false);
-  const wanted = linesToPrepare(lines, english);
+  /** The line being translated now: Stop ends that one, not a card's. */
+  const asking = useRef<string | null>(null);
+  const title = about?.title;
+  const song = about?.song;
+  const wanted = jobsToPrepare(lines, english, about);
+  const cancel = useCallback(() => {
+    if (asking.current) void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE, text: asking.current }).catch(() => undefined);
+  }, []);
 
   // Other lines: the run belongs to the song it started on.
   useEffect(() => {
@@ -43,36 +52,42 @@ export function usePrepareSong(
   // The button leaves (the transcript closed, the page going away): a run in progress is stopped, so the model is freed.
   useEffect(
     () => () => {
-      if (running.current && !stopped.current) void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE }).catch(() => undefined);
+      if (running.current && !stopped.current) cancel();
       stopped.current = true;
     },
-    [],
+    [cancel],
   );
 
   const start = useCallback(() => {
-    const todo = linesToPrepare(lines, english);
+    const todo = jobsToPrepare(lines, english, title === undefined ? undefined : { title, song });
     if (todo.length === 0) return;
     stopped.current = false;
     running.current = true;
     const mine = ++runId.current;
     setRun({ status: 'running', progress: { done: 0, total: todo.length, failed: 0 } });
-    const ask = (message: object) => browser.runtime.sendMessage(message) as Promise<AiAnswer | null>;
+    const ask = (message: AiTranslateRequest) => {
+      asking.current = message.text;
+      return browser.runtime.sendMessage(message) as Promise<AiAnswer | null>;
+    };
     void prepareLines(
       todo,
       ask,
       (progress) => mine === runId.current && !stopped.current && setRun({ status: 'running', progress }),
       () => stopped.current,
     ).then((result) => {
-      if (mine === runId.current) running.current = false;
+      if (mine === runId.current) {
+        running.current = false;
+        asking.current = null;
+      }
       if (mine === runId.current) setRun({ status: 'finished', result });
     });
-  }, [lines, english]);
+  }, [lines, english, title, song]);
 
   // Stop: no more lines, and the line being translated is cut short (the model is then freed by the background script).
   const stop = useCallback(() => {
     stopped.current = true;
-    void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE }).catch(() => undefined);
-  }, []);
+    cancel();
+  }, [cancel]);
 
   if (lines.length === 0) return { state: { status: 'hidden' }, start, stop };
   if (!enabled) return { state: wanted.length > 0 ? { status: 'off', count: wanted.length } : { status: 'hidden' }, start, stop };

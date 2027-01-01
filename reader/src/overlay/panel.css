@@ -34,8 +34,11 @@
   line-height: 1.5;
 }
 
+/* Dark: a dark page, a panel its site keeps dark (`mountOverlay`'s `dark`), and the word's popup in any panel. */
 :host-context(html[dark]) .onigi-panel,
-:host-context(html[data-onigi-dark]) .onigi-panel {
+:host-context(html[data-onigi-dark]) .onigi-panel,
+.onigi-dark .onigi-panel,
+.onigi-panel .onigi-popup {
   --panel-bg: var(--surface);
   --panel-text: var(--text);
   --panel-muted: var(--text-secondary);
@@ -45,6 +48,23 @@
   --new: var(--indigo-text);
   --learning: var(--amber);
   --sage: var(--sage-text);
+  /* A switched-on chip: indigo's text shade on its soft fill (the plain indigo is under 4.5:1 there). */
+  --indigo: var(--indigo-text);
+}
+
+/* A light panel: the shared tokens the buttons and chips read are the dark ones on the host, so the light ones here. */
+:host-context(html:not([dark]):not([data-onigi-dark])) .onigi-root:not(.onigi-dark) .onigi-panel {
+  --indigo: var(--light-indigo-text);
+  --indigo-text: var(--light-indigo-text);
+  --indigo-soft: var(--light-indigo-soft);
+  --sage: var(--light-sage-text);
+  --sage-text: var(--light-sage-text);
+  --sage-soft: var(--light-sage-soft);
+  --amber: var(--light-amber-text);
+  --amber-text: var(--light-amber-text);
+  --amber-soft: var(--light-amber-soft);
+  --vermilion-text: var(--light-vermilion-text);
+  --vermilion-soft: var(--light-vermilion-soft);
 }
 
 .panel-head {
@@ -398,7 +418,7 @@
 }
 
 .onigi-panel .button.amber {
-  --button-color: var(--learning);
+  --button-color: var(--amber);
 }
 
 .onigi-panel .button.quiet {

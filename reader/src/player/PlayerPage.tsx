@@ -10,9 +10,9 @@ import mineCss from '../overlay/mine.css?inline';
 import baseCss from '../ui/base.css?inline';
 import { InfoButton } from '../ui/InfoButton';
 import overlayThemeCss from '../ui/overlay-theme.css?inline';
-import controlCss from '../../entrypoints/youtube.content/control.css?inline';
-import panelCss from '../../entrypoints/youtube.content/panel.css?inline';
-import overlayCss from '../../entrypoints/youtube.content/style.css?inline';
+import controlCss from '../overlay/control.css?inline';
+import panelCss from '../overlay/panel.css?inline';
+import overlayCss from '../overlay/overlay.css?inline';
 import {
   acceptDroppedFile,
   bindVideo,
@@ -110,29 +110,21 @@ export function PlayerPage() {
     else v.pause();
   };
 
-  // The player's own keys, none of them the overlay's (A S D H Q R E B X G W L V 1 3 [ ]): those are taken first.
+  // The page's own three keys, beside the overlay's (keys.ts, which takes its own first): Space, ← →, F.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return;
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || isTyping(event.target)) return;
       const v = video.current;
       if (!v) return;
       const k = event.key.toLowerCase();
       const handled = () => event.preventDefault();
-      if (k === ' ' || k === 'k') return void (handled(), togglePlay());
+      if (k === ' ') return void (handled(), togglePlay());
       if (k === 'arrowleft' || k === 'arrowright') {
         handled();
-        v.currentTime = Math.max(0, v.currentTime + (k === 'arrowleft' ? -1 : 1) * (event.shiftKey ? 30 : 5));
+        v.currentTime = Math.max(0, v.currentTime + (k === 'arrowleft' ? -5 : 5));
         return;
       }
-      if (k === 'arrowup' || k === 'arrowdown') {
-        handled();
-        v.volume = Math.min(1, Math.max(0, v.volume + (k === 'arrowup' ? 0.05 : -0.05)));
-        return;
-      }
-      if (k === 'm') return void (handled(), (v.muted = !v.muted));
       if (k === 'f') return void (handled(), toggleFullscreen());
-      if (k === 'n') return void (handled(), void playNeighbour(1));
-      if (k === 'p') return void (handled(), void playNeighbour(-1));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -172,7 +164,7 @@ export function PlayerPage() {
         <span className="pl-gap" />
         {folder && episodes.length > 1 && (
           <>
-            <button className="pl-button" disabled={!previous} title="Previous episode (P)" onClick={() => void playNeighbour(-1)}>
+            <button className="pl-button" disabled={!previous} title="Previous episode" onClick={() => void playNeighbour(-1)}>
               ‹
             </button>
             <select className="pl-select" value={fileName ?? ''} aria-label="Episodes" onChange={(event) => void playFolderFile(event.target.value)}>
@@ -182,7 +174,7 @@ export function PlayerPage() {
                 </option>
               ))}
             </select>
-            <button className="pl-button" disabled={!next} title="Next episode (N)" onClick={() => void playNeighbour(1)}>
+            <button className="pl-button" disabled={!next} title="Next episode" onClick={() => void playNeighbour(1)}>
               ›
             </button>
           </>
@@ -277,7 +269,7 @@ export function PlayerPage() {
               }}
               onPointerUp={(event) => event.currentTarget.blur()}
             />
-            <button className="pl-bar-button" onClick={() => video.current && (video.current.muted = !video.current.muted)} aria-label={muted ? 'Unmute' : 'Mute'} title="Mute (M)">
+            <button className="pl-bar-button" onClick={() => video.current && (video.current.muted = !video.current.muted)} aria-label={muted ? 'Unmute' : 'Mute'} title="Mute">
               {muted || volume === 0 ? '🔇' : '🔊'}
             </button>
             <input

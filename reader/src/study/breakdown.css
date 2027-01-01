@@ -1,5 +1,5 @@
 /*
- * Breakdown (and the sentence parts Mined shares: the interlinear gloss and the phrases). The page is a reading page
+ * Breakdown, and the sentence as studied there, in a mined line and in Narabekae (SentenceStudy). The page is a reading page
  * (docs/pc-redesign.md 4, F12): the text at a reading size and a line length from the page's left edge, the chosen
  * word's details beside it, structure from headings and hairlines, no boxes.
  */
@@ -23,21 +23,15 @@
   background: var(--surface);
   font-size: var(--text-lg);
   resize: none;
-}
-
-.recent ul {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--text-lg);
+  /* A long text is read whole: the box grows with it. */
+  field-sizing: content;
+  max-height: 9lh;
 }
 
 .breakdown-layout {
   display: grid;
-  grid-template-columns: minmax(0, var(--reading-width)) minmax(320px, 440px);
+  /* The sentence takes about two thirds. */
+  grid-template-columns: minmax(0, var(--reading-width)) minmax(300px, min(28%, 440px));
   gap: var(--space-xl);
   align-items: start;
 }
@@ -47,6 +41,37 @@
   flex-direction: column;
   gap: var(--space-md);
   min-width: 0;
+}
+
+/* The sentence as studied (SentenceStudy): one block a sentence, told apart by a hairline. */
+.sentence-study,
+.sentence {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.sentence + .sentence {
+  padding-top: var(--space-lg);
+  border-top: 1px solid var(--border);
+}
+
+.sentence .section-title {
+  margin: var(--space-xs) 0 0;
+}
+
+.sentence-english-known,
+.sentence .line-card-english {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.sentence .line-card-ai {
+  margin: 0;
+}
+
+.sentence .line-card-ai-mark {
+  color: var(--amber-text);
 }
 
 .sentence-type {
@@ -60,10 +85,46 @@
   flex-wrap: wrap;
   /* Bottoms aligned: the underlines and glosses form one line, with or without furigana above. */
   align-items: flex-end;
-  gap: var(--space-md) var(--space-xs);
+  gap: var(--space-xs);
   margin: 0;
-  /* The sentence's size: the Japanese of a reading page (R3 may set --ja-scale above 1). */
-  --sentence-size: calc(var(--text-display) * var(--ja-scale));
+  --sentence-size: var(--text-sentence);
+}
+
+/* A set phrase (気になる): its words as ever, a thin line under them all and one English. Wider than the line, it breaks. */
+.set-phrase {
+  display: inline-flex;
+  flex-direction: column;
+  max-width: 100%;
+}
+
+.set-phrase-words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: var(--space-xs);
+}
+
+.set-phrase-english {
+  margin: 0 var(--space-xs);
+  /* As a word's own gloss sits: the words above stay level with the ones beside them. */
+  padding-bottom: var(--space-xs);
+  border-top: 1px solid var(--text-secondary);
+  color: var(--text-secondary);
+  font-family: var(--font-latin);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* In Mined's pane the pane's width decides. */
+.saved-line-study .interlinear {
+  --sentence-size: clamp(var(--text-xl), 5cqi, var(--text-sentence));
+}
+
+/* A word and its punctuation wrap as one: 、。」 never start a line, 「 never ends one. */
+.token-unit {
+  display: inline-flex;
+  align-items: flex-end;
 }
 
 /* One column per word: its furigana and text, a line in its known-word colour, and a few words of English. */
@@ -71,8 +132,7 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-sm) var(--space-sm);
+  padding: 0 var(--space-xs) var(--space-xs);
   border: none;
   border-radius: var(--radius-md);
   background: transparent;
@@ -81,6 +141,11 @@
 
 .token:hover {
   background: var(--surface);
+}
+
+/* The chosen word's phrase, lighter than the word itself. */
+.token.in-phrase {
+  background: color-mix(in srgb, var(--indigo-soft) 55%, transparent);
 }
 
 .token.chosen {
@@ -92,7 +157,7 @@
   padding-bottom: var(--space-xs);
   border-bottom: 3px solid transparent;
   font-size: var(--sentence-size);
-  line-height: 1.5;
+  line-height: 1.3;
 }
 
 .token.known-new .token-text {
@@ -126,6 +191,8 @@
 }
 
 .token.punctuation {
+  padding-right: 0;
+  padding-left: 0;
   cursor: default;
 }
 
@@ -137,8 +204,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-xs);
-  margin: 0;
+  gap: var(--space-xs) var(--space-md);
 }
 
 .key-new {
@@ -153,23 +219,17 @@
   border-bottom: 3px solid var(--word-known);
 }
 
-.sentence-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
 .phrases {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
 }
 
 .phrase {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-md);
+  padding: var(--space-xs) var(--space-ms) var(--space-xs) var(--space-sm);
+  line-height: 1.3;
   border: none;
   border-left: 3px solid var(--border);
   background: transparent;
@@ -177,8 +237,18 @@
   cursor: pointer;
 }
 
-.phrase:hover {
-  background: var(--background);
+button.phrase:hover {
+  background: var(--surface);
+}
+
+span.phrase {
+  cursor: default;
+}
+
+/* The phrase of the chosen word. */
+.phrase.on,
+button.phrase.on:hover {
+  background: var(--indigo-soft);
 }
 
 .phrase.role-core {
@@ -211,6 +281,15 @@
 .phrase-attaches {
   font-size: var(--text-sm);
   color: var(--text-secondary);
+}
+
+.piece-pane .pane-set-phrase {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--border);
 }
 
 .piece-pane .pane-headword {
@@ -262,43 +341,101 @@
   background: var(--indigo-soft);
 }
 
-.sentence-grammar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+/* The grammar a sentence uses: a row each, the pattern's page a click away. */
+.line-patterns {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.grammar-links {
+.line-pattern {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-}
-
-.grammar-link {
-  display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  padding: var(--space-xs) var(--space-md);
-  border: 1px solid color-mix(in srgb, var(--amber) 50%, var(--border));
-  border-radius: var(--radius-md);
-  background: var(--amber-soft);
-  color: inherit;
-  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.line-pattern details {
+  flex: 1;
+  min-width: 0;
+}
+
+/* One line a pattern; opened, it shows the formation and points under it. */
+.line-pattern summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-md);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  list-style: none;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.grammar-link:hover {
-  border-color: var(--amber);
+.line-pattern summary::-webkit-details-marker {
+  display: none;
 }
 
-.grammar-link [lang='ja'] {
+.line-pattern summary:hover,
+.line-pattern-open:hover {
+  background: var(--surface);
+}
+
+.line-pattern-chevron {
+  color: var(--text-secondary);
+  rotate: -90deg;
+}
+
+.line-pattern details[open] .line-pattern-chevron {
+  rotate: none;
+}
+
+.line-pattern-open {
+  padding: var(--space-xs) var(--space-md);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.line-pattern-title {
   font-weight: 600;
 }
 
-.grammar-link .muted {
+.line-pattern-meaning {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+}
+
+.line-pattern details[open] .line-pattern-meaning {
+  white-space: normal;
+}
+
+.line-pattern-body {
+  padding: 0 var(--space-sm) var(--space-xs);
   font-size: var(--text-sm);
 }
 
+.line-pattern-body p {
+  margin: var(--space-xs) 0;
+}
+
+.line-pattern-formation {
+  color: var(--text-secondary);
+}
+
+.line-pattern-points {
+  margin: var(--space-xs) 0;
+  padding-left: var(--space-md);
+}
+
+.notes {
+  margin: 0;
+  padding-left: var(--space-md);
+}
 
 /* Structure without boxes: the parts under the sentence are told apart by a hairline and a heading. */
 .breakdown .breakdown-reading .card {

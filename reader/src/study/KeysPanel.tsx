@@ -13,7 +13,7 @@ export const useKeysPanel = create<{ shown: boolean; toggle: () => void; close: 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
-/** Every key of Study and of the overlay on a video, in one panel: ? anywhere, or Keys at the foot of the rail. */
+/** Every key of Study and of the overlay on a video, on one small card: ? anywhere, or Keys at the foot of the rail. */
 export function KeysPanel() {
   const { shown, toggle, close } = useKeysPanel();
 
@@ -38,9 +38,6 @@ export function KeysPanel() {
       <div className="keys-panel card" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
         <header className="keys-head">
           <h2>Keys</h2>
-          <span className="muted">
-            Keys don’t act while you type. Actions: <kbd>Ctrl</kbd> <kbd>K</kbd>.
-          </span>
           <button className="link" onClick={close}>
             Close <kbd>Esc</kbd>
           </button>

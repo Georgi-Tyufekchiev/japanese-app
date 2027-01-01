@@ -113,12 +113,12 @@ export function ChoiceDrill({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey || isTyping(event.target)) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing || isTyping(event.target)) return;
       const k = event.key.toLowerCase();
       if (k === 'escape') return void (done ? onExit() : setDone(true));
       if (!question) return;
       if (k === 'p') return void speakJapanese(question.speakOnShow ?? question.speakOnAnswer ?? '');
-      if ((k === ' ' || k === 'enter') && answered) {
+      if (k === ' ' && answered) {
         event.preventDefault();
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         return next();

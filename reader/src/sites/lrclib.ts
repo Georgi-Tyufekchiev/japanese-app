@@ -6,6 +6,10 @@ import { foldName, type LrclibLyrics, type SongQuery } from '@/utils/lrclibPick'
  */
 export { DURATION_TOLERANCE_MS, LRCLIB_ORIGIN, lookupLyrics, pickResult, searchUrls, type LrclibLyrics, type SongQuery } from '@/utils/lrclibPick';
 
+/** LRCLIB could not be asked (no network, or it is busy or down): not the same as having no lyrics, never kept. */
+export class LrclibUnreachable extends Error {}
+export const UNREACHABLE_NOTE = 'Couldn’t reach LRCLIB';
+
 /** The message a content script sends the background script, and the answer. */
 export const LRCLIB_MESSAGE = 'onigi-reader:lrclib';
 export interface LrclibRequest extends SongQuery {

@@ -1,3 +1,5 @@
+import { post as postMessage, type Unmarked } from '../shared/messages';
+import { observeResponses } from '../shared/pageSide';
 import { APPLE_KIND_RANK, BRIDGE, lyricsOfResponse, readToPage, songOfItem, type AppleLyricsKind, type AppleSong, type FromPage } from './bridge';
 
 /**
@@ -13,12 +15,11 @@ interface MusicKitInstance {
   play?: () => Promise<unknown> | void;
   pause?: () => Promise<unknown> | void;
   addEventListener?: (name: string, listener: () => void) => void;
+  isAuthorized?: boolean;
   api?: { music?: (path: string, query?: Record<string, string>) => Promise<unknown> };
 }
 
-type Body = FromPage extends infer M ? (M extends FromPage ? Omit<M, 'bridge' | 'from'> : never) : never;
-
-const post = (message: Body) => window.postMessage({ bridge: BRIDGE, from: 'page', ...message }, location.origin);
+const post = (message: Unmarked<FromPage>) => postMessage(BRIDGE, 'page', message);
 
 const instance = (): MusicKitInstance | null => {
   try {
@@ -27,6 +28,8 @@ const instance = (): MusicKitInstance | null => {
     return null;
   }
 };
+
+const signedIn = (mk: MusicKitInstance | null) => (typeof mk?.isAuthorized === 'boolean' ? { signedIn: mk.isAuthorized } : {});
 
 let song: AppleSong | null = null;
 /** The richest lyrics seen per song (the player asks several times; Word beats Line, localizations beat none). */
@@ -40,29 +43,6 @@ function keep(songId: string, lyrics: AppleLyricsKind, ttml: string): void {
   best.set(songId, { lyrics, ttml });
   if (best.size > 5) best.delete(best.keys().next().value!);
   post({ kind: 'lyrics', songId, lyrics, ttml });
-}
-
-function observeLyrics(): void {
-  const fetchBefore = window.fetch;
-  window.fetch = async function (this: unknown, ...args: Parameters<typeof fetch>) {
-    const response = await fetchBefore.apply(this, args);
-    try {
-      const input = args[0];
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (response.ok && /\/(syllable-)?lyrics(\?|$)/.test(url))
-        void response
-          .clone()
-          .json()
-          .then((body: unknown) => {
-            const found = lyricsOfResponse(url, body);
-            if (found) keep(found.songId, found.lyrics, found.ttml);
-          })
-          .catch(() => undefined);
-    } catch {
-      // Never let reading the request get in the page's way.
-    }
-    return response;
-  };
 }
 
 /**
@@ -110,7 +90,7 @@ function announce(): void {
   const changed = next.songId !== song?.songId;
   song = next;
   if (!changed) return;
-  post({ kind: 'song', ...next });
+  post({ kind: 'song', ...next, ...signedIn(mk) });
   const have = best.get(next.songId);
   if (have) return post({ kind: 'lyrics', songId: next.songId, lyrics: have.lyrics, ttml: have.ttml });
   setTimeout(() => {
@@ -142,7 +122,13 @@ function followMusicKit(): void {
 
 export function startPageSide(): void {
   console.info('[Onigi Reader] Apple Music page side started');
-  observeLyrics();
+  observeResponses(
+    (url) => /\/(syllable-)?lyrics(\?|$)/.test(url),
+    (url, text) => {
+      const found = lyricsOfResponse(url, JSON.parse(text) as unknown);
+      if (found) keep(found.songId, found.lyrics, found.ttml);
+    },
+  );
   followMusicKit();
   window.addEventListener('message', (event) => {
     if (event.source !== window) return;
@@ -150,7 +136,7 @@ export function startPageSide(): void {
     if (!message) return;
     const mk = instance();
     if (message.kind === 'hello') {
-      if (song) post({ kind: 'song', ...song });
+      if (song) post({ kind: 'song', ...song, ...signedIn(mk) });
       const have = song && best.get(song.songId);
       if (song && have) post({ kind: 'lyrics', songId: song.songId, lyrics: have.lyrics, ttml: have.ttml });
     }

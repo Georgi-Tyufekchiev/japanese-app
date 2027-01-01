@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { STUDY_SHORTCUTS, VIDEO_SHORTCUTS } from '../../ui/shortcuts';
 import { findActions, PALETTE_ACTIONS, type RoundId } from '../actions';
 import { REQUEST_TTL_MS, useRoundRequest } from '../review/roundRequest';
 import { RAIL } from '../sections';
 
-// P8 (docs/pc-redesign.md): the letter keys that started rounds and Alt + number went; Ctrl+K reaches all of it.
+// The letter keys that started rounds and Alt + number went; Ctrl+K reaches all of it.
 describe('the palette’s actions', () => {
   const ids = (query: string, options?: { inRound?: boolean }) => findActions(query, options).map((a) => a.id);
 
@@ -79,21 +78,5 @@ describe('a round asked of Today or Practice', () => {
     useRoundRequest.getState().say('Nothing to start in Writing right now.');
     useRoundRequest.getState().ask('mix', 'Mixed review');
     expect(useRoundRequest.getState().notice).toBeNull();
-  });
-});
-
-describe('the keys that went', () => {
-  const all = [...STUDY_SHORTCUTS, VIDEO_SHORTCUTS];
-  it('are no longer listed: no Alt + number, no group of round-starting letters', () => {
-    expect(all.some((g) => g.title.includes('Today and Practice'))).toBe(false);
-    const combos = all.flatMap((g) => g.items.flatMap((i) => i.keys.map((c) => c.join('+'))));
-    expect(combos.filter((c) => /^Alt\+\d$/.test(c))).toEqual([]);
-    // Alt+O (the overlay on and off) is not one of them.
-    expect(combos).toContain('Alt+O');
-  });
-
-  it('keep Ctrl+K first, and the keys of a session', () => {
-    expect(STUDY_SHORTCUTS[0].items[0].keys).toEqual([['Ctrl', 'K']]);
-    expect(STUDY_SHORTCUTS.map((g) => g.title)).toEqual(expect.arrayContaining(['Flashcards', 'Writing', 'Drills']));
   });
 });

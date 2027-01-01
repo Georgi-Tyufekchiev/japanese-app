@@ -100,6 +100,12 @@ export type Piece =
       /** The kana may as well be cut another way, inside a common word: shown, never asked (`contestedCuts`). */
       contested?: true;
       sung?: SungReading[];
+      /** What this word does at the end of the sentence, as the card names it (`utils/endings.ts`: な "don't …!"). */
+      ending?: string;
+      /** A て-form that asks (見て！), or that a helper goes on from (して|おります): no "… and" (`utils/endings.ts`). */
+      teUse?: 'asks' | 'helped' | 'needless' | 'may';
+      /** The noun or verb of a set phrase (気になる), with the phrase's meaning (services/db/breakdown.ts). */
+      idiom?: string;
     } & PieceAnalysis)
   | ({ kind: 'grammar'; text: string; start: number; grammar: GrammarEntry; furigana: FuriganaSegment[]; sung?: SungReading[] } & PieceAnalysis)
   | ({
@@ -380,7 +386,7 @@ export function kanaShare(word: Pick<Word, 'usage' | 'kanaUsage'>): number {
 export const isPoliteFormula = (word: Pick<Word, 'word' | 'senses' | 'conjugation'>): boolean =>
   (word.senses[0]?.pos ?? []).some((tag) => tag === 'exp' || tag === 'int') &&
   !/[をがは]/.test(word.word) &&
-  (/(?:ます|ました|ません|ください|下さい|なさい|ですか|でした)$/.test(word.word) || (word.conjugation === null && /^[おご御]\p{Script=Han}+(?:に|さま|様)$/u.test(word.word)));
+  (/(?:ます|ました|ません|ください|下さい|なさい|ですか|でした)$/.test(word.word) || (word.conjugation === null && /^[おご御](?:\p{Script=Han}\p{Script=Hiragana}?)+(?:に|さま|様)$/u.test(word.word)));
 /** 男の人, 女の子, 髪の毛: a common noun the dictionary has as one, and its parts say less than it does. */
 const isNamedWithNo = (word: Pick<Word, 'word' | 'senses' | 'common' | 'vocabJlpt'>): boolean =>
   word.common !== false && word.vocabJlpt != null && /^\p{Script=Han}の\p{Script=Han}$/u.test(word.word) && (word.senses[0]?.pos ?? []).includes('n');
@@ -729,6 +735,13 @@ function asWritten(pieces: Piece[], written: string): Piece[] {
  * exactly the given term; `guessReading` gives a likely reading for a kanji the breakdown could not
  * place in any word (its furigana is then only a guess).
  */
+/** The morphemes with each て + ってば at `at` put right. */
+function insisting(morphemes: readonly Morpheme[], text: string, at: readonly number[]): Morpheme[] {
+  const particle = (surface: string, start: number, kind: string): Morpheme => ({ surface, start, pos: ['助詞', kind], lemma: surface, reading: surface, cType: '', cForm: '', unknown: false });
+  const kept = morphemes.filter((m) => !at.some((i) => m.start >= i && m.start <= i + 3));
+  return [...kept, ...at.flatMap((i) => [particle(text[i], i, '接続助詞'), particle('ってば', i + 1, '終助詞')])].sort((a, b) => a.start - b.start);
+}
+
 export function breakDownSentence(
   input: string,
   lookup: (term: string) => readonly Word[],
@@ -740,6 +753,9 @@ export function breakDownSentence(
 ): Piece[] {
   const written = input.normalize('NFC');
   const { text, waves } = withLongMarks(written);
+  // やめてってば: the analysis reads てく's てっ there; said again as the て and ってば it is.
+  const misread = [...text.matchAll(/[てで]ってば/g)].map((m) => m.index);
+  if (hybrid && misread.length > 0) hybrid = { ...hybrid, morphemes: insisting(hybrid.morphemes, text, misread) };
   const pieces = breakDownLine(text, waves, lookup, guessReading, pairScore, hybrid, names, cache);
   // Speech written in katakana, read in hiragana where that reads it (with the analysis of that text, when there is one).
   const spoken = spokenInKatakana(text, pieces);
@@ -870,6 +886,19 @@ function breakDownLine(
         }
       }
     }
+    // すみませんでした is the apology said in the past, never 済む's "did not end" (宿題がすみませんでした has its が).
+    // Nor is it す + 見る.
+    if ((/^すみません/.test(text) && !/[がはも]/.test(chars[start - 1] ?? '')) || (/^みませんでした/.test(text) && chars[start - 1] === 'す')) {
+      for (let k = matches.length - 1; k >= 0; k -= 1) if (matches[k].match.steps.length > 0) matches.splice(k, 1);
+    }
+    // 触るなって: a verb as the dictionary has it takes な and って, never なる straight after (そうなって, 上手くなって do).
+    if (text === 'なって' && chars[start - 1] === 'る') matches.length = 0;
+    // 早くしてってば: して + ってば, not 照る's てって.
+    if (text.endsWith('てって') && chars[end] === 'ば') matches.length = 0;
+    // どうかな is どう + かな ("I wonder how"), never どうか "please".
+    if (text === 'どうか' && chars[end] === 'な') matches.length = 0;
+    // 春になると思う: に + なる + と, not the expression になると before a verb of thinking.
+    if (text === 'になると' && /^(?:思|言|考|聞)/.test(chars.slice(end).join(''))) matches.length = 0;
     const grammar = length <= GRAMMAR_MAX_LENGTH ? GRAMMAR_BY_TEXT.get(text) : undefined;
     spans.push({ start, end, text, matches, grammar });
   }
@@ -1269,6 +1298,13 @@ function breakDownLine(
   for (let at = 1; at + 1 < chars.length; at += 1) {
     if (chars[at] !== 'っ' || chars[at + 1] !== 'と' || chars[at - 1] !== 'う') continue;
     add({ start: at, end: at + 2, score: 4 * GRAMMAR_WEIGHT * 1.01, piece: { kind: 'grammar', text: 'っと', start: offsets[at], grammar: VOLITIONAL_TTO, furigana: [{ text: 'っと' }] } });
+  }
+
+  // 早くしてってば: after a て-form, ってば closing the line is the insisting one, not し + て + ってば cut anywhere else.
+  const insisting = GRAMMAR_BY_TEXT.get('ってば');
+  for (let at = 2; insisting && at + 3 <= chars.length; at += 1) {
+    if (chars.slice(at, at + 3).join('') !== 'ってば' || !/[てで]/.test(chars[at - 1]) || !/^[。！!、…ー〜～]*$/.test(chars.slice(at + 3).join(''))) continue;
+    add({ start: at, end: at + 3, score: 25 * GRAMMAR_WEIGHT, piece: { kind: 'grammar', text: 'ってば', start: offsets[at], grammar: insisting, furigana: [{ text: 'ってば' }] } });
   }
 
   // Spoken endings (docs/breakdown.md 7.6.7), each scored as a one-character table piece just ahead of the table's own, so a

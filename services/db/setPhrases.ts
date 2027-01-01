@@ -209,8 +209,13 @@ export async function withWholeWords(lines: readonly (readonly Piece[])[]): Prom
   });
 }
 
-/** The set phrases of several lines, with one query for all of them. */
-export async function withSetPhrases(lines: readonly (readonly Piece[])[]): Promise<PhrasedLine[]> {
+const negated = (word: Word): number => (word.word.endsWith('しない') ? 1 : 0);
+
+/**
+ * The set phrases of several lines, with one query for all of them; none at all when the caller hands over `fetched`, the
+ * rows it has read for these lines (with the other spelling each was found by, or null).
+ */
+export async function withSetPhrases(lines: readonly (readonly Piece[])[], fetched?: readonly (WordRow & { form: string | null })[]): Promise<PhrasedLine[]> {
   const found = lines.map((pieces) =>
     starts(pieces).map((first) => {
       const text = pieces.slice(first, first + PIECES).map((p) => p.text).join('');
@@ -221,7 +226,8 @@ export async function withSetPhrases(lines: readonly (readonly Piece[])[]): Prom
   const byTerm = new Map<string, Word[]>();
   if (terms.length > 0) {
     const list = JSON.stringify(terms);
-    const rows = await getDatabase().getAllAsync<WordRow & { form: string }>(
+    const wanted = new Set(terms);
+    const rows = fetched?.flatMap((row) => (wanted.has(row.form ?? row.word) ? [{ ...row, form: row.form ?? row.word }] : [])) ?? await getDatabase().getAllAsync<WordRow & { form: string }>(
       `SELECT *, word AS form FROM words WHERE word IN (SELECT value FROM json_each(?))
        UNION ALL
        SELECT w.*, f.form AS form FROM word_forms f JOIN words w ON w.id = f.word_id
@@ -244,7 +250,8 @@ export async function withSetPhrases(lines: readonly (readonly Piece[])[]): Prom
       if (first < free) continue;
       const hits = readings
         .flatMap((r) => (byTerm.get(r.term) ?? []).filter((word) => matchesConjugation(r.type, word.conjugation)).map((word) => ({ first, word, steps: r.steps })))
-        .sort((a, b) => a.steps.length - b.steps.length || b.word.usage - a.word.usage);
+        // 気にしない has an entry of its own ("not caring"); as the verb's negative it says more
+        .sort((a, b) => negated(a.word) - negated(b.word) || a.steps.length - b.steps.length || b.word.usage - a.word.usage);
       const last = first + PIECES - 1;
       // 壁に絵をかけた is no 絵を描く: a phrase of another verb than the line's rule took is not this one
       const ruled = ruledWord(line, last);

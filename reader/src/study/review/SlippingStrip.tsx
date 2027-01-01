@@ -54,13 +54,10 @@ export function SlippingStrip({ lapses, details }: { lapses: number; details: Ca
         aria-label="My note"
         placeholder={details.kind === 'kanji' ? 'A mnemonic or a story for this kanji…' : 'A mnemonic, a nuance, where you met it…'}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && e.ctrlKey && text !== savedText) save();
-        }}
       />
       {text !== savedText && (
         <button className="button outline" onClick={save}>
-          Save note <kbd>Ctrl+Enter</kbd>
+          Save note
         </button>
       )}
       {mixedUp.length > 0 && (

@@ -1,15 +1,22 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 import { getPattern, patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
-import { sentenceCards, type PhraseRole } from '@/utils/sentenceCard';
+import { isAiTranslation } from '@/utils/savedLines';
+import type { Piece } from '@/utils/sentence';
+import { sentenceCards, type PhraseRole, type SentenceCard } from '@/utils/sentenceCard';
 
+import { contextAt } from '../ai/context';
+import { LineTranslation } from '../ai/LineTranslation';
 import { patternName } from '../overlay/GrammarCard';
-import { gloss } from '../ui/gloss';
+import { glossIn } from '../ui/lineGloss';
 import { RubyText } from '../ui/RubyText';
 import { navigate } from './nav';
+import type { KnownEnglish } from './sentenceEnglish';
+import { groupUnits, lineUnits, notesBeyond, ownBreakdown, phraseRanges, sentenceParts, type SentencePart, type Unit } from './sentenceLayout';
 
+/** The sentence card's roles that carry the sentence get a colour; the rest stay quiet (as on the phone). */
 function roleClass(role: PhraseRole): string {
   if (role === 'predicate') return 'role-core';
   if (role === 'topic' || role === 'subject' || role === 'object') return 'role-main';
@@ -17,49 +24,199 @@ function roleClass(role: PhraseRole): string {
   return '';
 }
 
-function PatternBlock({ pattern, label }: { pattern: GrammarPattern; label?: string }) {
+/** English held for a sentence, the AI's marked ✦. */
+export function English({ english }: { english: KnownEnglish }) {
+  const ai = isAiTranslation(english.translationBy);
   return (
-    <div className={`line-pattern${label ? ' line-pattern-main' : ''}`}>
-      <div className="line-pattern-head">
-        {label && <span className="pattern-chip-tag">{label}</span>}
-        <span className="line-pattern-title" lang="ja">
-          {patternName(pattern)}
-        </span>
-        <span className="pattern-chip-tag" style={{ color: `var(--jlpt-${pattern.level})` }}>
-          N{pattern.level}
-        </span>
-        {pattern.mnn !== null && <span className="pattern-chip-tag">MNN {pattern.mnn}</span>}
-        <button className="link line-pattern-open" onClick={() => navigate({ section: 'grammar', patternId: pattern.id })}>
-          Grammar page →
+    <p className="sentence-english-known" title={ai ? '✦ AI translation; may be wrong' : undefined}>
+      {ai && <span className="ai-mark">✦ </span>}
+      {english.translation}
+    </p>
+  );
+}
+
+/** A pattern the sentence uses, on one line: the row opens its formation and points, → its page in Grammar. */
+function PatternRow({ pattern, label }: { pattern: GrammarPattern; label?: string }) {
+  return (
+    <li className={`line-pattern${label ? ' line-pattern-main' : ''}`}>
+      <details open={label !== undefined}>
+        <summary>
+          <span className="line-pattern-chevron" aria-hidden="true">
+            ▾
+          </span>
+          {label && <span className="pattern-chip-tag">{label}</span>}
+          <span className="line-pattern-title" lang="ja">
+            {patternName(pattern)}
+          </span>
+          <span className="line-pattern-meaning">
+            <RubyText text={pattern.meaning} />
+          </span>
+          <span className="pattern-chip-tag" style={{ color: `var(--jlpt-${pattern.level})` }}>
+            N{pattern.level}
+          </span>
+          {pattern.mnn !== null && <span className="pattern-chip-tag">MNN {pattern.mnn}</span>}
+        </summary>
+        <div className="line-pattern-body">
+          <p className="line-pattern-formation" lang="ja">
+            <RubyText text={pattern.formation} />
+          </p>
+          <ul className="line-pattern-points">
+            {pattern.points.map((point) => (
+              <li key={point}>
+                <RubyText text={point} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </details>
+      <button
+        className="line-pattern-open"
+        title="Open in Grammar"
+        aria-label={`Open ${patternName(pattern)} in Grammar`}
+        onClick={() => navigate({ section: 'grammar', patternId: pattern.id })}
+      >
+        →
+      </button>
+    </li>
+  );
+}
+
+interface SentenceProps {
+  breakdown: SentenceBreakdown;
+  knowledge: ReadonlyMap<number, WordKnowledge>;
+  onOpenWord: (id: number) => void;
+  /** The piece shown in the word's details: with `onChoose`, a click chooses it here instead of opening it in Words. */
+  chosenPiece?: number | null;
+  onChoose?: (index: number) => void;
+}
+
+/** One word, its furigana and few words of English, with the punctuation that must not wrap away from it. */
+function TokenUnit({ unit, marked, joined = false, breakdown, knowledge, onOpenWord, chosenPiece, onChoose }: SentenceProps & { unit: Unit; marked: boolean; joined?: boolean }) {
+  const punctuation = (text: string) =>
+    text && (
+      <span className="token punctuation">
+        <span className="token-text">{text}</span>
+        {!joined && (
+          <span className="token-gloss" aria-hidden="true">
+            {'\u00a0'}
+          </span>
+        )}
+      </span>
+    );
+  const index = unit.index;
+  const piece = index === null ? null : breakdown.pieces[index];
+  const chosen = onChoose !== undefined && index === chosenPiece;
+  return (
+    <span className="token-unit">
+      {punctuation(unit.before)}
+      {piece && piece.kind !== 'punctuation' && index !== null && (
+        <button
+          className={`token token-${piece.kind}${piece.kind === 'word' ? ` known-${knowledge.get(piece.match.word.id) ?? 'new'}` : ''}${marked ? ' in-phrase' : ''}${chosen ? ' chosen' : ''}`}
+          data-piece={index}
+          disabled={onChoose ? false : piece.kind !== 'word'}
+          aria-pressed={onChoose ? chosen : undefined}
+          title={onChoose ? undefined : piece.kind === 'word' ? 'Open the word' : undefined}
+          onClick={() => (onChoose ? onChoose(index) : piece.kind === 'word' && onOpenWord(piece.match.word.id))}
+        >
+          <RubyText segments={piece.furigana} className="token-text" />
+          {/* In a set phrase one English stands under the whole of it. */}
+          {!joined && (
+            <span className="token-gloss" lang="en" title={glossIn(breakdown, index)}>
+              {glossIn(breakdown, index)}
+            </span>
+          )}
         </button>
-      </div>
-      <p>
-        <RubyText text={pattern.meaning} />
-      </p>
-      <p className="line-pattern-formation" lang="ja">
-        <RubyText text={pattern.formation} />
-      </p>
-      <ul className="line-pattern-points">
-        {pattern.points.map((point) => (
-          <li key={point}>
-            <RubyText text={point} />
-          </li>
-        ))}
-      </ul>
+      )}
+      {punctuation(unit.after)}
+    </span>
+  );
+}
+
+function Phrases({
+  card,
+  ranges,
+  pieces,
+  chosenPiece,
+  onChoose,
+}: {
+  card: SentenceCard;
+  ranges: number[][];
+  pieces: readonly Piece[];
+  chosenPiece: number | null;
+  onChoose?: (index: number) => void;
+}) {
+  return (
+    <div className="phrases">
+      {card.phrases.map((phrase, n) => {
+        const inside = (
+          <>
+            <span className="phrase-label">{phrase.label}</span>
+            <span className="phrase-text" lang="ja">
+              {phrase.text}
+            </span>
+            {phrase.english && <span className="phrase-english">{phrase.english}</span>}
+            {phrase.dependsOn != null && (
+              <span className="phrase-attaches" lang="ja" title="The phrase this one belongs to">
+                → {card.phrases[phrase.dependsOn]?.head?.text ?? card.phrases[phrase.dependsOn]?.text}
+              </span>
+            )}
+          </>
+        );
+        const on = chosenPiece !== null && ranges[n].includes(chosenPiece);
+        const className = `phrase ${roleClass(phrase.role)}${on ? ' on' : ''}`;
+        // The head word where there is one, else the phrase's first piece.
+        const head = ranges[n].find((i) => pieces[i] === phrase.head) ?? ranges[n][0];
+        return onChoose ? (
+          <button key={n} className={className} aria-pressed={on} onClick={() => onChoose(head)}>
+            {inside}
+          </button>
+        ) : (
+          <span key={n} className={className}>
+            {inside}
+          </span>
+        );
+      })}
     </div>
   );
 }
 
+const isTyping = (target: EventTarget | null) => Boolean((target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]'));
+
+/** ← → move between the words; a focused word's focus goes with the choice. */
+function useWordKeys(root: RefObject<HTMLDivElement | null>, breakdown: SentenceBreakdown, chosenPiece: number | null, onChoose?: (index: number) => void) {
+  useEffect(() => {
+    if (!onChoose) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing || isTyping(event.target)) return;
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      const content = breakdown.pieces.flatMap((p, i) => (p.kind === 'punctuation' ? [] : [i]));
+      const at = chosenPiece === null ? -1 : content.indexOf(chosenPiece);
+      const next = content[Math.min(content.length - 1, Math.max(0, at + (event.key === 'ArrowRight' ? 1 : -1)))];
+      if (next === undefined) return;
+      event.preventDefault();
+      if (next !== chosenPiece) onChoose(next);
+      const token = root.current?.querySelector<HTMLElement>(`[data-piece="${next}"]`);
+      if (document.activeElement?.hasAttribute('data-piece')) token?.focus();
+      token?.scrollIntoView({ block: 'nearest' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [root, breakdown, chosenPiece, onChoose]);
+}
+
 /**
- * A broken-down sentence studied: its words with furigana and a few words of English (a click opens the word), the
- * English, how it is built, and the grammar it uses as refreshers, each one click from Study's Grammar page. Used by
- * the saved lines (Words → Saved lines) and by Narabekae's reveal. `pattern` is a grammar pattern id to show first
- * and by name (Narabekae's: found by id, since the reader's breakdown may not find what the pool's did).
+ * A broken-down text studied, the same on Breakdown, a mined line and Narabekae's reveal. Sentence by sentence, in
+ * reading order: the words with furigana and a few words of English, the English, how it is built, the grammar it uses
+ * (each one click from Study's Grammar page), the notes. `pattern` is a grammar pattern id to show first and by name
+ * (Narabekae's: found by id, since the reader's breakdown may not find what the pool's did).
  */
 export function SentenceStudy({
   breakdown,
   knowledge,
   english,
+  known,
+  translate = false,
+  inContext = false,
   afterEnglish,
   song = false,
   pattern = null,
@@ -68,105 +225,119 @@ export function SentenceStudy({
   chosenPiece = null,
   onChoose,
   detail,
-}: {
-  breakdown: SentenceBreakdown;
-  knowledge: ReadonlyMap<number, WordKnowledge>;
+}: SentenceProps & {
+  /** English for the whole text: shown once. Without it each sentence has its own, from `known` or `translate`. */
   english?: ReactNode;
-  /** Shown between the English and "How it is built" (the saved line's source row). */
+  known?: ReadonlyMap<string, KnownEnglish>;
+  /** Offer the AI's Translate button (✦, on a click only) for a sentence with no English. */
+  translate?: boolean;
+  /** Give the AI the sentences around the one it translates. */
+  inContext?: boolean;
+  /** Shown once, after the first English (the source row, the keys). */
   afterEnglish?: ReactNode;
   song?: boolean;
   pattern?: string | null;
   patternLabel?: string;
-  onOpenWord: (id: number) => void;
-  /**
-   * The piece shown in `detail` (Mined's pane): with `onChoose`, a click on a piece (a word or grammar) chooses it here
-   * instead of opening the word in Words, as in Breakdown.
-   */
-  chosenPiece?: number | null;
-  onChoose?: (index: number) => void;
-  /** The chosen piece's details, under the line. */
+  /** The chosen piece's details, under its sentence. */
   detail?: ReactNode;
 }) {
-  const cards = useMemo(() => sentenceCards(breakdown.pieces, { song, phrases: breakdown.phrases }), [breakdown, song]);
+  const root = useRef<HTMLDivElement>(null);
+  useWordKeys(root, breakdown, chosenPiece, onChoose);
   const chosen = pattern ? getPattern(pattern) : undefined;
-  // The least basic first (N3 before N5, later lessons before early ones), so を and です come last.
-  const patterns = useMemo(
-    () =>
-      patternsInLine(breakdown.pieces)
-        .filter((p) => p.id !== chosen?.id)
-        .sort((a, b) => a.level - b.level || (b.mnn ?? 99) - (a.mnn ?? 99)),
-    [breakdown, chosen],
+  const sentences = useMemo(() => {
+    const cards = sentenceCards(breakdown.pieces, { song, phrases: breakdown.phrases });
+    return sentenceParts(breakdown.pieces).map((part: SentencePart, n) => {
+      const card = cards[n];
+      const pieces = breakdown.pieces.slice(part.start, part.end);
+      // The least basic first (N3 before N5, later lessons before early ones), so を and です come last.
+      const patterns = patternsInLine(pieces).sort((a, b) => a.level - b.level || (b.mnn ?? 99) - (a.mnn ?? 99));
+      // The AI is asked about this sentence alone, and the answer is kept under its text.
+      const own = ownBreakdown(breakdown, part);
+      return { part, card, text: own.text, patterns, own, ranges: phraseRanges(breakdown.pieces, part, card.phrases), units: lineUnits(breakdown.pieces, part.from, part.to) };
+    });
+  }, [breakdown, song]);
+  const several = sentences.length > 1;
+  const texts = sentences.map((s) => s.text);
+  const whole = english !== undefined;
+  const above = whole && (
+    <>
+      {english}
+      {afterEnglish}
+    </>
   );
 
   return (
-    <>
-      {cards[0] && <p className="sentence-type">{cards.map((c) => c.type.label).join(' · ')}</p>}
-      <p className="interlinear" lang="ja">
-        {breakdown.pieces.map((piece, index) =>
-          piece.kind === 'punctuation' ? (
-            <span key={index} className="token punctuation">
-              <span className="token-text">{piece.text}</span>
-            </span>
-          ) : (
-            <button
-              key={index}
-              className={`token token-${piece.kind}${piece.kind === 'word' ? ` known-${knowledge.get(piece.match.word.id) ?? 'new'}` : ''}${onChoose && index === chosenPiece ? ' chosen' : ''}`}
-              disabled={onChoose ? false : piece.kind !== 'word'}
-              aria-pressed={onChoose ? index === chosenPiece : undefined}
-              title={onChoose ? undefined : piece.kind === 'word' ? 'Open the word' : undefined}
-              onClick={() => (onChoose ? onChoose(index) : piece.kind === 'word' && onOpenWord(piece.match.word.id))}
-            >
-              <RubyText segments={piece.furigana} className="token-text" />
-              <span className="token-gloss" lang="en">
-                {gloss(piece)}
-              </span>
-            </button>
-          ),
-        )}
-      </p>
-      {detail}
-      {english}
-      {afterEnglish}
+    <div className="sentence-study" ref={root}>
+      {several && above}
+      {sentences.map(({ part, card, text, patterns, own, ranges, units }, n) => {
+        const shown = patterns.filter((p) => p.id !== chosen?.id);
+        const notes = notesBeyond(card.notes, patterns.map((p) => p.meaning));
+        const marked = ranges.find((r) => chosenPiece !== null && r.includes(chosenPiece)) ?? [];
+        const here = chosenPiece !== null && chosenPiece >= part.from && chosenPiece < part.to;
+        const token = (unit: Unit, u: number, joined: boolean) => (
+          <TokenUnit
+            key={u}
+            unit={unit}
+            joined={joined}
+            marked={unit.index !== null && marked.includes(unit.index)}
+            breakdown={breakdown}
+            knowledge={knowledge}
+            onOpenWord={onOpenWord}
+            chosenPiece={chosenPiece}
+            onChoose={onChoose}
+          />
+        );
+        const held = known?.get(text);
+        return (
+          <section key={part.start} className="sentence" aria-label={several ? `Sentence ${n + 1}` : undefined}>
+            <p className="sentence-type">{card.type.label}</p>
+            <p className="interlinear" lang="ja">
+              {groupUnits(units, breakdown.setPhrases).map((group, g) =>
+                group.phrase ? (
+                  <span key={g} className="set-phrase">
+                    <span className="set-phrase-words">{group.units.map((unit, u) => token(unit, u, true))}</span>
+                    <span className="set-phrase-english" lang="en">
+                      {group.phrase.meaning}
+                    </span>
+                  </span>
+                ) : (
+                  token(group.units[0], g, false)
+                ),
+              )}
+            </p>
+            {here && detail}
+            {!several && above}
+            {!whole && (held ? <English english={held} /> : translate && <LineTranslation line={own} context={inContext && several ? contextAt(texts, n, null) : null} />)}
+            {!whole && n === 0 && afterEnglish}
 
-      {cards.map((card, n) => (
-        <section key={n}>
-          <h2 className="section-title">How it&apos;s built</h2>
-          <div className="phrases">
-            {card.phrases.map((phrase) => (
-              <span key={`${phrase.first}:${phrase.text}`} className={`phrase ${roleClass(phrase.role)}`}>
-                <span className="phrase-label">{phrase.label}</span>
-                <span className="phrase-text" lang="ja">
-                  {phrase.text}
-                </span>
-                {phrase.english && <span className="phrase-english">{phrase.english}</span>}
-              </span>
-            ))}
-          </div>
-          {card.notes.length > 0 && (
-            <ul className="notes">
-              {card.notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
+            <h2 className="section-title">How it&apos;s built</h2>
+            <Phrases card={card} ranges={ranges} pieces={breakdown.pieces} chosenPiece={chosenPiece} onChoose={onChoose} />
 
-      <section>
-        <h2 className="section-title">Grammar in this line</h2>
-        {chosen && <PatternBlock pattern={chosen} label={patternLabel} />}
-        {!chosen && patterns.length === 0 ? (
-          <p className="muted">No pattern from the grammar list.</p>
-        ) : (
-          patterns.length > 0 && (
-            <div className="line-patterns">
-              {patterns.map((p) => (
-                <PatternBlock key={p.id} pattern={p} />
-              ))}
-            </div>
-          )
-        )}
-      </section>
-    </>
+            {((chosen && n === 0) || shown.length > 0) && (
+              <>
+                <h2 className="section-title">Grammar</h2>
+                <ul className="line-patterns">
+                  {chosen && n === 0 && <PatternRow pattern={chosen} label={patternLabel} />}
+                  {shown.map((p) => (
+                    <PatternRow key={p.id} pattern={p} />
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {notes.length > 0 && (
+              <>
+                <h2 className="section-title">Notes</h2>
+                <ul className="notes">
+                  {notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        );
+      })}
+    </div>
   );
 }

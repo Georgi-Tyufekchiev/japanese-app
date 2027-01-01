@@ -17,17 +17,13 @@
 
 .onigi-panel {
   pointer-events: auto;
-  --panel-bg: var(--drawer-surface);
-  --panel-text: var(--text);
-  --panel-muted: var(--text-secondary);
-  --panel-border: var(--border);
-  --panel-hover: var(--surface-hover);
-  --panel-current: var(--indigo-soft);
-  --new: var(--indigo-text);
-  --learning: var(--amber);
-  --sage: var(--sage-text);
   /* The panel itself is see-through; --panel-bg stays solid for what sits on it (a word's card, a phrase's box). */
   border: none;
   border-radius: 0;
   background: linear-gradient(to left, var(--shade) 60%, var(--shade-clear));
+}
+
+/* Solid for what sits on the see-through panel. */
+.onigi-dark .onigi-panel {
+  --panel-bg: var(--drawer-surface);
 }

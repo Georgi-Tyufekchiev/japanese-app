@@ -36,7 +36,7 @@ describeIfBuilt('sentence card', () => {
     ['駅に着いたら、電話してください。', '駅に[case] 着いたら[condition] 電話してください[predicate] | A request · polite'],
     [
       'あの時嘘をついてごめんなさい。',
-      'あの[describes] 時[adverb] 嘘を[object] ついて[connector] ごめんなさい[predicate] | An apology · polite',
+      'あの[describes] 時[adverb] 嘘をついて[connector] ごめんなさい[predicate] | An apology · polite',
     ],
     ['昨日、友達と映画を見に行きました。', '昨日[adverb] 友達と[case] 映画を[object] 見に[connector] 行きました[predicate] | A statement · polite'],
     ['日本に来てから、もう三年になります。', '日本に[case] 来てから[connector] もう[adverb] 三年に[case] なります[predicate] | A statement · polite'],
@@ -188,7 +188,7 @@ describeIfBuilt('sentence card', () => {
     ['何言ってんのかさっぱりわかんない。', '言ってんのか', 'a question inside the sentence (whether / what …)'],
     ['やるしかねえだろ。', 'やるしか', 'nothing but … (with a negative: no choice but to …)'],
     ['昔のことを回想するのが好きだ。', '回想するのが', 'subject: the act of …'],
-    ['俺をなめるな。', 'なめる', 'verb'],
+    ['俺をなめるな。', 'なめる', 'main verb'],
   ])('labels %s: %s', async (text, phrase, label) => {
     expect(await labelOf(text, phrase)).toBe(label);
   });
@@ -197,7 +197,7 @@ describeIfBuilt('sentence card', () => {
     ['こんなとこで何してんの', 'A question · casual'],
     ['何に使うの', 'A question · plain'],
     ['僕らは何を探してたんだろう', 'Wondering · casual'],
-    ['近頃はいかがお過ごしでしょうか', 'A question · plain'],
+    ['近頃はいかがお過ごしでしょうか', 'A question · polite'],
     ['火星には生き物がいるのだろうか', 'Wondering · plain'],
     ['狂ったのかい', 'A question · plain'],
     // Not questions: a question word with も / にも, 何十 "many", ではないだろうか "surely".
@@ -276,5 +276,261 @@ describeIfBuilt('sentence card', () => {
   ])('points: %s', async (text, expected) => {
     const [card] = await cardsOf(text);
     expect(card.points.map((p) => p.text)).toEqual(expected);
+  });
+});
+
+describeIfBuilt('how a sentence ends', () => {
+  const breakdown = require('../breakdown');
+  const { sentenceCards } = require('../../../utils/sentenceCard');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  const typeOf = async (text) => sentenceCards((await breakdown.breakDownText(text)).pieces)[0].type.label;
+
+  it.each([
+    ['ふざけるな。', 'Telling someone not to · plain'],
+    ['心配するな。', 'Telling someone not to · plain'],
+    ['お前が言うな！', 'Telling someone not to · rough'],
+    ['行くなあ。', 'A statement · plain'],
+    ['気がするな。', 'A statement · plain'],
+    ['かわいいな。', 'A statement · plain'],
+    ['よく食べたな。', 'A statement · plain'],
+    ['ちょっと待って。', 'A request · casual'],
+    ['貸してね。', 'A request · casual'],
+    ['気にしないでね。', 'A request · casual'],
+    ['雨が降ってて', 'A statement · casual'],
+    ['昨日映画を見て…', 'A statement · plain'],
+    ['傘を持たないで出かけた。', 'A statement · plain'],
+    ['見せてくれ。', 'A command · casual'],
+    ['ご遠慮ください。', 'A request · polite'],
+    ['手伝ってもらえる？', 'A request · plain'],
+    ['彼が手伝ってくれる？', 'A question · plain'],
+    ['教えていただけませんか。', 'A request · polite'],
+    ['少々お待ちいただけますでしょうか。', 'A request · polite'],
+    ['よろしくお願いします。', 'A request · polite'],
+    ['お願いがあります。', 'A statement · polite'],
+    ['すみませんでした。', 'An apology · polite'],
+    ['申し訳ございませんでした。', 'An apology · polite'],
+    ['失礼します。', 'A statement · polite'],
+    ['ごちそうさまでした。', 'A statement · polite'],
+    ['やめとこうかな。', 'Wondering · casual'],
+    ['負けるもんか。', 'A strong “no” · plain'],
+    ['これは誰のものか。', 'A question · plain'],
+    ['よろしいでしょうか。', 'A question · polite'],
+  ])('%s', async (text, expected) => {
+    expect(await typeOf(text)).toBe(expected);
+  });
+});
+
+describeIfBuilt('how phrases join', () => {
+  const breakdown = require('../breakdown');
+  const { sentenceCards } = require('../../../utils/sentenceCard');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  const cardOf = async (text) => sentenceCards((await breakdown.breakDownText(text)).pieces)[0];
+
+  it.each([
+    ['雨だと思う。', '雨だと', 'quote: what is said or thought'],
+    ['大丈夫と言ってた。', '大丈夫と', 'quote: what is said or thought'],
+    ['ボタンを押すと水が出る。', '押すと', 'when / if … (or a quote)'],
+    ['仕事が終わり次第連絡します。', '終わり次第', 'as soon as …'],
+    ['父は医者で、母は先生です。', '医者で', 'predicate (… is, and)'],
+    ['図書館で勉強する。', '図書館で', 'at / by / with'],
+    ['犬に噛まれた。', '犬に', 'by (who did it, passive)'],
+    ['テーブルに置かれた本。', 'テーブルに', 'to / at / in'],
+    ['申し訳ございませんが、お待ちください。', 'ございませんが', 'but …'],
+    ['担当者は席を外しております。', '外しております', 'main verb'],
+    ['推しが可愛すぎる。', '推しが', 'subject'],
+  ])('%s: %s is %s', async (text, phrase, label) => {
+    expect((await cardOf(text)).phrases.find((p) => p.text === phrase)?.label).toBe(label);
+  });
+
+  it.each([
+    ['高評価とチャンネル登録お願いします。', ['高評価と', 'チャンネル登録', 'お願いします']],
+    ['百円玉を落とした。', ['百円玉を', '落とした']],
+    ['ラーメン屋さんに行った。', ['ラーメン屋さんに', '行った']],
+    ['二枚ください。', ['二枚ください']],
+  ])('keeps a compound in one phrase: %s', async (text, phrases) => {
+    expect((await cardOf(text)).phrases.map((p) => p.text)).toEqual(phrases);
+  });
+
+  it.each([
+    ['朝は走ることがある。', 'sometimes'],
+    ['日本に行ったことがある。', 'experience'],
+    ['早ければ早いほどいい。', 'the more'],
+  ])('%s says %s', async (text, said) => {
+    expect((await cardOf(text)).points.map((p) => p.text).join(' ')).toContain(said);
+  });
+
+  it('says nothing about ことがある as experience where it is not', async () => {
+    expect((await cardOf('いいことがあった。')).points).toEqual([]);
+  });
+
+  it.each([
+    ['先生に掃除させられた。', 'Made to (causative passive)'],
+    ['駅で三時間も待たされた。', 'Made to (causative passive)'],
+    ['知ってるってば。', 'ってば'],
+    ['早くしてってば！', 'ってば'],
+    ['これは誰のですか。', 'の です'],
+  ])('%s has %s', async (text, said) => {
+    const { pieces } = await breakdown.breakDownText(text);
+    const seen = pieces.map((p) => (p.kind === 'word' ? p.match.steps.join(' ') : p.text)).join(' ');
+    expect(seen).toContain(said);
+  });
+});
+
+describeIfBuilt('set phrases', () => {
+  const breakdown = require('../breakdown');
+  const { sentenceCards } = require('../../../utils/sentenceCard');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  it('are data on the breakdown, by piece, and name the noun’s phrase', async () => {
+    const { pieces, setPhrases } = await breakdown.breakDownText('本当に腹が立った。');
+    expect(setPhrases).toEqual([expect.objectContaining({ start: 1, end: 3, text: '腹が立つ', meaning: 'got angry' })]);
+    expect(sentenceCards(pieces)[0].phrases.find((p) => p.text === '腹が立った').english).toBe('got angry');
+  });
+
+  it('are not said of words that only stand together', async () => {
+    expect((await breakdown.breakDownText('水を飲む。')).setPhrases).toBeUndefined();
+  });
+
+  it('say nothing of もう as "already" before a な that forbids', async () => {
+    const { pieces } = await breakdown.breakDownText('もう来るな。');
+    expect(pieces[0].match.word.senses[0].glosses[0]).toBe('(not) any more');
+  });
+
+  it('read a と after an adverb as how, not "and"', async () => {
+    const { pieces } = await breakdown.breakDownText('太陽がさんさんと輝いている。');
+    expect(sentenceCards(pieces)[0].phrases.find((p) => p.text === 'さんさんと').label).toBe('adverb (how)');
+    const { patternsInLine } = require('../../../utils/grammarPatterns');
+    expect(patternsInLine(pieces).map((p) => p.id)).not.toContain('to-and');
+    expect(patternsInLine(pieces).map((p) => p.id)).not.toContain('te-form');
+  });
+});
+
+describe('set phrases, passives and fixed endings', () => {
+  const { sentenceCards } = require('../../../utils/sentenceCard');
+  const breakdown = require('../breakdown');
+  let db;
+  let cardsOf;
+  beforeAll(() => {
+    db = createNodeDatabase();
+    mockDb = db;
+    cardsOf = async (text) => sentenceCards((await breakdown.breakDownText(text)).pieces);
+  });
+  const phrasesOf = async (text) => (await cardsOf(text))[0].phrases.map((p) => `${p.text}[${p.label}]`).join(' ');
+
+  it.each([
+    ['気にしないで。', '気にしないで[please don’t …]'],
+    ['怒らないで、気にしないで。', '怒らないで[please don’t …] 気にしないで[please don’t …]'],
+    ['傘を持たないで出かけた。', '傘を[object] 持たないで[verb] 出かけた[main verb]'],
+    ['先生に褒められた。', '先生に[by (who did it, passive)] 褒められた[main verb]'],
+    ['雨が降るはずなのに。', '雨が降る[describes はず] はずなのに[although …]'],
+  ])('%s', async (text, expected) => {
+    expect(await phrasesOf(text)).toBe(expected);
+  });
+
+  it.each([
+    ['負けてたまるか。', 'denial'],
+    ['気をつけてね。', 'request'],
+  ])('%s is a %s', async (text, kind) => {
+    expect((await cardsOf(text))[0].type.kind).toBe(kind);
+  });
+});
+
+describe('descriptions, regrets and asking leave', () => {
+  const { sentenceCards } = require('../../../utils/sentenceCard');
+  const breakdown = require('../breakdown');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  const phrasesOf = async (text) => sentenceCards((await breakdown.breakDownText(text)).pieces)[0].phrases.map((p) => `${p.text}[${p.label}]`).join(' ');
+
+  it.each([
+    ['背の高い人がいた。', '背の高い[describes 人] 人が[subject] いた[main verb]'],
+    ['傘を持ってくればよかった。', '傘を[object] 持ってくればよかった[should have … (regret)]'],
+    ['ここに座っても大丈夫ですか。', 'ここに[to / at / in] 座っても[may …? (asking leave)] 大丈夫です[main predicate] か[question]'],
+    ['雨が降っても大丈夫です。', '雨が降っても[even if …] 大丈夫です[main predicate]'],
+    ['これも持っていきな。', 'これも[also / even] 持っていき[main verb] な[go on, … (casual)]'],
+    ['ビール二本ください。', 'ビール[what is counted] 二本ください[please …]'],
+  ])('%s', async (text, expected) => {
+    expect(await phrasesOf(text)).toBe(expected);
+  });
+});
+
+describe('the English under a phrase says what it says here', () => {
+  const { sentenceCards } = require('../../../utils/sentenceCard');
+  const breakdown = require('../breakdown');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  const chips = async (text) => sentenceCards((await breakdown.breakDownText(text)).pieces).flatMap((card) => card.phrases.map((p) => [p.text, p.english]));
+
+  it.each([
+    // asked with a て-form, and a て-form that is no request
+    ['先生に言って。', '言って', 'say'],
+    ['手伝ってくれてありがとう。', '手伝ってくれて', 'for helping me'],
+    ['教えていただけますか。', '教えていただけます', 'could you tell'],
+    ['飲まない？', '飲まない', 'won’t you drink?'],
+    ['寒くない？', '寒くない', 'isn’t it cold?'],
+    ['彼は飲まない。', '飲まない', "don't drink"],
+    ['寝ればよかった。', '寝ればよかった', 'should have slept'],
+    ['雨がやめばいいのに。', 'やめばいいのに', 'wish … would stop'],
+    ['もう一回言って。', 'もう一回', 'once more'],
+    ['薬を飲み忘れた。', '飲み忘れた', 'forgot to take'],
+    ['雨が降り始めた。', '雨が降り始めた', 'started falling'],
+    ['私には関係ない。', '関係ない', 'nothing to do with'],
+    ['行くことにした。', '行くことにした', 'decided to go'],
+    ['見ているだけで楽しい。', '見ているだけで', 'just by seeing'],
+    ['五百円玉ある？', '五百円玉', '500-yen coin'],
+    ['よろしくお願いします。', 'よろしくお願いします', 'thank you in advance'],
+    ['もう帰ろう。', '帰ろう', "let's go home"],
+  ])('%s: %s', async (text, phrase, english) => {
+    expect((await chips(text)).find(([said]) => said === phrase)?.[1]).toBe(english);
+  });
+});
+
+describe('the English keeps what turns the meaning', () => {
+  const { sentenceCards } = require('../../../utils/sentenceCard');
+  const breakdown = require('../breakdown');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  const chips = async (text) => sentenceCards((await breakdown.breakDownText(text)).pieces).flatMap((card) => card.phrases.map((p) => [p.text, p.english]));
+
+  it.each([
+    ['それは本じゃなかった。', '本じゃなかった', 'wasn’t (a) book'],
+    ['それは本です。', '本です', 'book'],
+    ['明日は来なくていい。', '来なくていい', 'don’t have to come'],
+    ['聞こえないふりをする。', '聞こえないふりをする', 'pretend not to hear'],
+    ['海が見える。', '見える', 'can see'],
+    ['若く見える。', '見える', 'look'],
+    ['手を貸してくれてありがとう。', '手を貸してくれて', 'for lending me a hand'],
+    ['一人で暮らしてる。', '暮らしてる', 'live'],
+    ['誰でもできるよ。', '誰でも', 'anyone'],
+    ['毎日学校に行っています。', '行っています', 'go'],
+    ['彼はもう行っている。', '行っている', 'has gone'],
+  ])('%s: %s', async (text, phrase, english) => {
+    expect((await chips(text)).find(([said]) => said === phrase)?.[1]).toBe(english);
+  });
+
+  it('a な before a comma still forbids, and the verb before it describes nothing', async () => {
+    const card = sentenceCards((await breakdown.breakDownText('泣くな、男だろ。')).pieces)[0];
+    expect(card.type.kind).toBe('prohibition');
+    expect(card.phrases[0].role).not.toBe('describes');
   });
 });

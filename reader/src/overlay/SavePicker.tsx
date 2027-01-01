@@ -69,14 +69,13 @@ export function SavePicker({ wordIds, cueIndex = null, onClose }: { wordIds: num
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
 
-  // Enter saves, as the button says; Esc cancels.
+  // Esc cancels.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.key !== 'Enter' || !places) && event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.isComposing) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (event.key === 'Escape') onClose();
-      else save();
+      onClose();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -145,13 +144,13 @@ export function SavePicker({ wordIds, cueIndex = null, onClose }: { wordIds: num
       )}
       <div className="popup-actions">
         <button className="button small outline sage" disabled={nothing} onClick={save}>
-          Save <kbd>Enter</kbd>
+          Save
         </button>
         <button className="button small quiet" onClick={onClose}>
           Cancel <kbd>Esc</kbd>
         </button>
       </div>
-      <p className="popup-muted save-hint">Remembered for {show ?? 'this site'}: next time V saves straight here, Shift+V asks again.</p>
+      <p className="popup-muted save-hint">Remembered for {show ?? 'this site'}: next time saving goes straight here; ▾ asks again.</p>
     </div>
   );
 }

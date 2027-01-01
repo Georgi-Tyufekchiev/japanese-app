@@ -1,13 +1,12 @@
 /* The lyrics column on music.apple.com (docs/pc-reader.md 4.6.1): fixed on the right, below Apple's top bar, over its
-   own lyrics pane (which is hidden while this is shown). The panel's own look is panel.css and lyrics.css, loaded
-   with it; this file places it. It is dark on Apple's light page too (P9, F20: everything the reader adds to a site is
-   one family, with the shared buttons), and as wide as the panels are everywhere, a share of the window the learner
-   drags (panelWidth.ts, set on this host as --onigi-panel-share). */
+   own lyrics pane (which is hidden while this is shown), above the 鬼 button. The panel's own look is panel.css and
+   lyrics.css, loaded with it; this file places it. It is dark on Apple's light page too (P9: the entrypoint says so), and is as wide
+   as the panels are everywhere, a share of the window the learner drags (panelWidth.ts, --onigi-panel-share). */
 :host {
   position: fixed !important;
   top: 56px !important;
   right: 0 !important;
-  bottom: 0 !important;
+  bottom: 64px !important;
   width: calc(var(--onigi-panel-share, 0.3) * 100vw) !important;
   margin: 0 !important;
   z-index: 2147483000 !important;
@@ -25,26 +24,17 @@
 }
 
 .onigi-panel {
-  --panel-bg: var(--surface);
-  --panel-text: var(--text);
-  --panel-muted: var(--text-secondary);
-  --panel-border: var(--border);
-  --panel-hover: var(--surface-hover);
-  --panel-current: var(--indigo-soft);
-  --new: var(--indigo-text);
-  --learning: var(--amber);
-  --sage: var(--sage-text);
   flex: 1;
   min-height: 0;
   border-right: 0;
-  border-radius: var(--radius-md, 12px) 0 0 0;
+  border-radius: var(--radius-md, 12px) 0 0 var(--radius-md, 12px);
   box-shadow: -4px 0 18px rgba(0, 0, 0, 0.3);
 }
 
 .onigi-panel.lyrics-note {
   flex: 0 0 auto;
-  border-radius: var(--radius-md, 12px) 0 0 var(--radius-md, 12px);
   margin-top: var(--space-sm, 8px);
+  padding-bottom: var(--space-sm, 8px);
 }
 
 .lyrics-tab {

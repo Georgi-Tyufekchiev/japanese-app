@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
-import type { SentenceBreakdown } from '@/services/db/breakdown';
+import type { FoundSetPhrase, SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 import { patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
 import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names';
@@ -12,12 +12,14 @@ import { useFollowMusic } from '../lyrics/follow';
 import { lineOnVideoShown } from '../lyrics/onVideo';
 import { useLyrics } from '../lyrics/store';
 import { useSongsUi } from '../lyrics/ui';
-import { gloss, TERM_LABEL } from '../ui/gloss';
+import { TERM_LABEL } from '../ui/gloss';
+import { glossIn } from '../ui/lineGloss';
 import { ShortcutList } from '../ui/ShortcutList';
-import { VIDEO_SHORTCUTS } from '../ui/shortcuts';
+import { VIDEO_SHORTCUTS, type ShortcutGroup } from '../ui/shortcuts';
 import { RubyText } from '../ui/RubyText';
 import { GrammarCard, GrammarRow } from './GrammarCard';
 import { isInside } from './inside';
+import { keyName } from './keyMap';
 import { MineButton } from './MineButton';
 import { recordLookup } from './lookups';
 import { closePopup, openPopup } from './popup';
@@ -34,7 +36,7 @@ import { containWheel } from './wheelScroll';
  * (ControlButton.tsx); a key's note shows for a moment above the line. ＋ at the end of the line, shown only while the
  * mouse is over it, mines the line (X does it from the keyboard); the word's card ends with the line's grammar.
  */
-export function Overlay() {
+export function Overlay({ music = false }: { music?: boolean } = {}) {
   const status = useOverlay((s) => s.status);
   const popup = useOverlay((s) => s.popup);
   // While a popup is open its line stays, even if the video was paused a moment after the line changed.
@@ -53,23 +55,26 @@ export function Overlay() {
   const fullScreen = useFullScreen();
   const fullLyrics = fullShownPref && fullScreen;
   const lineShown = useLyrics((s) => lineOnVideoShown({ song: s.song, timing: s.timing, preference: videoLine, fullPanelShown: fullLyrics }));
-  // The panel follows the music too, but it can be closed.
-  useFollowMusic(lineShown);
+  // The panel follows the music too, but it can be closed. A music page has no picture to put a line on, but its keys
+  // still need the line being sung.
+  const timed = useLyrics((s) => s.song !== null && s.timing !== 'None');
+  useFollowMusic(music ? timed : lineShown);
   if (status.kind === 'idle' || status.kind === 'off') return null;
-  if (lyricsShown && !lineShown && !keysShown && !note) return null;
+  const lineHere = !music && (!lyricsShown || lineShown);
+  if ((lyricsShown || music) && !lineHere && !keysShown && !note) return null;
   return (
     <>
       {keysShown && (
         <div className="onigi-keys" lang="en">
-          <ShortcutList groups={[VIDEO_SHORTCUTS]} />
+          <ShortcutList groups={[music ? MUSIC_SHORTCUTS : VIDEO_SHORTCUTS]} />
           <p className="onigi-keys-foot">All keys: press ? in Study.</p>
         </div>
       )}
-      {((cue && (!lyricsShown || lineShown)) || note) && (
+      {((cue && lineHere) || note) && (
         <div className="onigi-line-wrap">
           {note && <p className="onigi-note">{note}</p>}
           {popup && line && popup.place !== 'panel' && <Popup line={line} pieceIndex={popup.piece} />}
-          {cue && (!lyricsShown || lineShown) && (
+          {cue && lineHere && (
             <div className={`onigi-line${hidden ? ' hidden-line' : ''}`} lang="ja">
               {cue.clean?.label && <span className="onigi-speaker">{cue.clean.label}</span>}
               {cue.clean && cue.clean.sounds.length > 0 && <span className="onigi-sounds">{cue.clean.sounds.join(' ')}</span>}
@@ -87,6 +92,13 @@ export function Overlay() {
     </>
   );
 }
+
+/** The list on a music page: without the local video's own keys. */
+const MUSIC_SHORTCUTS: ShortcutGroup = {
+  title: 'On a song',
+  items: VIDEO_SHORTCUTS.items
+    .filter((item) => !item.keys.some((combo) => combo.includes('Space'))),
+};
 
 const subscribeFullScreen = (notify: () => void) => {
   document.addEventListener('fullscreenchange', notify);
@@ -166,7 +178,7 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
       {open ? (
         <GrammarCard compact pattern={open} onBack={() => setGrammar(null)} />
       ) : piece.kind === 'word' ? (
-        <WordCard piece={piece} knowledge={knowledge ?? 'new'} fit={fit} />
+        <WordCard piece={piece} form={glossIn(line, pieceIndex)} knowledge={knowledge ?? 'new'} fit={fit} phrase={line.setPhrases?.find((p) => p.start <= pieceIndex && pieceIndex <= p.end)} />
       ) : piece.kind === 'grammar' ? (
         <>
           <p className="popup-head">{piece.text}</p>
@@ -215,13 +227,39 @@ export function Popup({ line, pieceIndex }: { line: SentenceBreakdown; pieceInde
 }
 
 
-function WordCard({ piece, knowledge, fit }: { piece: Extract<Piece, { kind: 'word' }>; knowledge: WordKnowledge; fit: number | null }) {
+/** `form`: the word's English as it is said here. `phrase`: the expression of the dictionary the word is part of here (気になる): said first, the word under it. */
+function WordCard({ piece, form, knowledge, fit, phrase }: { piece: Extract<Piece, { kind: 'word' }>; form: string; knowledge: WordKnowledge; fit: number | null; phrase?: FoundSetPhrase }) {
   const { word, steps } = piece.match;
   const savePicker = useOverlay((s) => s.savePicker);
   const cueIndex = useOverlay((s) => s.popup?.cue ?? null);
   const known = knowledge === 'known';
+  // What the picker is open for: the word, or its phrase.
+  const [savingPhrase, setSavingPhrase] = useState(false);
+  const save = (id: number, isPhrase: boolean) => {
+    setSavingPhrase(isPhrase);
+    void quickSave([id], cueIndex).then((saved) => !saved && useOverlay.setState({ savePicker: true }));
+  };
+  const choose = () => {
+    setSavingPhrase(false);
+    useOverlay.setState({ savePicker: true });
+  };
   return (
     <>
+      {phrase && (
+        <div className="popup-phrase">
+          <p className="popup-head">
+            <RubyText segments={phrase.furigana} />
+          </p>
+          <p className="popup-meaning" lang="en">
+            {phrase.meaning}
+          </p>
+          {!savePicker && (
+            <button className="button small quiet" lang="en" onClick={() => save(phrase.id, true)}>
+              Save phrase
+            </button>
+          )}
+        </div>
+      )}
       <div className="popup-top">
         <p className="popup-head">
           <RubyText segments={word.furigana} />
@@ -239,7 +277,7 @@ function WordCard({ piece, knowledge, fit }: { piece: Extract<Piece, { kind: 'wo
       </p>
       {steps.length > 0 && (
         <p className="popup-form" lang="en">
-          {gloss(piece)}
+          {form}
         </p>
       )}
       <ol className="popup-senses" lang="en">
@@ -251,19 +289,19 @@ function WordCard({ piece, knowledge, fit }: { piece: Extract<Piece, { kind: 'wo
         ))}
       </ol>
       {savePicker ? (
-        <SavePicker wordIds={[word.id]} cueIndex={cueIndex} onClose={() => useOverlay.setState({ savePicker: false })} />
+        <SavePicker wordIds={[savingPhrase && phrase ? phrase.id : word.id]} cueIndex={cueIndex} onClose={() => useOverlay.setState({ savePicker: false })} />
       ) : (
         <div className="popup-actions" lang="en">
           <button className={`button small outline sage${known ? ' on' : ''}`} onClick={() => void setKnown(word.id, !known)}>
-            {known ? '✓ Known' : 'I know this word'} <kbd>{known ? '1' : '3'}</kbd>
+            {known ? '✓ Known' : 'I know this word'}
           </button>
           <button
             className="button small outline amber"
-            onClick={() => void quickSave([word.id], cueIndex).then((saved) => !saved && useOverlay.setState({ savePicker: true }))}
+            onClick={() => save(word.id, false)}
           >
-            Save to… <kbd>V</kbd>
+            Save to… <kbd>{keyName('save')}</kbd>
           </button>
-          <button className="button small quiet" title="Choose where (Shift+V)" onClick={() => useOverlay.setState({ savePicker: true })}>
+          <button className="button small quiet" title="Choose where" onClick={choose}>
             ▾
           </button>
         </div>

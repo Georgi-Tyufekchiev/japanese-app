@@ -336,3 +336,8 @@
 .lyrics-legend-known {
   border-bottom-style: dotted !important;
 }
+
+/* A note under a panel's head, in line with what is above it. */
+.lyrics-note > .panel-hint {
+  padding: 0 var(--space-md, 16px);
+}

@@ -50,6 +50,13 @@ export function newWordsOf(
   return [...found.values()].sort((a, b) => b.count - a.count || a.firstLine - b.firstLine);
 }
 
+/** New words shown at once; the rest behind "Show all". */
+export const NEW_WORDS_SHOWN = 40;
+/** After the learner scrolls a list, it stops following the video or song for a while. */
+export const FOLLOW_PAUSE_MS = 5000;
+/** Seeking lands a moment into the line, so the line on screen is the one asked for (and A S D's again repeats it). */
+export const INTO_LINE_MS = 30;
+
 /** From this many lines the transcript shows only the lines around now (a 20-minute episode, not a song). */
 export const FOLLOW_FROM_LINES = 150;
 /** Lines shown before and after the one being spoken. */

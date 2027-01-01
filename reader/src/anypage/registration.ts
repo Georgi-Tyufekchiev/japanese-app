@@ -1,8 +1,6 @@
 import { browser } from 'wxt/browser';
 
-import { APPLE_MATCHES } from '../sites/applemusic/bridge';
-import { NETFLIX_MATCHES } from '../sites/netflix/bridge';
-import { YOUTUBE_MATCHES } from '../sites/youtube/bridge';
+import { SITES } from '../sites/registry';
 import { ANY_PAGE_ORIGINS, ANYPAGE_FILE, BOOTSTRAP_FILE, LOADED_FLAG, readInject } from './messages';
 
 /**
@@ -14,7 +12,7 @@ import { ANY_PAGE_ORIGINS, ANYPAGE_FILE, BOOTSTRAP_FILE, LOADED_FLAG, readInject
 const BOOTSTRAP_ID = 'onigi-reader-anypage';
 
 /** The sites that already have their own overlay: two would fight over Shift. */
-const EXCLUDED = [...YOUTUBE_MATCHES, ...NETFLIX_MATCHES, ...APPLE_MATCHES];
+const EXCLUDED = SITES.flatMap((site) => site.matches);
 
 /** Registers the bootstrap while the permission is granted, and removes it when it is not. */
 export async function syncAnyPage(): Promise<void> {

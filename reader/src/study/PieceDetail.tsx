@@ -7,7 +7,8 @@ import { nameLabel, nameReadingIsGuess, otherNameReadings } from '@/utils/names'
 import { ROLE_LABELS } from '@/utils/parse/roles';
 import type { Piece } from '@/utils/sentence';
 
-import { gloss, type ContentPiece } from '../ui/gloss';
+import type { ContentPiece } from '../ui/gloss';
+import { glossIn } from '../ui/lineGloss';
 import { RubyText } from '../ui/RubyText';
 import { SpeakButton } from '../ui/SpeakButton';
 import { WordRuby } from '../ui/WordRuby';
@@ -33,7 +34,23 @@ export function PieceDetail({
 }) {
   // A question word or a sentence starter links to its reference page (Making questions, Connectors).
   const reference = useMemo(() => referenceLinksByPiece(breakdown).get(piece.start), [breakdown, piece.start]);
-  const detail = <PieceBody piece={piece} breakdown={breakdown} knowledge={knowledge} onToggleKnown={onToggleKnown} />;
+  // A word of a set phrase: the phrase first, the word by itself below.
+  const at = breakdown.pieces.indexOf(piece);
+  const phrase = breakdown.setPhrases?.find((p) => at >= p.start && at <= p.end);
+  const detail = (
+    <>
+      {phrase && (
+        <section className="pane-set-phrase" aria-label="Set phrase">
+          <RubyText segments={phrase.furigana} className="pane-headword" />
+          <p className="card-meaning">{phrase.meaning}</p>
+          <button className="button quiet small" aria-label={`Open ${phrase.text} in Words`} onClick={() => navigate({ section: 'words', wordId: phrase.id })}>
+            Open in Words
+          </button>
+        </section>
+      )}
+      <PieceBody piece={piece} breakdown={breakdown} knowledge={knowledge} onToggleKnown={onToggleKnown} />
+    </>
+  );
   if (!reference) return detail;
   return (
     <>
@@ -84,7 +101,7 @@ function PieceBody({
     return (
       <>
         <RubyText segments={piece.furigana} className="pane-headword" />
-        <p className="muted">Not in the dictionary; kanji readings are guesses</p>
+        <p className="muted">Not in the dictionary{piece.furigana.some((f) => f.reading) && '; kanji readings are guesses'}</p>
       </>
     );
   }
@@ -129,7 +146,7 @@ function WordDetail({
       <RubyText segments={piece.furigana} className="pane-headword" />
       {steps.length > 0 && (
         <>
-          <p className="card-meaning indigo-text">{gloss(piece)}</p>
+          <p className="card-meaning indigo-text">{glossIn(breakdown, breakdown.pieces.indexOf(piece))}</p>
           <p className="muted">
             <WordRuby segments={word.furigana} conjugation={word.conjugation} /> → {steps.join(' → ')}
           </p>

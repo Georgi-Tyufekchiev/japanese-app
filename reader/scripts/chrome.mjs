@@ -28,11 +28,11 @@ const KEYS = { '[': ['BracketLeft', 219], ']': ['BracketRight', 221], ' ': ['Spa
  * Starts Chrome on the DevTools pipe with `profile` as its user-data folder (a throwaway one for the e2e, a kept one for
  * the look tool). `outDir` is where `shot` saves. `headless: false` shows the window. CHROME overrides Chrome's path.
  */
-export function startChrome({ profile, outDir, headless = true, width = 1400, height = 900 }) {
+export function startChrome({ profile, outDir, headless = true, width = 1400, height = 900, args = [] }) {
   mkdirSync(outDir, { recursive: true });
   const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
     ...(headless ? ['--headless=new'] : []), '--remote-debugging-pipe', '--enable-unsafe-extension-debugging', `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', '--mute-audio', `--window-size=${width},${height}`, 'about:blank',
+    '--no-first-run', '--no-default-browser-check', '--mute-audio', `--window-size=${width},${height}`, ...args, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const t0 = Date.now();
   const at = () => `${((Date.now() - t0) / 1000).toFixed(1)}s`;
@@ -42,6 +42,7 @@ export function startChrome({ profile, outDir, headless = true, width = 1400, he
   const problems = [];
   let chooser = null;
   let sid;
+  const listeners = [];
   chrome.stdio[4].on('data', (chunk) => {
     buffer += chunk.toString();
     let end;
@@ -53,6 +54,7 @@ export function startChrome({ profile, outDir, headless = true, width = 1400, he
         waiting.delete(m.id);
         continue;
       }
+      for (const listener of listeners) listener(m);
       if (m.method === 'Page.javascriptDialogOpening') { console.log('DIALOG: ' + m.params.message); problems.push('dialog: ' + m.params.message); send('Page.handleJavaScriptDialog', { accept: true }, m.sessionId); }
       if (m.method === 'Page.fileChooserOpened') chooser = m.params;
       if (m.method === 'Runtime.exceptionThrown')
@@ -127,6 +129,7 @@ export function startChrome({ profile, outDir, headless = true, width = 1400, he
     await sleep(120);
   }
   return {
+    onEvent: (listener) => listeners.push(listener),
     proc: chrome, send, within, cmd, ev, shot, body, waitFor, check, clickText, center, key, mouse, stroke, at, problems,
     /** The session of the page the helpers talk to. */
     get sid() { return sid; },

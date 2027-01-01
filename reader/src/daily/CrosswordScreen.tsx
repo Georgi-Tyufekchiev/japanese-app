@@ -126,7 +126,7 @@ function Grid({
           buffer.current = '';
         } else if (buffer.current.length > 3) buffer.current = '';
       } else if (ch === '-') out.push('ー');
-      else out.push(ch);
+      else if (ch.trim()) out.push(ch);
     }
     setPending(buffer.current);
     if (out.length > 0) commit(out);
@@ -139,22 +139,14 @@ function Grid({
     typed(text);
   };
 
-  const goEntry = (by: 1 | -1) => {
-    const list = grid.entries;
-    const i = active ? list.indexOf(active) : -1;
-    const next = list[(i + by + list.length) % list.length];
-    if (next) setCursor({ index: next.row * size + next.col, dir: next.direction });
-  };
-
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key;
-    if (key === 'Tab') goEntry(event.shiftKey ? -1 : 1);
-    else if (key === 'ArrowRight') move('across', 1);
+    if (event.shiftKey && key.startsWith('Arrow')) return;
+    if (key === 'ArrowRight') move('across', 1);
     else if (key === 'ArrowLeft') move('across', -1);
     else if (key === 'ArrowDown') move('down', 1);
     else if (key === 'ArrowUp') move('down', -1);
-    else if (key === ' ') setCursor((c) => ({ ...c, dir: c.dir === 'across' ? 'down' : 'across' }));
     else if (key === 'Backspace') {
       if (buffer.current) {
         buffer.current = buffer.current.slice(0, -1);
@@ -243,7 +235,7 @@ function Grid({
                 onKeyDown={onKeyDown}
               />
               <p className="muted">
-                <kbd>Tab</kbd> next clue · <kbd>Space</kbd> across/down · arrows move · <kbd>Backspace</kbd> steps back · <kbd>-</kbd> is ー
+                Click a square again to turn · arrows move · - is ー
               </p>
               <div className="daily-actions">
                 <button className="button outline" onClick={checkWord}>

@@ -66,7 +66,7 @@ export function JourneyHome() {
   const time = timeOfDay(hour, dark);
   const today = loaded.state === 'ready' ? loaded.value.today : new Date().toISOString().slice(0, 10);
   const weather = weatherFor(today);
-  // Sound is off until the learner turns it on (🔈, or M), and remembered on this PC.
+  // Sound is off until the learner turns it on (🔈), and remembered on this PC.
   const [sound, setSoundState] = useState(loadSound);
   const setSound = (on: boolean) => {
     setSoundState(on);
@@ -105,29 +105,10 @@ export function JourneyHome() {
   useEffect(() => {
     if (loaded.state !== 'ready') return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || startsTyping(event)) return;
-      if (event.key === 'r' || event.key === 'R') {
-        // Back to where Tama is, with the book and the panes put away.
-        setPanel(null);
-        setFull(false);
-        setJourneyAt(null);
-      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || startsTyping(event)) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         // West is left on the map, so ← goes on toward 京都.
         setJourneyAt(stepStation(journeyAt ?? legs, event.key === 'ArrowLeft' ? 1 : -1));
-      } else if (event.key === 'Home') {
-        setJourneyAt(0);
-      } else if (event.key === 'End') {
-        setJourneyAt(legs);
-      } else if (event.key === 'Enter') {
-        openPanel({ kind: 'postcard', station: journeyAt ?? legs });
-      } else if (event.key === 'm' || event.key === 'M') {
-        setSound(!sound);
-      } else if (event.key === 'b' || event.key === 'B') {
-        openPanel(panel?.kind === 'book' ? null : { kind: 'book' });
-      } else if (event.key === 't' || event.key === 'T') {
-        openPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' });
-      } else if ((event.key === 'f' || event.key === 'F') && panel?.kind === 'postcard') {
-        setFull((f) => !f);
       } else if (event.key === 'Escape') {
         if (full) setFull(false);
         else if (panel) setPanel(null);
@@ -136,9 +117,7 @@ export function JourneyHome() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // The state read inside the handler is in the list above; re-attach when it changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded.state, legs, journeyAt, panel, full, tamaOpen, sound, cat]);
+  }, [loaded.state, legs, journeyAt, panel, full, tamaOpen]);
 
   if (loaded.state === 'loading') return <p className="muted">Looking for Tama…</p>;
   if (loaded.state === 'failed') return <p className="error">{loaded.message}</p>;
@@ -249,14 +228,14 @@ function JourneyBar({
           )}
         </span>
       </p>
-      <button className={`button outline${sound ? ' on' : ''}`} aria-pressed={sound} onClick={onSound} title={sound ? 'Sound on (M)' : 'Sound off (M)'}>
+      <button className={`button outline${sound ? ' on' : ''}`} aria-pressed={sound} onClick={onSound} title={sound ? 'Sound on' : 'Sound off'}>
         {sound ? '🔈' : '🔇'}
       </button>
-      <button className={`button outline${panel?.kind === 'book' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'book' ? null : { kind: 'book' })} title="The stamp book of postcards (B)">
-        <span lang="ja">御朱印</span> · <kbd>B</kbd>
+      <button className={`button outline${panel?.kind === 'book' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'book' ? null : { kind: 'book' })} title="The stamp book of postcards">
+        <span lang="ja">御朱印</span>
       </button>
-      <button className={`button outline${panel?.kind === 'gifts' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' })} title="The souvenirs Tama brought home (T)">
-        <span lang="ja">お土産</span> · <kbd>T</kbd>
+      <button className={`button outline${panel?.kind === 'gifts' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' })} title="The souvenirs Tama brought home">
+        <span lang="ja">お土産</span>
       </button>
     </header>
   );

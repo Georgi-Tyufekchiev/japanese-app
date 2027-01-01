@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 
+import type { SentenceBreakdown } from '@/services/db/breakdown';
+
 import { AI_READS_MESSAGE } from '../ai/tasks';
-import { PROBLEM_TEXT, type AiProblem } from '../ai/translate';
+import { PROBLEM_TEXT, wordRows, type AiProblem } from '../ai/translate';
 import { useAiEnabled } from '../ai/useAiEnabled';
 import { InfoButton } from '../ui/InfoButton';
 
@@ -13,7 +15,11 @@ type State = { status: 'idle' } | { status: 'working' } | { status: 'done'; text
  * written, so the learner can compare it with what they meant. It does not say right or wrong, correct anything or
  * explain; an answer that does is dropped (`readReading`). Never logged, never a review.
  */
-export function ReadsAs({ text }: { text: string }) {
+export function ReadsAs({ line }: { line: SentenceBreakdown }) {
+  const { text } = line;
+  /** A late answer for an earlier sentence must not show under this one. */
+  const shown = useRef(text);
+  shown.current = text;
   const enabled = useAiEnabled();
   const [state, setState] = useState<State>({ status: 'idle' });
   // Another sentence: the old reading is not about it.
@@ -23,12 +29,14 @@ export function ReadsAs({ text }: { text: string }) {
   const ask = async () => {
     setState({ status: 'working' });
     try {
-      const answer = (await browser.runtime.sendMessage({ type: AI_READS_MESSAGE, text })) as { ok: true; value: string } | { ok: false; problem: AiProblem } | null;
+      const message = { type: AI_READS_MESSAGE, text, words: wordRows(line) };
+      const answer = (await browser.runtime.sendMessage(message)) as { ok: true; value: string } | { ok: false; problem: AiProblem } | null;
+      if (shown.current !== text) return;
       if (!answer) setState({ status: 'idle' });
       else if (answer.ok) setState({ status: 'done', text: answer.value });
       else setState({ status: 'problem', problem: answer.problem });
     } catch {
-      setState({ status: 'problem', problem: 'failed' });
+      if (shown.current === text) setState({ status: 'problem', problem: 'interrupted' });
     }
   };
 

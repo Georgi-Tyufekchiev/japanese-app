@@ -420,13 +420,10 @@ function KanjiNote({ kanjiId, note, onSave }: { kanjiId: number; note: string | 
         aria-label={`Note for kanji ${kanjiId}`}
         placeholder="A mnemonic or a story for this kanji…"
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && e.ctrlKey && dirty) onSave(text);
-        }}
       />
       {dirty && (
         <button className="button outline" onClick={() => onSave(text)}>
-          Save note <kbd>Ctrl+Enter</kbd>
+          Save note
         </button>
       )}
     </section>

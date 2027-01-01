@@ -271,7 +271,7 @@ export function SettingsView() {
               </>
             )}
             <Toggle label="Verbs in the ます form" detail="Until you meet the dictionary form" on={all.ui.politeVerbs} onChange={(on) => ui({ politeVerbs: on })} />
-            <Toggle label="Reading on card fronts" detail={<>Furigana from the start, not on <kbd>F</kbd></>} on={all.ui.cardFrontReading} onChange={(on) => ui({ cardFrontReading: on })} />
+            <Toggle label="Reading on card fronts" detail="Furigana from the start" on={all.ui.cardFrontReading} onChange={(on) => ui({ cardFrontReading: on })} />
           </section>
 
           <AiSection />

@@ -156,3 +156,8 @@
   padding-top: var(--space-sm, 8px);
   border-top: 1px solid var(--divider);
 }
+
+/* Off, the power button is the only item: one rule between it and the status, not two. */
+.menu-status + .menu-power {
+  border-top: 0;
+}

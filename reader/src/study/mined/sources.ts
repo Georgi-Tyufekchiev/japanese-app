@@ -1,4 +1,4 @@
-import type { SavedLine, SavedLineSource } from '@/utils/savedLines';
+import { SOURCES, type SavedLine, type SavedLineSource } from '@/utils/savedLines';
 
 /**
  * Mined's sources (docs/pc-redesign.md P4): saved lines grouped by where they come from. A source is one video, song,
@@ -35,30 +35,6 @@ export interface MinedIndex {
   withWord: number;
 }
 
-/** The order of the groups: what the learner mostly watches first. */
-const KIND_ORDER: readonly SavedLineSource[] = ['netflix', 'youtube', 'crunchyroll', 'song', 'file', 'web', 'text'];
-
-const GROUP_LABELS: Record<SavedLineSource, string> = {
-  netflix: 'Netflix',
-  youtube: 'YouTube',
-  crunchyroll: 'Crunchyroll',
-  song: 'Songs',
-  file: 'Video files',
-  web: 'Pages',
-  text: 'Text reader',
-};
-
-/** What a source is called when it kept no title. */
-const UNTITLED: Record<SavedLineSource, string> = {
-  netflix: 'A Netflix title',
-  youtube: 'A YouTube video',
-  crunchyroll: 'A Crunchyroll episode',
-  song: 'A song',
-  file: 'A video file',
-  web: 'A page',
-  text: 'A text',
-};
-
 export const sourceId = (line: Pick<SavedLine, 'sourceKind' | 'sourceRef'>): string => `${line.sourceKind}:${line.sourceRef}`;
 
 /** The host of a page's address, for a page that kept no title. */
@@ -73,9 +49,9 @@ function host(ref: string): string {
 export function sourceTitle(line: Pick<SavedLine, 'sourceKind' | 'sourceRef' | 'sourceTitle'>): string {
   const title = line.sourceTitle.trim();
   if (title) return title;
-  if (line.sourceKind === 'web') return host(line.sourceRef) || UNTITLED.web;
-  if (line.sourceKind === 'file' || line.sourceKind === 'text') return line.sourceRef.trim() || UNTITLED[line.sourceKind];
-  return UNTITLED[line.sourceKind];
+  if (line.sourceKind === 'web') return host(line.sourceRef) || SOURCES.web.untitled;
+  if (line.sourceKind === 'file' || line.sourceKind === 'text') return line.sourceRef.trim() || SOURCES[line.sourceKind].untitled;
+  return SOURCES[line.sourceKind].untitled;
 }
 
 const newestFirst = (a: SavedLine, b: SavedLine) => b.createdAt.localeCompare(a.createdAt) || a.key.localeCompare(b.key);
@@ -109,9 +85,9 @@ export function groupLines(lines: readonly SavedLine[]): MinedIndex {
     };
   });
 
-  const groups = KIND_ORDER.flatMap((kind): MinedGroup[] => {
+  const groups = (Object.keys(SOURCES) as SavedLineSource[]).flatMap((kind): MinedGroup[] => {
     const own = sources.filter((s) => s.kind === kind).sort((a, b) => b.newest.localeCompare(a.newest) || a.title.localeCompare(b.title));
-    return own.length === 0 ? [] : [{ kind, label: GROUP_LABELS[kind], sources: own, count: own.reduce((n, s) => n + s.lines.length, 0) }];
+    return own.length === 0 ? [] : [{ kind, label: SOURCES[kind].group, sources: own, count: own.reduce((n, s) => n + s.lines.length, 0) }];
   });
 
   return { all, groups, sourceCount: sources.length, withWord: all.filter((l) => l.wordId !== null).length };

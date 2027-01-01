@@ -136,8 +136,8 @@ export function PostcardPane({
         <button className="button outline" onClick={() => setBack((b) => !b)}>
           {back ? 'See the print' : 'Turn over'}
         </button>
-        <button className="button outline" onClick={onFull} title="Full width (F)">
-          {full ? 'Back to the journey' : 'Full width'} · <kbd>F</kbd>
+        <button className="button outline" onClick={onFull} title="Full width">
+          {full ? 'Back to the journey' : 'Full width'}
         </button>
       </div>
     </aside>

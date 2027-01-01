@@ -1,3 +1,4 @@
+import { SITES } from '../sites/registry';
 import { MAX_LINE_CHARS } from './types';
 
 /**
@@ -50,8 +51,9 @@ export const episodeKey = (site: string, videoId: string) => `ep:${site}:${part(
 /** The entry for a show's timing; sites without episodes (YouTube's channels) have none. */
 export const showKey = (site: string, show: string) => `show:${site}:${part(show)}`;
 
-/** Sites whose `show` is a series, so one timing can carry to the next episode. */
-const SERIES_SITES = new Set(['netflix', 'crunchyroll', 'file']);
+/** Sites whose `show` is a series, so one timing can carry to the next episode: the registry's, and local files (and
+ * `crunchyroll`, which has no adapter yet). */
+const SERIES_SITES = new Set([...SITES.filter((site) => site.series).map((site) => site.id), 'crunchyroll', 'file']);
 
 /** The keys to look under and write to for the video playing, from the player's `source()`. */
 export function memoryKeys(source: { site: string; show: string | null; videoId: string | null }): { episode: string | null; show: string | null } {

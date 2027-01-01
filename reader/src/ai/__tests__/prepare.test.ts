@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 
-import { linesToPrepare, prepareLines } from '../prepare';
+import { contextAt } from '../context';
+import { jobsToPrepare, linesToPrepare, prepareLines } from '../prepare';
 import { AI_TRANSLATE_MESSAGE, type AiAnswer } from '../translate';
 
 const line = (text: string, pieces = 1) => ({ text, pieces: Array.from({ length: pieces }, () => ({ kind: 'punctuation', text: '。' })) }) as unknown as SentenceBreakdown;
@@ -12,6 +13,16 @@ describe('linesToPrepare', () => {
     const lines = [line('一'), line('二'), line('一'), null, line('三', 0), line('四')];
     const english = [null, 'two', null, null, null, undefined];
     expect(linesToPrepare(lines, english).map((l) => l.text)).toEqual(['一', '四']);
+  });
+});
+
+describe('jobsToPrepare', () => {
+  it('reads each line as its card does, a repeat once for each surrounding', () => {
+    const lines = [line('一'), line('二'), line('一'), null];
+    const jobs = jobsToPrepare(lines, [], { title: '題' });
+    expect(jobs.map((j) => j.line.text)).toEqual(['一', '二', '一']);
+    expect(jobs[2].context).toEqual(contextAt(['一', '二', '一', undefined], 2, '題'));
+    expect(jobsToPrepare(lines, []).map((j) => j.context)).toEqual([null, null]);
   });
 });
 

@@ -2,23 +2,28 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
+import { lineTime } from '@/utils/savedLines';
 
 import { PrepareSong } from '../ai/song/PrepareSong';
 import { useSongPreparation } from '../ai/song/usePrepared';
+import type { LineContext } from '../ai/context';
 import { TranslateLinesButton } from '../ai/TranslateLines';
+import { keyName } from '../overlay/keyMap';
 import { LineCard } from '../overlay/LineCard';
 import { MineButton } from '../overlay/MineButton';
 import { Popup, showsFurigana } from '../overlay/Overlay';
-import { newWordsOf, unknownWordIds } from '../overlay/panelState';
+import { NewWords } from '../overlay/NewWords';
+import { linesMeta, PanelHead } from '../overlay/PanelHead';
+import { FOLLOW_PAUSE_MS, INTO_LINE_MS, unknownWordIds } from '../overlay/panelState';
 import { closePopup, openPopup } from '../overlay/popup';
 import { PanelResizer } from '../overlay/PanelResizer';
 import { usePanelWidthVar } from '../overlay/panelWidth';
 import { player } from '../overlay/player';
 import { scrollWithin } from '../overlay/scrollWithin';
-import { SavePicker } from '../overlay/SavePicker';
 import { useLineJoin, type LineJoin } from '../overlay/useLineJoin';
 import { useOverlay, type FuriganaMode } from '../overlay/store';
-import { cycleFurigana, setKnown } from '../overlay/track';
+import { cycleFurigana } from '../overlay/track';
+import { cardContext, translationAbout } from '../overlay/translation';
 import { RubyText } from '../ui/RubyText';
 import { useLyricsActions } from './actions';
 import { Finder, lyricsDrop } from './Finder';
@@ -30,21 +35,9 @@ import { sungLength } from './timing';
 import { setLineOnVideo, useSongsUi } from './ui';
 import type { LyricLine } from './types';
 
-/** New words shown at once; the rest behind "Show all". */
-const NEW_WORDS_SHOWN = 40;
-/** After the learner scrolls the list, it stops following the song for a while. */
-const FOLLOW_PAUSE_MS = 5000;
-/** Seeking lands a moment into the line, so the line on screen is the one clicked. */
-const INTO_LINE_MS = 30;
-
 const NO_ENGLISH: readonly string[] = [];
 
 const FURIGANA_LABEL: Record<FuriganaMode, string> = { unknown: 'ふりがな: new words', all: 'ふりがな: all', none: 'ふりがな: off' };
-
-const time = (ms: number) => {
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
 
 /** How many characters of the current line have been sung (word timing only); the rest of the panel stays still. */
 function useSung(line: LyricLine, active: boolean): number {
@@ -84,12 +77,14 @@ interface RowProps {
   romaji: boolean;
   onSeek: (lyric: LyricLine) => void;
   onSync: (lyric: LyricLine) => void;
+  /** What surrounds the line, for the AI's translation (only on the explained row). */
+  context?: LineContext | null;
   /** The open card's whole sentence across lines (only on the explained row). */
   join?: LineJoin;
 }
 
 /** One lyric line: its words as buttons (furigana, known-word underline), lit as they are sung in the current line. */
-const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, english, prepared, romaji, onSeek, onSync, join }: RowProps) {
+const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, furigana, popupPiece, explained, english, prepared, romaji, onSeek, onSync, context, join }: RowProps) {
   const sung = useSung(lyric, state === 'current' && synced);
   const wordTimed = state === 'current' && synced && lyric.words !== undefined;
   // One word not known yet: a good line to learn from (as in the video panel).
@@ -102,8 +97,8 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
         title={synced ? 'Play from here' : undefined}
       >
         {synced && (
-          <button className="lyrics-time" lang="en" aria-label={`Play from ${time(lyric.startMs)}`} onClick={(e) => { e.stopPropagation(); onSeek(lyric); }}>
-            {time(lyric.startMs)}
+          <button className="lyrics-time" lang="en" aria-label={`Play from ${lineTime(lyric.startMs)}`} onClick={(e) => { e.stopPropagation(); onSeek(lyric); }}>
+            {lineTime(lyric.startMs)}
           </button>
         )}
         {oneNew && (
@@ -152,7 +147,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
           <button
             className="panel-explain"
             lang="en"
-            title={explained ? 'Close the sentence card' : 'The line’s sentence card'}
+            title={explained ? 'Close the sentence card' : `The line’s sentence card (${keyName('card')})`}
             aria-expanded={explained}
             onClick={(e) => {
               e.stopPropagation();
@@ -188,7 +183,7 @@ const Row = memo(function Row({ i, lyric, breakdown, state, synced, knowledge, f
         </p>
       )}
       {popupPiece !== null && breakdown && <Popup line={breakdown} pieceIndex={popupPiece} />}
-      {explained && breakdown && <LineCard line={breakdown} english={english} prepared={prepared} song join={join} />}
+      {explained && breakdown && <LineCard line={breakdown} english={english} prepared={prepared} context={context} song join={join} />}
     </li>
   );
 });
@@ -221,8 +216,6 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
   const synced = timing !== 'None';
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
-  const [allWords, setAllWords] = useState(false);
-  const [picking, setPicking] = useState(false);
 
   useFollowMusic(synced && song !== null);
   // The open card's line may be half a sentence: its card offers the whole one, and lines added by hand (breakdown.md 7.7).
@@ -233,7 +226,6 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
   // The popup belongs to the song: a new song starts with none open.
   useEffect(() => closePopup, [song]);
 
-  const newWords = useMemo(() => newWordsOf(lines, knowledge), [lines, knowledge]);
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
   const hasRomaji = useMemo(() => lyrics.some((l) => romajiOf(l)), [lyrics]);
   const preparation = useSongPreparation(song, lyrics, english, lines, status.kind);
@@ -266,23 +258,19 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
   return (
     <section className={`onigi-panel lyrics-panel ${layout}`} ref={section} lang="ja" {...lyricsDrop}>
       <PanelResizer panel={section} />
-      <header className="panel-head" lang="en">
-        <span className="panel-mark">鬼</span>
-        <span className="panel-title">
-          {song.title}
-          {song.artist ? <span className="lyrics-artist"> · {song.artist}</span> : null}
-        </span>
-        <span className="panel-meta">
-          {lyrics.length} {lyrics.length === 1 ? 'line' : 'lines'}{known !== null ? ` · ${known}% of words known` : ''}
-        </span>
-        {onClose && (
-          <button className="panel-close" title="Close the lyrics" aria-label="Close the lyrics" onClick={onClose}>
-            ×
-          </button>
-        )}
-      </header>
+      <PanelHead
+        title={
+          <>
+            {song.title}
+            {song.artist ? <span className="lyrics-artist"> · {song.artist}</span> : null}
+          </>
+        }
+        meta={linesMeta(lyrics.length, known)}
+        close="Close the lyrics"
+        onClose={onClose}
+      />
       <div className="lyrics-tools" lang="ja">
-        <button className="button small quiet" title="Furigana: new words, all, none (F)" onClick={cycleFurigana}>
+        <button className="button small quiet" title="Furigana: new words, all, off" onClick={cycleFurigana}>
           {FURIGANA_LABEL[furigana]}
         </button>
         {hasRomaji && (
@@ -306,7 +294,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
             On the video: {lineOnVideo ? 'on' : 'off'}
           </button>
         )}
-        {preparation.status?.state !== 'ready' && <TranslateLinesButton lines={lines} english={englishOrPrepared} />}
+        {preparation.status?.state !== 'ready' && <TranslateLinesButton lines={lines} english={englishOrPrepared} context={translationAbout()} />}
         <span className="lyrics-legend" lang="en" title="Underline: how well you know the word">
           <span className="lyrics-legend-new">new</span>
           <span className="lyrics-legend-learning">learning</span>
@@ -341,42 +329,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
         </details>
       )}
 
-      {newWords.length > 0 && (
-        <details className="panel-new" lang="en">
-          <summary>
-            New words in this song <span className="panel-count">{newWords.length}</span>
-          </summary>
-          <p className="panel-hint">
-            Most frequent first.{' '}
-            <button className="panel-link" onClick={() => setPicking((p) => !p)}>
-              Save all {newWords.length} to…
-            </button>
-          </p>
-          {picking && <SavePicker wordIds={newWords.map((w) => w.word.id)} onClose={() => setPicking(false)} />}
-          <ul className="panel-words" lang="ja">
-            {(allWords ? newWords : newWords.slice(0, NEW_WORDS_SHOWN)).map(({ word, count, firstLine }) => (
-              <li key={word.id} className={`panel-word known-${knowledge[word.id] ?? 'new'}`}>
-                <button
-                  className="panel-word-text"
-                  title={`${word.reading} · ${word.meaning}`}
-                  onClick={() => synced && lyrics[firstLine] && seek(lyrics[firstLine])}
-                >
-                  {word.word}
-                  {count > 1 && <span className="panel-word-count">×{count}</span>}
-                </button>
-                <button className="panel-word-known" title="I know this word" aria-label={`I know ${word.word}`} onClick={() => void setKnown(word.id, true)}>
-                  ✓
-                </button>
-              </li>
-            ))}
-          </ul>
-          {newWords.length > NEW_WORDS_SHOWN && (
-            <button className="panel-more" lang="en" onClick={() => setAllWords((a) => !a)}>
-              {allWords ? 'Show fewer' : `Show all ${newWords.length}`}
-            </button>
-          )}
-        </details>
-      )}
+      <NewWords of="song" lines={lines} knowledge={knowledge} saveAll onJump={(line) => synced && lyrics[line] && seek(lyrics[line])} />
 
       <ol className="lyrics-lines" ref={list} onWheel={() => (scrolledAt.current = Date.now())}>
         {lyrics.map((lyric, i) => (
@@ -396,6 +349,7 @@ export function LyricsPanel({ layout = 'side', onClose, videoLine = false }: { l
             romaji={romajiShown}
             onSeek={seek}
             onSync={syncToLine}
+            context={explained === i ? cardContext(lines, i) : undefined}
             join={explained === i ? join : undefined}
           />
         ))}

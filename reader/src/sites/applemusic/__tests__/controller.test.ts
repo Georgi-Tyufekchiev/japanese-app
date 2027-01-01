@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ParsedLyrics } from '../../../lyrics/types';
-import type { LrclibLyrics } from '../../lrclib';
+import { LrclibUnreachable, UNREACHABLE_NOTE, type LrclibLyrics } from '../../lrclib';
 import type { AppleSong } from '../bridge';
 import { APPLE_WAIT_MS, createSongController, lyricsRank, type AppleStatus, type ControllerDeps } from '../controller';
 
@@ -103,6 +103,17 @@ describe('the song controller (S3)', () => {
     expect(lrclib).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(2);
     expect(lrclib).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(shown).toHaveLength(1));
+  });
+
+  it('says LRCLIB was out of reach, and asks again on "Try again"', async () => {
+    const { controller, shown, statuses, lrclib } = setup({ lrclib: LRC });
+    lrclib.mockRejectedValueOnce(new LrclibUnreachable());
+    controller.onSong(song('1'));
+    controller.onNoLyrics('1');
+    await vi.waitFor(() => expect(statuses.at(-1)).toMatchObject({ kind: 'error', message: UNREACHABLE_NOTE }));
+    const last = statuses.at(-1)!;
+    if (last.kind === 'error') last.retry?.();
     await vi.waitFor(() => expect(shown).toHaveLength(1));
   });
 

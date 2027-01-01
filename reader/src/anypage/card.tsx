@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
 
-import overlayCss from '../../entrypoints/youtube.content/style.css?inline';
+import overlayCss from '../overlay/overlay.css?inline';
 import pageCss from '../../entrypoints/anypage.content/style.css?inline';
 import grammarCss from '../overlay/grammar.css?inline';
 import mineCss from '../overlay/mine.css?inline';

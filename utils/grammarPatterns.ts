@@ -211,7 +211,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     // と after a predicate quotes or says "when" (走ると, 正しいと思う): this one joins nouns and names who is with you.
     detect: {
       sequence: ['%grammar&と'],
-      notAfter: ['%plain', '@Polite', '@Polite past', '@Polite negative', '@だ: is', 'だ', 'です', 'である', 'か', 'ます', 'ました'],
+      notAfter: ['%adverb-と', '%plain', '@Polite', '@Polite past', '@Polite negative', '@だ: is', 'だ', 'です', 'である', 'か', 'ます', 'ました'],
       notBefore: ['思う', '言う', 'いう', '呼ぶ', '考える', '信じる', '見なす', '主張', '名付ける', '名づける', QUOTING],
       onlyRoles: ['と:case'],
     },
@@ -375,7 +375,8 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'て-form + next clause',
     note: 'The て-form joins verbs and adjectives: 起[お]きて、食[た]べて、出[で]かけた (got up, ate, went out).',
     example: { ja: '朝[あさ]ご飯[はん]を食[た]べて、学校[がっこう]に行[い]きます。', en: 'I eat breakfast and go to school.' },
-    detect: { sequence: ['@て-form'] },
+    // Only a て that links on to more: not ている's or てください's, not a request at the end, not before a helper.
+    detect: { sequence: ['$て-form'], notFinal: true, notBefore: ['居る', 'いる', 'おる', 'ある', 'おく', 'しまう', 'みる', '頂く', '貰う', '呉れる', 'くれる', '下さる', '下さい', 'ください', 'ほしい', '欲しい', 'いい'] },
     search: ['て', 'で'],
   }),
   p({
@@ -1273,7 +1274,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'て-form + から',
     note: 'The first action is finished before the second starts: 手[て]を洗[あら]ってから食[た]べる. Also "since": 日本[にほん]に来[き]てから三年[さんねん] (three years since I came to Japan).',
     example: { ja: '宿題[しゅくだい]をしてから、遊[あそ]びます。', en: 'I’ll play after doing my homework.' },
-    detect: { sequence: ['@て-form', 'から'] },
+    detect: { sequence: ['$て-form', 'から'] },
     search: ['てから', 'でから'],
   }),
   p({
@@ -2110,12 +2111,21 @@ function isAdjectiveForm(piece: Piece): boolean {
 }
 
 /** A sequence item: a piece's name, `@step` for a step label, `%plain`, `%noun`, `=text`, or alternatives split by | (分|数). */
+/** An adverb that takes と (the dictionary's adv-to words, and mimetic ones): さんさんと, 堂々と, はっきりと. */
+export function saidWithTo(piece: Piece): boolean {
+  if (piece.kind !== 'word' || piece.match.steps.length > 0) return false;
+  return piece.match.word.senses?.some((s) => s.pos.includes('adv-to') || (s.pos.includes('adv') && s.misc?.includes('on-mim'))) === true;
+}
+
 function matchesItem(item: string, piece: Piece): boolean {
   // `a&!b|c`: every part must hold; a part with ! holds when none of its alternatives match.
   if (item.includes('&')) return item.split('&').every((part) => matchesItem(part, piece));
   if (item.startsWith('!')) return !matchesItem(item.slice(1), piece);
   if (item.includes('|')) return item.split('|').some((one) => matchesItem(one, piece));
   if (item.startsWith('@')) return piece.kind === 'word' && piece.match.steps.includes(item.slice(1));
+  // The form the word ends in (輝いている has a て inside it and ends in ている).
+  if (item.startsWith('$')) return piece.kind === 'word' && piece.match.steps[piece.match.steps.length - 1] === item.slice(1);
+  if (item === '%adverb-と') return saidWithTo(piece);
   if (item === '%plain') return isPlainPredicate(piece);
   if (item === '%verb') return isPlainPredicate(piece, true);
   if (item === '%dict') return isVerbForm(piece) && piece.kind === 'word' && piece.match.steps.length === 0;
@@ -2152,6 +2162,21 @@ function splitBySentenceMark(allPieces: readonly Piece[], run: readonly { index:
   return false;
 }
 
+/**
+ * Is a match no more than the particle and verb of a set phrase (気に+なる is no "become")? The card and a line's
+ * grammar list leave it out; a match that reaches outside the phrase, or is on the verb's form, stays.
+ */
+export function insideSetPhrase(pattern: GrammarPattern, pieces: readonly Piece[], indexes: readonly number[]): boolean {
+  const idiomAt = (i: number): string | undefined => {
+    const piece = pieces[i];
+    return piece?.kind === 'word' ? piece.idiom : undefined;
+  };
+  /** Is `i` the particle between the noun and verb of one phrase? */
+  const link = (i: number) => idiomAt(i - 1) !== undefined && idiomAt(i - 1) === idiomAt(i + 1);
+  const verb = (i: number) => idiomAt(i) !== undefined && idiomAt(i - 2) === idiomAt(i);
+  return indexes.length > 0 && indexes.every((i) => link(i) || verb(i)) && (indexes.some(link) || !pattern.detect.steps);
+}
+
 /** Indexes (into `pieces`) of the pieces where the pattern appears; empty when it doesn't. */
 export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]): number[] {
   const { steps = [], stepsAll = [], grammar = [], words = [], classes = [], sequence = [], orSequence = [], orSequences = [], choice = false, notBefore = [], notAfter = [], onlyAfter = [], onlyBefore = [], endQuestion = false, notFinal = false, except, atStart = false, afterQuestionWord = false } = pattern.detect;
@@ -2164,7 +2189,7 @@ export function findPattern(pattern: GrammarPattern, allPieces: readonly Piece[]
       if (piece.kind === 'word') {
         if (piece.match.steps.some((s) => steps.includes(s))) found.add(index);
         if (stepsAll.length > 0 && stepsAll.every((s) => piece.match.steps.includes(s))) found.add(index);
-        if (words.includes(piece.match.word.word) || words.includes(piece.match.word.reading)) found.add(index);
+        if ((words.includes(piece.match.word.word) || words.includes(piece.match.word.reading))) found.add(index);
         if (piece.match.word.conjugation !== null && classes.includes(piece.match.word.conjugation)) found.add(index);
       }
       if (piece.kind === 'grammar' && grammar.includes(piece.grammar.text)) found.add(index);
@@ -2240,7 +2265,10 @@ let courseOrdered: readonly GrammarPattern[] | null = null;
  */
 export function patternsInLine(pieces: readonly Piece[]): GrammarPattern[] {
   courseOrdered ??= courseOrder();
-  return courseOrdered.filter((pattern) => findPattern(pattern, pieces).length > 0);
+  return courseOrdered.filter((pattern) => {
+    const indexes = findPattern(pattern, pieces);
+    return indexes.length > 0 && !insideSetPhrase(pattern, pieces, indexes);
+  });
 }
 
 /** The patterns before and after one in course order, for a pattern page's Previous / Next. */

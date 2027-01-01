@@ -236,6 +236,31 @@ const TABLE = `
 綺麗 きれい|clean|が|部屋 トイレ 手 水 台所 教室 お皿 空気 川 お手洗い
 綺麗 きれい|pretty|が|花 海 景色 星 山 字 写真 着物 女の人 空 桜 夕日 絵 服 声 目 彼女 奥さん 人 月 雪 色 庭
 作る つくる|to make|を|料理 ケーキ カレー ご飯 晩ご飯 朝ご飯 昼ご飯 お弁当 サラダ 友達 音楽 本棚
+守る まもる|to keep (i.e. a promise)|を|約束 秘密 時間 期限 締め切り
+守る まもる|to abide (by the rules)|を|規則 ルール 法律 校則 交通規則 決まり
+破る やぶる|to break (e.g. promise)|を|約束
+破る やぶる|to break (a record)|を|記録
+見る みる|to watch|を|テレビ 映画 番組 ドラマ 試合 アニメ ビデオ
+起きる おきる|to occur|が|事故 事件 地震 戦争 問題 火事 爆発
+起こる おこる|to occur|が|事故 事件 地震 戦争 問題 火事
+起こす おこす|to cause|を|事故 問題 事件 騒ぎ 火事 奇跡 反乱
+立てる たてる|to make (plans)|を|計画 予定 プラン 作戦
+立てる たてる|to make (a noise)|を|音 物音 声
+払う はらう|to pay (e.g. attention)|を|注意 敬意 関心
+譲る ゆずる|to give up (e.g. one's seat)|を|席
+切れる きれる|to expire (time limit|が|期限 賞味期限 パスポート 定期 免許
+打つ うつ|to type|を|メール 文章 電報
+出す だす|=to raise (one's voice)|を|声 大声 大きな声
+取る とる|=to get (sleep, rest)|を|休憩 休息
+掛ける かける|=to spend (time, money)|を|時間 お金
+掛ける かける|=to iron|を|アイロン
+掛かる かかる|=to get a call|が|電話
+付ける つける|=to give (a name)|を|名前
+付ける つける|to keep a diary|を|日記
+焼く やく|=to bake|を|パン ケーキ クッキー
+効く きく|to be effective|が|薬
+渇く かわく|=to be thirsty|が|喉 のど
+痛む いたむ|to hurt|が|胸 頭 歯 腰
 `;
 
 const rules = new Map<string, Collocation[]>();

@@ -57,16 +57,24 @@ export function KanjiHover() {
         if (kanji && current.current === found.literal) setShown({ kanji, rect: found.rect });
       }, DELAY_MS);
     };
+    // A click is not a rest: no preview over what was clicked until the mouse goes to another kanji.
+    const onDown = (event: MouseEvent) => {
+      current.current = kanjiAt(event.clientX, event.clientY)?.literal ?? null;
+      window.clearTimeout(timer.current);
+      setShown(null);
+    };
     const hide = () => {
       current.current = null;
       window.clearTimeout(timer.current);
       setShown(null);
     };
     window.addEventListener('mousemove', onMove);
+    window.addEventListener('mousedown', onDown);
     window.addEventListener('scroll', hide, true);
     window.addEventListener('keydown', hide);
     return () => {
       window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mousedown', onDown);
       window.removeEventListener('scroll', hide, true);
       window.removeEventListener('keydown', hide);
       window.clearTimeout(timer.current);

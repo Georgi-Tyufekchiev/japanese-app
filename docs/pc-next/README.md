@@ -19,6 +19,7 @@ Design around three actions. See what needs doing, understand a Japanese sentenc
 ### Boundaries
 
 - This brief revises the old fixed 176 px rail, left-anchored narrow pages, brown dark neutrals, tiny secondary text, Practice table and dense default grid. In D1 update the conflicting passages in the active PC standard and cross-link the old brief as history. Keep its meanings, key map, study behaviour, Japanese type and accessibility rules. No screen-by-screen styling exceptions just to match a screenshot.
+- The key set is now the one in [pc-reader.md 7.5](../pc-reader.md); where this brief says key map or keyboard stepping, that list wins.
 - Stay inside the reader and PC docs. Keep phone themes, schema, backups, sync, learning state, FSRS, translation priority, AI consent, site permissions, network requests and dictionary unchanged. Do not regenerate data. Preserve existing labels where they carry meaning and every control, including conditional ones absent from the sample. All AI text keeps ✦. Never expose a translation or hint early in a quiz.
 - Keep actual routes, deep links, forward/back navigation, source timestamps, the saved panel width, shortcuts, zoom, pen input, system/light choices and existing theme preference. Give dark mode the design attention. No automated Chrome, look tool or e2e run by agents under the current repo rule. Use component/DOM checks and static fixtures as available. Mark any real extension checks pending honestly.
 

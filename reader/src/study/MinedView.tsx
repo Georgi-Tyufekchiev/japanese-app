@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { deleteSavedLine, getSavedLines, getSavedLineWords } from '@/services/db/savedLines';
 import type { Word } from '@/types/kanji';
@@ -10,7 +10,9 @@ import { SpeakButton } from '../ui/SpeakButton';
 import { useDataStore } from './dataStore';
 import './mined.css';
 import { ALL_LINES, countOf, groupLines, linesOf, sourceTitle, type MinedIndex } from './mined/sources';
+import { neighbourKey } from './mined/neighbour';
 import { navigate } from './nav';
+import { sessionMemory, useKeptScroll } from './sessionMemory';
 import { SavedLineStudy } from './words/SavedLineStudy';
 
 /**
@@ -24,8 +26,21 @@ export function MinedView() {
   const [saved, setSaved] = useState<{ lines: SavedLine[]; words: Map<number, Word> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The source whose lines are shown (ALL_LINES, or a source id) and the line studied in the pane.
-  const [sourceChoice, setSourceChoice] = useState<string>(ALL_LINES);
-  const [lineKey, setLineKey] = useState<string | null>(null);
+  const [sourceChoice, setSourceChoice] = useState<string>(sessionMemory.mined.source);
+  const [lineKey, setLineKey] = useState<string | null>(sessionMemory.mined.line);
+  useEffect(() => {
+    sessionMemory.mined.source = sourceChoice;
+    sessionMemory.mined.line = lineKey;
+  }, [sourceChoice, lineKey]);
+  useKeptScroll('mined', saved !== null);
+  // The row to focus once a deleted line's neighbour is on screen.
+  const focusChosen = useRef(false);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!focusChosen.current) return;
+    focusChosen.current = false;
+    list.current?.querySelector<HTMLElement>('.mined-line.chosen .mined-line-main')?.focus();
+  }, [saved]);
 
   useEffect(() => {
     let active = true;
@@ -51,6 +66,18 @@ export function MinedView() {
   const chosen = shown.lines.find((l) => l.key === lineKey) ?? shown.lines[0] ?? null;
   const openWord = (wordId: number) => navigate({ section: 'words', wordId });
   const empty = saved !== null && saved.lines.length === 0;
+  // Deleting the chosen line chooses the one beside it; another line's delete leaves the choice alone.
+  const remove = (key: string) => {
+    const next = key === chosen?.key ? neighbourKey(shown.lines, key) : (chosen?.key ?? null);
+    void deleteSavedLine(key)
+      .then(() => deleteClipFor(key))
+      .then(() => {
+        focusChosen.current = true;
+        setLineKey(next);
+        changed();
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  };
 
   return (
     <div className={`view mined${empty ? ' reading' : ''}`}>
@@ -112,7 +139,7 @@ export function MinedView() {
                   : 'Newest first'}
               </p>
             </header>
-            <ul className="mined-line-list">
+            <ul className="mined-line-list" ref={list}>
               {shown.lines.map((line) => (
                 <MinedLine
                   key={line.key}
@@ -122,7 +149,7 @@ export function MinedView() {
                   selected={line.key === chosen?.key}
                   onSelect={() => setLineKey(line.key)}
                   onOpenWord={openWord}
-                  onDelete={() => void deleteSavedLine(line.key).then(() => deleteClipFor(line.key)).then(changed)}
+                  onDelete={() => remove(line.key)}
                 />
               ))}
             </ul>

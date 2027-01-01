@@ -248,3 +248,33 @@
 二人だけの秘密 ; 二人(ふたり)=two 秘密(ひみつ)=secret
 いつか海へ行きたいな ; いつか=some ?day|sometime|one day 海(うみ)=sea|ocean 行きたい(いきたい)=go
 君が笑うと嬉しくなる ; 笑う(わらう)=laugh|smile 嬉しく(うれしく)=happy|glad なる=become
+## spoken and shop lines: one word read or meant two ways, with its counter-example
+このカレーは辛い。 ; 辛い(からい)=spicy|hot
+別れるのは辛い。 ; 辛い(つらい)=painful|hard|tough
+空の箱を捨てる。 ; 空(から)=empty
+空がきれいだ。 ; 空(そら)=sky
+額に汗をかく。 ; 額(ひたい)=forehead かく=sweat|perspire
+寄付の額は多い。 ; 額(がく)=amount
+背中をかく。 ; かく=scratch
+銃に弾を込める。 ; 弾(たま)=bullet
+夜が明ける。 ; 明ける(あける)=dawn
+この道は車がたくさん通っている。 ; 通っている(とおっている)=go(ing)? by
+彼は学校に通っている。 ; 通っている(かよっている)=go|attend|commut
+夜の公園は人気がない。 ; 人気(ひとけ)=people
+彼は学生に人気がある。 ; 人気(にんき)=popular
+生と死について考える。 ; 生(せい)=life
+生の魚を食べる。 ; 生(なま)=raw
+表に出ろ。 ; 表(おもて)=outside
+この表を見てください。 ; 表(ひょう)=table|chart
+駅まで十分かかる。 ; 十分(じゅっぷん)=ten|minute
+十分休んでください。 ; 十分(じゅうぶん)=enough|plenty
+できるわけないだろ。 ; わけない=no way
+早く寝なさい。 ; 早く(はやく)=early
+早く走って。 ; 早く(はやく)=fast|quick|soon
+十時に出発します。 ; 出発します(しゅっぱつします)=depart
+窓が開いている。 ; 開いている(あいている)=open
+約束を忘れてた。 ; 忘れてた(わすれてた)=forg
+母が電話してくれる。 ; 電話してくれる(でんわしてくれる)=phone|call
+机の上に何もない。 ; ない=nonexistent|not|nothing
+百円玉を二枚ください。 ; 玉(だま|たま)=coin
+日本へ行くことがある。 ; ことがある=there are times

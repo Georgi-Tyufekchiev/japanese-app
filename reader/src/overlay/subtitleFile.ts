@@ -26,8 +26,6 @@ import { readTrack } from './track';
 export interface FileHooks {
   /** The video's element, for where a drop counts. */
   video(): HTMLVideoElement | null;
-  /** The site's own captions: hidden while the file's line shows, put back when it goes. */
-  hideNative(hide: boolean): void;
   /** Starts the video over, asking the site for its own track again. */
   restore(): void;
   /** A dropped file that is not a subtitle file but something the page takes itself (the local player's videos). */
@@ -85,7 +83,6 @@ function show(text: string, name: string, offsetMs: number): void {
     explained: null,
     english: alignEnglish(shifted, s.englishCues),
   }));
-  hooks?.hideNative(true);
   void readTrack(cues, false, () => generation === mine);
 }
 
@@ -183,7 +180,6 @@ export async function removeSubtitleFile(): Promise<void> {
   const keys = keysForVideo();
   resetFile();
   if (keys.episode) await forgetFile(keys.episode);
-  hooks?.hideNative(false);
   hooks?.restore();
 }
 

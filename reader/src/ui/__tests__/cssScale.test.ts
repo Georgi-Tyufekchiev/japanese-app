@@ -109,9 +109,9 @@ describe('the scales', () => {
       'src/player/player.css',
       'src/lyrics/lyrics.css',
       'src/lyrics/words.css',
-      'entrypoints/youtube.content/style.css',
-      'entrypoints/youtube.content/panel.css',
-      'entrypoints/youtube.content/control.css',
+      'src/overlay/overlay.css',
+      'src/overlay/panel.css',
+      'src/overlay/control.css',
       'entrypoints/applemusic.content/style.css',
       'entrypoints/anypage.content/style.css',
     ]) {
@@ -145,7 +145,7 @@ describe('the tokens (the choices of docs/pc-redesign.md 3, one value each)', ()
     expect(read('src/ui/base.css')).toContain("@import './overlay-scale.css'");
   });
   it('sizes the word popup from the overlay scale, up to about 40% of the picture, and scrolls what is longer (P9)', () => {
-    const popup = read('entrypoints/youtube.content/style.css');
+    const popup = read('src/overlay/overlay.css');
     const rule = /\.onigi-popup\s*\{([^}]*)\}/.exec(popup)?.[1] ?? '';
     expect(rule).toMatch(/max-width:[^;]*40cqw/);
     expect(rule).toMatch(/font-size:\s*var\(--ov-body\)/);

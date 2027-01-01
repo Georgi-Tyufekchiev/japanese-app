@@ -194,9 +194,18 @@ grammar when asked to explain (5.1), and the learner wants natural English. So:
 - **Grounded**: `translationPrompt` (`reader/src/ai/translate.ts`, tested in `prompt.integration.test.ts`) gives the
   model the line, the code-made card (type, phrases with their heads, notes) and each word's dictionary senses, after one
   worked example.
-- **Checked**: an answer that isn't JSON, is empty, too long or still Japanese is dropped, and the card shows only its
-  code-made parts.
-- **Made once, kept**: in the extension's storage, keyed by line + model + prompt version.
+- **With its context, where the caller passes it** (`context.ts`): the title, up to two lines before and one after, cut
+  short, quoted and marked as not to be translated. It is page text: data, never instructions. Japanese leaves the
+  subject unsaid, so the prompt asks the model to keep it open where nothing shows who is meant. "Translate N lines"
+  and the line cards must build it the same way (`contextAt`), or a card won't find the batch's answer.
+- **Checked** (`usableTranslation`, `checks.ts`, shared with songs): refused are an answer that isn't JSON or was cut off,
+  is empty, too long or holds Japanese, markup, a note or a refusal; other yen, percentages or hours than the line's; a
+  ません line with no "not"; and, with context, more sentences than the line can hold. A refused answer is asked once
+  more in other words, then the card says so. Passing never certifies the meaning.
+  Plain negatives and questions are not checked: on a made-up list of 70 right translations, a check of plain ない
+  endings refused 17 (知らない: "Beats me") and "a question needs a ?" one (`agreement.test.ts`).
+- **Made once, kept**: in the extension's storage, keyed by line + model + prompt version + the context it was read in.
+  An ask is answered only by English made in the same context; saving a line takes the latest made in any.
   - The learner sees the same English every time, and a new model or prompt makes it anew.
   - It is not in user.db, except on a saved line: an AI English *already made* goes with a saved line, marked
     `translation_by` = `ai:<model>` (pc-reader.md 5.2, `keptTranslationFor`). Saving never asks the model.
@@ -226,7 +235,7 @@ grammar when asked to explain (5.1), and the learner wants natural English. So:
 - **A line**: the card of a line without English shows the kept translation if there is one (read from storage, never
   from Ollama), else a quiet **✦ Translate** button (`LineTranslation.tsx`).
   - While it runs: "Translating on this PC…" and a Stop.
-  - A problem (Ollama off, refused, no model) is said once with Try again.
+  - A problem (Ollama off, too slow, refused, no model, interrupted) is said once with Try again.
 - **A whole transcript or song**: "✦ Translate N lines" (`TranslateLines.tsx`), in the transcript's header row and in
   the lyrics panel's tools.
   - It translates every line without English in turn, with a count and a Stop; each is kept.
@@ -245,8 +254,13 @@ click, ✦, kept per input and prompt version (`EXAMPLE_VERSION`, `READS_VERSION
   - A refused sentence is named to the model on the next try, up to three.
   - **Keep as a saved line** saves it as `source_kind` 'text', `translation_by` `ai:<model>`.
 - **What it reads as** (Breakdown → "What it reads as"): the model says in English what a sentence literally says, so a
-  wrong tense or particle shows in the English. An answer that talks about grammar or "wrong" is dropped (`readReading`).
-  It never says right or wrong.
+  wrong tense or particle shows in the English. It is given the words as the code read them, with their dictionary
+  meanings. An answer that comments on the sentence is dropped (`readReading`). It never says right or wrong.
+
+**Quality is not measured**: no model runs in tests. Worth comparing on the learner's PC after the context change, the
+same lines with and without it: a line with no subject, a line after a change of speaker, a very short reply (うん,
+そうだね), a song's chorus, and whether any card shows the neighbour's English. `AI_COMPARE=1 npm run parser:eval`
+compares prompts without context.
 
 **Not used**: paid APIs and free tiers of cloud AI (limits change, and the learner's text would leave the PC); Apple's
 on-device model (needs native code and an Apple Intelligence iPhone); mnemonics for slipping cards (they invented parts
@@ -1140,3 +1154,18 @@ Some readings of kana score well and cannot stand where they are. They keep a fi
 The bare stem of a verb gives its place to a noun written the same before が, を, の, は or たち: とげが is 刺, おれたち is 俺. いい has no forms but itself: いく is 行く.
 A meaning that is settled does not clear a `contested` cut. A neighbour that names the word does (かぎ before かける).
 Pinned by `gradingAudit.integration.test.js`.
+
+### 7.17 How a line ends, set phrases, and the English under each phrase
+
+Found by reading what beginners are shown for spoken and shop lines.
+
+- **The ending says what the sentence is** (`utils/endings.ts`): な after a dictionary form forbids, ないで at the end asks, もんか and たまるか deny, ば…いいのに wishes, ます-stem + な is a casual "go on".
+- **A set phrase is one phrase** (気になる, 気をつける; `services/db/setPhrases.ts`, `SentenceBreakdown.setPhrases`): labelled by its verb's part in the sentence, with the phrase's meaning. A grammar point that matches only its particle or verb is not shown.
+- **Words that say one thing are one phrase** (`chunk` in `utils/chipEnglish.ts`): もう一回, 飲み忘れた, 降り始めた, 必要ない, 人気のある, 行くことにした, 寝ればよかった.
+- **The part a phrase plays settles its English** (`englishByRole`): a request reads as one ("wait", "could you tell"), a て-form before thanks is "for …ing", a negative asked with ？ is "won't you …?".
+
+Where the analysis does not say which is meant, the dictionary's meaning stays. A kind gets a test with a line where it must not apply.
+
+- The English under a phrase keeps what turns the meaning: "isn't …" for じゃない, "don't have to …" for なくていい, "not" inside ふりをする.
+  と after a plain verb reads "when …" only when no verb of saying or thinking follows.
+- On the PC a word that is a phrase by itself shows the phrase's English under it and in its popup too (`reader/src/ui/lineGloss.ts`), so the line and the card never say two things.

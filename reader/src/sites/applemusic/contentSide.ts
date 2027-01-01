@@ -1,17 +1,21 @@
-import { browser } from 'wxt/browser';
 import type { ContentScriptContext } from 'wxt/utils/content-script-context';
 
-import { clearLyrics, showLyrics } from '../../lyrics/load';
-import { setPlayer } from '../../overlay/player';
-import { startWatchRecorder } from '../../overlay/watchRecorder';
+import { clearLyrics } from '../../lyrics/load';
+import { loadSongsPanel } from '../../lyrics/ui';
+import { loadEnabled } from '../../overlay/enabled';
 import { loadEnglish } from '../../overlay/english';
+import { startKeys } from '../../overlay/keys';
+import { setPlayer } from '../../overlay/player';
+import { useOverlay } from '../../overlay/store';
 import { loadFurigana } from '../../overlay/track';
-import { clearLyricsActions, setLyricsActions } from '../../lyrics/actions';
-import { getSongMemory, setSongMemory } from '../../lyrics/memoryStore';
-import { LRCLIB_MESSAGE, type LrclibLyrics, type SongQuery } from '../lrclib';
-import { BRIDGE, pageStorefront, readFromPage, type Command, type ToPage } from './bridge';
+import { startWatchRecorder } from '../../overlay/watchRecorder';
+import { APPLE_MUSIC } from '../registry';
+import { songDeps } from '../shared/lrclibClient';
+import { post } from '../shared/messages';
+import { BRIDGE, pageStorefront, readFromPage, type Command } from './bridge';
 import { createSongController } from './controller';
-import { loadSongsPanel, useSongsUi } from '../../lyrics/ui';
+
+const send = (command: Command) => post(BRIDGE, 'content', command);
 
 /**
  * The Apple Music adapter's content-script half (docs/pc-reader.md 4.6.1, 6.6): follows the song the page side
@@ -20,12 +24,10 @@ import { loadSongsPanel, useSongsUi } from '../../lyrics/ui';
  */
 export function startAppleMusic(ctx: ContentScriptContext): void {
   const log = (...args: unknown[]) => console.info('[Onigi Reader]', ...args);
-  log('Apple Music content script started');
+  log('content script started', APPLE_MUSIC.id);
   void loadFurigana();
   void loadEnglish();
   void loadSongsPanel();
-
-  const send = (command: Command) => window.postMessage({ bridge: BRIDGE, from: 'content', ...command } satisfies ToPage, location.origin);
 
   /** The element that plays the song: the one playing, else one that has played, else the first. */
   const audio = (): HTMLMediaElement | null => {
@@ -33,66 +35,59 @@ export function startAppleMusic(ctx: ContentScriptContext): void {
     return all.find((a) => !a.paused) ?? all.find((a) => a.currentTime > 0) ?? all[0] ?? null;
   };
 
-  const lrclib = async (query: SongQuery, fresh?: boolean): Promise<LrclibLyrics | null> => {
-    try {
-      return ((await browser.runtime.sendMessage({ type: LRCLIB_MESSAGE, ...query, ...(fresh ? { fresh: true } : {}) })) as LrclibLyrics | null) ?? null;
-    } catch {
-      return null;
-    }
-  };
-
-  const controller = createSongController({
-    show: (parsed, song, isCurrent, offsetMs) => {
-      log(`lyrics (${song.source}, ${parsed.timing} timing): ${parsed.lines.length} lines`);
-      void showLyrics(parsed, song, isCurrent, offsetMs);
-    },
-    clear: clearLyrics,
-    setStatus: (status) => useSongsUi.setState({ status }),
-    lrclib,
-    memory: { get: getSongMemory, set: (key, patch) => void setSongMemory(key, patch) },
-    offerChanges: (offer) => (offer ? setLyricsActions(offer) : clearLyricsActions()),
-    pageStorefront: () => pageStorefront(location.pathname),
-    setTimeout: (run, ms) => setTimeout(run, ms),
-    clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
-  });
+  const controller = createSongController({ ...songDeps(log), pageStorefront: () => pageStorefront(location.pathname) });
 
   setPlayer({
     paused: () => audio()?.paused ?? true,
     pause: () => send({ kind: 'pause' }),
     play: () => send({ kind: 'play' }),
     time: () => (audio()?.currentTime ?? 0) * 1000,
-    seek: (ms) => send({ kind: 'seek', ms }),
+    seek: (ms) => send({ kind: 'seek', ms: Math.max(0, ms) }),
     // The artist is the show: "Save to…" remembers its choice per artist and makes "<artist> · words".
     source: () => {
       const song = controller.current();
       return {
-        site: 'applemusic',
-        kind: 'song',
+        site: APPLE_MUSIC.id,
+        kind: APPLE_MUSIC.sourceKind,
         videoId: song?.songId ?? null,
         title: song ? `${song.title}${song.artist ? ` · ${song.artist}` : ''}`.slice(0, 200) : '',
         show: song?.artist || null,
       };
     },
   });
-
+  startKeys(ctx);
   // Stats' source: the song's title and the share of its words known (the tally keys songs by id).
   startWatchRecorder(ctx);
+
+  // Off: the lyrics go and Apple's own pane is back. On: the page side is asked again what plays.
+  const unsubscribe = useOverlay.subscribe((state, previous) => {
+    if (state.enabled === previous.enabled) return;
+    if (state.enabled === false) {
+      controller.onSong(null);
+      useOverlay.setState({ status: { kind: 'off' } });
+    } else {
+      useOverlay.setState({ status: { kind: 'idle' } });
+      send({ kind: 'hello' });
+    }
+  });
 
   ctx.addEventListener(window, 'message', (event) => {
     if (event.source !== window) return;
     const message = readFromPage(event.data);
-    if (!message) return;
+    if (!message || useOverlay.getState().enabled !== true) return;
     if (message.kind === 'song') {
-      const { songId, title, artist, durationMs, accountStorefront } = message;
+      const { songId, title, artist, durationMs, accountStorefront, signedIn } = message;
       log('song', songId, title, artist);
-      controller.onSong({ songId, title, artist, durationMs, accountStorefront });
+      controller.onSong({ songId, title, artist, durationMs, accountStorefront, signedIn });
     } else if (message.kind === 'idle') controller.onSong(null);
     else if (message.kind === 'lyrics') controller.onLyrics(message.songId, message.lyrics, message.ttml);
     else if (message.kind === 'nolyrics') controller.onNoLyrics(message.songId);
   });
-  send({ kind: 'hello' });
+  // The on / off setting first; once it is read, the subscription above asks the page side what plays.
+  void loadEnabled();
 
   ctx.onInvalidated(() => {
+    unsubscribe();
     controller.dispose();
     clearLyrics();
     setPlayer(null);

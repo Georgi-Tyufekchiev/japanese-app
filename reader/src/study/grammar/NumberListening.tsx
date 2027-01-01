@@ -124,7 +124,7 @@ function Field({
 /**
  * Number listening (docs/number-listening.md 4.3): the Counters & numbers page's Listen. A round of 10 numbers, prices,
  * times, dates or counted things, each spoken once as its kana reading; the learner types what they heard. Nothing is
- * saved: no practice log, no streak. Enter checks and goes on, R plays again, S plays slower, Esc closes.
+ * saved: no practice log, no streak. Keys: listenKeyAction.
  */
 export function NumberListening({ onClose }: { onClose: () => void }) {
   const [settings, setSettings] = useState<Settings>({
@@ -187,12 +187,10 @@ export function NumberListening({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
       const target = event.target;
-      // Enter on a button other than a choice keeps its own meaning (Play again, Done...).
-      const onOtherButton =
-        target instanceof HTMLElement && target.tagName === 'BUTTON' && !target.classList.contains('nl-choice');
-      if (event.key === 'Enter' && (onOtherButton || !item)) return;
+      // Space on a button presses it (a choice, Play again, Done...): the browser's own.
+      if (event.key === ' ' && target instanceof HTMLElement && target.tagName === 'BUTTON') return;
       const action = listenKeyAction(event.key, {
         typing: isTyping(target),
         checked: check !== null,
@@ -203,7 +201,7 @@ export function NumberListening({ onClose }: { onClose: () => void }) {
       if (action === 'close') onClose();
       else if (action === 'check') doCheck();
       else if (action === 'next') next();
-      else if (item) say(item.spoken, action === 'slower');
+      else if (item) say(item.spoken);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -300,10 +298,10 @@ export function NumberListening({ onClose }: { onClose: () => void }) {
       </div>
       <div className="nl-play">
         <button className="button outline indigo" onClick={() => say(item.spoken)}>
-          <SpeakIcon /> Play again <kbd>R</kbd>
+          <SpeakIcon /> Play again <kbd>P</kbd>
         </button>
         <button className="button outline indigo" onClick={() => say(item.spoken, true)}>
-          Slower <kbd>S</kbd>
+          Slower
         </button>
       </div>
       <div key={item.id} className="nl-answer">
@@ -323,11 +321,11 @@ export function NumberListening({ onClose }: { onClose: () => void }) {
       {checked && <Heard item={item} />}
       <div className="nl-next">
         {checked ? (
-          <button className="button indigo" onClick={next}>
-            {index + 1 >= items.length ? 'Finish' : 'Next'} <kbd>Enter</kbd>
+          <button key="next" className="button indigo" autoFocus onClick={next}>
+            {index + 1 >= items.length ? 'Finish' : 'Next'} <kbd>Space</kbd>
           </button>
         ) : (
-          <button className="button indigo" disabled={!complete} onClick={doCheck}>
+          <button key="check" className="button indigo" disabled={!complete} onClick={doCheck}>
             Check <kbd>Enter</kbd>
           </button>
         )}

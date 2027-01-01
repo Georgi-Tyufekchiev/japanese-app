@@ -2,6 +2,7 @@ import type { FuriganaSegment, LeitnerStatus, Word, WordRow } from '@/types/kanj
 import { isLeitnerBox } from '@/types/kanji';
 import { GRAMMAR } from '@/utils/grammar';
 import { commonName } from '@/utils/commonNames';
+import { baseGloss, englishForm } from '@/utils/formEnglish';
 import { katakanaToHiragana } from '@/utils/kana';
 import { applyReadingHints, extractBracketReadings } from '@/utils/readingHints';
 import { parsePhrases, phrasesForPieces, type SentencePhrase, type StructureWeights } from '@/utils/parse/dependency';
@@ -15,6 +16,7 @@ import { lookupNames } from './names';
 import { recordDeletion } from './tombstones';
 import { runInTransactionAsync } from './transaction';
 import { toWord } from './queries';
+import { SET_PHRASE_PIECES, withSetPhrases, type PhrasedLine } from './setPhrases';
 
 export interface BreakdownKanji {
   literal: string;
@@ -33,6 +35,22 @@ export interface SentenceBreakdown {
    * parser weights are there (Onigi Reader only); absent otherwise.
    */
   phrases?: SentencePhrase[];
+  /** Noun + particle + verb that the dictionary has as one expression (気になる, 手に入れる); absent when there are none. */
+  setPhrases?: FoundSetPhrase[];
+}
+
+export interface FoundSetPhrase {
+  /** Indexes into `pieces`, both inside the phrase: the noun and the verb. */
+  start: number;
+  end: number;
+  /** The expression's word id, and its dictionary spelling. */
+  id: number;
+  text: string;
+  /** The reading of `text`, and `text` cut into segments with their furigana. */
+  reading: string;
+  furigana: FuriganaSegment[];
+  /** Its first meaning, in the form the verb is in (気にしないで: "don't mind"). */
+  meaning: string;
 }
 
 export interface HistoryEntry {
@@ -163,6 +181,29 @@ export function setDefaultAnalysis(
 /** Whether breakdowns carry the morphological analysis (so pieces have a part of speech and particle roles). */
 export const hasDefaultAnalysis = (): boolean => defaultAnalysis !== null;
 
+/** The set phrases as data, and on the noun and verb pieces so that the sentence card can name them. */
+function markSetPhrases({ pieces, phrases }: PhrasedLine): { pieces: Piece[]; found: FoundSetPhrase[] } {
+  const marked = [...pieces];
+  // 見に行く: a verb's stem before に is a purpose, not the noun of an idiom.
+  const named = phrases.filter(({ first }) => {
+    const noun = marked[first];
+    return noun.kind === 'word' && noun.match.steps.length === 0;
+  });
+  const found = named.map(({ first, word, steps }) => {
+    const end = first + SET_PHRASE_PIECES - 1;
+    const gloss = word.senses[0]?.glosses[0] ?? word.meaning;
+    // A て-form at the end says nothing of the idiom (気をつけてね: "be careful", not "is careful and …").
+    const said = steps[steps.length - 1] === 'て-form' ? steps.slice(0, -1) : steps;
+    const meaning = (said.length > 0 ? englishForm(gloss, said, true, word.word) : null) ?? baseGloss(gloss, true);
+    for (const i of [first, end]) {
+      const piece = marked[i];
+      if (piece.kind === 'word') marked[i] = { ...piece, idiom: meaning };
+    }
+    return { start: first, end, id: word.id, text: word.word, reading: word.reading, furigana: word.furigana, meaning };
+  });
+  return { pieces: marked, found };
+}
+
 /** Several sentences at once, with one dictionary query for all of them. */
 export async function breakDownTexts(texts: readonly string[], options: BreakdownOptions = {}): Promise<SentenceBreakdown[]> {
   const db = getDatabase();
@@ -238,7 +279,7 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
       { literal: k.literal, meaning: firstString(k.meanings) ?? '', box: isLeitnerBox(k.box) ? k.box : null },
     ]),
   );
-  return cleaned.map((text, at) => {
+  const broken = cleaned.map((text, at) => {
     const morphemes = analyse ? analyse(text) : null;
     const cut = breakDownSentence(
       text,
@@ -249,14 +290,18 @@ export async function breakDownTexts(texts: readonly string[], options: Breakdow
       (term) => names.get(term) ?? commonName(term),
       lookupCache,
     );
-    const pieces = settleWords(cut);
+    return { text, at, morphemes, pieces: settleWords(cut) };
+  });
+  const phrased = await withSetPhrases(broken.map((b) => b.pieces), rows);
+  return broken.map(({ text, at, morphemes }, n) => {
+    const { pieces, found } = markSetPhrases(phrased[n]);
     const kanji: Record<string, BreakdownKanji> = {};
     for (const ch of Array.from(text)) {
       const found = allKanji.get(ch);
       if (found) kanji[ch] = found;
     }
     const phrases = morphemes && structure ? phrasesForPieces(parsePhrases(morphemes, structure), pieces) : undefined;
-    return applyReadingHints({ text, pieces, kanji, ...(phrases ? { phrases } : {}) }, parsed[at].hints);
+    return applyReadingHints({ text, pieces, kanji, ...(phrases ? { phrases } : {}), ...(found.length > 0 ? { setPhrases: found } : {}) }, parsed[at].hints);
   });
 }
 

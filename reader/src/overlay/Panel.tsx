@@ -1,51 +1,41 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
+import { lineTime } from '@/utils/savedLines';
+
 import { TranslateLinesButton } from '../ai/TranslateLines';
 import { useLyrics } from '../lyrics/store';
 import { LineCard } from './LineCard';
-import { FOLLOW_FROM_LINES, FOLLOW_STEP, followWindow, newWordsOf, togglePanel, unknownWordIds } from './panelState';
+import { keyName } from './keyMap';
+import { NewWords } from './NewWords';
+import { linesMeta, PanelHead } from './PanelHead';
+import { FOLLOW_FROM_LINES, FOLLOW_PAUSE_MS, FOLLOW_STEP, followWindow, INTO_LINE_MS, togglePanel, unknownWordIds } from './panelState';
 import { MineButton } from './MineButton';
 import { PanelResizer } from './PanelResizer';
 import { scrollWithin } from './scrollWithin';
 import { usePanelWidthVar } from './panelWidth';
 import { player } from './player';
-import { SavePicker } from './SavePicker';
 import { useOverlay } from './store';
 import { syncFileToLine } from './subtitleFile';
-import { setKnown, setKnownMany } from './track';
+import { cardContext, translationAbout } from './translation';
 import { useLineJoin } from './useLineJoin';
 
-/** New words shown at once; the rest behind "Show all". */
-const NEW_WORDS_SHOWN = 40;
-/** After the learner scrolls the list, it stops following the video for a while. */
-const FOLLOW_PAUSE_MS = 5000;
-/** Seeking lands a moment into the line, so the line on screen is the one clicked. */
-const INTO_LINE_MS = 30;
 const NO_EXTRA = { before: 0, after: 0 };
 
-const time = (ms: number) => {
-  const s = Math.floor(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
-
-/**
- * The height to fill: YouTube's player, so the panel lines up with the video beside it (and follows theater mode), or
- * the element `fitTo` gives (Netflix's drawer).
- */
-function usePanelHeight(fitTo: (() => Element | null) | undefined): number {
+/** The height to fill: the element beside the panel (YouTube's player, so they line up; Netflix's drawer). */
+function usePanelHeight(fitTo: () => Element | null, least: number): number {
   const [height, setHeight] = useState(480);
   useEffect(() => {
-    const element = fitTo ? fitTo() : document.getElementById('movie_player');
+    const element = fitTo();
     if (!element) return;
-    const fit = () => setHeight(Math.max(fitTo ? 160 : 320, Math.round(element.getBoundingClientRect().height)));
+    const fit = () => setHeight(Math.max(least, Math.round(element.getBoundingClientRect().height)));
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [fitTo]);
+  }, [fitTo, least]);
   return height;
 }
 
@@ -54,7 +44,7 @@ function usePanelHeight(fitTo: (() => Element | null) | undefined): number {
  * time and its words not known yet underlined, ● on the lines with exactly one (i+1, the best to learn from); a click
  * jumps there, and the line being spoken stays in view. Above it, the video's new words, most frequent first.
  */
-export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
+export function Panel({ fitTo, least = 160 }: { fitTo: () => Element | null; least?: number }) {
   const lyricsShown = useLyrics((s) => s.song !== null);
   const open = useOverlay((s) => s.panelOpen && s.enabled === true && (s.status.kind === 'loaded' || s.status.kind === 'reading')) && !lyricsShown;
   const status = useOverlay((s) => s.status);
@@ -66,7 +56,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   const english = useOverlay((s) => s.english);
   const englishShown = useOverlay((s) => s.englishShown);
   const file = useOverlay((s) => s.file);
-  const height = usePanelHeight(fitTo);
+  const height = usePanelHeight(fitTo, least);
   // The open card's line may be half a sentence: its card offers the whole one (breakdown.md 7.7).
   const join = useLineJoin(explained, lines, cues, english);
   const section = useRef<HTMLElement>(null);
@@ -74,14 +64,6 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   usePanelWidthVar(section, open);
   const list = useRef<HTMLOListElement>(null);
   const scrolledAt = useRef(0);
-  const [allWords, setAllWords] = useState(false);
-  // Select: many new words at once, marked known or saved (pc-reader.md 4.5).
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
-  const [picking, setPicking] = useState(false);
-  const [marked, setMarked] = useState<number[] | null>(null);
-
-  const newWords = useMemo(() => newWordsOf(lines, knowledge), [lines, knowledge]);
   const known = status.kind === 'loaded' && status.words > 0 ? Math.round((status.known / status.words) * 100) : null;
 
   // A long track shows the lines around now (FOLLOW_FROM_LINES), unless the learner asks for the whole script. The
@@ -119,32 +101,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
     setExtra((e) => ({ ...e, [side]: e[side] + FOLLOW_STEP }));
   };
 
-  // Words marked known leave the list, and the selection with them.
-  const listed = new Set(newWords.map((w) => w.word.id));
-  const chosen = [...selected].filter((id) => listed.has(id));
-
   if (!open) return null;
-  const toggle = (id: number) =>
-    setSelected((s) => {
-      const next = new Set(s);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const stopSelecting = () => {
-    setSelecting(false);
-    setSelected(new Set());
-    setPicking(false);
-  };
-  const markKnown = () => {
-    const ids = chosen;
-    setSelected(new Set());
-    setPicking(false);
-    void setKnownMany(ids, true).then(() => setMarked(ids));
-  };
-  const undoMarked = () => {
-    if (marked) void setKnownMany(marked, false);
-    setMarked(null);
-  };
   const jump = (ms: number) => {
     const video = player();
     if (!video) return;
@@ -156,12 +113,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
   return (
     <section className="onigi-panel" ref={section} style={{ height }} lang="ja">
       <PanelResizer panel={section} />
-      <header className="panel-head" lang="en">
-        <span className="panel-mark">鬼</span>
-        <span className="panel-title">Transcript</span>
-        <span className="panel-meta">
-          {cues.length} {cues.length === 1 ? 'line' : 'lines'}{known !== null ? ` · ${known}% of words known` : ''}
-        </span>
+      <PanelHead title="Transcript" meta={linesMeta(cues.length, known)} close="Close the transcript" onClose={togglePanel}>
         {cues.length >= FOLLOW_FROM_LINES && (
           <button
             className="panel-scope"
@@ -174,80 +126,14 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
             {whole ? 'Around now' : 'Whole script'}
           </button>
         )}
-        <button className="panel-close" title="Close the transcript (G)" aria-label="Close the transcript" onClick={togglePanel}>
-          ×
-        </button>
-      </header>
+      </PanelHead>
 
       {/* Translate lines without English: the one click that translates the whole script (breakdown.md 5 Q6). */}
       <div className="panel-translate" lang="en">
-        <TranslateLinesButton lines={lines} english={english} />
+        <TranslateLinesButton lines={lines} english={english} context={translationAbout()} />
       </div>
 
-      {newWords.length > 0 && (
-        <details className="panel-new" lang="en">
-          <summary>
-            New words in this video <span className="panel-count">{newWords.length}</span>
-          </summary>
-          {selecting ? (
-            <div className="panel-select" lang="en">
-              <span className="panel-selected">{chosen.length} selected</span>
-              <button onClick={() => setSelected(new Set(listed))}>All {newWords.length}</button>
-              <button onClick={() => setSelected(new Set([...listed].filter((id) => !selected.has(id))))}>Invert</button>
-              <button onClick={() => setSelected(new Set())}>None</button>
-              <span className="panel-select-gap" />
-              <button className="panel-act known" disabled={chosen.length === 0} onClick={markKnown}>
-                ✓ Known
-              </button>
-              <button className="panel-act save" disabled={chosen.length === 0} onClick={() => setPicking(true)}>
-                Save to…
-              </button>
-              <button onClick={stopSelecting}>Done</button>
-            </div>
-          ) : (
-            <p className="panel-hint">
-              Most frequent first.{' '}
-              <button className="panel-link" onClick={() => setSelecting(true)}>
-                Select several…
-              </button>
-            </p>
-          )}
-          {marked && (
-            <p className="panel-hint panel-done" lang="en">
-              {marked.length === 1 ? 'One word' : `${marked.length} words`} marked known.{' '}
-              <button className="panel-link" onClick={undoMarked}>
-                Undo
-              </button>
-            </p>
-          )}
-          {picking && chosen.length > 0 && <SavePicker wordIds={chosen} onClose={() => setPicking(false)} />}
-          <ul className={`panel-words${selecting ? ' selecting' : ''}`} lang="ja">
-            {(allWords || selecting ? newWords : newWords.slice(0, NEW_WORDS_SHOWN)).map(({ word, count, firstLine }) => (
-              <li key={word.id} className={`panel-word known-${knowledge[word.id] ?? 'new'}${selected.has(word.id) ? ' selected' : ''}`}>
-                <button
-                  className="panel-word-text"
-                  title={`${word.reading} · ${word.meaning}`}
-                  aria-pressed={selecting ? selected.has(word.id) : undefined}
-                  onClick={() => (selecting ? toggle(word.id) : jump(cues[firstLine].startMs))}
-                >
-                  {word.word}
-                  {count > 1 && <span className="panel-word-count">×{count}</span>}
-                </button>
-                {!selecting && (
-                  <button className="panel-word-known" title="I know this word" aria-label={`I know ${word.word}`} onClick={() => void setKnown(word.id, true)}>
-                    ✓
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {newWords.length > NEW_WORDS_SHOWN && !selecting && (
-            <button className="panel-more" lang="en" onClick={() => setAllWords((a) => !a)}>
-              {allWords ? 'Show fewer' : `Show all ${newWords.length}`}
-            </button>
-          )}
-        </details>
-      )}
+      <NewWords of="video" lines={lines} knowledge={knowledge} onJump={(line) => jump(cues[line].startMs)} />
 
       <ol className={`panel-lines${file ? ' timed' : ''}`} ref={list} onWheel={() => (scrolledAt.current = Date.now())}>
         {range.start > 0 && (
@@ -263,7 +149,7 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
             <li key={i} data-line={i} className={`${i === index ? 'current' : ''}${i === explained ? ' explained' : ''}`}>
               <button className="panel-line" onClick={() => jump(cue.startMs)}>
                 <span className="panel-time" lang="en">
-                  {time(cue.startMs)}
+                  {lineTime(cue.startMs)}
                 </span>
                 <span className="panel-dot" title={unknown === 1 ? 'One new word' : undefined}>
                   {unknown === 1 ? '●' : ''}
@@ -293,14 +179,14 @@ export function Panel({ fitTo }: { fitTo?: () => Element | null } = {}) {
                 <button
                   className="panel-explain"
                   lang="en"
-                  title={i === explained ? 'Close the sentence card' : 'The line’s sentence card (B)'}
+                  title={i === explained ? 'Close the sentence card' : `The line’s sentence card (${keyName('card')})`}
                   aria-expanded={i === explained}
                   onClick={() => useOverlay.setState({ explained: i === explained ? null : i })}
                 >
                   {i === explained ? '×' : 'ⓘ'}
                 </button>
               )}
-              {i === explained && line && <LineCard line={line} english={english[i] ?? null} join={join} />}
+              {i === explained && line && <LineCard line={line} english={english[i] ?? null} context={cardContext(lines, i)} join={join} />}
             </li>
           );
         })}

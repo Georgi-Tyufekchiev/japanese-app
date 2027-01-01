@@ -14,7 +14,7 @@ import { refreshKnowledge } from './track';
 
 /**
  * "Save to…" (docs/pc-reader.md 4.7): a word goes to My words and / or lists (the show's own list, "<show> · words",
- * made on the first save), and the choice is remembered per show, so V saves the next word the same way. The rules of
+ * made on the first save), and the choice is remembered per show, so X saves the next word the same way. The rules of
  * the choice are in `saveChoice.ts`.
  */
 export type { SaveChoice };
@@ -83,7 +83,7 @@ export const wordPlaces = (wordIds: number[]): Promise<WordPlaces> => api({ call
 
 /**
  * Saves the words as chosen, remembers the choice for this show, and says where they went. `lists` are the lists as
- * the picker read them; without them (V) they are read first, to find the chosen lists' ids by name.
+ * the picker read them; without them (X) they are read first, to find the chosen lists' ids by name.
  */
 export async function saveWords(
   wordIds: number[],

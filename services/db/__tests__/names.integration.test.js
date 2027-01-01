@@ -89,9 +89,10 @@ describeIfBuilt('breakdown with the names dictionary', () => {
     expect(piece.furigana).toEqual([{ text: '佐藤', reading: 'さいとう' }]);
   });
 
-  it('is the plain breakdown when no names dictionary is attached', async () => {
+  it('knows only the common family names (utils/commonNames.ts) when no names dictionary is attached', async () => {
     mockDb = createNodeDatabase();
-    const [plain] = await require('../breakdown').breakDownTexts(['田中さんは学生です。']);
-    expect(summary(plain)).toBe('田=田 中=中 さん=さん は 学生=学生 です');
+    const [common, rare] = await require('../breakdown').breakDownTexts(['田中さんは学生です。', '五条先生、おはようございます。']);
+    expect(summary(common)).toBe('田中=名(たなか) さん=さん は 学生=学生 です');
+    expect(summary(rare)).not.toContain('名');
   });
 });

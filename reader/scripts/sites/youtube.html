@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>YouTube stand-in - YouTube</title>
+<!-- A stand-in for a YouTube watch page: only what Onigi Reader reads or acts on (ids, the player's methods, its
+     caption requests, its own single-page navigation and theme). -->
+<style>
+  body { margin: 0; font: 14px sans-serif; }
+  ytd-app { display: block; min-height: 100vh; background: #fff; color: #0f0f0f; }
+  html[dark] ytd-app { background: #0f0f0f; color: #f1f1f1; }
+  #masthead { height: 56px; display: flex; align-items: center; justify-content: center; }
+  ytd-watch-flexy { display: flex; gap: 24px; padding: 0 24px; }
+  #primary { flex: 1; min-width: 0; }
+  #secondary { width: var(--ytd-watch-flexy-sidebar-width, 402px); }
+  #movie_player { position: relative; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+  video { width: 100%; height: 100%; display: block; background: linear-gradient(135deg, #234, #567 60%, #243); }
+  .ytp-chrome-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; z-index: 59; background: #0008; }
+  .ytp-right-controls { position: absolute; right: 8px; top: 0; height: 48px; display: flex; align-items: center; }
+  .ytp-right-controls > button { width: 48px; color: #fff; background: none; border: 0; }
+  .ytp-caption-window-container { position: absolute; left: 0; right: 0; bottom: 60px; text-align: center; color: #ff0; }
+  .reco { height: 90px; margin: 8px 0; background: #8883; border-radius: 8px; }
+  ytd-watch-metadata h1 { font-size: 20px; }
+</style>
+<ytd-app>
+  <div id="masthead"><input id="search" placeholder="Search" aria-label="Search"></div>
+  <ytd-watch-flexy>
+    <div id="primary">
+      <div id="movie_player">
+        <video></video>
+        <div class="ytp-caption-window-container"></div>
+        <div class="ytp-chrome-bottom"><div class="ytp-right-controls"><button>CC</button></div></div>
+      </div>
+      <ytd-watch-metadata>
+        <h1></h1>
+        <div id="owner"><ytd-channel-name><a href="#">…</a></ytd-channel-name></div>
+      </ytd-watch-metadata>
+    </div>
+    <div id="secondary"><div id="secondary-inner"><div class="reco"></div><div class="reco"></div></div></div>
+  </ytd-watch-flexy>
+</ytd-app>
+<script src="/fake.js"></script>
+<script>
+  const videos = /*DATA*/ null;
+  const player = document.getElementById('movie_player');
+  const video = player.querySelector('video');
+  let track = {};
+  const current = () => new URL(location.href).searchParams.get('v');
+  const captions = () => player.querySelector('.ytp-caption-window-container');
+  Object.assign(player, {
+    getPlayerResponse() {
+      const id = current();
+      const v = videos[id];
+      return v && {
+        captions: { playerCaptionsTracklistRenderer: { captionTracks: v.tracks.map((languageCode) => ({ languageCode, name: { simpleText: languageCode } })) } },
+        videoDetails: { videoId: id, title: v.title, author: v.author, lengthSeconds: '40', isLive: !!v.live },
+        microformat: { playerMicroformatRenderer: { category: v.category || 'Education' } },
+      };
+    },
+    loadModule() {},
+    unloadModule() {},
+    getOption: () => track,
+    setOption(module, option, value) {
+      track = value;
+      captions().textContent = '';
+      if (!value.languageCode) return;
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', `/api/timedtext?v=${current()}&lang=${value.languageCode}&fmt=json3`);
+      xhr.onload = () => { if (xhr.status === 200) captions().textContent = 'native captions'; };
+      xhr.send();
+    },
+  });
+  function show() {
+    const v = videos[current()];
+    document.querySelector('ytd-watch-metadata h1').textContent = v.title;
+    document.querySelector('#owner a').textContent = v.author;
+    document.title = `${v.title} - YouTube`;
+    track = {};
+    captions().textContent = '';
+    video.src = silence(40);
+    video.play().catch(() => {});
+  }
+  /** As YouTube navigates: the URL changes, the same document and player show another video. */
+  window.navigate = (id) => {
+    history.pushState(null, '', `/watch?v=${id}`);
+    show();
+    document.dispatchEvent(new CustomEvent('yt-navigate-finish'));
+  };
+  show();
+</script>

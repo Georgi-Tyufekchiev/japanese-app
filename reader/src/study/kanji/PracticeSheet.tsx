@@ -59,16 +59,10 @@ export function PracticeSheet({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.altKey || event.metaKey) return;
-      if (event.key === 'Escape') {
-        // Capture phase: the kanji list behind would also close its pane on Esc.
-        event.stopImmediatePropagation();
-        onClose();
-      }
-      else if ((event.key.toLowerCase() === 'z' && event.ctrlKey) || (event.key === 'Backspace' && !event.ctrlKey)) {
-        event.preventDefault();
-        undo();
-      } else if (event.key === 'Delete') clear();
+      if (event.key !== 'Escape') return;
+      // Capture phase: the kanji list behind would also close its pane on Esc.
+      event.stopImmediatePropagation();
+      onClose();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -85,10 +79,10 @@ export function PracticeSheet({
         </span>
         <span className="sheet-tools">
           <button className="tool" disabled={sheet.history.length === 0} onClick={undo}>
-            Undo <kbd>⌫</kbd>
+            Undo
           </button>
           <button className="tool" disabled={sheet.history.length === 0} onClick={clear}>
-            New page <kbd>Del</kbd>
+            New page
           </button>
           <button className="tool" onClick={onClose}>
             Close <kbd>Esc</kbd>

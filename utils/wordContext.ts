@@ -2,6 +2,8 @@ import type { Sense, Word } from '@/types/kanji';
 
 import { meansWith, nounBefore } from './collocations';
 import { commonName } from './commonNames';
+import { NA_ENGLISH } from './naAdjectives';
+import { settleEndings } from './endings';
 import { asGiven, withLead } from './everydaySense';
 import { nanReading } from './grammarReadings';
 import { surfaceFurigana, type Piece, type WordMatch } from './sentence';
@@ -94,15 +96,37 @@ const EYES = /^(?:目|瞳|視線|眼)$/;
 const LIGHTING = /^(?:を?(?:つけ|点け|付け|消)|が?(?:つ[いか]|点[いか]|付[いか]|消え|明る|暗))/;
 
 /** The words whose meaning hangs on what stands around them otherwise than by a noun and a particle. */
+const AMOUNT = /[一二三四五六七八九十百千万0-9０-９](?:[^一二三四五六七八九十]{0,3})$/;
+
+/** 安全な, 安全です, ending a line: the adjective; 安全が, 安全の: the dictionary's noun. */
+function asAdjective({ piece, steps, ahead }: Place): Ruling | null {
+  const { word } = piece.match;
+  if (!Object.hasOwn(NA_ENGLISH, word.word)) return null;
+  return /^(?:な|だ|です|でした|に)/.test(steps) || /^(?:な|だ|です|じゃ|に|でした|っ|[。！？!?よね]|$)/.test(ahead) ? { means: `=${NA_ENGLISH[word.word]}` } : null;
+}
+
 const RULES: Readonly<Record<string, Rule>> = {
+  // すみませんでした is the apology; すみません alone is also "excuse me".
+  済みません: ({ after }) => (after?.text === 'でした' ? { means: "I'm sorry" } : null),
+  // ただいま said alone is the greeting on coming home; in a sentence it is "right now" (ただいま満席).
+  只今: ({ after, ahead, piece }) => (after && after.kind !== 'punctuation' && ahead !== '' && piece.text !== '' && !/^(?:戻|帰|もど|かえ)/.test(ahead) ? { means: 'now' } : null),
+  // ことがある: experience after a past, "sometimes" after the dictionary form, else plain "there is" (いいことがある).
+  頃: ({ said }) => (/[0-9０-９一二三四五六七八九十百時年月日](?:頃|ころ|ごろ)$/.test(said) || /[0-9０-９一二三四五六七八九十]時$/.test(said) ? { means: '=around' } : null),
+  事がある: ({ before }) => {
+    if (/Past/.test(stepsOf(before))) return { means: '=to have done it before' };
+    const often = isWord(before) && /^v(?!s$)/.test(before.match.word.conjugation ?? '') && /(?:[うくぐすつぬぶむる]|ない)$/.test(before.text);
+    return { means: often ? '=there are times (when …)' : '=there is' };
+  },
+  // 推し: the one you are a fan of, when the stem is a noun (推しが, 私の推し).
+  推す: ({ piece, before, after }) => (piece.text === '推し' && (/^(?:が|は|を|の|だ|です)/.test(after?.text ?? '') || before?.text === 'の') ? { means: '=favourite (you are a fan of)' } : null),
   結構: ({ piece, steps, said, after, ahead }) => {
     if (steps.startsWith('な')) return { means: 'splendid' };
     const is = /^(?:です|でした)/.test(steps) || /^(?:です|でした)/.test(ahead) || /です/.test(piece.text);
     if (is) return { means: /いいえ|いえ|いや|もう/.test(said) ? '=no, thank you; enough' : '=fine; all right' };
     return isPredicate(after) ? { means: 'rather' } : null;
   },
-  良い: ({ steps, said }) => (/いいえ|いえ、/.test(said) && /です/.test(steps) ? { means: '=fine; no, thank you' } : null),
-  いい: ({ piece, said }) => (/いいえ|いえ、/.test(said) && /^いいです/.test(piece.text) ? { means: '=fine; no, thank you' } : null),
+  良い: (at) => (/いいえ|いえ、/.test(at.said) && /です/.test(at.steps) ? { means: '=fine; no, thank you' } : ifYouLike(at)),
+  いい: (at) => (/いいえ|いえ、/.test(at.said) && /^いいです/.test(at.piece.text) ? { means: '=fine; no, thank you' } : ifYouLike(at)),
   一杯: ({ piece, args, before, ahead }) => {
     if (args.some((a) => a.link !== 'に' && a.names.some((n) => /^(?:お腹|おなか|腹|胸|頭|心|両手|元気)$/.test(n)))) return { means: 'full' };
     const kanji = /一杯/.test(piece.text);
@@ -165,7 +189,11 @@ const RULES: Readonly<Record<string, Rule>> = {
   熱: ({ piece, ahead }) => (isWord(piece) && piece.match.word.reading === 'ねつ' && /^(?:が|は|も|を)?(?:あり|ある|あっ|出|高|下が|測|計|[\p{N}一二三四五六七八九十]+度)/u.test(ahead) ? { means: 'fever' } : null),
   如何: ({ piece }) => (piece.match.word.reading === 'いかが' ? { means: '=how about …?; how is …?' } : null),
   向かう: ({ args }) => ({ means: args.some((a) => a.names.some((n) => /^(?:鏡|机|壁|画面|パソコン|相手)$/.test(n))) ? 'to face' : 'to go towards' }),
-  早い: ({ args }) => (args.some((a) => a.link.startsWith('より')) ? { means: 'fast' } : null),
+  早い: ({ args, steps, ahead }) => {
+    // 早く寝る, 早く起きて: sooner in the day, not quickly
+    if (/Adverb/.test(steps) && /^(?:寝|起き|帰|出|来)/.test(ahead)) return { means: '=early' };
+    return args.some((a) => a.link.startsWith('より')) ? { means: 'fast' } : null;
+  },
   鍵: ({ ahead }) => (/^[をがはも]?(?:か[けか]|掛|閉)/.test(ahead) ? { means: 'lock' } : null),
   // 辛いカレー, カレーが辛い: からい; a feeling is つらい
   辛い: ({ piece, args, ahead }) => {
@@ -178,7 +206,7 @@ const RULES: Readonly<Record<string, Rule>> = {
   見える: ({ before, args }) => (/Adverb|に: adverb/.test(stepsOf(before)) || /(?:そう|よう|様)に$/.test(before?.text ?? '') || (args[0]?.link === 'に' && living(args[0])) ? { means: 'to look' } : null),
   青い: ({ ahead }) => (/^信号/.test(ahead) ? { means: 'green' } : null),
   青: ({ said, ahead }) => (/信号[はがも]?$/.test(said) || /^(?:信号|に(?:なっ|変わ))/.test(ahead) ? { means: 'green light' } : null),
-  日: ({ piece, ahead, before }) => (piece.match.word.reading === 'ひ' && before?.kind !== 'word' && /^[がはも]?(?:沈|昇|のぼ|暮れ|差|射|照|当た)/.test(ahead) ? { means: 'sun' } : null),
+  日: ({ piece, ahead, before }) => (piece.match.word.reading === 'にち' ? { means: '=day' } : piece.match.word.reading === 'ひ' && before?.kind !== 'word' && /^[がはも]?(?:沈|昇|のぼ|暮れ|差|射|照|当た)/.test(ahead) ? { means: 'sun' } : null),
   木: ({ piece, ahead }) => (piece.match.word.reading === 'き' && /^(?:で(?:でき|出来|作|つく)|の(?:机|椅子|いす|テーブル|箱|家|床|おもちゃ|スプーン|橋|ドア|匂い))/.test(ahead) ? { means: 'wood' } : null),
   普通: ({ ahead }) => (/^(?:の)?(?:電車|列車)/.test(ahead) ? { means: 'local train' } : null),
   甘い: ({ args }) => (args.some((a) => /^(?:に|には|は|が)$/.test(a.link) && living(a)) ? { means: 'indulgent' } : null),
@@ -227,7 +255,7 @@ const RULES: Readonly<Record<string, Rule>> = {
     return isPredicate(after) ? { means: 'a little' } : null;
   },
   どうも: ({ ahead, after }) => (/^(?:ありがと|すみません|有難)/.test(ahead) ? { means: 'much' } : !after || after.kind === 'punctuation' ? { means: 'thank you' } : null),
-  方: ({ piece, before, after }) => (piece.match.word.reading === 'ほう' && after?.text === 'が' && (before?.text === 'の' || isPredicate(before)) ? { means: 'indicates' } : null),
+  方: ({ piece, before, after }) => (piece.match.word.reading === 'ほう' && after?.text === 'が' && (before?.text === 'の' || isPredicate(before)) ? { means: '=side (the one that …)' } : null),
   // 山田君 is くん
   君: ({ piece, before }) => {
     const match = before?.kind === 'unknown' && before.name ? candidates(piece).find((m) => m.word.reading === 'くん') : undefined;
@@ -241,8 +269,104 @@ const RULES: Readonly<Record<string, Rule>> = {
   持つ: ({ steps }) => (/ている|てる/.test(steps) ? { means: 'to possess' } : null),
   違う: ({ args, said }) => (args.length === 0 && /^(?:いいえ、|いえ、)?$/.test(said) ? { means: '=to be wrong; not so' } : null),
   何と: ({ ahead }) => (/^(?:言|い[いうっ]|読|書|呼|申|答)/.test(ahead) ? { means: '=what (before と: is said, read)' } : null),
-  何で: ({ ahead }) => (BY_MEANS.test(ahead) ? { means: 'how?' } : null),
+  何で: ({ ahead }) => (BY_MEANS.test(ahead) ? { means: 'how?' } : /^(?:来|き|行|い)/.test(ahead) ? { means: '=why?; how (by what)?' } : null),
+  // Words written one way and said or meant two ways, told apart by what stands beside them.
+  生: (at) => (/^(?:と死|と、死)/.test(at.ahead) ? read(at, 'せい', 'life') : null),
+  表: (at) => (/^に出/.test(at.ahead) ? read(at, 'おもて', '=outside') : null),
+  額: (at) => {
+    if (/^(?:に|の)(?:汗|しわ|傷)/.test(at.ahead)) return read(at, 'ひたい', 'forehead');
+    return /(?:金|寄付|予算|被害|貯金)の$/.test(at.said) || /^(?:は|が)(?:多|少な|大き|小さ)/.test(at.ahead) ? { means: '=amount (of money)' } : null;
+  },
+  空: (at) => (/^(?:の(?:箱|瓶|びん|缶|袋|財布|ペットボトル|容器|皿|コップ)|っぽ)/.test(at.ahead) ? read(at, 'から', '=empty') : null),
+  玉: ({ said }) => (/[一二三四五六七八九十百千万0-9０-９]円$/.test(said) ? { means: '=coin' } : null),
+  かも知れない: () => ({ means: '=might; maybe' }),
+  // 必要ない: said straight after its noun, ない is "not", not "nonexistent"
+  無い: ({ before, piece }) => (before?.kind === 'word' && piece.text.startsWith('な') ? { means: '=not; none' } : null),
+  // 手伝ってやる: do it for someone
+  遣る: ({ before }) => (before && /[てで]$/.test(before.text) ? { means: '=to do (it) for someone' } : null),
+  弾: ({ said, ahead }) => (/銃/.test(said) || /^を(?:込|こめ|撃|装)/.test(ahead) ? { means: '=bullet' } : null),
+  明ける: ({ said }) => (/夜が$/.test(said) ? { means: '=to dawn; to become light' } : null),
+  通う: (at) => (/(?:車|人|バス|電車|トラック)(?:が|は|も)?(?:たくさん|多く|よく|全然)?$/.test(at.said) ? read(at, 'とおる', 'to go by') : null),
+  // 夜の公園は人気がない: nobody about, likely; a singer with 人気がない is not popular
+  人気: (at) => (/^が?な/.test(at.ahead) && /(?:公園|道|通り|夜|森|路地)/.test(at.said) ? read(at, 'ひとけ', '=sign of people', true) : null),
+  かく: ({ said }) => (/汗を$/.test(said) ? { means: '=to perspire (sweat)' } : null),
+  大事: ({ steps }) => (/に: adverb/.test(steps) ? { means: '=carefully' } : null),
+  本当: ({ steps }) => (/に: adverb/.test(steps) ? { means: '=really' } : null),
+  昔: () => ({ means: '=long ago' }),
+  // 教えて: asked to tell; a language or a subject is taught.
+  教える: ({ pieces, i, piece }) =>
+    !pieces.slice(0, i).some((p) => /(?:語|勉強|料理|数学|歌)$/.test(p.text)) && (piece.match.steps.join() === 'て-form' || piece.match.steps.some((s) => /^(?:てもらう|てくれる|てください)/.test(s))) ? { means: '=to tell' } : null,
+  帰る: ({ pieces, i }) => (pieces.slice(0, i).some((p) => p.kind === 'grammar' && /^(?:に|へ|まで)$/.test(p.text)) ? null : { means: '=to go home' }),
+  聞こえる: ({ pieces, i }) => (/(?:に|ように|く|と)$/.test(pieces[i - 1]?.text ?? '') ? { means: '=to sound' } : { means: '=can hear' }),
+  読み方: () => ({ means: '=how to read' }),
+  // 君のせい: someone's fault
+  せい: ({ before }) => (before?.text === 'の' ? { means: '=fault' } : null),
+  彼の人: () => ({ means: '=that person' }),
+  勤め: () => ({ means: '=job' }),
+  相手: () => ({ means: '=other person' }),
+  回: ({ piece }) => (piece.match.word.reading === 'かい' ? { means: '=times' } : null),
+  以上: ({ said }) => (AMOUNT.test(said) ? { means: '=or more' } : null),
+  以下: ({ said }) => (AMOUNT.test(said) ? { means: '=or less' } : null),
+  部長: () => ({ means: '=department head' }),
+  まさか: () => ({ means: '=no way' }),
+  到底: () => ({ means: '=(not) at all' }),
+  何も: ({ ahead }) => (/ない|ません|なかった/.test(ahead) ? { means: '=nothing' } : null),
+  頑張る: () => ({ means: '=to do one’s best' }),
+  知らせる: () => ({ means: '=to let … know' }),
+  起こす: ({ said }) => (/(?:事|こと|問題|事故|騒ぎ|行動)を$/.test(said) ? { means: '=to cause' } : null),
+  // 十分かかる, 歩いて十分: minutes, not "enough"
+  十分: (at) => (/^(?:かか|掛か)/.test(at.ahead) && /(?:まで|歩いて|なら|で|あと)$/.test(at.said) ? read(at, 'じゅっぷん', '=ten minutes') : null),
+  // 後で電話する: "later"; 仕事の後で is "after"
+  後: ({ ahead, said, piece }) => (piece.match.word.reading === 'あと' && /^で/.test(ahead) && !/(?:の|た|だ)$/.test(said) ? { means: 'later' } : null),
+  でしょう: () => ({ means: '=probably; right?' }),
+  でしょうか: () => ({ means: '=I wonder …? (polite)' }),
+  // 好きなんだ: explaining. なんだ、君か is another word's job.
+  なんだ: ({ before }) => (before && before.kind !== 'punctuation' ? { means: '=the thing is …' } : null),
+  仕方なく: () => ({ means: '=reluctantly' }),
+  マジ: ({ steps }) => (/で/.test(steps) ? { means: '=seriously' } : null),
+  ね: ({ piece, before }) => (!before && /^ね[えぇ]/.test(piece.text) ? { means: '=hey' } : null),
+  なんか: ({ before }) => (before?.kind === 'word' ? { means: '=the likes of' } : before ? null : { means: '=somehow; like' }),
+  // なんだ、君か: surprise, not the explaining なのだ.
+  なのだ: (at) => {
+    if (!/^なん(?:だ|です)$/.test(at.piece.text)) return null;
+    // なんだ、君か is surprise; 好きなんだ explains
+    if (!at.before) return at.after?.kind === 'punctuation' ? (read(at, 'なんだ', '=what; oh') ?? { means: '=what; oh' }) : null;
+    return { means: '=the thing is …' };
+  },
+  仕方ない: ({ steps }) => (/Adverb/.test(steps) ? { means: '=reluctantly' } : null),
+  好き: ({ piece }) => (piece.match.word.reading === 'すき' ? { means: '=like' } : null),
+  嫌い: ({ piece }) => (piece.match.word.reading === 'きらい' ? { means: '=dislike' } : null),
+  邪魔: ({ before, steps }) => (before?.text === 'お' && /Past/.test(steps) ? { means: '=to bother (you)' } : null),
+  別: ({ steps }) => (/に: adverb/.test(steps) ? { means: '=not especially' } : null),
+  // できるわけない, そんなわけない: no way, not "easy"
+  わけない: ({ before }) => (before ? { means: '=no way (that …)' } : null),
+  訳ない: ({ before, piece }) => (before && /^わけ/.test(piece.text) ? { means: '=no way (that …)' } : null),
+  お決まり: ({ ahead }) => (/^ですか/.test(ahead) ? { means: '=decided' } : null),
+  代わる: ({ said }) => (/電話$/.test(said) ? { means: '=to take over (the phone)' } : null),
+  様に: ({ before }) => (before?.text.endsWith('ない') ? { means: '=so that' } : null),
+  先: ({ said }) => (/(?:ここ|これ|そこ|それ)から$/.test(said) ? { means: '=beyond (this point)' } : null),
+  先に: () => ({ means: '=first; before that' }),
+  気: ({ before }) => (before?.kind === 'word' && isPredicate(before) ? { means: '=intention (to)' } : null),
+  正直: ({ before, after }) => (!before && after?.kind === 'punctuation' ? { means: '=honestly' } : null),
+  // おかえり alone is the greeting, not "a return"
+  お帰り: ({ before, after }) => (!before && (!after || after.kind === 'punctuation') ? { means: '=welcome back' } : null),
+  // 行けません written with 行: can't go, not "must not"
+  行けません: ({ piece }) => {
+    const match = /^行/.test(piece.text) ? candidates(piece).find((m) => m.word.word === '行く') : undefined;
+    if (match) return { means: 'to go', match };
+    return /^行/.test(piece.text) ? { means: '=can’t go' } : null;
+  },
+  下手: ({ piece }) => (piece.match.word.reading === 'へた' ? { means: '=bad at; unskillful' } : null),
 };
+
+/** よかったら、よければ at the head of a sentence: an offer, not "if it is good". */
+const ifYouLike = ({ piece, before }: Place): Ruling | null => (!before && /^(?:よかったら|よければ|良かったら|良ければ)$/.test(piece.text) ? { means: '=all right with you' } : null);
+
+/** The ruling that takes the word read as `reading` from the words that fit the same letters; none when it is not there. */
+function read({ piece }: Place, reading: string, means: string, doubted = false): Ruling | null {
+  const match = candidates(piece).find((m) => m.word.reading === reading && m.steps.length === piece.match.steps.length);
+  return match ? { means, match, ...(doubted ? { doubted: true as const } : {}) } : null;
+}
 
 /** 聞く is "to ask" of a person (先生に) or a question (…か), when no thing listened to is there. */
 function asking({ piece, args, before, steps, ahead }: Place): Ruling | null {
@@ -337,7 +461,7 @@ export function settleWords(pieces: readonly Piece[]): Piece[] {
     const ruling = ruled(place);
     return ruling ? settle(piece, ruling) : piece;
   });
-  return settleNumbers(settled);
+  return settleEndings(settleNumbers(settled));
 }
 
 function ruled(place: Place): Ruling | null {
@@ -374,5 +498,5 @@ function ruled(place: Place): Ruling | null {
     if (hit) return { means: hit.means };
   }
   const rule = Object.hasOwn(RULES, piece.match.word.word) ? RULES[piece.match.word.word] : undefined;
-  return rule?.(place) ?? asking(place);
+  return rule?.(place) ?? asAdjective(place) ?? asking(place);
 }
