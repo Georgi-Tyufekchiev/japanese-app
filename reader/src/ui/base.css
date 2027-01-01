@@ -137,6 +137,14 @@
   scrollbar-width: thin;
 }
 
+/* A narrow window: every tab stays in sight, on a second row. */
+@media (max-width: 1250px) {
+  .text-tabs {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+}
+
 .text-tabs > button {
   flex: none;
   min-height: var(--control-height);

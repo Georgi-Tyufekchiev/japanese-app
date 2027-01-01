@@ -4,8 +4,12 @@ import { counterTable, COUNTERS, DURATIONS, NUMBER_TOPICS, type Counter, type Nu
 import { NUMBER_USES } from '@/utils/numberUsage';
 
 import { speakJapanese } from '../../speech';
+import { InfoButton } from '../../ui/InfoButton';
 import { RubyText } from '../../ui/RubyText';
+import { GrammarIndex } from './Index';
 import { NumberListening } from './NumberListening';
+import { usePicked } from './session';
+import { TableScroll } from './TableScroll';
 import { forPattern, ReferencePane, ReferenceRow } from './ReferencePane';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -50,9 +54,9 @@ function CounterReading({ cell }: { cell?: NumberCell }) {
 /** Counters (or lengths of time) as rows of their readings from 1 to 10, 20, 100 and 何, each one's rule under the table. */
 function CounterTable({ title, counters }: { title: string; counters: readonly Counter[] }) {
   return (
-    <section className="card counters-card">
+    <section className="counters-card">
       <h2 className="section-title">{title}</h2>
-      <div className="counters-scroll">
+      <TableScroll label={title}>
         <table className="counters-table">
           <thead>
             <tr>
@@ -83,7 +87,7 @@ function CounterTable({ title, counters }: { title: string; counters: readonly C
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
       <ul className="counter-rules">
         {counters.map((counter) => (
           <li key={counter.symbol}>
@@ -115,20 +119,18 @@ function CounterTable({ title, counters }: { title: string; counters: readonly C
  * the chosen one beside it (its note, example and real sentences), as on Making questions.
  */
 function InSentence() {
-  const [picked, setPicked] = useState(NUMBER_USES[0].patternId);
+  const [picked, setPicked] = usePicked<string>('numbers', NUMBER_USES[0].patternId);
   const use = NUMBER_USES.find((u) => u.patternId === picked) ?? NUMBER_USES[0];
   return (
     <div className="grammar-layout">
-      <aside className="card grammar-index questions-index">
-        <div className="grammar-list">
+      <GrammarIndex name="numbers" embedded>
           <div>
-            <p className="section-title grammar-group">In a sentence</p>
+            <h3 className="eyebrow grammar-group">In a sentence</h3>
             {NUMBER_USES.map((u) => (
               <ReferenceRow key={u.patternId} active={picked === u.patternId} onPick={() => setPicked(u.patternId)} title={u.head} meaning={u.meaning} patternId={u.patternId} />
             ))}
           </div>
-        </div>
-      </aside>
+      </GrammarIndex>
       <ReferencePane
         key={picked}
         head={use.head}
@@ -162,8 +164,8 @@ export function NumbersTables() {
     <div className="numbers-page">
       <div className="numbers-top">
         <p className="muted numbers-intro">
-          Most readings are just number + counter; the ones in <span className="amber-text">amber</span> change. Click a reading to
-          hear it.
+          <span className="amber-text">Amber</span> readings change
+          <InfoButton label="About counters">Most readings are just number + counter. Click one to hear it.</InfoButton>
         </p>
         <button className="button outline indigo" onClick={() => setListening(true)}>
           Listen
@@ -174,7 +176,7 @@ export function NumbersTables() {
       <InSentence />
       <div className="numbers-grid">
         {tables.map((table) => (
-          <section key={table.key} className="card numbers-section">
+          <section key={table.key} className="numbers-section">
             <h2 className="section-title">{table.title}</h2>
             <p className="muted">
               <RubyText text={table.note} />

@@ -1,11 +1,11 @@
-import { useState } from 'react';
-
 import { CERTAINTY_DIAGRAMS, CERTAINTY_ENDINGS_GROUP } from '@/utils/diagrams/certainty';
 import { ENDING_COMPARISONS, ENDING_GROUPS, SENTENCE_ENDINGS, type SentenceEnding } from '@/utils/sentenceEndings';
 
 import { ComparisonTable } from './Connectors';
 import { GrammarDiagram } from './GrammarDiagram';
 import { forPattern, forProbe, ReferencePane, ReferenceRow } from './ReferencePane';
+import { GrammarIndex } from './Index';
+import { usePicked } from './session';
 
 /** The chosen item: an ending, a "Which one?" table or a diagram. */
 type Pick = `ending:${string}` | `compare:${string}` | `diagram:${string}`;
@@ -29,17 +29,16 @@ const loaderFor = (ending: SentenceEnding) => {
  * and based on what; utils/diagrams/certainty.ts).
  */
 export function Endings() {
-  const [picked, setPicked] = useState<Pick>(`ending:${SENTENCE_ENDINGS[0].head}`);
+  const [picked, setPicked] = usePicked<Pick>('endings', `ending:${SENTENCE_ENDINGS[0].head}`);
   const ending = SENTENCE_ENDINGS.find((e) => `ending:${e.head}` === picked);
   const comparison = ENDING_COMPARISONS.find((c) => `compare:${c.title}` === picked);
   const diagram = CERTAINTY_DIAGRAMS.find((d) => `diagram:${d.id}` === picked);
   return (
     <div className="grammar-layout">
-      <aside className="card grammar-index questions-index">
-        <div className="grammar-list">
+      <GrammarIndex name="endings">
           {ENDING_GROUPS.map((group) => (
             <div key={group.title}>
-              <p className="section-title grammar-group">{group.title}</p>
+              <h3 className="eyebrow grammar-group">{group.title}</h3>
               {group.endings.map((e) => (
                 <ReferenceRow key={e.head} active={picked === `ending:${e.head}`} onPick={() => setPicked(`ending:${e.head}`)} title={e.head} meaning={e.meaning} patternId={e.patternId} />
               ))}
@@ -52,8 +51,7 @@ export function Endings() {
                 ))}
             </div>
           ))}
-        </div>
-      </aside>
+      </GrammarIndex>
       {ending ? (
         <ReferencePane
           key={picked}
@@ -67,7 +65,7 @@ export function Endings() {
       ) : comparison ? (
         <ComparisonTable comparison={comparison} />
       ) : diagram ? (
-        <article className="card grammar-pane">
+        <article className="grammar-pane">
           <h2 className="grammar-title">{diagram.title}</h2>
           <GrammarDiagram diagram={diagram} />
         </article>

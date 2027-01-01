@@ -1,28 +1,26 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getPatternExamples, getPatternInHistory, type PatternExample } from '@/services/db/grammar';
 import { diagramFor } from '@/utils/grammarDiagrams';
-import { GRAMMAR_PATTERNS, getPattern, PATTERN_LEVELS, type GrammarPattern, type PatternLevel } from '@/utils/grammarPatterns';
-import { stripRuby } from '@/utils/ruby';
+import { GRAMMAR_PATTERNS, getPattern, PATTERN_LEVELS, type GrammarPattern } from '@/utils/grammarPatterns';
 
 import { readGrammarTally, rankGrammar, type GrammarRank, type GrammarTally } from '../../overlay/grammarTally';
 import { RubyText } from '../../ui/RubyText';
-import { SpeakButton } from '../../ui/SpeakButton';
 import { useNavTarget } from '../nav';
 import { Connectors } from './Connectors';
 import { Endings } from './Endings';
-import { ExampleList, readingText } from './ExampleList';
+import { ExampleList, WorkedExample } from './ExampleList';
 import { Giving } from './Giving';
 import { GrammarDiagram } from './GrammarDiagram';
+import { GrammarIndex } from './Index';
 import { Kosoado } from './Kosoado';
 import { NumbersTables } from './NumbersTables';
 import { Particles } from './Particles';
 import { Questions } from './Questions';
+import { matchesQuery, patternNames, setScroll, unhide, useGrammar, type Order, type Tab } from './session';
 import { VerbForms } from './VerbForms';
 import { PageHeader } from '../../ui/PageHeader';
 import { TextTabs } from '../../ui/TextTabs';
-
-type Tab = 'patterns' | 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'verbs' | 'kosoado' | 'numbers';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'patterns', label: 'Patterns' },
@@ -42,23 +40,27 @@ const TABS: { id: Tab; label: string }[] = [
  * learner's own sentences that use it.
  */
 export function GrammarView() {
-  const [tab, setTab] = useState<Tab>('patterns');
-  const [selected, setSelected] = useState<string>(GRAMMAR_PATTERNS[0].id);
+  const tab = useGrammar((s) => s.tab);
   useNavTarget('grammar', (target) => {
     if ('page' in target) {
-      setTab(target.page);
+      useGrammar.setState({ tab: target.page });
       return;
     }
-    setTab('patterns');
-    setSelected(target.patternId);
+    const pattern = getPattern(target.patternId);
+    useGrammar.setState((s) => ({
+      tab: 'patterns',
+      selected: target.patternId,
+      scroll: { ...s.scroll, pane: 0 },
+      ...(pattern ? unhide(pattern, s, s.met) : {}),
+    }));
   });
 
   return (
     <div className="view grammar">
       <PageHeader title="Grammar">
-        <TextTabs tabs={TABS} value={tab} onChange={setTab} label="Grammar pages" />
+        <TextTabs tabs={TABS} value={tab} onChange={(id) => useGrammar.setState({ tab: id })} label="Grammar pages" />
       </PageHeader>
-      {tab === 'patterns' && <Patterns selected={selected} onSelect={setSelected} />}
+      {tab === 'patterns' && <Patterns />}
       {tab === 'particles' && <Particles />}
       {tab === 'questions' && <Questions />}
       {tab === 'connectors' && <Connectors />}
@@ -71,40 +73,42 @@ export function GrammarView() {
   );
 }
 
-type Order = 'topic' | 'videos';
-
 const ORDERS: { id: Order; label: string }[] = [
   { id: 'topic', label: 'By topic' },
   { id: 'videos', label: 'From your videos' },
 ];
 
+const isPattern = (id: string) => getPattern(id) !== undefined;
+// Read again on every visit; the last one lets the list come back where it was without waiting.
+let lastTally: GrammarTally | null = null;
+
 /** The patterns the learner has met in videos and songs or opened over one (the overlay's grammar tally), most met first. */
 function useVideoRanks(active: boolean): Map<string, GrammarRank> | null {
-  const [tally, setTally] = useState<GrammarTally | null>(null);
+  const [tally, setTally] = useState<GrammarTally | null>(lastTally);
   useEffect(() => {
     if (!active) return;
     let current = true;
-    void readGrammarTally().then((read) => current && setTally(read));
+    void readGrammarTally().then((read) => {
+      if (!current) return;
+      lastTally = read;
+      setTally(read);
+      useGrammar.setState({ met: new Set(rankGrammar(read, isPattern).map((rank) => rank.id)) });
+    });
     return () => {
       current = false;
     };
   }, [active]);
-  return useMemo(() => (tally ? new Map(rankGrammar(tally, (id) => getPattern(id) !== undefined).map((rank) => [rank.id, rank])) : null), [tally]);
+  return useMemo(() => (tally ? new Map(rankGrammar(tally, isPattern).map((rank) => [rank.id, rank])) : null), [tally]);
 }
 
-function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) {
-  const [query, setQuery] = useState('');
-  const [order, setOrder] = useState<Order>('topic');
+function Patterns() {
+  const query = useGrammar((s) => s.query);
+  const order = useGrammar((s) => s.order);
+  const levels = useGrammar((s) => s.levels);
+  const selected = useGrammar((s) => s.selected) || GRAMMAR_PATTERNS[0].id;
   const ranks = useVideoRanks(order === 'videos');
-  const [levels, setLevels] = useState<PatternLevel[]>([...PATTERN_LEVELS]);
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return GRAMMAR_PATTERNS.filter(
-      (p) =>
-        levels.includes(p.level) &&
-        (!q || [p.title, p.meaning, p.formation, p.group, ...p.search].some((text) => stripRuby(text).toLowerCase().includes(q))),
-    );
-  }, [query, levels]);
+  const matching = useMemo(() => GRAMMAR_PATTERNS.filter((p) => matchesQuery(p, query)), [query]);
+  const shown = useMemo(() => matching.filter((p) => levels.includes(p.level)), [matching, levels]);
   const groups = useMemo(() => {
     const map = new Map<string, GrammarPattern[]>();
     if (order === 'topic') for (const p of shown) map.set(`N${p.level} · ${p.group}`, [...(map.get(`N${p.level} · ${p.group}`) ?? []), p]);
@@ -123,12 +127,21 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
   // Nothing met or opened yet: the list says so on its own, with no pattern beside it and no count.
   const nothingYet = order === 'videos' && ranks !== null && ranks.size === 0;
 
+  const layout = useRef<HTMLDivElement>(null);
+  const select = useCallback((id: string) => {
+    useGrammar.setState((s) => ({ selected: id, scroll: { ...s.scroll, pane: 0 } }));
+    // The next pattern starts at its top, not where the last one was read to.
+    const pane = layout.current?.closest('.main');
+    const top = layout.current?.offsetTop ?? 0;
+    if (pane && pane.scrollTop > top) pane.scrollTop = top;
+  }, []);
+
   // When the order, the levels or the search leave the chosen pattern out of the list, the first one in it is chosen.
-  const selectedNow = useRef(selected);
-  selectedNow.current = selected;
   useEffect(() => {
-    if (listed.length > 0 && !listed.some((p) => p.id === selectedNow.current)) onSelect(listed[0].id);
-  }, [listed, onSelect]);
+    // Read from the store: a deep link may have changed the choice and the filters since this render.
+    const now = useGrammar.getState().selected || GRAMMAR_PATTERNS[0].id;
+    if (listed.length > 0 && !listed.some((p) => p.id === now)) useGrammar.setState({ selected: listed[0].id });
+  }, [listed]);
 
   // ↑ / ↓ move through the patterns shown, as in a file list.
   useEffect(() => {
@@ -139,105 +152,128 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
       const next = listed[index + (event.key === 'ArrowDown' ? 1 : -1)];
       if (!next) return;
       event.preventDefault();
-      onSelect(next.id);
+      select(next.id);
       document.getElementById(`pattern-${next.id}`)?.scrollIntoView({ block: 'nearest' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [listed, selected, onSelect]);
+  }, [listed, selected, select]);
+
+  const row = (p: GrammarPattern, rank?: GrammarRank) => {
+    const names = patternNames(p);
+    const active = p.id === pattern.id;
+    return (
+      <button
+        type="button"
+        key={p.id}
+        id={`pattern-${p.id}`}
+        className={`pattern-row${rank ? ' grammar-row-met' : ''}${active ? ' active' : ''}`}
+        aria-current={active || undefined}
+        onClick={() => select(p.id)}
+      >
+        <span className="grammar-row-top">
+          <span className="grammar-row-title" lang={names.japanese ? 'ja' : undefined}>
+            {names.japanese ?? names.name}
+          </span>
+          {rank && (
+            <span className="muted grammar-row-counts">
+              met {rank.met} · opened {rank.opened}
+            </span>
+          )}
+        </span>
+        <span className="pattern-row-meaning">
+          {rank ? (
+            <RubyText text={`N${p.level}${p.mnn !== null ? ` · MNN ${p.mnn}` : ''} · ${p.meaning}`} />
+          ) : names.title ? (
+            names.title
+          ) : (
+            <RubyText text={p.meaning} />
+          )}
+        </span>
+      </button>
+    );
+  };
 
   return (
-    <div className="grammar-layout">
-      <aside className="card grammar-index">
-        <input
-          className="search"
-          type="search"
-          placeholder="Search: たい, past, can…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search grammar patterns"
-        />
-        <div className="segmented" role="group" aria-label="Order">
-          {ORDERS.map((o) => (
-            <button key={o.id} aria-pressed={order === o.id} className={order === o.id ? 'on' : undefined} onClick={() => setOrder(o.id)}>
-              {o.label}
-            </button>
-          ))}
-        </div>
-        <div className="grammar-levels">
-          {PATTERN_LEVELS.map((level) => (
-            <button
-              key={level}
-              className={`toggle-chip${levels.includes(level) ? ' on' : ''}`}
-              aria-pressed={levels.includes(level)}
-              onClick={() => setLevels((ls) => (ls.includes(level) ? (ls.length > 1 ? ls.filter((l) => l !== level) : ls) : [...ls, level]))}
-            >
-              N{level}
-            </button>
-          ))}
-          {!nothingYet && <span className="muted">{listed.length} patterns</span>}
-        </div>
-        <div className="grammar-list">
-          {order === 'videos' &&
-            ranked.map(({ pattern: p, rank }) => (
-              <button
-                key={p.id}
-                id={`pattern-${p.id}`}
-                className={`grammar-row grammar-row-met${p.id === pattern.id ? ' active' : ''}`}
-                onClick={() => onSelect(p.id)}
-              >
-                <span className="grammar-row-top">
-                  <span lang="ja" className="grammar-row-title">
-                    {stripRuby(p.title)}
-                  </span>
-                  <span className="muted grammar-row-counts">
-                    met {rank.met} · opened {rank.opened}
-                  </span>
-                </span>
-                <span className="muted">
-                  <RubyText text={`N${p.level}${p.mnn !== null ? ` · MNN ${p.mnn}` : ''} · ${p.meaning}`} />
-                </span>
-              </button>
-            ))}
-          {order === 'videos' && ranks && ranks.size === 0 && (
-            <p className="muted grammar-empty">
-              Nothing here yet. Patterns appear as the overlay reads the videos and songs you watch, and when you open one from a line's grammar
-              row.
-            </p>
-          )}
-          {order === 'videos' && ranks && ranks.size > 0 && ranked.length === 0 && <p className="muted grammar-empty">No pattern matches.</p>}
-          {groups.map(([group, patterns]) => (
-            <div key={group}>
-              <p className="section-title grammar-group">{group}</p>
-              {patterns.map((p) => (
-                <button
-                  key={p.id}
-                  id={`pattern-${p.id}`}
-                  className={`grammar-row${p.id === pattern.id ? ' active' : ''}`}
-                  onClick={() => onSelect(p.id)}
-                >
-                  <span lang="ja" className="grammar-row-title">
-                    {stripRuby(p.title)}
-                  </span>
-                  <span className="muted">
-                    <RubyText text={p.meaning} />
-                  </span>
+    <div ref={layout} className="grammar-layout">
+      <GrammarIndex
+        name={`patterns:${order}`}
+        head={
+          <>
+            <input
+              className="search"
+              type="search"
+              placeholder="Search: たい, past, can…"
+              value={query}
+              onChange={(e) => useGrammar.setState({ query: e.target.value })}
+              aria-label="Search grammar patterns"
+            />
+            <div className="segmented" role="group" aria-label="Order">
+              {ORDERS.map((o) => (
+                <button type="button" key={o.id} aria-pressed={order === o.id} className={order === o.id ? 'on' : undefined} onClick={() => useGrammar.setState({ order: o.id })}>
+                  {o.label}
                 </button>
               ))}
             </div>
-          ))}
-          {order === 'topic' && groups.length === 0 && <p className="muted">No pattern matches.</p>}
-        </div>
-      </aside>
+            <div className="grammar-levels" role="group" aria-label="Levels">
+              {PATTERN_LEVELS.map((level) => (
+                <button
+                  type="button"
+                  key={level}
+                  className={`pill${levels.includes(level) ? ' on' : ''}`}
+                  aria-pressed={levels.includes(level)}
+                  onClick={() =>
+                    useGrammar.setState({ levels: levels.includes(level) ? (levels.length > 1 ? levels.filter((l) => l !== level) : levels) : [...levels, level] })
+                  }
+                >
+                  N{level} <span className="pill-count">{matching.filter((p) => p.level === level).length}</span>
+                </button>
+              ))}
+              {!nothingYet && (
+                <span className="muted" role="status">
+                  {listed.length} {listed.length === 1 ? 'pattern' : 'patterns'}
+                </span>
+              )}
+            </div>
+          </>
+        }
+      >
+        {order === 'videos' && ranked.map(({ pattern: p, rank }) => row(p, rank))}
+        {order === 'videos' && ranks && ranks.size === 0 && <p className="muted grammar-empty">Nothing here yet. Patterns fill in as you watch.</p>}
+        {order === 'videos' && ranks && ranks.size > 0 && ranked.length === 0 && <p className="muted grammar-empty">No pattern matches.</p>}
+        {groups.map(([group, patterns]) => (
+          <div key={group}>
+            <h3 className="eyebrow grammar-group">{group}</h3>
+            {patterns.map((p) => row(p))}
+          </div>
+        ))}
+        {order === 'topic' && groups.length === 0 && <p className="muted grammar-empty">No pattern matches.</p>}
+      </GrammarIndex>
       {!nothingYet && <PatternPane key={pattern.id} pattern={pattern} />}
     </div>
   );
 }
 
+/** Keeps the pane's place for the session, and goes back to it once the sentences under it have arrived. */
+function usePanePlace(ref: React.RefObject<HTMLElement | null>, ready: boolean) {
+  const [saved] = useState(() => useGrammar.getState().scroll.pane ?? 0);
+  useEffect(() => {
+    const pane = ref.current?.closest('.main');
+    if (!ready || !pane) return;
+    if (saved > 0) pane.scrollTop = saved;
+    const keep = () => setScroll('pane', pane.scrollTop);
+    pane.addEventListener('scroll', keep, { passive: true });
+    return () => pane.removeEventListener('scroll', keep);
+  }, [ref, ready, saved]);
+}
+
 function PatternPane({ pattern }: { pattern: GrammarPattern }) {
   const diagram = diagramFor(pattern.id);
+  const names = patternNames(pattern);
   const [examples, setExamples] = useState<PatternExample[] | null>(null);
   const [mine, setMine] = useState<PatternExample[]>([]);
+  const article = useRef<HTMLElement>(null);
+  usePanePlace(article, examples !== null);
   useEffect(() => {
     let active = true;
     void Promise.all([getPatternExamples(pattern, 6), getPatternInHistory(pattern, 5)]).then(([corpus, own]) => {
@@ -251,66 +287,69 @@ function PatternPane({ pattern }: { pattern: GrammarPattern }) {
   }, [pattern]);
 
   return (
-    <article className="card grammar-pane">
-      <header className="grammar-pane-head">
+    <article ref={article} className="grammar-pane">
+      <p className="grammar-meta">
         <span className="chip" style={{ background: `var(--jlpt-${pattern.level})` }}>
           N{pattern.level}
         </span>
-        {pattern.mnn !== null && <span className="chip">MNN {pattern.mnn}</span>}
-        <span className="muted">{pattern.group}</span>
-      </header>
-      <h2 className="grammar-title" lang="ja">
-        {stripRuby(pattern.title)}
-      </h2>
-      <p className="grammar-meaning">
-        <RubyText text={pattern.meaning} />
+        <span>{pattern.group}</span>
+        {pattern.mnn !== null && <span>MNN {pattern.mnn}</span>}
       </p>
+      <header className="grammar-head">
+        <h2 className="grammar-title" lang={names.japanese ? 'ja' : undefined}>
+          {names.japanese ?? names.name}
+        </h2>
+        {names.title && <span className="grammar-gloss">{names.title}</span>}
+      </header>
+      {names.meaning !== null && (
+        <p className="grammar-meaning">
+          <RubyText text={names.meaning} />
+        </p>
+      )}
+      <WorkedExample example={pattern.example} />
       <div className="grammar-facts">
-        <div>
-          <p className="section-title">How it's built</p>
+        <section>
+          <h3 className="section-title">How it's built</h3>
           <p className="grammar-formation" lang="ja">
             <RubyText text={pattern.formation} />
           </p>
-        </div>
-        <div>
-          <p className="section-title">Keep in mind</p>
-          <ul className="grammar-points">
-            {pattern.points.map((point) => (
-              <li key={point}>
-                <RubyText text={point} />
-              </li>
-            ))}
-          </ul>
-          {pattern.notes.length > 0 && (
-            <>
-              <p className="section-title">Good to know</p>
-              <ul className="grammar-points">
-                {pattern.notes.map((note) => (
-                  <li key={note}>
-                    <RubyText text={note} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <p className="muted">
-            <RubyText text={pattern.note} />
-          </p>
-        </div>
+        </section>
+        {pattern.points.length > 0 && (
+          <section>
+            <h3 className="section-title">Keep in mind</h3>
+            <ul className="grammar-points">
+              {pattern.points.map((point) => (
+                <li key={point}>
+                  <RubyText text={point} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
       {diagram && (
         <section className="grammar-diagram">
-          <p className="section-title">{diagram.title}</p>
+          <h3 className="section-title">{diagram.title}</h3>
           <GrammarDiagram diagram={diagram} highlight={pattern.id} />
         </section>
       )}
-      <div className="grammar-example">
-        <p className="grammar-example-ja" lang="ja">
-          <RubyText text={pattern.example.ja} />
-          <SpeakButton text={readingText(pattern.example.ja)} />
+      <section className="grammar-more">
+        {pattern.notes.length > 0 && (
+          <>
+            <h3 className="section-title">Good to know</h3>
+            <ul className="grammar-points">
+              {pattern.notes.map((note) => (
+                <li key={note}>
+                  <RubyText text={note} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="grammar-note">
+          <RubyText text={pattern.note} />
         </p>
-        <p className="muted">{pattern.example.en}</p>
-      </div>
+      </section>
       <ExampleList title="In the example sentences" examples={examples} empty="No checked example in the corpus yet." />
       {mine.length > 0 && <ExampleList title="In your own sentences" examples={mine} empty="" />}
     </article>

@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { DIRECTION_NOTE, DIRECTION_SIDES, DIRECTIONS, FAVOUR_VERBS, GIVER_VIEWS, GIVING_VERBS, POLITE_VERBS, type GivingVerb } from '@/utils/giving';
 import { stripRuby } from '@/utils/ruby';
 
@@ -8,6 +6,8 @@ import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { readingText } from './ExampleList';
 import { forPattern, ReferencePane, ReferenceRow } from './ReferencePane';
+import { GrammarIndex } from './Index';
+import { usePicked } from './session';
 
 /** What the pane shows: the direction diagram, the giver views, or a verb. */
 type Pick = 'diagram' | 'views' | `verb:${string}`;
@@ -25,27 +25,25 @@ const VERBS = GROUPS.flatMap((group) => group.verbs);
  * sentences), and one event said from each side.
  */
 export function Giving() {
-  const [picked, setPicked] = useState<Pick>('diagram');
+  const [picked, setPicked] = usePicked<Pick>('giving', 'diagram');
   const verb = VERBS.find((v) => `verb:${v.head}` === picked);
   return (
     <div className="grammar-layout">
-      <aside className="card grammar-index questions-index">
-        <div className="grammar-list">
+      <GrammarIndex name="giving">
           <div>
-            <p className="section-title grammar-group">Overviews</p>
+            <h3 className="eyebrow grammar-group">Overviews</h3>
             <ReferenceRow active={picked === 'diagram'} onPick={() => setPicked('diagram')} title="Who gives to whom" meaning="あげる・くれる・もらう" />
             <ReferenceRow active={picked === 'views'} onPick={() => setPicked('views')} title="Who’s the giver?" meaning="One event, two sides" />
           </div>
           {GROUPS.map((group) => (
             <div key={group.title}>
-              <p className="section-title grammar-group">{group.title}</p>
+              <h3 className="eyebrow grammar-group">{group.title}</h3>
               {group.verbs.map((v) => (
                 <ReferenceRow key={v.head} active={picked === `verb:${v.head}`} onPick={() => setPicked(`verb:${v.head}`)} title={v.head} meaning={v.meaning} patternId={v.patternId} />
               ))}
             </div>
           ))}
-        </div>
-      </aside>
+      </GrammarIndex>
       {verb ? (
         <ReferencePane
           key={picked}
@@ -79,7 +77,7 @@ function Arrow({ toMe }: { toMe: boolean }) {
 /** Who gives to whom: my side on the left, the others on the right, the arrow the way the thing goes; a click says the verb. */
 function Diagram() {
   return (
-    <article className="card grammar-pane">
+    <article className="grammar-pane">
       <h2 className="grammar-title">Who gives to whom</h2>
       <div className="giving-diagram">
         <div className="giving-head">
@@ -119,16 +117,18 @@ function Diagram() {
 /** One event said from each side, and the あげる one. */
 function Views() {
   return (
-    <article className="card grammar-pane">
+    <article className="grammar-pane">
       <h2 className="grammar-title">Who’s the giver?</h2>
-      <ul className="grammar-pairs">
+      <ul className="grammar-rows">
         {GIVER_VIEWS.map((view) => (
           <li key={view.ja}>
             <p className="giving-flow" lang="ja">
               <RubyText text={view.flow} />
             </p>
-            <p className="grammar-example-ja" lang="ja">
-              <RubyText text={view.ja} />
+            <p className="say-line" lang="ja">
+              <span className="grammar-sentence">
+                <RubyText text={view.ja} />
+              </span>
               <SpeakButton text={readingText(view.ja)} />
             </p>
             <p className="muted">{view.en}</p>

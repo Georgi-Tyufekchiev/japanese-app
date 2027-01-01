@@ -5,6 +5,7 @@ import { KOSOADO, KOSOADO_COLUMNS, PRONOUNS } from '@/utils/kosoado';
 import { speakJapanese } from '../../speech';
 import { RubyText } from '../../ui/RubyText';
 import { KosoadoDiagram } from './diagrams/KosoadoDiagram';
+import { TableScroll } from './TableScroll';
 
 /**
  * The こ・そ・あ・ど map and table and the personal pronouns (KanjiApp's page), as one grid: a click says the word, and a
@@ -14,10 +15,11 @@ export function Kosoado() {
   const [mapRow, setMapRow] = useState<string | undefined>(undefined);
   return (
     <div className="kosoado-page">
-      <section className="card">
+      <section>
         <h2 className="section-title">こ・そ・あ・ど</h2>
         <p className="muted">こ near me, そ near you, あ far from both of us, ど asks which. Every row follows the same four.</p>
         <KosoadoDiagram id="kosoado" row={mapRow} />
+        <TableScroll label="こ・そ・あ・ど words">
         <table className="kosoado-table">
           <thead>
             <tr>
@@ -63,10 +65,12 @@ export function Kosoado() {
             ))}
           </tbody>
         </table>
+        </TableScroll>
       </section>
-      <section className="card">
+      <section>
         <h2 className="section-title">Personal pronouns</h2>
         <p className="muted">Japanese often leaves them out; who they suit matters more than in English.</p>
+        <TableScroll label="Personal pronouns">
         <table className="pronoun-table">
           <tbody>
             {PRONOUNS.map((p) => (
@@ -89,6 +93,7 @@ export function Kosoado() {
             ))}
           </tbody>
         </table>
+        </TableScroll>
       </section>
     </div>
   );

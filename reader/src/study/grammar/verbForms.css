@@ -1,11 +1,11 @@
 /* Verb forms (VerbForms.tsx): one table, the model verbs and the learner's verb side by side. The table, its heads and
    its cells use the こそあど page's classes (grammar.css). */
 
-.verb-forms .card {
+.verb-forms {
+  --verb-meaning: 14rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  overflow-x: auto;
 }
 
 .verb-forms-table .verb-group {
@@ -16,6 +16,7 @@
 
 .verb-forms-table thead .muted {
   display: block;
+  max-width: var(--verb-meaning);
   font-size: var(--text-sm);
   font-weight: 400;
 }
@@ -35,4 +36,9 @@
 .verb-pick {
   font-family: var(--font-ui);
   font-size: var(--text-lg);
+}
+
+/* A form stays one word; the learner's long meaning wraps instead, and a narrow window scrolls the table. */
+.verb-forms-table td [lang='ja'] {
+  white-space: nowrap;
 }

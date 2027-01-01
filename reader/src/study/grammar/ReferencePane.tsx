@@ -14,9 +14,8 @@ import { stripRuby } from '@/utils/ruby';
 import type { TextProbe } from '@/utils/referenceProbe';
 
 import { RubyText } from '../../ui/RubyText';
-import { SpeakButton } from '../../ui/SpeakButton';
 import { navigate } from '../nav';
-import { ExampleList, readingText } from './ExampleList';
+import { ExampleList, WorkedExample } from './ExampleList';
 import './referenceLesson.css';
 
 /** Corpus sentences and the learner's saved lines for an item of a reference page (Making questions, Connectors). */
@@ -80,14 +79,14 @@ export function ReferenceRow({
 }) {
   const { lesson, later } = itemLesson(patternId, useMyLesson());
   return (
-    <button className={`grammar-row${active ? ' active' : ''}${later ? ' reference-later' : ''}`} onClick={onPick}>
+    <button type="button" className={`pattern-row${active ? ' active' : ''}${later ? ' reference-later' : ''}`} aria-current={active || undefined} onClick={onPick}>
       <span className="grammar-row-top">
         <span lang="ja" className="grammar-row-title">
           {title}
         </span>
         {lesson !== null && <span className="muted grammar-row-counts">MNN {lesson}</span>}
       </span>
-      <span className="muted reference-row-meaning">
+      <span className="pattern-row-meaning reference-row-meaning">
         <RubyText text={meaning} />
       </span>
     </button>
@@ -132,27 +131,27 @@ export function ReferencePane({
 
   const pattern = patternId ? getPattern(patternId) : undefined;
   return (
-    <article className="card grammar-pane">
-      <h2 className="grammar-title" lang="ja">
-        {head}
-        {reading && reading !== head && <span className="muted"> {reading}</span>}
-      </h2>
+    <article className="grammar-pane">
+      <header className="grammar-head">
+        <h2 className="grammar-title" lang="ja">
+          {head}
+        </h2>
+        {reading && reading !== head && (
+          <span className="grammar-reading" lang="ja">
+            {reading}
+          </span>
+        )}
+      </header>
       <p className="grammar-meaning">
         <RubyText text={meaning} />
       </p>
-      <p className="muted">
+      <WorkedExample example={example} />
+      <p className="grammar-note">
         <RubyText text={note} />
       </p>
-      <div className="grammar-example">
-        <p className="grammar-example-ja" lang="ja">
-          <RubyText text={example.ja} />
-          <SpeakButton text={readingText(example.ja)} />
-        </p>
-        <p className="muted">{example.en}</p>
-      </div>
       {pattern && (
         <p>
-          <button className="link" onClick={() => navigate({ section: 'grammar', patternId: pattern.id })}>
+          <button type="button" className="grammar-break" onClick={() => navigate({ section: 'grammar', patternId: pattern.id })}>
             The grammar point: {stripRuby(pattern.title)} →
           </button>
         </p>

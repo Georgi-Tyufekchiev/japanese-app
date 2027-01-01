@@ -10,6 +10,7 @@ import { MODEL_VERBS, VERB_FORM_ROWS, VERB_GROUPS, verbFormCells, type TableVerb
 
 import { speakJapanese } from '../../speech';
 import { navigate } from '../nav';
+import { TableScroll } from './TableScroll';
 import './verbForms.css';
 
 const tableVerb = (word: Word): TableVerb => ({ written: word.word, reading: word.reading, code: word.conjugation ?? '' });
@@ -47,7 +48,7 @@ export function VerbForms() {
 
   return (
     <div className="verb-forms">
-      <section className="card">
+      <TableScroll label="Verb forms" tall>
         <table className="kosoado-table verb-forms-table">
           <thead>
             <tr>
@@ -121,7 +122,7 @@ export function VerbForms() {
             })}
           </tbody>
         </table>
-      </section>
+      </TableScroll>
     </div>
   );
 }

@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { getPattern } from '@/utils/grammarPatterns';
 import { ANSWERING, QUESTION_WORDS, QWORD_PARTICLES, QWORD_TABLE, QWORD_TABLE_NOTE, STATEMENT_TO_QUESTION, WAYS_TO_ASK } from '@/utils/questions';
 import { stripRuby } from '@/utils/ruby';
@@ -10,6 +8,9 @@ import { SpeakButton } from '../../ui/SpeakButton';
 import { navigate } from '../nav';
 import { readingText } from './ExampleList';
 import { forPattern, forProbe, ReferencePane, ReferenceRow } from './ReferencePane';
+import { GrammarIndex } from './Index';
+import { TableScroll } from './TableScroll';
+import { usePicked } from './session';
 
 /** What the pane shows: a question word, a way to ask, the か / も / でも table, the statement → question pairs or answering. */
 type Pick = `word:${string}` | `way:${string}` | 'table' | 'pairs' | 'answers';
@@ -20,33 +21,31 @@ type Pick = `word:${string}` | `way:${string}` | 'table' | 'pairs' | 'answers';
  * learner saved); the question word + か / も / でも table, statements turned into questions, and answering.
  */
 export function Questions() {
-  const [picked, setPicked] = useState<Pick>(`word:${QUESTION_WORDS[0].text}`);
+  const [picked, setPicked] = usePicked<Pick>('questions', `word:${QUESTION_WORDS[0].text}`);
   const word = QUESTION_WORDS.find((w) => `word:${w.text}` === picked);
   const way = WAYS_TO_ASK.find((w) => `way:${w.head}` === picked);
   return (
     <div className="grammar-layout">
-      <aside className="card grammar-index questions-index">
-        <div className="grammar-list">
+      <GrammarIndex name="questions">
           <div>
-            <p className="section-title grammar-group">Question words</p>
+            <h3 className="eyebrow grammar-group">Question words</h3>
             {QUESTION_WORDS.map((w) => (
               <ReferenceRow key={w.text} active={picked === `word:${w.text}`} onPick={() => setPicked(`word:${w.text}`)} title={w.text} meaning={w.meaning} patternId={w.patternId} />
             ))}
           </div>
           <div>
-            <p className="section-title grammar-group">Ways to ask</p>
+            <h3 className="eyebrow grammar-group">Ways to ask</h3>
             {WAYS_TO_ASK.map((w) => (
               <ReferenceRow key={w.head} active={picked === `way:${w.head}`} onPick={() => setPicked(`way:${w.head}`)} title={w.head} meaning={w.meaning} patternId={w.patternId} />
             ))}
           </div>
           <div>
-            <p className="section-title grammar-group">Overviews</p>
+            <h3 className="eyebrow grammar-group">Overviews</h3>
             <ReferenceRow active={picked === 'table'} onPick={() => setPicked('table')} title="か・も・でも" meaning="Some-, no-, any-" />
             <ReferenceRow active={picked === 'pairs'} onPick={() => setPicked('pairs')} title="Statement → question" meaning="How each is made" />
             <ReferenceRow active={picked === 'answers'} onPick={() => setPicked('answers')} title="Answering" meaning="はい, いいえ, そうです" />
           </div>
-        </div>
-      </aside>
+      </GrammarIndex>
       {word ? (
         <ReferencePane
           key={picked}
@@ -82,22 +81,24 @@ export function Questions() {
 
 function Pairs() {
   return (
-    <article className="card grammar-pane">
+    <article className="grammar-pane">
       <h2 className="grammar-title">A statement into a question</h2>
-      <ul className="grammar-pairs">
+      <ul className="grammar-rows">
         {STATEMENT_TO_QUESTION.map((pair) => (
           <li key={pair.question}>
             <p className="grammar-pair-statement" lang="ja">
               <RubyText text={pair.statement} />
             </p>
-            <p className="grammar-example-ja" lang="ja">
-              → <RubyText text={pair.question} />
+            <p className="say-line" lang="ja">
+              <span className="grammar-sentence">
+                → <RubyText text={pair.question} />
+              </span>
               <SpeakButton text={readingText(pair.question)} />
             </p>
             <p className="muted">
               <RubyText text={pair.how} />{' '}
-              <button className="link" onClick={() => navigate({ section: 'grammar', patternId: pair.patternId })}>
-                {stripRuby(getPattern(pair.patternId)?.title ?? pair.patternId)}
+              <button type="button" className="grammar-break" onClick={() => navigate({ section: 'grammar', patternId: pair.patternId })}>
+                {stripRuby(getPattern(pair.patternId)?.title ?? pair.patternId)} →
               </button>
             </p>
           </li>
@@ -110,9 +111,10 @@ function Pairs() {
 /** The question words with か (some-), も (no-, with a negative) and でも (any-); a click says the form. */
 function ParticleTable() {
   return (
-    <article className="card grammar-pane">
+    <article className="grammar-pane">
       <h2 className="grammar-title">Question word + か・も・でも</h2>
-      <table className="kosoado-table">
+      <TableScroll label="Question word forms">
+        <table className="kosoado-table">
         <thead>
           <tr>
             {QWORD_PARTICLES.map(({ key, head, meaning, patternId }) => (
@@ -151,6 +153,7 @@ function ParticleTable() {
           ))}
         </tbody>
       </table>
+      </TableScroll>
       <p className="muted">
         <RubyText text={QWORD_TABLE_NOTE} />
       </p>
@@ -161,18 +164,20 @@ function ParticleTable() {
 /** Answering: はい / いいえ, そうです, a question word, a negative question. */
 function Answers() {
   return (
-    <article className="card grammar-pane">
+    <article className="grammar-pane">
       <h2 className="grammar-title">Answering</h2>
-      <ul className="grammar-pairs">
+      <ul className="grammar-rows">
         {ANSWERING.map((item) => (
           <li key={item.question}>
-            <p className="grammar-pair-statement" lang="ja">
+            <p className="say-line grammar-pair-statement" lang="ja">
               <RubyText text={item.question} />
               <SpeakButton text={readingText(item.question)} />
             </p>
             {item.answers.map((answer) => (
-              <p key={answer} className="grammar-example-ja" lang="ja">
-                → <RubyText text={answer} />
+              <p key={answer} className="say-line" lang="ja">
+                <span className="grammar-sentence">
+                  → <RubyText text={answer} />
+                </span>
                 <SpeakButton text={readingText(answer)} />
               </p>
             ))}

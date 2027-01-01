@@ -1,11 +1,11 @@
-import { useState } from 'react';
-
 import { diagramById } from '@/utils/grammarDiagrams';
 import { PARTICLE_COMPARISONS, PARTICLE_GROUPS, PARTICLES } from '@/utils/particles';
 
 import { ComparisonTable } from './Connectors';
 import { GrammarDiagram } from './GrammarDiagram';
 import { forPattern, ReferencePane, ReferenceRow } from './ReferencePane';
+import { GrammarIndex } from './Index';
+import { usePicked } from './session';
 
 /** The chosen item: a particle, a "Which one?" table or the places diagram. */
 type Pick = `particle:${string}` | `compare:${string}` | 'diagram';
@@ -20,16 +20,15 @@ const PLACES_GROUP = PLACES && PARTICLE_GROUPS.find((group) => group.particles.s
  * when" starts with the places diagram (utils/diagrams/places.ts).
  */
 export function Particles() {
-  const [picked, setPicked] = useState<Pick>(`particle:${PARTICLES[0].head}`);
+  const [picked, setPicked] = usePicked<Pick>('particles', `particle:${PARTICLES[0].head}`);
   const particle = PARTICLES.find((p) => `particle:${p.head}` === picked);
   const comparison = PARTICLE_COMPARISONS.find((c) => `compare:${c.title}` === picked);
   return (
     <div className="grammar-layout">
-      <aside className="card grammar-index questions-index">
-        <div className="grammar-list">
+      <GrammarIndex name="particles">
           {PARTICLE_GROUPS.map((group) => (
             <div key={group.title}>
-              <p className="section-title grammar-group">{group.title}</p>
+              <h3 className="eyebrow grammar-group">{group.title}</h3>
               {PLACES && group.title === PLACES_GROUP && (
                 <ReferenceRow active={picked === 'diagram'} onPick={() => setPicked('diagram')} title={PLACES.title} meaning="に・で・へ・から・まで" />
               )}
@@ -41,8 +40,7 @@ export function Particles() {
               ))}
             </div>
           ))}
-        </div>
-      </aside>
+      </GrammarIndex>
       {particle ? (
         <ReferencePane
           key={picked}
@@ -57,7 +55,7 @@ export function Particles() {
       ) : comparison ? (
         <ComparisonTable comparison={comparison} />
       ) : picked === 'diagram' && PLACES ? (
-        <article className="card grammar-pane">
+        <article className="grammar-pane">
           <h2 className="grammar-title">{PLACES.title}</h2>
           <GrammarDiagram diagram={PLACES} />
         </article>
