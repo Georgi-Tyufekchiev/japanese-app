@@ -203,7 +203,7 @@ export function ListReview({
           </span>
         )}
         {mode === 'meaning' && (
-          <button className={`toggle-chip${display.furigana ? ' on' : ''}`} aria-pressed={display.furigana} onClick={toggleFurigana}>
+          <button className="pill" aria-pressed={display.furigana} onClick={toggleFurigana}>
             ふりがな <kbd>F</kbd>
           </button>
         )}

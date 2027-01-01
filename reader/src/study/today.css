@@ -1,25 +1,158 @@
 /*
- * Today (docs/pc-redesign.md 4): what do I do now? The queues and one Start come first, on the left; Tama, the words,
- * the puzzles and the tricky kanji sit in a quiet column beside. Structure is columns, headings and hairlines, not
- * boxes. Only the tokens of ui/tokens.css set type, spacing and radius.
+ * Today (docs/pc-next/README.md D2): what do I do now? The hero with the one Start, then the queues and the kanji of
+ * the day, with activity, words, puzzles, tricky kanji and Tama in a quiet column beside. The hero is the one box;
+ * the rest is columns, headings and hairlines. Only the tokens of ui/tokens.css set type, spacing and radius.
  */
 
+.today {
+  --td-hero-height: 11.5rem;
+  --td-number: 4.5rem;
+  --td-action: 11rem;
+  --td-icon: 2.5rem;
+  --td-glyph: 9rem;
+  --calendar-cell: 1.5rem;
+}
+
+/*
+ * The hero and its scene (today/Scene.tsx): a calm night lake in the dark theme, a pale morning in the light one. Every
+ * colour is mixed from the theme's; --on-solid is white in both, for the moon and the snow.
+ */
+.td-hero {
+  --scene-ground: light-dark(var(--indigo-soft), color-mix(in srgb, var(--indigo) 24%, var(--background)));
+  --scene-sky-top: light-dark(var(--indigo-soft), color-mix(in srgb, var(--indigo) 38%, var(--background)));
+  --scene-sky-mid: light-dark(color-mix(in srgb, var(--indigo) 24%, var(--on-solid)), color-mix(in srgb, var(--indigo) 72%, var(--background)));
+  --scene-sky-low: light-dark(color-mix(in srgb, var(--amber) 28%, var(--on-solid)), color-mix(in srgb, var(--amber) 42%, var(--indigo)));
+  --scene-moon: color-mix(in srgb, var(--amber) 34%, var(--on-solid));
+  --scene-cloud: color-mix(in srgb, var(--on-solid) 50%, transparent);
+  --scene-range: light-dark(color-mix(in srgb, var(--indigo) 38%, var(--on-solid)), color-mix(in srgb, var(--indigo) 58%, var(--background)));
+  --scene-fuji: light-dark(color-mix(in srgb, var(--indigo) 58%, var(--on-solid)), color-mix(in srgb, var(--indigo) 44%, var(--background)));
+  --scene-shade: color-mix(in srgb, var(--on-solid) 55%, var(--indigo));
+  --scene-snow: color-mix(in srgb, var(--on-solid) 92%, var(--indigo));
+  --scene-hills: light-dark(color-mix(in srgb, var(--indigo) 72%, var(--on-solid)), color-mix(in srgb, var(--indigo) 32%, var(--background)));
+  --scene-lake: light-dark(color-mix(in srgb, var(--indigo) 32%, var(--on-solid)), color-mix(in srgb, var(--indigo) 60%, var(--background)));
+  --scene-ripple: color-mix(in srgb, var(--on-solid) 50%, transparent);
+  --scene-shore: light-dark(color-mix(in srgb, var(--indigo) 86%, var(--text)), color-mix(in srgb, var(--indigo) 22%, var(--background)));
+  --scene-pines: light-dark(color-mix(in srgb, var(--indigo) 58%, var(--text)), color-mix(in srgb, var(--indigo) 12%, var(--background)));
+  position: relative;
+  display: flex;
+  min-height: var(--td-hero-height);
+  border-radius: var(--radius-lg);
+  background: var(--scene-ground);
+  overflow: hidden;
+}
+
+/* Its own shape at the hero's height, so the moon and the peak are never cropped by a wide window. */
+.td-scene {
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  aspect-ratio: 860 / 230;
+  max-width: 75%;
+  /* Eased in, so the picture has no edge where it begins. */
+  mask-image: linear-gradient(to right, transparent, color-mix(in srgb, var(--text) 6%, transparent) 12%, color-mix(in srgb, var(--text) 28%, transparent) 26%, color-mix(in srgb, var(--text) 70%, transparent) 42%, var(--text) 56%);
+}
+
+.scene-sky-top {
+  stop-color: var(--scene-sky-top);
+}
+
+.scene-sky-mid {
+  stop-color: var(--scene-sky-mid);
+}
+
+.scene-sky-low {
+  stop-color: var(--scene-sky-low);
+}
+
+.scene-moon {
+  fill: var(--scene-moon);
+}
+
+.scene-cloud {
+  fill: var(--scene-cloud);
+}
+
+.scene-range {
+  fill: var(--scene-range);
+}
+
+.scene-fuji {
+  fill: var(--scene-fuji);
+}
+
+.scene-shade {
+  fill: var(--scene-shade);
+}
+
+.scene-snow {
+  fill: var(--scene-snow);
+}
+
+.scene-hills {
+  fill: var(--scene-hills);
+}
+
+.scene-lake {
+  fill: var(--scene-lake);
+}
+
+.scene-ripple {
+  fill: none;
+  stroke: var(--scene-ripple);
+  stroke-width: 2;
+}
+
+.scene-shore {
+  fill: var(--scene-shore);
+}
+
+.scene-pines {
+  fill: var(--scene-pines);
+}
+
+.td-hero-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-xs);
+  max-width: 55%;
+  padding: var(--space-md) var(--space-lg);
+}
+
+.td-hero-text p {
+  margin: 0;
+}
+
+.td-count {
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+
+/* Nothing due: the headline is a sentence, not a figure. */
+.td-count.td-count-done {
+  font-size: var(--text-xl);
+}
+
 .td-ja {
+  color: var(--text-secondary);
   font-family: var(--font-kanji);
-  font-size: var(--text-lg);
+}
+
+.td-start {
+  margin-top: var(--space-sm);
+  white-space: nowrap;
 }
 
 .td-layout {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   gap: var(--space-xl);
   align-items: start;
-}
-
-@media (max-width: 1250px) {
-  .td-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .td-main,
@@ -36,6 +169,10 @@
 }
 
 @media (max-width: 1250px) {
+  .td-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .td-side {
     padding-left: 0;
     border-left: none;
@@ -63,13 +200,13 @@
 
 .td-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-md);
+  gap: var(--space-xs) var(--space-md);
 }
 
 .td-link {
-  align-self: flex-start;
   padding: 0;
   border: none;
   background: none;
@@ -84,60 +221,109 @@
   text-decoration: underline;
 }
 
-/* The queues: the one Start, then a table of Writing, Flashcards and My words. */
+/* The queues: a table of Writing, Kanji and My words; the buttons share one column, width and right edge. */
 .td-queues {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: var(--space-sm);
+  min-width: 0;
 }
 
-.td-lead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-lg);
-}
-
-.td-lead .button {
-  flex: none;
-  white-space: nowrap;
-}
-
-.td-count {
-  margin: 0;
-  font-size: var(--text-lg);
+.td-facts {
+  font-size: var(--text-sm);
 }
 
 .td-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
 }
 
 .td-table th {
-  padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) 0;
   border-bottom: 1px solid var(--border);
   color: var(--text-secondary);
   font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.6px;
   text-align: left;
-  text-transform: uppercase;
+}
+
+.td-table th:nth-child(n + 2):nth-child(-n + 4) {
+  width: var(--td-number);
+  text-align: right;
+}
+
+.td-table th:last-child {
+  width: calc(var(--td-action) + var(--space-lg));
 }
 
 .td-table td {
-  padding: var(--space-md) var(--space-md) var(--space-md) 0;
+  padding: var(--space-ms) var(--space-sm) var(--space-ms) 0;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 
-.td-table th:nth-child(n + 2):nth-child(-n + 4),
+/* The next part's own line closes the table. */
+.td-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
 .td-table td.td-number {
-  width: 96px;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
+.td-table td.td-left {
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.td-deck {
+  display: flex;
+  align-items: center;
+  gap: var(--space-ms);
+  min-width: 0;
+}
+
+.td-deck-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.td-icon {
+  --deck: var(--indigo-text);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--td-icon);
+  height: var(--td-icon);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--deck) 14%, transparent);
+  color: var(--deck);
+}
+
+.deck-sage .td-icon {
+  --deck: var(--sage-text);
+}
+
+.deck-amber .td-icon {
+  --deck: var(--amber-text);
+}
+
+.td-icon svg {
+  width: 55%;
+  height: 55%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
 .td-title {
-  display: block;
   font-size: var(--text-lg);
   font-weight: 600;
 }
@@ -146,30 +332,45 @@
   font-size: var(--text-sm);
 }
 
-.td-table .source-picker {
-  display: block;
-  margin-top: var(--space-xs);
+/* A source picked in place: text with a chevron until it is hovered or focused. */
+.today .td-quiet-select {
+  field-sizing: content;
+  max-width: 100%;
+  min-height: 2rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: var(--space-xs);
+  margin-left: calc(-1 * var(--space-xs));
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
 }
 
-.td-number {
-  font-variant-numeric: tabular-nums;
+.today .td-quiet-select:hover {
+  border-color: var(--border-strong);
 }
 
-.td-left {
-  font-size: var(--text-2xl);
-  font-weight: 700;
+.today .td-head .td-quiet-select {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: 0;
 }
 
 .td-table td.td-action {
   padding-right: 0;
-  text-align: right;
-  white-space: nowrap;
+  padding-left: var(--space-lg);
 }
 
 .td-action-buttons {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-sm);
+  width: var(--td-action);
+  max-width: 100%;
+  margin-left: auto;
+  text-align: center;
 }
 
 .td-note {
@@ -183,20 +384,23 @@
   font-weight: 600;
 }
 
-.td-facts {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-/* The kanji of the day: the glyph, its readings, and the words it makes. */
+/* The kanji of the day: glyph and readings in one half, the words it makes in the other. */
 .kotd {
   display: grid;
-  grid-template-columns: auto minmax(180px, 1fr) minmax(220px, 1.2fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
   gap: var(--space-lg);
   align-items: center;
 }
 
+.kotd-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
 .kotd-glyph {
+  flex: none;
   padding: 0;
   border: none;
   background: none;
@@ -204,7 +408,9 @@
 }
 
 .kotd-glyph .glyph {
-  background: var(--background);
+  width: var(--td-glyph);
+  height: var(--td-glyph);
+  background: var(--surface);
 }
 
 .kotd-facts {
@@ -212,6 +418,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-xs);
+  min-width: 0;
 }
 
 .td-block .kotd-meaning {
@@ -221,29 +428,26 @@
 
 .kotd-chips {
   display: flex;
-  gap: var(--space-sm);
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-sm);
   align-items: center;
-}
-
-.td-block .kotd-chips {
-  margin-bottom: var(--space-sm);
 }
 
 .kotd-words {
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
+  min-width: 0;
   margin: 0;
-  padding: 0 0 0 var(--space-lg);
-  border-left: 1px solid var(--border);
+  padding: 0;
   list-style: none;
 }
 
 .kotd-word {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: end;
-  gap: var(--space-sm);
+  gap: var(--space-ms);
   width: 100%;
   padding: var(--space-xs) var(--space-sm);
   border: none;
@@ -258,10 +462,11 @@
 }
 
 .kotd-word .muted {
+  display: -webkit-box;
   overflow: hidden;
   font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .kotd-word-ja {
@@ -289,15 +494,12 @@
 
 .big-number {
   font-size: var(--text-2xl);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
-/* The review calendar: a column per week, a fixed square per day; the weeks start at the first review (F11). */
-.review-calendar {
-  --calendar-cell: 20px;
-}
-
+/* The review calendar: a column per week, a square per day sized by the column; the weeks start at the first review (F11). */
 .calendar {
   display: grid;
   grid-template-rows: var(--space-md);
@@ -305,8 +507,12 @@
   padding-top: var(--space-xs);
 }
 
+/* No height of its own, so the rows stay the cells' height. */
 .calendar-weekday {
+  display: flex;
+  align-items: center;
   align-self: center;
+  height: 0;
   margin-right: var(--space-xs);
   font-size: var(--text-xs);
 }
@@ -318,8 +524,8 @@
 }
 
 .calendar-day {
-  width: var(--calendar-cell);
-  height: var(--calendar-cell);
+  width: 100%;
+  aspect-ratio: 1;
   border-radius: calc(var(--radius-sm) / 2);
   background: var(--background);
   outline: 1px solid var(--border);

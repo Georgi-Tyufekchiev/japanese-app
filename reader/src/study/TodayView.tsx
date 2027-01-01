@@ -23,8 +23,9 @@ import { WordRuby } from '../ui/WordRuby';
 import { BackupFolderNotice } from './BackupFolderSection';
 import { useDataStore } from './dataStore';
 import { navigate } from './nav';
-import { loadHub, RoundHost, START_ORDER, useRounds, type Hub, type StartRound } from './review/rounds';
-import { calendarLevel, calendarWeekCount, calendarWeeks, getReviewCounts, type CalendarDay } from './today/calendar';
+import { loadHub, RoundHost, START_ORDER, useRounds, type Hub, type Queue, type StartRound } from './review/rounds';
+import { calendarLevel, calendarMonths, calendarWeekCount, calendarWeeks, getReviewCounts, type CalendarDay } from './today/calendar';
+import { Scene } from './today/Scene';
 import { loadedPart, useLoad } from './useLoad';
 
 /** The most weeks the review calendar shows; it starts at the first review when that is later (F11). */
@@ -83,7 +84,14 @@ async function loadToday(): Promise<Today> {
   };
 }
 
-/** Today (docs/pc-redesign.md 4): what do I do now? The queues and one Start first, the rest quiet beside and below. */
+/** The mark of each queue in its deck colour: a pen, cards, a star. */
+const QUEUE_ICONS: Record<Queue, string> = {
+  writing: 'm3 21 5-1L21 7l-4-4L4 16ZM14 6l4 4M4 16l4 4',
+  main: 'm2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',
+  mine: 'm12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',
+};
+
+/** Today (docs/pc-next/README.md D2): what do I do now? The hero and its one Start, the queues, the rest beside. */
 export function TodayView() {
   return <RoundHost>{(start) => <TodayPage start={start} />}</RoundHost>;
 }
@@ -96,7 +104,8 @@ function TodayPage({ start }: { start: StartRound }) {
   if (today.state === 'loading' || rounds.hub.state !== 'ready') return <p className="muted">Reading today…</p>;
   const { now, plan, kanji, source, lists, tama, words, calendar, tricky, dailySolved } = today.value;
   const hub = rounds.hub.value;
-  const started = plan.streak.days > 0 || plan.done.writing + plan.done.flashcards > 0;
+  // Nothing of the learner's here yet; a broken streak alone doesn't make them new.
+  const fresh = hub.started === 0 && words.mine === 0 && calendar.every((week) => week.every((day) => !day.count));
   const pickSource = (next: WritingSource) =>
     void updateUiSettings({ kanjiOfTheDaySource: writingSourceSettingFor(next, lists) }).then(changed);
 
@@ -119,40 +128,54 @@ function TodayPage({ start }: { start: StartRound }) {
     <div className="view today">
       <header className="view-header">
         <h1>Today</h1>
-        <p className="muted">
-          {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
-          <span lang="ja" className="td-ja">
-            {headline.ja}
-          </span>
-        </p>
+        <p className="muted">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       </header>
 
       <BackupFolderNotice />
 
+      <section className="td-hero" aria-label="Today's reviews">
+        <Scene className="td-scene" />
+        <div className="td-hero-text">
+          <p className={total > 0 ? 'td-count' : 'td-count td-count-done'}>{total > 0 ? `${total} to review` : headline.en}</p>
+          {total > 0 || hub.waiting > 0 ? (
+            <p className="td-estimate">
+              {[total > 0 ? `About ${estimateMinutes(writingLeft, cardsLeft)} min` : null, hub.waiting > 0 ? `${hub.waiting} later` : null]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          ) : null}
+          <p className="td-ja" lang="ja">
+            {headline.ja}
+          </p>
+          {next && (
+            <button className="button td-start" onClick={next.start}>
+              Start {next.title}
+            </button>
+          )}
+        </div>
+      </section>
+
+      {fresh && (
+        <p className="hint">
+          New here? <a href="#/data">Merge a backup from KanjiApp</a>.
+        </p>
+      )}
+
       <div className="td-layout">
         <div className="td-main">
-          <section className="td-queues" aria-label="Today's reviews">
-            <div className="td-lead">
-              <p className="td-count">
-                {total > 0 ? (
-                  <>
-                    <strong>{total}</strong> to review · about {estimateMinutes(writingLeft, cardsLeft)} min
-                  </>
-                ) : (
-                  headline.en
-                )}
-                {hub.waiting > 0 ? <span className="muted"> · {hub.waiting} more later</span> : null}
-              </p>
-              {next && (
-                <button className="button" onClick={next.start}>
-                  Start {next.title}
-                </button>
-              )}
+          <section className="td-queues" aria-labelledby="td-queue-title">
+            <div className="td-head">
+              <h2 className="section-title" id="td-queue-title">
+                Review queue
+              </h2>
+              <span className="muted td-facts">
+                Done today: {plan.done.writing} writing · {plan.done.flashcards} cards
+              </span>
             </div>
             <table className="td-table">
               <thead>
                 <tr>
-                  <th>Queue</th>
+                  <th>Deck</th>
                   <th>Due</th>
                   <th>New</th>
                   <th>Left</th>
@@ -165,32 +188,32 @@ function TodayPage({ start }: { start: StartRound }) {
                   return (
                     <tr key={row.queue} className={`deck deck-${row.accent}`}>
                       <td>
-                        <span className="td-title">{row.title}</span>
-                        <span className="muted td-detail">{row.detail}</span>
-                        {row.queue === 'writing' && (
-                          <select
-                            className="source-picker"
-                            aria-label="Kanji come from"
-                            value={encodeWritingSource(hub.source)}
-                            onChange={(e) =>
-                              void updateWritingSettings({
-                                source: writingSourceSettingFor(decodeWritingSource(e.target.value), hub.lists),
-                              }).then(changed)
-                            }
-                          >
-                            <option value={encodeWritingSource({ kind: 'all' })}>From all kanji</option>
-                            {([5, 4, 3, 2, 1] as const).map((level) => (
-                              <option key={level} value={encodeWritingSource({ kind: 'jlpt', level })}>
-                                From JLPT N{level}
-                              </option>
-                            ))}
-                            {hub.lists.map((list) => (
-                              <option key={list.id} value={encodeWritingSource({ kind: 'list', listId: list.id })}>
-                                From {list.name}
-                              </option>
-                            ))}
-                          </select>
-                        )}
+                        <div className="td-deck">
+                          <span className="td-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" focusable="false">
+                              <path d={QUEUE_ICONS[row.queue]} />
+                            </svg>
+                          </span>
+                          <div className="td-deck-text">
+                            <span className="td-title">{row.title}</span>
+                            {row.queue === 'writing' ? (
+                              <select
+                                className="source-picker td-quiet-select"
+                                aria-label="Kanji come from"
+                                value={encodeWritingSource(hub.source)}
+                                onChange={(e) =>
+                                  void updateWritingSettings({
+                                    source: writingSourceSettingFor(decodeWritingSource(e.target.value), hub.lists),
+                                  }).then(changed)
+                                }
+                              >
+                                <SourceOptions lists={hub.lists} />
+                              </select>
+                            ) : (
+                              <span className="muted td-detail">{row.detail}</span>
+                            )}
+                          </div>
+                        </div>
                       </td>
                       <td className="td-number">{hub.counts[row.queue].due}</td>
                       <td className="td-number">{hub.counts[row.queue].fresh}</td>
@@ -203,17 +226,17 @@ function TodayPage({ start }: { start: StartRound }) {
                             </button>
                           ) : (
                             <>
-                              {hub.canLearnNew[row.queue] && (
-                                <button className="button outline small" onClick={row.learnNew}>
-                                  + {row.newLabel}
-                                </button>
-                              )}
                               {hub.canPractise[row.queue] ? (
                                 <button className="button outline" title={`A round of ${rounds.count}`} onClick={row.practise}>
                                   Practice
                                 </button>
                               ) : (
                                 <span className="muted">All done for today</span>
+                              )}
+                              {hub.canLearnNew[row.queue] && (
+                                <button className="button outline small" onClick={row.learnNew}>
+                                  + {row.newLabel}
+                                </button>
                               )}
                             </>
                           )}
@@ -232,45 +255,21 @@ function TodayPage({ start }: { start: StartRound }) {
                 </button>
               </p>
             )}
-            <p className="td-facts muted">
-              Done today: {plan.done.writing} writing · {plan.done.flashcards} cards ·{' '}
-              <span className="amber-text">
-                Streak {plan.streak.days}{' '}
-                {plan.streak.days === 0 ? '' : `${plan.streak.days === 1 ? 'day' : 'days'}${plan.streak.activeToday ? '' : ', not yet today'}`}
-              </span>
-            </p>
           </section>
 
           <KanjiOfTheDay kanji={kanji} source={source} lists={lists} onSource={pickSource} />
-          <ReviewCalendar weeks={calendar} streak={plan.streak.days} />
         </div>
 
         <aside className="td-side">
-          <section className="td-block tama">
-            <h2 className="section-title">Tama</h2>
-            <p className="tama-note" lang="ja">
-              {tama.note.ja}
-            </p>
-            <p className="tama-title">
-              <a
-                className="td-link"
-                href="#/journey"
-                onClick={(event) => {
-                  // Back from a trip, Tama has a postcard: the link opens it.
-                  if (!tama.atGate) return;
-                  event.preventDefault();
-                  navigate({ section: 'journey', panel: 'postcard' });
-                }}
-              >
-                {tama.title}
-              </a>
-            </p>
-            <p className="muted">{tama.detail}</p>
-            <p className="muted tama-en">{tama.note.en}</p>
-          </section>
+          <ReviewCalendar weeks={calendar} streak={plan.streak.days} activeToday={plan.streak.activeToday} />
 
           <section className="td-block today-words">
-            <h2 className="section-title">Words</h2>
+            <div className="td-head">
+              <h2 className="section-title">Vocabulary</h2>
+              <a className="td-link" href="#/words">
+                Words →
+              </a>
+            </div>
             <div className="figure-pair">
               <div>
                 <p className="big-number sage-text">{words.known}</p>
@@ -284,41 +283,52 @@ function TodayPage({ start }: { start: StartRound }) {
                 <p className="muted">in My words</p>
               </div>
             </div>
-            <a className="td-link" href="#/words">
-              Open Words →
-            </a>
           </section>
 
           <section className="td-block daily-today">
-            <h2 className="section-title">Daily puzzles</h2>
+            <div className="td-head">
+              <h2 className="section-title">Daily puzzles</h2>
+              <a className="td-link" href="#/daily">
+                {dailySolved === 0 ? 'Play →' : 'Open →'}
+              </a>
+            </div>
             <p className="muted">{dailySolved} of 6 solved today</p>
-            <a className="td-link" href="#/daily">
-              {dailySolved === 0 ? 'Play →' : 'Open →'}
-            </a>
           </section>
 
           <TrickyKanji kanji={tricky} />
+
+          <section className="td-block tama">
+            <div className="td-head">
+              <h2 className="section-title">Tama</h2>
+              <a
+                className="td-link"
+                href="#/journey"
+                onClick={(event) => {
+                  // Back from a trip, Tama has a postcard: the link opens it.
+                  if (!tama.atGate) return;
+                  event.preventDefault();
+                  navigate({ section: 'journey', panel: 'postcard' });
+                }}
+              >
+                Journey →
+              </a>
+            </div>
+            <p className="tama-note" lang="ja">
+              {tama.note.ja}
+            </p>
+            <p className="tama-title">{tama.title}</p>
+            <p className="muted">{tama.detail}</p>
+            <p className="muted tama-en">{tama.note.en}</p>
+          </section>
         </aside>
       </div>
-
-      {!started && (
-        <p className="hint">
-          New here? <a href="#/data">Merge a backup from KanjiApp</a>.
-        </p>
-      )}
     </div>
   );
 }
 
-/** Where the kanji of the day comes from: picked on its card, as on the phone, and apart from the writing source. */
-function SourcePicker({ source, lists, onSource }: { source: WritingSource; lists: CustomList[]; onSource: (s: WritingSource) => void }) {
+function SourceOptions({ lists }: { lists: CustomList[] }) {
   return (
-    <select
-      className="source-picker"
-      aria-label="Kanji of the day from"
-      value={encodeWritingSource(source)}
-      onChange={(e) => onSource(decodeWritingSource(e.target.value))}
-    >
+    <>
       <option value={encodeWritingSource({ kind: 'all' })}>From all kanji</option>
       {([5, 4, 3, 2, 1] as const).map((level) => (
         <option key={level} value={encodeWritingSource({ kind: 'jlpt', level })}>
@@ -330,6 +340,20 @@ function SourcePicker({ source, lists, onSource }: { source: WritingSource; list
           From {list.name}
         </option>
       ))}
+    </>
+  );
+}
+
+/** Where the kanji of the day comes from: picked on its card, as on the phone, and apart from the writing source. */
+function SourcePicker({ source, lists, onSource }: { source: WritingSource; lists: CustomList[]; onSource: (s: WritingSource) => void }) {
+  return (
+    <select
+      className="source-picker td-quiet-select"
+      aria-label="Kanji of the day from"
+      value={encodeWritingSource(source)}
+      onChange={(e) => onSource(decodeWritingSource(e.target.value))}
+    >
+      <SourceOptions lists={lists} />
     </select>
   );
 }
@@ -362,35 +386,37 @@ function KanjiOfTheDayBody({ kanji }: { kanji: KanjiDetails }) {
   const open = () => navigate({ section: 'kanji', literal: kanji.literal });
   return (
     <div className="kotd">
-      <button className="kotd-glyph" title="Play the strokes again" onClick={player.toggle}>
-        <KanjiGlyph strokePaths={kanji.strokePaths} strokeStarts={kanji.strokeStarts} size={168} player={player} />
-      </button>
-      <div className="kotd-facts">
-        <p className="kotd-meaning">{kanji.meanings.slice(0, 3).join(', ')}</p>
-        {kanji.onyomi.length > 0 && (
-          <p lang="ja" className="reading-on">
-            {kanji.onyomi.join('、')}
-          </p>
-        )}
-        {kanji.kunyomi.length > 0 && (
-          <p lang="ja" className="reading-kun">
-            {kanji.kunyomi.join('、')}
-          </p>
-        )}
-        <p className="kotd-chips">
-          {kanji.jlpt && (
-            <span className="chip" style={{ background: `var(--jlpt-${kanji.jlpt})` }}>
-              N{kanji.jlpt}
-            </span>
-          )}
-          <span className="chip" style={{ background: `var(--box-${kanji.leitnerBox ?? 'new'})` }}>
-            {leitnerName(kanji.leitnerBox)}
-          </span>
-          <span className="muted">{kanji.strokeCount} strokes</span>
-        </p>
-        <button className="td-link" onClick={open}>
-          Open in Kanji →
+      <div className="kotd-main">
+        <button className="kotd-glyph" title="Play the strokes again" onClick={player.toggle}>
+          <KanjiGlyph strokePaths={kanji.strokePaths} strokeStarts={kanji.strokeStarts} size={168} player={player} />
         </button>
+        <div className="kotd-facts">
+          <p className="kotd-meaning">{kanji.meanings.slice(0, 3).join(', ')}</p>
+          {kanji.onyomi.length > 0 && (
+            <p lang="ja" className="reading-on">
+              {kanji.onyomi.join('、')}
+            </p>
+          )}
+          {kanji.kunyomi.length > 0 && (
+            <p lang="ja" className="reading-kun">
+              {kanji.kunyomi.join('、')}
+            </p>
+          )}
+          <p className="kotd-chips">
+            {kanji.jlpt && (
+              <span className="chip" style={{ background: `var(--jlpt-${kanji.jlpt})` }}>
+                N{kanji.jlpt}
+              </span>
+            )}
+            <span className="chip" style={{ background: `var(--box-${kanji.leitnerBox ?? 'new'})` }}>
+              {leitnerName(kanji.leitnerBox)}
+            </span>
+            <span className="muted">{kanji.strokeCount} strokes</span>
+          </p>
+          <button className="td-link" onClick={open}>
+            Open in Kanji →
+          </button>
+      </div>
       </div>
       {kanji.words.length > 0 && (
         <ul className="kotd-words">
@@ -409,30 +435,22 @@ function KanjiOfTheDayBody({ kanji }: { kanji: KanjiDetails }) {
 }
 
 /** Reviews per day from the first review (12 to 26 weeks), a square per day, deeper sage for busier days. */
-function ReviewCalendar({ weeks, streak }: { weeks: CalendarDay[][]; streak: number }) {
+function ReviewCalendar({ weeks, streak, activeToday }: { weeks: CalendarDay[][]; streak: number; activeToday: boolean }) {
   const days = weeks.flat().filter((d) => d.count !== null);
   const busiest = Math.max(0, ...days.map((d) => d.count ?? 0));
   const total = days.reduce((sum, d) => sum + (d.count ?? 0), 0);
   const studied = days.filter((d) => (d.count ?? 0) > 0).length;
-  // A month's name above the first week that starts in it.
-  const months = weeks.map((week, index) => {
-    const month = week[0].date.slice(5, 7);
-    return index === 0 || month !== weeks[index - 1][0].date.slice(5, 7)
-      ? new Date(`${week[0].date}T12:00:00`).toLocaleDateString('en-GB', { month: 'short' })
-      : '';
-  });
+  const months = calendarMonths(weeks);
   return (
     <section className="td-block review-calendar">
       <div className="td-head">
-        <h2 className="section-title">Reviews · last {weeks.length} weeks</h2>
-        <span className="muted">
-          {total} reviews on {studied} days · <span className="amber-text">streak {streak}</span>
-        </span>
+        <h2 className="section-title">Activity</h2>
+        <span className="muted td-facts">Last {weeks.length} weeks</span>
       </div>
-      {/* One grid: weekday names in the first column, a column per week, a fixed square per day. */}
+      {/* One grid: weekday names in the first column, a column per week, a square per day that fits the column. */}
       <div
         className="calendar"
-        style={{ gridTemplateColumns: `max-content repeat(${weeks.length}, var(--calendar-cell))` }}
+        style={{ gridTemplateColumns: `max-content repeat(${weeks.length}, minmax(0, var(--calendar-cell)))` }}
         role="img"
         aria-label={`${total} reviews on ${studied} days in the last ${weeks.length} weeks`}
       >
@@ -455,6 +473,13 @@ function ReviewCalendar({ weeks, streak }: { weeks: CalendarDay[][]; streak: num
           )),
         ])}
       </div>
+      <p className="muted">
+        {total.toLocaleString('en-GB')} reviews on {studied} days ·{' '}
+        <span className="amber-text">
+          streak {streak}
+          {streak > 0 && !activeToday ? ', not yet today' : ''}
+        </span>
+      </p>
     </section>
   );
 }

@@ -120,10 +120,10 @@ export function WritingBoard({
         onStrokeEnd={(stroke) => change([...strokes, stroke])}
         showGrid={showGrid}
         disabled={revealed}
-        underlay={outline ? <ReferenceLayer strokePaths={strokePaths} className="outline" /> : null}
+        underlay={outline ? <ReferenceLayer strokePaths={strokePaths} className="stroke-outline" /> : null}
         overlay={
           <>
-            {revealed && <ReferenceLayer strokePaths={strokePaths} className="reference" />}
+            {revealed && <ReferenceLayer strokePaths={strokePaths} className="stroke-reference" />}
             {flagged.map((index) => (
               <FlaggedStroke key={index} d={strokePaths[index]} />
             ))}

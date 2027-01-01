@@ -40,6 +40,18 @@ export function calendarWeekCount(counts: ReadonlyMap<string, number>, today: Da
   return Math.max(min, Math.min(max, weeks));
 }
 
+/**
+ * The month named above a week's column: at the first week of each month. The first column goes unnamed when the next
+ * one starts another month, as the two names would run into each other.
+ */
+export function calendarMonths(weeks: readonly CalendarDay[][]): string[] {
+  const month = (week: CalendarDay[]) => week[0].date.slice(0, 7);
+  return weeks.map((week, index) => {
+    const starts = index === 0 ? weeks.length < 2 || month(weeks[1]) === month(week) : month(week) !== month(weeks[index - 1]);
+    return starts ? new Date(`${week[0].date}T12:00:00`).toLocaleDateString('en-GB', { month: 'short' }) : '';
+  });
+}
+
 /** A day's shade, 0 (none) to 4, against the busiest day shown, so a light week still reads. */
 export function calendarLevel(count: number, busiest: number): 0 | 1 | 2 | 3 | 4 {
   if (count <= 0 || busiest <= 0) return 0;

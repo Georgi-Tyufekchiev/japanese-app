@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { calendarLevel, calendarWeekCount, calendarWeeks } from '../calendar';
+import { calendarLevel, calendarMonths, calendarWeekCount, calendarWeeks } from '../calendar';
 
 describe('calendarWeeks', () => {
   // Wednesday 28 October 2026, local time.
@@ -50,5 +50,19 @@ describe('calendarWeekCount', () => {
 
   it('ignores days without reviews', () => {
     expect(calendarWeekCount(new Map([['2026-01-05', 0], ['2026-09-30', 2]]), today)).toBe(12);
+  });
+});
+
+describe('calendarMonths', () => {
+  const weeks = (today: Date, n: number) => calendarWeeks(new Map(), today, n);
+
+  it('names the first week of each month', () => {
+    // Weeks of 7, 14, 21, 28 September and 5 October 2026.
+    expect(calendarMonths(weeks(new Date(2026, 9, 7), 5))).toEqual(['Sept', '', '', '', 'Oct']);
+  });
+
+  it('leaves the first column unnamed when the next one starts another month', () => {
+    // Weeks of 28 September, 5 and 12 October 2026.
+    expect(calendarMonths(weeks(new Date(2026, 9, 14), 3))).toEqual(['', 'Oct', '']);
   });
 });
