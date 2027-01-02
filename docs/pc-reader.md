@@ -835,7 +835,8 @@ off (they would scan KanjiApp's `components/`), and `webExt` is off (branded Chr
   (area `opfs`, kind `recording`): never in the PC file, the KanjiApp backup, the link or a sync, so a clip exists on
   the PC that recorded it. Written and read only through the `api` level's `saveClip` / `getClip` (a content script
   cannot see this file system) or directly by an extension page; a clip is saved only for a line that exists, and only
-  WebM bytes.- **Dictionary check**: `SUPPORTED_DICTIONARY_SCHEMA` as on the phone. The worker refuses to start on a
+  WebM bytes. Mined lines and Words ask before deleting a line, since the deletion syncs and its local recording is lost.
+- **Dictionary check**: `SUPPORTED_DICTIONARY_SCHEMA` as on the phone. The worker refuses to start on a
   mismatch, with the same message.
 
 ### 6.3 RPC

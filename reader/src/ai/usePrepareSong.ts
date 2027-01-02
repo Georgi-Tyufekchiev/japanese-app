@@ -34,29 +34,28 @@ export function usePrepareSong(
   const runId = useRef(0);
   const running = useRef(false);
   /** The line being translated now: Stop ends that one, not a card's. */
-  const asking = useRef<string | null>(null);
+  const asking = useRef<AiTranslateRequest | null>(null);
   const title = about?.title;
   const song = about?.song;
   const wanted = jobsToPrepare(lines, english, about);
   const cancel = useCallback(() => {
-    if (asking.current) void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE, text: asking.current }).catch(() => undefined);
+    if (asking.current)
+      void browser.runtime
+        .sendMessage({ type: AI_CANCEL_MESSAGE, text: asking.current.text, context: asking.current.context })
+        .catch(() => undefined);
   }, []);
 
-  // Other lines: the run belongs to the song it started on.
+  // Stop the outgoing request on a transcript change or unmount. A later run cannot revive the old loop.
   useEffect(() => {
-    stopped.current = true;
-    runId.current += 1;
     setRun(null);
-  }, [lines]);
-
-  // The button leaves (the transcript closed, the page going away): a run in progress is stopped, so the model is freed.
-  useEffect(
-    () => () => {
+    return () => {
       if (running.current && !stopped.current) cancel();
       stopped.current = true;
-    },
-    [cancel],
-  );
+      running.current = false;
+      asking.current = null;
+      runId.current += 1;
+    };
+  }, [lines, title, song, cancel]);
 
   const start = useCallback(() => {
     const todo = jobsToPrepare(lines, english, title === undefined ? undefined : { title, song });
@@ -66,14 +65,15 @@ export function usePrepareSong(
     const mine = ++runId.current;
     setRun({ status: 'running', progress: { done: 0, total: todo.length, failed: 0 } });
     const ask = (message: AiTranslateRequest) => {
-      asking.current = message.text;
+      asking.current = message;
       return browser.runtime.sendMessage(message) as Promise<AiAnswer | null>;
     };
     void prepareLines(
       todo,
       ask,
       (progress) => mine === runId.current && !stopped.current && setRun({ status: 'running', progress }),
-      () => stopped.current,
+      // A newer transcript owns the hook now. Do not let clearing `stopped` for its run revive this one.
+      () => mine !== runId.current || stopped.current,
     ).then((result) => {
       if (mine === runId.current) {
         running.current = false;
@@ -91,6 +91,6 @@ export function usePrepareSong(
 
   if (lines.length === 0) return { state: { status: 'hidden' }, start, stop };
   if (!enabled) return { state: wanted.length > 0 ? { status: 'off', count: wanted.length } : { status: 'hidden' }, start, stop };
-  if (run) return { state: run, start, stop };
+  if (run && !(run.status === 'finished' && wanted.length === 0)) return { state: run, start, stop };
   return { state: wanted.length > 0 ? { status: 'ready', count: wanted.length } : { status: 'covered' }, start, stop };
 }

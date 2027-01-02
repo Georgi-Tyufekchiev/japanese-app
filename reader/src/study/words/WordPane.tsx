@@ -28,6 +28,7 @@ import { useDataStore } from '../dataStore';
 import { navigate } from '../nav';
 import { AiExample } from './AiExample';
 import { whereMet, type MetWhere } from './met';
+import { confirmSavedLineDeletion } from '../confirmSavedLineDeletion';
 
 interface Loaded {
   word: WordDetails;
@@ -335,12 +336,17 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
                 key={line.key}
                 line={line}
                 onOpenPattern={(patternId) => navigate({ section: 'grammar', patternId })}
-                onDelete={() =>
-                  void deleteSavedLine(line.key).then(() => deleteClipFor(line.key)).then(() => {
+                onDelete={async () => {
+                  try {
+                    if (!(await confirmSavedLineDeletion(line.key))) return;
+                    await deleteSavedLine(line.key);
+                    await deleteClipFor(line.key);
                     setLoaded((l) => (l?.value ? { ...l, value: { ...l.value, savedLines: l.value.savedLines.filter((x) => x.key !== line.key) } } : l));
                     changed();
-                  })
-                }
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : String(e));
+                  }
+                }}
               />
             ))}
             {met.lines === 0 && met.lookups === 0 && word.lists.length === 0 && savedLines.length === 0 && (

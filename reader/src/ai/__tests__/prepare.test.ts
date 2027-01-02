@@ -49,6 +49,27 @@ describe('prepareLines', () => {
     expect(result).toMatchObject({ done: 1, stopped: true });
   });
 
+  it('does not resume an old batch when a newer transcript starts', async () => {
+    let activeRun = 1;
+    const asked: string[] = [];
+    const result = await prepareLines(
+      lines,
+      async (message) => {
+        asked.push(message.text);
+        activeRun = 2;
+        return ok;
+      },
+      () => undefined,
+      () => 1 !== activeRun,
+    );
+    expect(asked).toEqual(['a']);
+    expect(result).toMatchObject({ done: 1, stopped: true });
+  });
+
+  it('recomputes remaining work from translations already kept', () => {
+    expect(jobsToPrepare(lines, ['cached', null, undefined]).map(({ line: item }) => item.text)).toEqual(['b', 'c']);
+  });
+
   it('ends as stopped when the background cancelled the call (a Stop pressed while a line was running)', async () => {
     const answers: AiAnswer[] = [ok, { ok: false, problem: 'cancelled' }, ok];
     const result = await prepareLines(lines, async () => answers.shift()!, () => undefined, () => false);

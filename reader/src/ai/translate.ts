@@ -214,15 +214,12 @@ export const RETRY_NOTE = '\nAnswer with the English of the one line after "Line
  */
 export const translationKey = (model: string, text: string, context = '') =>
   `onigi-reader:ai:${model}:${PROMPT_VERSION}${context ? `+${context}` : ''}:${text}`;
-/** The latest English made for a line in any context: what saving the line takes (`kept.ts`), never what an ask is answered with. */
-export const lastTranslationKey = (model: string, text: string) => `onigi-reader:ai:${model}:${PROMPT_VERSION}~last:${text}`;
-
 // ── Messages between the pages and the background script ─────────────────────────────────────────────────────
 
 export const AI_TRANSLATE_MESSAGE = 'onigi-reader:ai-translate';
 /**
  * Stops what the AI is doing now (a card's Stop, a batch's Stop); the model is then freed like after any run. With
- * `text`, only that line's translation.
+ * `text` and `context`, only the matching translation.
  */
 export const AI_CANCEL_MESSAGE = 'onigi-reader:ai-cancel';
 export const AI_TEST_MESSAGE = 'onigi-reader:ai-test';

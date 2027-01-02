@@ -59,8 +59,8 @@ export default defineBackground(() => {
       const ownPage = sender.id === browser.runtime.id && !!sender.url?.startsWith(browser.runtime.getURL('/'));
       if (sender.id !== browser.runtime.id || !(ownPage || (sender.tab && isSiteUrl(sender.url)))) return Promise.resolve(null);
       if (type === AI_CANCEL_MESSAGE) {
-        const text = (message as { text?: unknown }).text;
-        cancelAi(typeof text === 'string' ? text : undefined);
+        const { text, context } = message as { text?: unknown; context?: unknown };
+        if (typeof text === 'string' && text.trim()) cancelAi(text, context);
         return Promise.resolve(true);
       }
       if (type === AI_TEST_MESSAGE) return ownPage ? testOllama() : Promise.resolve(null);

@@ -49,6 +49,11 @@ function TranslateLinesView({ state, onStart, onStop }: { state: PrepareState; o
       {result.problem
         ? `✦ ${PROBLEM_TEXT[result.problem]}`
         : `✦ ${result.done} of ${result.total} translated${result.failed > 0 ? `, ${result.failed} not translated` : ''}${result.stopped ? ' (stopped)' : ''}`}
+      {(result.stopped || result.failed > 0 || result.problem !== null) && (
+        <button className="button small quiet" title="Translate remaining lines again" onClick={onStart}>
+          {result.stopped ? 'Resume' : 'Retry'}
+        </button>
+      )}
     </span>
   );
 }

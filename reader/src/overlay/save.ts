@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 
 import { savedLineKey } from '@/utils/savedLines';
 
-import { keptTranslationFor } from '../ai/kept';
+import { keptInContext } from '../ai/kept';
 import { keepClip } from '../clips/recorder';
 import { apiClient } from '../db/apiClient';
 import type { WordPlaces } from '../db/api';
@@ -11,6 +11,7 @@ import { player } from './player';
 import { keepExisting, listIdsOf, readChoice, savesToMyWords, whereSaved, withoutShowList, type SaveChoice } from './saveChoice';
 import { useOverlay } from './store';
 import { refreshKnowledge } from './track';
+import { cardContext } from './translation';
 
 /**
  * "Save to…" (docs/pc-reader.md 4.7): a word goes to My words and / or lists (the show's own list, "<show> · words",
@@ -43,9 +44,14 @@ export function minedLineKey(cueIndex: number): string | null {
 }
 
 /** A line with no English of its own gets the AI's, when it has been made already (never asked for here). */
-async function withKeptEnglish(line: LineToKeep | null): Promise<LineToKeep | null> {
+async function withKeptEnglish(line: LineToKeep | null, cueIndex: number): Promise<LineToKeep | null> {
   if (!line || line.translation) return line;
-  const kept = await keptTranslationFor(line.text);
+  const state = useOverlay.getState();
+  const cardLine = state.lines[cueIndex];
+  // The transcript breakdown is the card's source of context. If it isn't ready or doesn't match this cue, don't
+  // attach English from a context we cannot prove is the one the learner saw.
+  if (!cardLine || cardLine.text !== line.text) return line;
+  const kept = await keptInContext(line.text, cardContext(state.lines, cueIndex));
   return kept ? { ...line, translation: kept.translation.slice(0, 500), translationBy: kept.by } : line;
 }
 
@@ -95,7 +101,7 @@ export async function saveWords(
   const known = lists ?? (await wordPlaces(wordIds)).lists;
   const choice = withoutShowList(picked, showList);
   const newList = choice.showList ? showList : null;
-  const line = choice.keepLine && wordIds.length === 1 && cueIndex !== null ? await withKeptEnglish(lineToKeep(cueIndex)) : null;
+  const line = choice.keepLine && wordIds.length === 1 && cueIndex !== null ? await withKeptEnglish(lineToKeep(cueIndex), cueIndex) : null;
   const places = await api({
     call: 'save',
     wordIds,
@@ -122,7 +128,7 @@ export async function saveWords(
  * line saved before is never Undo's to take back); null when there is no line to save.
  */
 export async function mineLine(cueIndex: number): Promise<{ key: string; created: boolean } | null> {
-  const line = await withKeptEnglish(lineToKeep(cueIndex));
+  const line = await withKeptEnglish(lineToKeep(cueIndex), cueIndex);
   return line ? api({ call: 'saveLine', line }) : null;
 }
 

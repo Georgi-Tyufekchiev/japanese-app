@@ -5,7 +5,7 @@ import { saveLine } from '@/services/db/savedLines';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
 
-import { keptTranslationFor } from '../ai/kept';
+import { keptInContext } from '../ai/kept';
 import { SpeakButton } from '../ui/SpeakButton';
 import { TRY_SENTENCES } from './breakdownExamples';
 import { navigate, useNavTarget } from './nav';
@@ -120,7 +120,10 @@ export function BreakdownView() {
 
   const whole: KnownEnglish | undefined = breakdown ? records.english.get(breakdown.text.trim()) : undefined;
   const save = async (line: string) => {
-    const english = whole ?? (await keptTranslationFor(line).then((k) => (k ? { translation: k.translation, translationBy: k.by } : null)));
+    // Prefer source English. A single card has no context; when this breakdown contains several sentences, each AI card
+    // is for an individual sentence, so none of those answers belongs to the full line being saved.
+    const oneSentence = breakdown !== null && sentenceParts(breakdown.pieces).length === 1;
+    const english = whole ?? (oneSentence ? await keptInContext(line, null).then((k) => (k ? { translation: k.translation, translationBy: k.by } : null)) : null);
     await saveLine({
       text: line,
       translation: english?.translation.slice(0, 500) ?? '',

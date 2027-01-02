@@ -14,6 +14,7 @@ import { neighbourKey } from './mined/neighbour';
 import { navigate } from './nav';
 import { sessionMemory, useKeptScroll } from './sessionMemory';
 import { SavedLineStudy } from './words/SavedLineStudy';
+import { confirmSavedLineDeletion } from './confirmSavedLineDeletion';
 
 /**
  * Mined (docs/pc-redesign.md P4, brief 4.1): what have I collected, and from where? The sources on the left (a show, a
@@ -67,16 +68,18 @@ export function MinedView() {
   const openWord = (wordId: number) => navigate({ section: 'words', wordId });
   const empty = saved !== null && saved.lines.length === 0;
   // Deleting the chosen line chooses the one beside it; another line's delete leaves the choice alone.
-  const remove = (key: string) => {
-    const next = key === chosen?.key ? neighbourKey(shown.lines, key) : (chosen?.key ?? null);
-    void deleteSavedLine(key)
-      .then(() => deleteClipFor(key))
-      .then(() => {
-        focusChosen.current = true;
-        setLineKey(next);
-        changed();
-      })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  const remove = async (key: string) => {
+    try {
+      if (!(await confirmSavedLineDeletion(key))) return;
+      const next = key === chosen?.key ? neighbourKey(shown.lines, key) : (chosen?.key ?? null);
+      await deleteSavedLine(key);
+      await deleteClipFor(key);
+      focusChosen.current = true;
+      setLineKey(next);
+      changed();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   };
 
   return (

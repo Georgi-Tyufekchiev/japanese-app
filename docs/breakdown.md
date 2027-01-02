@@ -205,10 +205,11 @@ grammar when asked to explain (5.1), and the learner wants natural English. So:
   Plain negatives and questions are not checked: on a made-up list of 70 right translations, a check of plain ない
   endings refused 17 (知らない: "Beats me") and "a question needs a ?" one (`agreement.test.ts`).
 - **Made once, kept**: in the extension's storage, keyed by line + model + prompt version + the context it was read in.
-  An ask is answered only by English made in the same context; saving a line takes the latest made in any.
+  Cards and saved lines use only English made for the matching context. A missing match leaves the saved line without AI English.
+  Stop cancels that context. After stopping a batch, choose Resume to reuse cached answers and continue.
   - The learner sees the same English every time, and a new model or prompt makes it anew.
   - It is not in user.db, except on a saved line: an AI English *already made* goes with a saved line, marked
-    `translation_by` = `ai:<model>` (pc-reader.md 5.2, `keptTranslationFor`). Saving never asks the model.
+    `translation_by` = `ai:<model>` (pc-reader.md 5.2, `keptInContext`). Saving never asks the model.
   - KanjiApp shows it with an amber ✦, never as a human translation.
 - **Marked**: ✦ and "Translated by the AI on this PC; it may be wrong".
 - **A whole song** can be prepared from the lyrics panel: each line with its neighbours as context, its own prompt and

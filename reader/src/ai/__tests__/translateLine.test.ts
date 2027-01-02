@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { translateLine } from '../background';
 import { contextHash } from '../context';
-import { keptInContext, keptTranslationFor } from '../kept';
+import { keptInContext } from '../kept';
 import { AI_SETTINGS_KEY, AI_TRANSLATE_MESSAGE, DEFAULT_AI_SETTINGS, translationKey, type AiTranslateRequest } from '../translate';
 
 const store = vi.hoisted(() => new Map<string, unknown>());
@@ -36,10 +36,16 @@ describe('translating one line', () => {
     expect(store.get(translationKey(model, '傘を忘れた。', await contextHash(context)))).toBe('I forgot my umbrella.');
     expect(await keptInContext('傘を忘れた。', null)).toBeNull();
     expect((await keptInContext('傘を忘れた。', context))?.translation).toBe('I forgot my umbrella.');
-    // Saving the line takes it all the same.
-    expect((await keptTranslationFor('傘を忘れた。'))?.translation).toBe('I forgot my umbrella.');
     await translateLine(request());
     expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not reuse a translation kept for another context when saving', async () => {
+    run.mockResolvedValue(says('I forgot my umbrella.'));
+    await translateLine(request({ context }));
+    expect(await keptInContext('傘を忘れた。', null)).toBeNull();
+    expect(await keptInContext('傘を忘れた。', { before: ['別の文。'] })).toBeNull();
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it('asks once more after a refused answer, in other words, then gives none', async () => {

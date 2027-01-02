@@ -80,7 +80,7 @@ export function useAiTranslation(
       .catch(() => answerIsForLine(shown.current, asked) && setAsking({ status: 'problem', problem: 'interrupted' }));
   }, [line, about, asked]);
 
-  const stop = useCallback(() => void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE, text }).catch(() => undefined), [text]);
+  const stop = useCallback(() => void browser.runtime.sendMessage({ type: AI_CANCEL_MESSAGE, text, context: JSON.parse(about) }).catch(() => undefined), [text, about]);
 
   const state: AiTranslationState = !line || !enabled
     ? { status: 'hidden' }

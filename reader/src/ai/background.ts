@@ -1,12 +1,11 @@
 import { browser } from 'wxt/browser';
 
-import { contextBlock, contextHash } from './context';
+import { contextBlock, contextHash, trimContext } from './context';
 import { ollama } from './ollama';
 import {
   AI_SETTINGS_KEY,
   chatBody,
   KEEP_ALIVE,
-  lastTranslationKey,
   modelOptions,
   readAiSettings,
   readTranslation,
@@ -49,15 +48,15 @@ export async function loadAiSettings(): Promise<AiSettings> {
 }
 
 /** Who may stop what: a line's translation is its own, so one card's Stop leaves the others running. */
-const owners = new Set<string>();
-const lineOwner = (text: string) => `line:${text}`;
+const lineOwner = (text: string, context: unknown) => JSON.stringify([text, trimContext(context)]);
+// Register before the first storage read so an immediate Stop also covers a cold start.
+const active = new Map<string, Set<AbortController>>();
 
 /**
  * A call that loads the model, kept awake: Chrome ends an idle background script after half a minute, and a large model
  * takes longer than that to load.
  */
 async function runModel(body: { model: string }, owner: string) {
-  owners.add(owner);
   const awake = setInterval(() => void browser.runtime.getPlatformInfo?.()?.catch(() => undefined), 20_000);
   try {
     return await ollama.run('/api/chat', body, owner);
@@ -70,6 +69,20 @@ async function runModel(body: { model: string }, owner: string) {
 const pending = new Map<string, Promise<AiAnswer>>();
 
 export async function translateLine(request: AiTranslateRequest): Promise<AiAnswer> {
+  const owner = lineOwner(request.text, request.context);
+  const calls = active.get(owner) ?? new Set<AbortController>();
+  const call = new AbortController();
+  calls.add(call);
+  active.set(owner, calls);
+  try {
+    return await translateActive(request, owner, call.signal);
+  } finally {
+    calls.delete(call);
+    if (!calls.size) active.delete(owner);
+  }
+}
+
+async function translateActive(request: AiTranslateRequest, owner: string, signal: AbortSignal): Promise<AiAnswer> {
   const settings = await loadAiSettings();
   if (!settings.enabled) return { ok: false, problem: 'off' };
   const context = request.context ?? null;
@@ -80,6 +93,7 @@ export async function translateLine(request: AiTranslateRequest): Promise<AiAnsw
   } catch {
     // Storage unavailable: ask the model.
   }
+  if (signal.aborted) return { ok: false, problem: 'cancelled' };
   const running = pending.get(key);
   if (running) return running;
   const answer = (async (): Promise<AiAnswer> => {
@@ -88,11 +102,12 @@ export async function translateLine(request: AiTranslateRequest): Promise<AiAnsw
     // A refused answer is asked once more; then there is none.
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const body = chatBody(settings, attempt ? `${prompt}${RETRY_NOTE}` : prompt, 42 + attempt);
-      const result = await runModel(body, lineOwner(request.text));
+      const result = await runModel(body, owner);
+      if (signal.aborted) return { ok: false, problem: 'cancelled' };
       if ('problem' in result) return { ok: false, problem: result.problem };
       const translation = readTranslation(result.json, asked);
       if (!translation) continue;
-      const made = { [key]: translation, [lastTranslationKey(settings.model, request.text)]: translation };
+      const made = { [key]: translation };
       await browser.storage.local.set(made).catch(() => undefined);
       return { ok: true, translation, model: settings.model };
     }
@@ -162,9 +177,13 @@ const pendingTasks = new Map<string, Promise<unknown>>();
  * Stops what the AI is doing now (a Stop button); the model is freed once the stopped calls have ended. With `text`, only
  * that line's translation. A song being prepared has its own Stop (`song/background.ts`) and is left alone.
  */
-export function cancelAi(text?: string): void {
-  if (text) return ollama.cancel(lineOwner(text));
-  for (const owner of owners) ollama.cancel(owner);
+export function cancelAi(text?: string, context?: unknown): void {
+  const targets = text ? [lineOwner(text, context)] : active.keys();
+  for (const owner of targets) {
+    for (const call of active.get(owner) ?? []) call.abort();
+    ollama.cancel(owner);
+  }
+  if (!text) ollama.cancel('reader');
 }
 
 /** A written example sentence for a word (R8b); the page checks it against the breakdown and asks again if refused. */
