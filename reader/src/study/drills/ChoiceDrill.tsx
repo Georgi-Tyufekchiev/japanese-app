@@ -5,6 +5,7 @@ import { feedbackPhrase, sessionStamp, type Phrase } from '@/utils/encouragement
 
 import { speakJapanese } from '../../speech';
 import { usePracticeWrites } from './practiceWrites';
+import { PageHeader } from '../../ui/PageHeader';
 
 /** One question of a choice drill: what is asked, four answers, and what to say or explain. */
 export interface ChoiceQuestion {
@@ -150,12 +151,7 @@ export function ChoiceDrill({
     const stamp = sessionStamp(right, answeredCount);
     return (
       <div className="view summary drill-summary">
-        <header className="view-header">
-          <p className="section-title">{title}</p>
-          <h1>
-            {questions.length === 0 ? 'Nothing to practise yet' : answeredCount === 0 ? 'Stopped before the first question' : `${right} / ${answeredCount} right`}
-          </h1>
-        </header>
+        <PageHeader over={title} title={questions.length === 0 ? 'Nothing to practise yet' : answeredCount === 0 ? 'Stopped before the first question' : `${right} / ${answeredCount} right`} />
         {stamp && (
           <p className="stamp" lang="ja" title={stamp.en}>
             {stamp.ja}

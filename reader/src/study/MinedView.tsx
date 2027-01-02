@@ -16,6 +16,8 @@ import { keptLineRound } from './grammar/PatternPractice';
 import { SavedLineStudy } from './words/SavedLineStudy';
 import { confirmSavedLineDeletion } from './confirmSavedLineDeletion';
 import { keepPlace, placeOf, type Origin } from './trail';
+import { PageHeader } from '../ui/PageHeader';
+import { Loading } from '../ui/States';
 
 /**
  * Mined (docs/pc-redesign.md P4, brief 4.1): what have I collected, and from where? The sources on the left (a show, a
@@ -116,14 +118,11 @@ export function MinedView() {
 
   return (
     <div className={`view mined${empty ? ' reading' : ''}`}>
-      <header className="view-header">
-        <h1>Mined lines</h1>
-        {saved !== null && index.all.length > 0 && <p className="muted">{lead(index)}</p>}
-      </header>
+      <PageHeader title="Mined lines" note={saved !== null && index.all.length > 0 && lead(index)} />
       {error && <p className="error">{error}</p>}
       {gone && <GoneLine index={index} lineKey={lineKey!} onChoose={chooseSource} />}
       {saved === null ? (
-        !error && <p className="muted">Loading lines…</p>
+        !error && <Loading>Loading lines…</Loading>
       ) : empty ? (
         <section className="mined-empty">
           <h2>Nothing mined yet</h2>

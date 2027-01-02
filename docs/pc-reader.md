@@ -479,7 +479,7 @@ comprehension %; a text reader takes a pasted text, a `.txt` or an `.epub`. All 
 Study opens from the toolbar button in its own tab (a second click focuses it). It is designed for a wide screen, a
 keyboard and the pen tablet, over the same data and logic as KanjiApp; each screen reuses the logic its KanjiApp screen
 uses. Each page answers one question (pc-redesign.md 4). The rail is grouped (`RAIL`, `study/sections.ts`): Today ·
-Practice · Read and watch · Mined lines · Library · and, low and quiet, Stats, Journey, Daily, Data, Settings. Ctrl+K
+Practice · Read and watch (with Mined lines) · Library · and, low and quiet, Stats, Journey, Daily, Data, Settings. Ctrl+K
 and the kanji hover work anywhere.
 
 | Section | What it is | Where (`reader/src/study/`) |
@@ -505,7 +505,9 @@ and the kanji hover work anywhere.
 **A sentence studied** (`study/SentenceStudy.tsx`, one component for Breakdown, a mined line and Narabekae's reveal),
 per sentence in reading order: its type; the words as one unit each with furigana and a gloss, 、。」 bound to the word
 before and 「 to the word after; the English (a saved line's or a dictionary example's own, else the ✦ Translate button,
-only on a click); How it's built (choosing a phrase marks its words and the other way round); Grammar (a row a pattern:
+only on a click. English that is not the line's own says whose: Dictionary example, or From a saved line's source.
+Where a person's and a ✦ one are both stored for the text, a closed Compare shows the other; it calls nothing and edits
+nothing, as the reader has no editing of English); How it's built (choosing a phrase marks its words and the other way round); Grammar (a row a pattern:
 meaning, the link to its page, formation and points folded); Notes. Then "✦ What it reads as" on Breakdown. ← → move
 between words.
 
@@ -1156,11 +1158,13 @@ What stays the same as KanjiApp is what the learner's data *means*:
 
 - **Colours** come from `constants/colors.ts`, so both apps change together. `npm run theme`
   (`reader/scripts/theme-css.mjs`) writes them (light and dark) as CSS variables to `src/ui/theme.css`, and the dark
-  palette plus `OVERLAY_COLORS` to `src/ui/overlay-theme.css` (both generated and gitignored, imported first). No hex
-  literals in the reader's CSS. Small coloured text uses the `*Text` shades.
+  palette plus `OVERLAY_COLORS` to `src/ui/overlay-theme.css` (both generated and gitignored, imported first). The
+  extension pages' dark ground is a cool grey of the reader's own (`scripts/desktop-palette.mjs`, in `theme.css` and
+  `player-theme.css`); nothing drawn on a site gets it. No hex literals in the reader's CSS. Small coloured text uses the `*Text` shades.
 - **Scales** (pc-redesign.md 3): type 12, 13, 15, 18, 22, 28 px (`--text-display` 40), `--ja-scale` 1.2 on Japanese beside
   English, spacing 4, 8, 12, 16, 24, 40 px, `--reading-width` about 1,000 px, in `src/ui/tokens.css`; the overlay's scale,
-  measured from the line, in `src/ui/overlay-scale.css`. `ui/__tests__/cssScale.test.ts` fails on a literal outside them.
+  measured from the line, in `src/ui/overlay-scale.css`. The extension pages also load `src/ui/desktop.css`: the same
+  names grow from 1700 and 2200 wide (body 16 and 19), with the rail, frame and control sizes. `ui/__tests__/cssScale.test.ts` fails on a literal outside them.
 - **One `.button`** (`src/ui/base.css`, variants set `--button-color`) on every page and in the word popups; the video
   controls stay their own.
 - **Fonts** (Hiragino isn't installed on Windows): headwords `"Yu Mincho", "Noto Serif JP", serif`; UI `"Yu Gothic UI",
@@ -1223,7 +1227,8 @@ The panel beside the video (transcript, 30% of the window at first):
 └───────────┴──────────────────────────────────────────┴─────────────────────────────┘
 ```
 
-- A grouped rail (pc-redesign.md 3), the main pane, and a detail pane beside it (never over it).
+- A grouped rail (216, 250 or 296 wide; Mined lines under Read and watch; a Search button for Ctrl+K), the pages in one
+  centred frame with a shared header, and a detail pane beside the content (never over it). pc-next/README.md D1.
 - Sessions (flashcards, writing, drills, a list's words) take the full window: the rail is hidden while a round runs
   and on its summary. The writing canvas gets most of the screen, with the prompt beside it.
 - Dialogs only for real choices (Save to…, Merge a file); everything else happens in place.

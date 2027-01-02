@@ -17,18 +17,8 @@ body {
   padding: var(--space-lg) var(--space-xl) var(--space-xl);
 }
 
-.tx-top {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-md);
+.tx-page > .view-header {
   margin-bottom: var(--space-md);
-}
-
-.tx-top h1 {
-  flex: 1;
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 600;
 }
 
 /* On the text page the second choice sits on the card colour. */

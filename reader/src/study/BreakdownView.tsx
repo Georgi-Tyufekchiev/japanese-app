@@ -9,6 +9,7 @@ import type { SavedLine } from '@/utils/savedLines';
 
 import { keptInContext } from '../ai/kept';
 import { ClipButton } from '../ui/ClipButton';
+import { PageHeader } from '../ui/PageHeader';
 import { SpeakButton } from '../ui/SpeakButton';
 import { TRY_SENTENCES } from './breakdownExamples';
 import { useDataStore } from './dataStore';
@@ -186,9 +187,7 @@ export function BreakdownView() {
 
   return (
     <div className="view breakdown">
-      <header className="view-header">
-        <h1>Breakdown</h1>
-      </header>
+      <PageHeader title="Breakdown" />
       <div className="breakdown-bar">
         <textarea
           className="breakdown-input"

@@ -24,6 +24,7 @@ import { Linker } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
 import { KanjiTiles } from '../kanji/KanjiPane';
 import { navigate, useNavTarget } from '../nav';
+import { PageHeader } from '../../ui/PageHeader';
 
 /** A word file this size or larger is not a Shirabe Jisho export (pc-reader.md 10.2). */
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -83,9 +84,7 @@ export function ListsView() {
   return (
     <div className="lists">
       <nav className="lists-side" aria-label="Lists">
-        <header className="view-header">
-          <h1>Lists</h1>
-        </header>
+        <PageHeader title="Lists" />
         <div className="lists-tools">
           <button className="button outline small" onClick={newList}>
             New list

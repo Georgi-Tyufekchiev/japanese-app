@@ -7,7 +7,7 @@
 }
 
 .words.with-pane {
-  grid-template-columns: minmax(0, 1fr) minmax(420px, 46%);
+  grid-template-columns: minmax(0, 1fr) minmax(min(420px, 50%), 46%);
 }
 
 .words-main {
@@ -31,41 +31,6 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
-}
-
-.search {
-  flex: 1;
-  min-width: 260px;
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-.segmented {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.segmented button {
-  padding: var(--space-xs) var(--space-md);
-  border: none;
-  background: var(--surface);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.segmented button:focus-visible {
-  /* Inside the control: the frame clips an outside ring to a thin line. */
-  outline-offset: -2px;
-}
-
-.segmented button.on {
-  background: var(--indigo-soft);
-  color: var(--indigo-text);
-  font-weight: 600;
 }
 
 .list-strip {
@@ -211,7 +176,7 @@
 }
 
 .word-table tr.selected {
-  background: var(--indigo-soft);
+  background: var(--selected, var(--indigo-soft));
 }
 
 .word-table tr.open {

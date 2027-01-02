@@ -57,6 +57,7 @@ import {
   type Round,
 } from './session';
 import { holdLinkSync } from '../../link/hold';
+import { PageHeader } from '../../ui/PageHeader';
 
 /**
  * What a session starts with: today's cards of a deck, a practice round, new cards past the daily limit, or the
@@ -486,9 +487,9 @@ function Summary({
 
   return (
     <div className="view summary">
-      <header className="view-header">
-        <h1>
-          {left > 0
+      <PageHeader
+        title={
+          left > 0
             ? 'Stopped for now'
             : reviewed === 0
             ? practiceRound
@@ -506,9 +507,9 @@ function Summary({
                 ? 'Slipping cards reviewed'
                 : start.kind === 'mix'
                 ? 'Mixed review complete'
-                : 'Session complete'}
-        </h1>
-      </header>
+                : 'Session complete'
+        }
+      />
       {stamp && (
         <p className="stamp" lang="ja" title={stamp.en}>
           {stamp.ja}

@@ -30,6 +30,8 @@ import {
 } from './overview';
 import { loadPrefs, setGameLevel, setRelaxed, type DailyPrefs } from './prefs';
 import { WadoScreen } from './WadoScreen';
+import { PageHeader } from '../ui/PageHeader';
+import { Failed } from '../ui/States';
 
 const BLURB: Record<DailyGame, string> = {
   nakama: '16 words, 4 hidden groups',
@@ -196,7 +198,7 @@ export function DailyView() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.isComposing) return;
       if (openWord !== null) setOpenWord(null);
       else if (game !== null) setOpened(null);
     };
@@ -205,7 +207,7 @@ export function DailyView() {
   }, [openWord, game]);
 
   if (loaded.state === 'loading') return <p className="muted">Opening today&apos;s puzzles…</p>;
-  if (loaded.state === 'failed') return <p className="error">{loaded.message}</p>;
+  if (loaded.state === 'failed') return <Failed message={loaded.message} onRetry={loaded.retry} />;
   const overview = prefsOverride ? { ...loaded.value, prefs: prefsOverride } : loaded.value;
   const { day, prefs, results } = overview;
   const tiles = dayTiles(results, day, prefs);
@@ -224,22 +226,26 @@ export function DailyView() {
   return (
     <div className={`words daily${openWord !== null ? ' with-pane' : ''}`}>
       <div className="words-main view daily-main">
-        <header className="view-header">
-          <h1>
-            Daily
-            {game && (
-              <>
-                {' '}
-                · <span lang="ja">{GAME_TITLES[game].ja}</span> {GAME_TITLES[game].name} · {levelLabel(level(game))}
-                {openDay !== day && <> · {shortDate(openDay)}</>}
-              </>
-            )}
-          </h1>
-          <p className="muted">
-            {new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · {solved} of{' '}
-            {DAILY_GAMES.length} solved · Auto level {levelLabel(prefs.auto)}
-          </p>
-        </header>
+        <PageHeader
+          title={
+            <>
+              Daily
+              {game && (
+                <>
+                  {' '}
+                  · <span lang="ja">{GAME_TITLES[game].ja}</span> {GAME_TITLES[game].name} · {levelLabel(level(game))}
+                  {openDay !== day && <> · {shortDate(openDay)}</>}
+                </>
+              )}
+            </>
+          }
+          note={
+            <>
+              {new Date(`${day}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · {solved} of{' '}
+              {DAILY_GAMES.length} solved · Auto level {levelLabel(prefs.auto)}
+            </>
+          }
+        />
 
         {game === null ? (
           <>

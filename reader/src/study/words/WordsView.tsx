@@ -17,6 +17,8 @@ import { LOOKUP_MIN, readLookups, type Lookups } from '../../overlay/lookups';
 import { loadLookedUpWords, loadNextWords } from './nextWords';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
 import { WordPane } from './WordPane';
+import { PageHeader } from '../../ui/PageHeader';
+import { Loading } from '../../ui/States';
 
 /** Words met are few enough to load at once; the dictionary is paged. */
 const MET_LIMIT = 5000;
@@ -187,8 +189,10 @@ export function WordsView() {
   // Keys: ↑ / ↓ move, Esc closes the pane. Ctrl+A is the system's select all.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing) return;
+      // The right-click menu lies over the table: it takes Esc alone, and the rows under it stay still.
+      if (menu) return void (event.key === 'Escape' && setMenu(null));
       if (event.key === 'Escape') {
-        setMenu(null);
         if (open !== null) setOpen(null);
         else setSelection(NO_SELECTION);
         return;
@@ -256,9 +260,7 @@ export function WordsView() {
   return (
     <div className={`words${open !== null ? ' with-pane' : ''}`}>
       <div className="words-main">
-        <header className="view-header">
-          <h1>Words</h1>
-        </header>
+        <PageHeader title="Words" />
         <div className="words-toolbar">
           <input
             type="search"
@@ -394,7 +396,7 @@ export function WordsView() {
         {error && <p className="error">{error}</p>}
 
         {words === null ? (
-          <p className="muted">Loading words…</p>
+          <Loading>Loading words…</Loading>
         ) : rows.length === 0 ? (
           <p className="muted">
             {query.scope === 'met' && !query.text

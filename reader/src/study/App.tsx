@@ -5,7 +5,7 @@ import { boot } from './boot';
 import { watchDataChanges } from './dataChanges';
 import { BreakdownView } from './BreakdownView';
 import { DailyView } from '../daily/DailyView';
-import { ActionNotice, CommandPalette } from './CommandPalette';
+import { ActionNotice, CommandPalette, usePalette } from './CommandPalette';
 import { DataView } from './DataView';
 import { GrammarView } from './grammar/GrammarView';
 import { KanjiHover } from './KanjiHover';
@@ -23,9 +23,14 @@ import { StatsView } from './StatsView';
 import { TodayView } from './TodayView';
 import { trail } from './trail';
 import { WordsView } from './words/WordsView';
+import { Brand } from '../ui/Brand';
+import { holdHeadingFocus } from '../ui/PageHeader';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
 
 type Start = { kind: 'opening' } | WorkerStatus;
+
+// The way back puts the focus where it was; a page's title takes it only otherwise.
+holdHeadingFocus(() => Boolean(trail.store.getState().arrival?.focus));
 
 /** Study: a left rail of sections and the main pane (docs/pc-reader.md 7.4). */
 export function App() {
@@ -37,6 +42,9 @@ export function App() {
   // A link sync or the overlay changed the data: open pages load again (dataChanges.ts).
   useEffect(() => watchDataChanges(), []);
 
+  // A short window scrolls the rail: the current page's row is in sight.
+  useEffect(() => document.querySelector('.rail-item.active')?.scrollIntoView({ block: 'nearest' }), [section]);
+
   useEffect(() => {
     boot().then(setStart, (error: unknown) =>
       setStart({ kind: 'failed', message: error instanceof Error ? error.message : String(error) }),
@@ -46,10 +54,13 @@ export function App() {
   return (
     <div className="shell">
       <nav className="rail" aria-label="Sections">
-        <p className="brand">Onigi Reader</p>
-        <p className="rail-hint muted">
-          <kbd>Ctrl</kbd> <kbd>K</kbd> search
-        </p>
+        <Brand />
+        {start.kind === 'ready' && (
+          <button className="rail-search" aria-keyshortcuts="Control+K" onClick={() => usePalette.getState().toggle()}>
+            Search
+            <kbd aria-hidden="true">Ctrl K</kbd>
+          </button>
+        )}
         {RAIL.map((group) => (
           <div key={group.id} className={`rail-group${group.quiet ? ' quiet' : ''}`} role={group.label ? 'group' : undefined} aria-label={group.label}>
             {group.label && <p className="rail-heading">{group.label}</p>}
@@ -57,10 +68,13 @@ export function App() {
               if (item.kind === 'page') {
                 return (
                   <button key={item.id} className="rail-item" title={item.title} onClick={() => window.open(item.href, '_blank')}>
-                    <span className="rail-glyph" lang="ja">
+                    <span className="rail-glyph" lang="ja" aria-hidden="true">
                       {item.glyph}
                     </span>
                     {item.label}
+                    <svg className="rail-out" viewBox="0 0 16 16" role="img" aria-label="opens in a new tab">
+                      <path d="M4.5 11.5 12 4M6 4h6v6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                   </button>
                 );
               }
@@ -72,7 +86,7 @@ export function App() {
                   aria-current={s.id === section ? 'page' : undefined}
                   onClick={() => setSection(s.id)}
                 >
-                  <span className="rail-glyph" lang="ja">
+                  <span className="rail-glyph" lang="ja" aria-hidden="true">
                     {s.glyph}
                   </span>
                   {s.label}

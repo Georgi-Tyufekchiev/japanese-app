@@ -1,0 +1,136 @@
+/*
+ * The controls that unrelated pages of Study share: the search box, the segmented control, the chips and small buttons.
+ * One place each; a page that needs one a little different says so in its own stylesheet.
+ */
+
+.search {
+  flex: 1;
+  min-width: 260px;
+  min-height: var(--control-height);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.segmented button {
+  padding: var(--space-xs) var(--space-md);
+  border: none;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.segmented button:focus-visible {
+  /* Inside the control: the frame clips an outside ring to a thin line. */
+  outline-offset: -2px;
+}
+
+.segmented button.on {
+  background: var(--selected, var(--indigo-soft));
+  color: var(--indigo-text);
+  font-weight: 600;
+}
+
+.source-picker {
+  max-width: 240px;
+  min-height: var(--control-height);
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.badge {
+  display: inline-block;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  color: var(--amber-text);
+  font-size: var(--text-sm);
+}
+
+.speak {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: var(--space-xs);
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--indigo-text);
+  cursor: pointer;
+  vertical-align: middle;
+  position: relative;
+}
+
+/* The visible box is 28 px; the target is 40. */
+.speak::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.speak.large::after {
+  inset: 0;
+}
+
+.speak:hover {
+  background: var(--indigo-soft);
+}
+
+.speak.large {
+  width: 96px;
+  height: 96px;
+  padding: var(--space-lg);
+  background: var(--indigo-soft);
+}
+
+.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 var(--space-xs);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-latin);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0.7;
+}
+
+.toggle-chip {
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.toggle-chip.on {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  color: var(--text);
+  font-weight: 600;
+}

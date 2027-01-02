@@ -11,6 +11,8 @@ import { useDataStore } from '../dataStore';
 import { navigate } from '../nav';
 import { useLoad } from '../useLoad';
 import { DRILLS, loadHub, RoundHost, useRounds, type StartRound } from './rounds';
+import { PageHeader } from '../../ui/PageHeader';
+import { Failed } from '../../ui/States';
 
 /**
  * Practice (docs/pc-redesign.md 4): what can I practise? One plain table of the practice kinds, each row with its
@@ -25,7 +27,7 @@ function PracticePage({ start }: { start: StartRound }) {
   const rounds = useRounds(start, useLoad(() => loadHub()));
   const { hub } = rounds;
   if (hub.state === 'loading') return <p className="muted">Counting…</p>;
-  if (hub.state === 'failed') return <p className="error">{hub.message}</p>;
+  if (hub.state === 'failed') return <Failed message={hub.message} onRetry={hub.retry} />;
   const { mix, mixCounts, tricky, slipping, canPractiseProduction, drillSource } = hub.value;
   const { count, wordLists, reviewList, listChoice, setListChoice } = rounds;
   const save = (update: Promise<unknown>) => void update.then(changed);
@@ -33,24 +35,26 @@ function PracticePage({ start }: { start: StartRound }) {
 
   return (
     <div className="view practice">
-      <header className="view-header">
-        <h1>Practice</h1>
-        <p className="muted">
-          <input
-            className="pr-number"
-            type="number"
-            min={1}
-            max={PRACTICE_ROUND_MAX}
-            value={count}
-            aria-label="Items in a practice round"
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              if (Number.isInteger(n) && n >= 1 && n <= PRACTICE_ROUND_MAX) save(updateUiSettings({ practiceCount: n }));
-            }}
-          />{' '}
-          items a round · outside today’s limits
-        </p>
-      </header>
+      <PageHeader
+        title="Practice"
+        note={
+          <>
+            <input
+              className="pr-number"
+              type="number"
+              min={1}
+              max={PRACTICE_ROUND_MAX}
+              value={count}
+              aria-label="Items in a practice round"
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (Number.isInteger(n) && n >= 1 && n <= PRACTICE_ROUND_MAX) save(updateUiSettings({ practiceCount: n }));
+              }}
+            />{' '}
+            items a round · outside today’s limits
+          </>
+        }
+      />
 
       <section className="pr-group" aria-label="Cards and words">
         <h2 className="section-title">Cards and words</h2>

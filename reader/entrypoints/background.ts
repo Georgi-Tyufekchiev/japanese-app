@@ -14,6 +14,7 @@ import { answerLinkRequest, forwardLinkChanges, probeLink } from '../src/link/lo
 import { LRCLIB_MESSAGE, readRequest } from '../src/sites/lrclib';
 import { findLyrics, isAllowedSender } from '../src/sites/lrclibBackground';
 import { isSiteUrl } from '../src/sites/registry';
+import { openStudy } from '../src/ui/openStudy';
 
 /**
  * The toolbar button opens Study, or brings its tab to the front. Any client (Study, the overlay on a video site)
@@ -94,19 +95,6 @@ export default defineBackground(() => {
     return ensureOffscreen().then(() => true);
   });
 });
-
-async function openStudy(): Promise<void> {
-  const url = browser.runtime.getURL('/study.html');
-  // getContexts needs no `tabs` permission (pc-reader.md 10.1) and sees only the extension's own pages.
-  const tabs = await browser.runtime.getContexts({ contextTypes: ['TAB'] });
-  const study = tabs.find((context) => context.documentUrl?.startsWith(url));
-  if (study && study.tabId >= 0) {
-    await browser.tabs.update(study.tabId, { active: true });
-    if (study.windowId >= 0) await browser.windows.update(study.windowId, { focused: true });
-    return;
-  }
-  await browser.tabs.create({ url });
-}
 
 const LINK_ALARM = 'kanjiapp-link';
 

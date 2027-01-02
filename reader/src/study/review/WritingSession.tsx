@@ -25,6 +25,7 @@ import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { useDataStore } from '../dataStore';
 import { holdLinkSync } from '../../link/hold';
+import { PageHeader } from '../../ui/PageHeader';
 
 /**
  * Today's kanji from the writing source, a practice round, new kanji past the daily limit, the kanji due outside
@@ -464,9 +465,9 @@ function WritingSummary({
 
   return (
     <div className="view summary">
-      <header className="view-header">
-        <h1>
-          {left > 0
+      <PageHeader
+        title={
+          left > 0
             ? 'Stopped for now'
             : results.length === 0
             ? practiceRound
@@ -474,9 +475,9 @@ function WritingSummary({
               : 'No kanji to write'
             : practiceRound
               ? 'Practice complete'
-              : 'Writing complete'}
-        </h1>
-      </header>
+              : 'Writing complete'
+        }
+      />
       {stamp && (
         <p className="stamp" lang="ja" title={stamp.en}>
           {stamp.ja}

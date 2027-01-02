@@ -1,5 +1,7 @@
 # Onigi Reader's design
 
+The frame, the rail, the desktop sizes and the dark neutrals here are replaced by [pc-next/README.md](pc-next/README.md).
+
 How the PC reader looks and why:
 - **The brief** (2): agreed with the learner on 16 November 2026, after a review of the real app with the learner's
   data (6).

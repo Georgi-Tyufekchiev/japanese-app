@@ -8,6 +8,8 @@ import { useNavTarget } from '../nav';
 import { keepPlace, placeOf, step } from '../trail';
 import { WordPane } from '../words/WordPane';
 import { KanjiPane, KanjiTiles } from './KanjiPane';
+import { PageHeader } from '../../ui/PageHeader';
+import { Loading } from '../../ui/States';
 
 /** Kanji drawn at once; every Joyo + Jinmeiyo kanji is ~2,800. */
 const PAGE = 500;
@@ -73,6 +75,7 @@ export function KanjiView() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing) return;
       if (event.key === 'Escape') {
         setOpen((o) => (o?.kind === 'word' ? { kind: 'kanji', literal: o.from } : null));
         return;
@@ -94,9 +97,7 @@ export function KanjiView() {
   return (
     <div className={`words${open ? ' with-pane' : ''}`}>
       <div className="words-main">
-        <header className="view-header">
-          <h1>Kanji</h1>
-        </header>
+        <PageHeader title="Kanji" />
         <div className="words-toolbar">
           <input
             type="search"
@@ -142,7 +143,7 @@ export function KanjiView() {
         </div>
         {error && <p className="error">{error}</p>}
         {kanji === null ? (
-          <p className="muted">Loading kanji…</p>
+          <Loading>Loading kanji…</Loading>
         ) : kanji.length === 0 ? (
           <p className="muted">No kanji match.</p>
         ) : (

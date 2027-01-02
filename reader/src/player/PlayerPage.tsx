@@ -8,7 +8,10 @@ import { useOverlay } from '../overlay/store';
 import grammarCss from '../overlay/grammar.css?inline';
 import mineCss from '../overlay/mine.css?inline';
 import baseCss from '../ui/base.css?inline';
+import { Brand } from '../ui/Brand';
 import { InfoButton } from '../ui/InfoButton';
+import { openStudy } from '../ui/openStudy';
+import { PageHeader } from '../ui/PageHeader';
 import overlayThemeCss from '../ui/overlay-theme.css?inline';
 import controlCss from '../overlay/control.css?inline';
 import panelCss from '../overlay/panel.css?inline';
@@ -153,43 +156,52 @@ export function PlayerPage() {
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
     >
-      <header className="pl-top">
-        <span className="pl-mark">鬼</span>
-        <span className="pl-brand">Local video</span>
-        {playing && (
-          <span className="pl-title" title={fileName ?? undefined}>
-            {description?.title}
-          </span>
-        )}
-        <span className="pl-gap" />
-        {folder && episodes.length > 1 && (
+      <PageHeader
+        className="pl-top"
+        lead={<Brand />}
+        title="Local video"
+        note={
+          playing && (
+            <span className="pl-title" title={fileName ?? undefined}>
+              {description?.title}
+            </span>
+          )
+        }
+        actions={
           <>
-            <button className="pl-button" disabled={!previous} title="Previous episode" onClick={() => void playNeighbour(-1)}>
-              ‹
+            {folder && episodes.length > 1 && (
+              <>
+                <button className="pl-button" disabled={!previous} title="Previous episode" onClick={() => void playNeighbour(-1)}>
+                  ‹
+                </button>
+                <select className="pl-select" value={fileName ?? ''} aria-label="Episodes" onChange={(event) => void playFolderFile(event.target.value)}>
+                  {episodes.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <button className="pl-button" disabled={!next} title="Next episode" onClick={() => void playNeighbour(1)}>
+                  ›
+                </button>
+              </>
+            )}
+            <button className="pl-button" onClick={chooseVideo}>
+              Open video…
             </button>
-            <select className="pl-select" value={fileName ?? ''} aria-label="Episodes" onChange={(event) => void playFolderFile(event.target.value)}>
-              {episodes.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <button className="pl-button" disabled={!next} title="Next episode" onClick={() => void playNeighbour(1)}>
-              ›
+            <button className="pl-button" onClick={() => void chooseFolder()}>
+              Open folder…
+            </button>
+            <button className="pl-button" onClick={() => void openStudy()}>
+              Study
             </button>
           </>
-        )}
-        <button className="pl-button" onClick={chooseVideo}>
-          Open video…
-        </button>
-        <button className="pl-button" onClick={() => void chooseFolder()}>
-          Open folder…
-        </button>
-      </header>
+        }
+      />
 
       {!playing && (
         <main className={`pl-start${dragging ? ' dragging' : ''}`}>
-          <h1>Watch a video from your computer</h1>
+          <h2>Watch a video from your computer</h2>
           <div className="pl-start-actions">
             <button className="pl-button primary" onClick={chooseVideo}>
               Open a video…

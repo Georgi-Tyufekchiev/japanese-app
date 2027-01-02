@@ -40,6 +40,8 @@ import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { ANY_PAGE_ORIGINS } from '../anypage/messages';
 import { UNDERLINE_COMMAND, UNDERLINE_SHORTCUT } from '../anypage/command';
 import { useDataStore } from './dataStore';
+import { PageHeader } from '../ui/PageHeader';
+import { Loading } from '../ui/States';
 
 interface All {
   writing: WritingSettings;
@@ -93,7 +95,7 @@ export function SettingsView() {
     void listJapaneseVoices().then(setVoices);
   }, []);
 
-  if (!all) return error ? <p className="error">{error}</p> : <p className="muted">Loading settings…</p>;
+  if (!all) return error ? <p className="error">{error}</p> : <Loading>Loading settings…</Loading>;
 
   const save = <K extends keyof All>(key: K, update: () => Promise<All[K]>) =>
     update().then(
@@ -115,10 +117,7 @@ export function SettingsView() {
 
   return (
     <div className="view reading settings">
-      <header className="view-header">
-        <h1>Settings</h1>
-        <p className="muted">Shared with KanjiApp, except sections marked this PC</p>
-      </header>
+      <PageHeader title="Settings" note="Shared with KanjiApp, except sections marked this PC" />
       {error && <p className="error">{error}</p>}
       <div className="settings-columns">
         <div className="settings-col">

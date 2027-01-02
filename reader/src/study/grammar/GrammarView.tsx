@@ -21,6 +21,7 @@ import { originId, PatternExamples } from './PatternExamples';
 import { keptRound, PatternPractice } from './PatternPractice';
 import { Questions } from './Questions';
 import { VerbForms } from './VerbForms';
+import { PageHeader } from '../../ui/PageHeader';
 
 export type GrammarTab = 'patterns' | 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'verbs' | 'kosoado' | 'numbers';
 
@@ -69,8 +70,16 @@ export function GrammarView() {
 
   return (
     <div className="view grammar">
-      <header className="view-header grammar-header">
-        <h1>Grammar</h1>
+      <PageHeader
+        title="Grammar"
+        actions={
+          origin && (
+            <button className="link" onClick={() => goBackTo(origin)}>
+              ← Back to {origin.kind === 'line' ? 'line' : 'sentence'}
+            </button>
+          )
+        }
+      >
         <div className="segmented" role="tablist" aria-label="Grammar pages">
           {TABS.map((t) => (
             <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : undefined} onClick={() => setTab(t.id)}>
@@ -78,12 +87,7 @@ export function GrammarView() {
             </button>
           ))}
         </div>
-        {origin && (
-          <button className="link" onClick={() => goBackTo(origin)}>
-            ← Back to {origin.kind === 'line' ? 'line' : 'sentence'}
-          </button>
-        )}
-      </header>
+      </PageHeader>
       {tab === 'patterns' && <Patterns selected={selected} onSelect={setSelected} filters={filters} onFilters={setFilters} origin={origin} />}
       {tab === 'particles' && <Particles />}
       {tab === 'questions' && <Questions />}

@@ -8,5 +8,6 @@ public/names.db
 # Written from ../constants/colors.ts by `npm run theme` (pc-reader.md 7.2)
 src/ui/theme.css
 src/ui/overlay-theme.css
+src/ui/player-theme.css
 # Screenshots and throwaway Chrome profiles of npm run e2e
 .e2e/

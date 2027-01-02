@@ -26,6 +26,8 @@ import { navigate } from './nav';
 import { loadHub, RoundHost, START_ORDER, useRounds, type Hub, type StartRound } from './review/rounds';
 import { calendarLevel, calendarWeekCount, calendarWeeks, getReviewCounts, type CalendarDay } from './today/calendar';
 import { loadedPart, useLoad } from './useLoad';
+import { PageHeader } from '../ui/PageHeader';
+import { Failed } from '../ui/States';
 
 /** The most weeks the review calendar shows; it starts at the first review when that is later (F11). */
 const CALENDAR_WEEKS = 26;
@@ -92,7 +94,7 @@ function TodayPage({ start }: { start: StartRound }) {
   const changed = useDataStore((s) => s.changed);
   const today = useLoad(loadToday);
   const rounds = useRounds(start, loadedPart(today, (t) => t.hub));
-  if (today.state === 'failed') return <p className="error">{today.message}</p>;
+  if (today.state === 'failed') return <Failed message={today.message} onRetry={today.retry} />;
   if (today.state === 'loading' || rounds.hub.state !== 'ready') return <p className="muted">Reading today…</p>;
   const { now, plan, kanji, source, lists, tama, words, calendar, tricky, dailySolved } = today.value;
   const hub = rounds.hub.value;
@@ -117,15 +119,17 @@ function TodayPage({ start }: { start: StartRound }) {
 
   return (
     <div className="view today">
-      <header className="view-header">
-        <h1>Today</h1>
-        <p className="muted">
-          {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
-          <span lang="ja" className="td-ja">
-            {headline.ja}
-          </span>
-        </p>
-      </header>
+      <PageHeader
+        title="Today"
+        note={
+          <>
+            {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
+            <span lang="ja" className="td-ja">
+              {headline.ja}
+            </span>
+          </>
+        }
+      />
 
       <BackupFolderNotice />
 

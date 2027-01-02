@@ -18,6 +18,8 @@ import { StatBlock } from './StatBlock';
 import { StatsAnswers, type Answers } from './StatsAnswers';
 import { CalibrationSection, CoverageSection, ProfileSection, TimeSection } from './StatsLearning';
 import { useLoad } from './useLoad';
+import { PageHeader } from '../ui/PageHeader';
+import { Failed } from '../ui/States';
 
 const SERIES_DAYS = 90;
 const WEEKS = 12;
@@ -91,15 +93,13 @@ const weekLabel = (start: string) => {
 export function StatsView() {
   const stats = useLoad(loadStats);
   if (stats.state === 'loading') return <p className="muted">Counting…</p>;
-  if (stats.state === 'failed') return <p className="error">{stats.message}</p>;
+  if (stats.state === 'failed') return <Failed message={stats.message} onRetry={stats.retry} />;
   const { points, known, words, lines, reviews, minutes, shows, insights, answers, progress, forecast } = stats.value;
   const gain = knownGain(points);
   const since = points.length > 1 ? points[0].day : null;
   return (
     <div className="view stats">
-      <header className="view-header">
-        <h1>Stats</h1>
-      </header>
+      <PageHeader title="Stats" />
 
       <StatsAnswers answers={answers} insights={insights} />
 

@@ -6,9 +6,10 @@ Netflix and Apple Music, the local player, the any-page card and the Study pages
 **Precedence**, highest first:
 
 1. docs/rules.md 18
-2. The brief, the scales and the page questions in pc-redesign.md 1, 2, 3 and 4
-3. This doc
-4. The skills
+2. The desktop brief, [pc-next/README.md](pc-next/README.md): frame, rail, desktop sizes and the dark ground
+3. The brief, the scales and the page questions in pc-redesign.md 1, 2, 3 and 4 (where 2 doesn't replace them)
+4. This doc
+5. The skills
 
 This doc adds the craft rules those don't spell out, and the places where the code doesn't follow them yet
 (section 14). It doesn't repeat the brief or the scales: read those first. The phone has its own standard:
@@ -20,7 +21,7 @@ Section 2 lists the parts of those skills that don't apply here.
 ## 1. Direction
 
 - **Product**: a quiet desk tool beside the videos, songs and texts the learner watches and reads. It looks up a word, collects a line, and studies what was collected. It is not a dashboard.
-- **Character**: calm, exact, a little warm. Dark first, at 2560 × 1440. Light and 1400 × 900 only have to not break.
+- **Character**: calm, exact, a little warm. Dark first, at 2560 × 1440. Light and 1400 × 900 must not break, and everything stays reachable at 1280 × 720 and at 125% zoom.
 - **World**: the same paper and ink as the phone, read at a desk at night. Mincho headwords, hairlines, one ink colour per meaning.
 - **Moments**: where the richness goes (section 12).
   - the line on the video
@@ -51,7 +52,7 @@ From the brief:
 - **Reviews**: use the skills' review formats with this doc as the direction.
 - **Parts of the skills that don't apply here**:
   - `unslop`'s landing heroes, generated scenes and story video don't apply.
-  - Its "app shell" proportions are already set: a 176 rail and `.view` from the left edge.
+  - Its "app shell" proportions are already set: a rail of 216, 250 or 296 and one centred frame (section 3).
   - `ui-ux-pro-max`'s icon library default (Phosphor) and its mobile-only rules (safe areas, haptics, Dynamic Type) don't apply.
   - `make-interfaces-feel-better`'s 40 px hit areas and `scale(0.96)` do apply. Shadows for elevation apply only to floating objects (section 4).
 
@@ -60,17 +61,24 @@ From the brief:
 - **Scale**: spacing, padding, margin, gap and radius come from `reader/src/ui/tokens.css`:
   - `--space-xs/sm/ms/md/lg/xl` = 4/8/12/16/24/40
   - `--radius-sm/md/lg/pill`
+  - in a window of 2200 and up the extension pages grow the spacing to 5/10/15/20/30/48 (`ui/desktop.css`)
   - over video, the `--ov-*` formulas in `overlay-scale.css`
 
   `cssScale.test.ts` fails on a px literal in those properties, and its allowlist stays empty.
 - **Widths and heights** aren't guarded. A page's fixed widths are named custom properties at the top of its CSS, as `mined.css` does (sources 232, lines 340–540). Never a bare px buried in a rule.
   - Reading text uses `--reading-width`.
   - Tables are full width.
-- **The frame**:
-  - Every page is a `.view`, starting at the same left edge, never centred. Its header is `.view-header` with one `h1` (28) and an optional muted line.
-  - Reading pages add `.reading`.
+- **The frame** (`study/shell.css`, `ui/desktop.css`):
+  - Every page is one frame, centred in the pane: at most `--frame-max` (100 × `--desk-rem`) with `--frame-side` padding,
+    `--frame-top` above the title.
+  - Its header is `PageHeader` (`ui/PageHeader.tsx`): one `h1` (`--text-title`), then at the right a fact (`note`) and the
+    actions, with tabs or filters on a second line.
+  - Reading pages add `.reading`: their line length starts at the frame's left edge. Prose is never centred.
+  - Two columns are `.columns` (about 2:1), an index with its detail `.index-detail` (about 1:3); both stack at 1250.
+  - Loading, empty, filtered-empty and failed are `ui/States.tsx`.
   - Sessions take the full window with no rail.
-- **Breakpoints**: reuse the ones the shell and the page already use (1250 for stacking Today's columns, 1700 and 2200 for the wide layouts). A new breakpoint needs a reason in a comment.
+- **Breakpoints**: 1250 (columns stack), 1700 and 2200 (sizes grow, `ui/desktop.css`), and the rail's 950 and 760 of
+  height (its gaps close). A new breakpoint needs a reason in a comment.
 - **Grouping**: space inside a group is smaller than between groups. A section title sits 8 above its rows and 24 or more below the section before.
 - **Same thing, same size**:
   - All rows in a list share one height and one gap.
@@ -92,6 +100,9 @@ From the brief:
 
 - **Source**: colours come only from the generated variables (`constants/colors.ts` → `npm run theme` → `theme.css` / `overlay-theme.css`). No hex or `rgb()` literals in `.css` or `.tsx`. The overlay and Study are clean today, so keep them that way.
 - **Changes**: a new colour role goes into `constants/colors.ts` and is generated, so the phone and the PC stay one palette.
+  One exception: the extension pages' dark neutrals are the reader's own (`scripts/desktop-palette.mjs`), written into
+  `theme.css`'s dark blocks and the local video page's `player-theme.css`, never into `overlay-theme.css`. It adds
+  `--rail`, `--selected` and `--control-border` (a field's edge, 3:1), each used with a fallback for light.
 - **Meanings** (pc-reader.md 7.1):
   - **Word states**: new indigo, learning amber, known sage.
   - **Vermilion**: a miss, never a word state.
@@ -115,7 +126,8 @@ From the brief:
 
 ## 5. Type
 
-- **Sizes**: `--text-*` only (12, 13, 15 body, 18, 22, 28), `--text-display` 40 for the Words headword, and `--ja-scale` 1.2 for Japanese beside English. Over video, `--ov-head/body/small`, never less than `--ov-floor`.
+- **Sizes**: `--text-*` only (12, 13, 15 body, 18, 22, 28; from 1700 body 16 and from 2200 body 19, with the rest in step,
+  `ui/desktop.css`), `--text-title` for a page's `h1`, `--text-display` 40 for the Words headword, and `--ja-scale` 1.2 for Japanese beside English. Over video, `--ov-head/body/small`, never less than `--ov-floor`.
 - **Families**:
   - `--font-kanji` for headwords and the rail glyphs
   - `--font-ui` for Japanese text
@@ -190,7 +202,9 @@ From the brief:
   - **Press**: `scale: 0.96` (`.button` does it), off under reduced motion.
   - **Disabled**: opacity 0.5, the `disabled` attribute, `cursor: default`.
 - **Focus**:
-  - The global ring (`2px solid var(--indigo)`, offset 2) is the focus style.
+  - The global ring (`2px solid var(--indigo)`, offset 2) is the focus style. Selection is a fill, never the ring.
+  - A layer over the page (search, keys card, practice sheet) keeps its keys from the page under it
+    (`study/CommandPaletteKeys.ts`), and closing it gives the focus back to what opened it.
   - `outline: none` only where a replacement ring or a visible selection takes its place, as the palette input and the panel resizer do.
   - Sticky bars and panels never hide the focused control.
 - **Keys** (pc-reader.md 7.5):
@@ -259,6 +273,8 @@ From the brief:
     - the token values
     - `--reading-width` on `.view.reading`
     - the overlay formulas and the popup's width and scroll
+  - `reader/src/ui/__tests__/desktop.test.ts`: the desktop sizes, the dark ground's contrast, and none of it in
+    `overlay-theme.css`.
   - `reader/src/__tests__/manifest.test.ts`: the permissions, and no `<all_urls>`.
   - `reader/src/data/__tests__/pcStorage.test.ts`: every storage key is listed.
   - `reader/src/study/__tests__/actions.test.ts`: the removed keys stay removed, and Ctrl+K stays first.

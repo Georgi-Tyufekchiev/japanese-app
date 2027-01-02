@@ -269,7 +269,7 @@
 }
 
 /* A narrow window: the pane goes under the sources and lines. */
-@media (max-width: 1100px) {
+@media (max-width: 1250px) {
   .mined-body {
     grid-template-columns: var(--mined-sources-width) minmax(0, 1fr);
   }

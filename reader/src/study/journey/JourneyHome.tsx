@@ -21,6 +21,7 @@ import { paletteVars } from './palette';
 import { GiftsPane, PostcardPane, type Panel } from './Panes';
 import { stepStation } from './route';
 import { loadSound, saveSound, useJourneySound } from './sound';
+import { Failed } from '../../ui/States';
 
 /** Study days, the teahouse stops (docs/daily-games.md 6) and the journey itself: all derived, nothing stored. */
 async function loadJourney() {
@@ -105,7 +106,9 @@ export function JourneyHome() {
   useEffect(() => {
     if (loaded.state !== 'ready') return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || startsTyping(event)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing || startsTyping(event)) return;
+      // An enlarged postcard has the page to itself: only Esc, which closes it.
+      if (full && panel?.kind === 'postcard' && event.key !== 'Escape') return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         // West is left on the map, so ← goes on toward 京都.
         setJourneyAt(stepStation(journeyAt ?? legs, event.key === 'ArrowLeft' ? 1 : -1));
@@ -120,7 +123,7 @@ export function JourneyHome() {
   }, [loaded.state, legs, journeyAt, panel, full, tamaOpen]);
 
   if (loaded.state === 'loading') return <p className="muted">Looking for Tama…</p>;
-  if (loaded.state === 'failed') return <p className="error">{loaded.message}</p>;
+  if (loaded.state === 'failed') return <Failed message={loaded.message} onRetry={loaded.retry} />;
   const data = loaded.value;
   const state = cat!;
   const season = seasonFor(data.today);

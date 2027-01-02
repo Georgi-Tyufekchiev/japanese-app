@@ -5,7 +5,7 @@
  */
 .shell {
   display: grid;
-  grid-template-columns: var(--rail-width) 1fr;
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
   height: 100%;
 }
 
@@ -13,23 +13,38 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  padding: var(--space-lg) var(--space-sm);
+  min-height: 0;
+  padding: var(--space-lg) var(--space-ms) var(--space-md);
+  overflow-x: hidden;
   overflow-y: auto;
   border-right: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--rail, var(--surface));
 }
 
-.brand {
-  margin: 0 var(--space-sm);
-  font-family: var(--font-latin);
-  font-weight: 700;
-  letter-spacing: 0.3px;
+.rail > * {
+  flex: none;
 }
 
-/* Ctrl+K */
-.rail-hint {
-  margin: calc(-1 * var(--space-ms)) var(--space-sm) 0;
-  font-size: var(--text-xs);
+.rail .brand {
+  padding: 0 var(--space-sm);
+}
+
+/* The button that opens Ctrl+K's search. */
+.rail-search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--control-height);
+  padding: var(--space-xs) var(--space-ms);
+  border: 1px solid var(--control-border, var(--border));
+  border-radius: var(--radius-md);
+  background: var(--background);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.rail-search:hover {
+  color: var(--text);
 }
 
 /* The rail's groups, by what the learner does (sections.ts RAIL): a gap between groups, a quiet heading over some. */
@@ -40,72 +55,84 @@
 }
 
 .rail-heading {
-  margin: 0 var(--space-sm);
+  margin: 0 var(--space-ms);
   color: var(--text-secondary);
+  font-family: var(--font-latin);
   font-size: var(--text-xs);
-  letter-spacing: 0.4px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
 }
 
-/* Low and quiet: smaller, grey, at the foot. */
+/* Low and quiet: grey, at the foot, under a hairline. */
 .rail-group.quiet {
   margin-top: auto;
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border);
 }
 
 .rail-group.quiet .rail-item {
-  padding-top: var(--space-xs);
-  padding-bottom: var(--space-xs);
   color: var(--text-secondary);
-  font-size: var(--text-sm);
 }
 
 .rail-group.quiet .rail-item:hover {
   color: var(--text);
 }
 
-.rail-group.quiet .rail-item.active {
-  color: var(--indigo-text);
-}
-
-.rail-group.quiet .rail-glyph {
-  font-size: var(--text-md);
-}
-
 .rail-item {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm);
+  gap: var(--space-ms);
+  min-height: 40px;
+  padding: var(--space-xs) var(--space-ms);
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: transparent;
   text-align: left;
   cursor: pointer;
+  transition-property: background-color, color;
+  transition-duration: 120ms;
 }
 
 .rail-item:hover {
   background: var(--background);
 }
 
-.rail-item.active {
-  background: var(--indigo-soft);
+/* After the quiet group's grey: the current page is the same wherever it is. */
+.rail-item.active,
+.rail-group.quiet .rail-item.active {
+  background: var(--selected, var(--indigo-soft));
   color: var(--indigo-text);
   font-weight: 600;
 }
 
 .rail-glyph {
+  flex: none;
   width: 1.5em;
   font-family: var(--font-kanji);
   font-size: var(--text-lg);
+  line-height: 1;
   text-align: center;
 }
 
-/* The rail's foot: the theme switch, out of the way under the sections. */
+/* After a page that opens in a tab. */
+.rail-out {
+  flex: none;
+  width: 0.8em;
+  height: 0.8em;
+  margin-left: calc(-1 * var(--space-sm));
+  color: var(--text-secondary);
+}
+
+/* The rail's foot: the keys and the theme, under the sections. */
 .rail-foot {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-sm);
-  padding: var(--space-sm);
+  padding: 0 var(--space-sm);
 }
 
 .rail-foot .segmented button {
@@ -114,24 +141,70 @@
 }
 
 .rail-keys {
+  min-height: 24px;
   font-size: var(--text-sm);
   text-decoration: none;
 }
 
-/* The pane: every page's left edge is this padding (the frame, ui/base.css). */
+/* A short window: the gaps and rows close up first, then the rail scrolls by itself (Settings stays reachable). */
+@media (max-height: 950px) {
+  .rail {
+    gap: var(--space-sm);
+    padding-block: var(--space-ms) var(--space-sm);
+  }
+
+  .rail-group {
+    gap: 0;
+  }
+
+  .rail-item {
+    min-height: 30px;
+    padding-block: 0;
+  }
+
+  .rail-search {
+    min-height: 32px;
+  }
+}
+
+@media (max-height: 760px) {
+  .rail-item {
+    min-height: 26px;
+  }
+
+  .rail {
+    gap: var(--space-xs);
+  }
+}
+
+/*
+ * The pane. Every page is one frame centred in it (ui/desktop.css), so the titles sit at one height and one left edge
+ * from Today to Settings. A round's own screen takes the whole pane.
+ */
 .main {
+  min-width: 0;
   overflow-y: auto;
-  padding: var(--space-lg) var(--space-lg) var(--space-xl);
+  padding: var(--frame-top) 0 var(--space-xl);
 }
 
-.view-header h1 {
-  margin: 0;
-  text-wrap: balance;
-  font-size: var(--text-2xl);
+.main > :not(.session) {
+  width: min(100%, var(--frame-max));
+  margin-inline: auto;
+  padding-inline: var(--frame-side);
 }
 
-.view-header p {
-  margin: 0;
+/* A reading page keeps its line length from the frame's left edge: prose is never centred. */
+.main > .view.reading {
+  max-width: calc(var(--reading-width) + 2 * var(--frame-side));
+  margin-inline: max(0%, (100% - var(--frame-max)) / 2) auto;
+}
+
+.main > .session {
+  padding-inline: var(--space-lg);
+}
+
+:root[data-session] .main {
+  padding-top: var(--space-lg);
 }
 
 /* Body text breaks without a lonely last word. */
@@ -143,7 +216,7 @@
 
 /* A round (flashcards, writing, drills) takes the whole window: no rail while it runs (RoundHost sets data-session). */
 :root[data-session] .shell {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 :root[data-session] .rail {

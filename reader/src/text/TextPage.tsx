@@ -8,7 +8,10 @@ import { createPageContext } from '../overlay/context';
 import { useOverlay } from '../overlay/store';
 import { decodeSubtitleBytes } from '../subtitles/decode';
 import { TRY_TEXTS } from '../study/breakdownExamples';
+import { Brand } from '../ui/Brand';
 import { InfoButton } from '../ui/InfoButton';
+import { openStudy } from '../ui/openStudy';
+import { PageHeader } from '../ui/PageHeader';
 import { isEpubName, readEpub, type EpubBook } from './epub';
 import { cleanText, countsLabel, loadRecent, saveRecent, textId, titleOf, withCounts, withEntry, type RecentText } from './recent';
 
@@ -26,6 +29,12 @@ interface Reading {
 
 /** An EPUB is opened for its chapters, so a very large one (pictures) is still fine: only the text is read. */
 const MAX_EPUB_BYTES = 200 * 1024 * 1024;
+
+const studyLink = (
+  <button className="button quiet" onClick={() => void openStudy()} lang="en">
+    Study
+  </button>
+);
 
 /** Bytes of a file as text (UTF-8, Shift_JIS, EUC-JP or UTF-16), or why not. */
 async function readTextFile(file: File): Promise<string> {
@@ -145,14 +154,18 @@ function Start({
       onDragLeave={() => setDragging(false)}
       onDrop={onDrop}
     >
-      <div className="tx-top">
-        <h1 lang="en">
-          Text reader
-          <InfoButton label="the text reader">
-            Paste text or drop a .txt or .epub. Words are underlined by what you know: new solid, learning dotted. Click one for its card.
-          </InfoButton>
-        </h1>
-      </div>
+      <PageHeader
+        lead={<Brand />}
+        title={
+          <span lang="en">
+            Text reader
+            <InfoButton label="the text reader">
+              Paste text or drop a .txt or .epub. Words are underlined by what you know: new solid, learning dotted. Click one for its card.
+            </InfoButton>
+          </span>
+        }
+        actions={studyLink}
+      />
       <textarea
         className="tx-input"
         lang="ja"
@@ -229,12 +242,18 @@ function Start({
 function Chapters({ book, current, onOpen, onBack }: { book: EpubBook; current: number; onOpen: (chapter: number) => void; onBack: () => void }) {
   return (
     <div className="tx-page">
-      <div className="tx-top">
-        <h1 lang="ja">{book.title}</h1>
-        <button className="button quiet" onClick={onBack} lang="en">
-          ← Texts
-        </button>
-      </div>
+      <PageHeader
+        lead={<Brand />}
+        title={<span lang="ja">{book.title}</span>}
+        actions={
+          <>
+            <button className="button quiet" onClick={onBack} lang="en">
+              ← Texts
+            </button>
+            {studyLink}
+          </>
+        }
+      />
       <p className="tx-note" lang="en">
         {book.chapters.length} {book.chapters.length === 1 ? 'chapter' : 'chapters'}
       </p>
@@ -312,17 +331,23 @@ function Reader({
 
   return (
     <div className="tx-page">
-      <div className="tx-top">
-        <h1 lang="ja">{reading.title}</h1>
-        <button className="button quiet" onClick={onBack} lang="en">
-          ← {backLabel}
-        </button>
-        {onNext && (
-          <button className="button quiet" onClick={onNext} lang="en">
-            Next chapter →
-          </button>
-        )}
-      </div>
+      <PageHeader
+        lead={<Brand />}
+        title={<span lang="ja">{reading.title}</span>}
+        actions={
+          <>
+            <button className="button quiet" onClick={onBack} lang="en">
+              ← {backLabel}
+            </button>
+            {onNext && (
+              <button className="button quiet" onClick={onNext} lang="en">
+                Next chapter →
+              </button>
+            )}
+            {studyLink}
+          </>
+        }
+      />
       <p className="tx-score" lang="en" aria-live="polite">
         {score.state === 'reading' || score.state === 'off'
           ? 'Reading…'
