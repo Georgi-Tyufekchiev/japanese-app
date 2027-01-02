@@ -3,7 +3,6 @@ import { browser } from 'wxt/browser';
 
 import { getFlashcardSettings, updateFlashcardSettings } from '@/services/db/flashcards';
 import { getMeasuredRetention, MEASURED_RETENTION_MIN, type RetentionKind } from '@/services/db/fsrsParameters';
-import { getCustomLists } from '@/services/db/queries';
 import { getSpeechSettings, getUiSettings, updateSpeechSettings, updateUiSettings, type UiSettings } from '@/services/db/settings';
 import { getWritingSettings, updateWritingSettings } from '@/services/db/writing';
 import { RETENTION_RANGE } from '@/services/srs/fsrs';
@@ -22,6 +21,7 @@ import {
 import { SPEECH_RATE_RANGE, type SpeechOptions } from '@/types/speech';
 import { isPriorityList, togglePriorityList, usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
 
+import { readLists } from './lists/order';
 import {
   AI_MODELS,
   AI_SETTINGS_KEY,
@@ -60,7 +60,7 @@ async function loadAll(): Promise<All> {
     getFlashcardSettings(),
     getUiSettings(),
     getSpeechSettings(),
-    getCustomLists(),
+    readLists(),
     getMeasuredRetention('writing'),
     getMeasuredRetention('kanji'),
     getMeasuredRetention('word'),

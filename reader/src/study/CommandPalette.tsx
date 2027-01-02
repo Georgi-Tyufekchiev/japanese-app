@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 
-import { getCustomLists, searchKanji } from '@/services/db/queries';
+import { searchKanji } from '@/services/db/queries';
 import { searchWordsInGroup } from '@/services/db/words';
 import { NO_WORD_FILTERS } from '@/types/words';
 import { GRAMMAR_PATTERNS } from '@/utils/grammarPatterns';
 import { stripRuby } from '@/utils/ruby';
 
+import { readLists } from './lists/order';
 import { useTheme } from '../ui/theme';
 import { findActions, type PaletteAction } from './actions';
 import { isSearchKey, keptFromPage } from './CommandPaletteKeys';
@@ -88,7 +89,7 @@ export async function find(text: string, options: { inRound?: boolean } = {}): P
   if (!query) return [...actions, ...sections];
   const japanese = JAPANESE.test(query);
   const sentence: Result[] = japanese ? [{ kind: 'breakdown', text: query }] : [];
-  const [kanji, words, lists] = await Promise.all([searchKanji(query, 6), searchWordsInGroup(query, NO_WORD_FILTERS, 8), getCustomLists()]);
+  const [kanji, words, lists] = await Promise.all([searchKanji(query, 6), searchWordsInGroup(query, NO_WORD_FILTERS, 8), readLists()]);
   const kanjiResults = kanji.map((k): Result => ({ kind: 'kanji', literal: k.literal, meaning: k.meanings.slice(0, 2).join(', ') }));
   const wordResults = words.map((w): Result => ({ kind: 'word', id: w.id, word: w.word, reading: w.reading, meaning: w.meaning }));
   // One kanji is looked up as a kanji; anything longer is more likely a word.

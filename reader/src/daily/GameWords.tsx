@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 
 import { addMyWords } from '@/services/db/myWords';
-import { addWordsToList, createCustomList, getCustomLists } from '@/services/db/queries';
+import { addWordsToList, createCustomList } from '@/services/db/queries';
 import { getWordsByIds } from '@/services/db/dailyWords';
 import { getWordKnowledge, setWordsKnown } from '@/services/db/wordStates';
 import type { CustomList, Word, WordKnowledge } from '@/types/kanji';
 
+import { readLists } from '../study/lists/order';
 import { WordRuby } from '../ui/WordRuby';
 import { useDataStore } from '../study/dataStore';
 import { actionTargets, clickRow, NO_SELECTION, type Selection } from '../study/words/table';
@@ -41,7 +42,7 @@ export function GameWords({
   const key = wordIds.join(',');
 
   const reload = async () => {
-    const [list, state, all] = await Promise.all([getWordsByIds(wordIds), getWordKnowledge(wordIds), getCustomLists()]);
+    const [list, state, all] = await Promise.all([getWordsByIds(wordIds), getWordKnowledge(wordIds), readLists()]);
     setWords(list);
     setKnowledge(state);
     setLists(all);

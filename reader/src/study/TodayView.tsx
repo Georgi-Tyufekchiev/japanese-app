@@ -4,7 +4,7 @@ import type { CustomList } from '@/types/kanji';
 import { getJourneyFacts } from '@/services/db/journey';
 import { getDailyResults } from '@/services/db/daily';
 import { countMyWords } from '@/services/db/myWords';
-import { getCustomLists, getKanjiDetails } from '@/services/db/queries';
+import { getKanjiDetails } from '@/services/db/queries';
 import { countKnownWords } from '@/services/db/wordStates';
 import { getUiSettings, updateUiSettings } from '@/services/db/settings';
 import { updateWritingSettings } from '@/services/db/writing';
@@ -15,6 +15,7 @@ import { catState, tamaStatus } from '@/utils/journey';
 import { usableWritingSource, writingSourceSettingFor } from '@/utils/listRefs';
 import { estimateMinutes } from '@/utils/today';
 
+import { readLists } from './lists/order';
 import { solvedOn } from '../daily/overview';
 import { useStrokePlayer } from '../ink/strokes';
 import { InfoButton } from '../ui/InfoButton';
@@ -55,7 +56,7 @@ export interface Today {
  */
 async function loadToday(): Promise<Today> {
   const now = new Date();
-  const [{ plan, studyDays }, ui, lists] = await Promise.all([getTodayPlanWithStudyDays(now), getUiSettings(), getCustomLists()]);
+  const [{ plan, studyDays }, ui, lists] = await Promise.all([getTodayPlanWithStudyDays(now), getUiSettings(), readLists()]);
   // The saved list by name; one that is gone falls back to all kanji, as on the phone's Today.
   const source = usableWritingSource(ui.kanjiOfTheDaySource, lists);
   const since = new Date(`${addLocalDays(now, -CALENDAR_WEEKS * 7)}T00:00:00`);

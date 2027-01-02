@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { addMyWords, isMyWord, removeMyWord } from '@/services/db/myWords';
-import { createCustomList, getCustomLists, getWordDetails, saveWordNote, setWordInList } from '@/services/db/queries';
+import { createCustomList, getWordDetails, saveWordNote, setWordInList } from '@/services/db/queries';
 import { getWordExamples, type WordExample } from '@/services/db/examples';
 import { deleteSavedLine, getSavedLines } from '@/services/db/savedLines';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
@@ -15,6 +15,7 @@ import { patternsInLine } from '@/utils/grammarPatterns';
 import { stripRuby } from '@/utils/ruby';
 import type { SavedLine } from '@/utils/savedLines';
 
+import { byName, readLists } from '../lists/order';
 import { deleteClipFor } from '../../clips/clipIndex';
 import { LOOKUP_MIN, readLookups } from '../../overlay/lookups';
 import { readTally } from '../../overlay/wordTally';
@@ -66,12 +67,12 @@ async function load(id: number): Promise<Loaded | null> {
     getWordDetails(id),
     isMyWord(id),
     getWordKnowledge([id]),
-    getCustomLists(),
+    readLists(),
     getSavedLines({ wordId: id }),
     loadMet(id),
     getWordExamples(id, EXAMPLES_STORED).catch((): WordExample[] => []),
   ]);
-  return word ? { word, mine, knowledge: knowledge.get(id) ?? 'new', lists, savedLines, met, examples } : null;
+  return word ? { word: { ...word, lists: byName(word.lists) }, mine, knowledge: knowledge.get(id) ?? 'new', lists, savedLines, met, examples } : null;
 }
 
 /**

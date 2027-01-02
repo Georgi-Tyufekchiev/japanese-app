@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
-import { browseKanji, getCustomLists, searchKanji } from '@/services/db/queries';
+import { browseKanji, searchKanji } from '@/services/db/queries';
 import { LEITNER_BOXES, leitnerName, type BoxFilter, type CustomList, type JlptFilter, type KanjiFilters, type KanjiSummary } from '@/types/kanji';
 
+import { readLists } from '../lists/order';
 import { useDataStore } from '../dataStore';
 import { useNavTarget } from '../nav';
 import { keepPlace, placeOf, step } from '../trail';
@@ -56,7 +57,7 @@ export function KanjiView() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([text ? searchKanji(text, SEARCH_LIMIT, filters) : browseKanji(filters, PAGE * pages, 0), getCustomLists()]).then(
+    Promise.all([text ? searchKanji(text, SEARCH_LIMIT, filters) : browseKanji(filters, PAGE * pages, 0), readLists()]).then(
       ([found, allLists]) => {
         if (!active) return;
         setKanji(found);

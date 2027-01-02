@@ -2,7 +2,6 @@ import { useEffect, useState, type CSSProperties } from 'react';
 
 import {
   createCustomList,
-  getCustomLists,
   getCustomSentences,
   getKanjiDetails,
   getListsForKanji,
@@ -28,6 +27,7 @@ import { groupWordsByReading, readingLabel, splitReadingGroups } from '@/utils/r
 import { spokenReadings } from '@/utils/reviewPrompt';
 import { parseRubyText, rubySpokenText } from '@/utils/ruby';
 
+import { byName, readLists } from '../lists/order';
 import { useStrokePlayer } from '../../ink/strokes';
 import { WritingBoard } from '../../ink/WritingBoard';
 import { PracticeSheet } from './PracticeSheet';
@@ -50,7 +50,7 @@ interface Loaded {
 async function load(literal: string): Promise<Loaded | null> {
   const kanji = await getKanjiDetails(literal);
   if (!kanji) return null;
-  const [lists, allLists, sentences] = await Promise.all([getListsForKanji(kanji.id), getCustomLists(), getCustomSentences(kanji.id)]);
+  const [lists, allLists, sentences] = await Promise.all([getListsForKanji(kanji.id).then(byName), readLists(), getCustomSentences(kanji.id)]);
   return { kanji, lists, allLists, sentences };
 }
 

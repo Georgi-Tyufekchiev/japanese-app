@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type DragEvent, type MouseEvent } from 'react';
 
 import { addMyWords, countMyWords } from '@/services/db/myWords';
-import { addWordsToList, createCustomList, getCustomLists, getWordListIds } from '@/services/db/queries';
+import { addWordsToList, createCustomList, getWordListIds } from '@/services/db/queries';
 import { setWordsKnown } from '@/services/db/wordStates';
 import { browseAllWords, searchWordsInGroup } from '@/services/db/words';
 import type { CustomList, JlptFilter, Word, WordKnowledge } from '@/types/kanji';
 import type { WordFilters, WordGroupFilter, WordKnownFilter } from '@/types/words';
 import { wordType } from '@/utils/partOfSpeech';
 
+import { readLists } from '../lists/order';
 import { speakJapanese } from '../../speech';
 import { useDataStore } from '../dataStore';
 import { navigate, useNavTarget } from '../nav';
@@ -139,7 +140,7 @@ export function WordsView() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadWords(query, pages), getCustomLists(), getWordListIds(), countMyWords(), readLookups()]).then(
+    Promise.all([loadWords(query, pages), readLists(), getWordListIds(), countMyWords(), readLookups()]).then(
       ([found, allLists, memberships, mine, looked]) => {
         if (!active) return;
         setLookups(looked);

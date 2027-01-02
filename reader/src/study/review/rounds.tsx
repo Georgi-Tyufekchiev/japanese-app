@@ -11,7 +11,7 @@ import {
   getMixSettings,
 } from '@/services/db/flashcards';
 import { getDrillSettings } from '@/services/db/drills';
-import { getCustomLists, getDashboardStats, getTroubleKanji } from '@/services/db/queries';
+import { getDashboardStats, getTroubleKanji } from '@/services/db/queries';
 import { getUiSettings, type UiSettings } from '@/services/db/settings';
 import type { TodayPlan } from '@/services/db/today';
 import { getNewKanji, getWritingPracticeQueue, getWritingQueue, getWritingSettings } from '@/services/db/writing';
@@ -27,6 +27,7 @@ import {
 import { usableWritingSource } from '@/utils/listRefs';
 import type { ReviewMode } from '@/utils/wordReview';
 
+import { readLists } from '../lists/order';
 import { CompoundDrill } from '../drills/CompoundDrill';
 import { ListReview } from '../drills/ListReview';
 import { ClozeDrill, ListeningDrill, ReadingDrill, type DrillId } from '../drills/Drills';
@@ -86,7 +87,7 @@ export async function loadHub(now: Date = new Date(), known: HubKnown = {}): Pro
   const [writing, cardSettings, lists, ui, savedMix, drills] = await Promise.all([
     getWritingSettings(),
     getFlashcardSettings(),
-    known.lists ?? getCustomLists(),
+    known.lists ?? readLists(),
     known.ui ?? getUiSettings(),
     getMixSettings(),
     getDrillSettings(),
