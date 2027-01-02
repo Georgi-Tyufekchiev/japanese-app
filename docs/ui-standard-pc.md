@@ -295,7 +295,7 @@ Fix these when you are already in the file (section 2), then delete the line.
 - **Sage**: dark `--sage` is #30A46C in `theme.css` but #3DD68C in `overlay-theme.css`. Find out whether that is meant (brighter over video) before relying on either. If it is meant, say so in `constants/colors.ts`.
 - **Inline styles**: a static inline layout style in `TextPage.tsx` (`flex`, `minWidth`). `base.css` also has a selector that matches inline styles (`.chip[style*='var(--jlpt-4)']`). A class should carry it.
 - **Copy**: "Yes!" in the daily games (`NakamaScreen.tsx`, `WadoScreen.tsx`).
-- **Too much text** (section 7, "Say less"): the pass of November 2026 covered every page. Still long: the notices in `player/controller.ts`, the delete title in `ui/SavedLineItem.tsx`, and Apple Music's copies of the panel hints. New text follows section 7.
+- **Too much text** (section 7, "Say less"): the pass of November 2026 covered every page. Still long: the notices in `player/controller.ts` and Apple Music's copies of the panel hints. New text follows section 7.
 
 ## 15. Checklist
 

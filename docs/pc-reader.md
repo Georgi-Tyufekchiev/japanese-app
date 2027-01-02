@@ -492,7 +492,7 @@ and the kanji hover work anywhere.
 | Mined lines | What have I collected, and from where: sources (All lines, then Netflix, YouTube, Crunchyroll, Songs, Video files, Pages, Text reader), the chosen source's lines, the line studied in a pane (as a Breakdown sentence; a click shows the word's details under its sentence, Esc closes them). Deleting the chosen line chooses the one beside it | `MinedView.tsx`, `mined/`, `words/SavedLineStudy.tsx` |
 | Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, the lists and ★ My words as chips (drop rows on one to add them), sort by any column, file-manager selection, K, a bulk bar, a right-click menu, Looked up 3+ (pc-sources.md V8); the word's pane beside it (forms, the kanji, where it was met) | `words/` |
 | Kanji | The grid (box colours, filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board, and the full-screen practice sheet for the pen (never graded or logged; `utils/practiceSheet.ts`) | `kanji/` |
-| Grammar | Patterns: a searchable list by level and topic, or "From your videos" (breakdown.md 7.9), beside the chosen pattern (formation, note, example, corpus sentences with the pattern marked, the learner's own sentences); Making questions; Connectors; こそあど and pronouns; Counters & numbers | `grammar/` |
+| Grammar | Patterns: a searchable list by level and topic, or "From your videos" (breakdown.md 7.9), beside the chosen pattern (formation, note, example, then sentences with it, familiar ones first, and for some patterns a short practice, below); Making questions; Connectors; こそあど and pronouns; Counters & numbers | `grammar/` |
 | Lists | A list open straight away, the lists in a 400 px pane; each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
 | Stats | Is this working: three answers on top, the graphs below (4.10) | `StatsView.tsx`, `StatsAnswers.tsx`, `StatsLearning.tsx`, `src/stats/` |
 | Journey (旅) | Tama's journey: the painted Tōkaidō map, Tama's card with Yuki, the postcards, the stamp book (B), the souvenirs (T), sound off by default (`docs/pc-garden.md`); an old `#/garden` address lands here | `journey/` |
@@ -507,8 +507,24 @@ per sentence in reading order: its type; the words as one unit each with furigan
 before and 「 to the word after; the English (a saved line's or a dictionary example's own, else the ✦ Translate button,
 only on a click); How it's built (choosing a phrase marks its words and the other way round); Grammar (a row a pattern:
 meaning, the link to its page, formation and points folded); Notes. Then "✦ What it reads as" on Breakdown. ← → move
-between words. Back from Grammar, Words or Kanji returns to the same sentence, word and scroll position (kept in memory
-for the tab, `study/sessionMemory.ts`).
+between words.
+
+**A pattern's sentences** (`grammar/familiar.ts`): the line or sentence you came from, then your own (saved, or broken
+down), then another from the dictionary; the rest behind More examples.
+
+**Practice** (`grammar/PatternPractice.tsx`, a checked set of patterns): one to three sentences, on a Grammar pattern or
+under its opened row in a mined line. The answer is off the page until Reveal; then Got it 3, Again 1 or Skip (a miss
+once more at the end), Space reveals and Esc closes. Nothing is written: no review, streak or log. `CLAUDE.md` keeps
+drilling to a lesson page or Today's guided session; this is the learner's newer wish for the reader
+(`docs/pc-next/learning-and-polish.md`, L3).
+
+**Back** returns to the exact place: the Mined line, source filter and chosen word; Breakdown's sentence, piece and
+unsent text; the grammar tab, pattern, search, order, levels and practice round; the word or kanji open and the table's
+filters; scroll and focus. Each history entry holds two numbers; what they stand for is in memory for the tab
+(`study/trail.ts`, DOM side `study/sessionMemory.ts`), so after a reload a section opens as usual. A rail click opens a
+section where it was last left. A link adds an entry; choosing from a list (a row, a tile, an arrow key) does not. A
+pattern or page opened from a line or sentence has `← Back to line` / `← Back to sentence` in Grammar's header. Breakdown opened from a saved line
+keeps that line's English, clip and way back; a line since deleted is said to be gone.
 
 **Not on the PC**: haptics, widgets, text from photos, iPhone ↔ iPad Multipeer sync (the reader links over home
 Wi-Fi instead, 5.4).
@@ -1241,7 +1257,7 @@ Local video or the Text reader, set the theme, show the keys. A round asked from
 |---|---|---|
 | Extension framework | **WXT** (Vite-based, Manifest V3, shadow-root content UIs) | Handles reloading and the manifest; a Firefox build later is one flag |
 | UI (overlay, popup, panel, player, Study) | **React DOM** (same major version as KanjiApp) + plain CSS with the generated variables | One stack for everything. A small component set of our own (`RubyText`, `WordPopup`, `SubtitleLine`, `Transcript`, `SaveTo`, `KnownToggle`, `DataTable`, `Pane`, `CommandPalette`, `PenCanvas`). A headless table library (e.g. TanStack Table) if the word table needs one. |
-| Study routing | a small hash router of our own (`src/study/nav.ts`) | Extension pages have no server, so no Expo Router |
+| Study routing | a small hash router of our own (`src/study/nav.ts`), with an in-memory trail over the browser's history (`src/study/trail.ts`) | Extension pages have no server, so no Expo Router |
 | Pen canvas | DOM pointer events + SVG (KanjiVG paths, like KanjiApp) | Pressure from `PointerEvent.pressure`; logic from `utils/ink.ts`, `utils/strokeFeedback.ts`, `utils/strokeTimeline.ts` |
 | Local AI (optional) | **Ollama** on `127.0.0.1` (Gemma 4 26B A4B, or E4B as the light one) | Off by default; translation only; temperature 0, JSON schema, kept per line (breakdown.md 5) |
 | Database | **`@sqlite.org/sqlite-wasm`**, `opfs-sahpool` VFS, in a worker | FTS5 and JSON checked in S1 |

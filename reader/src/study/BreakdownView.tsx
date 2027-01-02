@@ -1,31 +1,52 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { addToBreakdownHistory, breakDownText, getBreakdownHistory, type HistoryEntry, type SentenceBreakdown } from '@/services/db/breakdown';
-import { saveLine } from '@/services/db/savedLines';
+import { getSavedLine, saveLine } from '@/services/db/savedLines';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
+import { extractBracketReadings } from '@/utils/readingHints';
+import type { SavedLine } from '@/utils/savedLines';
 
 import { keptInContext } from '../ai/kept';
+import { ClipButton } from '../ui/ClipButton';
 import { SpeakButton } from '../ui/SpeakButton';
 import { TRY_SENTENCES } from './breakdownExamples';
+import { useDataStore } from './dataStore';
+import { ALL_LINES } from './mined/sources';
 import { navigate, useNavTarget } from './nav';
 import { PieceDetail } from './PieceDetail';
 import { ReadsAs } from './ReadsAs';
 import { useSentenceRecords, type KnownEnglish } from './sentenceEnglish';
 import { hasJapanese, ownBreakdown, sentenceParts } from './sentenceLayout';
-import { sessionMemory, useKeptScroll } from './sessionMemory';
 import { English, SentenceStudy } from './SentenceStudy';
+import { goBackTo, keepPlace, placeOf, type Origin } from './trail';
 
 /** One line of Japanese at a time, as a subtitle line is (docs/pc-reader.md 10.2: a line at most 500 characters). */
 const MAX_LINE = 500;
 const HISTORY_SHOWN = 10;
+
+/** A saved line's text as its breakdown gives it back: one line long, normalised, without bracket readings. */
+const asBrokenDown = (text: string) => extractBracketReadings(text.trim().slice(0, MAX_LINE).normalize('NFC')).text.trim();
+
+/** The saved line a sentence came from, once read: never one read for another key or another sentence. */
+export function lineOfSentence(read: { key: string; line: SavedLine | null } | null, lineKey: string | undefined, sentence: string | undefined): SavedLine | null {
+  const line = read && read.key === lineKey ? read.line : null;
+  return line && sentence !== undefined && asBrokenDown(line.text) === sentence.trim() ? line : null;
+}
 
 /**
  * A sentence, read on the PC (docs/pc-reader.md 4.9, 6.9): studied sentence by sentence (`SentenceStudy`) with the
  * chosen word's details beside it. ← → move between words.
  */
 export function BreakdownView() {
-  const [text, setText] = useState(() => sessionMemory.breakdown?.text ?? '');
+  const [text, setText] = useState(() => placeOf('breakdown').draft ?? placeOf('breakdown').text ?? '');
+  // The saved line the sentence is from, when it came from one: its English and its clip are that line's.
+  const [from, setFrom] = useState<{ lineKey: string; source?: string } | undefined>(() => {
+    const { lineKey, source } = placeOf('breakdown');
+    return lineKey ? { lineKey, source } : undefined;
+  });
+  const [read, setRead] = useState<{ key: string; line: SavedLine | null } | null>(null);
+  const revision = useDataStore((s) => s.revision);
   const [breakdown, setBreakdown] = useState<SentenceBreakdown | null>(null);
   const [knowledge, setKnowledge] = useState<Map<number, WordKnowledge>>(new Map());
   const [selected, setSelected] = useState(0);
@@ -73,27 +94,32 @@ export function BreakdownView() {
     }
   };
 
-  /** Another sentence starts at the top. */
-  const open = (line: string) => {
-    sessionMemory.scroll.breakdown = 0;
-    setText(line);
-    void run(line);
+  /** Another sentence starts at the top. The saved line stays with the text only while it is the same text. */
+  const open = (input: string, opened?: { lineKey: string; source?: string }) => {
+    const next = input.trim().slice(0, MAX_LINE);
+    const kept = opened ?? (next === placeOf('breakdown').text ? from : undefined);
+    setFrom(kept);
+    setText(input);
+    if (next) keepPlace('breakdown', { text: next, selected: 0, draft: null, lineKey: kept?.lineKey, source: kept?.source });
+    const main = document.querySelector('.main');
+    if (main) main.scrollTop = 0;
+    void run(input);
   };
 
   // A sentence pasted into Ctrl+K arrives here, broken down at once.
-  useNavTarget('breakdown', (target) => open(target.text.slice(0, MAX_LINE)));
+  useNavTarget('breakdown', (target) => open(target.text.slice(0, MAX_LINE), target.lineKey ? { lineKey: target.lineKey, source: target.source } : undefined));
 
   // Back from another page: the same sentence and word.
   useEffect(() => {
-    const kept = sessionMemory.breakdown;
-    if (!asked.current && kept) void run(kept.text, kept.selected);
+    const kept = placeOf('breakdown');
+    if (!asked.current && kept.text) void run(kept.text, kept.selected);
     // Once, when the page opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // The page opens on the latest sentence, broken down, rather than empty.
   useEffect(() => {
-    if (asked.current || breakdown || history.length === 0) return;
+    if (asked.current || breakdown || history.length === 0 || placeOf('breakdown').draft) return;
     setText(history[0].text);
     void run(history[0].text);
     // Only when the history first arrives.
@@ -101,8 +127,22 @@ export function BreakdownView() {
   }, [history]);
 
   useEffect(() => {
-    if (breakdown) sessionMemory.breakdown = { text: breakdown.text, selected };
+    if (breakdown) keepPlace('breakdown', { text: breakdown.text, selected });
   }, [breakdown, selected]);
+
+  useEffect(() => {
+    let active = true;
+    if (from) {
+      const { lineKey } = from;
+      getSavedLine(lineKey).then(
+        (line) => active && setRead({ key: lineKey, line }),
+        () => active && setRead({ key: lineKey, line: null }),
+      );
+    }
+    return () => {
+      active = false;
+    };
+  }, [from, revision]);
 
   const texts = useMemo(() => {
     if (!breakdown) return [];
@@ -110,8 +150,6 @@ export function BreakdownView() {
     return [...new Set([breakdown.text.trim(), ...parts])];
   }, [breakdown]);
   const records = useSentenceRecords(texts, savedVersion);
-  useKeptScroll('breakdown', breakdown !== null && records.ready);
-
   const chosen = breakdown?.pieces[selected];
   const toggleKnown = async (wordId: number) => {
     const next = await setWordKnown(wordId, knowledge.get(wordId) !== 'known');
@@ -119,7 +157,12 @@ export function BreakdownView() {
   };
 
   const savedKey = breakdown && records.saved.get(breakdown.text.trim());
-  const whole: KnownEnglish | undefined = breakdown ? records.english.get(breakdown.text.trim()) : undefined;
+  // The line this sentence is, once read; never one that answered for another sentence.
+  const own = lineOfSentence(read, from?.lineKey, breakdown?.text);
+  // Until that line is read, no other occurrence's English or link stands in for it.
+  const reading = from !== undefined && read?.key !== from.lineKey;
+  const whole: KnownEnglish | undefined = reading ? undefined : own?.translation ? own : breakdown ? records.english.get(breakdown.text.trim()) : undefined;
+  const origin: Origin | undefined = breakdown ? { kind: 'text', text: breakdown.text, lineKey: own?.key } : undefined;
   const save = async (line: string) => {
     // Prefer source English. A single card has no context; when this breakdown contains several sentences, each AI card
     // is for an individual sentence, so none of those answers belongs to the full line being saved.
@@ -154,7 +197,10 @@ export function BreakdownView() {
           value={text}
           aria-label="Japanese text"
           placeholder="Paste a sentence: もう食べられなかったって言ってたじゃん"
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            keepPlace('breakdown', { draft: e.target.value === placeOf('breakdown').text ? null : e.target.value });
+          }}
           onKeyDown={(e) => {
             // Enter that confirms the IME's conversion is not "run".
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -223,10 +269,11 @@ export function BreakdownView() {
               knowledge={knowledge}
               chosenPiece={selected}
               onChoose={setSelected}
-              onOpenWord={(wordId) => navigate({ section: 'words', wordId })}
+              onOpenWord={(wordId) => navigate({ section: 'words', wordId, from: origin })}
+              origin={origin}
               english={whole ? <English english={whole} /> : undefined}
               known={records.english}
-              translate={records.ready}
+              translate={records.ready && !reading}
               inContext
               afterEnglish={
                 <div className="breakdown-meta muted">
@@ -237,8 +284,14 @@ export function BreakdownView() {
                   <span>
                     <span className="key-new">new</span> <span className="key-learning">learning</span> <span className="key-known">known</span>
                   </span>
+                  {own && <ClipButton lineKey={own.key} withSpeed />}
                   {records.ready &&
-                    (savedKey ? (
+                    !reading &&
+                    (own ? (
+                      <button className="link" onClick={() => goBackTo({ kind: 'line', lineKey: own.key, source: from?.source ?? ALL_LINES })}>
+                        ✓ In Mined lines
+                      </button>
+                    ) : savedKey ? (
                       <button className="link" onClick={() => navigate({ section: 'mined', lineKey: savedKey })}>
                         ✓ In Mined lines
                       </button>
@@ -260,6 +313,7 @@ export function BreakdownView() {
                 breakdown={breakdown}
                 knowledge={chosen.kind === 'word' ? (knowledge.get(chosen.match.word.id) ?? 'new') : null}
                 onToggleKnown={(id) => void toggleKnown(id)}
+                origin={origin}
               />
             ) : (
               <p className="muted">Choose a word.</p>

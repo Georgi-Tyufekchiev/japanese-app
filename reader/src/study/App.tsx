@@ -14,11 +14,14 @@ import { JourneyHome } from './journey/JourneyHome';
 import { KanjiView } from './kanji/KanjiView';
 import { ListsView } from './lists/ListsView';
 import { MinedView } from './MinedView';
+import { useSection } from './nav';
 import { PracticeView } from './review/PracticeView';
-import { RAIL, SECTIONS, useSection, type SectionId } from './sections';
+import { RAIL, SECTIONS, type SectionId } from './sections';
+import { useTrailPage } from './sessionMemory';
 import { SettingsView } from './SettingsView';
 import { StatsView } from './StatsView';
 import { TodayView } from './TodayView';
+import { trail } from './trail';
 import { WordsView } from './words/WordsView';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
 
@@ -28,6 +31,8 @@ type Start = { kind: 'opening' } | WorkerStatus;
 export function App() {
   const [start, setStart] = useState<Start>({ kind: 'opening' });
   const [section, setSection] = useSection();
+  useTrailPage();
+  const mount = trail.store((s) => s.mount);
 
   // A link sync or the overlay changed the data: open pages load again (dataChanges.ts).
   useEffect(() => watchDataChanges(), []);
@@ -84,7 +89,8 @@ export function App() {
         </div>
       </nav>
       <main className="main">
-        <Main start={start} section={section} />
+        {/* Back or Forward builds the page again from its visit, even within one section. */}
+        <Main key={mount} start={start} section={section} />
       </main>
       {start.kind === 'ready' && <CommandPalette />}
       <ActionNotice />

@@ -10,7 +10,8 @@ import { wordType } from '@/utils/partOfSpeech';
 
 import { speakJapanese } from '../../speech';
 import { useDataStore } from '../dataStore';
-import { useNavTarget } from '../nav';
+import { navigate, useNavTarget } from '../nav';
+import { keepPlace, placeOf } from '../trail';
 import { Linker } from '../../ui/WordRuby';
 import { LOOKUP_MIN, readLookups, type Lookups } from '../../overlay/lookups';
 import { loadLookedUpWords, loadNextWords } from './nextWords';
@@ -52,7 +53,7 @@ const COLUMNS: { column: SortColumn; label: string }[] = [
 ];
 const STATE_LABEL: Record<WordKnowledge, string> = { new: 'New', learning: 'Learning', known: 'Known' };
 
-interface Query {
+export interface Query {
   scope: Scope;
   text: string;
   group: WordGroupFilter;
@@ -91,24 +92,32 @@ const isTyping = (target: EventTarget | null) =>
 export function WordsView() {
   const revision = useDataStore((s) => s.revision);
   const changed = useDataStore((s) => s.changed);
-  const [query, setQuery] = useState<Query>({ scope: 'met', text: '', group: 'all', jlpt: 'all', state: 'all', list: 'all' });
-  const [typed, setTyped] = useState('');
-  const [pages, setPages] = useState(1);
+  // The table as this visit left it (trail.ts), so Back shows the same row.
+  const [kept] = useState(() => placeOf('words'));
+  const [query, setQuery] = useState<Query>(kept.query ?? { scope: 'met', text: '', group: 'all', jlpt: 'all', state: 'all', list: 'all' });
+  const [typed, setTyped] = useState(kept.typed ?? '');
+  const [pages, setPages] = useState(kept.pages ?? 1);
   const [words, setWords] = useState<Word[] | null>(null);
   const [lists, setLists] = useState<CustomList[]>([]);
   const [listIds, setListIds] = useState<Map<number, number[]>>(new Map());
   const [mineCount, setMineCount] = useState(0);
   const [lookups, setLookups] = useState<Lookups>({});
   const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState<Sort>({ column: 'order', descending: false });
-  const [selection, setSelection] = useState<Selection>(NO_SELECTION);
-  const [open, setOpen] = useState<number | null>(null);
-  const [shown, setShown] = useState(SHOWN);
+  const [sort, setSort] = useState<Sort>(kept.sort ?? { column: 'order', descending: false });
+  const [selection, setSelection] = useState<Selection>(kept.selection ?? NO_SELECTION);
+  const [open, setOpen] = useState<number | null>(kept.open ?? null);
+  const [shown, setShown] = useState(kept.shown ?? SHOWN);
   const [menu, setMenu] = useState<{ x: number; y: number; ids: number[] } | null>(null);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  useNavTarget('words', (target) => setOpen(target.wordId));
+  useNavTarget('words', (target) => {
+    setOpen(target.wordId);
+    keepPlace('words', { from: target.from });
+  });
+  useEffect(() => {
+    keepPlace('words', { query, typed, pages, sort, selection, shown, open });
+  }, [query, typed, pages, sort, selection, shown, open]);
 
   // Typing settles for a moment before searching.
   useEffect(() => {
@@ -195,6 +204,7 @@ export function WordsView() {
         const to = Math.min(rowIds.length - 1, Math.max(0, from + (event.key === 'ArrowDown' ? 1 : -1)));
         const id = rowIds[to];
         setSelection((s) => clickRow(s, rowIds, id));
+        keepPlace('words', { from: undefined });
         setOpen(id);
         document.querySelector(`[data-row="${to}"]`)?.scrollIntoView({ block: 'nearest' });
       }
@@ -205,7 +215,9 @@ export function WordsView() {
 
   const onRowClick = (event: MouseEvent, id: number) => {
     setSelection((s) => clickRow(s, rowIds, id, { shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey }));
-    if (!event.shiftKey && !event.ctrlKey) setOpen(id);
+    if (event.shiftKey || event.ctrlKey) return;
+    keepPlace('words', { from: undefined });
+    setOpen(id);
   };
 
   const onContextMenu = (event: MouseEvent, id: number) => {
@@ -469,14 +481,14 @@ export function WordsView() {
         )}
       </div>
 
-      {open !== null && <WordPane id={open} onOpenWord={setOpen} onClose={() => setOpen(null)} />}
+      {open !== null && <WordPane id={open} onOpenWord={(wordId) => navigate({ section: 'words', wordId })} onClose={() => setOpen(null)} />}
 
       {menu && (
         <>
           <div className="menu-backdrop" onClick={() => setMenu(null)} onContextMenu={(e) => (e.preventDefault(), setMenu(null))} />
           <ul className="context-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
             {menu.ids.length === 1 && (
-              <li role="menuitem" onClick={() => (setOpen(menu.ids[0]), setMenu(null))}>
+              <li role="menuitem" onClick={() => (keepPlace('words', { from: undefined }), setOpen(menu.ids[0]), setMenu(null))}>
                 Open
               </li>
             )}

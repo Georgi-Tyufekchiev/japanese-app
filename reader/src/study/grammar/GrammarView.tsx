@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { getPatternExamples, getPatternInHistory, type PatternExample } from '@/services/db/grammar';
 import { diagramFor } from '@/utils/grammarDiagrams';
 import { GRAMMAR_PATTERNS, getPattern, PATTERN_LEVELS, type GrammarPattern, type PatternLevel } from '@/utils/grammarPatterns';
 import { stripRuby } from '@/utils/ruby';
@@ -9,20 +8,23 @@ import { readGrammarTally, rankGrammar, type GrammarRank, type GrammarTally } fr
 import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { useNavTarget } from '../nav';
+import { goBackTo, keepPlace, placeOf, trail, type Origin, type Places } from '../trail';
 import { Connectors } from './Connectors';
 import { Endings } from './Endings';
-import { ExampleList, readingText } from './ExampleList';
+import { readingText } from './ExampleList';
 import { Giving } from './Giving';
 import { GrammarDiagram } from './GrammarDiagram';
 import { Kosoado } from './Kosoado';
 import { NumbersTables } from './NumbersTables';
 import { Particles } from './Particles';
+import { originId, PatternExamples } from './PatternExamples';
+import { keptRound, PatternPractice } from './PatternPractice';
 import { Questions } from './Questions';
 import { VerbForms } from './VerbForms';
 
-type Tab = 'patterns' | 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'verbs' | 'kosoado' | 'numbers';
+export type GrammarTab = 'patterns' | 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'verbs' | 'kosoado' | 'numbers';
 
-const TABS: { id: Tab; label: string }[] = [
+const TABS: { id: GrammarTab; label: string }[] = [
   { id: 'patterns', label: 'Patterns' },
   { id: 'particles', label: 'Particles' },
   { id: 'questions', label: 'Making questions' },
@@ -36,19 +38,33 @@ const TABS: { id: Tab; label: string }[] = [
 
 /**
  * Grammar (KanjiApp's grammar, こそあど and counters pages in one section, docs/pc-reader.md 4.9): the patterns as a
- * list grouped by topic with the chosen one beside it, its corpus examples checked by the breakdown and the
- * learner's own sentences that use it.
+ * list grouped by topic with the chosen one beside it, the sentences that use it (familiar ones first) and, for some
+ * patterns, a short practice.
  */
 export function GrammarView() {
-  const [tab, setTab] = useState<Tab>('patterns');
-  const [selected, setSelected] = useState<string>(GRAMMAR_PATTERNS[0].id);
+  // The page as this visit left it (trail.ts).
+  const [kept] = useState(() => placeOf('grammar'));
+  const [tab, setTab] = useState<GrammarTab>(kept.tab ?? 'patterns');
+  const [selected, setSelected] = useState<string>(kept.pattern ?? GRAMMAR_PATTERNS[0].id);
+  const [filters, setFilters] = useState<Filters>({
+    query: kept.query ?? '',
+    order: kept.order ?? 'topic',
+    levels: (kept.levels as PatternLevel[] | undefined) ?? [...PATTERN_LEVELS],
+  });
+  const [origin, setOrigin] = useState<Origin | undefined>(kept.from);
+  useEffect(() => {
+    keepPlace('grammar', { tab, pattern: selected, from: origin, ...filters });
+  }, [tab, selected, origin, filters]);
   useNavTarget('grammar', (target) => {
+    // A link within Grammar keeps the way back it came with.
+    if (target.from) setOrigin(target.from);
     if ('page' in target) {
       setTab(target.page);
       return;
     }
     setTab('patterns');
     setSelected(target.patternId);
+    setFilters((f) => showing(f, getPattern(target.patternId)));
   });
 
   return (
@@ -62,8 +78,13 @@ export function GrammarView() {
             </button>
           ))}
         </div>
+        {origin && (
+          <button className="link" onClick={() => goBackTo(origin)}>
+            ← Back to {origin.kind === 'line' ? 'line' : 'sentence'}
+          </button>
+        )}
       </header>
-      {tab === 'patterns' && <Patterns selected={selected} onSelect={setSelected} />}
+      {tab === 'patterns' && <Patterns selected={selected} onSelect={setSelected} filters={filters} onFilters={setFilters} origin={origin} />}
       {tab === 'particles' && <Particles />}
       {tab === 'questions' && <Questions />}
       {tab === 'connectors' && <Connectors />}
@@ -76,9 +97,11 @@ export function GrammarView() {
   );
 }
 
-type Order = 'topic' | 'videos';
+export type GrammarOrder = 'topic' | 'videos';
 
-const ORDERS: { id: Order; label: string }[] = [
+type Filters = Pick<Places['grammar'], 'query' | 'order'> & { levels: PatternLevel[] };
+
+const ORDERS: { id: GrammarOrder; label: string }[] = [
   { id: 'topic', label: 'By topic' },
   { id: 'videos', label: 'From your videos' },
 ];
@@ -97,19 +120,50 @@ function useVideoRanks(active: boolean): Map<string, GrammarRank> | null {
   return useMemo(() => (tally ? new Map(rankGrammar(tally, (id) => getPattern(id) !== undefined).map((rank) => [rank.id, rank])) : null), [tally]);
 }
 
-function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) {
-  const [query, setQuery] = useState('');
-  const [order, setOrder] = useState<Order>('topic');
+/** Whether the search and the levels leave `p` in the list. */
+const matches = (p: GrammarPattern, query: string, levels: readonly PatternLevel[]) => {
+  const q = query.trim().toLowerCase();
+  return levels.includes(p.level) && (!q || [p.title, p.meaning, p.formation, p.group, ...p.search].some((text) => stripRuby(text).toLowerCase().includes(q)));
+};
+
+/** The filters with whatever hides a pattern that was asked for cleared. "From your videos" lists only those met. */
+export function showing(filters: Filters, pattern: GrammarPattern | undefined): Filters {
+  if (!pattern) return filters;
+  return {
+    query: matches(pattern, filters.query, PATTERN_LEVELS) ? filters.query : '',
+    order: 'topic',
+    levels: filters.levels.includes(pattern.level) ? filters.levels : [...filters.levels, pattern.level],
+  };
+}
+
+/** The pattern ↑ or ↓ goes to; none during a round, when there is no list on the page. */
+export function arrowStep(key: string, ids: readonly string[], selected: string, practising: boolean): string | null {
+  if (practising || (key !== 'ArrowDown' && key !== 'ArrowUp')) return null;
+  return ids[ids.indexOf(selected) + (key === 'ArrowDown' ? 1 : -1)] ?? null;
+}
+
+function Patterns({
+  selected,
+  onSelect,
+  filters,
+  onFilters,
+  origin,
+}: {
+  selected: string;
+  onSelect: (id: string) => void;
+  filters: Filters;
+  onFilters: (filters: Filters) => void;
+  origin?: Origin;
+}) {
+  const { query, order, levels } = filters;
+  // Set when the learner changes a filter: only then does the list choose its first pattern for them.
+  const refiltered = useRef(false);
+  const filter = (next: Partial<Filters>) => {
+    refiltered.current = true;
+    onFilters({ ...filters, ...next });
+  };
   const ranks = useVideoRanks(order === 'videos');
-  const [levels, setLevels] = useState<PatternLevel[]>([...PATTERN_LEVELS]);
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return GRAMMAR_PATTERNS.filter(
-      (p) =>
-        levels.includes(p.level) &&
-        (!q || [p.title, p.meaning, p.formation, p.group, ...p.search].some((text) => stripRuby(text).toLowerCase().includes(q))),
-    );
-  }, [query, levels]);
+  const shown = useMemo(() => GRAMMAR_PATTERNS.filter((p) => matches(p, query, levels)), [query, levels]);
   const groups = useMemo(() => {
     const map = new Map<string, GrammarPattern[]>();
     if (order === 'topic') for (const p of shown) map.set(`N${p.level} · ${p.group}`, [...(map.get(`N${p.level} · ${p.group}`) ?? []), p]);
@@ -132,39 +186,54 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
   const selectedNow = useRef(selected);
   selectedNow.current = selected;
   useEffect(() => {
+    if (!refiltered.current || (order === 'videos' && ranks === null)) return;
+    refiltered.current = false;
     if (listed.length > 0 && !listed.some((p) => p.id === selectedNow.current)) onSelect(listed[0].id);
-  }, [listed, onSelect]);
+  }, [listed, onSelect, order, ranks]);
+
+  // A practice round has the page to itself: the list and the lesson say the answer.
+  const [openFor, setOpenFor] = useState(() => (keptRound(originId(origin), pattern.id) ? pattern.id : null));
+  const practising = openFor === pattern.id;
+  // Another pattern ends it: coming back to the first finds its lesson.
+  if (openFor !== null && !practising) setOpenFor(null);
+  // The list is drawn again after a round, where it was scrolled to.
+  const wasPractising = useRef(practising);
+  useLayoutEffect(() => {
+    const list = document.querySelector('.grammar-list');
+    if (wasPractising.current && !practising && list) list.scrollTop = trail.scrollOf('.grammar-list');
+    wasPractising.current = practising;
+  }, [practising]);
 
   // ↑ / ↓ move through the patterns shown, as in a file list.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea, select') || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
-      const index = listed.findIndex((p) => p.id === selected);
-      const next = listed[index + (event.key === 'ArrowDown' ? 1 : -1)];
-      if (!next) return;
+      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || target?.closest('input, textarea, select')) return;
+      const next = arrowStep(event.key, listed.map((p) => p.id), selected, practising);
+      if (next === null) return;
       event.preventDefault();
-      onSelect(next.id);
-      document.getElementById(`pattern-${next.id}`)?.scrollIntoView({ block: 'nearest' });
+      onSelect(next);
+      document.getElementById(`pattern-${next}`)?.scrollIntoView({ block: 'nearest' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [listed, selected, onSelect]);
+  }, [listed, selected, onSelect, practising]);
 
   return (
-    <div className="grammar-layout">
+    <div className={`grammar-layout${practising ? ' practising' : ''}`}>
+      {!practising && (
       <aside className="card grammar-index">
         <input
           className="search"
           type="search"
           placeholder="Search: たい, past, can…"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => filter({ query: e.target.value })}
           aria-label="Search grammar patterns"
         />
         <div className="segmented" role="group" aria-label="Order">
           {ORDERS.map((o) => (
-            <button key={o.id} aria-pressed={order === o.id} className={order === o.id ? 'on' : undefined} onClick={() => setOrder(o.id)}>
+            <button key={o.id} aria-pressed={order === o.id} className={order === o.id ? 'on' : undefined} onClick={() => filter({ order: o.id })}>
               {o.label}
             </button>
           ))}
@@ -175,7 +244,7 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
               key={level}
               className={`toggle-chip${levels.includes(level) ? ' on' : ''}`}
               aria-pressed={levels.includes(level)}
-              onClick={() => setLevels((ls) => (ls.includes(level) ? (ls.length > 1 ? ls.filter((l) => l !== level) : ls) : [...ls, level]))}
+              onClick={() => filter({ levels: levels.includes(level) ? (levels.length > 1 ? levels.filter((l) => l !== level) : levels) : [...levels, level] })}
             >
               N{level}
             </button>
@@ -234,29 +303,36 @@ function Patterns({ selected, onSelect }: { selected: string; onSelect: (id: str
           {order === 'topic' && groups.length === 0 && <p className="muted">No pattern matches.</p>}
         </div>
       </aside>
-      {!nothingYet && <PatternPane key={pattern.id} pattern={pattern} />}
+      )}
+      {!nothingYet && (
+        <PatternPane
+          key={pattern.id}
+          pattern={pattern}
+          origin={origin}
+          practising={practising}
+          onPractising={(open) => setOpenFor(open ? pattern.id : null)}
+        />
+      )}
     </div>
   );
 }
 
-function PatternPane({ pattern }: { pattern: GrammarPattern }) {
+function PatternPane({
+  pattern,
+  origin,
+  practising,
+  onPractising,
+}: {
+  pattern: GrammarPattern;
+  origin?: Origin;
+  practising: boolean;
+  onPractising: (open: boolean) => void;
+}) {
   const diagram = diagramFor(pattern.id);
-  const [examples, setExamples] = useState<PatternExample[] | null>(null);
-  const [mine, setMine] = useState<PatternExample[]>([]);
-  useEffect(() => {
-    let active = true;
-    void Promise.all([getPatternExamples(pattern, 6), getPatternInHistory(pattern, 5)]).then(([corpus, own]) => {
-      if (!active) return;
-      setExamples(corpus);
-      setMine(own);
-    });
-    return () => {
-      active = false;
-    };
-  }, [pattern]);
-
   return (
     <article className="card grammar-pane">
+      {!practising && (
+      <>
       <header className="grammar-pane-head">
         <span className="chip" style={{ background: `var(--jlpt-${pattern.level})` }}>
           N{pattern.level}
@@ -316,8 +392,10 @@ function PatternPane({ pattern }: { pattern: GrammarPattern }) {
         </p>
         <p className="muted">{pattern.example.en}</p>
       </div>
-      <ExampleList title="In the example sentences" examples={examples} empty="No checked example in the corpus yet." />
-      {mine.length > 0 && <ExampleList title="In your own sentences" examples={mine} empty="" />}
+      </>
+      )}
+      <PatternPractice pattern={pattern} origin={origin} onOpenChange={onPractising} />
+      {!practising && <PatternExamples pattern={pattern} origin={origin} />}
     </article>
   );
 }

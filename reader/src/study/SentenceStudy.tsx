@@ -14,6 +14,7 @@ import { glossIn } from '../ui/lineGloss';
 import { RubyText } from '../ui/RubyText';
 import { navigate } from './nav';
 import type { KnownEnglish } from './sentenceEnglish';
+import type { Origin } from './trail';
 import { groupUnits, lineUnits, notesBeyond, ownBreakdown, phraseRanges, sentenceParts, type SentencePart, type Unit } from './sentenceLayout';
 
 /** The sentence card's roles that carry the sentence get a colour; the rest stay quiet (as on the phone). */
@@ -35,11 +36,19 @@ export function English({ english }: { english: KnownEnglish }) {
   );
 }
 
+/** What goes under an opened pattern row (Mined: its practice), and which rows are open. */
+export interface RowExtra {
+  open: ReadonlySet<string>;
+  onToggle: (patternId: string, open: boolean) => void;
+  render: (pattern: GrammarPattern) => ReactNode;
+}
+
 /** A pattern the sentence uses, on one line: the row opens its formation and points, → its page in Grammar. */
-function PatternRow({ pattern, label }: { pattern: GrammarPattern; label?: string }) {
+function PatternRow({ pattern, label, origin, extra }: { pattern: GrammarPattern; label?: string; origin?: Origin; extra?: RowExtra }) {
+  const opened = extra?.open.has(pattern.id) ?? false;
   return (
     <li className={`line-pattern${label ? ' line-pattern-main' : ''}`}>
-      <details open={label !== undefined}>
+      <details open={label !== undefined || opened} onToggle={extra && ((e) => extra.onToggle(pattern.id, e.currentTarget.open))}>
         <summary>
           <span className="line-pattern-chevron" aria-hidden="true">
             ▾
@@ -67,13 +76,15 @@ function PatternRow({ pattern, label }: { pattern: GrammarPattern; label?: strin
               </li>
             ))}
           </ul>
+          {/* Only the opened row reads examples. */}
+          {opened && extra?.render(pattern)}
         </div>
       </details>
       <button
         className="line-pattern-open"
         title="Open in Grammar"
         aria-label={`Open ${patternName(pattern)} in Grammar`}
-        onClick={() => navigate({ section: 'grammar', patternId: pattern.id })}
+        onClick={() => navigate({ section: 'grammar', patternId: pattern.id, from: origin })}
       >
         →
       </button>
@@ -225,7 +236,12 @@ export function SentenceStudy({
   chosenPiece = null,
   onChoose,
   detail,
+  origin,
+  rowExtra,
 }: SentenceProps & {
+  rowExtra?: RowExtra;
+  /** The page this is on, passed to Grammar so it can offer the way back. */
+  origin?: Origin;
   /** English for the whole text: shown once. Without it each sentence has its own, from `known` or `translate`. */
   english?: ReactNode;
   known?: ReadonlyMap<string, KnownEnglish>;
@@ -317,9 +333,9 @@ export function SentenceStudy({
               <>
                 <h2 className="section-title">Grammar</h2>
                 <ul className="line-patterns">
-                  {chosen && n === 0 && <PatternRow pattern={chosen} label={patternLabel} />}
+                  {chosen && n === 0 && <PatternRow pattern={chosen} label={patternLabel} origin={origin} extra={rowExtra} />}
                   {shown.map((p) => (
-                    <PatternRow key={p.id} pattern={p} />
+                    <PatternRow key={p.id} pattern={p} origin={origin} extra={rowExtra} />
                   ))}
                 </ul>
               </>

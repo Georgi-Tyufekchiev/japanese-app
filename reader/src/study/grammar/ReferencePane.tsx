@@ -1,32 +1,35 @@
 import { useEffect, useState } from 'react';
 
-import {
-  getGrammarSettings,
-  getPatternExamples,
-  getPatternInSavedLines,
-  getProbeExamples,
-  getProbeInSavedLines,
-  type PatternExample,
-} from '@/services/db/grammar';
+import { getGrammarSettings, getPatternExamples, getProbeExamples, type PatternExample } from '@/services/db/grammar';
 import { getPattern } from '@/utils/grammarPatterns';
 import { itemLesson } from '@/utils/referenceLesson';
 import { stripRuby } from '@/utils/ruby';
-import type { TextProbe } from '@/utils/referenceProbe';
+import { findProbe, type TextProbe } from '@/utils/referenceProbe';
 
 import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { navigate } from '../nav';
-import { ExampleList, readingText } from './ExampleList';
+import { ExampleList, readingText, type RowExample } from './ExampleList';
+import { rankExamples, savedMatches, wantedPattern, type Wanted } from './familiar';
 import './referenceLesson.css';
 
 /** Corpus sentences and the learner's saved lines for an item of a reference page (Making questions, Connectors). */
 export interface Sentences {
   corpus: PatternExample[];
-  saved: PatternExample[];
+  saved: RowExample[];
 }
 
+/** Saved lines shown at once, and how many are looked for. */
+const SAVED_SHOWN = 2;
+const SAVED_FOUND = 5;
+
+const savedFor = async (wanted: Wanted) => rankExamples((await savedMatches(wanted, { want: SAVED_FOUND })).examples, SAVED_FOUND).slice(0, SAVED_FOUND);
+
 export const forProbe = async (probe: TextProbe): Promise<Sentences> => {
-  const [corpus, saved] = await Promise.all([getProbeExamples(probe, 6), getProbeInSavedLines(probe, 5)]);
+  const [corpus, saved] = await Promise.all([
+    getProbeExamples(probe, 6),
+    savedFor({ search: probe.search, match: (breakdown) => findProbe(breakdown, probe) }),
+  ]);
   return { corpus, saved };
 };
 
@@ -35,7 +38,7 @@ export const forPattern = async (patternId: string, search?: string[]): Promise<
   const found = getPattern(patternId);
   if (!found) return { corpus: [], saved: [] };
   const pattern = search ? { ...found, search, searchRoles: undefined } : found;
-  const [corpus, saved] = await Promise.all([getPatternExamples(pattern, 6), getPatternInSavedLines(pattern, 5)]);
+  const [corpus, saved] = await Promise.all([getPatternExamples(pattern, 6), savedFor(wantedPattern(pattern))]);
   return { corpus, saved };
 };
 
@@ -157,8 +160,22 @@ export function ReferencePane({
           </button>
         </p>
       )}
-      {sentences && sentences.saved.length > 0 && <ExampleList title="In your saved lines" examples={sentences.saved} empty="" />}
+      {sentences && sentences.saved.length > 0 && <SavedSentences examples={sentences.saved} />}
       {load && <ExampleList title="In the example sentences" examples={sentences?.corpus ?? null} empty="No checked example in the corpus yet." />}
     </article>
+  );
+}
+
+/** The learner's own first two, the others behind "More examples". */
+export function SavedSentences({ examples }: { examples: RowExample[] }) {
+  const [all, setAll] = useState(false);
+  return (
+    <ExampleList title="In your saved lines" examples={all ? examples : examples.slice(0, SAVED_SHOWN)} empty="">
+      {!all && examples.length > SAVED_SHOWN && (
+        <button className="button quiet small more-examples" onClick={() => setAll(true)}>
+          More examples
+        </button>
+      )}
+    </ExampleList>
   );
 }

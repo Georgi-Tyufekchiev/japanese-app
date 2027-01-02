@@ -19,6 +19,11 @@ const EXT = prepareExtension(READER, join(OUT, 'extension'));
 const profile = mkdtempSync(join(OUT, 'profile-'));
 const c = startChrome({ profile, outDir: OUT });
 const { proc: chrome, send, within, cmd, ev, shot, body, waitFor, check, clickText, center, key, mouse, stroke, at, problems } = c;
+/** A studied sentence is on the page once its grammar rows are. */
+const grammarShown = async (ms) => {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) if (await ev(`!!document.querySelector('.line-patterns')`)) return true;
+  return false;
+};
 class Done extends Error {}
 const counter = () => ev(`document.querySelector('.board-counter')?.textContent ?? ''`);
 
@@ -1236,14 +1241,14 @@ try {
   await shot('journey-yuki.png');
   await ev(`location.hash = '/mined'`);
   await waitFor('Newest first');
-  check('Mined lists the saved lines, the newest studied beside them', (await ev(`document.querySelectorAll('.mined-line-list .mined-line').length === 2`)) && (await waitFor('Grammar in this line', 15000)));
+  check('Mined lists the saved lines, the newest studied beside them', (await ev(`document.querySelectorAll('.mined-line-list .mined-line').length === 2`)) && (await grammarShown(15000)));
   check('Mined lists the sources: All lines (2) and the one video, under YouTube', await ev(`(() => { const s = [...document.querySelectorAll('.mined-sources .mined-source')]; return s.length === 2 && s[0].textContent.trim() === 'All lines2' && s[1].textContent.trim() === 'Lesson video2' && document.querySelector('.mined-sources .mined-group-title')?.textContent === 'YouTube' && document.querySelector('.view-header p')?.textContent.startsWith('2 lines from 1 source'); })()`));
   await ev(`document.querySelectorAll('.mined-sources section .mined-source')[0].click()`);
   await sleep(400);
   check('choosing a source shows its lines in time order, with a line chosen and no source repeated on each', await ev(`(() => { const ja = [...document.querySelectorAll('.mined-line-ja')].map((e) => e.textContent); return document.querySelector('.mined-lines-head h2')?.textContent === 'Lesson video' && ja.join() === '窓を開けてもいいですか,雨が降ったら、家にいます' && [...document.querySelectorAll('.mined-line-meta')].map((e) => e.textContent).join() === '0:37,1:35' && document.querySelectorAll('.mined-line.chosen').length === 1; })()`));
   await ev(`document.querySelectorAll('.mined-line-main')[1].click()`);
   await sleep(400);
-  check('clicking a line studies it in the pane', (await waitFor('Grammar in this line', 15000)) && (await ev(`document.querySelector('.mined-line.chosen .mined-line-ja')?.textContent === '雨が降ったら、家にいます' && document.querySelector('.saved-line-study .interlinear')?.textContent.includes('雨')`)));
+  check('clicking a line studies it in the pane', (await grammarShown(15000)) && (await ev(`document.querySelector('.mined-line.chosen .mined-line-ja')?.textContent === '雨が降ったら、家にいます' && document.querySelector('.saved-line-study .interlinear')?.textContent.includes('雨')`)));
   await ev(`location.hash = '/breakdown'`);
   await waitFor('Break down');
   await ev(`(() => {
@@ -1262,10 +1267,36 @@ try {
   check('Words has no Saved lines chip any more', await ev(`![...document.querySelectorAll('.list-chip')].some((c) => c.textContent.includes('Saved lines'))`));
   await ev(`location.hash = '/mined'`);
   await waitFor('Newest first');
-  await waitFor('Grammar in this line', 15000);
+  await grammarShown(15000);
   await sleep(800);
   await shot('04b-saved-lines.png');
   check('a pattern of the line shows its points', await ev(`document.querySelectorAll('.line-pattern li').length > 0`));
+  // The walkthrough (pc-next L1 to L3): from a saved line to its pattern, a practice round, and back.
+  const chosenJa = `document.querySelector('.mined-line.chosen .mined-line-ja')?.textContent`;
+  await ev(`[...document.querySelectorAll('.mined-line-main')].find((b) => b.textContent.includes('窓'))?.click()`);
+  await waitFor('てもいい', 15000);
+  await sleep(600);
+  check('its grammar row opens Grammar', await ev(`(() => { const b = document.querySelector('.line-pattern-open[aria-label*="てもいい"]'); b?.click(); return !!b; })()`));
+  check('the line come from is first among the sentences, the pattern marked', (await waitFor('Your line', 15000)) &&
+    (await ev(`(() => { const first = document.querySelector('.grammar-pane li'); return [...document.querySelectorAll('.grammar-pane .section-title')].find((h) => /^(Your line|In your own|Another example)/.test(h.textContent))?.textContent === 'Your line' && [...document.querySelectorAll('.grammar-pane .pattern-mark')].length > 0 && !!first; })()`)));
+  check('Try another example is offered', await waitFor('Try another example', 15000));
+  await clickText('[data-focus="practice-open"]', 'Try another example');
+  await sleep(600);
+  const asked = await body();
+  check('the question has the page to itself, with no English that answers it', (await ev(`!!document.querySelector('.practice.open') && !document.querySelector('.grammar-index, .grammar-pane-head, .practice-english')`)) &&
+    !asked.includes('May I open the window') && !/it's OK to|may I \.\.\./i.test(asked));
+  await clickText('.practice.open button', 'Reveal');
+  await sleep(500);
+  const english = await ev(`document.querySelector('.practice-english')?.innerText.replace('✦', '').trim() ?? ''`);
+  check('Reveal shows English the question did not have', english.length > 0 && !asked.includes(english));
+  await ev(`document.querySelector('.practice.open .practice-word')?.click()`);
+  check('a word of the answer opens in Words', (await waitFor('Forms', 15000)) && (await ev('location.hash')) === '#/words');
+  await ev('history.back()');
+  await sleep(1200);
+  check('Back finds the round still revealed', await ev(`!!document.querySelector('.practice.open .practice-english')`));
+  await clickText('.grammar-header button', 'Back to line');
+  await sleep(1200);
+  check('Back to line returns to the same chosen line', (await ev('location.hash')) === '#/mined' && (await ev(chosenJa)) === '窓を開けてもいいですか');
   await ev(`location.hash = '/data'`);
   await waitFor('Merge a backup file');
 
@@ -1474,7 +1505,7 @@ try {
     for (const k of ['1', '2', '3', '4']) await key(k);
     if (s === 0) await key('Enter');
     else await clickText('button', 'Submit');
-    check(`sentence ${s + 1} is revealed with furigana, how it is built and its grammar`, (await waitFor('Grammar in this line', 20000)) && (await ev(`!!document.querySelector('.nb-verdict') && document.querySelectorAll('.nb-study ruby').length > 0 && !!document.querySelector('.nb-study .phrases')`)));
+    check(`sentence ${s + 1} is revealed with furigana, how it is built and its grammar`, (await grammarShown(20000)) && (await ev(`!!document.querySelector('.nb-verdict') && document.querySelectorAll('.nb-study ruby').length > 0 && !!document.querySelector('.nb-study .phrases')`)));
     if (s === 0) await shot('35-daily-narabekae-reveal.png');
     await clickText('.nb-verdict button', s === 4 ? 'Result' : 'Next');
     await sleep(300);
@@ -1483,7 +1514,7 @@ try {
   check('the Narabekae share text is squares and a score', await ev(`/^並べ替え Narabekae[^]*[🟩🟨⬛]/u.test(document.querySelector('.share-text')?.textContent ?? '')`));
   await shot('36-daily-narabekae-done.png');
   await ev(`document.querySelectorAll('.nb-pill')[0].click()`);
-  check('a number above reopens that sentence to read again', await waitFor('Grammar in this line', 10000));
+  check('a number above reopens that sentence to read again', await grammarShown(10000));
   await clickText('button', 'All puzzles');
   await waitFor('Days you played');
   const solvedNow = Number(await ev(`(document.body.textContent.match(/(\\d) of 6 solved/) ?? [])[1] ?? -1`));

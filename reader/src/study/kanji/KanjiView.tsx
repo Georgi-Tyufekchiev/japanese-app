@@ -5,6 +5,7 @@ import { LEITNER_BOXES, leitnerName, type BoxFilter, type CustomList, type JlptF
 
 import { useDataStore } from '../dataStore';
 import { useNavTarget } from '../nav';
+import { keepPlace, placeOf, step } from '../trail';
 import { WordPane } from '../words/WordPane';
 import { KanjiPane, KanjiTiles } from './KanjiPane';
 
@@ -24,13 +25,18 @@ const isTyping = (target: EventTarget | null) =>
  */
 export function KanjiView() {
   const revision = useDataStore((s) => s.revision);
-  const [filters, setFilters] = useState<KanjiFilters>({ jlpt: 'all', grade: 'all', box: 'all', list: 'all' });
-  const [typed, setTyped] = useState('');
-  const [text, setText] = useState('');
-  const [pages, setPages] = useState(1);
+  // The grid as this visit left it (trail.ts).
+  const [kept] = useState(() => placeOf('kanji'));
+  const [filters, setFilters] = useState<KanjiFilters>(kept.filters ?? { jlpt: 'all', grade: 'all', box: 'all', list: 'all' });
+  const [typed, setTyped] = useState(kept.typed ?? '');
+  const [text, setText] = useState(() => (kept.typed ?? '').trim());
+  const [pages, setPages] = useState(kept.pages ?? 1);
   const [kanji, setKanji] = useState<KanjiSummary[] | null>(null);
   const [lists, setLists] = useState<CustomList[]>([]);
-  const [open, setOpen] = useState<Open | null>(null);
+  const [open, setOpen] = useState<Open | null>(kept.open ?? null);
+  useEffect(() => {
+    keepPlace('kanji', { filters, typed, pages, open });
+  }, [filters, typed, pages, open]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -59,6 +65,11 @@ export function KanjiView() {
   };
   const openKanji = (literal: string) => setOpen({ kind: 'kanji', literal });
   useNavTarget('kanji', (target) => openKanji(target.literal));
+  // A link in the pane opens another page: Back returns to the one it was on. The grid and the arrows only choose.
+  const follow = (next: Open) => {
+    step();
+    setOpen(next);
+  };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -154,15 +165,15 @@ export function KanjiView() {
       {open?.kind === 'kanji' && (
         <KanjiPane
           literal={open.literal}
-          onOpenKanji={openKanji}
-          onOpenWord={(id) => setOpen({ kind: 'word', id, from: open.literal })}
+          onOpenKanji={(literal) => follow({ kind: 'kanji', literal })}
+          onOpenWord={(id) => follow({ kind: 'word', id, from: open.literal })}
           onClose={() => setOpen(null)}
         />
       )}
       {open?.kind === 'word' && (
         <WordPane
           id={open.id}
-          onOpenWord={(id) => setOpen({ ...open, id })}
+          onOpenWord={(id) => follow({ ...open, id })}
           onClose={() => setOpen({ kind: 'kanji', literal: open.from })}
         />
       )}

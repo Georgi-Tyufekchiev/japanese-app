@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-
 /**
  * Study's sections and how the left rail groups them (docs/pc-reader.md 7.4, brief in docs/pc-redesign.md 2,
  * docs/pc-redesign.md P2). The groups, their names and their order are all here and nowhere else: the rail
@@ -97,16 +95,4 @@ export function sectionFromHash(hash: string): SectionId {
   const raw = hash.replace(/^#\/?/, '');
   const id = raw === 'garden' ? 'journey' : raw === 'review' ? 'practice' : raw;
   return SECTIONS.find((s) => s.id === id)?.id ?? 'today';
-}
-
-const fromHash = (): SectionId => sectionFromHash(window.location.hash);
-
-export function useSection(): [SectionId, (id: SectionId) => void] {
-  const [section, setSection] = useState(fromHash);
-  useEffect(() => {
-    const onHash = () => setSection(fromHash());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-  return [section, (id) => (window.location.hash = `/${id}`)];
 }

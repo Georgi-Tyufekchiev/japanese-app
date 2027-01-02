@@ -190,11 +190,6 @@
   font-size: calc(var(--text-xl) * var(--ja-scale));
 }
 
-.grammar-sentence .link {
-  margin-left: var(--space-sm);
-  font-size: var(--text-sm);
-}
-
 .pattern-mark {
   border-bottom: 3px solid var(--amber);
   background: var(--amber-soft);
@@ -740,4 +735,26 @@
 .grammar-diagram {
   display: grid;
   gap: var(--space-sm);
+}
+
+/* An example's source, sound and way to it, under its English. */
+.example-meta,
+.example-also li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-sm);
+}
+
+.example-also {
+  font-size: var(--text-sm);
+}
+
+.example-also li p {
+  width: 100%;
+}
+
+.more-examples {
+  align-self: flex-start;
 }

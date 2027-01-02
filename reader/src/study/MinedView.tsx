@@ -12,9 +12,10 @@ import './mined.css';
 import { ALL_LINES, countOf, groupLines, linesOf, sourceTitle, type MinedIndex } from './mined/sources';
 import { neighbourKey } from './mined/neighbour';
 import { navigate, useNavTarget } from './nav';
-import { sessionMemory, useKeptScroll } from './sessionMemory';
+import { keptLineRound } from './grammar/PatternPractice';
 import { SavedLineStudy } from './words/SavedLineStudy';
 import { confirmSavedLineDeletion } from './confirmSavedLineDeletion';
+import { keepPlace, placeOf, type Origin } from './trail';
 
 /**
  * Mined (docs/pc-redesign.md P4, brief 4.1): what have I collected, and from where? The sources on the left (a show, a
@@ -27,16 +28,16 @@ export function MinedView() {
   const [saved, setSaved] = useState<{ lines: SavedLine[]; words: Map<number, Word> } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The source whose lines are shown (ALL_LINES, or a source id) and the line studied in the pane.
-  const [sourceChoice, setSourceChoice] = useState<string>(sessionMemory.mined.source);
-  const [lineKey, setLineKey] = useState<string | null>(sessionMemory.mined.line);
+  const [sourceChoice, setSourceChoice] = useState<string>(() => placeOf('mined').source ?? ALL_LINES);
+  const [lineKey, setLineKey] = useState<string | null>(() => placeOf('mined').line ?? null);
   useEffect(() => {
-    sessionMemory.mined.source = sourceChoice;
-    sessionMemory.mined.line = lineKey;
+    keepPlace('mined', { source: sourceChoice, line: lineKey });
   }, [sourceChoice, lineKey]);
-  useKeptScroll('mined', saved !== null);
+  // The practice round open under a line of the pane: it takes the pane, and the list puts its English away.
+  const [round, setRound] = useState(keptLineRound);
   const [requested, setRequested] = useState<string | null>(null);
   useNavTarget('mined', (target) => {
-    setSourceChoice(ALL_LINES);
+    setSourceChoice(target.source ?? ALL_LINES);
     setLineKey(target.lineKey);
     setRequested(target.lineKey);
   });
@@ -69,9 +70,20 @@ export function MinedView() {
 
   const index = useMemo(() => groupLines(saved?.lines ?? []), [saved]);
   const shown = linesOf(index, sourceChoice);
-  // The newest line of what is shown when none is chosen (or the chosen one was deleted or is in another source).
+  // The newest line of what is shown when none is chosen (or the chosen one is in another source). A line that is gone
+  // is said to be gone: no other is chosen for the learner.
+  const gone = saved !== null && isGone(index, lineKey);
   const match = shown.lines.find((l) => l.key === lineKey);
-  const chosen = match ?? (requested ? null : shown.lines[0] ?? null);
+  const chosen = match ?? (requested || gone ? null : (shown.lines[0] ?? null));
+  // The line in the pane is the choice, so a newer line saved meanwhile never takes its place.
+  const chosenKey = chosen?.key;
+  useEffect(() => {
+    if (chosenKey === undefined) return;
+    setLineKey(chosenKey);
+    // Another line ends the round.
+    setRound((r) => (r && r.line !== chosenKey ? null : r));
+  }, [chosenKey]);
+  const practising = round !== null && round.line === chosenKey ? round.pattern : null;
   useEffect(() => {
     if (!requested || !match) return;
     const row = list.current?.querySelector<HTMLElement>('.mined-line.chosen .mined-line-main');
@@ -81,9 +93,10 @@ export function MinedView() {
   }, [requested, match]);
   const chooseSource = (id: string) => {
     setRequested(null);
+    if (gone) setLineKey(null);
     setSourceChoice(id);
   };
-  const openWord = (wordId: number) => navigate({ section: 'words', wordId });
+  const openWord = (wordId: number, from?: Origin) => navigate({ section: 'words', wordId, from });
   const empty = saved !== null && saved.lines.length === 0;
   // Deleting the chosen line chooses the one beside it; another line's delete leaves the choice alone.
   const remove = async (key: string) => {
@@ -93,6 +106,7 @@ export function MinedView() {
       await deleteSavedLine(key);
       await deleteClipFor(key);
       focusChosen.current = true;
+      setSaved((s) => s && { ...s, lines: s.lines.filter((l) => l.key !== key) });
       setLineKey(next);
       changed();
     } catch (e) {
@@ -107,7 +121,7 @@ export function MinedView() {
         {saved !== null && index.all.length > 0 && <p className="muted">{lead(index)}</p>}
       </header>
       {error && <p className="error">{error}</p>}
-      {saved && requested && !match && <p role="status">That saved line is no longer available.</p>}
+      {gone && <GoneLine index={index} lineKey={lineKey!} onChoose={chooseSource} />}
       {saved === null ? (
         !error && <p className="muted">Loading lines…</p>
       ) : empty ? (
@@ -169,20 +183,58 @@ export function MinedView() {
                   word={line.wordId === null ? null : (saved.words.get(line.wordId) ?? null)}
                   showSource={shown.source === null}
                   selected={line.key === chosen?.key}
+                  hideEnglish={practising !== null}
                   onSelect={() => {
                     setRequested(null);
                     setLineKey(line.key);
                   }}
-                  onOpenWord={openWord}
+                  onOpenWord={(wordId) => openWord(wordId, { kind: 'line', lineKey: line.key, source: shown.choice })}
                   onDelete={() => remove(line.key)}
                 />
               ))}
             </ul>
           </section>
 
-          {chosen && <SavedLineStudy line={chosen} onOpenWord={openWord} />}
+          {chosen && (
+            <SavedLineStudy
+              line={chosen}
+              source={shown.choice}
+              onOpenWord={openWord}
+              practising={practising}
+              onPractising={(pattern) => setRound(pattern ? { line: chosen.key, pattern } : null)}
+            />
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Whether the chosen line is no longer saved at all (deleted, or a sync took it). */
+export const isGone = (index: MinedIndex, key: string | null): boolean => key !== null && !index.all.some((line) => line.key === key);
+
+/** What is said of a line that is gone, with the places to go on from. */
+export function GoneLine({ index, lineKey, onChoose }: { index: MinedIndex; lineKey: string; onChoose: (id: string) => void }) {
+  // A line's key starts with its source's id (savedLineKey); the longest wins where one address begins another.
+  const own = index.groups
+    .flatMap((g) => g.sources)
+    .filter((s) => lineKey.startsWith(`${s.id}:`))
+    .sort((a, b) => b.id.length - a.id.length)[0];
+  return (
+    <div role="status">
+      <p>That line is no longer saved.</p>
+      <p>
+        {own && (
+          <button className="button quiet small" onClick={() => onChoose(own.id)}>
+            {own.title}
+          </button>
+        )}{' '}
+        {index.all.length > 0 && (
+          <button className="button quiet small" onClick={() => onChoose(ALL_LINES)}>
+            All lines
+          </button>
+        )}
+      </p>
     </div>
   );
 }
@@ -213,11 +265,12 @@ function AddingLines({ heading }: { heading: string }) {
   );
 }
 
-function MinedLine({
+export function MinedLine({
   line,
   word,
   showSource,
   selected,
+  hideEnglish = false,
   onSelect,
   onOpenWord,
   onDelete,
@@ -226,6 +279,7 @@ function MinedLine({
   word: Word | null;
   showSource: boolean;
   selected: boolean;
+  hideEnglish?: boolean;
   onSelect: () => void;
   onOpenWord: (id: number) => void;
   onDelete: () => void;
@@ -234,11 +288,11 @@ function MinedLine({
   const meta = [showSource && sourceTitle(line), lineTime(line.startMs)].filter(Boolean).join(' · ');
   return (
     <li className={`mined-line${selected ? ' chosen' : ''}`}>
-      <button className="mined-line-main" aria-current={selected || undefined} onClick={onSelect}>
+      <button className="mined-line-main" data-focus={`line:${line.key}`} aria-current={selected || undefined} onClick={onSelect}>
         <span className="mined-line-ja" lang="ja">
           {line.text}
         </span>
-        {line.translation && (
+        {line.translation && !hideEnglish && (
           <span className="mined-line-en muted" title={ai ? '✦ AI translation; may be wrong' : undefined}>
             {ai && <span className="ai-mark">✦ </span>}
             {line.translation}

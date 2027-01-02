@@ -254,7 +254,7 @@ For a new [iOS build](ios-sideload.md), start in dark mode with startup, data an
       shown, starts its exercises.
 - [ ] Check the MNN lesson numbers against your book (step through the lessons) and note any that are wrong.
 - [ ] Words → Saved lines: lines mined on their own (no word chip) are listed too; a tap opens the line's page
-      (furigana, English with ✦ when the AI wrote it, the link to the video, the words, Grammar in this line).
+      (furigana, English with ✦ when the AI wrote it, the link to the video, the words, Grammar).
 - [ ] On the line page a grammar chip opens the short card; a word opens its page.
 - [ ] One lyric saved for two words is one row with both words; its page says Saved for each; deleting it names both
       words and removes it for both.

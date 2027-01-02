@@ -13,6 +13,7 @@ import { RubyText } from '../ui/RubyText';
 import { SpeakButton } from '../ui/SpeakButton';
 import { WordRuby } from '../ui/WordRuby';
 import { navigate } from './nav';
+import type { Origin } from './trail';
 
 type Content = ContentPiece;
 type WordPiece = Extract<Piece, { kind: 'word' }>;
@@ -26,11 +27,14 @@ export function PieceDetail({
   breakdown,
   knowledge,
   onToggleKnown,
+  origin,
 }: {
   piece: Content;
   breakdown: SentenceBreakdown;
   knowledge: WordKnowledge | null;
   onToggleKnown: (wordId: number) => void;
+  /** The page this is on, passed to Words and Grammar so they can offer the way back. */
+  origin?: Origin;
 }) {
   // A question word or a sentence starter links to its reference page (Making questions, Connectors).
   const reference = useMemo(() => referenceLinksByPiece(breakdown).get(piece.start), [breakdown, piece.start]);
@@ -43,12 +47,12 @@ export function PieceDetail({
         <section className="pane-set-phrase" aria-label="Set phrase">
           <RubyText segments={phrase.furigana} className="pane-headword" />
           <p className="card-meaning">{phrase.meaning}</p>
-          <button className="button quiet small" aria-label={`Open ${phrase.text} in Words`} onClick={() => navigate({ section: 'words', wordId: phrase.id })}>
+          <button className="button quiet small" aria-label={`Open ${phrase.text} in Words`} onClick={() => navigate({ section: 'words', wordId: phrase.id, from: origin })}>
             Open in Words
           </button>
         </section>
       )}
-      <PieceBody piece={piece} breakdown={breakdown} knowledge={knowledge} onToggleKnown={onToggleKnown} />
+      <PieceBody piece={piece} breakdown={breakdown} knowledge={knowledge} onToggleKnown={onToggleKnown} origin={origin} />
     </>
   );
   if (!reference) return detail;
@@ -56,7 +60,7 @@ export function PieceDetail({
     <>
       {detail}
       <p>
-        <button className="link" onClick={() => navigate({ section: 'grammar', page: reference.page.key })}>
+        <button className="link" onClick={() => navigate({ section: 'grammar', page: reference.page.key, from: origin })}>
           {reference.page.title} →
         </button>
       </p>
@@ -69,11 +73,13 @@ function PieceBody({
   breakdown,
   knowledge,
   onToggleKnown,
+  origin,
 }: {
   piece: Content;
   breakdown: SentenceBreakdown;
   knowledge: WordKnowledge | null;
   onToggleKnown: (wordId: number) => void;
+  origin?: Origin;
 }) {
   if (piece.kind === 'unknown' && piece.name) {
     const others = otherNameReadings(piece.name);
@@ -122,7 +128,7 @@ function PieceBody({
       </>
     );
   }
-  return <WordDetail piece={piece} breakdown={breakdown} knowledge={knowledge ?? 'new'} onToggleKnown={onToggleKnown} />;
+  return <WordDetail piece={piece} breakdown={breakdown} knowledge={knowledge ?? 'new'} onToggleKnown={onToggleKnown} origin={origin} />;
 }
 
 function WordDetail({
@@ -130,11 +136,13 @@ function WordDetail({
   breakdown,
   knowledge,
   onToggleKnown,
+  origin,
 }: {
   piece: WordPiece;
   breakdown: SentenceBreakdown;
   knowledge: WordKnowledge;
   onToggleKnown: (wordId: number) => void;
+  origin?: Origin;
 }) {
   const { word, steps } = piece.match;
   const kanji = [...new Set(Array.from(word.word))].flatMap((ch) => {
@@ -189,7 +197,7 @@ function WordDetail({
         <button className={`button outline small sage${knowledge === 'known' ? ' on' : ''}`} onClick={() => onToggleKnown(word.id)}>
           ✓ {knowledge === 'known' ? 'Known' : knowledge === 'learning' ? 'Learning · I know it' : 'I know this'}
         </button>
-        <button className="button quiet small" onClick={() => navigate({ section: 'words', wordId: word.id })}>
+        <button className="button quiet small" onClick={() => navigate({ section: 'words', wordId: word.id, from: origin })}>
           Open in Words
         </button>
       </p>
@@ -200,7 +208,7 @@ function WordDetail({
           <ul className="alternatives">
             {piece.alternatives.slice(0, 4).map((alt) => (
               <li key={alt.word.id}>
-                <button className="word-link" lang="ja" onClick={() => navigate({ section: 'words', wordId: alt.word.id })}>
+                <button className="word-link" lang="ja" onClick={() => navigate({ section: 'words', wordId: alt.word.id, from: origin })}>
                   {alt.word.word}
                 </button>{' '}
                 <span className="muted">{alt.word.meaning}</span>

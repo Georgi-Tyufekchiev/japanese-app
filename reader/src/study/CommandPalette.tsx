@@ -12,6 +12,7 @@ import { useKeysPanel } from './KeysPanel';
 import { navigate, type NavTarget } from './nav';
 import { useRoundRequest } from './review/roundRequest';
 import { SECTIONS, sectionFromHash } from './sections';
+import { trail } from './trail';
 
 export type Result =
   | { kind: 'action'; action: PaletteAction }
@@ -110,7 +111,7 @@ function run(action: PaletteAction): void {
     case 'round': {
       useRoundRequest.getState().ask(target.round, action.what);
       const section = sectionFromHash(window.location.hash);
-      if (section !== 'today' && section !== 'practice') window.location.hash = '/today';
+      if (section !== 'today' && section !== 'practice') trail.goSection('today');
       return;
     }
     case 'page':
@@ -132,7 +133,7 @@ function open(result: Result): void {
     case 'breakdown':
       return navigate({ section: 'breakdown', text: result.text });
     case 'section':
-      window.location.hash = `/${result.id}`;
+      trail.goSection(result.id);
       return;
     case 'journey':
       return navigate(result.target);
