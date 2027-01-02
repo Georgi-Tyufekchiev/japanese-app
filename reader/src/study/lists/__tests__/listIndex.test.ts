@@ -11,7 +11,7 @@ describe('the index of lists', () => {
   const html = renderToStaticMarkup(createElement(ListIndex, { lists, selected: 2, onPick: () => {} }));
 
   it('has every list, the chosen one marked, long names in full on hover', () => {
-    expect(html.match(/role="listitem"/g)).toHaveLength(32);
+    expect(html.match(/<button/g)).toHaveLength(32);
     expect(html.match(/aria-current="true"/g)).toHaveLength(1);
     expect(html).toContain(`title="${lists[31].name}"`);
   });
