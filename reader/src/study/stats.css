@@ -179,10 +179,6 @@
   min-width: 0;
 }
 
-.st-lead {
-  max-width: 60em;
-}
-
 /* Figures: a label, a large number, what it is of. */
 .st-figures {
   display: flex;

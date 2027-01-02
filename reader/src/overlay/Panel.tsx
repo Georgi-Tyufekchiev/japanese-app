@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
 
 import { lineTime } from '@/utils/savedLines';
 
+import type { LineContext } from '../ai/context';
 import { TranslateLinesButton } from '../ai/TranslateLines';
 import { useLyrics } from '../lyrics/store';
 import { LineCard } from './LineCard';
@@ -20,7 +21,7 @@ import { player } from './player';
 import { useOverlay } from './store';
 import { syncFileToLine } from './subtitleFile';
 import { cardContext, translationAbout } from './translation';
-import { useLineJoin } from './useLineJoin';
+import { useLineJoin, type LineJoin } from './useLineJoin';
 
 const NO_EXTRA = { before: 0, after: 0 };
 
@@ -101,14 +102,16 @@ export function Panel({ fitTo, least = 160 }: { fitTo: () => Element | null; lea
     setExtra((e) => ({ ...e, [side]: e[side] + FOLLOW_STEP }));
   };
 
-  if (!open) return null;
-  const jump = (ms: number) => {
+  // The same function for every line, so the rows it is given don't draw again.
+  const jump = useCallback((ms: number) => {
     const video = player();
     if (!video) return;
     video.seek(ms + INTO_LINE_MS);
     if (video.paused()) video.play();
     scrolledAt.current = 0;
-  };
+  }, []);
+
+  if (!open) return null;
 
   return (
     <section className="onigi-panel" ref={section} style={{ height }} lang="ja">
@@ -143,51 +146,22 @@ export function Panel({ fitTo, least = 160 }: { fitTo: () => Element | null; lea
         )}
         {cues.slice(range.start, range.end).map((cue, k) => {
           const i = range.start + k;
-          const line = lines[i];
-          const unknown = line ? unknownWordIds(line.pieces, knowledge).length : -1;
           return (
-            <li key={i} data-line={i} className={`${i === index ? 'current' : ''}${i === explained ? ' explained' : ''}`}>
-              <button className="panel-line" onClick={() => jump(cue.startMs)}>
-                <span className="panel-time" lang="en">
-                  {lineTime(cue.startMs)}
-                </span>
-                <span className="panel-dot" title={unknown === 1 ? 'One new word' : undefined}>
-                  {unknown === 1 ? '●' : ''}
-                </span>
-                <span className="panel-text">
-                  {line ? <LineText line={line} knowledge={knowledge} /> : cue.text}
-                  {englishShown && english[i] && (
-                    <span className="panel-english" lang="en">
-                      {english[i]}
-                    </span>
-                  )}
-                </span>
-              </button>
-              <MineButton cueIndex={i} where="panel" />
-              {file && (
-                <button
-                  className="panel-explain panel-sync"
-                  lang="en"
-                  title="Click as the line is said, to set the timing"
-                  aria-label="This line starts now"
-                  onClick={() => syncFileToLine(i)}
-                >
-                  ⏱
-                </button>
-              )}
-              {line && line.pieces.length > 0 && (
-                <button
-                  className="panel-explain"
-                  lang="en"
-                  title={i === explained ? 'Close the sentence card' : `The line’s sentence card (${keyName('card')})`}
-                  aria-expanded={i === explained}
-                  onClick={() => useOverlay.setState({ explained: i === explained ? null : i })}
-                >
-                  {i === explained ? '×' : 'ⓘ'}
-                </button>
-              )}
-              {i === explained && line && <LineCard line={line} english={english[i] ?? null} context={cardContext(lines, i)} join={join} />}
-            </li>
+            <Row
+              key={i}
+              i={i}
+              cue={cue}
+              line={lines[i] ?? null}
+              knowledge={knowledge}
+              current={i === index}
+              explained={i === explained}
+              english={english[i] ?? null}
+              englishShown={englishShown}
+              timed={!!file}
+              onJump={jump}
+              context={i === explained ? cardContext(lines, i) : undefined}
+              join={i === explained ? join : undefined}
+            />
           );
         })}
         {range.end < cues.length && (
@@ -206,6 +180,72 @@ export function Panel({ fitTo, least = 160 }: { fitTo: () => Element | null; lea
     </section>
   );
 }
+
+interface RowProps {
+  i: number;
+  cue: { startMs: number; text: string };
+  line: SentenceBreakdown | null;
+  knowledge: Readonly<Record<number, WordKnowledge>>;
+  current: boolean;
+  explained: boolean;
+  english: string | null;
+  englishShown: boolean;
+  /** The subtitles are a file's: its lines can be timed. */
+  timed: boolean;
+  onJump: (ms: number) => void;
+  /** What surrounds the line, and its whole sentence across lines (only on the explained row). */
+  context?: LineContext | null;
+  join?: LineJoin;
+}
+
+/** One line of the transcript. Memoised: as the video moves on, only the line left and the line reached draw again. */
+export const Row = memo(function Row({ i, cue, line, knowledge, current, explained, english, englishShown, timed, onJump, context, join }: RowProps) {
+  const unknown = line ? unknownWordIds(line.pieces, knowledge).length : -1;
+  return (
+    <li data-line={i} className={`${current ? 'current' : ''}${explained ? ' explained' : ''}`}>
+      <button className="panel-line" onClick={() => onJump(cue.startMs)}>
+        <span className="panel-time" lang="en">
+          {lineTime(cue.startMs)}
+        </span>
+        <span className="panel-dot" title={unknown === 1 ? 'One new word' : undefined}>
+          {unknown === 1 ? '●' : ''}
+        </span>
+        <span className="panel-text">
+          {line ? <LineText line={line} knowledge={knowledge} /> : cue.text}
+          {englishShown && english && (
+            <span className="panel-english" lang="en">
+              {english}
+            </span>
+          )}
+        </span>
+      </button>
+      <MineButton cueIndex={i} where="panel" />
+      {timed && (
+        <button
+          className="panel-explain panel-sync"
+          lang="en"
+          title="Click as the line is said, to set the timing"
+          aria-label="This line starts now"
+          onClick={() => syncFileToLine(i)}
+        >
+          ⏱
+        </button>
+      )}
+      {line && line.pieces.length > 0 && (
+        <button
+          className="panel-explain"
+          lang="en"
+          title={explained ? 'Close the sentence card' : `The line’s sentence card (${keyName('card')})`}
+          aria-expanded={explained}
+          onClick={() => useOverlay.setState({ explained: explained ? null : i })}
+        >
+          {explained ? '×' : 'ⓘ'}
+        </button>
+      )}
+      {explained && line && <LineCard line={line} english={english} context={context} join={join} />}
+    </li>
+  );
+});
 
 /** A line's text with its words not known yet underlined, as on the video. */
 function LineText({ line, knowledge }: { line: SentenceBreakdown; knowledge: Readonly<Record<number, WordKnowledge>> }) {

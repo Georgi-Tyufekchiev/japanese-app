@@ -179,6 +179,10 @@
   font-size: var(--text-xs);
 }
 
+.mined-more {
+  margin-top: var(--space-md);
+}
+
 /* The word it was saved with, the sound and delete: quiet until the row is looked at. */
 .mined-line-aside {
   display: flex;

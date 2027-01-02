@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { deleteSavedLine, getSavedLines, getSavedLineWords } from '@/services/db/savedLines';
 import type { Word } from '@/types/kanji';
@@ -10,7 +10,18 @@ import { InfoButton } from '../ui/InfoButton';
 import { SpeakButton } from '../ui/SpeakButton';
 import { useDataStore } from './dataStore';
 import './mined.css';
-import { ALL_LINES, countOf, filterSources, groupLines, linesOf, MANY_SOURCES, sourceTitle, type MinedIndex } from './mined/sources';
+import {
+  ALL_LINES,
+  countOf,
+  filterSources,
+  groupLines,
+  LINES_PART,
+  linesOf,
+  MANY_SOURCES,
+  partsShown,
+  sourceTitle,
+  type MinedIndex,
+} from './mined/sources';
 import { neighbourKey } from './mined/neighbour';
 import { navigate, useNavTarget } from './nav';
 import { keptLineRound } from './grammar/PatternPractice';
@@ -39,6 +50,8 @@ export function MinedView() {
     keepPlace('mined', { source: sourceChoice, line: lineKey, open: opened });
   }, [sourceChoice, lineKey, opened]);
   const [query, setQuery] = useState('');
+  // The parts of the list drawn (LINES_PART).
+  const [asked, setAsked] = useState(() => placeOf('mined').parts ?? 1);
   const back = useRef<HTMLButtonElement>(null);
   // Set by a click that opens or leaves a line, never by coming back through history (the trail restores that).
   const moved = useRef(false);
@@ -88,6 +101,14 @@ export function MinedView() {
   const chosen = match ?? (requested || gone ? null : (shown.lines[0] ?? null));
   // The line in the pane is the choice, so a newer line saved meanwhile never takes its place.
   const chosenKey = chosen?.key;
+  // Enough of the list to hold the chosen line, however it was chosen; drawn parts stay drawn.
+  const parts = partsShown(asked, chosen ? shown.lines.indexOf(chosen) : -1);
+  useEffect(() => {
+    if (saved === null) return;
+    setAsked(parts);
+    keepPlace('mined', { parts });
+  }, [saved, parts]);
+  const rest = shown.lines.length - parts * LINES_PART;
   useEffect(() => {
     if (chosenKey === undefined) return;
     setLineKey(chosenKey);
@@ -131,6 +152,7 @@ export function MinedView() {
     setRequested(null);
     setOpened(false);
     if (gone) setLineKey(null);
+    if (id !== sourceChoice) setAsked(1);
     setSourceChoice(id);
   };
   const openWord = (wordId: number, from?: Origin) => navigate({ section: 'words', wordId, from });
@@ -150,6 +172,18 @@ export function MinedView() {
       setError(e instanceof Error ? e.message : String(e));
     }
   };
+
+  // The rows' callbacks never change, so a click redraws the two rows it changes and no others.
+  const latest = useRef({ openLine, openWord, remove, choice: shown.choice });
+  useEffect(() => {
+    latest.current = { openLine, openWord, remove, choice: shown.choice };
+  });
+  const onSelect = useCallback((key: string) => latest.current.openLine(key), []);
+  const onOpenRowWord = useCallback(
+    (wordId: number, lineKey: string) => latest.current.openWord(wordId, { kind: 'line', lineKey, source: latest.current.choice }),
+    [],
+  );
+  const onDelete = useCallback((key: string) => void latest.current.remove(key), []);
 
   const many = index.sourceCount > MANY_SOURCES;
   const filtered = filterSources(index.groups, many ? query : '', shown.choice);
@@ -232,7 +266,7 @@ export function MinedView() {
                 </p>
               </header>
               <ul className="mined-line-list" ref={list}>
-                {shown.lines.map((line) => (
+                {shown.lines.slice(0, parts * LINES_PART).map((line) => (
                   <MinedLine
                     key={line.key}
                     line={line}
@@ -240,12 +274,17 @@ export function MinedView() {
                     showSource={shown.source === null}
                     selected={line.key === chosen?.key}
                     hideEnglish={practising !== null}
-                    onSelect={() => openLine(line.key)}
-                    onOpenWord={(wordId) => openWord(wordId, { kind: 'line', lineKey: line.key, source: shown.choice })}
-                    onDelete={() => remove(line.key)}
+                    onSelect={onSelect}
+                    onOpenWord={onOpenRowWord}
+                    onDelete={onDelete}
                   />
                 ))}
               </ul>
+              {rest > 0 && (
+                <button className="button outline mined-more" onClick={() => setAsked(parts + 1)}>
+                  Show {Math.min(LINES_PART, rest)} more
+                </button>
+              )}
             </section>
 
             {chosen && (
@@ -325,7 +364,7 @@ function AddingLines({ heading }: { heading: string }) {
   );
 }
 
-export function MinedLine({
+export const MinedLine = memo(function MinedLine({
   line,
   word,
   showSource,
@@ -340,15 +379,15 @@ export function MinedLine({
   showSource: boolean;
   selected: boolean;
   hideEnglish?: boolean;
-  onSelect: () => void;
-  onOpenWord: (id: number) => void;
-  onDelete: () => void;
+  onSelect: (key: string) => void;
+  onOpenWord: (wordId: number, lineKey: string) => void;
+  onDelete: (key: string) => void;
 }) {
   const ai = isAiTranslation(line.translationBy);
   const meta = [showSource && sourceTitle(line), lineTime(line.startMs)].filter(Boolean).join(' · ');
   return (
     <li className={`mined-line${selected ? ' chosen' : ''}`}>
-      <button className="mined-line-main" data-focus={`line:${line.key}`} aria-current={selected || undefined} onClick={onSelect}>
+      <button className="mined-line-main" data-focus={`line:${line.key}`} aria-current={selected || undefined} onClick={() => onSelect(line.key)}>
         <span className="mined-line-ja" lang="ja">
           {line.text}
         </span>
@@ -362,16 +401,16 @@ export function MinedLine({
       </button>
       <span className="mined-line-aside">
         {word && (
-          <button className="mined-line-word" lang="ja" title="Open its word" onClick={() => onOpenWord(word.id)}>
+          <button className="mined-line-word" lang="ja" title="Open its word" onClick={() => onOpenWord(word.id, line.key)}>
             {word.word}
           </button>
         )}
         <ClipButton lineKey={line.key} />
         <SpeakButton text={line.text} label="Read the line aloud" />
-        <button className="mined-line-delete" title="Delete line" aria-label="Delete line" onClick={onDelete}>
+        <button className="mined-line-delete" title="Delete line" aria-label="Delete line" onClick={() => onDelete(line.key)}>
           ×
         </button>
       </span>
     </li>
   );
-}
+});

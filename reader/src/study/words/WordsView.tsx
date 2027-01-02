@@ -21,7 +21,7 @@ import { isFiltered, NO_FILTERS } from './filters';
 import { splitLists } from './listStrip';
 import { MoreLists } from './MoreLists';
 import { PageHeader } from '../../ui/PageHeader';
-import { Empty, Failed, FilteredEmpty, Loading } from '../../ui/States';
+import { WordsState } from './WordsState';
 
 /** Words met are few enough to load at once; the dictionary is paged. */
 const MET_LIMIT = 5000;
@@ -413,32 +413,18 @@ export function WordsView() {
         )}
         {error && words !== null && <p className="error">{error}</p>}
 
-        {words === null ? (
-          error ? (
-            <Failed
-              message={error}
-              onRetry={() => {
-                setError(null);
-                setAttempt((n) => n + 1);
-              }}
-            />
-          ) : (
-            <Loading>Loading words…</Loading>
-          )
-        ) : rows.length === 0 ? (
-          isFiltered(query) ? (
-            <FilteredEmpty onClear={clearFilters}>No words match</FilteredEmpty>
-          ) : (
-            <Empty>
-              {query.scope === 'met'
-                ? 'No words met yet'
-                : query.scope === 'next'
-                  ? 'Nothing yet: watch a video or play a song'
-                  : query.scope === 'lookups'
-                    ? `Nothing looked up ${LOOKUP_MIN}+ times yet`
-                    : 'No words match'}
-            </Empty>
-          )
+        {words === null || rows.length === 0 ? (
+          <WordsState
+            loading={words === null}
+            error={error}
+            onRetry={() => {
+              setError(null);
+              setAttempt((n) => n + 1);
+            }}
+            filtered={isFiltered(query)}
+            scope={query.scope}
+            onClear={clearFilters}
+          />
         ) : (
           <>
             <table className="word-table">

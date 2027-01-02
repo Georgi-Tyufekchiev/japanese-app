@@ -1234,6 +1234,7 @@ The panel beside the video (transcript, 30% of the window at first):
   A card, a prompt and the rating bar keep their place from front to back to the next; long details scroll on their own.
 - Today shows what is left with one Start over a still landscape, then the queues beside the calendar. Practice puts
   cards and words left, drills and writing right.
+- Mined draws 200 lines at a time ("Show N more"), always enough to hold the chosen one.
 - Mined's sources are a filter on top (a search box past 8 of them); at 1250 and below the chosen line shows alone, with
   a Back. A studied sentence reads: Japanese, English, grammar, how it is built.
 - Words and Kanji: at 1250 and below an open word or kanji has the page to itself, with a named Back; the list stays

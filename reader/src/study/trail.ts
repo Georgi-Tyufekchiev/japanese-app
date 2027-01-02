@@ -25,6 +25,8 @@ export interface Places {
     /** The line in the pane. */
     line: string | null;
     word: { key: string; index: number } | null;
+    /** How many parts of a long list are drawn. */
+    parts?: number;
     /** In a narrow window the line has the page to itself, not the list. */
     open?: boolean;
     /** An unfinished practice round: the practice's own business. */

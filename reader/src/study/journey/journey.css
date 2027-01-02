@@ -173,10 +173,6 @@
   font-size: var(--text-md);
 }
 
-.garden-tama-note {
-  font-size: var(--text-xl);
-}
-
 /* Life: particles, fireflies, rain rings and the wind (kept from the garden, docs/journey.md). */
 .garden-particles {
   position: absolute;
@@ -346,20 +342,17 @@
   font-weight: 600;
 }
 
-.garden-book-pane,
 .garden-gifts-pane {
   max-height: calc(100vh - 160px);
   overflow-y: auto;
   align-items: stretch;
 }
 
-.garden-book-pane h2,
 .garden-gifts-pane h2 {
   margin: 0;
   font-size: var(--text-md);
 }
 
-.garden-book,
 .garden-gifts {
   display: flex;
   flex-direction: column;
@@ -369,7 +362,6 @@
   list-style: none;
 }
 
-.garden-book-page,
 .garden-gifts .garden-gift-row {
   display: flex;
   align-items: center;
@@ -383,31 +375,9 @@
   text-align: left;
 }
 
-.garden-book-page:disabled,
 .garden-gifts li.waiting .garden-gift-row {
   cursor: default;
   opacity: 0.55;
-}
-
-.garden-book-page img {
-  width: 54px;
-  height: 36px;
-  margin-left: auto;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
-}
-
-.garden-book-no {
-  min-width: 22px;
-  font-size: var(--text-sm);
-}
-
-.garden-book-blank {
-  font-family: var(--font-kanji);
-}
-
-.garden-book-date {
-  font-size: var(--text-xs);
 }
 
 .garden-gift-art {
@@ -949,8 +919,4 @@ button.book-cell:hover {
   max-width: 280px;
   height: auto;
   align-self: center;
-}
-
-.garden-book-page {
-  cursor: pointer;
 }

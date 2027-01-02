@@ -10,7 +10,7 @@ import { WordPane } from '../words/WordPane';
 import { anchorTile } from './density';
 import { KanjiPane, KanjiTiles } from './KanjiPane';
 import { PageHeader } from '../../ui/PageHeader';
-import { Empty, Failed, FilteredEmpty, Loading } from '../../ui/States';
+import { KanjiState } from './KanjiState';
 
 /** Kanji drawn at once; every Joyo + Jinmeiyo kanji is ~2,800. */
 const PAGE = 500;
@@ -202,32 +202,21 @@ export function KanjiView() {
           ))}
         </ul>
         {error && kanji !== null && <p className="error">{error}</p>}
-        {kanji === null ? (
-          error ? (
-            <Failed
-              message={error}
-              onRetry={() => {
-                setError(null);
-                setAttempt((n) => n + 1);
-              }}
-            />
-          ) : (
-            <Loading>Loading kanji…</Loading>
-          )
-        ) : kanji.length === 0 ? (
-          filtered ? (
-            <FilteredEmpty
-              onClear={() => {
-                setTyped('');
-                setText('');
-                change(NO_FILTERS);
-              }}
-            >
-              No kanji match.
-            </FilteredEmpty>
-          ) : (
-            <Empty>No kanji match.</Empty>
-          )
+        {kanji === null || kanji.length === 0 ? (
+          <KanjiState
+            loading={kanji === null}
+            error={error}
+            onRetry={() => {
+              setError(null);
+              setAttempt((n) => n + 1);
+            }}
+            filtered={filtered}
+            onClear={() => {
+              setTyped('');
+              setText('');
+              change(NO_FILTERS);
+            }}
+          />
         ) : (
           <>
             <div ref={grid}>

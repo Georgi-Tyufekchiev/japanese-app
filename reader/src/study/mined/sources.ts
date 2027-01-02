@@ -109,6 +109,12 @@ export function linesOf(index: MinedIndex, choice: string): { choice: string; li
   return { choice: ALL_LINES, lines: index.all, source: null };
 }
 
+/** A long list is drawn a part at a time, so 10,000 saved lines don't make every click slow. */
+export const LINES_PART = 200;
+
+/** The parts to draw: those asked for, and enough to hold the chosen line (`chosen` is its place, -1 for none). */
+export const partsShown = (asked: number, chosen: number): number => Math.max(asked, 1, Math.ceil((chosen + 1) / LINES_PART));
+
 /** More sources than this get a box to search them by title. */
 export const MANY_SOURCES = 8;
 

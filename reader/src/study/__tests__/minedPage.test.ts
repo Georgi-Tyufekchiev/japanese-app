@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SavedLine } from '@/utils/savedLines';
 
-import { filterSources, groupLines, MANY_SOURCES } from '../mined/sources';
+import { filterSources, groupLines, LINES_PART, MANY_SOURCES, partsShown } from '../mined/sources';
 
 const line = (n: number): SavedLine =>
   ({
@@ -39,5 +39,16 @@ describe("Mined's sources", () => {
     const chosen = index.groups[0].sources[0];
     expect(titles('no such title', chosen.id)).toEqual([chosen.title]);
     expect(titles('no such title')).toEqual([]);
+  });
+});
+
+describe('a long list', () => {
+  it('draws the parts asked for, and always enough to hold the chosen line', () => {
+    expect(partsShown(1, -1)).toBe(1);
+    expect(partsShown(1, 0)).toBe(1);
+    expect(partsShown(1, LINES_PART - 1)).toBe(1);
+    expect(partsShown(1, LINES_PART)).toBe(2);
+    expect(partsShown(1, 9999)).toBe(50);
+    expect(partsShown(3, 0)).toBe(3);
   });
 });
