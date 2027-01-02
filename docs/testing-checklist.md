@@ -517,6 +517,8 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       same through Open in Breakdown, and with Alt+← / → pressed quickly. Reload, then Back: no error.
 - [ ] A pattern shows Your line first. Try another example: no English before Reveal; Space, 1, 3 and Esc work; leave by a
       word and come back to the same answer. The same from a row in Mined lines.
+- [ ] A mined line saved with readings in brackets (a song): open one of its patterns. Your line is first, with its English and ▶.
+- [ ] Breakdown: Save line on a new sentence, then open it again: "✓ In Mined lines", with the same English.
 - [ ] A line with a clip: ▶ plays the line, the speaker the computer voice. Compare under a line with two Englishes.
 - [ ] Words: drag rows over More lists; it opens, and a drop adds them. Kanji: Meanings / Compact keeps your place.
 - [ ] A round: the card and the rating buttons stay put; a long answer scrolls; the pen writes where it touches.

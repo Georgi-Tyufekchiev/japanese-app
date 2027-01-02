@@ -1,6 +1,9 @@
 import type { Database } from '@sqlite.org/sqlite-wasm';
 
-export const sentenceText = (text: string) => text.normalize('NFC').trim();
+import { extractBracketReadings } from '@/utils/readingHints';
+
+/** A sentence as its breakdown has it, so a line saved with readings in brackets (運命[さだめ]) is found by its plain text. */
+export const sentenceText = (text: string) => extractBracketReadings(text.normalize('NFC')).text;
 
 /** Connection-local so the phone schema and backups stay untouched. Trigger changes roll back with the write. */
 export function indexSavedText(db: Database): void {

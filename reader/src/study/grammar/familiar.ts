@@ -11,7 +11,11 @@ import { findPattern, insideSetPhrase, searchTerms, type GrammarPattern } from '
 import { hasLineTime, isAiTranslation, lineTime, savedLineUrl, SOURCES, type SavedLine } from '@/utils/savedLines';
 import type { Piece } from '@/utils/sentence';
 
+import { sentenceText } from '../../db/sentenceIndex';
 import type { Origin } from '../trail';
+
+export const originId = (origin: Origin | undefined): string =>
+  !origin ? '' : origin.kind === 'line' ? origin.lineKey : `${origin.lineKey ?? ''}\n${origin.text}`;
 
 /** One moment a text was saved: the records of that moment (the same line kept for two words), best first. */
 export interface Occurrence {
@@ -27,7 +31,7 @@ export interface Occurrence {
 }
 
 export interface Example extends PatternExample {
-  /** The text: stable through a refresh, and one row however often it was saved. */
+  /** The text without readings in brackets (`sentenceText`): stable through a refresh, and one row however often it was saved. */
   key: string;
   source: string;
   sourceId: string;
@@ -123,7 +127,7 @@ async function broken(texts: readonly string[]): Promise<SentenceBreakdown[]> {
 }
 
 const COLUMNS =
-  'key, text, translation, translation_by, card, word_id, source_kind, source_ref, source_title, start_ms, end_ms, created_at, updated_at';
+  's.key, s.text, s.translation, s.translation_by, s.card, s.word_id, s.source_kind, s.source_ref, s.source_title, s.start_ms, s.end_ms, s.created_at, s.updated_at';
 
 type Row = Parameters<typeof toSavedLine>[0];
 
@@ -154,15 +158,19 @@ export function occurrencesOf(records: readonly SavedLine[]): Occurrence[] {
   });
 }
 
-/** Every saved record of these texts, by text, newest first. */
+/** Every saved record of these texts (`sentenceText`), by text, newest first. */
 async function recordsOf(texts: readonly string[]): Promise<Map<string, SavedLine[]>> {
   const found = new Map<string, SavedLine[]>();
   if (texts.length === 0) return found;
   const rows = await getDatabase().getAllAsync<Row>(
-    `SELECT ${COLUMNS} FROM mined_sentences WHERE text IN (SELECT value FROM json_each(?)) ORDER BY created_at DESC, key`,
+    `SELECT ${COLUMNS} FROM reader_saved_text x JOIN mined_sentences s ON s.key = x.key
+     WHERE x.normalized IN (SELECT value FROM json_each(?)) ORDER BY s.created_at DESC, s.key`,
     JSON.stringify(texts),
   );
-  for (const line of rows.map(toSavedLine)) found.set(line.text, [...(found.get(line.text) ?? []), line]);
+  for (const line of rows.map(toSavedLine)) {
+    const text = sentenceText(line.text);
+    found.set(text, [...(found.get(text) ?? []), line]);
+  }
   return found;
 }
 
@@ -189,10 +197,9 @@ function savedExample(breakdown: SentenceBreakdown, highlight: number[], text: s
 
 /** A sentence that is no saved line: from the corpus, typed, or the pattern's own. */
 export function plainExample(found: PatternExample, source: string): Example {
-  const text = found.breakdown.text;
   return {
     ...found,
-    key: text,
+    key: sentenceText(found.breakdown.text),
     source,
     sourceId: '',
     clipKey: null,
@@ -226,7 +233,7 @@ async function matchTexts(texts: readonly string[], wanted: Wanted, enough: (fou
 }
 
 export interface SavedSearch {
-  /** Texts already shown or left out. */
+  /** Texts already shown or left out (`sentenceText`). */
   skip?: ReadonlySet<string>;
   /** Sources already on the page. */
   used?: ReadonlySet<string>;
@@ -240,7 +247,7 @@ export interface SavedSearch {
  * page are found, or a fair number have been read.
  */
 export async function savedMatches(wanted: Wanted, { skip = new Set(), used = new Set(), want, offset = 0, signal }: SavedSearch) {
-  const where = wanted.search.map(() => 'instr(text, ?) > 0').join(' OR ');
+  const where = wanted.search.map(() => 'instr(x.normalized, ?) > 0').join(' OR ');
   const matches: Match[] = [];
   const records = new Map<string, SavedLine[]>();
   const seen = new Set(skip);
@@ -257,7 +264,7 @@ export async function savedMatches(wanted: Wanted, { skip = new Set(), used = ne
     signal?.throwIfAborted();
     const rows = (
       await getDatabase().getAllAsync<Row>(
-        `SELECT ${COLUMNS} FROM mined_sentences WHERE ${where} ORDER BY created_at DESC, key LIMIT ? OFFSET ?`,
+        `SELECT ${COLUMNS} FROM mined_sentences s JOIN reader_saved_text x ON x.key = s.key WHERE ${where} ORDER BY s.created_at DESC, s.key LIMIT ? OFFSET ?`,
         ...wanted.search,
         PAGE,
         at,
@@ -268,18 +275,19 @@ export async function savedMatches(wanted: Wanted, { skip = new Set(), used = ne
       // The rows of the next few new texts: every row up to there counts as read.
       const texts: string[] = [];
       for (; taken < rows.length && texts.length < BATCH; taken += 1) {
-        const { text } = rows[taken];
+        const text = sentenceText(rows[taken].text);
         if (seen.has(text)) continue;
         seen.add(text);
-        texts.push(text);
+        // Broken down as it was saved: its readings in brackets are the line's own.
+        texts.push(rows[taken].text);
       }
       signal?.throwIfAborted();
       (await broken(texts)).forEach((breakdown, i) => {
         const highlight = wanted.match(breakdown);
-        if (highlight.length > 0) matches.push({ text: texts[i], breakdown, highlight });
+        if (highlight.length > 0) matches.push({ text: sentenceText(texts[i]), breakdown, highlight });
       });
       looked += texts.length;
-      for (const [text, lines] of await recordsOf(texts.filter((t) => matches.some((m) => m.text === t)))) records.set(text, lines);
+      for (const [text, lines] of await recordsOf(matches.flatMap((m) => (records.has(m.text) ? [] : [m.text])))) records.set(text, lines);
     }
     at += taken;
     done = taken >= rows.length && rows.length < PAGE;
@@ -310,26 +318,28 @@ export function rankExamples(found: readonly Example[], count: number, used: Rea
 /** The line or text the learner came from, when it holds the pattern. A line is read by its key, with its own English. */
 async function originExample(origin: Origin, wanted: Wanted): Promise<{ text: string; sourceId: string | null; example: Example | null }> {
   const line = origin.lineKey ? await getSavedLine(origin.lineKey) : null;
-  const text = origin.kind === 'text' ? origin.text : (line?.text ?? '');
-  const from = line && line.text === text ? sourceId(line) : null;
+  const text = sentenceText(origin.kind === 'text' ? origin.text : (line?.text ?? ''));
+  // Breakdown knows a line by its text without readings in brackets: still the same line.
+  const own = line && sentenceText(line.text) === text ? line : null;
+  const from = own ? sourceId(own) : null;
   if (!text) return { text, sourceId: from, example: null };
-  const [breakdown] = await broken([text]);
+  const [breakdown] = await broken([own ? own.text : origin.kind === 'text' ? origin.text : text]);
   const highlight = wanted.match(breakdown);
   if (highlight.length === 0) return { text, sourceId: from, example: null };
   // A typed or pasted text is no moment of a video: it has a saved line's English only when it came from that line.
-  if (!line || line.text !== text) return { text, sourceId: null, example: plainExample({ breakdown, highlight, english: null }, '') };
+  if (!own) return { text, sourceId: null, example: plainExample({ breakdown, highlight, english: null }, '') };
   const records = (await recordsOf([text])).get(text) ?? [];
-  const moments = occurrencesOf([line, ...records.filter((r) => r.key !== line.key)]);
-  const lead = moments.find((m) => m.keys.includes(line.key))!;
-  const own = { ...lead, keys: [line.key, ...lead.keys.filter((k) => k !== line.key)] };
-  const example = savedExample(breakdown, highlight, text, [own, ...moments.filter((m) => m !== lead)], new Set());
+  const moments = occurrencesOf([own, ...records.filter((r) => r.key !== own.key)]);
+  const lead = moments.find((m) => m.keys.includes(own.key))!;
+  const first = { ...lead, keys: [own.key, ...lead.keys.filter((k) => k !== own.key)] };
+  const example = savedExample(breakdown, highlight, text, [first, ...moments.filter((m) => m !== lead)], new Set());
   return { text, sourceId: from, example };
 }
 
 /** Sentences the learner broke down and did not save: no clip and no English of their own. */
 async function historyMatches(wanted: Wanted, skip: ReadonlySet<string>, want: number, signal?: AbortSignal): Promise<Example[]> {
   const history = await getBreakdownHistory();
-  const texts = history.map((h) => h.text).filter((text) => !skip.has(text) && wanted.search.some((s) => text.includes(s)));
+  const texts = history.map((h) => h.text).filter((text) => !skip.has(sentenceText(text)) && wanted.search.some((s) => sentenceText(text).includes(s)));
   const { found } = await matchTexts(texts, wanted, (matches) => matches.length >= want, signal);
   return found.map(({ breakdown, highlight }) => plainExample({ breakdown, highlight, english: null }, 'Broken down before'));
 }
@@ -351,7 +361,7 @@ export async function familiarExamples(pattern: GrammarPattern, { origin, keep =
   // What was shown before is read again by its own text, so newer lines don't push it off.
   const keepRecords = await recordsOf(keep.filter((text) => !skip.has(text)));
   const keptTexts = keep.filter((text) => keepRecords.has(text));
-  const kept = (await broken(keptTexts)).flatMap((breakdown, i) => {
+  const kept = (await broken(keptTexts.map((text) => keepRecords.get(text)![0].text))).flatMap((breakdown, i) => {
     const highlight = wanted.match(breakdown);
     return highlight.length > 0 ? [savedExample(breakdown, highlight, keptTexts[i], occurrencesOf(keepRecords.get(keptTexts[i])!), usedIds)] : [];
   });

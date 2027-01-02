@@ -1,5 +1,5 @@
 import type { Word, WordRow } from '@/types/kanji';
-import { savedLineGroupId, savedLineKey, type SavedLine, type SavedLineSource } from '@/utils/savedLines';
+import { isAiTranslation, savedLineGroupId, savedLineKey, type SavedLine, type SavedLineSource } from '@/utils/savedLines';
 
 import { getDatabase } from './connection';
 import type { Database } from './dbTypes';
@@ -47,8 +47,8 @@ export type NewSavedLine = Omit<SavedLine, 'key' | 'createdAt' | 'updatedAt'>;
 
 /**
  * Saves a line. Saving it again updates its translation (only when the new one has English: an empty one keeps the
- * English and its author already there) and card, and it keeps when it was first saved. `created` says whether the
- * line is new, so an Undo takes back only a line this save made.
+ * English and its author already there, and the AI's never replaces a person's) and card, and it keeps when it was
+ * first saved. `created` says whether the line is new, so an Undo takes back only a line this save made.
  */
 export async function saveLine(line: NewSavedLine, now: Date = new Date()): Promise<SavedLine & { created: boolean }> {
   return runInTransactionAsync(getDatabase(), (txn) => saveLineIn(txn, line, now));
@@ -78,7 +78,11 @@ export async function saveLineIn(db: Database, line: NewSavedLine, now: Date = n
   const created = changes > 0;
   if (!created) {
     // Who wrote the English goes with it: kept together, replaced together.
-    const english = line.translation.trim() !== '';
+    let english = line.translation.trim() !== '';
+    if (english && isAiTranslation(line.translationBy)) {
+      const held = await db.getFirstAsync<{ translation: string; translation_by: string | null }>('SELECT translation, translation_by FROM mined_sentences WHERE key = ?', key);
+      if (held?.translation.trim() && !isAiTranslation(held.translation_by)) english = false;
+    }
     await db.runAsync(
       `UPDATE mined_sentences
           SET translation = CASE WHEN ? THEN ? ELSE translation END,

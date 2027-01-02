@@ -9,13 +9,11 @@ import type { GrammarPattern } from '@/utils/grammarPatterns';
 import type { Piece } from '@/utils/sentence';
 
 import { RubyText } from '../../ui/RubyText';
-import { useDataStore } from '../dataStore';
 import { useKeysPanel } from '../KeysPanel';
 import { navigate } from '../nav';
 import { keepPractice, readPractice, trail, type Origin } from '../trail';
 import { ExampleAudio, MarkedSentence, spokenText } from './ExampleList';
-import { familiarExamples, plainExample, wantedPattern, type Example, type Familiar } from './familiar';
-import { originId } from './PatternExamples';
+import { originId, plainExample, wantedPattern, type Example } from './familiar';
 import { PILOT_PATTERNS, promptFor } from './prompts';
 import {
   chooseItems,
@@ -29,6 +27,7 @@ import {
   type Round,
   type RoundAction,
 } from './round';
+import { useFamiliar, type FamiliarState } from './useFamiliar';
 import './practice.css';
 
 /** A round with what it was started from, as the trail keeps it. */
@@ -181,6 +180,8 @@ export function roundKey(key: string, revealed: boolean, onButton: boolean): 're
 interface Props {
   pattern: GrammarPattern;
   origin?: Origin;
+  /** The pattern's examples, as the page read them. */
+  found: FamiliarState['found'];
   /** The learner opened or closed a round: the page puts away what says the answer. */
   onOpenChange?: (open: boolean) => void;
   /** This was just drawn because of that, in another place: focus the question, or the button once it is there. */
@@ -192,27 +193,35 @@ export function PatternPractice(props: Props) {
   return <Practice key={`${props.pattern.id}\n${originId(props.origin)}`} {...props} />;
 }
 
-function Practice({ pattern, origin, onOpenChange, takeFocus = false }: Props) {
+/** The practice under a pattern of a mined line, which lists no examples: it reads them itself. */
+export function LinePractice(props: Omit<Props, 'found'>) {
+  return PILOT_PATTERNS.includes(props.pattern.id) ? <ReadPractice {...props} /> : null;
+}
+
+function ReadPractice(props: Omit<Props, 'found'>) {
+  return <PatternPractice {...props} found={useFamiliar(props.pattern, props.origin).found} />;
+}
+
+function Practice({ pattern, origin, found: familiar, onOpenChange, takeFocus = false }: Props) {
   const from = originId(origin);
-  const revision = useDataStore((s) => s.revision);
   const [round, setRound] = useState<Round | null>(() => keptRound(from, pattern.id));
-  const [found, setFound] = useState<{ familiar: Familiar; own: Example | null } | null>(null);
+  // Undefined until it is broken down.
+  const [own, setOwn] = useState<Example | null>();
   const card = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   // Focus moves only after the learner did something here, never when a round comes back with Back.
   const moved = useRef(takeFocus);
 
   useEffect(() => {
-    const controller = new AbortController();
-    Promise.all([familiarExamples(pattern, { origin, signal: controller.signal }), ownExample(pattern)]).then(
-      ([familiar, own]) => !controller.signal.aborted && setFound({ familiar, own }),
-      // Without examples there is no action; the lesson on the page stays.
-      () => undefined,
+    let active = true;
+    ownExample(pattern).then(
+      (example) => active && setOwn(example),
+      () => active && setOwn(null),
     );
-    return () => controller.abort();
-    // The origin is named by the key this is mounted with.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pattern, revision]);
+    return () => {
+      active = false;
+    };
+  }, [pattern]);
 
   const change = (next: Round | null) => {
     moved.current = true;
@@ -247,7 +256,9 @@ function Practice({ pattern, origin, onOpenChange, takeFocus = false }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const items = found ? chooseItems(pattern, found.familiar, found.own) : [];
+  // Without examples there is no action; the lesson on the page stays.
+  const choose = (done: readonly Example[]) => (familiar && familiar !== 'failed' && own !== undefined ? chooseItems(pattern, familiar, own, done) : []);
+  const items = choose([]);
   if (!round) {
     const label = practiceLabel(items);
     return label ? (
@@ -260,7 +271,7 @@ function Practice({ pattern, origin, onOpenChange, takeFocus = false }: Props) {
   }
 
   const item = currentItem(round);
-  const others = found && !item ? chooseItems(pattern, found.familiar, found.own, new Set(round.items.map((i) => i.example.key))) : [];
+  const others = item ? [] : choose(round.items.map((i) => i.example));
   return (
     <section className="practice open" aria-label="Practice">
       <header className="practice-head">

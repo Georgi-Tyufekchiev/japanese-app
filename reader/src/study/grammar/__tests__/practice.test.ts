@@ -112,6 +112,22 @@ describe('which sentences are asked', () => {
     expect(keys(familiar({ mine: [example('a'), example('b')], other: example('c') }), own)).toEqual(['a', 'b', 'c']);
   });
 
+  it('does not ask the same English again in the pattern’s own example or the line the learner came from', () => {
+    const own = (english: string) => example('例', { english });
+    const mine = [example('一', { english: 'May I take a photo?' })];
+    expect(keys(familiar({ mine }), own(' may I take a photo '))).toEqual(['一']);
+    expect(keys(familiar({ mine, origin: example('元', { english: 'May I take a photo?!' }) }))).toEqual(['一']);
+    // A person's sentence rather than the AI's.
+    expect(keys(familiar({ origin: example('元', { english: 'It’s OK.' }) }), own("It's OK"))).toEqual(['元']);
+    // English that says something else is asked.
+    expect(keys(familiar({ mine }), own('May I take a walk?'))).toEqual(['一', '例']);
+  });
+
+  it('does not ask it in another round either', () => {
+    const found = familiar({ mine: [example('一', { english: 'Must I?' }), example('二')], other: example('三', { english: 'must I' }) });
+    expect(chooseItems(permission, found, null, [example('一', { english: 'Must I?' })]).map((i) => i.example.key)).toEqual(['二']);
+  });
+
   it('names the action by what there is', () => {
     expect(practiceLabel(chooseItems(permission, familiar({ origin: from }), null))).toBe('Try this line');
     expect(practiceLabel(chooseItems(permission, familiar({ origin: from, mine: [example('私')] }), null))).toBe('Try another example');

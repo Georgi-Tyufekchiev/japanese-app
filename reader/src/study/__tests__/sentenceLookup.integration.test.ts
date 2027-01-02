@@ -21,6 +21,14 @@ it('opens the line supplying the English across duplicate sources and equivalent
   expect(result.english.get(input)?.translation).toBe('Go, Tama!');
 });
 
+it('finds a line saved with readings in brackets by its plain text', async () => {
+  await getDatabase().execAsync(`INSERT INTO mined_sentences(key,text,translation,source_kind,source_ref,created_at,updated_at)
+    VALUES ('ruby','これが運命[さだめ]だ','This is fate.','text','d','4','4');`);
+  const result = await sentenceRecords(['これが運命だ']);
+  expect(result.saved.get('これが運命だ')).toBe('ruby');
+  expect(result.english.get('これが運命だ')?.translation).toBe('This is fate.');
+});
+
 it('tracks updates, replacement, rollback and deletion without reopening the connection', async () => {
   const db = getDatabase();
   const lookup = async () => (await sentenceRecords(['変更A', '変更B'])).saved;

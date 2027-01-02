@@ -112,6 +112,17 @@ describe('one text saved many times', () => {
     expect(row.english).toBeNull();
   });
 
+  it('is one row with and without readings in brackets, and stays where it was', async () => {
+    const bracketed = await save('窓[まど]を開[あ]けてもいいですか。', { startMs: 1000 });
+    const plain = await save('窓を開けてもいいですか。', { startMs: 9000 });
+    const { mine } = await familiarExamples(permission);
+    expect(mine).toHaveLength(1);
+    expect([...mine[0].keys, ...mine[0].occurrences.flatMap((m) => m.keys)].sort()).toEqual([bracketed.key, plain.key].sort());
+    await save('食べてもいいですか。');
+    await save('飲んでもいいですか。');
+    expect((await familiarExamples(permission, { keep: [mine[0].key] })).mine[0].keys).toEqual(mine[0].keys);
+  });
+
   it('prefers a source not on the page yet', async () => {
     await save('帰ってもいいですか。', { startMs: 1 });
     await save('食べてもいいですか。', { startMs: 2 });
@@ -151,6 +162,29 @@ describe('the line the learner came from', () => {
     for (const key of [line.key, plain.key]) {
       expect((await familiarExamples(permission, { origin: { kind: 'line', lineKey: key, source: 'all' } })).origin).toBeNull();
     }
+  });
+
+  it('keeps its key, English and clip when it was saved with readings in brackets', async () => {
+    const text = '窓[まど]を開[あ]けてもいいですか。';
+    const plain = '窓を開けてもいいですか。';
+    const from = await save(text, { startMs: 1000, translation: 'May I open the window?' });
+    await save(plain, { startMs: 9000, translation: 'Elsewhere' });
+    // From Mined lines, and from Breakdown, which knows it by the text without the brackets.
+    for (const origin of [
+      { kind: 'line', lineKey: from.key, source: 'all' },
+      { kind: 'text', text: plain, lineKey: from.key },
+    ] as const) {
+      const found = await familiarExamples(permission, { origin });
+      expect(found.origin).toMatchObject({ key: plain, savedKey: from.key, clipKey: from.key, english: 'May I open the window?' });
+      expect(found.origin?.occurrences.map((m) => m.english)).toEqual(['Elsewhere']);
+      expect(found.mine).toEqual([]);
+    }
+  });
+
+  it('is not repeated from the history when it was typed with readings in brackets', async () => {
+    await addToBreakdownHistory('窓[まど]を開[あ]けてもいいですか。');
+    const found = await familiarExamples(permission, { origin: { kind: 'text', text: '窓を開けてもいいですか。' } });
+    expect(found.mine).toEqual([]);
   });
 
   it('can be a typed sentence', async () => {

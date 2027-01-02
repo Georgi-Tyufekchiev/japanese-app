@@ -93,17 +93,23 @@ function answerable(example: Example): Example | null {
   };
 }
 
-const sameEnglish = (a: Example, b: Example) => a.english?.trim().toLowerCase() === b.english?.trim().toLowerCase();
+/** The words alone: case, punctuation and the kind of apostrophe make no other answer. */
+const answerWords = (example: Example) =>
+  (example.english ?? '').normalize('NFKC').toLowerCase().replace(/['’‘]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Whether two examples ask the same thing: one sentence, or two wordings with one English. */
+const sameAsk = (a: Example, b: Example) => a.key === b.key || answerWords(a) === answerWords(b);
 
 /**
  * The sentences of a round, at most three: ones not already on the page first, the learner's before the corpus's; the
- * pattern's own example only to fill a gap, and the line the learner came from last.
+ * pattern's own example only to fill a gap, and the line the learner came from last. No two ask the same thing, nor
+ * what was `done` in the round before.
  */
-export function chooseItems(pattern: GrammarPattern, found: Familiar, own: Example | null, done: ReadonlySet<string> = new Set()): Item[] {
+export function chooseItems(pattern: GrammarPattern, found: Familiar, own: Example | null, done: readonly Example[] = []): Item[] {
   const usable = (example: Example | null): Example[] => {
-    if (!example || done.has(example.key) || example.uncertain || example.breakdown.text.length > LONGEST || !canAsk(pattern.id, example.breakdown.pieces, example.highlight)) return [];
+    if (!example || example.uncertain || example.breakdown.text.length > LONGEST || !canAsk(pattern.id, example.breakdown.pieces, example.highlight)) return [];
     const ready = answerable(example);
-    return ready ? [ready] : [];
+    return ready && !done.some((e) => sameAsk(e, ready)) ? [ready] : [];
   };
   const unshown = found.more.flatMap(usable);
   const others: Item[] = [
@@ -114,15 +120,15 @@ export function chooseItems(pattern: GrammarPattern, found: Familiar, own: Examp
   ]
     .filter((e) => e.key !== found.origin?.key)
     .map((example) => ({ example }));
-  // Two wordings with one English would ask the same thing twice.
-  const unique = others
-    .filter(({ example }, i) => others.findIndex((o) => o.example.key === example.key || sameEnglish(o.example, example)) === i)
-    .slice(0, ROUND_ITEMS);
-  const taken = new Set(unique.map((item) => item.example.key));
-  if (unique.length < ROUND_ITEMS && own && !done.has(own.key) && !taken.has(own.key) && own.key !== found.origin?.key && canAsk(pattern.id, own.breakdown.pieces, own.highlight)) {
+  const unique = others.filter(({ example }, i) => others.findIndex((o) => sameAsk(o.example, example)) === i).slice(0, ROUND_ITEMS);
+  const asked = (example: Example) => [...done, ...unique.map((item) => item.example)].some((e) => sameAsk(e, example));
+  const from = usable(found.origin).filter((example) => !asked(example));
+  // The learner's own line before one the AI wrote, when both would ask the same.
+  const ownRepeats = (example: Example) => asked(example) || example.key === found.origin?.key || from.some((e) => sameAsk(e, example));
+  if (unique.length < ROUND_ITEMS && own && !ownRepeats(own) && canAsk(pattern.id, own.breakdown.pieces, own.highlight)) {
     unique.push({ example: own, own: true });
   }
-  if (unique.length < ROUND_ITEMS) unique.push(...usable(found.origin).map((example) => ({ example, origin: true })));
+  if (unique.length < ROUND_ITEMS) unique.push(...from.map((example) => ({ example, origin: true })));
   return unique;
 }
 
