@@ -13,6 +13,19 @@ import type { Example, Occurrence } from './familiar';
 /** A bracket-syntax example read aloud by its readings (私[わたし]は → わたしは), so the voice can't misread it. */
 export const readingText = (ruby: string) => parseRubyText(ruby).map((part) => part.reading ?? part.text).join('');
 
+/** A lesson's own worked sentence, with its sound and its English. */
+export function WorkedExample({ ja, en }: { ja: string; en: string }) {
+  return (
+    <div className="grammar-example">
+      <p className="grammar-example-ja" lang="ja">
+        <RubyText text={ja} />
+        <SpeakButton text={readingText(ja)} />
+      </p>
+      <p className="muted">{en}</p>
+    </div>
+  );
+}
+
 /** A row's sentence: a corpus one has no more than `PatternExample`; a saved one also has its moments. */
 export type RowExample = PatternExample & Partial<Pick<Example, 'source' | 'keys' | 'url' | 'occurrences'>>;
 

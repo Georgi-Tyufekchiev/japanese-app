@@ -7,9 +7,8 @@ import { stripRuby } from '@/utils/ruby';
 import { findProbe, type TextProbe } from '@/utils/referenceProbe';
 
 import { RubyText } from '../../ui/RubyText';
-import { SpeakButton } from '../../ui/SpeakButton';
 import { navigate } from '../nav';
-import { ExampleList, readingText, type RowExample } from './ExampleList';
+import { ExampleList, type RowExample, WorkedExample } from './ExampleList';
 import { rankExamples, savedMatches, wantedPattern, type Wanted } from './familiar';
 import './referenceLesson.css';
 
@@ -143,16 +142,10 @@ export function ReferencePane({
       <p className="grammar-meaning">
         <RubyText text={meaning} />
       </p>
+      <WorkedExample ja={example.ja} en={example.en} />
       <p className="muted">
         <RubyText text={note} />
       </p>
-      <div className="grammar-example">
-        <p className="grammar-example-ja" lang="ja">
-          <RubyText text={example.ja} />
-          <SpeakButton text={readingText(example.ja)} />
-        </p>
-        <p className="muted">{example.en}</p>
-      </div>
       {pattern && (
         <p>
           <button className="link" onClick={() => navigate({ section: 'grammar', patternId: pattern.id })}>

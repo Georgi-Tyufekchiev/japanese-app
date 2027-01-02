@@ -1,8 +1,9 @@
 /* The sizes are relative to where the card sits (a floor of Study's scale, then a share of the text around it), so in
    the word popup and a line's card, which are sized by the overlay's scale, the grammar follows them. */
 /* The line's grammar (GrammarCard.tsx): the quiet row under a word's card or in a line's card, and the refresher it
-   opens. In the transcript and lyrics the panel's colours apply; in the word popup over the video, its dark ones. */
-.grammar-row {
+   opens. In the transcript and lyrics the panel's colours apply; in the word popup over the video, its dark ones.
+   `p`: Study's pattern list has buttons of the same class, which these rules must not reach. */
+p.grammar-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;

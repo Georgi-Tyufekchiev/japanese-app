@@ -6,12 +6,11 @@ import { stripRuby } from '@/utils/ruby';
 
 import { readGrammarTally, rankGrammar, type GrammarRank, type GrammarTally } from '../../overlay/grammarTally';
 import { RubyText } from '../../ui/RubyText';
-import { SpeakButton } from '../../ui/SpeakButton';
 import { useNavTarget } from '../nav';
 import { goBackTo, keepPlace, placeOf, trail, type Origin, type Places } from '../trail';
 import { Connectors } from './Connectors';
 import { Endings } from './Endings';
-import { readingText } from './ExampleList';
+import { WorkedExample } from './ExampleList';
 import { Giving } from './Giving';
 import { GrammarDiagram } from './GrammarDiagram';
 import { Kosoado } from './Kosoado';
@@ -20,8 +19,10 @@ import { Particles } from './Particles';
 import { originId, PatternExamples } from './PatternExamples';
 import { keptRound, PatternPractice } from './PatternPractice';
 import { Questions } from './Questions';
+import { revealScroll } from './tabs';
 import { VerbForms } from './VerbForms';
 import { PageHeader } from '../../ui/PageHeader';
+import { FilteredEmpty } from '../../ui/States';
 
 export type GrammarTab = 'patterns' | 'particles' | 'questions' | 'connectors' | 'giving' | 'endings' | 'verbs' | 'kosoado' | 'numbers';
 
@@ -68,6 +69,14 @@ export function GrammarView() {
     setFilters((f) => showing(f, getPattern(target.patternId)));
   });
 
+  // The row of pages scrolls when it doesn't fit: the open one is always in it.
+  const tabs = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = tabs.current;
+    const active = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (row && active) row.scrollLeft = revealScroll(active.offsetLeft, active.offsetWidth, row.scrollLeft, row.clientWidth);
+  }, [tab]);
+
   return (
     <div className="view grammar">
       <PageHeader
@@ -80,7 +89,7 @@ export function GrammarView() {
           )
         }
       >
-        <div className="segmented" role="tablist" aria-label="Grammar pages">
+        <div className="tabs grammar-tabs" role="tablist" aria-label="Grammar pages" ref={tabs}>
           {TABS.map((t) => (
             <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : undefined} onClick={() => setTab(t.id)}>
               {t.label}
@@ -185,6 +194,9 @@ function Patterns({
   const pattern = getPattern(selected) ?? GRAMMAR_PATTERNS[0];
   // Nothing met or opened yet: the list says so on its own, with no pattern beside it and no count.
   const nothingYet = order === 'videos' && ranks !== null && ranks.size === 0;
+  const noMatch = (
+    <FilteredEmpty onClear={() => filter({ query: '', levels: [...PATTERN_LEVELS] })}>No pattern matches.</FilteredEmpty>
+  );
 
   // When the order, the levels or the search leave the chosen pattern out of the list, the first one in it is chosen.
   const selectedNow = useRef(selected);
@@ -283,7 +295,7 @@ function Patterns({
               row.
             </p>
           )}
-          {order === 'videos' && ranks && ranks.size > 0 && ranked.length === 0 && <p className="muted grammar-empty">No pattern matches.</p>}
+          {order === 'videos' && ranks && ranks.size > 0 && ranked.length === 0 && noMatch}
           {groups.map(([group, patterns]) => (
             <div key={group}>
               <p className="section-title grammar-group">{group}</p>
@@ -304,7 +316,7 @@ function Patterns({
               ))}
             </div>
           ))}
-          {order === 'topic' && groups.length === 0 && <p className="muted">No pattern matches.</p>}
+          {order === 'topic' && groups.length === 0 && noMatch}
         </div>
       </aside>
       )}
@@ -350,52 +362,44 @@ function PatternPane({
       <p className="grammar-meaning">
         <RubyText text={pattern.meaning} />
       </p>
-      <div className="grammar-facts">
-        <div>
-          <p className="section-title">How it's built</p>
-          <p className="grammar-formation" lang="ja">
-            <RubyText text={pattern.formation} />
-          </p>
-        </div>
-        <div>
-          <p className="section-title">Keep in mind</p>
-          <ul className="grammar-points">
-            {pattern.points.map((point) => (
-              <li key={point}>
-                <RubyText text={point} />
-              </li>
-            ))}
-          </ul>
-          {pattern.notes.length > 0 && (
-            <>
-              <p className="section-title">Good to know</p>
-              <ul className="grammar-points">
-                {pattern.notes.map((note) => (
-                  <li key={note}>
-                    <RubyText text={note} />
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <p className="muted">
-            <RubyText text={pattern.note} />
-          </p>
-        </div>
-      </div>
+      <WorkedExample ja={pattern.example.ja} en={pattern.example.en} />
+      <section className="grammar-built">
+        <p className="section-title">How it's built</p>
+        <p className="grammar-formation" lang="ja">
+          <RubyText text={pattern.formation} />
+        </p>
+      </section>
       {diagram && (
         <section className="grammar-diagram">
           <p className="section-title">{diagram.title}</p>
           <GrammarDiagram diagram={diagram} highlight={pattern.id} />
         </section>
       )}
-      <div className="grammar-example">
-        <p className="grammar-example-ja" lang="ja">
-          <RubyText text={pattern.example.ja} />
-          <SpeakButton text={readingText(pattern.example.ja)} />
+      <section className="grammar-built">
+        <p className="section-title">Keep in mind</p>
+        <ul className="grammar-points">
+          {pattern.points.map((point) => (
+            <li key={point}>
+              <RubyText text={point} />
+            </li>
+          ))}
+        </ul>
+        <p className="muted">
+          <RubyText text={pattern.note} />
         </p>
-        <p className="muted">{pattern.example.en}</p>
-      </div>
+        {pattern.notes.length > 0 && (
+          <details className="grammar-more">
+            <summary className="section-title">Good to know</summary>
+            <ul className="grammar-points">
+              {pattern.notes.map((note) => (
+                <li key={note}>
+                  <RubyText text={note} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
       </>
       )}
       <PatternPractice pattern={pattern} origin={origin} onOpenChange={onPractising} />
