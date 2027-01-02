@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { addToBreakdownHistory, breakDownText, getBreakdownHistory, type HistoryEntry, type SentenceBreakdown } from '@/services/db/breakdown';
-import { getSavedLine, saveLine } from '@/services/db/savedLines';
+import { getSavedLine } from '@/services/db/savedLines';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
-import { extractBracketReadings } from '@/utils/readingHints';
 import type { SavedLine } from '@/utils/savedLines';
 
 import { keptInContext } from '../ai/kept';
+import { sentenceText } from '../db/sentenceIndex';
 import { ClipButton } from '../ui/ClipButton';
 import { PageHeader } from '../ui/PageHeader';
 import { SpeakButton } from '../ui/SpeakButton';
 import { TRY_SENTENCES } from './breakdownExamples';
 import { useDataStore } from './dataStore';
+import { keepLine } from './keepLine';
 import { ALL_LINES } from './mined/sources';
 import { navigate, useNavTarget } from './nav';
 import { PieceDetail } from './PieceDetail';
@@ -27,7 +28,7 @@ const MAX_LINE = 500;
 const HISTORY_SHOWN = 10;
 
 /** A saved line's text as its breakdown gives it back: one line long, normalised, without bracket readings. */
-const asBrokenDown = (text: string) => extractBracketReadings(text.trim().slice(0, MAX_LINE).normalize('NFC')).text.trim();
+const asBrokenDown = (text: string) => sentenceText(text.trim().slice(0, MAX_LINE));
 
 /** The saved line a sentence came from, once read: never one read for another key or another sentence. */
 export function lineOfSentence(read: { key: string; line: SavedLine | null } | null, lineKey: string | undefined, sentence: string | undefined): SavedLine | null {
@@ -46,7 +47,7 @@ export function BreakdownView() {
     const { lineKey, source } = placeOf('breakdown');
     return lineKey ? { lineKey, source } : undefined;
   });
-  const [read, setRead] = useState<{ key: string; line: SavedLine | null } | null>(null);
+  const [read, setRead] = useState<{ key: string; line: SavedLine | null; failed?: true } | null>(null);
   const revision = useDataStore((s) => s.revision);
   const [breakdown, setBreakdown] = useState<SentenceBreakdown | null>(null);
   const [knowledge, setKnowledge] = useState<Map<number, WordKnowledge>>(new Map());
@@ -138,13 +139,13 @@ export function BreakdownView() {
       getSavedLine(lineKey).then(
         (line) => active && setRead({ key: lineKey, line }),
         // A later read that fails leaves the line as it was read.
-        () => active && setRead((before) => (before?.key === lineKey ? before : { key: lineKey, line: null })),
+        () => active && setRead((before) => (before?.key === lineKey ? before : { key: lineKey, line: null, failed: true })),
       );
     }
     return () => {
       active = false;
     };
-  }, [from, revision]);
+  }, [from, revision, savedVersion]);
 
   const texts = useMemo(() => {
     if (!breakdown) return [];
@@ -164,24 +165,17 @@ export function BreakdownView() {
   const own = lineOfSentence(read, from?.lineKey, breakdown?.text);
   // Until that line is read, no other occurrence's English or link stands in for it.
   const reading = from !== undefined && read?.key !== from.lineKey;
+  // What is saved could not be read: the page doesn't know whether this line is, so it offers nothing but to look again.
+  const unchecked = records.failed || (from !== undefined && !reading && read?.failed === true);
   const whole: KnownEnglish | undefined = reading ? undefined : own?.translation ? own : breakdown ? records.english.get(breakdown.text.trim()) : undefined;
   const origin: Origin | undefined = breakdown ? { kind: 'text', text: breakdown.text, lineKey: own?.key } : undefined;
   const save = async (line: string) => {
     // Prefer source English. A single card has no context; when this breakdown contains several sentences, each AI card
     // is for an individual sentence, so none of those answers belongs to the full line being saved.
     const oneSentence = breakdown !== null && sentenceParts(breakdown.pieces).length === 1;
-    const english = whole ?? (oneSentence ? await keptInContext(line, null).then((k) => (k ? { translation: k.translation, translationBy: k.by } : null)) : null);
-    await saveLine({
-      text: line,
-      translation: english?.translation.slice(0, 500) ?? '',
-      translationBy: english?.translationBy ?? null,
-      card: null,
-      wordId: null,
-      sourceKind: 'text',
-      sourceRef: 'breakdown',
-      sourceTitle: 'Breakdown',
-      startMs: null,
-      endMs: null,
+    await keepLine(line, async () => {
+      const kept = oneSentence ? await keptInContext(line, null) : null;
+      return kept && { translation: kept.translation, translationBy: kept.by };
     });
     setSavedVersion((v) => v + 1);
   };
@@ -274,7 +268,7 @@ export function BreakdownView() {
               origin={origin}
               english={whole ? <English english={whole} compare={{ text: breakdown.text, context: null }} /> : undefined}
               known={records.english}
-              translate={records.ready && !reading}
+              translate={records.ready && !reading && !unchecked}
               inContext
               afterEnglish={
                 <div className="breakdown-meta muted">
@@ -286,8 +280,17 @@ export function BreakdownView() {
                     <span className="key-new">new</span> <span className="key-learning">learning</span> <span className="key-known">known</span>
                   </span>
                   {own && <ClipButton lineKey={own.key} withSpeed />}
+                  {unchecked && (
+                    <span>
+                      Couldn&apos;t check your saved lines.{' '}
+                      <button className="link" onClick={() => setSavedVersion((v) => v + 1)}>
+                        Try again
+                      </button>
+                    </span>
+                  )}
                   {records.ready &&
                     !reading &&
+                    !unchecked &&
                     (own ? (
                       <button className="link" onClick={() => goBackTo({ kind: 'line', lineKey: own.key, source: from?.source ?? ALL_LINES })}>
                         ✓ In Mined lines

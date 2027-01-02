@@ -8,7 +8,7 @@ import { savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLine
 
 import { ClipButton } from '../../ui/ClipButton';
 import { SpeakButton } from '../../ui/SpeakButton';
-import { PatternPractice } from '../grammar/PatternPractice';
+import { LinePractice } from '../grammar/PatternPractice';
 import { navigate } from '../nav';
 import { PieceDetail } from '../PieceDetail';
 import { useSentenceRecords } from '../sentenceEnglish';
@@ -66,7 +66,7 @@ export function SavedLineStudy({
   const [rows, setRows] = useState(() => ({ line: line.key, open: new Set(practising ? [practising] : []), focus: null as string | null }));
   const here = rows.line === line.key ? rows : { line: line.key, open: new Set<string>(), focus: null };
   const practice = (pattern: GrammarPattern) => (
-    <PatternPractice
+    <LinePractice
       pattern={pattern}
       origin={origin}
       takeFocus={here.focus === pattern.id}
@@ -140,7 +140,7 @@ export function SavedLineStudy({
           chosenPiece={chosenIndex}
           onChoose={(index) => setChosen(chosenIndex === index ? null : { key: line.key, index })}
           known={records.english}
-          translate={records.ready}
+          translate={records.ready || records.failed}
           detail={
             piece &&
             piece.kind !== 'punctuation' && (

@@ -213,6 +213,8 @@ describeIfBuilt('example sentences for the learner', () => {
     // A line the AI on the PC translated keeps saying so.
     const lines = await savedLines.getSavedLines();
     for (const [i, saved] of lines.entries()) {
+      // Saved anew: the AI's English never replaces a person's on a line that is there.
+      await savedLines.deleteSavedLine(saved.key);
       await savedLines.saveLine({ ...line, text: saved.text, wordId: saved.wordId, sourceRef: saved.sourceRef, translation: 'By the AI.', translationBy: 'ai:test' }, new Date(Date.UTC(2026, 9, 3, 0, i)));
     }
     const [marked] = await require('../drills').getClozeDrill({ count: 1, source: { kind: 'started' } });

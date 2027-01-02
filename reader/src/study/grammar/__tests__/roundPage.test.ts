@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('wxt/browser', () => ({ browser: { storage: { onChanged: { addListener: () => {}, removeListener: () => {} } } } }));
 vi.mock('@/services/db/connection', () => ({ getDatabase: () => ({}) }));
 
+const loads = vi.hoisted(() => vi.fn(() => ({ found: null, retry: () => {}, more: () => {} })));
+vi.mock('../useFamiliar', () => ({ useFamiliar: loads }));
+
 import { getPattern } from '@/utils/grammarPatterns';
 import type { SavedLine } from '@/utils/savedLines';
 import type { Piece } from '@/utils/sentence';
@@ -15,9 +18,8 @@ import { MinedLine } from '../../MinedView';
 import { SentenceStudy, type RowExtra } from '../../SentenceStudy';
 import { trail, type Origin } from '../../trail';
 import { SavedLineStudy } from '../../words/SavedLineStudy';
-import type { Example } from '../familiar';
+import { originId, type Example } from '../familiar';
 import { arrowStep, GrammarView } from '../GrammarView';
-import { originId } from '../PatternExamples';
 import { startRound } from '../round';
 
 const pattern = getPattern('te-mo-ii')!;
@@ -72,6 +74,17 @@ describe('the Grammar page during a round', () => {
     trail.keepPlace('grammar', { tab: 'patterns', pattern: pattern.id, from: undefined, practice: undefined });
     const text = read(page());
     for (const answer of answers) expect(text).toContain(answer);
+  });
+
+  it('reads the pattern’s examples once for the list and the practice, with or without a round', () => {
+    trail.keepPlace('grammar', { tab: 'patterns', pattern: pattern.id, from: line, practice: undefined });
+    for (const start of [() => {}, () => round(line)]) {
+      start();
+      loads.mockClear();
+      page();
+      expect(loads).toHaveBeenCalledTimes(1);
+      expect(loads).toHaveBeenCalledWith(pattern, line);
+    }
   });
 
   it('draws the round, the tabs and the way back, and nothing that answers it', () => {

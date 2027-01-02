@@ -99,13 +99,19 @@ export async function otherEnglish(text: string, context: LineContext | null, sh
   }
 }
 
-type Loaded = { key: string; records: SentenceRecords };
+type Loaded = { key: string; records: SentenceRecords; failed?: true };
 
-/** A read that failed leaves what was already read of the same texts. */
-export const afterFailure = (before: Loaded | null, key: string): Loaded => (before?.key === key ? before : { key, records: NONE });
+/** A read that failed leaves what was already read of the same texts; with nothing read, it is no answer. */
+export const afterFailure = (before: Loaded | null, key: string): Loaded => (before?.key === key ? before : { key, records: NONE, failed: true });
+
+/** `ready`: read, so what is not in the records is not held. `failed`: nobody knows; never to be taken for that. */
+export function recordsState(loaded: Loaded | null, key: string): SentenceRecords & { ready: boolean; failed: boolean } {
+  const held = loaded?.key === key ? loaded : null;
+  return { ...(held?.records ?? NONE), ready: held !== null && !held.failed, failed: held?.failed === true };
+}
 
 /** `sentenceRecords` of what is on screen; bump `version` to read again. Keyed as the texts were given, trimmed. */
-export function useSentenceRecords(texts: readonly string[], version = 0): SentenceRecords & { ready: boolean } {
+export function useSentenceRecords(texts: readonly string[], version = 0): SentenceRecords & { ready: boolean; failed: boolean } {
   const key = JSON.stringify(texts);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   useEffect(() => {
@@ -118,6 +124,5 @@ export function useSentenceRecords(texts: readonly string[], version = 0): Sente
       active = false;
     };
   }, [key, version]);
-  const ready = loaded?.key === key;
-  return { ...(ready ? loaded.records : NONE), ready };
+  return recordsState(loaded, key);
 }

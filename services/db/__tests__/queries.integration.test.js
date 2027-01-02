@@ -385,12 +385,25 @@ describeIfBuilt('queries against the built dictionary', () => {
     expect(again).toMatchObject({ key: first.key, createdAt: first.createdAt, translation: "I'm a student." });
     expect(await savedLines.getSavedLines({ wordId: student.id })).toHaveLength(1);
     // The AI's English is marked; saving the line again with the video's own English clears the mark.
-    const marked = await savedLines.saveLine({ ...line, translation: 'I am a student (AI).', translationBy: 'ai:gemma4:26b' }, new Date(Date.UTC(2026, 9, 3)));
+    await savedLines.deleteSavedLine(first.key);
+    const marked = await savedLines.saveLine({ ...line, translation: 'I am a student (AI).', translationBy: 'ai:gemma4:26b' }, new Date(Date.UTC(2026, 9, 1)));
     expect(marked.translationBy).toBe('ai:gemma4:26b');
+    // Another AI answer replaces an AI one.
+    expect(await savedLines.saveLine({ ...line, translation: 'A student (AI).', translationBy: 'ai:other' }, new Date(Date.UTC(2026, 9, 3)))).toMatchObject({
+      translation: 'A student (AI).',
+      translationBy: 'ai:other',
+    });
     expect(await savedLines.saveLine({ ...line, translation: "I'm a student." }, new Date(Date.UTC(2026, 9, 4)))).toMatchObject({ translationBy: null });
+    // Never the other way: a person's English is not the AI's to replace.
+    expect(await savedLines.saveLine({ ...line, translation: 'I am a student (AI).', translationBy: 'ai:gemma4:26b' }, new Date(Date.UTC(2026, 9, 4, 1)))).toMatchObject({
+      translation: "I'm a student.",
+      translationBy: null,
+    });
     expect(first.created).toBe(true);
     expect(again.created).toBe(false);
     // Saved again with no English (a video with no English track): the English and who wrote it stay.
+    await savedLines.deleteSavedLine(first.key);
+    await savedLines.saveLine({ ...line, translation: '' }, new Date(Date.UTC(2026, 9, 1)));
     await savedLines.saveLine({ ...line, translation: 'I am a student (AI).', translationBy: 'ai:gemma4:26b' }, new Date(Date.UTC(2026, 9, 5)));
     expect(await savedLines.saveLine({ ...line, translation: '  ', translationBy: null }, new Date(Date.UTC(2026, 9, 6)))).toMatchObject({
       translation: 'I am a student (AI).',

@@ -512,11 +512,12 @@ meaning, the link to its page, formation and points folded); Notes. Then "✦ Wh
 between words.
 
 **A pattern's sentences** (`grammar/familiar.ts`): the line or sentence you came from, then your own (saved, or broken
-down), then another from the dictionary; the rest behind More examples.
+down), then another from the dictionary; the rest behind More examples. Read once for the page (`useFamiliar`), practice
+included. A line saved with readings in brackets (運命[さだめ]) is the same sentence as its plain text (`sentenceText`).
 
 **Practice** (`grammar/PatternPractice.tsx`, a checked set of patterns): one to three sentences, on a Grammar pattern or
 under its opened row in a mined line. The answer is off the page until Reveal; then Got it 3, Again 1 or Skip (a miss
-once more at the end), Space reveals and Esc closes. Nothing is written: no review, streak or log. `CLAUDE.md` keeps
+once more at the end; no two with the same English), Space reveals and Esc closes. Nothing is written: no review, streak or log. `CLAUDE.md` keeps
 drilling to a lesson page or Today's guided session; this is the learner's newer wish for the reader
 (`docs/pc-next/learning-and-polish.md`, L3).
 
@@ -671,7 +672,9 @@ CREATE INDEX idx_mined_sentences_word ON mined_sentences (word_id);
 
 - **`translation_by`** (migration 18 -> 19, backup **v13**, KanjiApp 2.10.0): null = the video's own English (or the
   learner's), `ai:<model>` = written by the local AI on the PC (breakdown.md 5). The phone shows the AI's with an amber ✦ and
-  never as a human translation; saving the line again with another English replaces the mark with it.
+  never as a human translation; saving the line again with another English replaces the mark with it,
+  but the AI's never replaces a person's (`saveLineIn`). Breakdown reads what is saved again before its Save line writes, and offers
+  Try again in its place when that can't be read.
 - Backup **v11** adds `minedSentences`. v1–v10 still import. The merge takes the newer by `updated_at`, and
   deletions are tombstones keyed by `key` (`recordDeletion`). `backupRoundTrip.integration.test.js` and
   `sync.integration.test.js` get rows of it.

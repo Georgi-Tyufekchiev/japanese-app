@@ -11,15 +11,17 @@ import { goBackTo, keepPlace, placeOf, trail, type Origin, type Places } from '.
 import { Connectors } from './Connectors';
 import { Endings } from './Endings';
 import { WorkedExample } from './ExampleList';
+import { originId } from './familiar';
 import { Giving } from './Giving';
 import { GrammarDiagram } from './GrammarDiagram';
 import { Kosoado } from './Kosoado';
 import { NumbersTables } from './NumbersTables';
 import { Particles } from './Particles';
-import { originId, PatternExamples } from './PatternExamples';
+import { PatternExamples } from './PatternExamples';
 import { keptRound, PatternPractice } from './PatternPractice';
 import { Questions } from './Questions';
 import { revealScroll } from './tabs';
+import { useFamiliar } from './useFamiliar';
 import { VerbForms } from './VerbForms';
 import { PageHeader } from '../../ui/PageHeader';
 import { FilteredEmpty } from '../../ui/States';
@@ -345,6 +347,7 @@ function PatternPane({
   onPractising: (open: boolean) => void;
 }) {
   const diagram = diagramFor(pattern.id);
+  const familiar = useFamiliar(pattern, origin);
   return (
     <article className="card grammar-pane">
       {!practising && (
@@ -402,8 +405,8 @@ function PatternPane({
       </section>
       </>
       )}
-      <PatternPractice pattern={pattern} origin={origin} onOpenChange={onPractising} />
-      {!practising && <PatternExamples pattern={pattern} origin={origin} />}
+      <PatternPractice pattern={pattern} origin={origin} found={familiar.found} onOpenChange={onPractising} />
+      {!practising && <PatternExamples familiar={familiar} origin={origin} />}
     </article>
   );
 }

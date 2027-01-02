@@ -6,13 +6,15 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 vi.mock('wxt/browser', () => ({ browser: { storage: { onChanged: { addListener: () => {}, removeListener: () => {} }, local: { get: async () => ({}) } } } }));
 
 import { getDatabase, setDatabase } from '@/services/db/connection';
+import { getSavedLines } from '@/services/db/savedLines';
 
 import { contextHash } from '../../ai/context';
 import { AI_SETTINGS_KEY, DEFAULT_AI_SETTINGS, translationKey } from '../../ai/translate';
 import { forLine } from '../../ai/useAiTranslation';
 import { engineDatabase } from '../../db/engine';
 import { openTestConnection } from '../../db/__tests__/wasmSupport';
-import { afterFailure, DICTIONARY_EXAMPLE, otherEnglish, sentenceRecords } from '../sentenceEnglish';
+import { keepLine } from '../keepLine';
+import { afterFailure, DICTIONARY_EXAMPLE, otherEnglish, recordsState, sentenceRecords } from '../sentenceEnglish';
 import { Comparison, English } from '../SentenceStudy';
 
 const TEXT = '窓を開けます。';
@@ -96,6 +98,44 @@ describe('late and failed answers', () => {
   it('keeps the last English read when reading again fails', () => {
     const read = { key: 'A', records: { english: new Map([['a', { translation: 'x', translationBy: null }]]), saved: new Map() } };
     expect(afterFailure(read, 'A')).toBe(read);
+    expect(recordsState(afterFailure(read, 'A'), 'A')).toMatchObject({ ready: true, failed: false });
     expect(afterFailure(read, 'B').records.english.size).toBe(0);
+  });
+
+  it('does not take a failed read for a line that is not saved', () => {
+    const failed = afterFailure(null, 'A');
+    expect(recordsState(failed, 'A')).toMatchObject({ ready: false, failed: true });
+    expect(recordsState(afterFailure(failed, 'A'), 'A')).toMatchObject({ ready: false, failed: true });
+    expect(recordsState(failed, 'B')).toMatchObject({ ready: false, failed: false });
+  });
+});
+
+describe('saving the sentence on Breakdown', () => {
+  const ai = vi.fn(async () => ({ translation: 'By the AI', translationBy: 'ai:x' }));
+  const english = async () => (await getSavedLines()).map((l) => [l.translation, l.translationBy]);
+  beforeEach(() => ai.mockClear());
+
+  it('keeps the AI’s English only when nothing better is held', async () => {
+    await keepLine(TEXT, ai);
+    expect(await english()).toEqual([['By the AI', 'ai:x']]);
+  });
+
+  it('changes nothing when the page did not know the line is saved', async () => {
+    await save('text:breakdown::line:1', TEXT, 'By a person', null, 'Breakdown');
+    await keepLine(TEXT, ai);
+    expect(await english()).toEqual([['By a person', null]]);
+    expect(ai).not.toHaveBeenCalled();
+  });
+
+  it('takes the dictionary’s English before the AI’s', async () => {
+    await keepLine(corpus.japanese, ai);
+    expect(await english()).toEqual([[corpus.english, null]]);
+  });
+
+  it('writes nothing when what is saved cannot be read', async () => {
+    const reads = vi.spyOn(getDatabase(), 'getAllAsync').mockRejectedValue(new Error('busy'));
+    await expect(keepLine(TEXT, ai)).rejects.toThrow('busy');
+    reads.mockRestore();
+    expect(await english()).toEqual([]);
   });
 });
