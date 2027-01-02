@@ -1,3 +1,4 @@
+import { indexSavedText } from './sentenceIndex';
 import { checkDictionarySchemaAsync, migrateUserDatabaseAsync } from '@/services/db/prepare';
 import type { Database as WasmDb, Sqlite3Static } from '@sqlite.org/sqlite-wasm';
 
@@ -20,6 +21,7 @@ export async function prepareConnection(
   // opfs-sahpool has no shared memory, so no WAL: the default rollback journal, as SQLite's docs advise.
   await db.execAsync('PRAGMA foreign_keys = ON;');
   await migrateUserDatabaseAsync(db);
+  indexSavedText(user);
   attachBytes(sqlite3, user, 'dict', dictionary);
   // The morphological dictionary (services/db/morph.ts) is optional: without it the breakdown is the plain one.
   if (morphology) attachBytes(sqlite3, user, 'morph', morphology);

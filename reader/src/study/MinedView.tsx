@@ -11,7 +11,7 @@ import { useDataStore } from './dataStore';
 import './mined.css';
 import { ALL_LINES, countOf, groupLines, linesOf, sourceTitle, type MinedIndex } from './mined/sources';
 import { neighbourKey } from './mined/neighbour';
-import { navigate } from './nav';
+import { navigate, useNavTarget } from './nav';
 import { sessionMemory, useKeptScroll } from './sessionMemory';
 import { SavedLineStudy } from './words/SavedLineStudy';
 import { confirmSavedLineDeletion } from './confirmSavedLineDeletion';
@@ -34,6 +34,12 @@ export function MinedView() {
     sessionMemory.mined.line = lineKey;
   }, [sourceChoice, lineKey]);
   useKeptScroll('mined', saved !== null);
+  const [requested, setRequested] = useState<string | null>(null);
+  useNavTarget('mined', (target) => {
+    setSourceChoice(ALL_LINES);
+    setLineKey(target.lineKey);
+    setRequested(target.lineKey);
+  });
   // The row to focus once a deleted line's neighbour is on screen.
   const focusChosen = useRef(false);
   const list = useRef<HTMLUListElement>(null);
@@ -64,7 +70,19 @@ export function MinedView() {
   const index = useMemo(() => groupLines(saved?.lines ?? []), [saved]);
   const shown = linesOf(index, sourceChoice);
   // The newest line of what is shown when none is chosen (or the chosen one was deleted or is in another source).
-  const chosen = shown.lines.find((l) => l.key === lineKey) ?? shown.lines[0] ?? null;
+  const match = shown.lines.find((l) => l.key === lineKey);
+  const chosen = match ?? (requested ? null : shown.lines[0] ?? null);
+  useEffect(() => {
+    if (!requested || !match) return;
+    const row = list.current?.querySelector<HTMLElement>('.mined-line.chosen .mined-line-main');
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
+    setRequested(null);
+  }, [requested, match]);
+  const chooseSource = (id: string) => {
+    setRequested(null);
+    setSourceChoice(id);
+  };
   const openWord = (wordId: number) => navigate({ section: 'words', wordId });
   const empty = saved !== null && saved.lines.length === 0;
   // Deleting the chosen line chooses the one beside it; another line's delete leaves the choice alone.
@@ -89,6 +107,7 @@ export function MinedView() {
         {saved !== null && index.all.length > 0 && <p className="muted">{lead(index)}</p>}
       </header>
       {error && <p className="error">{error}</p>}
+      {saved && requested && !match && <p role="status">That saved line is no longer available.</p>}
       {saved === null ? (
         !error && <p className="muted">Loading lines…</p>
       ) : empty ? (
@@ -102,7 +121,7 @@ export function MinedView() {
             <button
               className="mined-source"
               aria-current={shown.choice === ALL_LINES || undefined}
-              onClick={() => setSourceChoice(ALL_LINES)}
+              onClick={() => chooseSource(ALL_LINES)}
             >
               <span className="mined-source-title">All lines</span>
               <span className="mined-count">{index.all.length}</span>
@@ -116,7 +135,7 @@ export function MinedView() {
                     className="mined-source"
                     aria-current={shown.choice === source.id || undefined}
                     title={source.title}
-                    onClick={() => setSourceChoice(source.id)}
+                    onClick={() => chooseSource(source.id)}
                   >
                     <span className="mined-source-title">{source.title}</span>
                     <span className="mined-count">{source.lines.length}</span>
@@ -150,7 +169,10 @@ export function MinedView() {
                   word={line.wordId === null ? null : (saved.words.get(line.wordId) ?? null)}
                   showSource={shown.source === null}
                   selected={line.key === chosen?.key}
-                  onSelect={() => setLineKey(line.key)}
+                  onSelect={() => {
+                    setRequested(null);
+                    setLineKey(line.key);
+                  }}
                   onOpenWord={openWord}
                   onDelete={() => remove(line.key)}
                 />

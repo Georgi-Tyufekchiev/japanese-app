@@ -118,6 +118,7 @@ export function BreakdownView() {
     setKnowledge((k) => new Map(k).set(wordId, next));
   };
 
+  const savedKey = breakdown && records.saved.get(breakdown.text.trim());
   const whole: KnownEnglish | undefined = breakdown ? records.english.get(breakdown.text.trim()) : undefined;
   const save = async (line: string) => {
     // Prefer source English. A single card has no context; when this breakdown contains several sentences, each AI card
@@ -237,8 +238,8 @@ export function BreakdownView() {
                     <span className="key-new">new</span> <span className="key-learning">learning</span> <span className="key-known">known</span>
                   </span>
                   {records.ready &&
-                    (records.saved.has(breakdown.text.trim()) ? (
-                      <button className="link" onClick={() => navigate({ section: 'mined' })}>
+                    (savedKey ? (
+                      <button className="link" onClick={() => navigate({ section: 'mined', lineKey: savedKey })}>
                         ✓ In Mined lines
                       </button>
                     ) : (

@@ -1244,7 +1244,18 @@ try {
   await ev(`document.querySelectorAll('.mined-line-main')[1].click()`);
   await sleep(400);
   check('clicking a line studies it in the pane', (await waitFor('Grammar in this line', 15000)) && (await ev(`document.querySelector('.mined-line.chosen .mined-line-ja')?.textContent === '雨が降ったら、家にいます' && document.querySelector('.saved-line-study .interlinear')?.textContent.includes('雨')`)));
-  await ev(`document.querySelectorAll('.mined-sources .mined-source')[0].click()`);
+  await ev(`location.hash = '/breakdown'`);
+  await waitFor('Break down');
+  await ev(`(() => {
+    const input = document.querySelector('.breakdown-input');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, '窓を開けてもいいですか');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await ev(`document.querySelector('.breakdown-bar button').click()`);
+  await waitFor('In Mined lines', 15000);
+  await ev(`[...document.querySelectorAll('button')].find(b => b.textContent.includes('In Mined lines'))?.click()`);
+  check('Breakdown resets the source filter and focuses the exact saved line', (await waitFor('Newest first')) &&
+    (await ev(`document.activeElement?.querySelector('.mined-line-ja')?.textContent === '窓を開けてもいいですか' && document.activeElement.matches('.mined-line.chosen .mined-line-main')`)));
   await sleep(300);
   await ev(`location.hash = '/words'`);
   await sleep(500);

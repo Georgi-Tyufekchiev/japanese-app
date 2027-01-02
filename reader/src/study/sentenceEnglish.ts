@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
 import { getDatabase } from '@/services/db/connection';
-import { getSavedLines } from '@/services/db/savedLines';
+import { sentenceText } from '../db/sentenceIndex';
 import { notAiSql } from '@/utils/exampleRanking';
-import { isAiTranslation, type SavedLine } from '@/utils/savedLines';
+import { isAiTranslation } from '@/utils/savedLines';
 
 /** English already held for a sentence. `translationBy` as on a saved line: null is a person's. */
 export interface KnownEnglish {
@@ -20,34 +20,52 @@ export function pickEnglish(saved: readonly KnownEnglish[], corpus: string | nul
   return translated[0] ?? null;
 }
 
-const same = (text: string) => text.normalize('NFC').trim();
+interface Match extends KnownEnglish { key: string; normalized: string }
 
 export interface SentenceRecords {
   english: ReadonlyMap<string, KnownEnglish>;
-  /** The texts that are already saved lines. */
-  saved: ReadonlySet<string>;
+  /** Trimmed input to the line supplying its English, or the newest match. */
+  saved: ReadonlyMap<string, string>;
 }
 
-const NONE: SentenceRecords = { english: new Map(), saved: new Set() };
+const NONE: SentenceRecords = { english: new Map(), saved: new Map() };
 
 /** What is already held about these sentences: their saved lines and, for the dictionary's own examples, their English. */
 export async function sentenceRecords(texts: readonly string[]): Promise<SentenceRecords> {
-  const wanted = texts.map(same);
+  if (!texts.length) return NONE;
+  const wanted = JSON.stringify([...new Set(texts.map(sentenceText))]);
   const [lines, rows] = await Promise.all([
-    getSavedLines(),
+    getDatabase().getAllAsync<Match>(
+      `SELECT s.key, x.normalized, s.translation, s.translation_by AS translationBy
+       FROM reader_saved_text x JOIN mined_sentences s ON s.key = x.key
+       WHERE x.normalized IN (SELECT value FROM json_each(?))
+       ORDER BY s.created_at DESC, s.key`,
+      wanted,
+    ),
     getDatabase().getAllAsync<{ japanese: string; english: string }>(
       `SELECT japanese, english FROM sentences WHERE japanese IN (SELECT value FROM json_each(?)) AND ${notAiSql()}`,
-      JSON.stringify(wanted),
+      wanted,
     ),
   ]);
-  const byText = new Map<string, SavedLine[]>();
-  for (const line of lines) byText.set(same(line.text), [...(byText.get(same(line.text)) ?? []), line]);
-  const english = new Map<string, KnownEnglish>();
-  for (const text of wanted) {
-    const found = pickEnglish(byText.get(text) ?? [], rows.find((r) => r.japanese === text)?.english ?? null);
-    if (found) english.set(text, found);
+  const corpus = new Map<string, string>();
+  for (const row of rows) if (!corpus.has(row.japanese)) corpus.set(row.japanese, row.english);
+  const byText = new Map<string, Match[]>();
+  for (const line of lines) {
+    const group = byText.get(line.normalized);
+    if (group) group.push(line);
+    else byText.set(line.normalized, [line]);
   }
-  return { english, saved: new Set(wanted.filter((t) => byText.has(t))) };
+  const english = new Map<string, KnownEnglish>();
+  const saved = new Map<string, string>();
+  for (const input of texts) {
+    const text = sentenceText(input);
+    const matches = byText.get(text) ?? [];
+    const found = pickEnglish(matches, corpus.get(text) ?? null);
+    if (found) english.set(input.trim(), { translation: found.translation, translationBy: found.translationBy });
+    const target = matches.find((line) => line === found) ?? matches[0];
+    if (target) saved.set(input.trim(), target.key);
+  }
+  return { english, saved };
 }
 
 /** `sentenceRecords` of what is on screen; bump `version` to read again. Keyed as the texts were given, trimmed. */

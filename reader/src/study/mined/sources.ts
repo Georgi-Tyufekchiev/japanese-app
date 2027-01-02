@@ -68,7 +68,9 @@ export function groupLines(lines: readonly SavedLine[]): MinedIndex {
   const bySource = new Map<string, SavedLine[]>();
   for (const line of all) {
     const id = sourceId(line);
-    bySource.set(id, [...(bySource.get(id) ?? []), line]);
+    const group = bySource.get(id);
+    if (group) group.push(line);
+    else bySource.set(id, [line]);
   }
 
   const sources: MinedSource[] = [...bySource.entries()].map(([id, own]) => {
