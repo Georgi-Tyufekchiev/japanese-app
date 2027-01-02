@@ -1,5 +1,7 @@
 # Onigi Reader desktop redesign
 
+[Learning flow and desktop polish plan](learning-and-polish.md)
+
 **Ready for Claude to implement.** The current reader is 0.16.2. This is a new pass over the whole PC product. P0–P11 in [the previous brief](../pc-redesign.md) describe the starting point. The layouts and measurements below are proposed targets. The extension is unchanged.
 
 Open [reference.html](reference.html) from the checkout to see the nine screens. Use the sidebar or keys 1–9 in sidebar order. It runs offline with fictional study data. Only page navigation is live. The figures, vocabulary, Japanese, translations, progress, controls and smaller subsets of options illustrate layout. Do not copy any of them into the data or product. The footer and numeric shortcuts belong only to the sample.
