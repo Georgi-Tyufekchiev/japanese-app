@@ -152,7 +152,8 @@ export function BreakdownView() {
     return [...new Set([breakdown.text.trim(), ...parts])];
   }, [breakdown]);
   const records = useSentenceRecords(texts, savedVersion);
-  const chosen = breakdown?.pieces[selected];
+  const piece = breakdown?.pieces[selected];
+  const chosen = piece?.kind === 'punctuation' ? undefined : piece;
   const toggleKnown = async (wordId: number) => {
     const next = await setWordKnown(wordId, knowledge.get(wordId) !== 'known');
     setKnowledge((k) => new Map(k).set(wordId, next));
@@ -262,7 +263,7 @@ export function BreakdownView() {
           </section>
         )
       ) : (
-        <div className="breakdown-layout">
+        <div className="columns breakdown-layout">
           <div className="breakdown-reading">
             <SentenceStudy
               breakdown={breakdown}
@@ -306,8 +307,8 @@ export function BreakdownView() {
             <ReadsAs line={breakdown} />
           </div>
 
-          <aside className="word-pane piece-pane" aria-label="The chosen word">
-            {chosen && chosen.kind !== 'punctuation' ? (
+          {chosen && (
+            <aside className="word-pane piece-pane" aria-label="The chosen word">
               <PieceDetail
                 piece={chosen}
                 breakdown={breakdown}
@@ -315,10 +316,8 @@ export function BreakdownView() {
                 onToggleKnown={(id) => void toggleKnown(id)}
                 origin={origin}
               />
-            ) : (
-              <p className="muted">Choose a word.</p>
-            )}
-          </aside>
+            </aside>
+          )}
         </div>
       )}
     </div>

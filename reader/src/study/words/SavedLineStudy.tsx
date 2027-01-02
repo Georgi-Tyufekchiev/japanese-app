@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { breakDownText, type SentenceBreakdown } from '@/services/db/breakdown';
 import { getWordKnowledge, setWordKnown } from '@/services/db/wordStates';
-import type { WordKnowledge } from '@/types/kanji';
+import type { Word, WordKnowledge } from '@/types/kanji';
 import { getPattern, type GrammarPattern } from '@/utils/grammarPatterns';
 import { savedLineSource, savedLineUrl, type SavedLine } from '@/utils/savedLines';
 
@@ -24,12 +24,15 @@ import { keepPlace, placeOf, type Origin } from '../trail';
  */
 export function SavedLineStudy({
   line,
+  word = null,
   source,
   onOpenWord,
   practising = null,
   onPractising,
 }: {
   line: SavedLine;
+  /** The word the line was saved with, if any. */
+  word?: Word | null;
   /** The Mined source filter the line was chosen in, for the way back. */
   source: string;
   onOpenWord: (id: number, from: Origin) => void;
@@ -163,6 +166,14 @@ export function SavedLineStudy({
                 </a>
               ) : (
                 savedLineSource(line)
+              )}
+              {word && (
+                <>
+                  {' · Saved with '}
+                  <button className="link" lang="ja" onClick={() => onOpenWord(word.id, origin)}>
+                    {word.word}
+                  </button>
+                </>
               )}
               {' · '}
               <button className="link" onClick={() => navigate({ section: 'breakdown', text: line.text, lineKey: line.key, source })}>

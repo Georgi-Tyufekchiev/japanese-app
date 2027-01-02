@@ -109,5 +109,18 @@ export function linesOf(index: MinedIndex, choice: string): { choice: string; li
   return { choice: ALL_LINES, lines: index.all, source: null };
 }
 
+/** More sources than this get a box to search them by title. */
+export const MANY_SOURCES = 8;
+
+/** The groups with the sources whose title has `query`; the chosen one (`keep`) stays, so what is shown has its entry. */
+export function filterSources(groups: readonly MinedGroup[], query: string, keep: string): MinedGroup[] {
+  const asked = query.trim().toLocaleLowerCase();
+  if (!asked) return [...groups];
+  return groups.flatMap((group) => {
+    const sources = group.sources.filter((s) => s.id === keep || s.title.toLocaleLowerCase().includes(asked));
+    return sources.length === 0 ? [] : [{ ...group, sources }];
+  });
+}
+
 /** "1 line", "12 lines". */
 export const countOf = (n: number, noun: string, plural = `${noun}s`): string => `${n} ${n === 1 ? noun : plural}`;

@@ -1,10 +1,8 @@
 /*
- * Breakdown, and the sentence as studied there, in a mined line and in Narabekae (SentenceStudy). The page is a reading page
- * (docs/pc-redesign.md 4, F12): the text at a reading size and a line length from the page's left edge, the chosen
- * word's details beside it, structure from headings and hairlines, no boxes.
+ * Breakdown, and the sentence as studied there, in a mined line and in Narabekae (SentenceStudy). The box across the
+ * page, under it the sentence at a reading size with the chosen word's details beside it (`.columns`, about 2:1);
+ * structure from headings and hairlines, no boxes.
  */
-.breakdown-bar,
-.recent-strip,
 .try {
   max-width: var(--reading-width);
 }
@@ -28,19 +26,21 @@
   max-height: 9lh;
 }
 
-.breakdown-layout {
-  display: grid;
-  /* The sentence takes about two thirds. */
-  grid-template-columns: minmax(0, var(--reading-width)) minmax(300px, min(28%, 440px));
-  gap: var(--space-xl);
-  align-items: start;
-}
-
 .breakdown-reading {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
   min-width: 0;
+}
+
+/* The word's rule is `.columns`'; in a narrow window the word goes under the sentence, ruled off above. */
+@media (max-width: 1250px) {
+  .breakdown-layout > .piece-pane {
+    position: static;
+    max-height: none;
+    padding-top: var(--space-md);
+    border-top: 1px solid var(--border);
+  }
 }
 
 /* The sentence as studied (SentenceStudy): one block a sentence, told apart by a hairline. */
@@ -311,7 +311,7 @@ button.phrase.on:hover {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .recent-strip .section-title {
@@ -320,6 +320,7 @@ button.phrase.on:hover {
 }
 
 .recent-chip {
+  flex-shrink: 0;
   max-width: 260px;
   overflow: hidden;
   padding: var(--space-xs) var(--space-sm);
@@ -359,7 +360,7 @@ button.phrase.on:hover {
   min-width: 0;
 }
 
-/* One line a pattern; opened, it shows the formation and points under it. */
+/* A pattern's row: its name and short meaning, wrapping when long; opened, the formation and points under it. */
 .line-pattern summary {
   display: flex;
   align-items: baseline;
@@ -367,7 +368,7 @@ button.phrase.on:hover {
   padding: var(--space-xs) var(--space-sm);
   border-radius: var(--radius-sm);
   list-style: none;
-  white-space: nowrap;
+  flex-wrap: wrap;
   cursor: pointer;
 }
 
@@ -403,15 +404,9 @@ button.phrase.on:hover {
 }
 
 .line-pattern-meaning {
-  flex: 1;
+  flex: 1 1 14em;
   min-width: 0;
-  overflow: hidden;
   color: var(--text-secondary);
-  text-overflow: ellipsis;
-}
-
-.line-pattern details[open] .line-pattern-meaning {
-  white-space: normal;
 }
 
 .line-pattern-body {

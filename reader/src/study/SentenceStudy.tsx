@@ -123,7 +123,7 @@ function PatternRow({ pattern, label, origin, extra }: { pattern: GrammarPattern
         aria-label={`Open ${patternName(pattern)} in Grammar`}
         onClick={() => navigate({ section: 'grammar', patternId: pattern.id, from: origin })}
       >
-        →
+        Grammar →
       </button>
     </li>
   );
@@ -254,8 +254,8 @@ function useWordKeys(root: RefObject<HTMLDivElement | null>, breakdown: Sentence
 
 /**
  * A broken-down text studied, the same on Breakdown, a mined line and Narabekae's reveal. Sentence by sentence, in
- * reading order: the words with furigana and a few words of English, the English, how it is built, the grammar it uses
- * (each one click from Study's Grammar page), the notes. `pattern` is a grammar pattern id to show first and by name
+ * reading order: the words with furigana and a few words of English, the English, the grammar it uses (each one click
+ * from Study's Grammar page), how it is built, the notes. `pattern` is a grammar pattern id to show first and by name
  * (Narabekae's: found by id, since the reader's breakdown may not find what the pool's did).
  */
 export function SentenceStudy({
@@ -364,9 +364,6 @@ export function SentenceStudy({
             {!whole && (held ? <English english={held} compare={{ text: own.text, context }} /> : translate && <LineTranslation line={own} context={context} />)}
             {!whole && n === 0 && afterEnglish}
 
-            <h2 className="section-title">How it&apos;s built</h2>
-            <Phrases card={card} ranges={ranges} pieces={breakdown.pieces} chosenPiece={chosenPiece} onChoose={onChoose} />
-
             {((chosen && n === 0) || shown.length > 0) && (
               <>
                 <h2 className="section-title">Grammar</h2>
@@ -378,6 +375,9 @@ export function SentenceStudy({
                 </ul>
               </>
             )}
+
+            <h2 className="section-title">How it&apos;s built</h2>
+            <Phrases card={card} ranges={ranges} pieces={breakdown.pieces} chosenPiece={chosenPiece} onChoose={onChoose} />
 
             {notes.length > 0 && (
               <>

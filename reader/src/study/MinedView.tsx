@@ -6,10 +6,11 @@ import { isAiTranslation, lineTime, type SavedLine } from '@/utils/savedLines';
 
 import { deleteClipFor, forgetClipIndex, pruneClipsFor } from '../clips/clipIndex';
 import { ClipButton } from '../ui/ClipButton';
+import { InfoButton } from '../ui/InfoButton';
 import { SpeakButton } from '../ui/SpeakButton';
 import { useDataStore } from './dataStore';
 import './mined.css';
-import { ALL_LINES, countOf, groupLines, linesOf, sourceTitle, type MinedIndex } from './mined/sources';
+import { ALL_LINES, countOf, filterSources, groupLines, linesOf, MANY_SOURCES, sourceTitle, type MinedIndex } from './mined/sources';
 import { neighbourKey } from './mined/neighbour';
 import { navigate, useNavTarget } from './nav';
 import { keptLineRound } from './grammar/PatternPractice';
@@ -20,9 +21,9 @@ import { PageHeader } from '../ui/PageHeader';
 import { Loading } from '../ui/States';
 
 /**
- * Mined (docs/pc-redesign.md P4, brief 4.1): what have I collected, and from where? The sources on the left (a show, a
- * channel's video, a song, a page; "All lines" first), the chosen source's lines beside them, and the chosen line in a
- * pane: its words, how it is built and its grammar. Counts and the word a line was saved with are quiet detail.
+ * Mined (docs/pc-redesign.md P4, brief 4.1): what have I collected, and from where? The sources across the top (a show,
+ * a channel's video, a song, a page; "All lines" first), under them the chosen source's lines and beside those the
+ * chosen line: its words, how it is built and its grammar. A narrow window shows the list or the line, not both.
  */
 export function MinedView() {
   const revision = useDataStore((s) => s.revision);
@@ -32,9 +33,16 @@ export function MinedView() {
   // The source whose lines are shown (ALL_LINES, or a source id) and the line studied in the pane.
   const [sourceChoice, setSourceChoice] = useState<string>(() => placeOf('mined').source ?? ALL_LINES);
   const [lineKey, setLineKey] = useState<string | null>(() => placeOf('mined').line ?? null);
+  // A narrow window shows the chosen line in place of the list (mined.css); a wide one shows both whatever this says.
+  const [opened, setOpened] = useState(() => placeOf('mined').open ?? false);
   useEffect(() => {
-    keepPlace('mined', { source: sourceChoice, line: lineKey });
-  }, [sourceChoice, lineKey]);
+    keepPlace('mined', { source: sourceChoice, line: lineKey, open: opened });
+  }, [sourceChoice, lineKey, opened]);
+  const [query, setQuery] = useState('');
+  const back = useRef<HTMLButtonElement>(null);
+  // Set by a click that opens or leaves a line, never by coming back through history (the trail restores that).
+  const moved = useRef(false);
+  const listTop = useRef(0);
   // The practice round open under a line of the pane: it takes the pane, and the list puts its English away.
   const [round, setRound] = useState(keptLineRound);
   const [requested, setRequested] = useState<string | null>(null);
@@ -42,6 +50,7 @@ export function MinedView() {
     setSourceChoice(target.source ?? ALL_LINES);
     setLineKey(target.lineKey);
     setRequested(target.lineKey);
+    setOpened(true);
   });
   // The row to focus once a deleted line's neighbour is on screen.
   const focusChosen = useRef(false);
@@ -93,8 +102,34 @@ export function MinedView() {
     row?.scrollIntoView({ block: 'nearest' });
     setRequested(null);
   }, [requested, match]);
+  useEffect(() => {
+    if (!moved.current) return;
+    moved.current = false;
+    const main = document.querySelector('.main');
+    if (opened) {
+      // The Back button is drawn only in a narrow window.
+      if (!back.current?.offsetParent) return;
+      back.current.focus({ preventScroll: true });
+      if (main) main.scrollTop = 0;
+    } else {
+      if (main) main.scrollTop = listTop.current;
+      list.current?.querySelector<HTMLElement>('.mined-line.chosen .mined-line-main')?.focus();
+    }
+  }, [opened]);
+  const openLine = (key: string) => {
+    setRequested(null);
+    setLineKey(key);
+    listTop.current = document.querySelector('.main')?.scrollTop ?? 0;
+    moved.current = !opened;
+    setOpened(true);
+  };
+  const leaveLine = () => {
+    moved.current = true;
+    setOpened(false);
+  };
   const chooseSource = (id: string) => {
     setRequested(null);
+    setOpened(false);
     if (gone) setLineKey(null);
     setSourceChoice(id);
   };
@@ -116,9 +151,22 @@ export function MinedView() {
     }
   };
 
+  const many = index.sourceCount > MANY_SOURCES;
+  const filtered = filterSources(index.groups, many ? query : '', shown.choice);
   return (
-    <div className={`view mined${empty ? ' reading' : ''}`}>
-      <PageHeader title="Mined lines" note={saved !== null && index.all.length > 0 && lead(index)} />
+    <div className={`view mined${empty ? ' reading' : ''}${opened && chosen ? ' showing-line' : ''}`}>
+      <PageHeader
+        title="Mined lines"
+        note={saved !== null && index.all.length > 0 && lead(index)}
+        actions={
+          saved !== null &&
+          !empty && (
+            <InfoButton label="adding lines">
+              <AddingLines heading="Adding lines" />
+            </InfoButton>
+          )
+        }
+      />
       {error && <p className="error">{error}</p>}
       {gone && <GoneLine index={index} lineKey={lineKey!} onChoose={chooseSource} />}
       {saved === null ? (
@@ -129,81 +177,94 @@ export function MinedView() {
           <AddingLines heading="Adding lines" />
         </section>
       ) : (
-        <div className="mined-body">
+        <>
           <nav className="mined-sources" aria-label="Sources">
-            <button
-              className="mined-source"
-              aria-current={shown.choice === ALL_LINES || undefined}
-              onClick={() => chooseSource(ALL_LINES)}
-            >
-              <span className="mined-source-title">All lines</span>
-              <span className="mined-count">{index.all.length}</span>
-            </button>
-            {index.groups.map((group) => (
-              <section key={group.kind} aria-label={group.label}>
-                <h2 className="mined-group-title">{group.label}</h2>
-                {group.sources.map((source) => (
-                  <button
-                    key={source.id}
-                    className="mined-source"
-                    aria-current={shown.choice === source.id || undefined}
-                    title={source.title}
-                    onClick={() => chooseSource(source.id)}
-                  >
-                    <span className="mined-source-title">{source.title}</span>
-                    <span className="mined-count">{source.lines.length}</span>
-                  </button>
-                ))}
-              </section>
-            ))}
-            <AddingLines heading="Adding lines" />
+            {many && (
+              <input
+                className="search"
+                type="search"
+                value={query}
+                placeholder="Find a source"
+                aria-label="Find a source"
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            )}
+            <div className="mined-source-list">
+              <button className="mined-source" aria-current={shown.choice === ALL_LINES || undefined} onClick={() => chooseSource(ALL_LINES)}>
+                <span className="mined-source-title">All lines</span>
+                <span className="mined-count">{index.all.length}</span>
+              </button>
+              {filtered.map((group) => (
+                <section key={group.kind} aria-label={group.label}>
+                  <h2 className="mined-group-title">{group.label}</h2>
+                  {group.sources.map((source) => (
+                    <button
+                      key={source.id}
+                      className="mined-source"
+                      aria-current={shown.choice === source.id || undefined}
+                      title={source.title}
+                      onClick={() => chooseSource(source.id)}
+                    >
+                      <span className="mined-source-title">{source.title}</span>
+                      <span className="mined-count">{source.lines.length}</span>
+                    </button>
+                  ))}
+                </section>
+              ))}
+              {filtered.length === 0 && <span className="muted">No source matches</span>}
+            </div>
           </nav>
 
-          <section className="mined-lines" aria-label="Lines">
-            <header className="mined-lines-head">
-              <h2>{shown.source ? shown.source.title : 'All lines'}</h2>
-              <p className="muted">
-                {shown.source
-                  ? [
-                      index.groups.find((g) => g.sources.includes(shown.source!))?.label,
-                      countOf(shown.lines.length, 'line'),
-                      shown.source.withWord > 0 && `${shown.source.withWord} saved with a word`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'Newest first'}
-              </p>
-            </header>
-            <ul className="mined-line-list" ref={list}>
-              {shown.lines.map((line) => (
-                <MinedLine
-                  key={line.key}
-                  line={line}
-                  word={line.wordId === null ? null : (saved.words.get(line.wordId) ?? null)}
-                  showSource={shown.source === null}
-                  selected={line.key === chosen?.key}
-                  hideEnglish={practising !== null}
-                  onSelect={() => {
-                    setRequested(null);
-                    setLineKey(line.key);
-                  }}
-                  onOpenWord={(wordId) => openWord(wordId, { kind: 'line', lineKey: line.key, source: shown.choice })}
-                  onDelete={() => remove(line.key)}
-                />
-              ))}
-            </ul>
-          </section>
+          <div className="index-detail mined-body">
+            <section className="mined-lines" aria-label="Lines">
+              <header className="mined-lines-head">
+                <h2>{shown.source ? shown.source.title : 'All lines'}</h2>
+                <p className="muted">
+                  {shown.source
+                    ? [
+                        index.groups.find((g) => g.sources.includes(shown.source!))?.label,
+                        countOf(shown.lines.length, 'line'),
+                        shown.source.withWord > 0 && `${shown.source.withWord} saved with a word`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : 'Newest first'}
+                </p>
+              </header>
+              <ul className="mined-line-list" ref={list}>
+                {shown.lines.map((line) => (
+                  <MinedLine
+                    key={line.key}
+                    line={line}
+                    word={line.wordId === null ? null : (saved.words.get(line.wordId) ?? null)}
+                    showSource={shown.source === null}
+                    selected={line.key === chosen?.key}
+                    hideEnglish={practising !== null}
+                    onSelect={() => openLine(line.key)}
+                    onOpenWord={(wordId) => openWord(wordId, { kind: 'line', lineKey: line.key, source: shown.choice })}
+                    onDelete={() => remove(line.key)}
+                  />
+                ))}
+              </ul>
+            </section>
 
-          {chosen && (
-            <SavedLineStudy
-              line={chosen}
-              source={shown.choice}
-              onOpenWord={openWord}
-              practising={practising}
-              onPractising={(pattern) => setRound(pattern ? { line: chosen.key, pattern } : null)}
-            />
-          )}
-        </div>
+            {chosen && (
+              <div className="mined-detail">
+                <button ref={back} className="link mined-back" onClick={leaveLine}>
+                  ← {shown.source ? shown.source.title : 'All lines'}
+                </button>
+                <SavedLineStudy
+                  line={chosen}
+                  word={chosen.wordId === null ? null : (saved.words.get(chosen.wordId) ?? null)}
+                  source={shown.choice}
+                  onOpenWord={openWord}
+                  practising={practising}
+                  onPractising={(pattern) => setRound(pattern ? { line: chosen.key, pattern } : null)}
+                />
+              </div>
+            )}
+          </div>
+        </>
       )}
     </div>
   );
@@ -245,7 +306,7 @@ function lead(index: MinedIndex): string {
     .join(' · ');
 }
 
-/** Where a line comes from and how, as a table of two columns: a place and what to press. */
+/** Where a line comes from and how: a place and what to press. The empty page shows it; later it is behind the `?`. */
 function AddingLines({ heading }: { heading: string }) {
   return (
     <section className="mined-adding" aria-label={heading}>

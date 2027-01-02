@@ -168,10 +168,10 @@ describe('the sentence on the page', () => {
   const html = (props: object) =>
     renderToStaticMarkup(createElement(SentenceStudy, { breakdown, knowledge: new Map(), onOpenWord: () => {}, ...props }));
 
-  it('reads in order, one sentence at a time: Japanese, English, how it is built, grammar', () => {
+  it('reads in order, one sentence at a time: Japanese, English, grammar, how it is built', () => {
     const page = html({ known: new Map([['雨が。', { translation: 'Rain.', translationBy: 'ai:x' }]]) });
     const first = page.slice(page.indexOf('aria-label="Sentence 1"'), page.indexOf('aria-label="Sentence 2"'));
-    const at = ['interlinear', 'Rain.', 'How it&#x27;s built', '>Grammar<'].map((part) => first.indexOf(part));
+    const at = ['interlinear', 'Rain.', '>Grammar<', 'How it&#x27;s built'].map((part) => first.indexOf(part));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(first).toContain('✦');
