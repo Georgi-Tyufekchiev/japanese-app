@@ -10,6 +10,15 @@ const LOADED_KEY = 'onigi-reader:pc-file-loaded';
 
 type Status = { kind: 'idle' } | { kind: 'loaded'; summary: string } | { kind: 'error'; message: string };
 
+/** Whether Study has just reloaded after a load, so Data opens at the section that says what was added. */
+export function pcFileJustLoaded(): boolean {
+  try {
+    return sessionStorage.getItem(LOADED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function loadedBeforeReload(): Status {
   try {
     const summary = sessionStorage.getItem(LOADED_KEY);

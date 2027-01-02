@@ -31,7 +31,8 @@ import {
 import { loadPrefs, setGameLevel, setRelaxed, type DailyPrefs } from './prefs';
 import { WadoScreen } from './WadoScreen';
 import { PageHeader } from '../ui/PageHeader';
-import { Failed } from '../ui/States';
+import { InfoButton } from '../ui/InfoButton';
+import { Failed, Loading } from '../ui/States';
 
 const BLURB: Record<DailyGame, string> = {
   nakama: '16 words, 4 hidden groups',
@@ -206,8 +207,13 @@ export function DailyView() {
     return () => window.removeEventListener('keydown', onKey);
   }, [openWord, game]);
 
-  if (loaded.state === 'loading') return <p className="muted">Opening today&apos;s puzzles…</p>;
-  if (loaded.state === 'failed') return <Failed message={loaded.message} onRetry={loaded.retry} />;
+  if (loaded.state !== 'ready')
+    return (
+      <div className="view daily">
+        <PageHeader title="Daily" />
+        {loaded.state === 'loading' ? <Loading>Opening today’s puzzles…</Loading> : <Failed message={loaded.message} onRetry={loaded.retry} />}
+      </div>
+    );
   const overview = prefsOverride ? { ...loaded.value, prefs: prefsOverride } : loaded.value;
   const { day, prefs, results } = overview;
   const tiles = dayTiles(results, day, prefs);
@@ -248,50 +254,50 @@ export function DailyView() {
         />
 
         {game === null ? (
-          <>
-            <div className="daily-tiles">
-              {tiles.map((tile) => (
-                <TileCard
-                  key={tile.game}
-                  tile={tile}
-                  auto={prefs.auto}
-                  chosen={prefs.levels[tile.game] ?? null}
-                  onPlay={() => setOpened({ game: tile.game, day: tile.day, level: tile.level, current: true })}
-                  onLevel={(l) => void pickLevel(tile.game, l)}
-                />
-              ))}
-            </div>
-            <section className="daily-month-block">
-              <div className="daily-month">
-                <button className="link" aria-label="Previous month" onClick={() => setMonth(shiftMonth(shownMonth, -1))}>
-                  ‹
-                </button>
-                <h2 className="section-title">
-                  {new Date(`${monthRange(shownMonth).from}T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
-                </h2>
-                <button
-                  className="link"
-                  aria-label="Next month"
-                  disabled={monthRange(shownMonth).from >= thisMonth}
-                  onClick={() => setMonth(shiftMonth(shownMonth, 1))}
-                >
-                  ›
-                </button>
+          // The games first, the month beside them: both in sight before a game is chosen.
+          <div className="columns daily-home">
+              <div className="daily-tiles">
+                {tiles.map((tile) => (
+                  <TileCard
+                    key={tile.game}
+                    tile={tile}
+                    auto={prefs.auto}
+                    chosen={prefs.levels[tile.game] ?? null}
+                    onPlay={() => setOpened({ game: tile.game, day: tile.day, level: tile.level, current: true })}
+                    onLevel={(l) => void pickLevel(tile.game, l)}
+                  />
+                ))}
               </div>
-              <Calendar overview={overview} month={shownMonth} selected={selected} onSelect={setSelected} />
-              <p className="muted">
-                Days you played are filled in; click one to see its puzzles again. A puzzle you skip waits for you; it never
-                costs you a streak.
-              </p>
-              {selected && (
-                <PlayedList
-                  overview={overview}
-                  day={selected}
-                  onOpen={(g, puzzle, l) => setOpened({ game: g, day: puzzle, level: l, current: false })}
-                />
-              )}
-            </section>
-          </>
+              <section className="daily-month-block">
+                <div className="daily-month">
+                  <button className="link" aria-label="Previous month" onClick={() => setMonth(shiftMonth(shownMonth, -1))}>
+                    ‹
+                  </button>
+                  <h2 className="section-title">
+                    {new Date(`${monthRange(shownMonth).from}T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}
+                  </h2>
+                  <button
+                    className="link"
+                    aria-label="Next month"
+                    disabled={monthRange(shownMonth).from >= thisMonth}
+                    onClick={() => setMonth(shiftMonth(shownMonth, 1))}
+                  >
+                    ›
+                  </button>
+                  <InfoButton label="the calendar">
+                    Days you played are filled in; click one to see its puzzles again. A puzzle you skip waits for you; it never costs you a streak.
+                  </InfoButton>
+                </div>
+                <Calendar overview={overview} month={shownMonth} selected={selected} onSelect={setSelected} />
+                {selected && (
+                  <PlayedList
+                    overview={overview}
+                    day={selected}
+                    onOpen={(g, puzzle, l) => setOpened({ game: g, day: puzzle, level: l, current: false })}
+                  />
+                )}
+              </section>
+          </div>
         ) : (
           <>
             <div className="daily-nav">

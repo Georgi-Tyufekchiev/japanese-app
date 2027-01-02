@@ -319,19 +319,95 @@
   text-align: center;
 }
 
-/* Settings */
-.settings-columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-  gap: var(--space-lg) var(--space-xl);
-  align-items: start;
+/*
+ * Settings and Data (docs/pc-next/README.md D6): the page's sections listed at the left, the chosen one's form at the
+ * right, one width for every form so labels and controls line up from section to section.
+ */
+.sectioned {
+  --section-list: 14rem;
+  --section-form: 46rem;
 }
 
-/* Two columns that each flow down on their own, so a short group leaves no hole beside a tall one */
-.settings-col {
+/* desktop.css stacks .index-detail at 1250 and below; wider, the list keeps one width. */
+@media (min-width: 1251px) {
+  .index-detail.sectioned {
+    grid-template-columns: var(--section-list) minmax(0, 1fr);
+  }
+}
+
+.section-list,
+.section-list-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.section-list {
+  gap: var(--space-md);
+}
+
+.section-list .section-title {
+  margin: 0;
+  padding: 0 var(--space-ms);
+}
+
+.section-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: var(--control-height);
+  padding: var(--space-xs) var(--space-ms);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition-property: background-color, color;
+  transition-duration: 120ms;
+}
+
+.section-list button:hover,
+.section-list button:active {
+  background: var(--surface);
+}
+
+.section-list button[aria-current] {
+  background: var(--selected, var(--indigo-soft));
+  color: var(--indigo-text);
+  font-weight: 600;
+}
+
+.section-list .amber-text {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+/* Stacked: the sections run along the top. */
+@media (max-width: 1250px) {
+  .section-list,
+  .section-list-group {
+    flex-flow: row wrap;
+    align-items: center;
+  }
+}
+
+.section-pane {
+  max-width: var(--section-form);
+}
+
+.data-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
+}
+
+/* The first part of a section has nothing above it to be ruled off from. */
+.section-pane > div > .settings-group,
+.section-pane > div > .data-action:first-child,
+.section-pane > div > .data-stack > .data-action:first-child {
+  padding-top: 0;
+  border-top: none;
 }
 
 .settings-group {
@@ -422,10 +498,6 @@
   display: flex;
   gap: var(--space-xs);
   margin-top: var(--space-xs) !important;
-}
-
-.settings-subtitle {
-  margin-top: var(--space-md);
 }
 
 .settings-heading {

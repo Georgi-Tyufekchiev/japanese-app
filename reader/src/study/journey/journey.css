@@ -1,31 +1,17 @@
 /* The journey (docs/journey.md): the header bar, the side pane, Tama and Yuki, the postcard, the stamp book, the souvenirs
    and the map. (The class names still start with garden-, from when this was the garden.) */
-/* The header bar (docs/pc-garden.md 4). */
-.garden-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  flex-wrap: wrap;
-  min-height: var(--control-height);
-}
-
-/* The same title as every page's (ui/desktop.css). */
-.garden-bar h1 {
-  margin: 0;
-  font-size: var(--text-title);
-  line-height: 1.25;
-}
-
+/* The header's figures (docs/pc-garden.md 4), in the page header's note. */
 .garden-figures {
   display: flex;
-  flex: 1 1 auto;
-  white-space: nowrap;
-  gap: var(--space-md);
-  margin: 0;
-  font-size: var(--text-md);
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
 }
 
-.garden-figures span + span::before {
+.garden-figures > span {
+  white-space: nowrap;
+}
+
+.garden-figures > span + span::before {
   content: '·';
   margin-right: var(--space-md);
 }
@@ -38,8 +24,10 @@
   align-items: start;
 }
 
+/* The road has the page; the station's pane is bounded, wider in a wide window. */
 .garden-body.with-pane {
-  grid-template-columns: minmax(0, 1fr) 300px;
+  --journey-pane: clamp(300px, 22vw, 440px);
+  grid-template-columns: minmax(0, 1fr) var(--journey-pane);
 }
 
 .garden-pane {

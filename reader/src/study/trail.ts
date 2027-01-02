@@ -25,6 +25,8 @@ export interface Places {
     /** The line in the pane. */
     line: string | null;
     word: { key: string; index: number } | null;
+    /** In a narrow window the line has the page to itself, not the list. */
+    open?: boolean;
     /** An unfinished practice round: the practice's own business. */
     practice?: unknown;
   };
@@ -63,7 +65,12 @@ export interface Places {
     filters: KanjiFilters;
     typed: string;
     pages: number;
+    /** The Compact grid, not the one with meanings. */
+    compact?: boolean;
   };
+  /** The part of the page chosen in its section list (SectionNav). */
+  settings: { section: string };
+  data: { section: string };
 }
 
 type Placed = keyof Places;
