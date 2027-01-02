@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
@@ -21,9 +21,10 @@ export function ReadsAs({ line }: { line: SentenceBreakdown }) {
   const shown = useRef(text);
   shown.current = text;
   const enabled = useAiEnabled();
-  const [state, setState] = useState<State>({ status: 'idle' });
-  // Another sentence: the old reading is not about it.
-  useEffect(() => setState({ status: 'idle' }), [text]);
+  // Held with its sentence, so another sentence never shows it, not for one frame.
+  const [held, setHeld] = useState<{ text: string; state: State } | null>(null);
+  const state: State = held?.text === text ? held.state : { status: 'idle' };
+  const setState = (next: State) => setHeld({ text, state: next });
   if (!enabled) return null;
 
   const ask = async () => {

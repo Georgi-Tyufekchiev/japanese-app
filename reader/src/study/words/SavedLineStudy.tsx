@@ -152,7 +152,7 @@ export function SavedLineStudy({
               </div>
             )
           }
-          english={line.translation ? <English english={line} /> : undefined}
+          english={line.translation ? <English english={line} compare={{ text: shown.breakdown.text, context: null }} /> : undefined}
           afterEnglish={
             <p className="muted saved-line-source">
               <ClipButton lineKey={line.key} withSpeed />

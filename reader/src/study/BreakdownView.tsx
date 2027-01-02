@@ -136,7 +136,8 @@ export function BreakdownView() {
       const { lineKey } = from;
       getSavedLine(lineKey).then(
         (line) => active && setRead({ key: lineKey, line }),
-        () => active && setRead({ key: lineKey, line: null }),
+        // A later read that fails leaves the line as it was read.
+        () => active && setRead((before) => (before?.key === lineKey ? before : { key: lineKey, line: null })),
       );
     }
     return () => {
@@ -271,7 +272,7 @@ export function BreakdownView() {
               onChoose={setSelected}
               onOpenWord={(wordId) => navigate({ section: 'words', wordId, from: origin })}
               origin={origin}
-              english={whole ? <English english={whole} /> : undefined}
+              english={whole ? <English english={whole} compare={{ text: breakdown.text, context: null }} /> : undefined}
               known={records.english}
               translate={records.ready && !reading}
               inContext

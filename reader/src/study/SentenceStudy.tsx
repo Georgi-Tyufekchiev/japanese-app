@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
@@ -7,13 +7,14 @@ import { isAiTranslation } from '@/utils/savedLines';
 import type { Piece } from '@/utils/sentence';
 import { sentenceCards, type PhraseRole, type SentenceCard } from '@/utils/sentenceCard';
 
-import { contextAt } from '../ai/context';
+import { contextAt, type LineContext } from '../ai/context';
 import { LineTranslation } from '../ai/LineTranslation';
+import { useAiEnabled } from '../ai/useAiEnabled';
 import { patternName } from '../overlay/GrammarCard';
 import { glossIn } from '../ui/lineGloss';
 import { RubyText } from '../ui/RubyText';
 import { navigate } from './nav';
-import type { KnownEnglish } from './sentenceEnglish';
+import { otherEnglish, type KnownEnglish } from './sentenceEnglish';
 import type { Origin } from './trail';
 import { groupUnits, lineUnits, notesBeyond, ownBreakdown, phraseRanges, sentenceParts, type SentencePart, type Unit } from './sentenceLayout';
 
@@ -25,14 +26,50 @@ function roleClass(role: PhraseRole): string {
   return '';
 }
 
-/** English held for a sentence, the AI's marked ✦. */
-export function English({ english }: { english: KnownEnglish }) {
+/** The text the English is of, and the context its card would ask the AI with: where another version is looked for. */
+interface Compared {
+  text: string;
+  context: LineContext | null;
+}
+
+/** English held for a sentence, the AI's marked ✦, a borrowed one saying whose it is. */
+export function English({ english, compare }: { english: KnownEnglish; compare?: Compared }) {
   const ai = isAiTranslation(english.translationBy);
   return (
-    <p className="sentence-english-known" title={ai ? '✦ AI translation; may be wrong' : undefined}>
-      {ai && <span className="ai-mark">✦ </span>}
-      {english.translation}
-    </p>
+    <>
+      <p className="sentence-english-known" title={ai ? '✦ AI translation; may be wrong' : undefined}>
+        {ai && <span className="ai-mark">✦ </span>}
+        {english.translation}
+        {english.from && <span className="muted"> · {english.from}</span>}
+      </p>
+      {compare && <Compare english={english} {...compare} />}
+    </>
+  );
+}
+
+/** "Compare", closed, when another version of this English is held. Nothing to edit. */
+function Compare({ english, text, context }: Compared & { english: KnownEnglish }) {
+  const ai = useAiEnabled();
+  // By value: callers build these anew on every render. The answer shows only under what it was read for.
+  const key = JSON.stringify([text, context, english.translation, english.translationBy, ai]);
+  const [found, setFound] = useState<{ key: string; other: KnownEnglish | null } | null>(null);
+  useEffect(() => {
+    let active = true;
+    const [of, about, translation, translationBy, on] = JSON.parse(key) as [string, LineContext | null, string, string | null, boolean];
+    void otherEnglish(of, about, { translation, translationBy }, on).then((other) => active && setFound({ key, other }));
+    return () => {
+      active = false;
+    };
+  }, [key]);
+  return found?.key === key && found.other ? <Comparison key={key} other={found.other} /> : null;
+}
+
+export function Comparison({ other }: { other: KnownEnglish }) {
+  return (
+    <details className="english-compare">
+      <summary className="muted">Compare</summary>
+      <English english={other} />
+    </details>
   );
 }
 
@@ -304,6 +341,7 @@ export function SentenceStudy({
           />
         );
         const held = known?.get(text);
+        const context = inContext && several ? contextAt(texts, n, null) : null;
         return (
           <section key={part.start} className="sentence" aria-label={several ? `Sentence ${n + 1}` : undefined}>
             <p className="sentence-type">{card.type.label}</p>
@@ -323,7 +361,7 @@ export function SentenceStudy({
             </p>
             {here && detail}
             {!several && above}
-            {!whole && (held ? <English english={held} /> : translate && <LineTranslation line={own} context={inContext && several ? contextAt(texts, n, null) : null} />)}
+            {!whole && (held ? <English english={held} compare={{ text: own.text, context }} /> : translate && <LineTranslation line={own} context={context} />)}
             {!whole && n === 0 && afterEnglish}
 
             <h2 className="section-title">How it&apos;s built</h2>

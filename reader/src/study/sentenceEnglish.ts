@@ -1,15 +1,23 @@
 import { useEffect, useState } from 'react';
 
 import { getDatabase } from '@/services/db/connection';
-import { sentenceText } from '../db/sentenceIndex';
 import { notAiSql } from '@/utils/exampleRanking';
-import { isAiTranslation } from '@/utils/savedLines';
+import { isAiTranslation, type SavedLine } from '@/utils/savedLines';
+
+import type { LineContext } from '../ai/context';
+import { keptInContext } from '../ai/kept';
+import { sentenceText } from '../db/sentenceIndex';
+import { sourceTitle } from './mined/sources';
 
 /** English already held for a sentence. `translationBy` as on a saved line: null is a person's. */
 export interface KnownEnglish {
   translation: string;
   translationBy: string | null;
+  /** Said with English that is not the line's own: whose it is. A line's own has none. */
+  from?: string;
 }
+
+export const DICTIONARY_EXAMPLE = 'Dictionary example';
 
 /** A person's English before the AI's: a saved line's own, then the corpus's, then a saved line's AI one. */
 export function pickEnglish(saved: readonly KnownEnglish[], corpus: string | null): KnownEnglish | null {
@@ -20,7 +28,7 @@ export function pickEnglish(saved: readonly KnownEnglish[], corpus: string | nul
   return translated[0] ?? null;
 }
 
-interface Match extends KnownEnglish { key: string; normalized: string }
+interface Match extends KnownEnglish, Pick<SavedLine, 'sourceKind' | 'sourceRef' | 'sourceTitle'> { key: string; normalized: string }
 
 export interface SentenceRecords {
   english: ReadonlyMap<string, KnownEnglish>;
@@ -36,7 +44,8 @@ export async function sentenceRecords(texts: readonly string[]): Promise<Sentenc
   const wanted = JSON.stringify([...new Set(texts.map(sentenceText))]);
   const [lines, rows] = await Promise.all([
     getDatabase().getAllAsync<Match>(
-      `SELECT s.key, x.normalized, s.translation, s.translation_by AS translationBy
+      `SELECT s.key, x.normalized, s.translation, s.translation_by AS translationBy,
+         s.source_kind AS sourceKind, s.source_ref AS sourceRef, s.source_title AS sourceTitle
        FROM reader_saved_text x JOIN mined_sentences s ON s.key = x.key
        WHERE x.normalized IN (SELECT value FROM json_each(?))
        ORDER BY s.created_at DESC, s.key`,
@@ -60,23 +69,50 @@ export async function sentenceRecords(texts: readonly string[]): Promise<Sentenc
   for (const input of texts) {
     const text = sentenceText(input);
     const matches = byText.get(text) ?? [];
-    const found = pickEnglish(matches, corpus.get(text) ?? null);
-    if (found) english.set(input.trim(), { translation: found.translation, translationBy: found.translationBy });
-    const target = matches.find((line) => line === found) ?? matches[0];
+    const lines = matches.map((line) => ({ ...line, from: `From ${sourceTitle(line)}` }));
+    const found = pickEnglish(lines, corpus.get(text) ?? null);
+    // What is no saved line's is the dictionary's.
+    const at = lines.findIndex((line) => line === found);
+    if (found) english.set(input.trim(), { translation: found.translation, translationBy: found.translationBy, from: at < 0 ? DICTIONARY_EXAMPLE : lines[at].from });
+    const target = matches[at] ?? matches[0];
     if (target) saved.set(input.trim(), target.key);
   }
   return { english, saved };
 }
 
+/**
+ * The other English held for a text, to set beside the one shown: a kept ✦ translation beside a person's, a person's
+ * beside the AI's. Only what is stored is read, for this text in the context its card would show; nothing is asked of
+ * the AI. With the AI off (`ai`), its kept answers are not shown here either.
+ */
+export async function otherEnglish(text: string, context: LineContext | null, shown: KnownEnglish, ai: boolean, get?: Parameters<typeof keptInContext>[2]): Promise<KnownEnglish | null> {
+  try {
+    if (isAiTranslation(shown.translationBy)) {
+      const person = (await sentenceRecords([text])).english.get(text.trim());
+      return person && !isAiTranslation(person.translationBy) ? person : null;
+    }
+    if (!ai) return null;
+    const kept = await keptInContext(text, context, get);
+    return kept && kept.translation !== shown.translation ? { translation: kept.translation, translationBy: kept.by, from: 'AI translation' } : null;
+  } catch {
+    return null;
+  }
+}
+
+type Loaded = { key: string; records: SentenceRecords };
+
+/** A read that failed leaves what was already read of the same texts. */
+export const afterFailure = (before: Loaded | null, key: string): Loaded => (before?.key === key ? before : { key, records: NONE });
+
 /** `sentenceRecords` of what is on screen; bump `version` to read again. Keyed as the texts were given, trimmed. */
 export function useSentenceRecords(texts: readonly string[], version = 0): SentenceRecords & { ready: boolean } {
   const key = JSON.stringify(texts);
-  const [loaded, setLoaded] = useState<{ key: string; records: SentenceRecords } | null>(null);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   useEffect(() => {
     let active = true;
     sentenceRecords(JSON.parse(key) as string[]).then(
       (records) => active && setLoaded({ key, records }),
-      () => active && setLoaded({ key, records: NONE }),
+      () => active && setLoaded((before) => afterFailure(before, key)),
     );
     return () => {
       active = false;
