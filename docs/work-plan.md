@@ -124,11 +124,16 @@ Rebuild the extension and update the phone together before syncing. See [sync co
   - Breakdown and Mined lines share one sentence view;
   - each phrase's English says what it means on that line, with set phrases, sentence kinds and endings (`breakdown.md` 7);
   - the local AI is told the lines around, and its answers are checked (`breakdown.md` 5).
+- **Learning flow and desktop polish** L1–L4, P1–P3, D1–D7 (`pc-next/README.md` As built, January 2027; not released yet):
+  Back to the exact line, familiar examples first, a short pattern practice, one frame whose sizes grow with the window,
+  every Study page, the text reader and local video laid out anew.
 
 ## 3. Next
 
-**Onigi Reader desktop redesign** · [Claude handoff, D1–D7](pc-next/README.md) and [nine reference screens](pc-next/reference.html).
-Planned. Start with the shared frame and Today, then reading and mining. This is a separate PC track from the phone work below.
+**Onigi Reader, learning flow and desktop redesign** · [As built](pc-next/README.md#as-built). Next: the learner looks at it in
+their own Chrome (`testing-checklist.md`, Onigi Reader, "Learning flow and desktop redesign") and runs `npm run e2e`, then a version bump.
+After a week of use: was another example tried, was the way back used, was the difference clear
+([plan](pc-next/learning-and-polish.md))? More patterns only then.
 
 In order. Each line names its model and effort.
 

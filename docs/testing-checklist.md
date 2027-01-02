@@ -509,6 +509,21 @@ reaches pages opened after it was loaded). Study itself is checked by `npm run e
       (pc-reader.md 6.2). Close Chrome and reopen it, open Study: Today shows "Allow the backup folder" (unless you chose
       "Allow on every visit"); one click writes the day's copy. This needs a real Chrome: the e2e can't answer its prompt.
 
+**Learning flow and desktop redesign** (`pc-next/README.md` As built; never seen in Chrome)
+- [ ] `npm run e2e` passes (new and changed checks were only syntax-checked).
+- [ ] On your monitor, at 1280 px wide and at 125% zoom: every page reads well, nothing scrolls sideways, Settings can be
+      reached in the rail. Light too.
+- [ ] Mined lines, far down a list: → on a grammar row, a word there, then Back twice: same line, word, scroll and focus. The
+      same through Open in Breakdown, and with Alt+← / → pressed quickly. Reload, then Back: no error.
+- [ ] A pattern shows Your line first. Try another example: no English before Reveal; Space, 1, 3 and Esc work; leave by a
+      word and come back to the same answer. The same from a row in Mined lines.
+- [ ] A line with a clip: ▶ plays the line, the speaker the computer voice. Compare under a line with two Englishes.
+- [ ] Words: drag rows over More lists; it opens, and a drop adds them. Kanji: Meanings / Compact keeps your place.
+- [ ] A round: the card and the rating buttons stay put; a long answer scrolls; the pen writes where it touches.
+- [ ] Settings: type a number, go to another section and back. Data: a folder that needs a click says so in the list.
+- [ ] Japanese typed with the IME in Words, Breakdown and Ctrl+K: Enter and Esc that end a conversion do nothing else.
+- [ ] Over YouTube, Netflix, Apple Music and any page the colours and sizes are as before.
+
 **Prepare song** (needs Ollama with the chosen model, and the AI on in Study → Settings)
 - [ ] A song with LRCLIB lyrics and no English: ✦ Prepare song (under the Timing row) says how many lines; nothing loads before
       Start. With "Found before song numbers were kept", press Look it up again.
