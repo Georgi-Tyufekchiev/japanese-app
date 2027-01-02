@@ -224,6 +224,15 @@
   color: var(--sage-text) !important;
 }
 
+.panel-more:hover,
+.panel-link:hover,
+.panel-more:active,
+.panel-link:active {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 2px;
+}
+
 .panel-more {
   border: none;
   background: none;

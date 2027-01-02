@@ -490,10 +490,10 @@ and the kanji hover work anywhere.
 | · Writing | The prompt beside a canvas as large as the window allows (`ink/useBoardSize.ts`); the pen always draws and once used the mouse doesn't; U takes the last grade back (`undoWritingReview`: its log row, the progress and the card it moved); pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del | `review/WritingSession.tsx`, `src/ink/` |
 | Read and watch | Breakdown (a text studied sentence by sentence, the chosen word beside it; recent sentences; six real sentences to try when empty; "Save line" keeps the text as a saved line, `source_kind` `text`), and links to Local video and the Text reader (pc-sources.md V3, V7) | `BreakdownView.tsx` |
 | Mined lines | What have I collected, and from where: sources (All lines, then Netflix, YouTube, Crunchyroll, Songs, Video files, Pages, Text reader), the chosen source's lines, the line studied in a pane (as a Breakdown sentence; a click shows the word's details under its sentence, Esc closes them). Deleting the chosen line chooses the one beside it | `MinedView.tsx`, `mined/`, `words/SavedLineStudy.tsx` |
-| Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, the lists and ★ My words as chips (drop rows on one to add them), sort by any column, file-manager selection, K, a bulk bar, a right-click menu, Looked up 3+ (pc-sources.md V8); the word's pane beside it (forms, the kanji, where it was met) | `words/` |
-| Kanji | The grid (box colours, filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board, and the full-screen practice sheet for the pen (never graded or logged; `utils/practiceSheet.ts`) | `kanji/` |
+| Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, ★ My words and the first four lists as chips with the rest under More lists (drop rows on one to add them), sort by any column (Kind and Lists go under the meaning where the table is narrow), file-manager selection, K, a bulk bar, a right-click menu, Looked up 3+ (pc-sources.md V8); the word's pane beside it (forms, the kanji, where it was met) | `words/` |
+| Kanji | The grid (Meanings, a first meaning a tile and the box as a dot under a legend, or Compact; filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board, and the full-screen practice sheet for the pen (never graded or logged; `utils/practiceSheet.ts`) | `kanji/` |
 | Grammar | Patterns: a searchable list by level and topic, or "From your videos" (breakdown.md 7.9), beside the chosen pattern (formation, note, example, then sentences with it, familiar ones first, and for some patterns a short practice, below); Making questions; Connectors; こそあど and pronouns; Counters & numbers | `grammar/` |
-| Lists | A list open straight away, the lists in a 400 px pane; each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
+| Lists | A list open straight away, the index of lists beside it; each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
 | Stats | Is this working: three answers on top, the graphs below (4.10) | `StatsView.tsx`, `StatsAnswers.tsx`, `StatsLearning.tsx`, `src/stats/` |
 | Journey (旅) | Tama's journey: the painted Tōkaidō map, Tama's card with Yuki, the postcards, the stamp book (B), the souvenirs (T), sound off by default (`docs/pc-garden.md`); an old `#/garden` address lands here | `journey/` |
 | Daily | Six daily puzzles, practice only (`docs/daily-games.md`) | `src/daily/` |
@@ -1231,7 +1231,18 @@ The panel beside the video (transcript, 30% of the window at first):
   centred frame with a shared header, and a detail pane beside the content (never over it). pc-next/README.md D1.
 - Sessions (flashcards, writing, drills, a list's words) take the full window: the rail is hidden while a round runs
   and on its summary. The writing canvas gets most of the screen, with the prompt beside it.
+  A card, a prompt and the rating bar keep their place from front to back to the next; long details scroll on their own.
+- Today shows what is left with one Start over a still landscape, then the queues beside the calendar. Practice puts
+  cards and words left, drills and writing right.
+- Mined's sources are a filter on top (a search box past 8 of them); at 1250 and below the chosen line shows alone, with
+  a Back. A studied sentence reads: Japanese, English, grammar, how it is built.
+- Words and Kanji: at 1250 and below an open word or kanji has the page to itself, with a named Back; the list stays
+  underneath as it was.
 - Dialogs only for real choices (Save to…, Merge a file); everything else happens in place.
+- Settings and Data list their sections at the left and show one form (`SectionNav.tsx`); the others stay mounted and
+  hidden, so nothing typed is lost, and the trail brings the chosen one back. At 1250 and below the list runs on top.
+- Daily shows the month beside the games; the text reader and the local video page put what was opened before beside
+  the start.
 
 ### 7.5 Keyboard shortcuts
 

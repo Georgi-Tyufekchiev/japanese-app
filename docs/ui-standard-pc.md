@@ -155,7 +155,7 @@ From the brief:
   - `✓` marks known
   - the player's `▶` / `❚❚`
   - `?`, only as the label of the `InfoButton`
-- **Not allowed**: colour emoji anywhere (🔇 🔊 ⛶ 🗗 are a gap, section 14), and new glyph icons beyond this set. Draw an SVG instead.
+- **Not allowed**: colour emoji anywhere, and new glyph icons beyond this set. Draw an SVG instead.
 - **Accessibility**: an icon beside a text label gets `aria-hidden="true"`. An icon-only button gets an `aria-label` and, when it toggles, `aria-pressed`.
 
 ## 7. Copy
@@ -299,17 +299,12 @@ Fix these when you are already in the file (section 2), then delete the line.
 - **Uppercase**: 10 `text-transform: uppercase` rules. One of them is `.section-title` in `tokens.css`, used about 89 times, and it conflicts with sentence case.
   - **Ask the learner before changing it**: it changes every page's section labels.
   - The others are in `lists.css`, `mined.css`, `today.css`, `breakdown.css`, `palette.css`, `overlay/grammar.css`, `player.css` and `panel.css`.
-- **Colour emoji**:
-  - 🔇 🔊 🗗 ⛶ in `reader/src/player/PlayerPage.tsx`
-  - 🔈 🔇 in `JourneyHome.tsx`
-
-  They become SVG icons.
 - **Button classes** outside `.button`: `.panel-close`, `.panel-scope`, `.link`, `.speak` (`.rail-item` is navigation and may stay its own).
 - **Reduced motion**: Study pages with transitions have no `prefers-reduced-motion` rule (only `base.css`'s `.button`, the session, Daily, lyrics, the journey and YouTube's panel do).
 - **Smoothing**: the overlay's shadow roots don't get `-webkit-font-smoothing: antialiased`.
 - **Shadows**: Study uses five different values (`study.css`, `palette.css`, `words.css`), not the two in section 4.
 - **Sage**: dark `--sage` is #30A46C in `theme.css` but #3DD68C in `overlay-theme.css`. Find out whether that is meant (brighter over video) before relying on either. If it is meant, say so in `constants/colors.ts`.
-- **Inline styles**: a static inline layout style in `TextPage.tsx` (`flex`, `minWidth`). `base.css` also has a selector that matches inline styles (`.chip[style*='var(--jlpt-4)']`). A class should carry it.
+- **Inline styles**: `base.css` has a selector that matches inline styles (`.chip[style*='var(--jlpt-4)']`). A class should carry it.
 - **Copy**: "Yes!" in the daily games (`NakamaScreen.tsx`, `WadoScreen.tsx`).
 - **Too much text** (section 7, "Say less"): the pass of November 2026 covered every page. Still long: the notices in `player/controller.ts` and Apple Music's copies of the panel hints. New text follows section 7.
 

@@ -135,6 +135,11 @@
   cursor: pointer;
 }
 
+.menu-segmented button:hover:not(.on),
+.menu-segmented button:active:not(.on) {
+  background: var(--veil-faint);
+}
+
 .menu-segmented button.on {
   background: var(--indigo-fill);
   color: var(--on-solid);

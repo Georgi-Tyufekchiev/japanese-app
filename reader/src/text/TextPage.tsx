@@ -88,7 +88,7 @@ export function TextPage() {
   }
   if (book) return <Chapters book={book.book} current={book.chapter} onOpen={(chapter) => openChapter(book.book, chapter)} onBack={() => setBook(null)} />;
   return (
-    <Start
+    <TextStart
       recent={recent}
       error={error}
       onError={setError}
@@ -99,7 +99,8 @@ export function TextPage() {
   );
 }
 
-function Start({
+/** The start: a text to paste in the main column; a file and the texts read before beside it. */
+export function TextStart({
   recent,
   error,
   onError,
@@ -137,6 +138,13 @@ function Start({
     input.addEventListener('change', () => input.files?.[0] && void openFile(input.files[0]));
     input.click();
   };
+  // With nothing read yet the editor stands alone in the middle; after that the file and the texts sit beside it.
+  const side = recent.length > 0;
+  const fileButton = (
+    <button className="button quiet" onClick={chooseFile}>
+      Open a .txt or .epub…
+    </button>
+  );
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
     setDragging(false);
@@ -146,7 +154,7 @@ function Start({
 
   return (
     <div
-      className={`tx-page${dragging ? ' tx-drop' : ''}`}
+      className={`tx-page ${side ? 'tx-wide' : 'tx-solo'}${dragging ? ' tx-drop' : ''}`}
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -166,74 +174,78 @@ function Start({
         }
         actions={studyLink}
       />
-      <textarea
-        className="tx-input"
-        lang="ja"
-        aria-label="Japanese text"
-        placeholder="ここに日本語の文章を貼り付けます"
-        value={pasted}
-        onChange={(e) => setPasted(e.target.value)}
-      />
-      <div className="tx-actions" lang="en">
-        <input
-          className="tx-input"
-          style={{ flex: 1, minWidth: 160, width: 'auto' }}
-          aria-label="Title (optional)"
-          placeholder="Title (optional)"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <button className="button" disabled={!pasted.trim()} onClick={() => onOpen(pasted, title)}>
-          Read
-        </button>
-        <button className="button quiet" onClick={chooseFile}>
-          Open a .txt or .epub…
-        </button>
+      <div className={side ? 'columns' : undefined}>
+        <main className="tx-main">
+          <textarea
+            className="tx-input"
+            lang="ja"
+            aria-label="Japanese text"
+            placeholder="ここに日本語の文章を貼り付けます"
+            value={pasted}
+            onChange={(e) => setPasted(e.target.value)}
+          />
+          <div className="tx-actions" lang="en">
+            <input
+              className="tx-input tx-title"
+              aria-label="Title (optional)"
+              placeholder="Title (optional)"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+            <button className="button" disabled={!pasted.trim()} onClick={() => onOpen(pasted, title)}>
+              Read
+            </button>
+            {!side && fileButton}
+          </div>
+          {error && (
+            <p className="tx-note" role="alert" lang="en">
+              {error}
+            </p>
+          )}
+          {!side && !pasted.trim() && (
+            <div className="tx-recent tx-try" lang="en">
+              <h2>Try one of these</h2>
+              <ul>
+                {TRY_TEXTS.map((sample) => (
+                  <li key={sample.title}>
+                    <button className="open" onClick={() => onOpen(sample.text, sample.title)}>
+                      <span className="title">{sample.title}</span>
+                      <span className="meta" lang="ja">
+                        {sample.text.split('\n')[0]}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </main>
+        {side && (
+          <aside className="tx-side" lang="en">
+            <div>{fileButton}</div>
+            <div className="tx-recent">
+              <h2>Recent</h2>
+              <ul>
+                {recent.map((item) => (
+                  <li key={item.id}>
+                    <button className="open" onClick={() => onOpen(item.text, item.title)}>
+                      <span className="title" lang="ja">
+                        {item.title}
+                      </span>
+                      <span className="meta">
+                        {[countsLabel(item.counts), `${item.text.length.toLocaleString()} characters`, new Date(item.at).toLocaleDateString()].filter(Boolean).join(' · ')}
+                      </span>
+                    </button>
+                    <button className="remove" aria-label={`Remove ${item.title}`} title="Remove from recent" onClick={() => onRemove(item.id)}>
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </aside>
+        )}
       </div>
-      {error && (
-        <p className="tx-note" role="alert" lang="en">
-          {error}
-        </p>
-      )}
-      {recent.length === 0 && !pasted.trim() && (
-        <div className="tx-recent tx-try" lang="en">
-          <h2>Try one of these</h2>
-          <ul>
-            {TRY_TEXTS.map((sample) => (
-              <li key={sample.title}>
-                <button className="open" onClick={() => onOpen(sample.text, sample.title)}>
-                  <span className="title">{sample.title}</span>
-                  <span className="meta" lang="ja">
-                    {sample.text.split('\n')[0]}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {recent.length > 0 && (
-        <div className="tx-recent" lang="en">
-          <h2>Recent</h2>
-          <ul>
-            {recent.map((item) => (
-              <li key={item.id}>
-                <button className="open" onClick={() => onOpen(item.text, item.title)}>
-                  <span className="title" lang="ja">
-                    {item.title}
-                  </span>
-                  <span className="meta">
-                    {[countsLabel(item.counts), `${item.text.length.toLocaleString()} characters`, new Date(item.at).toLocaleDateString()].filter(Boolean).join(' · ')}
-                  </span>
-                </button>
-                <button className="remove" aria-label={`Remove ${item.title}`} title="Remove from recent" onClick={() => onRemove(item.id)}>
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }

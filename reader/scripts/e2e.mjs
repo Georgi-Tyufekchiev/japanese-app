@@ -817,7 +817,7 @@ try {
   await sleep(800);
   check('Today holds the queue table (Writing, Flashcards, My words) with at most one filled button', await ev(`document.querySelectorAll('.today .td-table .deck').length === 3 && document.querySelectorAll('.today .button:not(.outline):not(.quiet)').length <= 1`));
   await shot('08-today.png');
-  const started = await ev(`(() => { const b = [...document.querySelectorAll('.today .deck')].find(d => d.textContent.startsWith('Flashcards'))?.querySelector('.button'); if (!b) return false; b.click(); return true; })()`);
+  const started = await ev(`(() => { const b = [...document.querySelectorAll('.today .deck')].find(d => d.textContent.startsWith('Kanji'))?.querySelector('.button'); if (!b) return false; b.click(); return true; })()`);
   if (started) {
     await sleep(1200);
     check('a round takes the full window: the rail is hidden while the flashcards run', await ev(`(() => { const r = document.querySelector('.rail'); const m = document.querySelector('.main'); return !!document.querySelector('.session') && (!r || getComputedStyle(r).display === 'none') && !!m && m.getBoundingClientRect().left === 0; })()`));
@@ -1011,10 +1011,10 @@ try {
   check('R puts the panes away and returns to where Tama is', (await stationAt()) === first && !(await ev(`!!document.querySelector('.garden-postcard-pane')`)));
 
   // The sound: off until M, remembered, off again.
-  check('sound starts off', await ev(`document.querySelector('.garden-bar [aria-pressed]')?.textContent === '🔇'`));
+  check('sound starts off', await ev(`document.querySelector('.garden-bar [aria-pressed]')?.getAttribute('aria-pressed') === 'false'`));
   await key('m');
   await sleep(300);
-  check('M turns the sound on and remembers it', await ev(`localStorage.getItem('onigi.garden.sound') === 'on' && document.querySelector('.garden-bar [aria-pressed]')?.textContent === '🔈'`));
+  check('M turns the sound on and remembers it', await ev(`localStorage.getItem('onigi.garden.sound') === 'on' && document.querySelector('.garden-bar [aria-pressed]')?.getAttribute('aria-pressed') === 'true'`));
   await key('m');
   await sleep(200);
   check('M turns it off again', await ev(`localStorage.getItem('onigi.garden.sound') === 'off'`));
@@ -1333,7 +1333,7 @@ try {
 
   // Translation by AI (breakdown.md 5 Q6): the section is there, and, when Ollama runs on this PC and lets this
   // extension in (OLLAMA_ORIGINS), a real line comes back through the background script, then from its store.
-  check('the AI translation settings', await waitFor('Translation by AI'));
+  check('the AI translation settings', await waitFor('Set up Ollama'));
   await ev(`chrome.storage.local.set({ 'onigi-reader:ai': { enabled: true, model: '${process.env.AI_MODEL ?? 'gemma4:e4b'}', threads: 6 } })`);
   const ask = `chrome.runtime.sendMessage({ type: 'onigi-reader:ai-translate', text: '窓を開けてもいいですか。', prompt: 'Line: 窓を開けてもいいですか。\\nType: A question · polite' })`;
   const translated = await within(ev(ask), 120000, 'AI translation').catch((e) => ({ ok: false, problem: e.message }));

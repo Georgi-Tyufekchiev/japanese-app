@@ -23,6 +23,11 @@
   transition: opacity 0.15s;
 }
 
+.mine-toggle:hover,
+.mine-toggle:active {
+  color: var(--new, var(--indigo-text));
+}
+
 .mine-undo {
   color: var(--new, var(--indigo-text));
   font-size: var(--text-xs, 12px) !important;

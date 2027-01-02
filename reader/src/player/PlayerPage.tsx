@@ -10,8 +10,10 @@ import mineCss from '../overlay/mine.css?inline';
 import baseCss from '../ui/base.css?inline';
 import { Brand } from '../ui/Brand';
 import { InfoButton } from '../ui/InfoButton';
+import { FullScreenIcon } from '../ui/FullScreenIcon';
 import { openStudy } from '../ui/openStudy';
 import { PageHeader } from '../ui/PageHeader';
+import { SoundIcon } from '../ui/SoundIcon';
 import overlayThemeCss from '../ui/overlay-theme.css?inline';
 import controlCss from '../overlay/control.css?inline';
 import panelCss from '../overlay/panel.css?inline';
@@ -30,6 +32,8 @@ import {
   usePlayer,
 } from './controller';
 import { mountShadow } from './mount';
+
+type Recents = ReturnType<typeof usePlayer.getState>['recents'];
 
 const fmt = (seconds: number) => {
   if (!Number.isFinite(seconds)) return '0:00';
@@ -200,40 +204,14 @@ export function PlayerPage() {
       />
 
       {!playing && (
-        <main className={`pl-start${dragging ? ' dragging' : ''}`}>
-          <h2>Watch a video from your computer</h2>
-          <div className="pl-start-actions">
-            <button className="pl-button primary" onClick={chooseVideo}>
-              Open a video…
-            </button>
-            <button className="pl-button primary" onClick={() => void chooseFolder()}>
-              Open a folder…
-            </button>
-          </div>
-          {notice && <p className="pl-notice-line">{notice}</p>}
-          {recents.length > 0 && (
-            <section className="pl-recents">
-              <h2>Folders you opened</h2>
-              <ul>
-                {recents.map((folderEntry) => (
-                  <li key={folderEntry.id}>
-                    <button className="pl-recent" onClick={() => void resumeFolder(folderEntry)}>
-                      <span className="pl-recent-name">{folderEntry.name}</span>
-                      {folderEntry.last && <span className="pl-recent-last">{folderEntry.last}</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <p className="pl-hint">Chrome asks again before reopening a folder.</p>
-            </section>
-          )}
-          <p className="pl-hint">
-            MP4, WebM, MKV (H.264 + AAC) · subtitles .srt, .vtt, .ass
-            <InfoButton label="local video">
-              Plays what Chrome plays. A subtitle file next to the video, or dropped on it, is used. In a folder, the next episode and its subtitle file are found for you.
-            </InfoButton>
-          </p>
-        </main>
+        <PlayerStart
+          dragging={dragging}
+          notice={notice}
+          recents={recents}
+          onVideo={chooseVideo}
+          onFolder={() => void chooseFolder()}
+          onRecent={(folderEntry) => void resumeFolder(folderEntry)}
+        />
       )}
 
       <div className="pl-stage" ref={stage} hidden={!playing}>
@@ -282,7 +260,7 @@ export function PlayerPage() {
               onPointerUp={(event) => event.currentTarget.blur()}
             />
             <button className="pl-bar-button" onClick={() => video.current && (video.current.muted = !video.current.muted)} aria-label={muted ? 'Unmute' : 'Mute'} title="Mute">
-              {muted || volume === 0 ? '🔇' : '🔊'}
+              <SoundIcon on={!muted && volume !== 0} />
             </button>
             <input
               className="pl-volume"
@@ -301,7 +279,7 @@ export function PlayerPage() {
             />
             <div className="pl-control-host" ref={controlHost} />
             <button className="pl-bar-button" onClick={toggleFullscreen} aria-label={full ? 'Leave full screen' : 'Full screen'} title="Full screen (F)">
-              {full ? '🗗' : '⛶'}
+              <FullScreenIcon full={full} />
             </button>
           </div>
         </div>
@@ -310,5 +288,63 @@ export function PlayerPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Nothing playing: the picker in the middle, the folders opened before beside it (as the text reader's start). */
+export function PlayerStart({
+  dragging,
+  notice,
+  recents,
+  onVideo,
+  onFolder,
+  onRecent,
+}: {
+  dragging: boolean;
+  notice: string | null;
+  recents: Recents;
+  onVideo: () => void;
+  onFolder: () => void;
+  onRecent: (folder: Recents[number]) => void;
+}) {
+  return (
+    <main className={`pl-start${dragging ? ' dragging' : ''}`}>
+      <div className={recents.length > 0 ? 'columns pl-start-columns' : 'pl-start-columns'}>
+        <div className="pl-start-main">
+          <h2>Watch a video from your computer</h2>
+          <div className="pl-start-actions">
+            <button className="pl-button primary" onClick={onVideo}>
+              Open a video…
+            </button>
+            <button className="pl-button" onClick={onFolder}>
+              Open a folder…
+            </button>
+          </div>
+          {notice && <p className="pl-notice-line">{notice}</p>}
+          <p className="pl-hint">
+            MP4, WebM, MKV (H.264 + AAC) · subtitles .srt, .vtt, .ass
+            <InfoButton label="local video">
+              Plays what Chrome plays. A subtitle file next to the video, or dropped on it, is used. In a folder, the next episode and its subtitle file are found for you.
+            </InfoButton>
+          </p>
+        </div>
+        {recents.length > 0 && (
+          <section className="pl-recents">
+            <h2>Folders you opened</h2>
+            <ul>
+              {recents.map((folderEntry) => (
+                <li key={folderEntry.id}>
+                  <button className="pl-recent" onClick={() => onRecent(folderEntry)}>
+                    <span className="pl-recent-name">{folderEntry.name}</span>
+                    {folderEntry.last && <span className="pl-recent-last">{folderEntry.last}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="pl-hint">Chrome asks again before reopening a folder.</p>
+          </section>
+        )}
+      </div>
+    </main>
   );
 }
