@@ -2,11 +2,12 @@ import { breakDownTexts, type SentenceBreakdown } from '@/services/db/breakdown'
 import { getDatabase } from '@/services/db/connection';
 import { addMyWordsIn } from '@/services/db/myWords';
 import { deleteSavedLine, getMinedLineKeys, getSavedLine, saveLine, saveLineIn } from '@/services/db/savedLines';
-import { addWordsToListIn, createCustomListIn, getCustomLists, getWordsPlaces } from '@/services/db/queries';
+import { addWordsToListIn, createCustomListIn, getWordsPlaces } from '@/services/db/queries';
 import { runInTransactionAsync } from '@/services/db/transaction';
 import { getWordKnowledge, setWordKnown, setWordsKnown } from '@/services/db/wordStates';
 import type { WordKnowledge } from '@/types/kanji';
 
+import { readLists } from '../study/lists/order';
 import { fromBase64, toBase64 } from '../clips/base64';
 import { CLIP_LIMITS } from '../clips/plan';
 import { deleteClip, isWebm, openClipDirectory, readClip, writeClip } from '../clips/clipStore';
@@ -42,7 +43,7 @@ export interface ApiResults {
 
 async function placesOf(wordIds: readonly number[]): Promise<WordPlaces> {
   // Two statements, whatever the number of words (each is a message to the database worker).
-  const [where, lists] = await Promise.all([getWordsPlaces(wordIds), getCustomLists()]);
+  const [where, lists] = await Promise.all([getWordsPlaces(wordIds), readLists()]);
   return { ...where, lists: lists.map((l) => ({ id: l.id, name: l.name, wordCount: l.wordCount })) };
 }
 

@@ -7,7 +7,6 @@ import {
   addKanjiFromText,
   createCustomList,
   deleteCustomList,
-  getCustomLists,
   getKanjiInList,
   getWordsInList,
   renameCustomList,
@@ -19,6 +18,7 @@ import type { CustomList, KanjiSummary, Word } from '@/types/kanji';
 import { COURSE_PRESETS } from '@/utils/coursePresets';
 import { listNameFromFile, parseWordExport } from '@/utils/wordImport';
 
+import { readLists } from './order';
 import { InfoButton } from '../../ui/InfoButton';
 import { Linker } from '../../ui/WordRuby';
 import { useDataStore } from '../dataStore';
@@ -66,7 +66,7 @@ export function ListsView() {
 
   useEffect(() => {
     let active = true;
-    getCustomLists().then(
+    readLists().then(
       (found) => active && setLists(found),
       (e: unknown) => active && setError(message(e)),
     );
@@ -154,7 +154,7 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
 
   useEffect(() => {
     let active = true;
-    Promise.all([getCustomLists(), getKanjiInList(listId), getWordsInList(listId)]).then(
+    Promise.all([readLists(), getKanjiInList(listId), getWordsInList(listId)]).then(
       ([lists, kanji, words]) => {
         const list = lists.find((l) => l.id === listId);
         if (active && list) setData({ list, kanji, words });
