@@ -4,21 +4,112 @@
  * boxes. Only the tokens of ui/tokens.css set type, spacing and radius.
  */
 
+/*
+ * The day's reviews over a landscape: the words stand on the plain ground at the left, the picture takes what is beside
+ * them.
+ */
+.td-hero {
+  display: grid;
+  grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--indigo-soft);
+}
+
+.td-lead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-xs);
+  padding: var(--space-md) var(--space-lg);
+}
+
+.td-lead p {
+  margin: 0;
+}
+
+.td-lead .button {
+  margin-top: var(--space-sm);
+}
+
+.td-count {
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .td-ja {
   font-family: var(--font-kanji);
   font-size: var(--text-lg);
 }
 
-.td-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
-  gap: var(--space-xl);
-  align-items: start;
+/* The art fills the banner's height and never sets it. */
+.td-art {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  contain: size;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 25%);
+  mask-image: linear-gradient(to right, transparent, black 25%);
 }
 
-@media (max-width: 1250px) {
-  .td-layout {
-    grid-template-columns: minmax(0, 1fr);
+.td-art-sky-from {
+  stop-color: var(--indigo-soft);
+}
+
+.td-art-sky-to {
+  stop-color: color-mix(in srgb, var(--indigo) 30%, var(--indigo-soft));
+}
+
+.td-art-water-from {
+  stop-color: color-mix(in srgb, var(--indigo) 45%, var(--surface));
+}
+
+.td-art-water-to {
+  stop-color: color-mix(in srgb, var(--indigo) 20%, var(--surface));
+}
+
+.td-art-sun {
+  fill: color-mix(in srgb, var(--amber) 45%, var(--surface));
+}
+
+.td-art-far {
+  fill: color-mix(in srgb, var(--indigo) 30%, var(--surface));
+}
+
+.td-art-fuji {
+  fill: color-mix(in srgb, var(--indigo) 55%, var(--surface));
+}
+
+.td-art-snow {
+  fill: color-mix(in srgb, var(--indigo) 8%, var(--text));
+}
+
+.td-art-near {
+  fill: color-mix(in srgb, var(--indigo) 35%, var(--background));
+}
+
+.td-art-pine {
+  fill: color-mix(in srgb, var(--indigo) 22%, var(--background));
+}
+
+.td-art-ripple,
+.td-art-bird {
+  fill: none;
+  stroke: color-mix(in srgb, var(--indigo) 40%, var(--text));
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* In light the snow is paper, not ink. */
+:root[data-theme='light'] .td-art-snow {
+  fill: var(--surface);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .td-art-snow {
+    fill: var(--surface);
   }
 }
 
@@ -28,18 +119,6 @@
   flex-direction: column;
   gap: var(--space-lg);
   min-width: 0;
-}
-
-.td-side {
-  padding-left: var(--space-lg);
-  border-left: 1px solid var(--border);
-}
-
-@media (max-width: 1250px) {
-  .td-side {
-    padding-left: 0;
-    border-left: none;
-  }
 }
 
 /* A part of the page: a heading over its content, set off from the one before by a hairline. */
@@ -84,28 +163,11 @@
   text-decoration: underline;
 }
 
-/* The queues: the one Start, then a table of Writing, Flashcards and My words. */
+/* The queues: a table of Writing, Kanji and My words. */
 .td-queues {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
-}
-
-.td-lead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-lg);
-}
-
-.td-lead .button {
-  flex: none;
-  white-space: nowrap;
-}
-
-.td-count {
-  margin: 0;
-  font-size: var(--text-lg);
+  gap: var(--space-sm);
 }
 
 .td-table {
@@ -125,7 +187,8 @@
 }
 
 .td-table td {
-  padding: var(--space-md) var(--space-md) var(--space-md) 0;
+  height: var(--row-height);
+  padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
@@ -183,15 +246,10 @@
   font-weight: 600;
 }
 
-.td-facts {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
 /* The kanji of the day: the glyph, its readings, and the words it makes. */
 .kotd {
   display: grid;
-  grid-template-columns: auto minmax(180px, 1fr) minmax(220px, 1.2fr);
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);
   gap: var(--space-lg);
   align-items: center;
 }
@@ -298,6 +356,10 @@
   --calendar-cell: 20px;
 }
 
+.review-calendar .td-head {
+  flex-wrap: wrap;
+}
+
 .calendar {
   display: grid;
   grid-template-rows: var(--space-md);
@@ -317,9 +379,10 @@
   white-space: nowrap;
 }
 
+/* 12 weeks and 26 both fit: a square shrinks with its column. */
 .calendar-day {
-  width: var(--calendar-cell);
-  height: var(--calendar-cell);
+  width: 100%;
+  aspect-ratio: 1;
   border-radius: calc(var(--radius-sm) / 2);
   background: var(--background);
   outline: 1px solid var(--border);

@@ -244,6 +244,7 @@ export function ListReview({
           )}
         </section>
         <section className="drill-side">
+          <div className="drill-answer">
           {revealed ? (
             <div className="card review-answer" lang="ja">
               {form ? (
@@ -280,6 +281,7 @@ export function ListReview({
           ) : (
             <p className="drill-ask">Say it to yourself, then check.</p>
           )}
+          </div>
           <div className="drill-next">
             {revealed ? (
               <div className="rate-bar boxed">

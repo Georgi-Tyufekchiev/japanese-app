@@ -14,6 +14,10 @@
   --text-2xl: max(28px, 2.4vh);
   --session-word: max(56px, 4.4vh);
   --session-giant: max(88px, 7vh);
+  /* What the pane holds besides the card: the header above, the line under it and their space. */
+  --session-room: 11rem;
+  /* A rating bar's height, kept by whatever stands in its place, so nothing moves between front and back. */
+  --session-rate: calc((var(--text-lg) + var(--text-sm)) * 1.5 + 2 * var(--space-md) + var(--space-xs) + 3px);
   font-size: var(--text-md);
 }
 
@@ -236,6 +240,17 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+  /* One height for every kanji: what is said scrolls, the buttons stay at the foot. */
+  height: max(24rem, 100vh - var(--session-room));
+}
+
+.writing-details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .writing-prompt p {
@@ -252,6 +267,8 @@
 }
 
 .writing-answer {
+  flex: none;
+  min-height: 1.1em;
   font-family: var(--font-kanji);
   font-size: var(--session-giant);
   line-height: 1.1;
@@ -275,9 +292,11 @@
 
 .writing-actions {
   display: flex;
+  flex: none;
   flex-direction: column;
+  justify-content: flex-end;
   gap: var(--space-sm);
-  margin-top: var(--space-md);
+  min-height: var(--session-rate);
 }
 
 .writing-canvas {
@@ -311,11 +330,13 @@
 }
 
 /* A flashcard on a wide screen: the question on the left, the answer beside it, the ratings as one bar along the
-   bottom. The card and the line under it sit in the middle of the pane together. */
+   bottom. The card and the line under it sit in the middle of the pane together. The card's height comes from the window
+   alone: the question stays where it is and a long answer scrolls under a bar that is always on screen. */
 .split-card {
   display: grid;
   grid-template-columns: minmax(300px, 2fr) 3fr;
-  grid-template-rows: minmax(min(52vh, 760px), auto) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: max(22rem, min(100vh - var(--session-room), max(760px, 70vh)));
   width: min(100%, 2000px);
   margin: auto auto 0;
   padding: 0;
@@ -326,18 +347,20 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: var(--space-lg);
-  padding: var(--space-xl) var(--space-lg);
+  min-height: 0;
+  overflow-y: auto;
+  padding: min(14vh, 10rem) var(--space-lg) var(--space-lg);
   border-right: 1px solid var(--border);
 }
 
 .split-answer {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   padding: var(--space-xl);
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .reveal-area {
@@ -361,6 +384,7 @@
 .hint-keys {
   display: flex;
   gap: var(--space-md);
+  min-height: 2em;
   margin: 0;
 }
 
@@ -388,6 +412,7 @@
   display: grid;
   grid-auto-columns: 1fr;
   grid-auto-flow: column;
+  min-height: var(--session-rate);
   border-top: 1px solid var(--border);
 }
 
@@ -409,6 +434,7 @@
   --accent-soft: var(--indigo-soft);
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--space-xs);
   padding: var(--space-md) var(--space-lg);
   border: none;
@@ -471,9 +497,11 @@
 @media (max-width: 1000px) {
   .split-card {
     grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr) auto;
   }
 
   .split-question {
+    padding-top: var(--space-lg);
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
@@ -520,9 +548,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: var(--space-md);
-  padding: var(--space-xl);
+  min-height: 0;
+  overflow-y: auto;
+  /* From the top: what an answer adds goes under the question and doesn't move it. */
+  padding: min(12vh, 8rem) var(--space-xl) var(--space-xl);
   text-align: center;
 }
 
@@ -598,7 +628,14 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  justify-content: center;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.drill-answer {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .drill-ask {
@@ -649,6 +686,7 @@
 
 .drill-choice .choice-detail {
   grid-column: 2;
+  min-height: 1.5em;
   font-size: var(--text-sm);
 }
 
@@ -667,9 +705,11 @@
 }
 
 .drill-next {
-  min-height: 40px;
   display: flex;
-  align-items: center;
+  flex: none;
+  align-items: flex-end;
+  min-height: var(--session-rate);
+  margin-top: auto;
 }
 
 .drill-missed {
@@ -678,9 +718,17 @@
   line-height: 1.8;
 }
 
-/* A drill uses the window's height: the prompt and choices take most of it. */
+/* A drill uses the window's height, the same for every question. */
 .drill .drill-body {
-  min-height: min(64vh, 680px);
+  grid-template-rows: minmax(0, 1fr);
+  height: max(420px, min(100vh - var(--session-room), 70vh));
+}
+
+@media (max-width: 1000px) {
+  .drill .drill-body {
+    grid-template-rows: auto;
+    height: auto;
+  }
 }
 
 /* Compounds: the word's reading, its kanji as slots filled one by one, the clue for the slot being written. */

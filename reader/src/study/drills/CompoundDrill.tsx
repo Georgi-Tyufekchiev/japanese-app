@@ -197,6 +197,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
 
       <div className="writing-layout">
         <aside className="card writing-prompt">
+          <div className="writing-details">
           <p className="writing-status">Write the word, one kanji at a time</p>
           <p className="compound-reading" lang="ja">
             {item.word.reading} <SpeakButton text={item.word.reading} label="Hear it again (P)" />
@@ -238,6 +239,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
               <WordRuby segments={item.word.furigana} conjugation={item.word.conjugation} className="compound-word" />
             </div>
           )}
+          </div>
           <div className="writing-actions">
             {wordDone ? (
               <button className="button" onClick={nextWord}>

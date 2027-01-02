@@ -300,6 +300,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
         <aside className="card writing-prompt">
           {kanji ? (
             <>
+              <div className="writing-details">
               <p className={`writing-status${item.leitnerBox === null ? ' new' : ''}`}>
                 {intro
                   ? 'New kanji · meet it, then trace it'
@@ -307,11 +308,10 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
                     ? 'New kanji · now from memory'
                     : leitnerName(item.leitnerBox)}
               </p>
-              {shown && (
-                <p className="writing-answer" lang="ja">
-                  {kanji.literal}
-                </p>
-              )}
+              {/* Its place is held while hidden, so nothing under it moves on Reveal. */}
+              <p className="writing-answer" lang="ja">
+                {shown ? kanji.literal : null}
+              </p>
               <p className="writing-meaning">{kanji.meanings.slice(0, 3).join(', ')}</p>
               {kanji.onyomi.length > 0 && (
                 <p className="writing-reading">
@@ -339,6 +339,7 @@ export function WritingSession({ start, onExit }: { start: WritingStart; onExit:
                 </div>
               )}
               {shown && kanji.note && <p className="card-note">{kanji.note}</p>}
+              </div>
 
               <div className="writing-actions">
                 {intro ? (
