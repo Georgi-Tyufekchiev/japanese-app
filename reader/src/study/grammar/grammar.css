@@ -1,15 +1,25 @@
 /* Grammar: the patterns as a list beside the chosen one; こそあど and the counters as tables (pc-reader.md 7.4). */
-.grammar-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-lg);
+.grammar {
+  container: grammar / inline-size;
+}
+
+/* The nine pages on one row under the title; the row scrolls where they don't fit. */
+.grammar-tabs {
+  position: relative;
+  flex-wrap: nowrap;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
+
+.grammar-tabs button:focus-visible {
+  outline-offset: -2px;
 }
 
 .grammar-layout {
   display: grid;
   /* The list, then the pattern at a reading line length from its edge (docs/pc-redesign.md 3). */
-  grid-template-columns: minmax(300px, 380px) minmax(0, var(--reading-width));
-  gap: var(--space-lg);
+  grid-template-columns: minmax(20rem, 24rem) minmax(0, var(--reading-width));
+  gap: var(--column-gap);
   align-items: start;
 }
 
@@ -19,7 +29,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
-  max-height: calc(100vh - 140px);
+  max-height: calc(100vh - var(--frame-top, 24px) - 150px);
   padding: 0 var(--space-md) 0 0;
   /* A list, not an object: a hairline beside it, no box. */
   border: none;
@@ -74,10 +84,12 @@
 }
 
 .grammar-row.active {
-  background: var(--indigo-soft);
+  background: var(--selected, var(--indigo-soft));
+  box-shadow: inset 3px 0 0 var(--indigo);
 }
 
 .grammar-row-title {
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
@@ -137,19 +149,17 @@
   font-size: var(--text-lg);
 }
 
-.grammar-facts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: var(--space-lg);
-}
-
 .grammar-points {
   margin: 0 0 var(--space-sm);
   padding-left: var(--space-md);
 }
 
-.grammar-facts .section-title {
-  margin-bottom: var(--space-xs) !important;
+.grammar-built .section-title {
+  margin-bottom: var(--space-xs);
+}
+
+.grammar-more summary {
+  cursor: pointer;
 }
 
 .grammar-formation {
@@ -161,13 +171,13 @@
 
 .grammar-example {
   padding: var(--space-md);
-  border-left: 3px solid var(--amber);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
-  background: var(--amber-soft);
+  border-radius: var(--radius-md);
+  background: var(--surface);
 }
 
 .grammar-example-ja {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
   font-size: calc(var(--text-2xl) * var(--ja-scale));
@@ -182,17 +192,17 @@
   list-style: none;
 }
 
+.grammar-examples li + li {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border);
+}
+
 .grammar-sentence {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 0 var(--space-xs);
   font-size: calc(var(--text-xl) * var(--ja-scale));
-}
-
-.grammar-sentence .link {
-  margin-left: var(--space-sm);
-  font-size: var(--text-sm);
 }
 
 .pattern-mark {
@@ -218,6 +228,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+  overflow-x: auto;
 }
 
 .kosoado-page p {
@@ -508,6 +519,13 @@
   text-align: left;
 }
 
+/* A table wider than its box scrolls under its row names, which stay. */
+.counters-table th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+}
+
 .counter-symbol {
   margin-right: var(--space-sm);
   font-family: var(--font-kanji);
@@ -544,7 +562,7 @@
 
 .counter-rules {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
   gap: var(--space-xs) var(--space-lg);
   margin: var(--space-sm) 0 0;
   padding: 0;
@@ -568,7 +586,7 @@
 
 .numbers-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
   gap: var(--space-md);
 }
 
@@ -740,4 +758,44 @@
 .grammar-diagram {
   display: grid;
   gap: var(--space-sm);
+}
+
+/* An example's source, sound and way to it, under its English. */
+.example-meta,
+.example-also li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-sm);
+}
+
+.example-also {
+  font-size: var(--text-sm);
+}
+
+.example-also li p {
+  width: 100%;
+}
+
+.more-examples {
+  align-self: flex-start;
+}
+
+/* The list and the pattern don't fit side by side (a narrow window, zoom): the pattern goes below a shorter list. */
+@container grammar (max-width: 800px) {
+  .grammar-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .grammar-index {
+    position: static;
+    max-height: none;
+    padding: 0;
+    border-right: none;
+  }
+
+  .grammar-list {
+    max-height: 40vh;
+  }
 }

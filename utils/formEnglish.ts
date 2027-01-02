@@ -425,6 +425,8 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
           chain = [{ verb: COMING[word] }];
           break;
         }
+        // ついてきた: "followed"; 自信がついてきた: "was gained"
+        if (/^(?:follow|be gained)$/.test(base) && word === '付く') break;
         // わかってきた: "came to understand"
         if ('modal' in chain[0] ? chain[0].modal === 'can' : STATE.test(chain[0].verb)) {
           chain = [{ verb: 'come to' }, ...('modal' in chain[0] ? [{ verb: 'be able to' }, ...chain.slice(1)] : chain)];
@@ -434,6 +436,8 @@ export function englishForm(gloss: string, steps: readonly string[], verb: boole
         break;
       case 'ていく':
       case 'てく': {
+        // ついてって: "follow"; ついていけない stays "can't keep up"
+        if (base === 'follow' && word === '付く' && !steps.some((s) => s.startsWith('Potential'))) break;
         if (Object.hasOwn(GOING, word) && chain.length === 1) {
           chain = [{ verb: GOING[word] }];
           break;

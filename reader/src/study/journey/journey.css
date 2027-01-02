@@ -1,28 +1,17 @@
 /* The journey (docs/journey.md): the header bar, the side pane, Tama and Yuki, the postcard, the stamp book, the souvenirs
    and the map. (The class names still start with garden-, from when this was the garden.) */
-/* The header bar (docs/pc-garden.md 4). */
-.garden-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  flex-wrap: wrap;
-}
-
-.garden-bar h1 {
-  margin: 0;
-  font-size: var(--text-2xl);
-}
-
+/* The header's figures (docs/pc-garden.md 4), in the page header's note. */
 .garden-figures {
   display: flex;
-  flex: 1 1 auto;
-  white-space: nowrap;
-  gap: var(--space-md);
-  margin: 0;
-  font-size: var(--text-md);
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
 }
 
-.garden-figures span + span::before {
+.garden-figures > span {
+  white-space: nowrap;
+}
+
+.garden-figures > span + span::before {
   content: '·';
   margin-right: var(--space-md);
 }
@@ -35,8 +24,10 @@
   align-items: start;
 }
 
+/* The road has the page; the station's pane is bounded, wider in a wide window. */
 .garden-body.with-pane {
-  grid-template-columns: minmax(0, 1fr) 300px;
+  --journey-pane: clamp(300px, 22vw, 440px);
+  grid-template-columns: minmax(0, 1fr) var(--journey-pane);
 }
 
 .garden-pane {
@@ -180,10 +171,6 @@
 .garden-tama-pane h2 {
   margin: 0;
   font-size: var(--text-md);
-}
-
-.garden-tama-note {
-  font-size: var(--text-xl);
 }
 
 /* Life: particles, fireflies, rain rings and the wind (kept from the garden, docs/journey.md). */
@@ -355,20 +342,17 @@
   font-weight: 600;
 }
 
-.garden-book-pane,
 .garden-gifts-pane {
   max-height: calc(100vh - 160px);
   overflow-y: auto;
   align-items: stretch;
 }
 
-.garden-book-pane h2,
 .garden-gifts-pane h2 {
   margin: 0;
   font-size: var(--text-md);
 }
 
-.garden-book,
 .garden-gifts {
   display: flex;
   flex-direction: column;
@@ -378,7 +362,6 @@
   list-style: none;
 }
 
-.garden-book-page,
 .garden-gifts .garden-gift-row {
   display: flex;
   align-items: center;
@@ -392,31 +375,9 @@
   text-align: left;
 }
 
-.garden-book-page:disabled,
 .garden-gifts li.waiting .garden-gift-row {
   cursor: default;
   opacity: 0.55;
-}
-
-.garden-book-page img {
-  width: 54px;
-  height: 36px;
-  margin-left: auto;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
-}
-
-.garden-book-no {
-  min-width: 22px;
-  font-size: var(--text-sm);
-}
-
-.garden-book-blank {
-  font-family: var(--font-kanji);
-}
-
-.garden-book-date {
-  font-size: var(--text-xs);
 }
 
 .garden-gift-art {
@@ -958,8 +919,4 @@ button.book-cell:hover {
   max-width: 280px;
   height: auto;
   align-self: center;
-}
-
-.garden-book-page {
-  cursor: pointer;
 }

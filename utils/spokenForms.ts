@@ -136,6 +136,9 @@ export const fires = <C>(rule: FormRule<C>, context: C): boolean => rule.conditi
 export const QUOTED_AFTER =
   /^(?:ば?[よねなさわぞぜかの]*(?:[。！？!?…」』]|$)|言|云|い[うっわえるたまて]|ゆう|思|おも|聞|き[いく]|伝|つた|話|はな[すし]|感じ|かんじ|ん|こと|事|わけ|訳|本当|ほんと)/u;
 
+/** Verbs whose て + 行く is one thing said: take (along), follow. */
+const ALONG: ReadonlySet<string> = new Set(['持つ', '連れる', '付く']);
+
 // --- Stretches of text: the matches that carry a spoken step ------------------------------------------------------------
 
 /** What a rule asks about a stretch of text (a span) and the match it judges. */
@@ -334,8 +337,9 @@ export const SPAN_PHASES: readonly { id: string; rules: readonly SpanRule[] }[] 
           noOtherReading,
           when('a-kanji-or-five-kana', (c) => hasKanji(c.text) || c.text.length >= 5),
           // てく's て-form ていって as てって is a quote before saying or at the end (待ってって言った: 待って + って). Not where
-          // the analysis reads てく there itself (泊まってって: 泊まっ + てっ + て; docs/breakdown.md 7.6.8).
-          when('not-a-quote-って', (c) => !(c.text.endsWith('って') && QUOTED_AFTER.test(c.after.trimStart()) && !c.analysisReadsTeku())),
+          // the analysis reads てく there itself (泊まってって: 泊まっ + てっ + て; docs/breakdown.md 7.6.8), nor where the line
+          // ends on "take it along", "come along" (持ってって！ 連れてって).
+          when('not-a-quote-って', (c) => !(c.text.endsWith('って') && QUOTED_AFTER.test(c.after.trimStart()) && !c.analysisReadsTeku() && !(ALONG.has(c.word.word) && /^[よね。！!…」』]*$/u.test(c.after.trimStart())))),
         ],
       },
       // The short causative only on a kanji stem (書かして; いらして is いらっしゃる's) and before て or た (書かした; 腹立たし of

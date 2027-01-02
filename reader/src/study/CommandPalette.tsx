@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { create } from 'zustand';
 
 import { getCustomLists, searchKanji } from '@/services/db/queries';
 import { searchWordsInGroup } from '@/services/db/words';
@@ -8,10 +9,13 @@ import { stripRuby } from '@/utils/ruby';
 
 import { useTheme } from '../ui/theme';
 import { findActions, type PaletteAction } from './actions';
+import { isSearchKey, keptFromPage } from './CommandPaletteKeys';
 import { useKeysPanel } from './KeysPanel';
+import { giveBackFocus } from './opener';
 import { navigate, type NavTarget } from './nav';
 import { useRoundRequest } from './review/roundRequest';
 import { SECTIONS, sectionFromHash } from './sections';
+import { trail } from './trail';
 
 export type Result =
   | { kind: 'action'; action: PaletteAction }
@@ -110,7 +114,7 @@ function run(action: PaletteAction): void {
     case 'round': {
       useRoundRequest.getState().ask(target.round, action.what);
       const section = sectionFromHash(window.location.hash);
-      if (section !== 'today' && section !== 'practice') window.location.hash = '/today';
+      if (section !== 'today' && section !== 'practice') trail.goSection('today');
       return;
     }
     case 'page':
@@ -132,7 +136,7 @@ function open(result: Result): void {
     case 'breakdown':
       return navigate({ section: 'breakdown', text: result.text });
     case 'section':
-      window.location.hash = `/${result.id}`;
+      trail.goSection(result.id);
       return;
     case 'journey':
       return navigate(result.target);
@@ -153,37 +157,76 @@ const groupOf = (result: Result): string => (result.kind === 'action' ? 'Actions
 /** Whether a round (flashcards, writing, a drill) is running: Today and Practice are not there to start another. */
 const roundRunning = () => document.documentElement.dataset.session !== undefined;
 
+/** Whether the search is up, and what had the focus when it opened: Ctrl+K and the rail's Search button alike. */
+export const usePalette = create<{ shown: boolean; opener: Element | null; toggle: () => void; dismiss: () => void; close: () => void }>((set, get) => ({
+  shown: false,
+  opener: null,
+  toggle: () => {
+    if (get().shown) return get().dismiss();
+    // The practice sheet fills the window and has the keys: a search under it could not be seen.
+    if (typeof document !== 'undefined' && document.querySelector('.practice-sheet')) return;
+    // One layer at a time: the keys card would lie over the search.
+    useKeysPanel.getState().close();
+    set({ shown: true, opener: typeof document === 'undefined' ? null : document.activeElement });
+  },
+  /** Closed without going anywhere: the focus goes back to what opened it. */
+  dismiss: () => {
+    const { opener } = get();
+    set({ shown: false, opener: null });
+    giveBackFocus(opener);
+  },
+  /** Closed because a result goes somewhere else. */
+  close: () => set({ shown: false, opener: null }),
+}));
+
 /**
  * Ctrl+K from anywhere in Study (docs/pc-reader.md 4.9, 7.5): one search over the sections, grammar, kanji, words and
  * lists (the same search as KanjiApp) and the actions it can run (start a round, open Local video or the Text reader,
  * the theme, the keys), opening the result in its section; pasted Japanese opens its breakdown. Ctrl+K again closes it.
  */
 export function CommandPalette() {
-  const [shown, setShown] = useState(false);
+  const { shown, toggle, dismiss, close } = usePalette();
   const [text, setText] = useState('');
   const [results, setResults] = useState<Result[]>([]);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
-  /** What had the focus before the palette opened, so Esc gives it back. */
-  const before = useRef<Element | null>(null);
   const theme = useTheme((s) => s.choice);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'k') {
+      if (isSearchKey(event)) {
         event.preventDefault();
-        setShown((was) => {
-          if (!was) before.current = document.activeElement;
-          return !was;
-        });
+        toggle();
         setText('');
         setActive(0);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [toggle]);
+
+  // While it is up the page under it gets no key, even when the field has lost the focus; Esc closes it alone.
+  useEffect(() => {
+    if (!shown) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!keptFromPage(event) || (event.target === input.current && event.key !== 'Escape')) return;
+      event.stopImmediatePropagation();
+      // Esc while a Japanese word is being composed cancels the composing, not the search.
+      if (event.key === 'Escape' && !event.isComposing) dismiss();
+      // Tab stays in the field.
+      if (event.key === 'Tab') event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [shown, dismiss]);
+
+  // Each opening starts empty, whichever way it was opened.
+  useEffect(() => {
+    if (!shown) return;
+    setText('');
+    setActive(0);
+  }, [shown]);
 
   useEffect(() => {
     if (shown) input.current?.focus();
@@ -220,21 +263,23 @@ export function CommandPalette() {
   }, [active, shown, results]);
 
   if (!shown) return null;
-  const dismiss = () => {
-    setShown(false);
-    const previous = before.current;
-    if (previous instanceof HTMLElement) previous.focus();
-  };
   const choose = (result: Result | undefined) => {
     if (!result) return;
     // No focus to give back: the result opens another page, a pane or a round.
-    setShown(false);
+    close();
     open(result);
   };
   const headings = text.trim() === '';
 
   return (
-    <div className="palette-backdrop" onMouseDown={dismiss}>
+    <div
+      className="palette-backdrop"
+      onMouseDown={(e) => {
+        // Without this the press would move the focus to the page after it was given back.
+        e.preventDefault();
+        dismiss();
+      }}
+    >
       <div className="palette" role="dialog" aria-label="Search everything" onMouseDown={(e) => e.stopPropagation()}>
         <input
           ref={input}
@@ -251,9 +296,7 @@ export function CommandPalette() {
           onKeyDown={(e) => {
             // Keys typed here are for the palette only, not the section underneath (Esc would close its pane).
             e.stopPropagation();
-            if (e.key === 'Escape') dismiss();
-            else if (e.key === 'Tab') e.preventDefault();
-            else if (e.key === 'ArrowDown') {
+            if (e.key === 'ArrowDown') {
               e.preventDefault();
               setActive((a) => Math.min(results.length - 1, a + 1));
             } else if (e.key === 'ArrowUp') {

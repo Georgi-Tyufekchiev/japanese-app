@@ -2,7 +2,7 @@
 
 [Learning flow and desktop polish plan](learning-and-polish.md)
 
-**Ready for Claude to implement.** The current reader is 0.16.2. This is a new pass over the whole PC product. P0–P11 in [the previous brief](../pc-redesign.md) describe the starting point. The layouts and measurements below are proposed targets. The extension is unchanged.
+**Built, January 2027, not released yet** and not yet seen in Chrome: [As built](#as-built) says what was built, where it departs from the plan and what the learner still has to look at. The rest of this page is the plan as it was written, against reader 0.16.2. P0–P11 in [the previous brief](../pc-redesign.md) describe the starting point.
 
 Open [reference.html](reference.html) from the checkout to see the nine screens. Use the sidebar or keys 1–9 in sidebar order. It runs offline with fictional study data. Only page navigation is live. The figures, vocabulary, Japanese, translations, progress, controls and smaller subsets of options illustrate layout. Do not copy any of them into the data or product. The footer and numeric shortcuts belong only to the sample.
 
@@ -124,3 +124,41 @@ npm --prefix reader run build
 ```
 
 Update selectors in `reader/scripts/e2e.mjs` and `look-tour.mjs` if a changed label or layout requires it. Preserve what each check proves. Do not substitute a static mockup pass for the actual extension. Record what passed, what was only inspected and what still needs the owner's Chrome. Reconcile `docs/ui-standard-pc.md`, `docs/pc-reader.md` section 7 and `docs/work-plan.md` as slices land. Keep versioning and publication separate from the design work.
+
+## As built
+
+L1–L4, P1–P3 ([learning and polish](learning-and-polish.md)) and D1–D7. No Chrome was opened: sizes were worked out from the CSS, markup and behaviour were tested in Node.
+
+**Departures**
+
+- **L1**: a link adds a history entry, choosing from a list does not. What an entry stands for is in memory only, so after a reload a section opens as usual.
+- **L3**: ten patterns: 〜てもいい, 〜てはいけない, 〜たい, 〜ことができる, 〜たことがある, 〜てください, 〜ないでください, 〜なければならない, 〜つもり, 〜前に. Practice is on a pattern's page and in Mined lines, not in Breakdown.
+- **L4**: Compare only shows. The reader has no editing of English, so there is nothing to save or undo. No explanation of 聞く (hear / ask) was written, as it would need a source; the word's details list both senses.
+- **Today**: the "New here?" line keeps its old rule (no streak and nothing done today).
+- **Breakdown, Mined lines**: Grammar comes before How it's built.
+- **Lists**: built-in and personal lists are not told apart: nothing in the data says which is which.
+- **Practice**: Mixed review's Start is outlined as the others are, not filled as in the sample.
+
+**Speed**, 10,000 made-up saved lines, 30 warm runs, Node on a shared cloud machine (not a browser; p50 / p95 in ms)
+
+| | Before | After |
+|---|---|---|
+| Saved lines with 〜てもいい | 205 / 216 | 5 / 6 |
+| Saved lines with 〜たい | 1629 / 1680 | 6 / 7 |
+| A pattern's whole example page (〜てもいい, 〜たい, 〜てから) | not measured | 38 / 72, 30 / 48, 54 / 111; the first one opened 380 to 500 |
+| A line's own English and records | 14 / 18 | 8 / 9 |
+| Mined lines' rows as markup | 426 / 544, all | 7 / 18, 200 at a time |
+| A 2,000-line transcript moving on a line, as markup | 69 / 126, every row | 0.1, two rows |
+| Reading every saved line | 113 / 122 | 122 / 187, same code |
+| Dictionary's first page in Words | not measured | 283 / 395, over the 250 ms target; a shared query, left alone |
+
+**Acceptance**
+
+| Check | Tested in Node | Only Chrome can show |
+|---|---|---|
+| Shared layout | one frame, size steps, colour contrast of every pair (4.5:1, field edges 3:1) | every page at 1280 × 720 to 2560 × 1440, 125% and 200% zoom, light and system |
+| Real reading | punctuation bound to its word, marks on the found pattern | ruby against the line above, a two-line sentence |
+| Real data shapes | empty, filtered out and failed states, 30+ lists, two videos with one lyric, a deleted line | the 26-week calendar, missing clips, Ollama closed |
+| Continuity | the trail (Back, Forward, reload, a typed address, 50 visits), no key while composing or under a layer | focus and scroll after Back, IME, pen, `npm run e2e` |
+| Accessibility | names on icon buttons, selection said | a screen reader, reduced motion, the whole way by keyboard |
+| Regression | no new stored key, permission, request, AI call or dependency; what is drawn on a site's page keeps its colours | YouTube, Netflix and Apple Music |

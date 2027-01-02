@@ -14,6 +14,7 @@ import { PitchAccent } from '../../ui/PitchAccent';
 import { Linker } from '../../ui/WordRuby';
 import { RubyText } from '../../ui/RubyText';
 import { SpeakButton } from '../../ui/SpeakButton';
+import { PageHeader } from '../../ui/PageHeader';
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
@@ -142,12 +143,14 @@ export function ListReview({
     const stamp = sessionStamp(firstTry, answered);
     return (
       <div className="view summary drill-summary">
-        <header className="view-header">
-          <p className="section-title">
-            {title} · {mode === 'forms' ? 'forms' : 'meanings'}
-          </p>
-          <h1>{total === 0 ? 'Nothing to review here' : answered === 0 ? 'Stopped before the first word' : `${firstTry} / ${answered} on the first try`}</h1>
-        </header>
+        <PageHeader
+          over={
+            <>
+              {title} · {mode === 'forms' ? 'forms' : 'meanings'}
+            </>
+          }
+          title={total === 0 ? 'Nothing to review here' : answered === 0 ? 'Stopped before the first word' : `${firstTry} / ${answered} on the first try`}
+        />
         {stamp && (
           <p className="stamp" lang="ja" title={stamp.en}>
             {stamp.ja}
@@ -241,6 +244,7 @@ export function ListReview({
           )}
         </section>
         <section className="drill-side">
+          <div className="drill-answer">
           {revealed ? (
             <div className="card review-answer" lang="ja">
               {form ? (
@@ -277,6 +281,7 @@ export function ListReview({
           ) : (
             <p className="drill-ask">Say it to yourself, then check.</p>
           )}
+          </div>
           <div className="drill-next">
             {revealed ? (
               <div className="rate-bar boxed">

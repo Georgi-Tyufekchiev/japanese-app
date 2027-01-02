@@ -91,8 +91,26 @@ export function KanjiPane({
     work().then(changed, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
 
-  if (!loaded || loaded.literal !== literal) return <aside className="word-pane muted">Loading…</aside>;
-  if (!loaded.value) return <aside className="word-pane error">This kanji could not be loaded.</aside>;
+  // Where the pane has the page to itself (narrow), the way back is named.
+  const backLink = (
+    <button className="link pane-back" onClick={onClose}>
+      ← Kanji
+    </button>
+  );
+  if (!loaded || loaded.literal !== literal)
+    return (
+      <aside className="word-pane muted">
+        {backLink}
+        Loading…
+      </aside>
+    );
+  if (!loaded.value)
+    return (
+      <aside className="word-pane error">
+        {backLink}
+        This kanji could not be loaded.
+      </aside>
+    );
   return <KanjiDetailsPane key={literal} loaded={loaded.value} act={act} error={error} onOpenKanji={onOpenKanji} onOpenWord={onOpenWord} onClose={onClose} />;
 }
 
@@ -134,6 +152,9 @@ function KanjiDetailsPane({
 
   return (
     <aside className="word-pane kanji-pane" aria-label={`Kanji: ${kanji.literal}`}>
+      <button className="link pane-back" onClick={onClose}>
+        ← Kanji
+      </button>
       <header className="pane-header">
         <div className="kanji-head">
           <KanjiGlyph strokePaths={kanji.strokePaths} strokeStarts={kanji.strokeStarts} size={180} player={player} />
@@ -179,7 +200,7 @@ function KanjiDetailsPane({
             </p>
           </div>
         </div>
-        <button className="link" onClick={onClose}>
+        <button className="link pane-close" onClick={onClose}>
           Close <kbd>Esc</kbd>
         </button>
       </header>
@@ -352,19 +373,38 @@ function KanjiDetailsPane({
   );
 }
 
-/** Kanji as small tiles with their writing box colour; a click opens one. */
-export function KanjiTiles({ kanji, onOpen, selected }: { kanji: KanjiSummary[]; onOpen: (literal: string) => void; selected?: string | null }) {
+/**
+ * Kanji as tiles with their writing box colour; a click opens one. Small by default; with `meanings` (the Kanji page's
+ * own grid) each has its first meaning under it and the box as a dot, named by the page's legend.
+ */
+export function KanjiTiles({
+  kanji,
+  onOpen,
+  selected,
+  meanings = false,
+}: {
+  kanji: KanjiSummary[];
+  onOpen: (literal: string) => void;
+  selected?: string | null;
+  meanings?: boolean;
+}) {
   return (
-    <div className="kanji-tiles">
+    <div className={`kanji-tiles${meanings ? ' meanings' : ''}`}>
       {kanji.map((k) => (
         <button
           key={k.id}
           className={`kanji-tile${selected === k.literal ? ' open' : ''}`}
+          data-literal={k.literal}
           style={{ '--box': `var(--box-${k.leitnerBox ?? 'new'})` } as CSSProperties}
           title={`${k.meanings.slice(0, 2).join(', ')} · ${leitnerName(k.leitnerBox)}`}
+          aria-label={[k.literal, k.meanings[0], leitnerName(k.leitnerBox)].filter(Boolean).join(', ')}
           onClick={() => onOpen(k.literal)}
         >
-          <span lang="ja">{k.literal}</span>
+          {meanings && <span className="kanji-mark" />}
+          <span lang="ja" className="kanji-tile-char">
+            {k.literal}
+          </span>
+          {meanings && <span className="kanji-tile-gloss">{k.meanings[0]}</span>}
         </button>
       ))}
     </div>

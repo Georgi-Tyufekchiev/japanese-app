@@ -1,0 +1,214 @@
+/*
+ * The extension's own pages on a desktop screen (docs/pc-next/README.md D1): Study, the text reader and the local video
+ * page load this after tokens.css and base.css. A content script or a shadow root never does. A bigger window gets the
+ * same token names with bigger values, so every stylesheet follows; tokens.css keeps the base scale.
+ */
+:root {
+  --text-title: 30px;
+  --desk-rem: 15px;
+  --rail-width: 216px;
+  /* The page: at most this wide with its side padding, centred in the pane. */
+  --frame-max: calc(100 * var(--desk-rem));
+  --frame-side: clamp(32px, 3.8vw, 80px);
+  --frame-top: 24px;
+  --control-height: 40px;
+  --row-height: 48px;
+  --column-gap: 24px;
+}
+
+@media (min-width: 1700px) {
+  :root {
+    --text-md: 16px;
+    --text-sm: 14px;
+    --text-lg: 19px;
+    --text-xl: 24px;
+    --text-2xl: 30px;
+    --text-display: 43px;
+    --text-title: 32px;
+    --text-sentence: 36px;
+    --reading-width: 1066px;
+    --desk-rem: 16px;
+    --rail-width: 250px;
+    --frame-top: 32px;
+    --control-height: 42px;
+    --row-height: 52px;
+    --column-gap: 32px;
+  }
+}
+
+@media (min-width: 2200px) {
+  :root {
+    --text-xs: 13px;
+    --text-sm: 16px;
+    --text-md: 19px;
+    --text-lg: 23px;
+    --text-xl: 28px;
+    --text-2xl: 35px;
+    --text-display: 50px;
+    --text-title: 38px;
+    --text-sentence: 42px;
+    --reading-width: 1266px;
+    --desk-rem: 19px;
+    --rail-width: 296px;
+    --frame-top: 40px;
+    --control-height: 48px;
+    --row-height: 60px;
+    --column-gap: 40px;
+    --space-xs: 5px;
+    --space-sm: 10px;
+    --space-ms: 15px;
+    --space-md: 20px;
+    --space-lg: 30px;
+    --space-xl: 48px;
+  }
+}
+
+/* Primary controls are tall enough to hit without aiming; the popups' small size stays. */
+.button:not(.small) {
+  justify-content: center;
+  min-height: var(--control-height);
+}
+
+/* Dark only: theme.css sets these there and nowhere else, so light keeps the button's own colour. */
+.button.outline:not(.quiet):not(.sage):not(.amber) {
+  color: var(--button-ink, var(--button-color));
+}
+
+.button.outline.sage {
+  color: var(--button-ink-sage, var(--button-color));
+}
+
+.button:hover:not(:disabled):not(.outline):not(.quiet) {
+  background: color-mix(in srgb, var(--button-color) 88%, var(--button-hover-mix, var(--on-accent)));
+}
+
+/* Dark only: a field whose edge is all that says so gets one that reads (theme.css's --control-border). */
+:is(textarea, select, input:not([type='range'], [type='checkbox'], [type='radio'])):not(:focus-visible) {
+  border-color: var(--control-border, var(--border));
+}
+
+/*
+ * The page header (ui/PageHeader.tsx), the same on every page: the title's line is as tall as a control, so the title
+ * sits at one height whether or not the page has actions. A fact and the actions go to the right; tabs or filters
+ * take a second line.
+ */
+.view-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.view-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  min-height: var(--control-height);
+}
+
+.view-header h1 {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.view-header .section-title {
+  margin: 0;
+}
+
+.view-note {
+  margin: 0 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+.view-note + .view-actions {
+  margin-left: 0;
+}
+
+.view-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+}
+
+/* Two columns about 2:1, and an index beside its detail about 1:3 (for the pages that lay out that way). */
+.columns,
+.index-detail {
+  display: grid;
+  gap: var(--column-gap);
+  align-items: start;
+}
+
+.columns {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.index-detail {
+  grid-template-columns: minmax(15rem, 1fr) minmax(0, 3fr);
+}
+
+.columns > *,
+.index-detail > * {
+  min-width: 0;
+}
+
+.columns > * + *,
+.index-detail > * + * {
+  padding-left: var(--column-gap);
+  border-left: 1px solid var(--border);
+}
+
+@media (max-width: 1250px) {
+  .columns,
+  .index-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .columns > * + *,
+  .index-detail > * + * {
+    padding-left: 0;
+    border-left: none;
+  }
+}
+
+/* Onigi Reader's name and face (ui/Brand.tsx): the rail's head, and the other two pages' header. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  font-family: var(--font-latin);
+  font-size: var(--text-md);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.brand svg {
+  width: 2em;
+  flex: none;
+}
+
+/* Loading, nothing there, nothing matching, and a load that failed (ui/States.tsx). */
+.state {
+  margin: 0;
+}
+
+.state-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}

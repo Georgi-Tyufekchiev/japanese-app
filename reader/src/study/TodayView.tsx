@@ -23,14 +23,17 @@ import { WordRuby } from '../ui/WordRuby';
 import { BackupFolderNotice } from './BackupFolderSection';
 import { useDataStore } from './dataStore';
 import { navigate } from './nav';
-import { loadHub, RoundHost, START_ORDER, useRounds, type Hub, type StartRound } from './review/rounds';
+import { loadHub, RoundHost, START_ORDER, useRounds, type Hub, type Rounds, type StartRound } from './review/rounds';
+import { TodayArt } from './today/TodayArt';
 import { calendarLevel, calendarWeekCount, calendarWeeks, getReviewCounts, type CalendarDay } from './today/calendar';
 import { loadedPart, useLoad } from './useLoad';
+import { PageHeader } from '../ui/PageHeader';
+import { Failed } from '../ui/States';
 
 /** The most weeks the review calendar shows; it starts at the first review when that is later (F11). */
 const CALENDAR_WEEKS = 26;
 
-interface Today {
+export interface Today {
   now: Date;
   plan: TodayPlan;
   kanji: KanjiDetails | null;
@@ -89,13 +92,17 @@ export function TodayView() {
 }
 
 function TodayPage({ start }: { start: StartRound }) {
-  const changed = useDataStore((s) => s.changed);
   const today = useLoad(loadToday);
   const rounds = useRounds(start, loadedPart(today, (t) => t.hub));
-  if (today.state === 'failed') return <p className="error">{today.message}</p>;
+  if (today.state === 'failed') return <Failed message={today.message} onRetry={today.retry} />;
   if (today.state === 'loading' || rounds.hub.state !== 'ready') return <p className="muted">Reading today…</p>;
-  const { now, plan, kanji, source, lists, tama, words, calendar, tricky, dailySolved } = today.value;
-  const hub = rounds.hub.value;
+  return <TodayBoard today={today.value} hub={rounds.hub.value} rounds={rounds} />;
+}
+
+/** The page once its facts are read: the day's reviews over the landscape, then the queues and the quiet column. */
+export function TodayBoard({ today, hub, rounds }: { today: Today; hub: Hub; rounds: Rounds }) {
+  const changed = useDataStore((s) => s.changed);
+  const { now, plan, kanji, source, lists, tama, words, calendar, tricky, dailySolved } = today;
   const started = plan.streak.days > 0 || plan.done.writing + plan.done.flashcards > 0;
   const pickSource = (next: WritingSource) =>
     void updateUiSettings({ kanjiOfTheDaySource: writingSourceSettingFor(next, lists) }).then(changed);
@@ -117,37 +124,38 @@ function TodayPage({ start }: { start: StartRound }) {
 
   return (
     <div className="view today">
-      <header className="view-header">
-        <h1>Today</h1>
-        <p className="muted">
-          {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
-          <span lang="ja" className="td-ja">
-            {headline.ja}
-          </span>
-        </p>
-      </header>
+      <PageHeader title="Today" actions={<span className="muted">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span>} />
 
       <BackupFolderNotice />
 
-      <div className="td-layout">
+      <section className="td-hero" aria-label="To review">
+        <div className="td-lead">
+          <p className="td-count">{total > 0 ? <>{total} to review</> : headline.en}</p>
+          {(total > 0 || hub.waiting > 0) && (
+            <p className="td-sub muted">
+              {[total > 0 && `About ${estimateMinutes(writingLeft, cardsLeft)} min`, hub.waiting > 0 && `${hub.waiting} more later`].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <p lang="ja" className="td-ja" title={headline.en}>
+            {headline.ja}
+          </p>
+          {next && (
+            <button className="button" onClick={next.start}>
+              Start {next.title} →
+            </button>
+          )}
+        </div>
+        <TodayArt />
+      </section>
+
+      <div className="columns td-layout">
         <div className="td-main">
           <section className="td-queues" aria-label="Today's reviews">
-            <div className="td-lead">
-              <p className="td-count">
-                {total > 0 ? (
-                  <>
-                    <strong>{total}</strong> to review · about {estimateMinutes(writingLeft, cardsLeft)} min
-                  </>
-                ) : (
-                  headline.en
-                )}
-                {hub.waiting > 0 ? <span className="muted"> · {hub.waiting} more later</span> : null}
-              </p>
-              {next && (
-                <button className="button" onClick={next.start}>
-                  Start {next.title}
-                </button>
-              )}
+            <div className="td-head">
+              <h2 className="section-title">Review queue</h2>
+              <span className="muted">
+                Done today: {plan.done.writing} writing · {plan.done.flashcards} cards
+              </span>
             </div>
             <table className="td-table">
               <thead>
@@ -232,42 +240,13 @@ function TodayPage({ start }: { start: StartRound }) {
                 </button>
               </p>
             )}
-            <p className="td-facts muted">
-              Done today: {plan.done.writing} writing · {plan.done.flashcards} cards ·{' '}
-              <span className="amber-text">
-                Streak {plan.streak.days}{' '}
-                {plan.streak.days === 0 ? '' : `${plan.streak.days === 1 ? 'day' : 'days'}${plan.streak.activeToday ? '' : ', not yet today'}`}
-              </span>
-            </p>
           </section>
 
           <KanjiOfTheDay kanji={kanji} source={source} lists={lists} onSource={pickSource} />
-          <ReviewCalendar weeks={calendar} streak={plan.streak.days} />
         </div>
 
         <aside className="td-side">
-          <section className="td-block tama">
-            <h2 className="section-title">Tama</h2>
-            <p className="tama-note" lang="ja">
-              {tama.note.ja}
-            </p>
-            <p className="tama-title">
-              <a
-                className="td-link"
-                href="#/journey"
-                onClick={(event) => {
-                  // Back from a trip, Tama has a postcard: the link opens it.
-                  if (!tama.atGate) return;
-                  event.preventDefault();
-                  navigate({ section: 'journey', panel: 'postcard' });
-                }}
-              >
-                {tama.title}
-              </a>
-            </p>
-            <p className="muted">{tama.detail}</p>
-            <p className="muted tama-en">{tama.note.en}</p>
-          </section>
+          <ReviewCalendar weeks={calendar} streak={plan.streak} />
 
           <section className="td-block today-words">
             <h2 className="section-title">Words</h2>
@@ -298,6 +277,29 @@ function TodayPage({ start }: { start: StartRound }) {
           </section>
 
           <TrickyKanji kanji={tricky} />
+
+          <section className="td-block tama">
+            <h2 className="section-title">Tama</h2>
+            <p className="tama-note" lang="ja">
+              {tama.note.ja}
+            </p>
+            <p className="tama-title">
+              <a
+                className="td-link"
+                href="#/journey"
+                onClick={(event) => {
+                  // Back from a trip, Tama has a postcard: the link opens it.
+                  if (!tama.atGate) return;
+                  event.preventDefault();
+                  navigate({ section: 'journey', panel: 'postcard' });
+                }}
+              >
+                {tama.title}
+              </a>
+            </p>
+            <p className="muted">{tama.detail}</p>
+            <p className="muted tama-en">{tama.note.en}</p>
+          </section>
         </aside>
       </div>
 
@@ -409,7 +411,7 @@ function KanjiOfTheDayBody({ kanji }: { kanji: KanjiDetails }) {
 }
 
 /** Reviews per day from the first review (12 to 26 weeks), a square per day, deeper sage for busier days. */
-function ReviewCalendar({ weeks, streak }: { weeks: CalendarDay[][]; streak: number }) {
+function ReviewCalendar({ weeks, streak }: { weeks: CalendarDay[][]; streak: TodayPlan['streak'] }) {
   const days = weeks.flat().filter((d) => d.count !== null);
   const busiest = Math.max(0, ...days.map((d) => d.count ?? 0));
   const total = days.reduce((sum, d) => sum + (d.count ?? 0), 0);
@@ -426,13 +428,17 @@ function ReviewCalendar({ weeks, streak }: { weeks: CalendarDay[][]; streak: num
       <div className="td-head">
         <h2 className="section-title">Reviews · last {weeks.length} weeks</h2>
         <span className="muted">
-          {total} reviews on {studied} days · <span className="amber-text">streak {streak}</span>
+          {total} reviews on {studied} days ·{' '}
+          <span className="amber-text">
+            Streak {streak.days}
+            {streak.days === 0 ? '' : ` ${streak.days === 1 ? 'day' : 'days'}${streak.activeToday ? '' : ', not yet today'}`}
+          </span>
         </span>
       </div>
       {/* One grid: weekday names in the first column, a column per week, a fixed square per day. */}
       <div
         className="calendar"
-        style={{ gridTemplateColumns: `max-content repeat(${weeks.length}, var(--calendar-cell))` }}
+        style={{ gridTemplateColumns: `max-content repeat(${weeks.length}, minmax(0, var(--calendar-cell)))` }}
         role="img"
         aria-label={`${total} reviews on ${studied} days in the last ${weeks.length} weeks`}
       >

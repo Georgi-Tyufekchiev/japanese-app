@@ -109,5 +109,24 @@ export function linesOf(index: MinedIndex, choice: string): { choice: string; li
   return { choice: ALL_LINES, lines: index.all, source: null };
 }
 
+/** A long list is drawn a part at a time, so 10,000 saved lines don't make every click slow. */
+export const LINES_PART = 200;
+
+/** The parts to draw: those asked for, and enough to hold the chosen line (`chosen` is its place, -1 for none). */
+export const partsShown = (asked: number, chosen: number): number => Math.max(asked, 1, Math.ceil((chosen + 1) / LINES_PART));
+
+/** More sources than this get a box to search them by title. */
+export const MANY_SOURCES = 8;
+
+/** The groups with the sources whose title has `query`; the chosen one (`keep`) stays, so what is shown has its entry. */
+export function filterSources(groups: readonly MinedGroup[], query: string, keep: string): MinedGroup[] {
+  const asked = query.trim().toLocaleLowerCase();
+  if (!asked) return [...groups];
+  return groups.flatMap((group) => {
+    const sources = group.sources.filter((s) => s.id === keep || s.title.toLocaleLowerCase().includes(asked));
+    return sources.length === 0 ? [] : [{ ...group, sources }];
+  });
+}
+
 /** "1 line", "12 lines". */
 export const countOf = (n: number, noun: string, plural = `${noun}s`): string => `${n} ${n === 1 ? noun : plural}`;

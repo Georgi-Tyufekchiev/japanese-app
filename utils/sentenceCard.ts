@@ -1,7 +1,7 @@
 import type { Word } from '@/types/kanji';
 import { adverbPartner } from '@/utils/adverbs';
 import { BA_SAID_FAST, OLD_ADVERB, RANUKI, ZARU } from '@/utils/deinflect';
-import { DOER, ASKING_NOT, asksWithTe, FORBIDS } from '@/utils/endings';
+import { DOER, ASKING_NOT, asksWithTe, complainsWithTe, FORBIDS } from '@/utils/endings';
 import { baseGloss, englishForm, isSuruUse, suruForm } from '@/utils/formEnglish';
 import { chunk, englishByRole, type Chunk } from '@/utils/chipEnglish';
 import { GRAMMAR_BY_TEXT, MONKA, NO_WAY, PLEASE_DONT, SUBJECT_NO, WITH_LEFT } from '@/utils/grammar';
@@ -412,7 +412,8 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
       (head.kind === 'word' && !isPredicate(head) && !['adv', 'adv-to', 'conj', 'adj-pn', 'int', 'prt'].includes(pos(head.match.word)[0] ?? '') &&
         (pos(head.match.word)[0] !== 'exp' || pos(head.match.word).includes('n')))); // 女の子: a phrase that is a noun
 
-  const forbids = (g: { pieces: Piece[] } | undefined) => g?.pieces[0].kind === 'word' && g.pieces[0].ending === FORBIDS;
+  /** 泣くな, 短気だな: the な after it closes the clause. */
+  const closedByNa = (g: { pieces: Piece[] } | undefined) => g?.pieces[0].kind === 'word' && g.pieces[0].ending !== undefined;
   /** What is described: in a set phrase it is the noun (苦い describes 味 in 味がする). */
   const nounOf = (g: number): ContentPiece => {
     const { head, pieces: own } = groups[g];
@@ -615,7 +616,7 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
       } else if (lastStep === 'て-form' || lastStep === 'で: … and') {
         phrase.role = index === lastContent ? 'predicate' : 'connector';
         const told = pieces.slice(0, group.first).some((p) => p.kind === 'grammar' && (p.grammar.text === 'が' || p.grammar.text === 'は'));
-        const open = told ? 'ends in the て-form: left open' : 'ends in the て-form: a casual request, or left open';
+        const open = told || complainsWithTe(pieces, pieces.indexOf(head)) ? 'ends in the て-form: left open' : 'ends in the て-form: a casual request, or left open';
         phrase.label = index === lastContent ? open : 'and then … / and …';
       } else {
         const next = parse ? parseHeadGroup(index) : nextContent(index);
@@ -628,7 +629,9 @@ export function sentenceStructure(pieces: readonly Piece[], parse?: readonly Sen
           (!after || after.head !== null) &&
           (group.pauseAfter || isThatWord(after?.head) || (after?.head?.kind === 'unknown' && /^[A-Za-z]/.test(after.head.text)));
         // 泣くな、男だろ: the な closes the clause, so 泣く describes nothing
-        if (next !== null && !lastParticle && plain && !group.pauseAfter && !forbids(groups[index + 1]) && isNounHead(nounOf(next))) {
+        // So does the musing な: 寒いな今日は
+        const mused = group.pieces.some((p) => p.kind === 'word' && p.ending !== undefined);
+        if (next !== null && !lastParticle && !mused && plain && !group.pauseAfter && !closedByNa(groups[index + 1]) && isNounHead(nounOf(next))) {
           phrase.role = 'describes';
           phrase.describes = next;
           phrase.label = `describes ${textOf([nounOf(next)])}`;

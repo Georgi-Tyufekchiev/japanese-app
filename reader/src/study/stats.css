@@ -52,7 +52,7 @@
 
 .st-a-quiet {
   color: var(--text-secondary);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .st-num {
@@ -179,10 +179,6 @@
   min-width: 0;
 }
 
-.st-lead {
-  max-width: 60em;
-}
-
 /* Figures: a label, a large number, what it is of. */
 .st-figures {
   display: flex;
@@ -197,7 +193,7 @@
 
 .st-figure {
   font-size: var(--text-2xl);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
 }

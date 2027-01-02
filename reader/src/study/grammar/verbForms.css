@@ -8,6 +8,17 @@
   overflow-x: auto;
 }
 
+/* The form names stay while the table scrolls; a long conjugation takes a second line rather than being cut. */
+.verb-forms-table th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+}
+
+.verb-forms-table .kosoado-cell {
+  overflow-wrap: anywhere;
+}
+
 .verb-forms-table .verb-group {
   font-size: var(--text-sm);
   font-weight: 600;

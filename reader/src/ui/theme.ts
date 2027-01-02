@@ -10,6 +10,13 @@ export type ThemeChoice = (typeof THEME_CHOICES)[number];
 
 const KEY = 'onigi-reader:theme';
 
+/** The choice an arrow key moves to from `choice`, round the ends (a radio group); null for any other key. */
+export function choiceForKey(choice: ThemeChoice, key: string): ThemeChoice | null {
+  const step = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 0;
+  if (step === 0) return null;
+  return THEME_CHOICES[(THEME_CHOICES.indexOf(choice) + step + THEME_CHOICES.length) % THEME_CHOICES.length];
+}
+
 function stored(): ThemeChoice {
   try {
     const value = localStorage.getItem(KEY);

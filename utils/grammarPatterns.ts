@@ -1766,7 +1766,7 @@ export const GRAMMAR_PATTERNS: readonly GrammarPattern[] = [
     formation: 'noun + でも',
     note: 'Offers a suggestion without insisting: お茶[ちゃ]でも飲[の]みませんか。 Not the "but" of でも at the start of a sentence.',
     example: { ja: 'お茶[ちゃ]でも飲[の]みませんか。', en: 'How about some tea or something?' },
-    detect: { sequence: ['%noun', '=でも'] },
+    detect: { sequence: ['%noun&!何|なに|なん|誰|だれ|どなた|どこ|いつ|どれ|どちら|どっち', '=でも'] }, // 誰でも is "anyone"
     search: ['でも'],
   }),
   p({

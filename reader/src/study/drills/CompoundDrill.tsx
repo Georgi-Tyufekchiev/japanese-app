@@ -14,6 +14,7 @@ import { speakJapanese } from '../../speech';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { WordRuby } from '../../ui/WordRuby';
 import { emptyDrillText, usePracticeWrites } from './practiceWrites';
+import { PageHeader } from '../../ui/PageHeader';
 
 /** Words per round, as on the phone. */
 const WORDS = 8;
@@ -142,12 +143,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
     const stamp = sessionStamp(score.right, score.total);
     return (
       <div className="view summary drill-summary">
-        <header className="view-header">
-          <p className="section-title">Compounds</p>
-          <h1>
-            {items.length === 0 ? 'Nothing to practise yet' : score.total === 0 ? 'Stopped before the first kanji' : `${score.right} / ${score.total} kanji right`}
-          </h1>
-        </header>
+        <PageHeader over="Compounds" title={items.length === 0 ? 'Nothing to practise yet' : score.total === 0 ? 'Stopped before the first kanji' : `${score.right} / ${score.total} kanji right`} />
         {stamp && (
           <p className="stamp" lang="ja" title={stamp.en}>
             {stamp.ja}
@@ -201,6 +197,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
 
       <div className="writing-layout">
         <aside className="card writing-prompt">
+          <div className="writing-details">
           <p className="writing-status">Write the word, one kanji at a time</p>
           <p className="compound-reading" lang="ja">
             {item.word.reading} <SpeakButton text={item.word.reading} label="Hear it again (P)" />
@@ -242,6 +239,7 @@ export function CompoundDrill({ onExit }: { onExit: () => void }) {
               <WordRuby segments={item.word.furigana} conjugation={item.word.conjugation} className="compound-word" />
             </div>
           )}
+          </div>
           <div className="writing-actions">
             {wordDone ? (
               <button className="button" onClick={nextWord}>

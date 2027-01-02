@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import type { WordKnowledge } from '@/types/kanji';
@@ -7,13 +7,15 @@ import { isAiTranslation } from '@/utils/savedLines';
 import type { Piece } from '@/utils/sentence';
 import { sentenceCards, type PhraseRole, type SentenceCard } from '@/utils/sentenceCard';
 
-import { contextAt } from '../ai/context';
+import { contextAt, type LineContext } from '../ai/context';
 import { LineTranslation } from '../ai/LineTranslation';
+import { useAiEnabled } from '../ai/useAiEnabled';
 import { patternName } from '../overlay/GrammarCard';
 import { glossIn } from '../ui/lineGloss';
 import { RubyText } from '../ui/RubyText';
 import { navigate } from './nav';
-import type { KnownEnglish } from './sentenceEnglish';
+import { otherEnglish, type KnownEnglish } from './sentenceEnglish';
+import type { Origin } from './trail';
 import { groupUnits, lineUnits, notesBeyond, ownBreakdown, phraseRanges, sentenceParts, type SentencePart, type Unit } from './sentenceLayout';
 
 /** The sentence card's roles that carry the sentence get a colour; the rest stay quiet (as on the phone). */
@@ -24,22 +26,66 @@ function roleClass(role: PhraseRole): string {
   return '';
 }
 
-/** English held for a sentence, the AI's marked ✦. */
-export function English({ english }: { english: KnownEnglish }) {
+/** The text the English is of, and the context its card would ask the AI with: where another version is looked for. */
+interface Compared {
+  text: string;
+  context: LineContext | null;
+}
+
+/** English held for a sentence, the AI's marked ✦, a borrowed one saying whose it is. */
+export function English({ english, compare }: { english: KnownEnglish; compare?: Compared }) {
   const ai = isAiTranslation(english.translationBy);
   return (
-    <p className="sentence-english-known" title={ai ? '✦ AI translation; may be wrong' : undefined}>
-      {ai && <span className="ai-mark">✦ </span>}
-      {english.translation}
-    </p>
+    <>
+      <p className="sentence-english-known" title={ai ? '✦ AI translation; may be wrong' : undefined}>
+        {ai && <span className="ai-mark">✦ </span>}
+        {english.translation}
+        {english.from && <span className="muted"> · {english.from}</span>}
+      </p>
+      {compare && <Compare english={english} {...compare} />}
+    </>
   );
 }
 
+/** "Compare", closed, when another version of this English is held. Nothing to edit. */
+function Compare({ english, text, context }: Compared & { english: KnownEnglish }) {
+  const ai = useAiEnabled();
+  // By value: callers build these anew on every render. The answer shows only under what it was read for.
+  const key = JSON.stringify([text, context, english.translation, english.translationBy, ai]);
+  const [found, setFound] = useState<{ key: string; other: KnownEnglish | null } | null>(null);
+  useEffect(() => {
+    let active = true;
+    const [of, about, translation, translationBy, on] = JSON.parse(key) as [string, LineContext | null, string, string | null, boolean];
+    void otherEnglish(of, about, { translation, translationBy }, on).then((other) => active && setFound({ key, other }));
+    return () => {
+      active = false;
+    };
+  }, [key]);
+  return found?.key === key && found.other ? <Comparison key={key} other={found.other} /> : null;
+}
+
+export function Comparison({ other }: { other: KnownEnglish }) {
+  return (
+    <details className="english-compare">
+      <summary className="muted">Compare</summary>
+      <English english={other} />
+    </details>
+  );
+}
+
+/** What goes under an opened pattern row (Mined: its practice), and which rows are open. */
+export interface RowExtra {
+  open: ReadonlySet<string>;
+  onToggle: (patternId: string, open: boolean) => void;
+  render: (pattern: GrammarPattern) => ReactNode;
+}
+
 /** A pattern the sentence uses, on one line: the row opens its formation and points, → its page in Grammar. */
-function PatternRow({ pattern, label }: { pattern: GrammarPattern; label?: string }) {
+function PatternRow({ pattern, label, origin, extra }: { pattern: GrammarPattern; label?: string; origin?: Origin; extra?: RowExtra }) {
+  const opened = extra?.open.has(pattern.id) ?? false;
   return (
     <li className={`line-pattern${label ? ' line-pattern-main' : ''}`}>
-      <details open={label !== undefined}>
+      <details open={label !== undefined || opened} onToggle={extra && ((e) => extra.onToggle(pattern.id, e.currentTarget.open))}>
         <summary>
           <span className="line-pattern-chevron" aria-hidden="true">
             ▾
@@ -67,15 +113,17 @@ function PatternRow({ pattern, label }: { pattern: GrammarPattern; label?: strin
               </li>
             ))}
           </ul>
+          {/* Only the opened row reads examples. */}
+          {opened && extra?.render(pattern)}
         </div>
       </details>
       <button
         className="line-pattern-open"
         title="Open in Grammar"
         aria-label={`Open ${patternName(pattern)} in Grammar`}
-        onClick={() => navigate({ section: 'grammar', patternId: pattern.id })}
+        onClick={() => navigate({ section: 'grammar', patternId: pattern.id, from: origin })}
       >
-        →
+        Grammar →
       </button>
     </li>
   );
@@ -206,8 +254,8 @@ function useWordKeys(root: RefObject<HTMLDivElement | null>, breakdown: Sentence
 
 /**
  * A broken-down text studied, the same on Breakdown, a mined line and Narabekae's reveal. Sentence by sentence, in
- * reading order: the words with furigana and a few words of English, the English, how it is built, the grammar it uses
- * (each one click from Study's Grammar page), the notes. `pattern` is a grammar pattern id to show first and by name
+ * reading order: the words with furigana and a few words of English, the English, the grammar it uses (each one click
+ * from Study's Grammar page), how it is built, the notes. `pattern` is a grammar pattern id to show first and by name
  * (Narabekae's: found by id, since the reader's breakdown may not find what the pool's did).
  */
 export function SentenceStudy({
@@ -225,7 +273,12 @@ export function SentenceStudy({
   chosenPiece = null,
   onChoose,
   detail,
+  origin,
+  rowExtra,
 }: SentenceProps & {
+  rowExtra?: RowExtra;
+  /** The page this is on, passed to Grammar so it can offer the way back. */
+  origin?: Origin;
   /** English for the whole text: shown once. Without it each sentence has its own, from `known` or `translate`. */
   english?: ReactNode;
   known?: ReadonlyMap<string, KnownEnglish>;
@@ -288,6 +341,7 @@ export function SentenceStudy({
           />
         );
         const held = known?.get(text);
+        const context = inContext && several ? contextAt(texts, n, null) : null;
         return (
           <section key={part.start} className="sentence" aria-label={several ? `Sentence ${n + 1}` : undefined}>
             <p className="sentence-type">{card.type.label}</p>
@@ -307,23 +361,23 @@ export function SentenceStudy({
             </p>
             {here && detail}
             {!several && above}
-            {!whole && (held ? <English english={held} /> : translate && <LineTranslation line={own} context={inContext && several ? contextAt(texts, n, null) : null} />)}
+            {!whole && (held ? <English english={held} compare={{ text: own.text, context }} /> : translate && <LineTranslation line={own} context={context} />)}
             {!whole && n === 0 && afterEnglish}
-
-            <h2 className="section-title">How it&apos;s built</h2>
-            <Phrases card={card} ranges={ranges} pieces={breakdown.pieces} chosenPiece={chosenPiece} onChoose={onChoose} />
 
             {((chosen && n === 0) || shown.length > 0) && (
               <>
                 <h2 className="section-title">Grammar</h2>
                 <ul className="line-patterns">
-                  {chosen && n === 0 && <PatternRow pattern={chosen} label={patternLabel} />}
+                  {chosen && n === 0 && <PatternRow pattern={chosen} label={patternLabel} origin={origin} extra={rowExtra} />}
                   {shown.map((p) => (
-                    <PatternRow key={p.id} pattern={p} />
+                    <PatternRow key={p.id} pattern={p} origin={origin} extra={rowExtra} />
                   ))}
                 </ul>
               </>
             )}
+
+            <h2 className="section-title">How it&apos;s built</h2>
+            <Phrases card={card} ranges={ranges} pieces={breakdown.pieces} chosenPiece={chosenPiece} onChoose={onChoose} />
 
             {notes.length > 0 && (
               <>

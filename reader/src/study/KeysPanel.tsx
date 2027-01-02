@@ -3,11 +3,22 @@ import { create } from 'zustand';
 
 import { ShortcutList } from '../ui/ShortcutList';
 import { STUDY_SHORTCUTS, VIDEO_SHORTCUTS } from '../ui/shortcuts';
+import { keptFromPage } from './CommandPaletteKeys';
+import { giveBackFocus } from './opener';
 
-export const useKeysPanel = create<{ shown: boolean; toggle: () => void; close: () => void }>((set) => ({
+export const useKeysPanel = create<{ shown: boolean; opener: Element | null; toggle: () => void; close: () => void }>((set, get) => ({
   shown: false,
-  toggle: () => set((s) => ({ shown: !s.shown })),
-  close: () => set({ shown: false }),
+  opener: null,
+  toggle: () => {
+    if (get().shown) return get().close();
+    set({ shown: true, opener: typeof document === 'undefined' ? null : document.activeElement });
+  },
+  close: () => {
+    const { shown, opener } = get();
+    if (!shown) return;
+    set({ shown: false, opener: null });
+    giveBackFocus(opener);
+  },
 }));
 
 const isTyping = (target: EventTarget | null) =>
@@ -19,14 +30,15 @@ export function KeysPanel() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === '?' && !event.ctrlKey && !event.altKey && !isTyping(event.target)) {
+      const open = useKeysPanel.getState().shown;
+      if (event.key === '?' && !event.ctrlKey && !event.altKey && !event.isComposing && !isTyping(event.target)) {
         event.preventDefault();
         toggle();
-      } else if (event.key === 'Escape' && useKeysPanel.getState().shown) {
-        // Taken here, so the section under the panel doesn't also act on it.
-        event.stopImmediatePropagation();
+      } else if (event.key === 'Escape' && open) {
         close();
       }
+      // While it is up nothing under it acts on a key; the card's own button still works.
+      if (open && keptFromPage(event)) event.stopImmediatePropagation();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

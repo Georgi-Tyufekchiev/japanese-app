@@ -479,7 +479,7 @@ comprehension %; a text reader takes a pasted text, a `.txt` or an `.epub`. All 
 Study opens from the toolbar button in its own tab (a second click focuses it). It is designed for a wide screen, a
 keyboard and the pen tablet, over the same data and logic as KanjiApp; each screen reuses the logic its KanjiApp screen
 uses. Each page answers one question (pc-redesign.md 4). The rail is grouped (`RAIL`, `study/sections.ts`): Today ·
-Practice · Read and watch · Mined lines · Library · and, low and quiet, Stats, Journey, Daily, Data, Settings. Ctrl+K
+Practice · Read and watch (with Mined lines) · Library · and, low and quiet, Stats, Journey, Daily, Data, Settings. Ctrl+K
 and the kanji hover work anywhere.
 
 | Section | What it is | Where (`reader/src/study/`) |
@@ -490,10 +490,10 @@ and the kanji hover work anywhere.
 | · Writing | The prompt beside a canvas as large as the window allows (`ink/useBoardSize.ts`); the pen always draws and once used the mouse doesn't; U takes the last grade back (`undoWritingReview`: its log row, the progress and the card it moved); pressure-shaped strokes; replay and stroke feedback from shared code; Space reveal, 1 Fail, 3 Pass, O, R, G, ⌫, Del | `review/WritingSession.tsx`, `src/ink/` |
 | Read and watch | Breakdown (a text studied sentence by sentence, the chosen word beside it; recent sentences; six real sentences to try when empty; "Save line" keeps the text as a saved line, `source_kind` `text`), and links to Local video and the Text reader (pc-sources.md V3, V7) | `BreakdownView.tsx` |
 | Mined lines | What have I collected, and from where: sources (All lines, then Netflix, YouTube, Crunchyroll, Songs, Video files, Pages, Text reader), the chosen source's lines, the line studied in a pane (as a Breakdown sentence; a click shows the word's details under its sentence, Esc closes them). Deleting the chosen line chooses the one beside it | `MinedView.tsx`, `mined/`, `words/SavedLineStudy.tsx` |
-| Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, the lists and ★ My words as chips (drop rows on one to add them), sort by any column, file-manager selection, K, a bulk bar, a right-click menu, Looked up 3+ (pc-sources.md V8); the word's pane beside it (forms, the kanji, where it was met) | `words/` |
-| Kanji | The grid (box colours, filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board, and the full-screen practice sheet for the pen (never graded or logged; `utils/practiceSheet.ts`) | `kanji/` |
-| Grammar | Patterns: a searchable list by level and topic, or "From your videos" (breakdown.md 7.9), beside the chosen pattern (formation, note, example, corpus sentences with the pattern marked, the learner's own sentences); Making questions; Connectors; こそあど and pronouns; Counters & numbers | `grammar/` |
-| Lists | A list open straight away, the lists in a 400 px pane; each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
+| Words | A table of the words met (or the dictionary): search, kind / JLPT / state filters, ★ My words and the first four lists as chips with the rest under More lists (drop rows on one to add them), sort by any column (Kind and Lists go under the meaning where the table is narrow), file-manager selection, K, a bulk bar, a right-click menu, Looked up 3+ (pc-sources.md V8); the word's pane beside it (forms, the kanji, where it was met) | `words/` |
+| Kanji | The grid (Meanings, a first meaning a tile and the box as a dot under a legend, or Compact; filters) and the kanji beside it: stroke numbers drawing themselves, readings, the box selector and "I know this kanji" (back to New asks first), lists, note, readings in words, components, lookalikes, a practice board, and the full-screen practice sheet for the pen (never graded or logged; `utils/practiceSheet.ts`) | `kanji/` |
+| Grammar | Patterns: a searchable list by level and topic, or "From your videos" (breakdown.md 7.9), beside the chosen pattern (formation, note, example, then sentences with it, familiar ones first, and for some patterns a short practice, below); Making questions; Connectors; こそあど and pronouns; Counters & numbers | `grammar/` |
+| Lists | A list open straight away, the index of lists beside it; each list's kanji (Paste kanji) and words, a Shirabe Jisho file imported from disk, course and core lists | `lists/` |
 | Stats | Is this working: three answers on top, the graphs below (4.10) | `StatsView.tsx`, `StatsAnswers.tsx`, `StatsLearning.tsx`, `src/stats/` |
 | Journey (旅) | Tama's journey: the painted Tōkaidō map, Tama's card with Yuki, the postcards, the stamp book (B), the souvenirs (T), sound off by default (`docs/pc-garden.md`); an old `#/garden` address lands here | `journey/` |
 | Daily | Six daily puzzles, practice only (`docs/daily-games.md`) | `src/daily/` |
@@ -505,10 +505,28 @@ and the kanji hover work anywhere.
 **A sentence studied** (`study/SentenceStudy.tsx`, one component for Breakdown, a mined line and Narabekae's reveal),
 per sentence in reading order: its type; the words as one unit each with furigana and a gloss, 、。」 bound to the word
 before and 「 to the word after; the English (a saved line's or a dictionary example's own, else the ✦ Translate button,
-only on a click); How it's built (choosing a phrase marks its words and the other way round); Grammar (a row a pattern:
+only on a click. English that is not the line's own says whose: Dictionary example, or From a saved line's source.
+Where a person's and a ✦ one are both stored for the text, a closed Compare shows the other; it calls nothing and edits
+nothing, as the reader has no editing of English); How it's built (choosing a phrase marks its words and the other way round); Grammar (a row a pattern:
 meaning, the link to its page, formation and points folded); Notes. Then "✦ What it reads as" on Breakdown. ← → move
-between words. Back from Grammar, Words or Kanji returns to the same sentence, word and scroll position (kept in memory
-for the tab, `study/sessionMemory.ts`).
+between words.
+
+**A pattern's sentences** (`grammar/familiar.ts`): the line or sentence you came from, then your own (saved, or broken
+down), then another from the dictionary; the rest behind More examples.
+
+**Practice** (`grammar/PatternPractice.tsx`, a checked set of patterns): one to three sentences, on a Grammar pattern or
+under its opened row in a mined line. The answer is off the page until Reveal; then Got it 3, Again 1 or Skip (a miss
+once more at the end), Space reveals and Esc closes. Nothing is written: no review, streak or log. `CLAUDE.md` keeps
+drilling to a lesson page or Today's guided session; this is the learner's newer wish for the reader
+(`docs/pc-next/learning-and-polish.md`, L3).
+
+**Back** returns to the exact place: the Mined line, source filter and chosen word; Breakdown's sentence, piece and
+unsent text; the grammar tab, pattern, search, order, levels and practice round; the word or kanji open and the table's
+filters; scroll and focus. Each history entry holds two numbers; what they stand for is in memory for the tab
+(`study/trail.ts`, DOM side `study/sessionMemory.ts`), so after a reload a section opens as usual. A rail click opens a
+section where it was last left. A link adds an entry; choosing from a list (a row, a tile, an arrow key) does not. A
+pattern or page opened from a line or sentence has `← Back to line` / `← Back to sentence` in Grammar's header. Breakdown opened from a saved line
+keeps that line's English, clip and way back; a line since deleted is said to be gone.
 
 **Not on the PC**: haptics, widgets, text from photos, iPhone ↔ iPad Multipeer sync (the reader links over home
 Wi-Fi instead, 5.4).
@@ -1140,11 +1158,13 @@ What stays the same as KanjiApp is what the learner's data *means*:
 
 - **Colours** come from `constants/colors.ts`, so both apps change together. `npm run theme`
   (`reader/scripts/theme-css.mjs`) writes them (light and dark) as CSS variables to `src/ui/theme.css`, and the dark
-  palette plus `OVERLAY_COLORS` to `src/ui/overlay-theme.css` (both generated and gitignored, imported first). No hex
-  literals in the reader's CSS. Small coloured text uses the `*Text` shades.
+  palette plus `OVERLAY_COLORS` to `src/ui/overlay-theme.css` (both generated and gitignored, imported first). The
+  extension pages' dark ground is a cool grey of the reader's own (`scripts/desktop-palette.mjs`, in `theme.css` and
+  `player-theme.css`); nothing drawn on a site gets it. No hex literals in the reader's CSS. Small coloured text uses the `*Text` shades.
 - **Scales** (pc-redesign.md 3): type 12, 13, 15, 18, 22, 28 px (`--text-display` 40), `--ja-scale` 1.2 on Japanese beside
   English, spacing 4, 8, 12, 16, 24, 40 px, `--reading-width` about 1,000 px, in `src/ui/tokens.css`; the overlay's scale,
-  measured from the line, in `src/ui/overlay-scale.css`. `ui/__tests__/cssScale.test.ts` fails on a literal outside them.
+  measured from the line, in `src/ui/overlay-scale.css`. The extension pages also load `src/ui/desktop.css`: the same
+  names grow from 1700 and 2200 wide (body 16 and 19), with the rail, frame and control sizes. `ui/__tests__/cssScale.test.ts` fails on a literal outside them.
 - **One `.button`** (`src/ui/base.css`, variants set `--button-color`) on every page and in the word popups; the video
   controls stay their own.
 - **Fonts** (Hiragino isn't installed on Windows): headwords `"Yu Mincho", "Noto Serif JP", serif`; UI `"Yu Gothic UI",
@@ -1207,10 +1227,23 @@ The panel beside the video (transcript, 30% of the window at first):
 └───────────┴──────────────────────────────────────────┴─────────────────────────────┘
 ```
 
-- A grouped rail (pc-redesign.md 3), the main pane, and a detail pane beside it (never over it).
+- A grouped rail (216, 250 or 296 wide; Mined lines under Read and watch; a Search button for Ctrl+K), the pages in one
+  centred frame with a shared header, and a detail pane beside the content (never over it). pc-next/README.md D1.
 - Sessions (flashcards, writing, drills, a list's words) take the full window: the rail is hidden while a round runs
   and on its summary. The writing canvas gets most of the screen, with the prompt beside it.
+  A card, a prompt and the rating bar keep their place from front to back to the next; long details scroll on their own.
+- Today shows what is left with one Start over a still landscape, then the queues beside the calendar. Practice puts
+  cards and words left, drills and writing right.
+- Mined draws 200 lines at a time ("Show N more"), always enough to hold the chosen one.
+- Mined's sources are a filter on top (a search box past 8 of them); at 1250 and below the chosen line shows alone, with
+  a Back. A studied sentence reads: Japanese, English, grammar, how it is built.
+- Words and Kanji: at 1250 and below an open word or kanji has the page to itself, with a named Back; the list stays
+  underneath as it was.
 - Dialogs only for real choices (Save to…, Merge a file); everything else happens in place.
+- Settings and Data list their sections at the left and show one form (`SectionNav.tsx`); the others stay mounted and
+  hidden, so nothing typed is lost, and the trail brings the chosen one back. At 1250 and below the list runs on top.
+- Daily shows the month beside the games; the text reader and the local video page put what was opened before beside
+  the start.
 
 ### 7.5 Keyboard shortcuts
 
@@ -1241,7 +1274,7 @@ Local video or the Text reader, set the theme, show the keys. A round asked from
 |---|---|---|
 | Extension framework | **WXT** (Vite-based, Manifest V3, shadow-root content UIs) | Handles reloading and the manifest; a Firefox build later is one flag |
 | UI (overlay, popup, panel, player, Study) | **React DOM** (same major version as KanjiApp) + plain CSS with the generated variables | One stack for everything. A small component set of our own (`RubyText`, `WordPopup`, `SubtitleLine`, `Transcript`, `SaveTo`, `KnownToggle`, `DataTable`, `Pane`, `CommandPalette`, `PenCanvas`). A headless table library (e.g. TanStack Table) if the word table needs one. |
-| Study routing | a small hash router of our own (`src/study/nav.ts`) | Extension pages have no server, so no Expo Router |
+| Study routing | a small hash router of our own (`src/study/nav.ts`), with an in-memory trail over the browser's history (`src/study/trail.ts`) | Extension pages have no server, so no Expo Router |
 | Pen canvas | DOM pointer events + SVG (KanjiVG paths, like KanjiApp) | Pressure from `PointerEvent.pressure`; logic from `utils/ink.ts`, `utils/strokeFeedback.ts`, `utils/strokeTimeline.ts` |
 | Local AI (optional) | **Ollama** on `127.0.0.1` (Gemma 4 26B A4B, or E4B as the light one) | Off by default; translation only; temperature 0, JSON schema, kept per line (breakdown.md 5) |
 | Database | **`@sqlite.org/sqlite-wasm`**, `opfs-sahpool` VFS, in a worker | FTS5 and JSON checked in S1 |

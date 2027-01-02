@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-
 /**
  * Study's sections and how the left rail groups them (docs/pc-reader.md 7.4, brief in docs/pc-redesign.md 2,
  * docs/pc-redesign.md P2). The groups, their names and their order are all here and nowhere else: the rail
@@ -85,9 +83,9 @@ export const RAIL: readonly RailGroup[] = [
         href: '/text.html',
         title: 'Paste Japanese text or open a .txt file: underlined by what you know, with the share you know',
       },
+      item('mined'),
     ],
   },
-  { id: 'mined', items: [item('mined')] },
   { id: 'library', label: 'Library', items: [item('words'), item('kanji'), item('grammar'), item('lists')] },
   { id: 'quiet', quiet: true, items: [item('stats'), item('journey'), item('daily'), item('data'), item('settings')] },
 ];
@@ -97,16 +95,4 @@ export function sectionFromHash(hash: string): SectionId {
   const raw = hash.replace(/^#\/?/, '');
   const id = raw === 'garden' ? 'journey' : raw === 'review' ? 'practice' : raw;
   return SECTIONS.find((s) => s.id === id)?.id ?? 'today';
-}
-
-const fromHash = (): SectionId => sectionFromHash(window.location.hash);
-
-export function useSection(): [SectionId, (id: SectionId) => void] {
-  const [section, setSection] = useState(fromHash);
-  useEffect(() => {
-    const onHash = () => setSection(fromHash());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-  return [section, (id) => (window.location.hash = `/${id}`)];
 }

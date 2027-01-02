@@ -15,15 +15,19 @@
 }
 
 /*
- * The page frame (docs/pc-redesign.md 4): every page of Study starts at the same edge, the pane's left padding. A wide
- * page (a table, a board) takes the whole pane; a reading page (.reading) takes --reading-width from the same edge, so
- * a line of text is never longer than it reads. Nothing is centred and nothing stops at a window's width.
+ * The page (docs/pc-next/README.md D1). Study centres it in the pane as one frame (study/shell.css, ui/desktop.css); a
+ * reading page (.reading) keeps --reading-width from the frame's left edge, so prose is never centred or too long.
  */
 .view {
   display: flex;
   flex-direction: column;
   gap: var(--space-md, 16px);
   padding-bottom: var(--space-xl, 40px);
+}
+
+/* Nothing in a page is wider than the page: long content wraps or scrolls in its own box. */
+.view > * {
+  min-width: 0;
 }
 
 .view.reading {

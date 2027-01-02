@@ -4,7 +4,7 @@ import { localDateString } from '@/services/srs/dates';
 
 import { useDataStore } from './dataStore';
 
-export type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed'; message: string };
+export type Loaded<T> = { state: 'loading' } | { state: 'ready'; value: T } | { state: 'failed'; message: string; retry?: () => void };
 
 /** A tab hidden this long loads again when it comes back, whatever else happened (a safety net). */
 export const STALE_AFTER_MS = 30 * 60_000;
@@ -49,7 +49,8 @@ export function useLoad<T>(load: () => Promise<T>): Loaded<T> {
     load().then(
       (value) => active && setLoaded({ state: 'ready', value }),
       (error: unknown) =>
-        active && setLoaded({ state: 'failed', message: error instanceof Error ? error.message : String(error) }),
+        active &&
+        setLoaded({ state: 'failed', message: error instanceof Error ? error.message : String(error), retry: () => setVisible((v) => v + 1) }),
     );
     return () => {
       active = false;

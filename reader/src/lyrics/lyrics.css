@@ -55,6 +55,11 @@
   cursor: pointer;
 }
 
+.lyrics-time:hover,
+.lyrics-time:active {
+  color: var(--panel-text);
+}
+
 .lyrics-row:hover .lyrics-time,
 .lyrics-row.current .lyrics-time,
 .lyrics-time:focus-visible {

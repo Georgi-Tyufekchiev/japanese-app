@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
 import { patternsInLine, type GrammarPattern } from '@/utils/grammarPatterns';
@@ -23,12 +23,13 @@ function roleClass(role: PhraseRole): string {
 
 /** "Looks wrong": keeps the line in Study → Data's list of lines the breakdown could not read (breakdown.md 7.6). */
 function LooksWrong({ text }: { text: string }) {
-  const [state, setState] = useState<'idle' | 'added' | 'failed'>('idle');
-  useEffect(() => setState('idle'), [text]);
+  // Held with its line: a late answer for the line before never shows on this one.
+  const [held, setHeld] = useState<{ text: string; state: 'added' | 'failed' } | null>(null);
+  const state = held?.text === text ? held.state : 'idle';
   const mark = async () => {
     const source = player()?.source();
     const key = source?.videoId ? `${source.site}:${source.videoId}` : UNREAD_OTHER;
-    setState((await markUnread(key, text)) ? 'added' : 'failed');
+    setHeld({ text, state: (await markUnread(key, text)) ? 'added' : 'failed' });
   };
   return (
     <p className="line-card-wrong">

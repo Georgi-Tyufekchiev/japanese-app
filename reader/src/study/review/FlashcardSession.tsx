@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
   flashcardScheduling,
@@ -26,6 +26,7 @@ import {
   PRACTICE_ROUND_MAX,
   SLIP_LAPSES,
   type Flashcard,
+  type CardStyle,
   type FlashcardDeck,
   type FlashcardSettings,
   type ForecastDay,
@@ -57,6 +58,7 @@ import {
   type Round,
 } from './session';
 import { holdLinkSync } from '../../link/hold';
+import { PageHeader } from '../../ui/PageHeader';
 
 /**
  * What a session starts with: today's cards of a deck, a practice round, new cards past the daily limit, or the
@@ -292,54 +294,20 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
         </button>
       </header>
 
-      <div className="split-card card">
-        <section className="split-question">
-          <CardFront
-            card={card}
-            style={style}
-            spoken={spoken}
-            showReading={(hint || display.cardFrontReading || showBack) && style === 'read'}
-            politeVerbs={display.politeVerbs}
-            example={loaded?.kind === 'word' ? loaded.example : null}
-          />
-          {!showBack && (
-            <p className="hint-keys">
-              {style === 'read' && !display.cardFrontReading && (
-                <button className={`hint-key${hint ? ' on' : ''}`} onClick={() => setHint((on) => !on)}>
-                  <span lang="ja">ふりがな</span>
-                </button>
-              )}
-              {spoken && (
-                <button className="hint-key" onClick={() => void speakJapanese(spoken)}>
-                  <kbd>P</kbd> hear it
-                </button>
-              )}
-            </p>
-          )}
-        </section>
-        <section className="split-answer">
-          {showBack ? (
-            loaded ? (
-              <>
-                {(card.memory?.lapses ?? 0) >= SLIP_LAPSES && (
-                  <SlippingStrip key={key} lapses={card.memory?.lapses ?? 0} details={loaded} />
-                )}
-                <CardBack details={loaded} politeVerbs={display.politeVerbs} hideNote={(card.memory?.lapses ?? 0) >= SLIP_LAPSES} />
-              </>
-            ) : details.has(cardKey(card)) ? (
-              <p className="error">This card could not be loaded.</p>
-            ) : (
-              <p className="muted">Loading…</p>
-            )
-          ) : (
-            <button className="reveal-area" onClick={() => setRound(reveal(round))}>
-              <span>{frontQuestion(card, style)}</span>
-              <span className="muted">
-                <kbd>Space</kbd> show the answer
-              </span>
-            </button>
-          )}
-        </section>
+      <SplitCard
+        id={key}
+        card={card}
+        style={style}
+        spoken={spoken}
+        showBack={showBack}
+        loaded={loaded}
+        failed={!loaded && details.has(cardKey(card))}
+        politeVerbs={display.politeVerbs}
+        frontReading={display.cardFrontReading}
+        hint={hint}
+        onHint={() => setHint((on) => !on)}
+        onReveal={() => setRound(reveal(round))}
+      >
         <footer className="rate-bar">
           {card.intro ? (
             <>
@@ -374,7 +342,7 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
             ))
           )}
         </footer>
-      </div>
+      </SplitCard>
       <p className="session-foot muted">
         {round.undoable.length > 0 && (
           <button className="link" onClick={() => void undo()}>
@@ -382,6 +350,96 @@ export function FlashcardSession({ start, onExit }: { start: SessionStart; onExi
           </button>
         )}
       </p>
+    </div>
+  );
+}
+
+/**
+ * One card: the question, the answer beside it once shown, and the bar under both. Its frame keeps one height, so the
+ * question and the bar stay where they are from front to back to the next card; a long answer scrolls on its own. The
+ * front's markup holds nothing of the answer.
+ */
+export function SplitCard({
+  id,
+  card,
+  style,
+  spoken,
+  showBack,
+  loaded,
+  failed,
+  politeVerbs,
+  frontReading,
+  hint,
+  onHint,
+  onReveal,
+  children,
+}: {
+  /** This showing of the card: its two halves are new for the next, and scrolled to the top. */
+  id: string | null;
+  card: Flashcard;
+  style: CardStyle;
+  spoken: string | null;
+  showBack: boolean;
+  loaded: CardDetails | null;
+  failed: boolean;
+  politeVerbs: boolean;
+  /** "Reading on card fronts" is on. */
+  frontReading: boolean;
+  /** The reading was asked for on this card. */
+  hint: boolean;
+  onHint: () => void;
+  onReveal: () => void;
+  /** The bar along the bottom. */
+  children?: ReactNode;
+}) {
+  const slipping = (card.memory?.lapses ?? 0) >= SLIP_LAPSES;
+  return (
+    <div className="split-card card">
+      <section key={`q${id}`} className="split-question">
+        <CardFront
+          card={card}
+          style={style}
+          spoken={spoken}
+          showReading={(hint || frontReading || showBack) && style === 'read'}
+          politeVerbs={politeVerbs}
+          example={loaded?.kind === 'word' ? loaded.example : null}
+        />
+        {/* Kept on the back, empty, so the question doesn't move. */}
+        <p className="hint-keys">
+          {!showBack && style === 'read' && !frontReading && (
+            <button className={`hint-key${hint ? ' on' : ''}`} onClick={onHint}>
+              <span lang="ja">ふりがな</span>
+            </button>
+          )}
+          {!showBack && spoken && (
+            <button className="hint-key" onClick={() => void speakJapanese(spoken)}>
+              <kbd>P</kbd> hear it
+            </button>
+          )}
+        </p>
+      </section>
+      <section key={`a${id}`} className="split-answer" aria-label="Answer" tabIndex={showBack ? 0 : undefined}>
+        {showBack ? (
+          loaded ? (
+            <>
+              {slipping && <SlippingStrip lapses={card.memory?.lapses ?? 0} details={loaded} />}
+              <CardBack details={loaded} politeVerbs={politeVerbs} hideNote={slipping} />
+            </>
+          ) : failed ? (
+            <p className="error">This card could not be loaded.</p>
+          ) : (
+            <p className="muted">Loading…</p>
+          )
+        ) : (
+          <button className="reveal-area" onClick={onReveal}>
+            <span>{frontQuestion(card, style)}</span>
+            <span className="muted">
+              <kbd>Space</kbd> show the answer
+            </span>
+          </button>
+        )}
+      </section>
+      {children}
     </div>
   );
 }
@@ -486,9 +544,9 @@ function Summary({
 
   return (
     <div className="view summary">
-      <header className="view-header">
-        <h1>
-          {left > 0
+      <PageHeader
+        title={
+          left > 0
             ? 'Stopped for now'
             : reviewed === 0
             ? practiceRound
@@ -506,9 +564,9 @@ function Summary({
                 ? 'Slipping cards reviewed'
                 : start.kind === 'mix'
                 ? 'Mixed review complete'
-                : 'Session complete'}
-        </h1>
-      </header>
+                : 'Session complete'
+        }
+      />
       {stamp && (
         <p className="stamp" lang="ja" title={stamp.en}>
           {stamp.ja}

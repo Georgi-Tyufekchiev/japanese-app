@@ -1,0 +1,88 @@
+/* One practice round (PatternPractice.tsx). While it is open the page draws nothing that says the answer. */
+.grammar-layout.practising {
+  grid-template-columns: minmax(0, var(--reading-width));
+}
+
+.practice.open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.practice > .button {
+  align-self: flex-start;
+}
+
+.practice-head,
+.practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.practice-head {
+  justify-content: space-between;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-face {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.practice-face p {
+  margin: 0;
+}
+
+/* Ruby needs the height of the line, and a long sentence wraps. */
+.practice-sentence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-xs) 0;
+  font-size: calc(var(--text-2xl) * var(--ja-scale));
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.practice-sentence .speak {
+  margin-left: var(--space-sm);
+}
+
+.practice-word {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.practice-word:hover {
+  background: var(--indigo-soft);
+}
+
+.practice-prompt,
+.practice-english {
+  font-size: var(--text-lg);
+}
+
+.practice-reason {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.button.practice-again {
+  --button-color: var(--vermilion);
+  --button-soft: var(--vermilion-soft);
+  color: var(--vermilion-text);
+}

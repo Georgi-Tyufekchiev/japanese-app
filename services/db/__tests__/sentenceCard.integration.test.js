@@ -534,3 +534,84 @@ describe('the English keeps what turns the meaning', () => {
     expect(card.phrases[0].role).not.toBe('describes');
   });
 });
+
+describe('な, て and でも by what stands around them', () => {
+  const { sentenceCards } = require('../../../utils/sentenceCard');
+  const { MUSES, FORBIDS } = require('../../../utils/endings');
+  const breakdown = require('../breakdown');
+
+  beforeAll(() => {
+    mockDb = createNodeDatabase();
+  });
+
+  const read = async (text) => (await breakdown.breakDownText(text)).pieces;
+  const word = (pieces, text) => pieces.find((p) => p.text === text);
+
+  it.each([
+    ['聞きたいな聞けないよ', MUSES],
+    ['聞きたいな、もう一度', MUSES],
+    ['聞きたいなと思う', MUSES],
+    ['元気だなと思った', MUSES],
+    ['寒いな今日は', MUSES],
+    ['行くな行くな', FORBIDS],
+    ['行くなと言われた', FORBIDS],
+    ['泣くな泣かないで', FORBIDS],
+  ])('な in %s', async (text, says) => {
+    expect(word(await read(text), 'な').ending).toBe(says);
+  });
+
+  it.each(['寒いな今日は', '「短気だな」麗華の声だ。'])('%s: what な closes describes nothing after it', async (text) => {
+    expect(sentenceCards(await read(text))[0].phrases[0].describes).toBeNull();
+  });
+
+  it.each([
+    // text, the piece, its word, its first meaning
+    ['ついてって', 'ついてって', '付く', 'to follow'],
+    ['君についてって', 'ついてって', '付く', 'to follow'],
+    ['犬がついてくる', 'ついてくる', '付いてくる', 'to follow'],
+    ['授業についていけない', 'ついていけない', 'ついて行く', 'to keep up'],
+    ['嘘つくな', 'つく', '吐く', 'to tell (a lie)'],
+    ['ため息をついた', 'ついた', '吐く', 'to breathe out'],
+    ['これ持ってって。', '持ってって', '持つ', 'to hold'],
+    ['そこをのけて', 'のけて', '退ける', 'to put something out of the way'],
+    // no てく where someone says it, and nobody follows
+    ['待ってって言った', '待って', '待つ', 'to wait'],
+    ['持ってって言われた', '持って', '持つ', 'to hold'],
+  ])('%s: %s is %s', async (text, piece, dictionary, means) => {
+    const found = word(await read(text), piece);
+    expect(found?.match.word.word).toBe(dictionary);
+    expect(found.match.word.senses[0].glosses.some((g) => g.startsWith(means))).toBe(true);
+  });
+
+  it('自信がついてきた is gained, not followed', async () => {
+    expect(word(await read('自信がついてきた'), 'ついてきた').match.word.senses[0].glosses[0]).toBe('to be gained');
+    expect(word(await read('おまけがついてくる'), 'ついてくる').match.word.senses[0].glosses[0]).toMatch(/^to come with/);
+  });
+
+  it.each([
+    ['いつも遅刻して！', 'statement'],
+    ['また忘れて！', 'statement'],
+    ['ゲームばっかりして！', 'statement'],
+    ['忘れて！', 'request'],
+    ['また電話して！', 'request'],
+    ['いつもそばにいて。', 'request'],
+  ])('%s is a %s', async (text, kind) => {
+    expect(sentenceCards(await read(text))[0].type.kind).toBe(kind);
+  });
+
+  it.each([
+    ['食べられる', 'can eat / is eaten'],
+    ['来られる', 'can come'],
+    ['納豆が食べられる', 'can eat'],
+  ])('%s: %s', async (text, english) => {
+    expect(sentenceCards(await read(text))[0].phrases.at(-1).english).toBe(english);
+  });
+
+  it('誰でも is "anyone", and no example of something', async () => {
+    const pieces = await read('誰でもできる');
+    expect(pieces[0].match.word.senses[0].glosses[0]).toBe('anyone');
+    const points = async (text) => sentenceCards(await read(text))[0].points.map((p) => p.pattern);
+    expect(await points('誰でもできる')).not.toContain('demo-example');
+    expect(await points('お茶でも飲む？')).toContain('demo-example');
+  });
+});

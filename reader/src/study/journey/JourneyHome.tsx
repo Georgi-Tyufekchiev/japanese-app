@@ -21,6 +21,9 @@ import { paletteVars } from './palette';
 import { GiftsPane, PostcardPane, type Panel } from './Panes';
 import { stepStation } from './route';
 import { loadSound, saveSound, useJourneySound } from './sound';
+import { PageHeader } from '../../ui/PageHeader';
+import { SoundIcon } from '../../ui/SoundIcon';
+import { Failed, Loading } from '../../ui/States';
 
 /** Study days, the teahouse stops (docs/daily-games.md 6) and the journey itself: all derived, nothing stored. */
 async function loadJourney() {
@@ -66,7 +69,7 @@ export function JourneyHome() {
   const time = timeOfDay(hour, dark);
   const today = loaded.state === 'ready' ? loaded.value.today : new Date().toISOString().slice(0, 10);
   const weather = weatherFor(today);
-  // Sound is off until the learner turns it on (🔈), and remembered on this PC.
+  // Sound is off until the learner turns it on, and remembered on this PC.
   const [sound, setSoundState] = useState(loadSound);
   const setSound = (on: boolean) => {
     setSoundState(on);
@@ -105,7 +108,9 @@ export function JourneyHome() {
   useEffect(() => {
     if (loaded.state !== 'ready') return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || startsTyping(event)) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing || startsTyping(event)) return;
+      // An enlarged postcard has the page to itself: only Esc, which closes it.
+      if (full && panel?.kind === 'postcard' && event.key !== 'Escape') return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         // West is left on the map, so ← goes on toward 京都.
         setJourneyAt(stepStation(journeyAt ?? legs, event.key === 'ArrowLeft' ? 1 : -1));
@@ -119,8 +124,13 @@ export function JourneyHome() {
     return () => window.removeEventListener('keydown', onKey);
   }, [loaded.state, legs, journeyAt, panel, full, tamaOpen]);
 
-  if (loaded.state === 'loading') return <p className="muted">Looking for Tama…</p>;
-  if (loaded.state === 'failed') return <p className="error">{loaded.message}</p>;
+  if (loaded.state !== 'ready')
+    return (
+      <div className="view garden">
+        <PageHeader title={journeyTitle} />
+        {loaded.state === 'loading' ? <Loading>Looking for Tama…</Loading> : <Failed message={loaded.message} onRetry={loaded.retry} />}
+      </div>
+    );
   const data = loaded.value;
   const state = cat!;
   const season = seasonFor(data.today);
@@ -187,7 +197,13 @@ export function JourneyHome() {
   );
 }
 
-/** One line of figures and the buttons for the book and the souvenirs. */
+const journeyTitle = (
+  <>
+    <span lang="ja">旅</span> Journey
+  </>
+);
+
+/** The page's header: one line of figures and the buttons for the sound, the book and the souvenirs. */
 function JourneyBar({
   legs,
   season,
@@ -209,35 +225,46 @@ function JourneyBar({
 }) {
   const here = placeAt(legs);
   return (
-    <header className="garden-bar">
-      <h1>
-        <span lang="ja">旅</span> Journey
-      </h1>
-      <p className="muted garden-figures">
-        <span>
-          <span lang="ja">{here.station.name}</span> · {here.road.english}
+    <PageHeader
+      className="garden-bar"
+      title={journeyTitle}
+      note={
+        <span className="garden-figures">
+          <span>
+            <span lang="ja">{here.station.name}</span> · {here.road.english}
+          </span>
+          <span lang="ja">{SEASON_LABEL[season]}</span>
+          <span>
+            <span lang="ja">{TIME_LABEL[time]}</span> {TIME_NAME[time]}
+            {weather !== 'fair' && (
+              <>
+                {' · '}
+                <span lang="ja">{weather === 'rain' ? '雨' : '風'}</span> {weather === 'rain' ? 'Rain' : 'Windy'}
+              </>
+            )}
+          </span>
         </span>
-        <span lang="ja">{SEASON_LABEL[season]}</span>
-        <span>
-          <span lang="ja">{TIME_LABEL[time]}</span> {TIME_NAME[time]}
-          {weather !== 'fair' && (
-            <>
-              {' · '}
-              <span lang="ja">{weather === 'rain' ? '雨' : '風'}</span> {weather === 'rain' ? 'Rain' : 'Windy'}
-            </>
-          )}
-        </span>
-      </p>
-      <button className={`button outline${sound ? ' on' : ''}`} aria-pressed={sound} onClick={onSound} title={sound ? 'Sound on' : 'Sound off'}>
-        {sound ? '🔈' : '🔇'}
-      </button>
-      <button className={`button outline${panel?.kind === 'book' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'book' ? null : { kind: 'book' })} title="The stamp book of postcards">
-        <span lang="ja">御朱印</span>
-      </button>
-      <button className={`button outline${panel?.kind === 'gifts' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' })} title="The souvenirs Tama brought home">
-        <span lang="ja">お土産</span>
-      </button>
-    </header>
+      }
+      actions={
+        <>
+          <button
+            className={`button outline${sound ? ' on' : ''}`}
+            aria-pressed={sound}
+            aria-label="Sound"
+            onClick={onSound}
+            title={sound ? 'Sound on' : 'Sound off'}
+          >
+            <SoundIcon on={sound} />
+          </button>
+          <button className={`button outline${panel?.kind === 'book' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'book' ? null : { kind: 'book' })} title="The stamp book of postcards">
+            <span lang="ja">御朱印</span>
+          </button>
+          <button className={`button outline${panel?.kind === 'gifts' ? ' on' : ''}`} onClick={() => onPanel(panel?.kind === 'gifts' ? null : { kind: 'gifts' })} title="The souvenirs Tama brought home">
+            <span lang="ja">お土産</span>
+          </button>
+        </>
+      }
+    />
   );
 }
 

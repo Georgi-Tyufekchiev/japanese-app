@@ -10,7 +10,9 @@ import { InfoButton } from '../../ui/InfoButton';
 import { useDataStore } from '../dataStore';
 import { navigate } from '../nav';
 import { useLoad } from '../useLoad';
-import { DRILLS, loadHub, RoundHost, useRounds, type StartRound } from './rounds';
+import { DRILLS, loadHub, RoundHost, useRounds, type Hub, type Rounds, type StartRound } from './rounds';
+import { PageHeader } from '../../ui/PageHeader';
+import { Failed } from '../../ui/States';
 
 /**
  * Practice (docs/pc-redesign.md 4): what can I practise? One plain table of the practice kinds, each row with its
@@ -21,230 +23,243 @@ export function PracticeView() {
 }
 
 function PracticePage({ start }: { start: StartRound }) {
-  const changed = useDataStore((s) => s.changed);
   const rounds = useRounds(start, useLoad(() => loadHub()));
   const { hub } = rounds;
   if (hub.state === 'loading') return <p className="muted">Counting…</p>;
-  if (hub.state === 'failed') return <p className="error">{hub.message}</p>;
-  const { mix, mixCounts, tricky, slipping, canPractiseProduction, drillSource } = hub.value;
+  if (hub.state === 'failed') return <Failed message={hub.message} onRetry={hub.retry} />;
+  return <PracticeBoard hub={hub.value} rounds={rounds} />;
+}
+
+/** The activities once counted: cards and words in the main column, drills and writing beside it. */
+export function PracticeBoard({ hub, rounds }: { hub: Hub; rounds: Rounds }) {
+  const changed = useDataStore((s) => s.changed);
+  const { mix, mixCounts, tricky, slipping, canPractiseProduction, drillSource } = hub;
   const { count, wordLists, reviewList, listChoice, setListChoice } = rounds;
   const save = (update: Promise<unknown>) => void update.then(changed);
   const setMix = (changes: Partial<MixSettings>) => save(updateMixSettings(changes));
 
   return (
     <div className="view practice">
-      <header className="view-header">
-        <h1>Practice</h1>
-        <p className="muted">
-          <input
-            className="pr-number"
-            type="number"
-            min={1}
-            max={PRACTICE_ROUND_MAX}
-            value={count}
-            aria-label="Items in a practice round"
-            onChange={(e) => {
-              const n = Number(e.target.value);
-              if (Number.isInteger(n) && n >= 1 && n <= PRACTICE_ROUND_MAX) save(updateUiSettings({ practiceCount: n }));
-            }}
-          />{' '}
-          items a round · outside today’s limits
-        </p>
-      </header>
+      <PageHeader
+        title="Practice"
+        note={
+          <>
+            <input
+              className="pr-number"
+              type="number"
+              min={1}
+              max={PRACTICE_ROUND_MAX}
+              value={count}
+              aria-label="Items in a practice round"
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (Number.isInteger(n) && n >= 1 && n <= PRACTICE_ROUND_MAX) save(updateUiSettings({ practiceCount: n }));
+              }}
+            />{' '}
+            items a round · outside today’s limits
+          </>
+        }
+      />
 
-      <section className="pr-group" aria-label="Cards and words">
-        <h2 className="section-title">Cards and words</h2>
-        <PracticeRow
-          title="Mixed review"
-          info="Due cards come first, then new ones (they count toward today’s new cards), then practice."
-          action={
-            <button className="button outline" disabled={rounds.mixTotal === 0} onClick={rounds.startMix}>
-              Start
-            </button>
-          }
-        >
-          <p className="muted">Kanji and list words together.</p>
-          <div className="pr-mix">
-            <MixKind label="Kanji" detail="started kanji" value={mix.kanji} ready={mixCounts.kanji} onChange={(n) => setMix({ kanji: n })} />
-            <MixKind
-              label="Verbs"
-              value={mix.verbs}
-              ready={mixCounts.verbs}
-              onChange={(n) => setMix({ verbs: n })}
-              list={mix.verbListId}
-              lists={wordLists}
-              onList={(id) => setMix({ verbListId: id })}
-            />
-            <MixKind
-              label="Adjectives"
-              value={mix.adjectives}
-              ready={mixCounts.adjectives}
-              onChange={(n) => setMix({ adjectives: n })}
-              list={mix.adjectiveListId}
-              lists={wordLists}
-              onList={(id) => setMix({ adjectiveListId: id })}
-            />
-            {mix.extraLists.map((extra, index) => (
-              <MixKind
-                key={extra.listId}
-                label={wordLists.find((l) => l.id === extra.listId)?.name ?? 'List'}
-                detail="all its words"
-                value={extra.count}
-                ready={mixCounts.extras[index] ?? 0}
-                onChange={(n) => setMix({ extraLists: mix.extraLists.map((e, i) => (i === index ? { ...e, count: n } : e)) })}
-                onRemove={() => setMix({ extraLists: mix.extraLists.filter((_, i) => i !== index) })}
-              />
-            ))}
-            {mix.extraLists.length < MIX_EXTRA_LISTS_MAX && wordLists.some((l) => !mix.extraLists.some((e) => e.listId === l.id)) ? (
-              <select
-                className="source-picker"
-                value=""
-                aria-label="Add a list to the mixed review"
-                onChange={(e) => e.target.value && setMix({ extraLists: [...mix.extraLists, { listId: Number(e.target.value), count: 5 }] })}
-              >
-                <option value="">Add a list…</option>
-                {wordLists
-                  .filter((l) => !mix.extraLists.some((e) => e.listId === l.id))
-                  .map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.name}
-                    </option>
-                  ))}
-              </select>
-            ) : null}
-          </div>
-        </PracticeRow>
-
-        <PracticeRow
-          title="English → Japanese"
-          info="The weakest first. These are extra reviews, so they don’t use up today’s limits."
-          action={
-            <button className="button outline" disabled={!canPractiseProduction} onClick={rounds.startProduction}>
-              Start
-            </button>
-          }
-        >
-          <p className="muted">Say the word from its meaning. Words you have read for a week or more.</p>
-        </PracticeRow>
-
-        <PracticeRow
-          title="A list’s words"
-          action={
-            <button className="button outline" disabled={reviewList === null} onClick={rounds.startList}>
-              Start
-            </button>
-          }
-        >
-          <p className="muted">Graded by you.</p>
-          {wordLists.length === 0 ? (
-            <p className="muted">No lists with words yet: add one in Lists.</p>
-          ) : (
-            <div className="pr-options">
-              <select
-                className="source-picker"
-                aria-label="List to review"
-                value={reviewList ?? ''}
-                onChange={(e) => setListChoice((c) => ({ ...c, listId: Number(e.target.value) }))}
-              >
-                {wordLists.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name} · {l.wordCount} {l.wordCount === 1 ? 'word' : 'words'}
-                  </option>
+      <div className="columns">
+        <div className="pr-column">
+          <section className="pr-group" aria-label="Cards and words">
+            <h2 className="section-title">Cards and words</h2>
+            <PracticeRow
+              title="Mixed review"
+              why={rounds.mixTotal === 0 ? 'Nothing ready' : undefined}
+              info="Due cards come first, then new ones (they count toward today’s new cards), then practice."
+              action={
+                <button className="button outline" disabled={rounds.mixTotal === 0} onClick={rounds.startMix}>
+                  Start
+                </button>
+              }
+            >
+              <p className="muted">Kanji and list words together.</p>
+              <div className="pr-mix">
+                <MixKind label="Kanji" detail="started kanji" value={mix.kanji} ready={mixCounts.kanji} onChange={(n) => setMix({ kanji: n })} />
+                <MixKind
+                  label="Verbs"
+                  value={mix.verbs}
+                  ready={mixCounts.verbs}
+                  onChange={(n) => setMix({ verbs: n })}
+                  list={mix.verbListId}
+                  lists={wordLists}
+                  onList={(id) => setMix({ verbListId: id })}
+                />
+                <MixKind
+                  label="Adjectives"
+                  value={mix.adjectives}
+                  ready={mixCounts.adjectives}
+                  onChange={(n) => setMix({ adjectives: n })}
+                  list={mix.adjectiveListId}
+                  lists={wordLists}
+                  onList={(id) => setMix({ adjectiveListId: id })}
+                />
+                {mix.extraLists.map((extra, index) => (
+                  <MixKind
+                    key={extra.listId}
+                    label={wordLists.find((l) => l.id === extra.listId)?.name ?? 'List'}
+                    detail="all its words"
+                    value={extra.count}
+                    ready={mixCounts.extras[index] ?? 0}
+                    onChange={(n) => setMix({ extraLists: mix.extraLists.map((e, i) => (i === index ? { ...e, count: n } : e)) })}
+                    onRemove={() => setMix({ extraLists: mix.extraLists.filter((_, i) => i !== index) })}
+                  />
                 ))}
-              </select>
-              <div className="segmented" role="radiogroup" aria-label="What to review">
-                {(['meaning', 'forms'] as const).map((m) => (
-                  <button
-                    key={m}
-                    role="radio"
-                    aria-checked={listChoice.mode === m}
-                    className={listChoice.mode === m ? 'on' : undefined}
-                    onClick={() => setListChoice((c) => ({ ...c, mode: m }))}
+                {mix.extraLists.length < MIX_EXTRA_LISTS_MAX && wordLists.some((l) => !mix.extraLists.some((e) => e.listId === l.id)) ? (
+                  <select
+                    className="source-picker"
+                    value=""
+                    aria-label="Add a list to the mixed review"
+                    onChange={(e) => e.target.value && setMix({ extraLists: [...mix.extraLists, { listId: Number(e.target.value), count: 5 }] })}
                   >
-                    {m === 'meaning' ? 'Meanings' : 'Forms'}
-                  </button>
-                ))}
+                    <option value="">Add a list…</option>
+                    {wordLists
+                      .filter((l) => !mix.extraLists.some((e) => e.listId === l.id))
+                      .map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                  </select>
+                ) : null}
               </div>
-              <span className="muted">{count} random words a round</span>
-            </div>
-          )}
-        </PracticeRow>
+            </PracticeRow>
 
-        {slipping > 0 && (
-          <PracticeRow
-            title="Keeps slipping"
-            info="Their backs show your note and what they get mixed up with. Due cards are rated as usual, the rest as practice."
-            action={
-              <button className="button outline" onClick={rounds.startSlipping}>
-                Review
-              </button>
-            }
-          >
-            <p className="muted">
-              {slipping} card{slipping === 1 ? '' : 's'} forgotten again and again
-            </p>
-          </PracticeRow>
-        )}
-      </section>
+            <PracticeRow
+              title="English → Japanese"
+              info="The weakest first. These are extra reviews, so they don’t use up today’s limits."
+              action={
+                <button className="button outline" disabled={!canPractiseProduction} onClick={rounds.startProduction}>
+                  Start
+                </button>
+              }
+            >
+              <p className="muted">Say the word from its meaning. Words you have read for a week or more.</p>
+              {!canPractiseProduction && <p className="pr-why">None ready yet</p>}
+            </PracticeRow>
 
-      <section className="pr-group" aria-label="Drills">
-        <div className="pr-group-head">
-          <h2 className="section-title">Drills</h2>
-          <DrillSourcePicker
-            source={drillSource}
-            lists={wordLists}
-            onChange={(next) => save(updateDrillSettings({ source: next }))}
-          />
+            <PracticeRow
+              title="A list’s words"
+              action={
+                <button className="button outline" disabled={reviewList === null} onClick={rounds.startList}>
+                  Start
+                </button>
+              }
+            >
+              <p className="muted">Graded by you.</p>
+              {wordLists.length === 0 ? (
+                <p className="muted">No lists with words yet: add one in Lists.</p>
+              ) : (
+                <div className="pr-options">
+                  <select
+                    className="source-picker"
+                    aria-label="List to review"
+                    value={reviewList ?? ''}
+                    onChange={(e) => setListChoice((c) => ({ ...c, listId: Number(e.target.value) }))}
+                  >
+                    {wordLists.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.name} · {l.wordCount} {l.wordCount === 1 ? 'word' : 'words'}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="segmented" role="radiogroup" aria-label="What to review">
+                    {(['meaning', 'forms'] as const).map((m) => (
+                      <button
+                        key={m}
+                        role="radio"
+                        aria-checked={listChoice.mode === m}
+                        className={listChoice.mode === m ? 'on' : undefined}
+                        onClick={() => setListChoice((c) => ({ ...c, mode: m }))}
+                      >
+                        {m === 'meaning' ? 'Meanings' : 'Forms'}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="muted">{count} random words a round</span>
+                </div>
+              )}
+            </PracticeRow>
+
+            {slipping > 0 && (
+              <PracticeRow
+                title="Keeps slipping"
+                info="Their backs show your note and what they get mixed up with. Due cards are rated as usual, the rest as practice."
+                action={
+                  <button className="button outline" onClick={rounds.startSlipping}>
+                    Review
+                  </button>
+                }
+              >
+                <p className="muted">
+                  {slipping} card{slipping === 1 ? '' : 's'} forgotten again and again
+                </p>
+              </PracticeRow>
+            )}
+          </section>
         </div>
-        {DRILLS.map((drill) => (
-          <PracticeRow
-            key={drill.id}
-            title={drill.title}
-            action={
-              <button className="button outline" disabled={!rounds.canDrill(drill)} onClick={() => rounds.startDrill(drill.id)}>
-                Start
-              </button>
-            }
-          >
-            <p className="muted">{rounds.canDrill(drill) ? drill.text : 'Write a few kanji first.'}</p>
-          </PracticeRow>
-        ))}
-      </section>
-
-      <section className="pr-group" aria-label="Tricky kanji">
-        <h2 className="section-title">Writing</h2>
-        <PracticeRow
-          title="Tricky kanji"
-          info="A writing round of them, logged as practice."
-          action={
-            <button className="button outline" disabled={tricky.length === 0} onClick={rounds.startTricky}>
-              Practise
-            </button>
-          }
-        >
-          {tricky.length === 0 ? (
-            <p className="muted">No tricky kanji right now</p>
-          ) : (
-            <>
-              <p className="muted">{tricky.length} kanji missed {TROUBLE_MIN_MISSES} or more times in {leitnerName(1)} or {leitnerName(TROUBLE_MAX_BOX)}</p>
-              <div className="tricky-grid">
-                {tricky.slice(0, 16).map((k) => (
-                  <button
-                    key={k.id}
-                    className="tricky-kanji"
-                    lang="ja"
-                    title={`${k.meanings[0] ?? ''} · missed ${k.misses}×`}
-                    onClick={() => navigate({ section: 'kanji', literal: k.literal })}
-                  >
-                    {k.literal}
+        <div className="pr-column">
+          <section className="pr-group" aria-label="Drills">
+            <div className="pr-group-head">
+              <h2 className="section-title">Drills</h2>
+              <DrillSourcePicker
+                source={drillSource}
+                lists={wordLists}
+                onChange={(next) => save(updateDrillSettings({ source: next }))}
+              />
+            </div>
+            {DRILLS.map((drill) => (
+              <PracticeRow
+                key={drill.id}
+                title={drill.title}
+                action={
+                  <button className="button outline" disabled={!rounds.canDrill(drill)} onClick={() => rounds.startDrill(drill.id)}>
+                    Start
                   </button>
-                ))}
-              </div>
-            </>
-          )}
-        </PracticeRow>
-      </section>
+                }
+              >
+                <p className="muted">{rounds.canDrill(drill) ? drill.text : 'Write a few kanji first.'}</p>
+              </PracticeRow>
+            ))}
+          </section>
 
+          <section className="pr-group" aria-label="Tricky kanji">
+            <h2 className="section-title">Writing</h2>
+            <PracticeRow
+              title="Tricky kanji"
+              info="A writing round of them, logged as practice."
+              action={
+                <button className="button outline" disabled={tricky.length === 0} onClick={rounds.startTricky}>
+                  Practise
+                </button>
+              }
+            >
+              {tricky.length === 0 ? (
+                <p className="muted">No tricky kanji right now</p>
+              ) : (
+                <>
+                  <p className="muted">{tricky.length} kanji missed {TROUBLE_MIN_MISSES} or more times in {leitnerName(1)} or {leitnerName(TROUBLE_MAX_BOX)}</p>
+                  <div className="tricky-grid">
+                    {tricky.slice(0, 16).map((k) => (
+                      <button
+                        key={k.id}
+                        className="tricky-kanji"
+                        lang="ja"
+                        title={`${k.meanings[0] ?? ''} · missed ${k.misses}×`}
+                        onClick={() => navigate({ section: 'kanji', literal: k.literal })}
+                      >
+                        {k.literal}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </PracticeRow>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }
@@ -278,15 +293,18 @@ function DrillSourcePicker({ source, lists, onChange }: { source: PracticeSource
 }
 
 /** One practice kind: its name, what it is and its options, and the one button that starts it, aligned in a column. */
-function PracticeRow({ title, info, children, action }: { title: string; info?: string; children: ReactNode; action: ReactNode }) {
+function PracticeRow({ title, info, why, children, action }: { title: string; info?: string; why?: string; children: ReactNode; action: ReactNode }) {
   return (
     <div className="practice-row">
       <h3 className="pr-title">
         {title}
         {info && <InfoButton label={title}>{info}</InfoButton>}
       </h3>
-      <div className="pr-body">{children}</div>
       <div className="pr-action">{action}</div>
+      <div className="pr-body">
+        {why && <p className="pr-why">{why}</p>}
+        {children}
+      </div>
     </div>
   );
 }

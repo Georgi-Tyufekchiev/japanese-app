@@ -7,7 +7,11 @@
 }
 
 .words.with-pane {
-  grid-template-columns: minmax(0, 1fr) minmax(420px, 46%);
+  grid-template-columns: minmax(0, 1fr) minmax(min(420px, 50%), 46%);
+}
+
+.list-detail > .words-main {
+  container: words / inline-size;
 }
 
 .words-main {
@@ -33,41 +37,6 @@
   background: var(--surface);
 }
 
-.search {
-  flex: 1;
-  min-width: 260px;
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-}
-
-.segmented {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.segmented button {
-  padding: var(--space-xs) var(--space-md);
-  border: none;
-  background: var(--surface);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.segmented button:focus-visible {
-  /* Inside the control: the frame clips an outside ring to a thin line. */
-  outline-offset: -2px;
-}
-
-.segmented button.on {
-  background: var(--indigo-soft);
-  color: var(--indigo-text);
-  font-weight: 600;
-}
-
 .list-strip {
   display: flex;
   flex-wrap: wrap;
@@ -86,6 +55,75 @@
   color: var(--indigo-text);
   font-size: var(--text-sm);
   cursor: pointer;
+}
+
+.list-chip-name {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more-lists {
+  position: relative;
+}
+
+.more-lists-box {
+  position: absolute;
+  top: calc(100% + var(--space-xs));
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: 20em;
+  max-width: 80vw;
+  padding: var(--space-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-popup);
+}
+
+.more-lists-box .search {
+  flex: none;
+  min-width: 0;
+}
+
+.more-lists-box ul {
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.more-lists-box li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.more-lists-box li:hover,
+.more-lists-box li.on {
+  background: var(--selected, var(--indigo-soft));
+}
+
+.more-lists-box li.drop {
+  background: var(--sage-soft);
+  color: var(--sage-text);
+}
+
+.more-lists-box p {
+  margin: 0;
+}
+
+.more-lists-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .list-chip.on {
@@ -151,20 +189,20 @@
   width: 36px;
 }
 .word-table .col-word {
-  width: 18%;
+  width: 20%;
 }
 .word-table .col-reading {
-  width: 16%;
+  width: 18%;
 }
 .word-table .col-jlpt {
-  width: 56px;
+  width: 4.5em;
 }
 .word-table .col-usage {
-  width: 64px;
+  width: 5em;
 }
 .word-table .col-kind,
 .word-table .col-lists {
-  width: 13%;
+  width: 12%;
 }
 
 .word-table td,
@@ -197,9 +235,40 @@
 }
 
 .word-table td {
+  height: var(--row-height);
   padding: var(--space-sm);
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
+}
+
+/* The word, its reading and its meaning are read in full: they wrap rather than cut. */
+.word-table td:is(.cell-word, .cell-reading, .cell-meaning) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.word-table .head-usage button {
+  text-align: right;
+}
+
+.row-second {
+  display: none;
+  font-size: var(--text-sm);
+}
+
+/* Too narrow for seven columns (a pane open, a small window, zoom): Kind and Lists go under the meaning. */
+@container words (max-width: 900px) {
+  .word-table :is(.col-kind, .col-lists) {
+    width: 0;
+  }
+
+  .word-table :is(.cell-kind, .cell-lists) {
+    display: none;
+  }
+
+  .row-second {
+    display: block;
+  }
 }
 
 .word-table tbody tr {
@@ -211,7 +280,7 @@
 }
 
 .word-table tr.selected {
-  background: var(--indigo-soft);
+  background: var(--selected, var(--indigo-soft));
 }
 
 .word-table tr.open {
@@ -634,4 +703,42 @@ th .irregular {
   border-color: var(--amber);
   background: var(--amber-soft);
   color: var(--text);
+}
+
+.pane-back {
+  display: none;
+  align-self: flex-start;
+}
+
+/*
+ * Narrow (the width at which columns stack, ui/desktop.css): two data panes don't fit, so the chosen word or kanji has
+ * the page to itself. The list stays underneath, hidden, so its scroll and filters are there on the way back.
+ */
+@media (max-width: 1250px) {
+  .list-detail.with-pane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .list-detail.with-pane > .words-main {
+    visibility: hidden;
+  }
+
+  .list-detail.with-pane > .word-pane {
+    position: fixed;
+    inset: 0 0 0 var(--rail-width);
+    z-index: 10;
+    max-height: none;
+    padding: var(--frame-top) var(--frame-side) var(--space-xl);
+    border-left: none;
+    background: var(--background);
+    overscroll-behavior: contain;
+  }
+
+  .word-pane .pane-back {
+    display: inline-block;
+  }
+
+  .word-pane .pane-close {
+    display: none;
+  }
 }

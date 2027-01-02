@@ -46,6 +46,11 @@
   border-radius: var(--radius-md, 12px) 0 0 var(--radius-md, 12px);
   background: var(--surface);
   color: var(--text);
-  font: 600 13px/1 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
+  font: 600 var(--text-sm, 13px)/1 'Yu Gothic UI', 'Yu Gothic', Meiryo, sans-serif;
   cursor: pointer;
+}
+
+.lyrics-tab:hover,
+.lyrics-tab:active {
+  border-color: var(--indigo);
 }

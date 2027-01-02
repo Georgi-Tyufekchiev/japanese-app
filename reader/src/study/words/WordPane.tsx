@@ -10,6 +10,9 @@ import { conjugate, formsCode } from '@/utils/conjugation';
 import { AI_EXAMPLE_LABEL, isAiExample, isProverb } from '@/utils/exampleRanking';
 import { displayForm, grammarNotes, partnerOf, usuallyKana, wordBadges } from '@/utils/grammarNotes';
 import { posLabels, wordType } from '@/utils/partOfSpeech';
+import { breakDownTexts, type SentenceBreakdown } from '@/services/db/breakdown';
+import { patternsInLine } from '@/utils/grammarPatterns';
+import { stripRuby } from '@/utils/ruby';
 import type { SavedLine } from '@/utils/savedLines';
 
 import { deleteClipFor } from '../../clips/clipIndex';
@@ -21,10 +24,13 @@ import { ConjugationTable } from '../../ui/ConjugationTable';
 import { PitchAccent } from '../../ui/PitchAccent';
 import { RubyText } from '../../ui/RubyText';
 import { SentenceRuby } from '../../ui/SentenceRuby';
-import { SavedLineItem } from '../../ui/SavedLineItem';
 import { SpeakButton } from '../../ui/SpeakButton';
 import { Linker, WordRuby } from '../../ui/WordRuby';
+import { patternName } from '../../overlay/GrammarCard';
 import { useDataStore } from '../dataStore';
+import { ExampleRow, type RowExample } from '../grammar/ExampleList';
+import { occurrencesOf } from '../grammar/familiar';
+import { ALL_LINES } from '../mined/sources';
 import { navigate } from '../nav';
 import { AiExample } from './AiExample';
 import { whereMet, type MetWhere } from './met';
@@ -72,7 +78,18 @@ async function load(id: number): Promise<Loaded | null> {
  * A word beside the table (docs/pc-reader.md 7.4): KanjiApp's word page (components/WordPage.tsx) laid out in two
  * columns. Its known state, My words and lists change here; related words open in the same pane.
  */
-export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: (id: number) => void; onClose: () => void }) {
+export function WordPane({
+  id,
+  onOpenWord,
+  onClose,
+  back,
+}: {
+  id: number;
+  onOpenWord: (id: number) => void;
+  onClose: () => void;
+  /** The list's name, where the pane can take the whole page. */
+  back?: string;
+}) {
   const changed = useDataStore((s) => s.changed);
   const revision = useDataStore((s) => s.revision);
   const [loaded, setLoaded] = useState<{ id: number; value: Loaded | null } | null>(null);
@@ -95,8 +112,26 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
     work().then(changed, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
 
-  if (!loaded || loaded.id !== id) return <aside className="word-pane muted">Loading…</aside>;
-  if (!loaded.value) return <aside className="word-pane error">This word could not be loaded.</aside>;
+  // Where the pane has the page to itself (narrow), the way back is named.
+  const backLink = back && (
+    <button className="link pane-back" onClick={onClose}>
+      ← {back}
+    </button>
+  );
+  if (!loaded || loaded.id !== id)
+    return (
+      <aside className="word-pane muted">
+        {backLink}
+        Loading…
+      </aside>
+    );
+  if (!loaded.value)
+    return (
+      <aside className="word-pane error">
+        {backLink}
+        This word could not be loaded.
+      </aside>
+    );
   const { word, mine, knowledge, lists, savedLines, met, examples } = loaded.value;
 
   const kana = usuallyKana(word.senses);
@@ -121,12 +156,13 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
 
   return (
     <aside className="word-pane" aria-label={`Word: ${word.word}`}>
+      {backLink}
       <header className="pane-header">
         <p className="pane-headword">
           {kana ? <span lang="ja">{word.reading}</span> : <WordRuby segments={word.furigana} conjugation={word.conjugation} />}
           <SpeakButton text={word.reading} />
         </p>
-        <button className="link" onClick={onClose} aria-label="Close the word">
+        <button className={`link${back ? ' pane-close' : ''}`} onClick={onClose} aria-label="Close the word">
           Close <kbd>Esc</kbd>
         </button>
       </header>
@@ -331,24 +367,22 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
                 ))}
               </p>
             )}
-            {savedLines.map((line) => (
-              <SavedLineItem
-                key={line.key}
-                line={line}
-                onOpenPattern={(patternId) => navigate({ section: 'grammar', patternId })}
-                onDelete={async () => {
-                  try {
-                    if (!(await confirmSavedLineDeletion(line.key))) return;
-                    await deleteSavedLine(line.key);
-                    await deleteClipFor(line.key);
-                    setLoaded((l) => (l?.value ? { ...l, value: { ...l.value, savedLines: l.value.savedLines.filter((x) => x.key !== line.key) } } : l));
-                    changed();
-                  } catch (e) {
-                    setError(e instanceof Error ? e.message : String(e));
-                  }
-                }}
-              />
-            ))}
+            <SavedRows
+              key={word.id}
+              wordId={word.id}
+              lines={savedLines}
+              onDelete={async (key) => {
+                try {
+                  if (!(await confirmSavedLineDeletion(key))) return;
+                  await deleteSavedLine(key);
+                  await deleteClipFor(key);
+                  setLoaded((l) => (l?.value ? { ...l, value: { ...l.value, savedLines: l.value.savedLines.filter((x) => x.key !== key) } } : l));
+                  changed();
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : String(e));
+                }
+              }}
+            />
             {met.lines === 0 && met.lookups === 0 && word.lists.length === 0 && savedLines.length === 0 && (
               <p className="muted">Not met yet in your videos, songs or texts, and in none of your lists.</p>
             )}
@@ -388,6 +422,115 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
         </div>
       </div>
     </aside>
+  );
+}
+
+/** Saved lines shown on a word; the others sit behind "More examples". */
+const SAVED_SHOWN = 2;
+
+/** A word's saved lines, newest first, one entry per text with the moments it was saved at. */
+export function savedTexts(lines: readonly SavedLine[]): SavedLine[][] {
+  const texts = new Map<string, SavedLine[]>();
+  for (const line of lines) texts.set(line.text, [...(texts.get(line.text) ?? []), line]);
+  return [...texts.values()];
+}
+
+/** The row of one text: the pieces that are this dictionary word marked, and the saved key of the moment shown. */
+export function savedRow(wordId: number, records: readonly SavedLine[], breakdown: SentenceBreakdown): RowExample {
+  const [lead, ...others] = occurrencesOf(records);
+  return {
+    breakdown,
+    highlight: breakdown.pieces.flatMap((p, i) => (p.kind === 'word' && p.match.word.id === wordId ? [i] : [])),
+    english: lead.english,
+    englishAi: lead.englishAi,
+    savedKey: lead.keys[0],
+    source: lead.source,
+    keys: lead.keys,
+    url: lead.url,
+    occurrences: others,
+  };
+}
+
+function SavedRows({ wordId, lines, onDelete }: { wordId: number; lines: SavedLine[]; onDelete: (key: string) => void }) {
+  const [all, setAll] = useState(false);
+  const texts = savedTexts(lines);
+  const shown = all ? texts : texts.slice(0, SAVED_SHOWN);
+  const wanted = JSON.stringify(shown.map((records) => records[0].text));
+  const [broken, setBroken] = useState(new Map<string, SentenceBreakdown>());
+  useEffect(() => {
+    let active = true;
+    const asked = JSON.parse(wanted) as string[];
+    void breakDownTexts(asked).then(
+      (made) => active && setBroken(new Map(asked.map((text, i) => [text, made[i]]))),
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [wanted]);
+  if (texts.length === 0) return null;
+  return (
+    <div className="grammar-examples">
+      <ul>
+        {shown.map((records) => {
+          const breakdown = broken.get(records[0].text);
+          return breakdown ? (
+            <SavedRow key={records[0].text} example={savedRow(wordId, records, breakdown)} onDelete={onDelete} />
+          ) : (
+            <li key={records[0].text} lang="ja">
+              {records[0].text}
+            </li>
+          );
+        })}
+      </ul>
+      {!all && texts.length > SAVED_SHOWN && (
+        <button className="button quiet small more-examples" onClick={() => setAll(true)}>
+          More examples
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A saved line with what it offers on a word: its grammar, and delete. */
+function SavedRow({ example, onDelete }: { example: RowExample; onDelete: (key: string) => void }) {
+  const [grammar, setGrammar] = useState(false);
+  const patterns = grammar ? patternsInLine(example.breakdown.pieces) : [];
+  return (
+    <ExampleRow
+      example={example}
+      onDelete={onDelete}
+      actions={
+        <button className="saved-line-grammar" aria-expanded={grammar} onClick={() => setGrammar((g) => !g)}>
+          Grammar {grammar ? '▴' : '▾'}
+        </button>
+      }
+      below={
+        grammar &&
+        (patterns.length === 0 ? (
+          <p className="muted">No pattern from the grammar list in this line.</p>
+        ) : (
+          <div className="saved-line-patterns">
+            {patterns.map((p) => (
+              <button
+                key={p.id}
+                className="pattern-chip"
+                title={stripRuby(p.meaning)}
+                onClick={() =>
+                  navigate({ section: 'grammar', patternId: p.id, from: { kind: 'line', lineKey: example.savedKey!, source: ALL_LINES } })
+                }
+              >
+                <span lang="ja">{patternName(p)}</span>
+                <span className="pattern-chip-tag" style={{ color: `var(--jlpt-${p.level})` }}>
+                  N{p.level}
+                </span>
+                {p.mnn !== null && <span className="pattern-chip-tag">MNN {p.mnn}</span>}
+              </button>
+            ))}
+          </div>
+        ))
+      }
+    />
   );
 }
 

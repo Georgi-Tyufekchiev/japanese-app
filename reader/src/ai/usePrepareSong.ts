@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 
 import type { SentenceBreakdown } from '@/services/db/breakdown';
@@ -37,7 +37,8 @@ export function usePrepareSong(
   const asking = useRef<AiTranslateRequest | null>(null);
   const title = about?.title;
   const song = about?.song;
-  const wanted = jobsToPrepare(lines, english, about);
+  // Kept while the transcript is the same: a panel draws again at every line, and 2,000 lines take a while to go through.
+  const wanted = useMemo(() => jobsToPrepare(lines, english, title === undefined ? undefined : { title, song }), [lines, english, title, song]);
   const cancel = useCallback(() => {
     if (asking.current)
       void browser.runtime

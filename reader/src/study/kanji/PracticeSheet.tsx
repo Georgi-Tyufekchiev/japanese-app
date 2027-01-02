@@ -6,6 +6,7 @@ import { usePenStore } from '../../ink/PenCanvas';
 import { PenSheet } from '../../ink/PenSheet';
 import { ReferenceLayer } from '../../ink/strokes';
 import { addStroke, EMPTY_SHEET, undoStroke, type SheetState } from './sheetState';
+import { keptFromPage } from '../CommandPaletteKeys';
 
 /** Stroke-order strip: one small square per step, the newest stroke in the accent colour. */
 function OrderStrip({ strokePaths }: { strokePaths: string[] }) {
@@ -59,10 +60,10 @@ export function PracticeSheet({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      // Capture phase: the kanji list behind would also close its pane on Esc.
+      if (!keptFromPage(event)) return;
+      // Capture phase: the sheet takes the keys, or the kanji list behind would step, or close its pane on Esc.
       event.stopImmediatePropagation();
-      onClose();
+      if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

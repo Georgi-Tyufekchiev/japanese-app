@@ -11,7 +11,7 @@ type WordPiece = Extract<Piece, { kind: 'word' }>;
 
 /** What a word does as the last thing said (`Piece.ending`). It is still the dictionary's word; its meaning is this one. */
 export const FORBIDS = "don't …!";
-const MUSES = '…, huh';
+export const MUSES = '…, huh';
 const SHARES = "…, isn't it";
 const MAY_BE = 'might';
 
@@ -61,17 +61,25 @@ function closes(pieces: readonly Piece[], i: number): boolean {
   return pieces.slice(i + 1).every((p) => (p.kind === 'punctuation' ? !/[、，,…‥]|\.\./.test(p.text) : /^(?:ね|よ|よね|ねえ)$/.test(p.text)));
 }
 
+/** 行くな行くな, 泣くな泣かないで: the same verb said again right after the な. */
+const saidAgain = (verb: WordPiece, next: Piece): boolean => isWord(next) && next.match.word.id === verb.match.word.id;
+
 /** Is the な at `i` "don't …!": the dictionary form of something one does, at the end of what is said. */
 function forbids(pieces: readonly Piece[], i: number): boolean {
   const verb = pieces[i - 1];
   const next = pieces[i + 1];
   if (!isWord(verb) || !isVerb(verb) || !onPurpose(verb) || BE.has(verb.match.word.word)) return false;
-  if (!isMark(next) && !AFTER_ORDER.test(next!.text)) return false;
+  if (!isMark(next) && !AFTER_ORDER.test(next!.text) && !saidAgain(verb, next!)) return false;
   // 行きたくないな, 来たな: the dictionary form only.
   if (!verb.match.steps.every((s) => DONE_STEPS.has(s)) || !inDictionaryForm(verb.text)) return false;
   if (pieces.slice(clauseStart(pieces, i), i - 1).some((p) => REMARKING.has(p.text))) return false;
   return !hasDoer(pieces, i - 1);
 }
+
+/** A predicate that な can only muse on, wherever the line goes on to: 聞きたい, 寒い, 来た, 〜だ. */
+const musedOn = (p: Piece | undefined): boolean =>
+  (isWord(p) && ((/い$/.test(p.text) && (/^adj-i/.test(p.match.word.conjugation ?? '') || /^(?:Want to|Negative)$/.test(stepsOf(p)[stepsOf(p).length - 1] ?? ''))) || /^(?:Past|だ: is)$/.test(stepsOf(p)[stepsOf(p).length - 1] ?? ''))) ||
+  (p?.kind === 'grammar' && /^(?:だ|です|だった|でした|ない|じゃない|よう?だ)$/.test(p.text));
 
 /** Words of the sentence that say it already happened: 昨日映画を見て is a story, not a request. */
 const ALREADY = new Set(['昨日', 'きのう', 'さっき', '先週', '去年', 'ゆうべ', '昨夜']);
@@ -79,6 +87,21 @@ const ALREADY = new Set(['昨日', 'きのう', 'さっき', '先週', '去年',
 const NOT_ASKED = /(?:なくて|てくれて|でくれて|てもらって|てしまって|でしまって|ちゃって|じゃって)$/;
 
 /** Does the て-form at `i` ask for something: 教えて, ちょっと待って, 貸してね, 見てて. */
+/** What nobody is asked to do: いつも遅刻して！ complains. */
+const MISHAPS = new Set(['遅刻', '寝坊', '失敗', '遅れる', 'サボる', 'さぼる', '散らかす', '寝過ごす', '無駄遣い']);
+/** Asked for or complained of: a complaint after また, いつも or ばかり (また忘れて！, 忘れて is a request). */
+const BAD_HABITS = new Set(['忘れる', '負ける', '泣く', '怒る', '喧嘩', '壊す', '汚す', '無くす', '失くす', '落とす', '怠ける', '吐く']);
+
+/** いつも遅刻して！ また忘れて！ 文句ばかり言って: a complaint left open, no request. */
+export function complainsWithTe(pieces: readonly Piece[], i: number): boolean {
+  const verb = pieces[i];
+  if (!isWord(verb)) return false;
+  const { word } = verb.match.word;
+  if (MISHAPS.has(word)) return true;
+  const before = pieces.slice(clauseStart(pieces, i), i).map((p) => p.text);
+  return /^(?:ばかり|ばっかり|ばっか)$/.test(before[before.length - 1] ?? '') || (BAD_HABITS.has(word) && before.some((t) => /^(?:また|いつも|いっつも|毎回|すぐ)$/.test(t)));
+}
+
 /** Is the ても at `i` asking leave: before かまいません, 大丈夫 or いい, in a question? */
 function mayI(pieces: readonly Piece[], i: number): boolean {
   const next = pieces[i + 1];
@@ -97,6 +120,7 @@ export function asksWithTe(pieces: readonly Piece[], i: number): boolean {
   const verb = pieces[i];
   if (!isWord(verb) || !isVerb(verb) || !onPurpose(verb) || NOT_ASKED.test(verb.text)) return false;
   const last = verb.match.steps[verb.match.steps.length - 1];
+  if (complainsWithTe(pieces, i)) return false;
   if (!/[てで]$/.test(verb.text) || !last || !/^(?:て-form|で: … and)$/.test(last)) return false;
   // 忘れてて: what goes on without one meaning it.
   if (/^(?:忘れ|わすれ)てて$/.test(verb.text)) return false;
@@ -134,6 +158,14 @@ function ends(piece: Piece, as: string, marked = true): Piece {
   const { word } = piece.match;
   const senses = [{ pos: word.senses[0]?.pos ?? [], glosses: [as], misc: [] }, ...word.senses];
   return { ...piece, match: { ...piece.match, word: { ...word, senses, meaning: as } }, ...(marked ? { ending: as } : {}), settled: true, doubted: true };
+}
+
+/** のけて！ is 退ける "move aside", 立てて 立てる: nobody is asked to be able to. */
+function asksNoAbility(pieces: readonly Piece[], i: number): Piece {
+  const piece = pieces[i];
+  if (!isWord(piece) || !/^Potential \(can\)$/.test(stepsOf(piece)[0] ?? '') || !asksWithTe(pieces, i)) return piece;
+  const other = piece.alternatives.find((m) => m.steps.join('|') === piece.match.steps.slice(1).join('|'));
+  return other ? { ...piece, match: other, alternatives: [piece.match, ...piece.alternatives.filter((m) => m !== other)] } : piece;
 }
 
 const MADE_TO = 'Made to (causative passive)';
@@ -229,6 +261,8 @@ const HAD = new Set(['背', '髪', '頭', '目', '足', '鼻', '耳', '声', '�
 const describing = (next: WordPiece, noun: WordPiece): boolean =>
   /^(?:ある|ない)$/.test(next.text) || HAD.has(noun.match.word.word) || (isVerb(next) && !/(?:ます-stem|て-form)$/.test(next.match.steps[next.match.steps.length - 1] ?? ''));
 
+const ANYONE: Readonly<Record<string, string>> = { 誰: 'anyone', だれ: 'anyone', 何: 'anything', なん: 'anything' };
+
 export const GO_ON = 'go on, … (casual)';
 
 export function settleEndings(pieces: readonly Piece[]): Piece[] {
@@ -243,8 +277,10 @@ export function settleEndings(pieces: readonly Piece[]): Piece[] {
     }
     // 食べな, 持っていきな: a casual なさい
     else if (piece.text === 'な' && last && stepsOf(before)[stepsOf(before).length - 1] === 'ます-stem' && before && isWord(before) && isVerb(before)) out[i] = ends(piece, GO_ON);
-    else if (/^(?:な|なあ|なぁ)$/.test(piece.text) && last) out[i] = ends(piece, MUSES);
+    else if (/^(?:な|なあ|なぁ)$/.test(piece.text) && (last || musedOn(before))) out[i] = ends(piece, MUSES);
     else if (/^(?:ねえ|ねぇ)$/.test(piece.text) && last) out[i] = ends(piece, SHARES);
+    // 誰でも, 誰にでも: no one is asked after
+    else if (ANYONE[piece.text] && /^でも$/.test(out[/^[にとへ]$/.test(out[i + 1]?.text ?? '') ? i + 2 : i + 1]?.text ?? '')) out[i] = ends(piece, ANYONE[piece.text], false);
     else if (/^かな[あぁー]+$/.test(piece.text) && last) out[i] = ends(piece, 'I wonder');
     else if (piece.text === 'かも' && last && before!.text !== 'を') out[i] = ends(piece, MAY_BE);
     else if (piece.kind === 'grammar' && piece.text === 'で' && isWord(before) && isVerb(before) && before.text.endsWith('ない') && before.match.steps.includes('Negative') && (closes(out, i) || (ASKING_NOT.test(out[i + 1]?.text ?? '') && closes(out, i + 1)))) {
@@ -262,7 +298,7 @@ export function settleEndings(pieces: readonly Piece[]): Piece[] {
       out[i] = asPhrase(piece);
     }
   }
-  return out.map((p, i) => {
+  return out.map((_, i) => asksNoAbility(out, i)).map((p, i) => {
     // 開けてもかまいませんか: may I?
     if (isWord(p) && /^ても/.test(p.match.steps[p.match.steps.length - 1] ?? '') && mayI(out, i)) return { ...p, teUse: 'may' as const };
     if (!isWord(p) || p.match.steps[p.match.steps.length - 1] !== 'て-form') return p;
