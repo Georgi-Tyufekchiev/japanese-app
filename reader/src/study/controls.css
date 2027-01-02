@@ -134,3 +134,35 @@ kbd {
   color: var(--text);
   font-weight: 600;
 }
+
+/* Text tabs with a short underline: Words' modes, Grammar's pages. */
+.tabs {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs button {
+  flex: none;
+  min-height: var(--control-height);
+  padding: var(--space-xs) 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  color: var(--text);
+}
+
+.tabs button.on {
+  border-bottom-color: var(--indigo);
+  color: var(--indigo-text);
+  font-weight: 600;
+}

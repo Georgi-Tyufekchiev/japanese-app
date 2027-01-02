@@ -17,8 +17,11 @@ import { LOOKUP_MIN, readLookups, type Lookups } from '../../overlay/lookups';
 import { loadLookedUpWords, loadNextWords } from './nextWords';
 import { actionTargets, clickRow, NO_SELECTION, nextSort, sortWords, type Selection, type Sort, type SortColumn } from './table';
 import { WordPane } from './WordPane';
+import { isFiltered, NO_FILTERS } from './filters';
+import { splitLists } from './listStrip';
+import { MoreLists } from './MoreLists';
 import { PageHeader } from '../../ui/PageHeader';
-import { Loading } from '../../ui/States';
+import { Empty, Failed, FilteredEmpty, Loading } from '../../ui/States';
 
 /** Words met are few enough to load at once; the dictionary is paged. */
 const MET_LIMIT = 5000;
@@ -52,6 +55,12 @@ const COLUMNS: { column: SortColumn; label: string }[] = [
   { column: 'meaning', label: 'Meaning' },
   { column: 'jlpt', label: 'JLPT' },
   { column: 'usage', label: 'Used' },
+];
+const SCOPES: { value: Scope; label: string; title?: string }[] = [
+  { value: 'met', label: "Words I've met" },
+  { value: 'next', label: 'Next to learn', title: 'Most met in videos and songs' },
+  { value: 'lookups', label: `Looked up ${LOOKUP_MIN}+`, title: `New words you opened ${LOOKUP_MIN}+ times` },
+  { value: 'dictionary', label: 'Dictionary' },
 ];
 const STATE_LABEL: Record<WordKnowledge, string> = { new: 'New', learning: 'Learning', known: 'Known' };
 
@@ -112,6 +121,7 @@ export function WordsView() {
   const [menu, setMenu] = useState<{ x: number; y: number; ids: number[] } | null>(null);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useNavTarget('words', (target) => {
     setOpen(target.wordId);
@@ -144,7 +154,7 @@ export function WordsView() {
     return () => {
       active = false;
     };
-  }, [query, pages, revision]);
+  }, [query, pages, revision, attempt]);
 
   const change = (next: Partial<Query>) => {
     setQuery((q) => ({ ...q, ...next }));
@@ -236,6 +246,22 @@ export function WordsView() {
     });
   };
 
+  /** A list chip or row that takes the dragged words; -1 stands for My words. */
+  const dropProps = (target: number | 'mine') => ({
+    onDragOver: (e: DragEvent) => {
+      if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+      e.preventDefault();
+      setDropTarget(target === 'mine' ? -1 : target);
+    },
+    onDragLeave: () => setDropTarget(null),
+    onDrop: (e: DragEvent) => dropOn(e, target),
+  });
+
+  const clearFilters = () => {
+    setTyped('');
+    change(NO_FILTERS);
+  };
+
   const onDragStart = (event: DragEvent, id: number) => {
     const ids = actionTargets(selection, id);
     event.dataTransfer.setData(DRAG_TYPE, JSON.stringify(ids));
@@ -256,46 +282,46 @@ export function WordsView() {
   };
 
   const selected = [...selection.ids];
+  const { shown: onRow, more } = splitLists(lists, query.list);
+  const ranked = query.scope === 'next' || query.scope === 'lookups';
 
   return (
-    <div className={`words${open !== null ? ' with-pane' : ''}`}>
+    <div className={`words list-detail${open !== null ? ' with-pane' : ''}`}>
       <div className="words-main">
-        <PageHeader title="Words" />
-        <div className="words-toolbar">
+        <PageHeader
+          title="Words"
+          actions={
+            ranked &&
+            rows.length > 0 && (
+              <button className="button outline" onClick={() => addToMine(rows.slice(0, 10).map((w) => w.id))}>
+                Add the top {Math.min(10, rows.length)} to My words
+              </button>
+            )
+          }
+        >
+          <div className="tabs" role="group" aria-label="Which words">
+            {SCOPES.map((scope) => (
+              <button
+                key={scope.value}
+                className={query.scope === scope.value ? 'on' : ''}
+                aria-pressed={query.scope === scope.value}
+                title={scope.title}
+                onClick={() => change({ scope: scope.value })}
+              >
+                {scope.label}
+              </button>
+            ))}
+          </div>
+        </PageHeader>
+        <div className="words-toolbar" role="group" aria-label="Search and filters">
           <input
             type="search"
             className="search"
             placeholder="Search words"
+            aria-label="Search words"
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
           />
-          <div className="segmented" role="group" aria-label="Which words">
-            <button className={query.scope === 'met' ? 'on' : ''} onClick={() => change({ scope: 'met' })}>
-              Words I've met
-            </button>
-            <button
-              className={query.scope === 'next' ? 'on' : ''}
-              title="Most met in videos and songs"
-              onClick={() => change({ scope: 'next' })}
-            >
-              Next to learn
-            </button>
-            <button
-              className={query.scope === 'lookups' ? 'on' : ''}
-              title={`New words you opened ${LOOKUP_MIN}+ times`}
-              onClick={() => change({ scope: 'lookups' })}
-            >
-              Looked up {LOOKUP_MIN}+
-            </button>
-            <button className={query.scope === 'dictionary' ? 'on' : ''} onClick={() => change({ scope: 'dictionary' })}>
-              Dictionary
-            </button>
-          </div>
-          {(query.scope === 'next' || query.scope === 'lookups') && rows.length > 0 && (
-            <button className="button outline" onClick={() => addToMine(rows.slice(0, 10).map((w) => w.id))}>
-              Add the top {Math.min(10, rows.length)} to My words
-            </button>
-          )}
           <select value={query.group} aria-label="Kind" onChange={(e) => change({ group: e.target.value as WordGroupFilter })}>
             {GROUPS.map((g) => (
               <option key={g.value} value={g.value}>
@@ -333,32 +359,24 @@ export function WordsView() {
             className={`list-chip mine${query.list === 'mine' ? ' on' : ''}${dropTarget === -1 ? ' drop' : ''}`}
             title="Drop words here"
             onClick={() => change({ list: query.list === 'mine' ? 'all' : 'mine' })}
-            onDragOver={(e) => {
-              if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
-              e.preventDefault();
-              setDropTarget(-1);
-            }}
-            onDragLeave={() => setDropTarget(null)}
-            onDrop={(e) => dropOn(e, 'mine')}
+            {...dropProps('mine')}
           >
             My words <span className="muted">{mineCount}</span>
           </button>
-          {lists.map((list) => (
+          {onRow.map((list) => (
             <button
               key={list.id}
               className={`list-chip${query.list === list.id ? ' on' : ''}${dropTarget === list.id ? ' drop' : ''}`}
+              title={list.name}
               onClick={() => change({ list: query.list === list.id ? 'all' : list.id })}
-              onDragOver={(e) => {
-                if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
-                e.preventDefault();
-                setDropTarget(list.id);
-              }}
-              onDragLeave={() => setDropTarget(null)}
-              onDrop={(e) => dropOn(e, list.id)}
+              {...dropProps(list.id)}
             >
-              {list.name} <span className="muted">{list.wordCount}</span>
+              <span className="list-chip-name">{list.name}</span> <span className="muted">{list.wordCount}</span>
             </button>
           ))}
+          {more.length > 0 && (
+            <MoreLists lists={more} dragType={DRAG_TYPE} dropTarget={dropTarget} dropProps={dropProps} onPick={(id) => change({ list: id })} />
+          )}
           <span className="muted list-hint">Drag words onto a list</span>
         </div>
 
@@ -393,20 +411,34 @@ export function WordsView() {
             {notice}
           </p>
         )}
-        {error && <p className="error">{error}</p>}
+        {error && words !== null && <p className="error">{error}</p>}
 
         {words === null ? (
-          <Loading>Loading words…</Loading>
+          error ? (
+            <Failed
+              message={error}
+              onRetry={() => {
+                setError(null);
+                setAttempt((n) => n + 1);
+              }}
+            />
+          ) : (
+            <Loading>Loading words…</Loading>
+          )
         ) : rows.length === 0 ? (
-          <p className="muted">
-            {query.scope === 'met' && !query.text
-              ? 'No words met yet'
-              : query.scope === 'next' && !query.text
-                ? 'Nothing yet: watch a video or play a song'
-                : query.scope === 'lookups' && !query.text
-                  ? `Nothing looked up ${LOOKUP_MIN}+ times yet`
-                  : 'No words match'}
-          </p>
+          isFiltered(query) ? (
+            <FilteredEmpty onClear={clearFilters}>No words match</FilteredEmpty>
+          ) : (
+            <Empty>
+              {query.scope === 'met'
+                ? 'No words met yet'
+                : query.scope === 'next'
+                  ? 'Nothing yet: watch a video or play a song'
+                  : query.scope === 'lookups'
+                    ? `Nothing looked up ${LOOKUP_MIN}+ times yet`
+                    : 'No words match'}
+            </Empty>
+          )
         ) : (
           <>
             <table className="word-table">
@@ -420,19 +452,22 @@ export function WordsView() {
               <thead>
                 <tr>
                   {COLUMNS.map(({ column, label }) => (
-                    <th key={column} aria-sort={sort.column === column ? (sort.descending ? 'descending' : 'ascending') : undefined}>
+                    <th key={column} className={`head-${column}`} aria-sort={sort.column === column ? (sort.descending ? 'descending' : 'ascending') : undefined}>
                       <button onClick={() => setSort(nextSort(sort, column))} title={column === 'state' ? 'State' : undefined}>
                         {label || '●'}
                         {sort.column === column ? (sort.descending ? ' ▾' : ' ▴') : ''}
                       </button>
                     </th>
                   ))}
-                  <th>Kind</th>
-                  <th>Lists</th>
+                  <th className="cell-kind">Kind</th>
+                  <th className="cell-lists">Lists</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(0, shown).map((w, index) => (
+                {rows.slice(0, shown).map((w, index) => {
+                  const kind = wordType(w.senses, w.conjugation);
+                  const inLists = (listIds.get(w.id) ?? []).map((id) => listName.get(id)).filter(Boolean).join(', ');
+                  return (
                   <tr
                     key={w.id}
                     data-row={index}
@@ -450,14 +485,21 @@ export function WordsView() {
                       <Linker conjugation={w.conjugation} />
                       {query.scope === 'lookups' && lookups[w.id] && <span className="muted"> ×{lookups[w.id].n}</span>}
                     </td>
-                    <td lang="ja">{w.reading}</td>
-                    <td className="cell-meaning">{w.meaning}</td>
+                    <td lang="ja" className="cell-reading">
+                      {w.reading}
+                    </td>
+                    <td className="cell-meaning">
+                      {w.meaning}
+                      {/* Kind and Lists when their columns have no room. */}
+                      {(kind || inLists) && <span className="row-second muted">{[kind, inLists].filter(Boolean).join(' · ')}</span>}
+                    </td>
                     <td>{w.vocabJlpt ? `N${w.vocabJlpt}` : ''}</td>
                     <td className="cell-number">{w.usage}</td>
-                    <td className="muted">{wordType(w.senses, w.conjugation)}</td>
-                    <td className="muted">{(listIds.get(w.id) ?? []).map((id) => listName.get(id)).filter(Boolean).join(', ')}</td>
+                    <td className="muted cell-kind">{kind}</td>
+                    <td className="muted cell-lists">{inLists}</td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
             <p className="muted table-foot">
@@ -483,7 +525,7 @@ export function WordsView() {
         )}
       </div>
 
-      {open !== null && <WordPane id={open} onOpenWord={(wordId) => navigate({ section: 'words', wordId })} onClose={() => setOpen(null)} />}
+      {open !== null && <WordPane id={open} back="Words" onOpenWord={(wordId) => navigate({ section: 'words', wordId })} onClose={() => setOpen(null)} />}
 
       {menu && (
         <>

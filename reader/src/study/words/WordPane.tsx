@@ -78,7 +78,18 @@ async function load(id: number): Promise<Loaded | null> {
  * A word beside the table (docs/pc-reader.md 7.4): KanjiApp's word page (components/WordPage.tsx) laid out in two
  * columns. Its known state, My words and lists change here; related words open in the same pane.
  */
-export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: (id: number) => void; onClose: () => void }) {
+export function WordPane({
+  id,
+  onOpenWord,
+  onClose,
+  back,
+}: {
+  id: number;
+  onOpenWord: (id: number) => void;
+  onClose: () => void;
+  /** The list's name, where the pane can take the whole page. */
+  back?: string;
+}) {
   const changed = useDataStore((s) => s.changed);
   const revision = useDataStore((s) => s.revision);
   const [loaded, setLoaded] = useState<{ id: number; value: Loaded | null } | null>(null);
@@ -101,8 +112,26 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
     work().then(changed, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
 
-  if (!loaded || loaded.id !== id) return <aside className="word-pane muted">Loading…</aside>;
-  if (!loaded.value) return <aside className="word-pane error">This word could not be loaded.</aside>;
+  // Where the pane has the page to itself (narrow), the way back is named.
+  const backLink = back && (
+    <button className="link pane-back" onClick={onClose}>
+      ← {back}
+    </button>
+  );
+  if (!loaded || loaded.id !== id)
+    return (
+      <aside className="word-pane muted">
+        {backLink}
+        Loading…
+      </aside>
+    );
+  if (!loaded.value)
+    return (
+      <aside className="word-pane error">
+        {backLink}
+        This word could not be loaded.
+      </aside>
+    );
   const { word, mine, knowledge, lists, savedLines, met, examples } = loaded.value;
 
   const kana = usuallyKana(word.senses);
@@ -127,12 +156,13 @@ export function WordPane({ id, onOpenWord, onClose }: { id: number; onOpenWord: 
 
   return (
     <aside className="word-pane" aria-label={`Word: ${word.word}`}>
+      {backLink}
       <header className="pane-header">
         <p className="pane-headword">
           {kana ? <span lang="ja">{word.reading}</span> : <WordRuby segments={word.furigana} conjugation={word.conjugation} />}
           <SpeakButton text={word.reading} />
         </p>
-        <button className="link" onClick={onClose} aria-label="Close the word">
+        <button className={`link${back ? ' pane-close' : ''}`} onClick={onClose} aria-label="Close the word">
           Close <kbd>Esc</kbd>
         </button>
       </header>

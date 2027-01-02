@@ -25,6 +25,8 @@ import { useDataStore } from '../dataStore';
 import { KanjiTiles } from '../kanji/KanjiPane';
 import { navigate, useNavTarget } from '../nav';
 import { PageHeader } from '../../ui/PageHeader';
+import { Empty, Failed, Loading } from '../../ui/States';
+import { ListIndex } from './ListIndex';
 
 /** A word file this size or larger is not a Shirabe Jisho export (pc-reader.md 10.2). */
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -47,6 +49,7 @@ export function ListsView() {
   const [lists, setLists] = useState<CustomList[] | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useNavTarget('lists', (target) => setPanel({ kind: 'list', id: target.listId }));
 
@@ -70,7 +73,7 @@ export function ListsView() {
     return () => {
       active = false;
     };
-  }, [revision]);
+  }, [revision, attempt]);
 
   const newList = () => {
     const name = window.prompt('Name of the new list')?.trim();
@@ -83,62 +86,60 @@ export function ListsView() {
 
   return (
     <div className="lists">
-      <nav className="lists-side" aria-label="Lists">
-        <PageHeader title="Lists" />
-        <div className="lists-tools">
-          <button className="button outline small" onClick={newList}>
-            New list
-          </button>
-          <button className={`button outline small${panel?.kind === 'import' ? ' on' : ''}`} onClick={() => setPanel({ kind: 'import' })}>
-            Import a word file
-          </button>
-          <button className={`button outline small${panel?.kind === 'courses' ? ' on' : ''}`} onClick={() => setPanel({ kind: 'courses' })}>
-            Add course lists
-          </button>
-        </div>
-        {error && <p className="error">{error}</p>}
-        {lists === null ? (
-          <p className="muted">Loading…</p>
-        ) : lists.length === 0 ? (
-          <p className="muted">No lists yet</p>
-        ) : (
-          <div className="lists-index" role="list">
-            <p className="lists-index-head" aria-hidden="true">
-              <span>List</span>
-              <span>Kanji</span>
-              <span>Words</span>
-            </p>
-            {lists.map((list) => (
-              <button
-                key={list.id}
-                role="listitem"
-                className={panel?.kind === 'list' && panel.id === list.id ? 'on' : ''}
-                onClick={() => setPanel({ kind: 'list', id: list.id })}
-              >
-                <span className="lists-index-name">{list.name}</span>
-                <span className="lists-index-count">{list.kanjiCount || ''}</span>
-                <span className="lists-index-count">{list.wordCount || ''}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </nav>
-      <section className="lists-main">
-        {panel?.kind === 'list' && (
-          <ListPanel
-            key={panel.id}
-            listId={panel.id}
-            onDeleted={() => {
-              lastOpened = null;
-              setLists((all) => all && all.filter((l) => l.id !== panel.id));
-              setPanel(null);
-            }}
-          />
-        )}
-        {panel?.kind === 'import' && <ImportPanel onDone={(id) => setPanel(id ? { kind: 'list', id } : null)} />}
-        {panel?.kind === 'courses' && <CoursesPanel />}
-        {panel === null && <p className="muted">Loading…</p>}
-      </section>
+      <PageHeader
+        title="Lists"
+        actions={
+          <>
+            <button className="button outline small" onClick={newList}>
+              New list
+            </button>
+            <button className={`button outline small${panel?.kind === 'import' ? ' on' : ''}`} onClick={() => setPanel({ kind: 'import' })}>
+              Import a word file
+            </button>
+            <button className={`button outline small${panel?.kind === 'courses' ? ' on' : ''}`} onClick={() => setPanel({ kind: 'courses' })}>
+              Add course lists
+            </button>
+          </>
+        }
+      />
+      {error && lists !== null && <p className="error">{error}</p>}
+      <div className="index-detail">
+        <nav className="lists-side" aria-label="Lists">
+          {lists === null ? (
+            error ? (
+              <Failed
+                message={error}
+                onRetry={() => {
+                  setError(null);
+                  setAttempt((n) => n + 1);
+                }}
+              />
+            ) : (
+              <Loading />
+            )
+          ) : lists.length === 0 ? (
+            <Empty>No lists yet</Empty>
+          ) : (
+            <ListIndex lists={lists} selected={panel?.kind === 'list' ? panel.id : null} onPick={(id) => setPanel({ kind: 'list', id })} />
+          )}
+        </nav>
+        <section className="lists-main">
+          {panel?.kind === 'list' && (
+            <ListPanel
+              key={panel.id}
+              listId={panel.id}
+              onDeleted={() => {
+                lastOpened = null;
+                setLists((all) => all && all.filter((l) => l.id !== panel.id));
+                setPanel(null);
+              }}
+            />
+          )}
+          {panel?.kind === 'import' && <ImportPanel onDone={(id) => setPanel(id ? { kind: 'list', id } : null)} />}
+          {panel?.kind === 'courses' && <CoursesPanel />}
+          {panel === null && lists !== null && <Loading />}
+        </section>
+      </div>
     </div>
   );
 }
@@ -174,7 +175,7 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
       (e: unknown) => setError(message(e)),
     );
 
-  if (!data) return error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>;
+  if (!data) return error ? <p className="error">{error}</p> : <Loading />;
   const { list, kanji, words } = data;
 
   return (
@@ -208,7 +209,7 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
         {kanji.length > 0 ? (
           <KanjiTiles kanji={kanji} onOpen={(literal) => navigate({ section: 'kanji', literal })} />
         ) : (
-          <p className="muted">No kanji yet</p>
+          <Empty>No kanji yet</Empty>
         )}
         <div className="paste-kanji">
           <textarea
@@ -284,7 +285,7 @@ function ListPanel({ listId, onDeleted }: { listId: number; onDeleted: () => voi
             </tbody>
           </table>
         ) : (
-          <p className="muted">No words yet: drag them from Words</p>
+          <Empty>No words yet: drag them from Words</Empty>
         )}
       </section>
     </div>
