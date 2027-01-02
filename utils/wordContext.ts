@@ -368,6 +368,35 @@ function read({ piece }: Place, reading: string, means: string, doubted = false)
   return match ? { means, match, ...(doubted ? { doubted: true as const } : {}) } : null;
 }
 
+/**
+ * ついてくる, ついていく, ついてって: someone follows, but 自信がついてきた is gained and おまけがついてくる comes with something. The
+ * word of its own (ついて行く) where it is among those that fit, else 付く, never 吐く.
+ */
+const GAINED = new Set('自信 力 実力 体力 筋肉 筋力 学力 知識 知恵 色 味 癖 くせ 傷 差 目処 めど 勢い 火 電気 明かり 灯り'.split(' '));
+const COMES_WITH = new Set('おまけ オマケ 特典 景品 付録 保証 サラダ スープ 飲み物 ドリンク デザート'.split(' '));
+function following(place: Place): Ruling | null {
+  const { piece, args } = place;
+  const own = (m: WordMatch) => /^(?:ついて行く|付いてくる|ついて来る)$/.test(m.word.word);
+  const { steps } = piece.match;
+  const attached = /^(?:つ|付)いて/.test(piece.text) && piece.match.word.reading === 'つく' && steps[0] === 'て-form' && /^(?:てく|ていく)/.test(steps[1] ?? '');
+  if (!attached && !own(piece.match)) return null;
+  const said = (words: ReadonlySet<string>) => args.some((a) => /^(?:が|も|は|)$/.test(a.link) && a.names.some((n) => words.has(n)));
+  const attach = candidates(piece).find((m) => m.word.word === '付く' && m.word.reading === 'つく' && /^(?:てく|ていく)/.test(m.steps[1] ?? ''));
+  if (said(GAINED)) return attach ? { means: '=to be gained', match: attach } : null;
+  if (args.some((a) => a.link.startsWith('を') && !a.names.some((n) => /^(?:後|あと)$/.test(n)))) return null;
+  const whole = candidates(piece).find(own);
+  if (whole) return { means: said(COMES_WITH) ? 'to come with' : /^Potential/.test(whole.steps[0] ?? '') ? 'to keep up' : 'to follow', match: whole };
+  return attach ? { means: 'to follow', match: attach } : null;
+}
+
+/** 嘘つくな, うそばかりついて: a lie is told with the を dropped or another particle in its place as well. */
+function lying(place: Place): Ruling | null {
+  const { piece, said } = place;
+  if (!/^[つ吐]/.test(piece.text) || !/(?:嘘|うそ|ウソ)(?:を|は|も|ばかり|ばっかり|ばっか)?$/.test(said)) return null;
+  const match = candidates(piece).find((m) => m.word.word === '吐く' && m.word.reading === 'つく');
+  return match ? { means: 'to tell (a lie)', match } : null;
+}
+
 /** 聞く is "to ask" of a person (先生に) or a question (…か), when no thing listened to is there. */
 function asking({ piece, args, before, steps, ahead }: Place): Ruling | null {
   if (/^(?:聞|き)いた(?:話|噂|うわさ|こと|ところ|とおり|通り|ニュース)/.test(piece.text + ahead)) return null;
@@ -498,5 +527,5 @@ function ruled(place: Place): Ruling | null {
     if (hit) return { means: hit.means };
   }
   const rule = Object.hasOwn(RULES, piece.match.word.word) ? RULES[piece.match.word.word] : undefined;
-  return rule?.(place) ?? asAdjective(place) ?? asking(place);
+  return lying(place) ?? following(place) ?? rule?.(place) ?? asAdjective(place) ?? asking(place);
 }

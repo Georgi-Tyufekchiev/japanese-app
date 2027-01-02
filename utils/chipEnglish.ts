@@ -266,6 +266,11 @@ export function englishByRole(said: readonly Said[], all: readonly Piece[]): voi
     if (!head) return;
     const { word, steps } = head.match;
     const verb = isVerb(word);
+    // 食べられる by itself: nothing says which of the two it is
+    if (all.length === 1 && steps[0] === 'Potential / passive' && steps.length <= 2 && /^(?:|Polite|Negative|Past)$/.test(steps[1] ?? '') && chip.english) {
+      const undergone = englishForm(word.senses[0]?.glosses[0] ?? '', ['Passive', ...steps.slice(1)], true, word.word);
+      if (undergone && /^(?:is|isn't|was|wasn't) /.test(undergone)) chip.english = `${chip.english} / ${undergone}`;
+    }
     // 海が見える "can see"; 若く見える "look"
     if (word.word === '見える' && chip.english === 'be seen') chip.english = 'can see';
 

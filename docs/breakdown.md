@@ -1161,6 +1161,14 @@ Pinned by `gradingAudit.integration.test.js`.
 Found by reading what beginners are shown for spoken and shop lines.
 
 - **The ending says what the sentence is** (`utils/endings.ts`): な after a dictionary form forbids, ないで at the end asks, もんか and たまるか deny, ば…いいのに wishes, ます-stem + な is a casual "go on".
+- **な, て and でも by what is around them**:
+  - な after たい, an adjective, a past or だ only muses ("…, huh"), also in the middle of a line (聞きたいな聞けないよ); after a
+    dictionary form it forbids there only when the verb is said again (行くな行くな). It closes its clause.
+  - 遅刻して, また忘れて, 文句ばかり言って complain: left open, no request. Plain 忘れて asks.
+  - て on a potential asks with the verb that has that form of its own: のけて is 退ける, not "can step aside".
+  - 持ってって, 連れてって, ついてって closing a line are て + 行く; before 言う they are quotes.
+  - ついてくる, ついていく: to follow; "keep up" in the potential; 自信がついてくる is gained, おまけがついてくる comes with it. 嘘 makes つく "tell".
+  - 誰でも, 何にでも: "anyone", "anything". 食べられる by itself shows both its meanings.
 - **A set phrase is one phrase** (気になる, 気をつける; `services/db/setPhrases.ts`, `SentenceBreakdown.setPhrases`): labelled by its verb's part in the sentence, with the phrase's meaning. A grammar point that matches only its particle or verb is not shown.
 - **Words that say one thing are one phrase** (`chunk` in `utils/chipEnglish.ts`): もう一回, 飲み忘れた, 降り始めた, 必要ない, 人気のある, 行くことにした, 寝ればよかった.
 - **The part a phrase plays settles its English** (`englishByRole`): a request reads as one ("wait", "could you tell"), a て-form before thanks is "for …ing", a negative asked with ？ is "won't you …?".
